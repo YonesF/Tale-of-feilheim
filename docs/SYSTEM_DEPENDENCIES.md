@@ -17,14 +17,15 @@ src/main.ts
  │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types)
  │       ├─ systems/hud.ts ── generated/atlas.ts
  │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts
- │       ├─ scripts/sound.ts, scripts/achievements.ts, scripts/storage.ts
+ │       ├─ systems/save.ts (Save v1, SaveStore, SaveManager; no top-level browser globals)
+ │       ├─ scripts/sound.ts, scripts/achievements.ts (── scripts/storage.ts)
  │       └─ aurelheim/index.ts   (type-only import; code loaded by dynamic import())
  │           ├─ aurelheim/world.ts, foes.ts, aldric.ts ── combat/foes.ts (Foe, walk), combat/types.ts
  │           ├─ aurelheim/render.ts, audio.ts (── scripts/sound.ts audioGraph)
  │           └─ generated/aurelheim-atlas.ts
  └─ scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
 scripts/build-art.ts ── scripts/art/*, scripts/lib/*  →  writes public/art/*, src/generated/*, public/favicon.svg
-tests/*.test.ts ── combat/foes.ts, aurelheim/*, world/crypt.ts, engine/physics.ts, generated/atlas.ts, scripts/lib/png-decode.ts
+tests/*.test.ts ── combat/foes.ts, aurelheim/*, world/crypt.ts, engine/physics.ts, systems/save.ts, generated/atlas.ts, scripts/lib/png-decode.ts
 ```
 
 **Boundaries that hold today:**

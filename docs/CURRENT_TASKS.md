@@ -13,7 +13,6 @@ These decisions shape later work. Their details and recommendations are in
 
 | Question | Needed before |
 | --- | --- |
-| **D-016** Save v1: approve the new save format (old saves migrate to it) | T-003 |
 | **Q-002** Portfolio content: what happens to the CV, portrait, logos and portfolio panels? | M2 hub work |
 | **Q-003** Genre position (D-008) · **Q-004** death model (D-009) · **Q-005** number scale (D-010) | M2 design |
 | Q-001, Q-007–Q-013, Q-015 | Listed per milestone in the decision log |
@@ -22,24 +21,13 @@ These decisions shape later work. Their details and recommendations are in
 
 | # | ID | Task | Priority | Depends on |
 | ---: | --- | --- | --- | --- |
-| 1 | T-003 | Save v1 | P0 | D-016 (the owner's OK) |
-| 2 | T-004 | Balance data tables (no value changes) | P0 | T-002 (done) |
-| 3 | T-005 | Foe registry | P0 | T-004 |
-| 4 | T-006 | Split `game.ts`, step 1: player controller | P0 | T-002 (done), T-004 |
-| 5 | T-007 | Fix BUG-001 (panel overflow) | P1 | — |
-| 6 | T-008 | Fix BUG-002 (hidden toasts) | P1 | — |
-| 7 | T-009 | Pause menu, settings, UI components | P1 | T-003 (settings storage) |
-| 8 | T-010 | Gamepad support | P1 | T-009 (focus navigation) |
-
-### T-003 Save v1
-
-- `version`, `migrate()` from version 0, a `SaveStore` adapter (localStorage now), a backup of unreadable saves,
-  and debounced writes: at most once a second, plus on area change, exit and `visibilitychange`.
-- Today's fields map one to one (D-016).
-- **Needs the owner's OK:** D-016 changes how saves are stored (CLAUDE.md rule 2).
-- **Tests:** fixtures of version 0 saves (empty, partial, full), a corrupted save, and the round trip.
-- **Done when** an old save keeps every field. A save that will not parse is backed up and the player sees a notice,
-  not a silent reset. Writes per soul are gone.
+| 1 | T-004 | Balance data tables (no value changes) | P0 | T-002 (done) |
+| 2 | T-005 | Foe registry | P0 | T-004 |
+| 3 | T-006 | Split `game.ts`, step 1: player controller | P0 | T-002 (done), T-004 |
+| 4 | T-007 | Fix BUG-001 (panel overflow) | P1 | — |
+| 5 | T-008 | Fix BUG-002 (hidden toasts) | P1 | — |
+| 6 | T-009 | Pause menu, settings, UI components | P1 | T-003 (done) |
+| 7 | T-010 | Gamepad support | P1 | T-009 (focus navigation) |
 
 ### T-004 Balance data tables
 
@@ -125,3 +113,4 @@ These decisions shape later work. Their details and recommendations are in
 | T-001 | Version control | 2026-12-07 | Local git repo on `main` (D-023), `.gitattributes` enforcing LF in the index (`i/lf`, overriding system `core.autocrlf=true`) and explicit binary rules (57 portfolio-copied files had CRLF on disk and were left untouched in the working tree), `.editorconfig`, `LICENSE` (D-024), baseline commit. `check`, `test` (15/15), `build`, clean `git status` after build, and `git ls-files --eol` verified. Pays off TD-011 |
 | T-015 | `.editorconfig` | 2026-12-07 | Delivered with T-001: UTF-8, LF, 2-space indent, final newline, trailing-whitespace trimming (off for `*.md`). Partially addresses TD-012 |
 | T-002 | Browser smoke test | 2026-12-07 | `scripts/smoke.ts` + `npm run smoke`, zero new dependencies (Vite `createServer` + headless Chrome/Edge over CDP via Node 24's built-in `WebSocket`/`fetch`). Verified 5/5 pass in ~1.0 s on Chrome and 1.35 s on Edge, plus intentional-failure test exiting 1. Partially addresses TD-013 |
+| T-003 | Save v1 | 2026-12-07 | `src/game/systems/save.ts` (version 1, `migrate()`, `SaveStore`, `SaveManager`), `.g-notice` in `GameUI`/`game.css`, wired in `Game` with debounced writes (1000 ms + flush on area change, exit, `visibilitychange`, `pagehide`), v0 backup with retry on failure, timestamped corrupted backup with fresh v1 recovery (read-only only if backup fails), and newer-version read-only protection. Verified by 9 Node tests (`tests/save.test.ts`), 4 browser harness scenarios (plus `390×844`/`844×390`/`1280×720` layout checks), `check`, `test` (24/24), `build`, and `smoke`. Pays off TD-003; implements D-016 |

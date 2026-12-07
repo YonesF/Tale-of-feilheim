@@ -12,8 +12,8 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
 ## Where things stand
 
 - **Phase 0 (audit and documentation) was delivered on 2026-12-07. Phase 1 (M1, Core foundation) is underway:**
-  T-001 (version control), T-015 (`.editorconfig`) and T-002 (browser smoke test) are done; remaining open questions in
-  [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
+  T-001 (version control), T-015 (`.editorconfig`), T-002 (browser smoke test) and T-003 (Save v1, D-016) are done;
+  remaining open questions in [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
   in the index and marking binary files. Follow [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md#commits-implemented-d-023)
@@ -41,9 +41,9 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
    done, tested or verified unless that was actually done; say what was run.
 4. **Keep changes narrow.** Change what the task names. Write other improvements you notice into
    CURRENT_TASKS.md or TECHNICAL_DEBT.md as proposals instead of doing them on the side.
-5. **Keep saves working.** A player's progress must survive every update. Until the save is versioned (T-003), only
-   add optional fields with defaults. After that, any change to the save shape needs a version bump, a migration and
-   a test ([docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md#persistence)).
+5. **Keep saves working.** A player's progress must survive every update. The adventure save is versioned (`SaveV1` in
+   `src/game/systems/save.ts`, D-016). Any change to the save shape needs a version bump, a migration step in
+   `migrate()` and tests ([docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md#persistence)).
 6. **Data-driven gameplay.** Put new gameplay numbers in named, documented constants or data tables, never as
    inline literals in logic. Values move into `src/game/data/` with T-004.
 7. **No new runtime dependency** without a DECISION_LOG entry. The game has none today; the dev tools are
@@ -85,7 +85,7 @@ and the sound is synthesised with WebAudio. Full picture: [docs/TECHNICAL_ARCHIT
 | `src/game/world/` | Areas as data: `areas.ts` (kingdom and interiors), `crypt.ts` (the Hollow Crypt), `types.ts` |
 | `src/game/combat/` | The `Foe` base class and the Feilheim foes (`foes.ts`), hit boxes and the `World` API (`types.ts`) |
 | `src/game/aurelheim/` | Realm II, loaded lazily: world, foes, King Aldric, render, music |
-| `src/game/systems/` | DOM UI (`ui.ts`), HUD (`hud.ts`), panels, map and help (`panels.ts`) |
+| `src/game/systems/` | DOM UI (`ui.ts`), HUD (`hud.ts`), panels, map and help (`panels.ts`), Save v1 (`save.ts`) |
 | `src/scripts/` | Sound effects (`sound.ts`), achievements, the `yf:` storage wrapper |
 | `src/content/` | Text the town's panels show (portfolio content, see Q-002) |
 | `scripts/` | Art painters (`art/`), PNG tools (`lib/`), `build-art.ts` |

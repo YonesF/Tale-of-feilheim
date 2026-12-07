@@ -3,6 +3,62 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-07: Save v1, storage adapter and debounced writes (T-003, D-016, TD-003)
+
+### Added
+
+- `src/game/systems/save.ts`: pure-TypeScript Save v1 module (`SaveV1`, `migrate()`, `parseSave()`, `loadSave()`,
+  `SaveStore`, `createLocalStorageSaveStore()`, `SaveManager`) with no top-level browser globals so Node tests import
+  it directly.
+  - Upgrades legacy v0 saves losslessly (`chests`, `read`, `relics`, `souls`, `guardian`, `ossuary`,
+    `aurelheimEntered`, `aurelheimCompleted`) and stores an untouched first-time backup under `yf:adventure:backup:v0`
+    before writing v1; if that backup fails, `SaveManager` retries it before any later write and skips writing while
+    it still fails.
+  - Copies corrupted/unparseable saves untouched to a timestamped key (`yf:adventure:backup:corrupted:<ISO>`), then
+    writes a fresh v1 save right away so saving continues normally (staying read-only only if backup fails), and
+    surfaces a short notice.
+  - Leaves newer-version saves (`version > 1`) untouched in read-only mode with a notice stating progress in this
+    session will not be saved.
+  - Coalesces `markDirty()` writes to at most once per `SAVE_DEBOUNCE_MS` (1000 ms), with immediate `flush()` on area
+    change, exit to title, `visibilitychange` (hidden) and `pagehide`.
+- `tests/save.test.ts`: 9 Node unit tests covering empty/partial/full v0 fixtures, corrupted saves (timestamped backup,
+  fresh v1 recovery, reload without duplicate backups, and read-only fallback when backup fails), newer-version saves,
+  Save v1 round trip, debounced writes and flush/dispose, and throwing storage / `SaveManager` v0 backup retry.
+- Non-blocking `.g-notice` banner in `src/game/systems/ui.ts` and `src/game/game.css` (inside `.g-root`, above the
+  canvas and below dialogues/panels, avoiding hidden achievement toasts from BUG-002).
+
+### Changed
+
+- `src/game/game.ts`: switched to `SaveManager` and `SaveV1` (`save.progress.*`, `save.character.*`), replaced
+  per-soul synchronous `localStorage` writes with debounced `markDirty()`, added immediate `flush()` on `enter()`,
+  `destroy()` (`dispose()`), `visibilitychange` (hidden) and `pagehide`, and shows `saves.notice` via `ui.showNotice()`.
+  Achievements (`yf:ach`) and sound (`yf:sound`) were left untouched.
+- Docs updated for D-016 (Implemented), TD-003 (Paid) and T-003 (Done): `CLAUDE.md` (rule 5 updated),
+  `docs/TECHNICAL_ARCHITECTURE.md` (Persistence `[IMPLEMENTED]`), `docs/DECISION_LOG.md`, `docs/TECHNICAL_DEBT.md`,
+  `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`,
+  `docs/SYSTEM_DEPENDENCIES.md`, `docs/production/TESTING_AND_QA.md`, `docs/CORE_DESIGN_RULES.md` and
+  `docs/production/PERFORMANCE_STANDARDS.md`.
+
+### Verified
+
+- `npm run check`: clean.
+- `npm test`: 24/24 pass (15 existing + 9 new Save v1 tests).
+- `npm run build`: succeeded (`art` 135.9 KiB; Vite production build).
+- `npm run smoke`: 5/5 passed (Chrome).
+- Browser harness verification (headless Chrome, sound off, 4 scenarios + viewport checks):
+  - Full v0 save migrated to v1 with all fields intact in gameplay (`maxHp = 6`, opened chests, crypt portal, broken
+    ossuary, won arena) and untouched v0 backup in `yf:adventure:backup:v0`.
+  - Corrupted save copied untouched to `yf:adventure:backup:corrupted:<ISO>`, immediately wrote fresh v1 save with
+    notice (`readOnly: false`), created no duplicate backup on reload, and saved subsequent souls normally; `.g-notice`
+    layout verified at `390×844` (`366×74`, no overlap with area title), `844×390` (`560×60`, centered inside
+    viewport) and `1280×720` (`560×60`, no overlap with area title).
+  - Newer-version save (`version: 2`) displayed the read-only session notice, wrote no backup, and left `yf:adventure`
+    untouched even after mutating souls and exiting.
+  - Soul debounce: 15 souls collected in harness triggered `0` writes during pickup and `1` write after 1250 ms;
+    subsequent bursts flushed immediately on area change (`enter('hall')`, write #2), `pagehide` (write #3), and exit
+    to title (write #4), while `yf:sound` and `yf:ach` stayed intact.
+- Link and anchor check across `CLAUDE.md` and `docs/`: all local links and anchors resolve.
+
 ## 2026-12-07: Browser smoke test (T-002)
 
 ### Added

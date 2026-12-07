@@ -4,15 +4,15 @@ Which docs to read and follow, and in what order: now, and at each milestone. [I
 which doc owns which topic; this file is the route through them. It follows
 [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md): when the milestones change, change this route to match.
 
-**You are here (2026-12-07):** M0 is delivered, Q-006 and Q-014 are answered (D-023, D-024), and M1 is underway.
-T-001 (version control), T-015 (`.editorconfig`) and T-002 (browser smoke test) are done. **Next: T-003 (Save v1,
-once D-016 is approved) or T-004 (Balance data tables)** in Stage 3; Stage 2 still needs D-016 before T-003 and
-Q-002–Q-005 before M2. Update this line when a stage or a milestone is done.
+**You are here (2026-12-07):** M0 is delivered, Q-006, Q-014 and D-016 are decided (D-023, D-024, D-016), and M1 is
+underway. T-001 (version control), T-015 (`.editorconfig`), T-002 (browser smoke test) and T-003 (Save v1) are done.
+**Next: T-004 (Balance data tables)** in Stage 3; Stage 2 still needs Q-002–Q-005 before M2. Update this line when a
+stage or a milestone is done.
 
 ```mermaid
 flowchart LR
-  S1["1 · Get your bearings<br/>CLAUDE.md, status,<br/>vision, audit"] --> S2["2 · Decide<br/>D-016 before T-003,<br/>Q-002 to Q-005"]
-  S2 --> S3["3 · Build M1<br/>T-003/T-004 next,<br/>each task's docs"]
+  S1["1 · Get your bearings<br/>CLAUDE.md, status,<br/>vision, audit"] --> S2["2 · Decide<br/>Q-002 to Q-005<br/>before M2"]
+  S2 --> S3["3 · Build M1<br/>T-004 next, and<br/>each task's docs"]
   S3 --> S4["4 · Design M2<br/>the whole game first,<br/>then each system"]
   S4 --> S5["5 · Later<br/>one set of docs<br/>per milestone"]
   style S2 stroke-width:3px
@@ -41,7 +41,7 @@ recommendation; the docs beside it give the background.
 | --- | --- | --- |
 | Q-006 *(answered, D-023)* Version control: local git on `main`, English imperative commits, no remote | [CURRENT_TASKS.md](CURRENT_TASKS.md#done), [CODING_STANDARDS.md](CODING_STANDARDS.md#commits-implemented-d-023) | Unblocked T-001 and M1 |
 | Q-014 *(answered, D-024)* Proprietary `LICENSE` ("All rights reserved", Yones Feili) | [ASSET_MANAGEMENT.md](production/ASSET_MANAGEMENT.md#licences-and-provenance) | Unblocked T-001; portfolio repo provenance still `[VALIDATE]` |
-| D-016 The new save format (save v1) | [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#save-v1-proposed-d-016-task-t-003) | T-003 |
+| D-016 *(approved & implemented, T-003)* The new save format (save v1) | [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#save-v1-implemented-d-016-t-003) | Unblocked T-003 |
 
 **During M1, because M2 cannot start without them:**
 
@@ -79,7 +79,7 @@ M1 makes the code safe to grow without changing how the game plays
 | --- | --- |
 | T-001 Version control *(done 2026-12-07)* | [CODING_STANDARDS.md](CODING_STANDARDS.md#commits-implemented-d-023); TD-011 and TD-012 in [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md#register) |
 | T-002 Browser smoke test *(done 2026-12-07)* | [TESTING_AND_QA.md](production/TESTING_AND_QA.md#browser-smoke-test-implemented) and its [playtest harness](production/TESTING_AND_QA.md#playtest-harness) |
-| T-003 Save v1 | [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#persistence); D-016 |
+| T-003 Save v1 *(done 2026-12-07)* | [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#persistence); D-016 |
 | T-004 Balance data tables | [DIFFICULTY_AND_BALANCE.md](design/DIFFICULTY_AND_BALANCE.md#configuration-proposed), [COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md#player-kit-implemented), [ENEMY_DESIGN.md](design/ENEMY_DESIGN.md#roster-implemented) |
 | T-005 Foe registry | [ENEMY_DESIGN.md](design/ENEMY_DESIGN.md#enemy-data-and-registry-m1) |
 | T-006 Split `game.ts` | [SYSTEM_DEPENDENCIES.md](SYSTEM_DEPENDENCIES.md), [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#target-architecture-proposed), the [regression checklist](production/TESTING_AND_QA.md#regression-checklist-proposed) |

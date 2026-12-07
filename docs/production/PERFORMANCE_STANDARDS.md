@@ -42,7 +42,7 @@ habits: [../CODING_STANDARDS.md](../CODING_STANDARDS.md#performance-habits-imple
 | Worst frame | ≤ 33 ms during normal play | `loop.perf.worst`, reset per scene |
 | Time from Begin to playing | ≤ 2 s on desktop with a warm cache | Today it loads 6 images |
 | Realm bundle load | Hidden behind a fade or preloaded | Aurelheim already preloads on entering the crypt |
-| Save write | ≤ 2 ms, at most once a second (debounced) | Today it writes on every soul (TD-003) |
+| Save write | ≤ 2 ms, at most once a second (debounced) | Debounced at 1000 ms in `SaveManager` (T-003, TD-003 paid); write duration `[VALIDATE]` in T-012 |
 | Memory | Stable over a 60-minute session: no growth across area changes | Check heap snapshots before and after 10 area round trips |
 
 **Reference machines** (to be confirmed by the owner): the owner's development PC; a low-end proxy (Chrome DevTools

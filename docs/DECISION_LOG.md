@@ -30,7 +30,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-013 | 2026-12-07 | Desktop wrapper: Electron with steamworks.js as the candidate, tested by a spike in M3 | Proposed |
 | D-014 | 2026-12-07 | Seeded randomness for gameplay | Proposed |
 | D-015 | 2026-12-07 | A realm module interface | Proposed |
-| D-016 | 2026-12-07 | Save v1: versioning, migrations, adapter, backups, debounced writes | Proposed |
+| D-016 | 2026-12-07 | Save v1: versioning, migrations, adapter, backups, debounced writes | Implemented |
 | D-017 | 2026-12-07 | The documentation system and its conventions | Implemented |
 | D-018 | 2026-12-07 | Roadmap adaptation: v1 RPG systems in M2, depth in M3, the desktop spike in M3 | Proposed |
 | D-019 | 2026-12-07 | The vertical slice is Realm I: Feilheim and the Hollow Crypt | Proposed |
@@ -125,8 +125,13 @@ The places stay; the portfolio panels go.
 
 - **D-014:** a seeded RNG for spawns, loot, blessings and layouts, so descents are reproducible and testable (TD-018).
 - **D-015:** a realm module interface (TD-005).
-- **D-016:** save v1 ([TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#save-v1-proposed-d-016-task-t-003)).
-  It changes how saves are stored, so the owner approves it. Old saves keep working through migration.
+- **D-016:** save v1 ([TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#save-v1-implemented-d-016-t-003)).
+  Approved by the owner and implemented in T-003 on 2026-12-07 (`src/game/systems/save.ts`). Old v0 saves migrate
+  losslessly with a one-time backup under `yf:adventure:backup:v0` (retried before any write if it initially fails).
+  Unreadable saves are copied to a timestamped `yf:adventure:backup:corrupted:<ISO>` key, after which a fresh v1 save
+  is written right away so saving resumes normally (staying read-only only if backup fails) — this recovery behaviour
+  was explicitly approved by the owner during T-003 review. Newer versions stay untouched and read-only. Writes
+  debounce to at most once a second with immediate flushes on area change, exit, `visibilitychange` and `pagehide`.
 
 ### D-017: Documentation system
 

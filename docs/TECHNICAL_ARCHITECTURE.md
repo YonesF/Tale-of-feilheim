@@ -30,7 +30,7 @@ src/game/
   engine/                core.ts (Loop, Input, Renderer, Particles, loadImage), physics.ts, feel.ts, light.ts
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
   combat/                types.ts (Box, World API), foes.ts (Foe base, Skeleton, Crow, Guardian, Dummy)
-  systems/               ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML)
+  systems/               ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), save.ts (Save v1)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts, aldric.ts, render.ts, audio.ts, types.ts
 src/scripts/             sound.ts, achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
@@ -40,7 +40,7 @@ src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas
 scripts/                 build-art.ts, preview-art.ts, art/* (painters, palettes), lib/* (pixmap, PNG encode/decode)
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
-tests/                   adventure.test.ts, aurelheim.test.ts
+tests/                   adventure.test.ts, aurelheim.test.ts, save.test.ts
 ```
 
 ## Runtime flow
@@ -179,50 +179,46 @@ update code and its defeat sequence still live in `Game` (TD-005).
 
 | Key | Owner | Content |
 | --- | --- | --- |
-| `yf:adventure` | `Game` | The save, JSON (below) |
+| `yf:adventure` | `SaveManager` (`src/game/systems/save.ts`) | The adventure save, JSON (`SaveV1`, below) |
+| `yf:adventure:backup:v0` | `SaveStore` (`src/game/systems/save.ts`) | Untouched copy of the legacy v0 save, kept on first v0 → v1 migration |
+| `yf:adventure:backup:corrupted:<ISO>` | `SaveStore` (`src/game/systems/save.ts`) | Timestamped untouched copy of each unreadable save |
 | `yf:ach` | `scripts/achievements.ts` | A JSON array of unlocked achievement ids |
 | `yf:sound` | `scripts/sound.ts` | `'off'` or unset |
 
-All access goes through `store` (`src/scripts/storage.ts`), which never throws: storage that is unavailable or
-full simply means nothing is saved this visit.
+All storage access never throws: `SaveStore` (`src/game/systems/save.ts`) wraps `localStorage` for the adventure save
+and `store` (`src/scripts/storage.ts`) wraps it for achievements and sound. Unavailable or full storage simply means
+progress stays in memory for this visit.
+
+### Save v1 `[IMPLEMENTED]` (D-016, T-003)
 
 ```ts
-interface Save {                       // src/game/game.ts, no version field
-  chests: string[];                    // opened chest ids
-  read: string[];                      // read milestone/lore ids
-  relics: string[];                    // relic ids
-  souls: number;
-  guardian: boolean;                   // the Forgotten Guardian is beaten
-  ossuary: boolean;                    // the hidden ossuary is open
-  aurelheimEntered?: boolean;
-  aurelheimCompleted?: boolean;
-}
-```
-
-- **Load:** `store.json('adventure', {})`, then each field defaults with `??`. Missing fields are therefore tolerated,
-  so additive changes are safe.
-- **Write:** `writeSave()` writes the whole JSON on every change: chests, lore, relics, bosses, secrets and **every
-  single soul picked up**.
-- `[LIMITATION]` The save has no version number, slots or backup.
-- `[LIMITATION]` A save that fails to parse silently becomes the empty default, and the next write overwrites it
-  (TD-003).
-
-### Save v1 `[PROPOSED]` (D-016, task T-003)
-
-```ts
-interface SaveV1 {
+interface SaveV1 {                     // src/game/systems/save.ts
   version: 1;
   createdAt: string; updatedAt: string;  // ISO dates
-  progress: { chests: string[]; read: string[]; flags: Record<string, boolean> };  // guardian, ossuary, aurelheim* become flags
+  progress: { chests: string[]; read: string[]; flags: Record<string, boolean> };  // guardian, ossuary, aurelheim*
   character: { relics: string[]; souls: number };
 }
 ```
 
-- `migrate(raw)` upgrades version 0 (today's shape) to version 1, step by step.
-- A `SaveStore` adapter (`load`, `save`, `backup`) hides localStorage now and files or Steam Cloud later.
-- Writes are debounced (for example at most once a second, plus on area change and on exit).
-- A save that fails to parse is kept as a backup, never overwritten.
-- Each future change adds `version: n+1`, a migration step and a test.
+- **Module & adapter:** `src/game/systems/save.ts` is pure TypeScript with no top-level browser globals, so Node tests
+  import it directly (`tests/save.test.ts`). `SaveStore` (`load`, `save`, `backup`) hides `localStorage` now
+  (`createLocalStorageSaveStore`) so filesystem or Steam Cloud storage can replace it later.
+- **Migration:** `migrate(raw)` upgrades version 0 saves (the flat `{ chests, read, relics, souls, guardian, ossuary,
+  aurelheimEntered, aurelheimCompleted }` shape) to `SaveV1`, preserving every field. The first time a v0 save is
+  migrated, the untouched raw string is written to `yf:adventure:backup:v0` before `yf:adventure` is upgraded. If
+  that backup fails, `yf:adventure` is left untouched and `SaveManager` retries the backup before any later write,
+  skipping writes while the backup still fails.
+- **Corrupted and newer-version saves:** an unreadable or structurally invalid save is copied untouched to a
+  timestamped key (`yf:adventure:backup:corrupted:<ISO>`) so later corruptions never overwrite earlier copies. Once
+  that backup succeeds, a fresh `SaveV1` is written right away and saving continues normally, with a short
+  non-blocking notice inside the game (`.g-notice` in `GameUI`, not the hidden achievement toasts); the session stays
+  `readOnly = true` only if the backup itself fails. A save with `version > 1` is left completely untouched
+  (`readOnly = true`) with a notice stating progress in this session will not be saved.
+- **Debounced writes:** `SaveManager` coalesces `markDirty()` writes to at most once per `SAVE_DEBOUNCE_MS` (1000 ms),
+  eliminating per-soul storage writes in the frame loop. Pending changes flush immediately on area change
+  (`Game.enter()`), exit to the title (`Game.destroy()`), `visibilitychange` (when hidden) and `pagehide`.
+- **Future changes:** any change to the save shape adds `version: n+1`, a migration step in `migrate()` and tests.
+- `[LIMITATION]` One save slot in browser storage today; multiple slots and Steam Cloud arrive in later milestones.
 
 ## Build and assets
 
@@ -252,7 +248,7 @@ approval where rule 2 of CLAUDE.md applies.
 | Systems split out of `Game`: player controller, combat resolution, pickups and economy, traps, arena and boss flow, area loader, world renderer | Smaller files with clear owners (TD-001) | T-006: extract the player controller |
 | `RealmModule` interface: `load()`, `onEnter()`, `update()`, `render()`, `onLeave()`, plus its own state | Realm III and later plug in without touching `Game` (D-015) | Move Aurelheim's arrays and systems behind it |
 | Seeded RNG (`createRng(seed)`), passed down instead of calling `Math.random()` | Reproducible descents and deterministic tests (D-014) | Wrap and inject; keep `Math.random()` only for cosmetic particles |
-| Save v1 and the storage adapter | Safety for saves; Steam Cloud later (D-016) | T-003 |
+| Save v1 and the storage adapter | Safety for saves; Steam Cloud later (D-016) | `[IMPLEMENTED]` T-003 (`src/game/systems/save.ts`) |
 | Input sources (keyboard, gamepad, touch) feeding one action map, with rebinding | Controller support and configurable controls | T-010: gamepad |
 | Small DOM UI components (list, grid, tabs, focus navigation) | Inventory, shop and settings screens usable with a controller | With the pause menu, T-009 |
 | String tables (`src/game/i18n/en.ts`) | Localisation-ready (TD-007) | New text first, then a migration pass |

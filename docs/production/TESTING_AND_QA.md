@@ -8,7 +8,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art | `[IMPLEMENTED]`, 15 tests |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, Save v1 | `[IMPLEMENTED]`, 24 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, a panel, Esc to title, second Begin, no console/network errors | `[IMPLEMENTED]` T-002 |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
@@ -37,6 +37,17 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 - Aldric moves through Phase I → II → III without a double trigger or softlock;
 - Aldric's Phase II patience ends a duel the player only evades;
 - the physics never traps a body inside a wall.
+
+**`tests/save.test.ts`:**
+
+- empty, partial and full version 0 saves migrate losslessly to Save v1 and keep a first-time v0 backup;
+- corrupted saves are copied to a timestamped backup key, immediately start a fresh v1 save with a notice so saving
+  resumes normally (without duplicating backups on reload), and stay read-only only if the backup fails;
+- saves from a newer version are left untouched, stay read-only and show a notice;
+- Save v1 round-trips every field cleanly through the storage adapter;
+- debounced writes coalesce rapid updates into one write and flush immediately on request or dispose;
+- storage errors never throw, and `SaveManager` retries a failed v0 backup before any write (skipping writes while it
+  still fails).
 
 Tests load the real modules and the committed atlas (`src/generated/atlas.ts`, `public/art/*.png` through
 `scripts/lib/png-decode.ts`). After changing art, run `npm run art` before `npm test`.
