@@ -7,8 +7,9 @@ numbers per system live in their own docs: player in [COMBAT_SYSTEM.md](COMBAT_S
 
 ## Today `[IMPLEMENTED]`
 
-- **Hand-tuned constants** scattered through the code (TD-002). There is no difficulty setting. Reduced motion only
-  removes screen shake.
+- **Hand-tuned constants** live in deep-frozen tables under `src/game/data/` (TD-002 paid in T-004), pinned by
+  `tests/balance.test.ts` and `npm run measure`. There is no difficulty setting. Reduced motion only removes screen
+  shake.
 - **Tuning evidence in the code:**
   - King Aldric was tuned with playtest bots playing as a careful player, a masher, an idle player and an evader;
     a careful player reaches his final threshold in about a minute.
@@ -36,8 +37,8 @@ numbers per system live in their own docs: player in [COMBAT_SYSTEM.md](COMBAT_S
 
 ## Proposed curves
 
-`[PROPOSED]` All constants below are **placeholders**, to be tuned in M2 and M3. Each formula lives in
-`src/game/data/balance.ts` once T-004 lands, with its unit and a note on how it was tuned.
+`[PROPOSED]` All constants below are **placeholders**, to be tuned in M2 and M3. Each formula will live in
+`src/game/data/` (where T-004 landed the base tables), with its unit and a note on how it was tuned.
 
 - **Number scale (D-010):** multiply all internal health and damage by 10. The player's base blade damage is 10 and
   one heart is 10 HP. The first realm then feels exactly as it does today, and modifiers can be as fine as ±1 (10%
@@ -61,22 +62,25 @@ numbers per system live in their own docs: player in [COMBAT_SYSTEM.md](COMBAT_S
 - **Drops:** probabilities sit in loot tables, never in code. Bad-luck protection is "a guaranteed Rare after 8 gear
   drops without one" (placeholder).
 
-## Configuration `[PROPOSED]`
+## Configuration `[IMPLEMENTED]`
 
-```ts
-// src/game/data/balance.ts (sketch)
-export const BALANCE = {
-  player: { maxHearts: 5, invulnerable: 1.0, flaskHeal: 2 /* hearts */ },
-  blade: { active: [0.05, 0.14], chain: 0.2, done: 0.27, buffer: 0.16, box: { w: 30, h: 27 }, damage: 1 },
-  dash: { time: 0.16, speed: 265, cooldown: 0.45, shieldExtra: 0.04, buffer: 0.12 },
-  // relics, blessings, foes, bosses, drops …
-} as const;
-```
+All current gameplay balance numbers live in typed, deep-frozen, unit-commented tables under `src/game/data/` with no
+browser globals (so Node tests import them directly):
 
-- T-004 moves the current values in **unchanged**, and tests pin them, so the game feels the same.
-- D-010 is a separate, approved step that rescales them.
-- A **difficulty profile** layer (assists, Oaths) multiplies a chosen few values at runtime. The base tables stay
-  untouched.
+| File | Tables | Scope |
+| --- | --- | --- |
+| `src/game/data/freeze.ts` | `deepFreeze()` | Recursive `Object.freeze` helper shared by every table |
+| `src/game/data/player.ts` | `PHYS`, `PLAYER_BODY`, `PLAYER_MOVEMENT`, `BLADE`, `DASH`, `PLAYER_HEALTH` | Movement (`PHYS` re-exported from `engine/physics.ts`), blade swings, dash, health, damage, shove, hazards |
+| `src/game/data/relics.ts` | `RELICS`, `RELIC_IDS`, `BLESSINGS`, `BLESSING_LIST` | Relic and blessing effects plus verbatim player-facing names and texts |
+| `src/game/data/drops.ts` | `DROPS` | Drop cap (40), urn/chest drop rates and pickup magnet/bounce physics |
+| `src/game/data/feilheim.ts` | `SKELETON`, `CROW`, `GUARDIAN`, `DUMMY` | Feilheim foes, Forgotten Guardian stats/timings/shockwave and training dummy |
+| `src/game/data/aurelheim.ts` | `ROYAL_SWORDSMAN`, `ROYAL_SENTINEL`, `DAWN_ARCHER`, `GILDED_CHAMPION`, `ALDRIC`, `AURELHEIM_COMBAT` | Aurelheim foes, King Aldric (`ALDRIC_*` re-exported from `aurelheim/aldric.ts`) and Aurelheim projectiles/beams/runes/barricades/timed gate. **Lazy-loaded:** imported only from `src/game/aurelheim/*` (and exposed to `Game` on `AurelheimBundle`) so Vite keeps Aurelheim in its own chunk |
+
+- T-004 moved every value in **unchanged**, pinned by `tests/balance.test.ts` and verified bit-for-bit against
+  `tests/balance-baseline.json` with `npm run measure`.
+- D-010 (the ×10 number scale) is still **Proposed** (Q-005), not approved; none of the values have been rescaled.
+- `[PROPOSED]` A **difficulty profile** layer (assists, Oaths) will multiply a chosen few values at runtime while the
+  base tables stay untouched.
 
 ## Difficulty options `[OPEN]` (Q-015)
 

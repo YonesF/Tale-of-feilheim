@@ -4,7 +4,7 @@ The ordered task queue. Work from the top: the first open, approved task whose d
 by marking it done with the date and moving it to the bottom section. Never delete an entry, and never reuse an ID.
 
 **Milestone: M1, Core foundation** ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m1-core-foundation-phase-1)).
-Updated 2026-12-07.
+Updated 2026-12-08.
 
 ## Waiting on the owner
 
@@ -21,23 +21,12 @@ These decisions shape later work. Their details and recommendations are in
 
 | # | ID | Task | Priority | Depends on |
 | ---: | --- | --- | --- | --- |
-| 1 | T-004 | Balance data tables (no value changes) | P0 | T-002 (done) |
-| 2 | T-005 | Foe registry | P0 | T-004 |
-| 3 | T-006 | Split `game.ts`, step 1: player controller | P0 | T-002 (done), T-004 |
-| 4 | T-007 | Fix BUG-001 (panel overflow) | P1 | — |
-| 5 | T-008 | Fix BUG-002 (hidden toasts) | P1 | — |
-| 6 | T-009 | Pause menu, settings, UI components | P1 | T-003 (done) |
-| 7 | T-010 | Gamepad support | P1 | T-009 (focus navigation) |
-
-### T-004 Balance data tables
-
-- Move the values listed in [design/DIFFICULTY_AND_BALANCE.md](design/DIFFICULTY_AND_BALANCE.md#configuration-proposed)
-  into `src/game/data/`: player, blade, dash, relics, blessings, foes, drops, boss thresholds. **Every value stays
-  the same.**
-- Tests pin the values.
-- Record harness measurements (run distance per second, jump height, swing timing) before and after.
-- **Done when** no literal gameplay value remains in the moved systems, and the before and after measurements are
-  identical.
+| 1 | T-005 | Foe registry | P0 | T-004 (done) |
+| 2 | T-006 | Split `game.ts`, step 1: player controller | P0 | T-002 (done), T-004 (done) |
+| 3 | T-007 | Fix BUG-001 (panel overflow) | P1 | — |
+| 4 | T-008 | Fix BUG-002 (hidden toasts) | P1 | — |
+| 5 | T-009 | Pause menu, settings, UI components | P1 | T-003 (done) |
+| 6 | T-010 | Gamepad support | P1 | T-009 (focus navigation) |
 
 ### T-005 Foe registry
 
@@ -114,3 +103,4 @@ These decisions shape later work. Their details and recommendations are in
 | T-015 | `.editorconfig` | 2026-12-07 | Delivered with T-001: UTF-8, LF, 2-space indent, final newline, trailing-whitespace trimming (off for `*.md`). Partially addresses TD-012 |
 | T-002 | Browser smoke test | 2026-12-07 | `scripts/smoke.ts` + `npm run smoke`, zero new dependencies (Vite `createServer` + headless Chrome/Edge over CDP via Node 24's built-in `WebSocket`/`fetch`). Verified 5/5 pass in ~1.0 s on Chrome and 1.35 s on Edge, plus intentional-failure test exiting 1. Partially addresses TD-013 |
 | T-003 | Save v1 | 2026-12-07 | `src/game/systems/save.ts` (version 1, `migrate()`, `SaveStore`, `SaveManager`), `.g-notice` in `GameUI`/`game.css`, wired in `Game` with debounced writes (1000 ms + flush on area change, exit, `visibilitychange`, `pagehide`), v0 backup with retry on failure, timestamped corrupted backup with fresh v1 recovery (read-only only if backup fails), and newer-version read-only protection. Verified by 9 Node tests (`tests/save.test.ts`), 4 browser harness scenarios (plus `390×844`/`844×390`/`1280×720` layout checks), `check`, `test` (24/24), `build`, and `smoke`. Pays off TD-003; implements D-016 |
+| T-004 | Balance data tables | 2026-12-08 | Added `scripts/measure.ts` (`npm run measure`, reusing shared `scripts/lib/cdp.ts`) + `tests/balance-baseline.json`, then extracted all documented gameplay balance numbers unchanged into typed, deep-frozen, unit-commented tables in `src/game/data/` (`freeze.ts`, `player.ts`, `relics.ts`, `drops.ts`, `feilheim.ts`, and lazy-loaded `aurelheim.ts` via `AurelheimBundle`). Kept `PHYS` and `ALDRIC_*` re-exports so existing tests pass untouched; pinned every table in `tests/balance.test.ts`. Verified by `check`, `test` (28/28), `build` (separate `aurelheim` chunk preserved), `smoke` (5/5) and exact `measure` baseline match. Pays off TD-002; implements R-D3 ([design/DIFFICULTY_AND_BALANCE.md](design/DIFFICULTY_AND_BALANCE.md#configuration-implemented)) |

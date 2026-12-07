@@ -3,25 +3,25 @@
 The live state of the project. Update it at the end of every session that changes something. The dated audit of the
 starting point is [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 
-**Last updated: 2026-12-07**
+**Last updated: 2026-12-08**
 
 ## Where we are
 
 | Item | State |
 | --- | --- |
-| Current phase | **Phase 1 (M1, Core foundation) in progress.** T-001, T-015, T-002 and T-003 done; T-004 is next |
-| Last change | T-003: Save v1 (`src/game/systems/save.ts`), `SaveStore` adapter, v0 migration with backup/retry, timestamped corrupted backup with fresh v1 recovery, newer-version read-only protection, `.g-notice`, debounced writes, and 9 Node tests (`tests/save.test.ts`) (2026-12-07; D-016, TD-003) |
-| Before that | T-002: browser smoke test (`scripts/smoke.ts`, `npm run smoke`); T-001 & T-015: local git repository, `.gitattributes`, `.editorconfig`, `LICENSE` (all 2026-12-07; see CHANGELOG.md) |
+| Current phase | **Phase 1 (M1, Core foundation) in progress.** T-001, T-015, T-002, T-003 and T-004 done; T-005 is next |
+| Last change | T-004: Balance measurement script (`scripts/measure.ts`, `npm run measure`, `tests/balance-baseline.json`) and deep-frozen balance tables in `src/game/data/` (`freeze.ts`, `player.ts`, `relics.ts`, `drops.ts`, `feilheim.ts`, lazy-loaded `aurelheim.ts`), pinned in `tests/balance.test.ts` with zero value changes (2026-12-08; TD-002, R-D3) |
+| Before that | T-003: Save v1 (`src/game/systems/save.ts`, D-016, TD-003); T-002: browser smoke test (`scripts/smoke.ts`); T-001 & T-015: local git repository, `.gitattributes`, `.editorconfig`, `LICENSE` (all 2026-12-07; see CHANGELOG.md) |
 | Version control | **Local git repository on `main`** (D-023; no remote). `.gitattributes` enforces LF in the index and marks binary files |
 | Waiting on the owner | Q-001–Q-005, Q-007–Q-013, Q-015 in [DECISION_LOG.md](DECISION_LOG.md#open-questions) (Q-006, Q-014 and D-016 resolved). Urgent: Q-002–Q-005 before M2. In order: [READING_ROADMAP.md](READING_ROADMAP.md#stage-2-decide-what-unblocks-the-work-now-the-owner) |
-| Next task | T-004 (Balance data tables, no value changes), then the queue in [CURRENT_TASKS.md](CURRENT_TASKS.md) |
+| Next task | T-005 (Foe registry), then the queue in [CURRENT_TASKS.md](CURRENT_TASKS.md) |
 
 ## System status
 
 | System | Status | Changes in |
 | --- | --- | --- |
 | Engine (loop, input, renderer, physics, feel, light, particles) | `[IMPLEMENTED]` | M1: input sources, seeded RNG |
-| Player combat and movement | `[IMPLEMENTED]` | M1: values move to data; M3: abilities |
+| Player combat and movement | `[IMPLEMENTED]`, data in `src/game/data/` (T-004) | M1: player controller split (T-006); M3: abilities |
 | Enemies (6 types) and bosses (2) | `[IMPLEMENTED]` | M1: registry; M2: elites, mini-boss |
 | Areas: kingdom, 3 interiors, crypt, Aurelheim | `[IMPLEMENTED]` | M2: hub services, descent chambers |
 | Shrines, death, respawn, blessings | `[IMPLEMENTED]` | M2: D-009 rules, blessing choice |
@@ -39,13 +39,14 @@ starting point is [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 
 | Check | Result | When |
 | --- | --- | --- |
-| `npm run check` | Clean | 2026-12-07, T-003 |
-| `npm test` | 24/24 pass (includes 9 Save v1 tests) | 2026-12-07, T-003 |
-| `npm run build` | OK (art 135.9 KiB; Vite production build) | 2026-12-07, T-003 |
-| `npm run smoke` | 5/5 pass (Chrome) | 2026-12-07, T-003 |
+| `npm run check` | Clean | 2026-12-08, T-004 |
+| `npm test` | 28/28 pass (includes 4 balance table pin tests and 9 Save v1 tests) | 2026-12-08, T-004 |
+| `npm run build` | OK (art 135.9 KiB; separate `dist/bundle/aurelheim-*.js` lazy chunk preserved) | 2026-12-08, T-004 |
+| `npm run smoke` | 5/5 pass (Chrome) | 2026-12-08, T-004 |
+| `npm run measure` | Exact match against `tests/balance-baseline.json` (Node foes/bosses + browser `window.__game` movement/blade/dash/health/drops) | 2026-12-08, T-004 |
 | Browser harness (Save v1) | 4/4 scenarios pass: full v0 migration + backup, corrupted timestamped backup + fresh v1 recovery + `.g-notice` checked at `390×844`, `844×390`, `1280×720`, newer version untouched/read-only, soul debounce (0 writes during 15-soul burst → 1 write after 1.25 s; immediate flush on area change, `pagehide`, exit) | 2026-12-07, T-003 |
 | `git ls-files --eol` | 123 text files `i/lf` (66 `w/lf`, 57 portfolio-copied `w/crlf`); 35 binary files `i/-text w/-text` | 2026-12-07, T-001 |
-| Docs against the code | Links and anchors across `CLAUDE.md` and `docs/` checked by script; all resolve | 2026-12-07, T-003 |
+| Docs against the code | Links and anchors across `CLAUDE.md` and `docs/` checked by script; all resolve | 2026-12-08, T-004 |
 | Browser playtest | Title, movement, combat, panels, exits, Aurelheim chunk | 2026-12-07, extraction session ([PROJECT_AUDIT.md](PROJECT_AUDIT.md#scope-and-method)) |
 | Performance baseline | **Not measured** | T-012 |
 | Full playthrough (crypt, Guardian, Aurelheim, Aldric) in this build | **Not done** | Regression checklist / T-012 |

@@ -10,7 +10,7 @@ After Aurelheim you wake in Feilheim.
 - **Still available:** everything, through the map's fast travel. The crypt can be replayed: foes, urns and spawn
   groups reset and a new blessing is granted. Aurelheim can be replayed through the portal.
 - **Not available:**
-  - the Guardian cannot be fought again (`save.guardian` keeps it at rest);
+  - the Guardian cannot be fought again (`save.progress.flags.guardian` keeps it at rest);
   - nothing new unlocks;
   - souls pile up with no use.
 - There is no endgame content.

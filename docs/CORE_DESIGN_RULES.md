@@ -29,7 +29,7 @@ The tag says where each rule comes from:
 | --- | --- | --- |
 | R-D1 | Difficulty grows through enemy mechanics, combinations, aggression and the environment, not mainly through bigger health and damage numbers | `[APPROVED]` |
 | R-D2 | No global scaling of enemies to the player's level. Earlier places get easier as the player grows; new places bring new challenges | `[APPROVED]` |
-| R-D3 | Balance values live in configuration with documented formulas, not as literals in the logic | `[APPROVED]` (the code does not follow it yet: TD-002) |
+| R-D3 | Balance values live in configuration with documented formulas, not as literals in the logic | `[IMPLEMENTED]` (2026-12-08, T-004: typed deep-frozen tables in `src/game/data/`, pinned by `tests/balance.test.ts` and `npm run measure`; borderline trap timings remain in `game.ts`, and planned M2+ curves stay `[PROPOSED]`) |
 | R-D4 | Optional challenge modifiers make the game harder by choice; the base game stays fair | `[APPROVED]` |
 
 ## 3. Progression means something

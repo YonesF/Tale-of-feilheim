@@ -4,18 +4,20 @@ Single source of truth for item categories, rarity, modifiers, drop sources and 
 
 ## Today `[IMPLEMENTED]`
 
-| Source | Drops | Code |
+Drop values live in `src/game/data/drops.ts`, `src/game/data/feilheim.ts` and `src/game/data/aurelheim.ts` (T-004).
+
+| Source | Drops | Data / code |
 | --- | --- | --- |
-| Restless Skeleton | 3–5 souls; ember flask 25% | `Skeleton` in `combat/foes.ts` |
-| Cursed Crow | 1–2 souls; flask 10% | `Crow` |
-| Forgotten Guardian | 30 souls; flask 100%; plus a relic on its defeat | `Guardian`, `Game.winBoss()` |
-| Royal Swordsman | 3 souls; flask 28% | `aurelheim/foes.ts` |
-| Royal Sentinel | 5 souls; flask 35% | " |
-| Dawn Archer | 4 souls; flask 30% | " |
-| Gilded Champion | 10 souls; flask 75% | " |
-| Urn | 1–3 souls; flask 18% | `Game.resolveBlade()` |
-| Relic chest (3) | A random relic the player lacks, otherwise 12 souls and a flask at 50% | `Game.relicFrom()` |
-| Keepsake chest with lore | 12 souls, a flask, then its lines | `Game.interact()` |
+| Restless Skeleton | 3–5 souls; ember flask 25% | `SKELETON.drops` (`data/feilheim.ts`), `Skeleton` |
+| Cursed Crow | 1–2 souls; flask 10% | `CROW.drops` (`data/feilheim.ts`), `Crow` |
+| Forgotten Guardian | 30 souls; flask 100%; plus a relic on its defeat | `GUARDIAN.drops` (`data/feilheim.ts`), `Guardian`, `Game.winBoss()` |
+| Royal Swordsman | 3 souls; flask 28% | `ROYAL_SWORDSMAN.drops` (`data/aurelheim.ts`), `aurelheim/foes.ts` |
+| Royal Sentinel | 5 souls; flask 35% | `ROYAL_SENTINEL.drops` (`data/aurelheim.ts`), " |
+| Dawn Archer | 4 souls; flask 30% | `DAWN_ARCHER.drops` (`data/aurelheim.ts`), " |
+| Gilded Champion | 10 souls; flask 75% | `GILDED_CHAMPION.drops` (`data/aurelheim.ts`), " |
+| Urn | 1–3 souls; flask 18% | `DROPS.urn` (`data/drops.ts`), `Game.resolveBlade()` |
+| Relic chest (3) | A random relic the player lacks, otherwise 12 souls and a flask at 50% | `DROPS.relicChestFallback` (`data/drops.ts`), `Game.relicFrom()` |
+| Keepsake chest with lore | 12 souls, a flask, then its lines | `DROPS.keepsakeChest` (`data/drops.ts`), `Game.interact()` |
 | Content chest (`secret`, `hill`) | Opens a portfolio "loot" panel (the `hill` chest holds the CV) | `Game.interact()` |
 
 - The Blessing of Souls doubles soul drops. One drop is capped at 40 souls.

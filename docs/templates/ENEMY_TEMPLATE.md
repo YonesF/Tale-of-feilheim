@@ -29,7 +29,7 @@ The rules are R-C1–R-C6 in [../CORE_DESIGN_RULES.md](../CORE_DESIGN_RULES.md).
 - **Counterplay** in one sentence:
 - **Reduced motion:** what is skipped (shudder or shake)
 
-## Numbers (data, not code; T-004)
+## Numbers (data in `src/game/data/`, not code)
 
 | Field | Value |
 | --- | --- |

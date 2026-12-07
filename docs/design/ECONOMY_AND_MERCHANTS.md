@@ -6,8 +6,9 @@ Single source of truth for currencies, sources and sinks, merchants and services
 ## Today `[IMPLEMENTED]`
 
 - **Souls are the only currency.** Foes, urns and chests drop them; within 80 px they fly to the player after
-  0.45 s. Every soul is saved the moment it is picked up (`save.souls`). They are kept on death. The HUD shows the
-  count.
+  0.45 s (`DROPS.pickup` in `src/game/data/drops.ts`). They are stored in `save.character.souls` and written by
+  `SaveManager` on a 1 s debounce (flushed immediately on area change, exit and page hide; T-003). They are kept on
+  death. The HUD shows the count.
 - **There is nothing to spend them on.** Souls have no sink at all, which breaks R-P4.
 - **Yield per run,** from the area data on 2026-12-07:
   - **A crypt descent:** random groups spawn 4 skeletons, 2 crows and 5 urns, worth 19–39 souls. The Guardian adds 30

@@ -18,7 +18,7 @@ How code is written in this project. Most of these rules describe how the existi
 | --- | --- | --- |
 | Classes, interfaces, types | PascalCase | `RoyalSentinel`, `AreaDef`, `HudState` |
 | Functions, methods, variables | camelCase | `spawnFoe`, `buildArea`, `dashCd` |
-| Module-level constants | UPPER_SNAKE | `ATK_CHAIN`, `DASH_SPEED`, `ALDRIC_PHASE2_HP` |
+| Module-level constants | UPPER_SNAKE | `PHYS`, `BLADE`, `DASH`, `ALDRIC_PHASE2_HP` |
 | Content ids (save data, entities) | kebab-case strings | `phantom-sigil`, `au-crossing`, `forgotten-memory` |
 | Atlas frame keys | dotted `group.name.frame` | `hero.idle.0`, `prop.shrine`, `au.shrine` |
 | Realm-prefixed things | `au` / `Au` for Aurelheim | `AuProjectile`, `au-gardens` |
@@ -32,12 +32,13 @@ How code is written in this project. Most of these rules describe how the existi
 - Tiles are `T = 16` px. An entity's or foe's position is its **feet**: x is the centre and y the bottom.
 - Logic runs at a fixed `dt = 1/60`. Never use frame time for gameplay.
 
-## Gameplay values
+## Gameplay values `[IMPLEMENTED]`
 
-- `[APPROVED]` (R-D3) No magic numbers in logic. A gameplay value gets a named constant with a comment that says what
-  it does and, if it was tuned, how. The current code still breaks this rule in places (TD-002).
-- `[PROPOSED]` From T-004 on, balance values live in `src/game/data/`: typed, frozen tables, one source per value.
-  Logic reads the table and never copies the number.
+- `[IMPLEMENTED]` (R-D3, T-004) No magic gameplay numbers in logic. Balance values live in `src/game/data/` as typed,
+  deep-frozen (`deepFreeze`), unit-commented tables (`px`, `s`, `px/s`), one source per value, with no browser globals
+  so Node tests import them directly. Logic reads the table and never copies the number.
+- `[IMPLEMENTED]` Keep Aurelheim lazy-loaded: `src/game/data/aurelheim.ts` is imported only from `src/game/aurelheim/*`
+  (and Node tests/scripts), exposed to `Game` on `AurelheimBundle`, so Vite keeps Aurelheim in its separate chunk.
 
 ## Comments `[IMPLEMENTED]`
 

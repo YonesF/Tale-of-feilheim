@@ -6,9 +6,10 @@ Single source of truth for the player's moves, timings, damage and hit rules, an
 
 ## Player kit `[IMPLEMENTED]`
 
-All values were read from the code on 2026-12-07. They move into `src/game/data/` with T-004 without changing.
+All values live in `src/game/data/player.ts` and `src/game/data/relics.ts` (moved unchanged in T-004, pinned by
+`tests/balance.test.ts` and `npm run measure`).
 
-### Movement (`PHYS` in `src/game/engine/physics.ts`)
+### Movement (`PHYS` in `src/game/data/player.ts`, re-exported from `src/game/engine/physics.ts`)
 
 | Value | Number | Meaning |
 | --- | ---: | --- |
@@ -24,7 +25,7 @@ All values were read from the code on 2026-12-07. They move into `src/game/data/
 
 The body is 10×22 px. Its hurt box is inset by 1 px at the sides and 3 px at the top.
 
-### Blade (constants at the top of `src/game/game.ts`)
+### Blade (`BLADE` in `src/game/data/player.ts`)
 
 | Value | Number |
 | --- | --- |
@@ -35,31 +36,31 @@ The body is 10×22 px. Its hurt box is inset by 1 px at the sides and 3 px at th
 | Blade box | 30×27 px in front of the spine, matching the drawn crescent (R-C3) |
 | Damage | 1, or 2 with Bloodstone |
 | Hits per swing | One per target (`hit` set) |
-| Other targets | The blade also breaks urns and the cracked wall (3 hits) |
+| Other targets | The blade also breaks urns, the crypt's cracked wall (3 hits) and Aurelheim's wooden barricades (2 hits) |
 
 Each impact applies hitstop (0.035 s + 0.045 s × weight), shake (0.08 + 0.16 × weight), sparks and a small
-recoil when grounded.
+recoil (30 px/s) when grounded.
 
-### Dash
+### Dash (`DASH` in `src/game/data/player.ts`)
 
 | Value | Number |
 | --- | --- |
 | Duration | 0.16 s at 265 px/s |
-| Cooldown | 0.45 s; 0.28 s with Phantom Sigil; halved by the Blessing of Wind |
+| Cooldown | 0.45 s; 0.28 s with Phantom Sigil; halved by the Blessing of Wind. Hitting a solid wall mid-dash cancels the dash with a flat 0.3 s cooldown (`DASH.wallBounceCooldown`) |
 | Shield | The dash time + 0.04 s; + 0.12 s with Phantom Sigil. Untouchable while it lasts |
 | Air dashes | One per airtime, reset on landing |
 | Buffer | 0.12 s |
 | Other effects | A dash cancels the swing; afterimages are drawn |
 
-### Taking damage
+### Taking damage (`PLAYER_HEALTH` in `src/game/data/player.ts`)
 
 | Value | Number |
 | --- | --- |
 | Health | 5 hearts (+1 with Emberheart). A Blessing of Embers adds a ward heart, which is lost first |
 | On hit | Invulnerable for 1.0 s, hurt pose for 0.24 s, knocked back (150 px/s sideways, 170 px/s up), hitstop 0.09 s, shake 0.42, red flash |
-| Shove | The Guardian's roar pushes without damage (only within 90 px, and not while dashing) |
+| Shove | The Guardian's roar (220 px/s), Royal Sentinel's frontal block (95 px/s) and Aldric's Radiant Aegis (80 px/s) push without damage (only within 90 px, and not while dashing; 0.3 s stun) |
 | Healing | An ember flask restores 2 hearts (picked up, used at once). Shrines restore all |
-| Hazards | Spikes and the pendulum deal 1. A spike pit also returns you to the last safe ground |
+| Hazards | Spikes and the pendulum deal 1. A spike pit also returns you to the last safe ground; timed spikes bounce you upward (230 px/s) |
 
 ## Directive checklist
 

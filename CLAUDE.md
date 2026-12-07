@@ -12,8 +12,9 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
 ## Where things stand
 
 - **Phase 0 (audit and documentation) was delivered on 2026-12-07. Phase 1 (M1, Core foundation) is underway:**
-  T-001 (version control), T-015 (`.editorconfig`), T-002 (browser smoke test) and T-003 (Save v1, D-016) are done;
-  remaining open questions in [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
+  T-001 (version control), T-015 (`.editorconfig`), T-002 (browser smoke test), T-003 (Save v1, D-016) and T-004
+  (balance data tables, TD-002) are done; remaining open questions in [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are
+  waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
   in the index and marking binary files. Follow [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md#commits-implemented-d-023)
@@ -44,8 +45,9 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
 5. **Keep saves working.** A player's progress must survive every update. The adventure save is versioned (`SaveV1` in
    `src/game/systems/save.ts`, D-016). Any change to the save shape needs a version bump, a migration step in
    `migrate()` and tests ([docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md#persistence)).
-6. **Data-driven gameplay.** Put new gameplay numbers in named, documented constants or data tables, never as
-   inline literals in logic. Values move into `src/game/data/` with T-004.
+6. **Data-driven gameplay.** Gameplay balance numbers live in typed, deep-frozen, unit-commented tables under
+   `src/game/data/` (T-004, R-D3), never as inline literals in logic. Keep `src/game/data/aurelheim.ts` imported only
+   from `src/game/aurelheim/*` so Aurelheim stays lazy-loaded.
 7. **No new runtime dependency** without a DECISION_LOG entry. The game has none today; the dev tools are
    TypeScript, Vite and @types/node.
 8. **Generated files are outputs.** `public/art/*.png` and `src/generated/*.ts` come from `npm run art`. To change
@@ -82,14 +84,15 @@ and the sound is synthesised with WebAudio. Full picture: [docs/TECHNICAL_ARCHIT
 | `src/game/index.ts` | `startAdventure()`: loads the art, creates the `Game`, returns its teardown |
 | `src/game/game.ts` | `Game`: simulation, player, combat, pickups, traps, arenas, Aurelheim glue, rendering (2930 lines, TD-001) |
 | `src/game/engine/` | Fixed-step loop, input, renderer, particles (`core.ts`); tile physics (`physics.ts`); hitstop and shake (`feel.ts`); lighting (`light.ts`) |
+| `src/game/data/` | Typed, deep-frozen balance tables: `player.ts`, `relics.ts`, `drops.ts`, `feilheim.ts`, `aurelheim.ts` (lazy-loaded), `freeze.ts` |
 | `src/game/world/` | Areas as data: `areas.ts` (kingdom and interiors), `crypt.ts` (the Hollow Crypt), `types.ts` |
 | `src/game/combat/` | The `Foe` base class and the Feilheim foes (`foes.ts`), hit boxes and the `World` API (`types.ts`) |
 | `src/game/aurelheim/` | Realm II, loaded lazily: world, foes, King Aldric, render, music |
 | `src/game/systems/` | DOM UI (`ui.ts`), HUD (`hud.ts`), panels, map and help (`panels.ts`), Save v1 (`save.ts`) |
 | `src/scripts/` | Sound effects (`sound.ts`), achievements, the `yf:` storage wrapper |
 | `src/content/` | Text the town's panels show (portfolio content, see Q-002) |
-| `scripts/` | Art painters (`art/`), PNG tools (`lib/`), `build-art.ts` |
-| `tests/` | Node test runner tests for combat fairness, physics and level geometry |
+| `scripts/` | Art painters (`art/`), PNG & CDP helpers (`lib/`), `build-art.ts`, `smoke.ts`, `measure.ts` |
+| `tests/` | Node test runner tests for combat fairness, physics, geometry, balance tables (`balance.test.ts` + `balance-baseline.json`) and Save v1 |
 
 ## Commands
 
@@ -98,6 +101,7 @@ npm run dev      # paints the art, serves http://localhost:5173
 npm run check    # tsc, strict
 npm test         # node --test, needs Node 24 (native TypeScript)
 npm run smoke    # headless Chromium/Edge smoke test over CDP (needs Node 24)
+npm run measure  # verifies gameplay balance measurements against tests/balance-baseline.json
 npm run build    # paints the art, builds dist/ with relative paths
 npm run art      # repaints public/art and src/generated only
 ```

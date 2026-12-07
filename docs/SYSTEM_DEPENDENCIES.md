@@ -10,27 +10,32 @@ before changing a system, so the change does not break something downstream. Mod
 src/main.ts
  ├─ src/game/index.ts ── game.css, generated/atlas.ts, generated/art.ts, engine/core.ts (loadImage)
  │   └─ src/game/game.ts
- │       ├─ engine/core.ts, engine/physics.ts, engine/feel.ts, engine/light.ts
+ │       ├─ data/player.ts, data/relics.ts, data/drops.ts, data/feilheim.ts (── data/freeze.ts; no browser globals)
+ │       ├─ engine/core.ts, engine/physics.ts (re-exports PHYS from data/player.ts), engine/feel.ts, engine/light.ts
  │       ├─ world/areas.ts ── world/crypt.ts, generated/atlas.ts,
  │       │                    content/journey.ts, content/skills.ts ── lib/url.ts (import.meta.env)
- │       ├─ combat/foes.ts ── engine/core.ts (types), engine/physics.ts, combat/types.ts
+ │       ├─ combat/foes.ts ── data/feilheim.ts, engine/core.ts (types), engine/physics.ts, combat/types.ts
  │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types)
- │       ├─ systems/hud.ts ── generated/atlas.ts
+ │       ├─ systems/hud.ts ── data/relics.ts, generated/atlas.ts
  │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts
  │       ├─ systems/save.ts (Save v1, SaveStore, SaveManager; no top-level browser globals)
  │       ├─ scripts/sound.ts, scripts/achievements.ts (── scripts/storage.ts)
  │       └─ aurelheim/index.ts   (type-only import; code loaded by dynamic import())
- │           ├─ aurelheim/world.ts, foes.ts, aldric.ts ── combat/foes.ts (Foe, walk), combat/types.ts
+ │           ├─ data/aurelheim.ts (── data/freeze.ts; stays inside lazy chunk, exposed via AurelheimBundle.combat)
+ │           ├─ aurelheim/world.ts, foes.ts, aldric.ts ── data/aurelheim.ts, combat/foes.ts (Foe, walk), combat/types.ts
  │           ├─ aurelheim/render.ts, audio.ts (── scripts/sound.ts audioGraph)
  │           └─ generated/aurelheim-atlas.ts
  └─ scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
 scripts/build-art.ts ── scripts/art/*, scripts/lib/*  →  writes public/art/*, src/generated/*, public/favicon.svg
-tests/*.test.ts ── combat/foes.ts, aurelheim/*, world/crypt.ts, engine/physics.ts, systems/save.ts, generated/atlas.ts, scripts/lib/png-decode.ts
+scripts/smoke.ts, scripts/measure.ts ── scripts/lib/cdp.ts (headless Chromium/Edge over CDP)
+tests/*.test.ts ── data/*, combat/foes.ts, aurelheim/*, world/crypt.ts, engine/physics.ts, systems/save.ts, generated/atlas.ts, scripts/lib/png-decode.ts
 ```
 
 **Boundaries that hold today:**
 
-- Foes depend only on `combat/types.ts` (`World`, `Box`) and the engine. They never import `Game`.
+- `src/game/data/*` has no browser globals and is deep-frozen; `data/aurelheim.ts` is imported only from
+  `aurelheim/*` (plus Node tests/scripts) so Vite keeps Aurelheim lazy-loaded.
+- Foes depend only on `combat/types.ts` (`World`, `Box`), their balance tables and the engine. They never import `Game`.
 - Aurelheim reaches `Game` only through its bundle object and the same `World` API.
 - Area files are pure data builders.
 
@@ -50,7 +55,7 @@ These links are not visible in the imports, but break things when changed:
 | Atlas frame names in `scripts/art/*` | `FRAMES` lookups in `game.ts`, `hud.ts`, `areas.ts`, the foes, and the tests that measure the drawn weapons |
 | Tile characters in a legend | `Game.buildArea()`, the Aurelheim tile renderer **and** the tests' own copy of the tile-to-cell mapping (TD-006) |
 | `Foe` base class or `World` API | Every foe in both realms, King Aldric, and both test files |
-| `PHYS` (`engine/physics.ts`) | Player movement, every walking foe (`walk()`), level geometry the tests assume reachable (jump heights, dash gaps) |
+| `PHYS` (`data/player.ts`, re-exported from `engine/physics.ts`) | Player movement, every walking foe (`walk()`), level geometry the tests assume reachable (jump heights, dash gaps) |
 
 ## Build order for planned systems
 

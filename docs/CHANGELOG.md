@@ -3,6 +3,58 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-08: Balance data tables and measurement baseline (T-004, TD-002)
+
+### Added
+
+- `scripts/lib/cdp.ts`: shared zero-dependency Vite dev-server + headless Chromium/Edge CDP helpers extracted from
+  `scripts/smoke.ts`.
+- `scripts/measure.ts`, `"measure": "node scripts/measure.ts"` in `package.json`, and `tests/balance-baseline.json`:
+  captures and asserts gameplay balance measurements in Node (all 9 Feilheim/Aurelheim foes & bosses) and in headless
+  Chromium via `window.__game` (`loop.stop()`, `update(1/60)` for movement, jump, blade, dash, health, knockback, shove,
+  relic/blessing combinations and drops). Fails on any difference from the committed baseline.
+- `src/game/data/`: typed, deep-frozen, unit-commented balance tables with no browser globals:
+  - `freeze.ts` (`deepFreeze`)
+  - `player.ts` (`PHYS`, `PLAYER_BODY`, `PLAYER_MOVEMENT`, `BLADE`, `DASH`, `PLAYER_HEALTH`)
+  - `relics.ts` (`RELICS`, `RELIC_IDS`, `BLESSINGS`, `BLESSING_LIST`, including verbatim player-facing texts)
+  - `drops.ts` (`DROPS`: cap, urns, relic/keepsake chests, pickup physics)
+  - `feilheim.ts` (`SKELETON`, `CROW`, `GUARDIAN`, `DUMMY`)
+  - `aurelheim.ts` (`ROYAL_SWORDSMAN`, `ROYAL_SENTINEL`, `DAWN_ARCHER`, `GILDED_CHAMPION`, `ALDRIC`, `AURELHEIM_COMBAT`;
+    imported strictly from `src/game/aurelheim/*` so Vite preserves the lazy chunk)
+- `tests/balance.test.ts`: 4 Node tests pinning every extracted table, checking deep-freeze immutability and verifying
+  `PHYS` and `ALDRIC_*` re-exports.
+
+### Changed
+
+- Wired `src/game/engine/physics.ts` (re-exporting `PHYS`), `src/game/game.ts`, `src/game/systems/hud.ts` (preserving
+  `RELIC_NAMES`), `src/game/combat/foes.ts`, `src/game/aurelheim/foes.ts`, `src/game/aurelheim/aldric.ts` (re-exporting
+  `ALDRIC_MAX_HP`, `ALDRIC_PHASE2_HP`, `ALDRIC_FINAL_HP`, `ALDRIC_PATIENCE`) and `src/game/aurelheim/index.ts`
+  (exposing `combat: AURELHEIM_COMBAT` on `AurelheimBundle`) to read from `src/game/data/` with bit-for-bit identical
+  values and arithmetic. Existing tests (`adventure.test.ts`, `aurelheim.test.ts`, `save.test.ts`) were left untouched.
+- Docs updated for T-004 (Done), TD-002 (Paid), TD-013 (updated), R-D3 (`[IMPLEMENTED]`) and doc corrections:
+  - `docs/design/DIFFICULTY_AND_BALANCE.md`: Configuration marked `[IMPLEMENTED]` with the actual `src/game/data/`
+    layout; corrected the line that wrongly called D-010 approved (D-010 is Proposed, Q-005).
+  - `docs/design/COMBAT_SYSTEM.md`, `ENEMY_DESIGN.md`, `BOSS_DESIGN.md`, `ITEMIZATION_AND_LOOT.md`,
+    `ECONOMY_AND_MERCHANTS.md`, `ENDGAME.md`, `docs/templates/ENEMY_TEMPLATE.md`: updated data locations and corrected
+    outdated save-field/combat details (`save.guardian` → `save.progress.flags.guardian`, `save.souls` debounced write
+    in `save.character.souls`, wall-bounce dash cooldown, barricade hits, Sentinel/Aldric shove, Aldric Phase I stall
+    safety net).
+  - `CLAUDE.md` (rule 6, layout, `npm run measure`; Definition of Done unchanged), `docs/CODING_STANDARDS.md`,
+    `docs/CORE_DESIGN_RULES.md`, `docs/TECHNICAL_DEBT.md`, `docs/TECHNICAL_ARCHITECTURE.md`,
+    `docs/SYSTEM_DEPENDENCIES.md`, `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`,
+    `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md` and `docs/production/TESTING_AND_QA.md` (including a
+    `[PROPOSED]` note to run `npm run measure` before and after gameplay changes).
+
+### Verified
+
+- `npm run check`: clean.
+- `npm test`: 28/28 pass (15 existing fairness/physics/art tests + 4 new balance pin tests + 9 Save v1 tests).
+- `npm run build`: succeeded (`art` 135.9 KiB; separate lazy chunk `dist/bundle/aurelheim-*.js` 52.01 kB preserved;
+  `dist/bundle/index-*.js` contains zero Aurelheim data definitions).
+- `npm run smoke`: 5/5 passed (Chrome).
+- `npm run measure`: exact match against `tests/balance-baseline.json` (captured before any game code edits).
+- Link and anchor check across `CLAUDE.md` and `docs/`: all local links and anchors resolve.
+
 ## 2026-12-07: Save v1, storage adapter and debounced writes (T-003, D-016, TD-003)
 
 ### Added

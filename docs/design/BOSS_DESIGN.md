@@ -24,7 +24,7 @@ The last of the Ember Order. "It does not hate you. It simply no longer remember
 | Aspect | Detail |
 | --- | --- |
 | Arena | The Guardian's Chamber (crypt columns 118–145). Portcullises close when you cross the trigger |
-| Health | 24. Phase two at 12 or less (half) |
+| Health | 24 (`GUARDIAN` in `src/game/data/feilheim.ts`). Phase two at 12 or less (half) |
 | Sweep | A quick close-range cut (under 44 px). 1 damage |
 | Slam | An overhead strike at mid range (under 70 px). 2 damage; dust and embers |
 | Charge | From range (over 120 px), a running charge. 2 damage. It **always ends against a wall**, and the impact staggers the Guardian for a free punish (tested) |
@@ -32,7 +32,7 @@ The last of the Ember Order. "It does not hate you. It simply no longer remember
 | Phase two | A roar that **shoves** the player away (no damage). Then a faster tempo (×0.78), more sweeps, a faster charge (235 against 215 px/s), slams that send ground shockwaves both ways, shorter recoveries |
 | Reduced motion | No shudder on the wind-ups |
 | Reward | 30 souls, an ember flask, a relic the player lacks, the `guardian` achievement. The exit gates open and, after a beat, the golden memory portal to Aurelheim appears |
-| Persistence | `save.guardian`: later visits find it at rest and the arena open |
+| Persistence | `save.progress.flags.guardian`: later visits find it at rest and the arena open |
 
 ## King Aldric the Radiant `[IMPLEMENTED]` (Realm II, Aurelheim, a memory)
 
@@ -42,13 +42,13 @@ memory shows how Aurelheim fell.
 | Aspect | Detail |
 | --- | --- |
 | Arena | The Sunlit Court (columns 254–279); a golden light barrier closes it |
-| Health | 44. Phase II at 27 or less; the final threshold at 9 or less (`ALDRIC_*` in `aurelheim/aldric.ts`) |
+| Health | 44. Phase II at 27 or less; the final threshold at 9 or less (`ALDRIC` in `src/game/data/aurelheim.ts`, re-exported as `ALDRIC_*` from `aurelheim/aldric.ts`) |
 | Attacks | Sovereign's Blade (a golden slash with a wide crescent), Royal Judgment (telegraphed pillars of light over the player), Crown of Radiance (a spaced fan of orbs), Sacred Dominion (floor runes that glow, then erupt) |
 | Defence | Radiant Aegis: while he stands or walks, his light turns a blade aside with a clang and pushes the player back. He can be hurt while he winds up or recovers from an attack. Divine Protection (Phase I, once he is below 40 health): a ward that absorbs one hit |
 | Phase I | Calm and fair |
 | Phase II | Crimson eyes flare and the magic shows crimson streaks. Hazards clear before he speaks: "Enough." / "You still believe this is a battle you can win." The music shifts |
-| Ending | A player who reaches the final threshold triggers his overwhelming judgment, earning `radiant-defiance` and his bark "You fight well. Now see what you were fighting." Losing at any phase also leads into the cinematic defeat ("You cannot save a kingdom that does not wish to be saved." / "Let history remember me as its light."). If a player only evades, after 55 s in Phase II he ends the duel himself, without the recognition |
-| Aftermath | "Wake up." You wake at the Awakening Grounds: "The memory fades. But the darkness remains." Sets `aurelheimCompleted` and the `forgotten-memory` achievement |
+| Ending | A player who reaches the final threshold triggers his overwhelming judgment, earning `radiant-defiance` and his bark "You fight well. Now see what you were fighting." Losing at any phase also leads into the cinematic defeat ("You cannot save a kingdom that does not wish to be saved." / "Let history remember me as its light."). Safety nets prevent endless stalls: Phase I advances to Phase II after 42 s (`ALDRIC.phase1StallLimit`), and if a player only evades in Phase II, after 55 s (`ALDRIC_PATIENCE`) he ends the duel himself, without the recognition |
+| Aftermath | "Wake up." You wake at the Awakening Grounds: "The memory fades. But the darkness remains." Sets `save.progress.flags.aurelheimCompleted` and the `forgotten-memory` achievement |
 | Tuning | Tuned with playtest bots (careful, masher, idle, evader). A careful player sees his whole kit and reaches the final threshold in about a minute |
 | Known issue | The file's header comment still names the old thresholds 16 and 5 (BUG-003) |
 

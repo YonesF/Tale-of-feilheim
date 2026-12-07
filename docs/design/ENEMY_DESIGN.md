@@ -20,7 +20,8 @@ Single source of truth for the enemy roster, enemy stats and behaviour rules, an
 
 ## Roster `[IMPLEMENTED]`
 
-Values were read from the code on 2026-12-07. Damage is 1 unless stated otherwise.
+Values live in `src/game/data/feilheim.ts` and `src/game/data/aurelheim.ts` (moved unchanged in T-004). Damage is 1
+unless stated otherwise.
 
 | Enemy | Realm | HP | Behaviour (states) | Counterplay | Drops |
 | --- | --- | ---: | --- | --- | --- |
@@ -39,7 +40,8 @@ Values were read from the code on 2026-12-07. Damage is 1 unless stated otherwis
 - **Gaps:**
   - Feilheim's own realm has only two enemy types, and no elites or mini-boss.
   - The Gilded Champion is the only elite-like foe, and it is a separate class, not a modifier.
-  - Enemy stats live in constructors (TD-002), and spawning uses a `switch` (TD-004).
+  - Enemy stats now live in `src/game/data/feilheim.ts` and `src/game/data/aurelheim.ts` (T-004 done); spawning still
+    uses a `switch` (TD-004, T-005).
 
 ## Proposed `[PROPOSED]`
 
@@ -70,7 +72,7 @@ interface FoeDef { kind: FoeKind; hp: number; damage: number; souls: [number, nu
 // registry: kind → { def, create(x, y, ctx) }   (replaces Game.spawnFoe's switch; TD-004)
 ```
 
-Numbers move into data first (T-004), then the registry (T-005). Behaviour stays in the classes.
+Numbers now live in `src/game/data/` (T-004 done); the registry is next (T-005). Behaviour stays in the classes.
 
 ### Families for future realms
 

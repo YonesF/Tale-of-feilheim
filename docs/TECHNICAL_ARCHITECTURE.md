@@ -28,6 +28,7 @@ src/game/
   game.ts                class Game: simulation, combat, pickups, traps, arenas, Aurelheim glue, rendering
   game.css               styles for the game's DOM layer
   engine/                core.ts (Loop, Input, Renderer, Particles, loadImage), physics.ts, feel.ts, light.ts
+  data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables)
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
   combat/                types.ts (Box, World API), foes.ts (Foe base, Skeleton, Crow, Guardian, Dummy)
   systems/               ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), save.ts (Save v1)
@@ -37,10 +38,10 @@ src/content/             portfolio text the panels show (types.ts plus data file
 src/lib/url.ts           base-URL helpers, PORTFOLIO_URL
 src/styles/              tokens.css, fonts.css (+ fonts/*.woff2), base.css
 src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas.ts, ui-icons.ts
-scripts/                 build-art.ts, preview-art.ts, art/* (painters, palettes), lib/* (pixmap, PNG encode/decode)
+scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, art/* (painters, palettes), lib/* (pixmap, PNG, CDP)
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
-tests/                   adventure.test.ts, aurelheim.test.ts, save.test.ts
+tests/                   adventure.test.ts, aurelheim.test.ts, balance.test.ts, save.test.ts, balance-baseline.json
 ```
 
 ## Runtime flow
@@ -83,7 +84,7 @@ tests/                   adventure.test.ts, aurelheim.test.ts, save.test.ts
 | `core.ts` `Input` | Maps key codes to 11 `Action`s. Keeps `down` and `pressed` sets, calls `onAction` on presses, binds touch buttons (`bindButton`), and passes keys to the UI while `uiCapture` is set |
 | `core.ts` `Renderer` | Integer-scaled canvas: the logical height targets 216 px (230 in portrait), the width is at most 560 px, and the height at most 270 px (300 in portrait). Draws atlas frames by key (`draw`, `drawFeet`), pre-tints frames, and draws glows |
 | `core.ts` `Particles` | A fixed-size pool (140 or 320) of typed particles |
-| `physics.ts` | `PHYS` constants, `moveBody()` (axis-separated tile collision with one-way platforms), `Cell` types, the `TileMap` interface |
+| `physics.ts` | `PHYS` (re-exported from `data/player.ts`), `moveBody()` (axis-separated tile collision with one-way platforms), `Cell` types, the `TileMap` interface |
 | `feel.ts` `Feel` | Hitstop, trauma-based screen shake (skipped under reduced motion) and slow motion |
 | `light.ts` `Lighting` | The dithered darkness overlay with point lights and lit edges, used in the crypt |
 
@@ -133,7 +134,8 @@ tests/                   adventure.test.ts, aurelheim.test.ts, save.test.ts
 ## Realm bundles
 
 - `src/game/aurelheim/index.ts` exports `loadAurelheimBundle()`. It dynamically imports Realm II's code (its own
-  Vite chunk) and loads its art, then returns the foe classes, the draw functions, the images and the audio.
+  Vite chunk, including `src/game/data/aurelheim.ts`) and loads its art, then returns the foe classes, combat hazard
+  table (`combat: AURELHEIM_COMBAT`), draw functions, images and audio.
 - `Game` preloads the bundle when the player enters the crypt (`preloadAurelheim()`). The memory portal appears once
   the Guardian is beaten.
 - `enterAurelheim()` and `leaveAurelheim()` start and stop the realm's music and theme.
@@ -243,7 +245,7 @@ approval where rule 2 of CLAUDE.md applies.
 
 | Target | Why | First step |
 | --- | --- | --- |
-| `src/game/data/` balance and content tables (player, blade, dash, relics, blessings, foes, drops, bosses) | Tuning without code changes (R-D3) | T-004: move the values without changing any of them; tests pin them |
+| `src/game/data/` balance and content tables (player, blade, dash, relics, blessings, foes, drops, bosses) | Tuning without code changes (R-D3) | `[IMPLEMENTED]` T-004 (`src/game/data/*.ts`, `tests/balance.test.ts`, `npm run measure`) |
 | Registries: `FoeKind` → factory, entity kind → handler | New content without editing the core (TD-004) | T-005: foe registry |
 | Systems split out of `Game`: player controller, combat resolution, pickups and economy, traps, arena and boss flow, area loader, world renderer | Smaller files with clear owners (TD-001) | T-006: extract the player controller |
 | `RealmModule` interface: `load()`, `onEnter()`, `update()`, `render()`, `onLeave()`, plus its own state | Realm III and later plug in without touching `Game` (D-015) | Move Aurelheim's arrays and systems behind it |

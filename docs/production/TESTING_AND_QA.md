@@ -8,9 +8,10 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, Save v1 | `[IMPLEMENTED]`, 24 tests |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, Save v1 | `[IMPLEMENTED]`, 28 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, a panel, Esc to title, second Begin, no console/network errors | `[IMPLEMENTED]` T-002 |
+| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill & drops against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004 |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
 | Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
 | Release QA | Platform checklists | Desktop builds, Steam features | `[PROPOSED]` M9 |
@@ -37,6 +38,11 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 - Aldric moves through Phase I → II → III without a double trigger or softlock;
 - Aldric's Phase II patience ends a duel the player only evades;
 - the physics never traps a body inside a wall.
+
+**`tests/balance.test.ts`:**
+
+- pins every value in `src/game/data/` (`player.ts`, `relics.ts`, `drops.ts`, `feilheim.ts`, `aurelheim.ts`), checks
+  relic/blessing texts and order, verifies `PHYS` and `ALDRIC_*` re-exports, and asserts every table is deep-frozen.
 
 **`tests/save.test.ts`:**
 
@@ -68,6 +74,26 @@ It fails on any `console.error`, uncaught exception, or failed HTTP/network load
 4. Pressing `M` opens the Map panel (`#g-panel-h`, pausing the loop) and pressing `Esc` closes it and resumes play.
 5. Pressing `Esc` returns to the title screen (stopping the first game's loop), and clicking Begin a second time mounts
    a fresh `Game` instance.
+
+## Balance measurement `[IMPLEMENTED]`
+
+`npm run measure` runs `scripts/measure.ts` (sharing headless browser CDP helpers in `scripts/lib/cdp.ts` with
+`scripts/smoke.ts`) and compares live measurements against the committed baseline in `tests/balance-baseline.json`,
+exiting non-zero on any mismatch:
+
+- **In Node:** imports every Feilheim and Aurelheim foe/boss class directly (stubbing `Math.random()` for deterministic
+  drop min/max) and measures hits-to-kill (base and Bloodstone), soul drops, flask chances, attack wind-up/active/recover
+  timings, speeds, damages and Aldric's phase thresholds and patience timer.
+- **In the browser (`window.__game`):** silences audio, stops the loop, injects input and steps `update(1 / 60)` to
+  measure run distance/speed (base and Wanderer's Grace), full and short-cut jump height, blade swing frames/box/damage/recoil,
+  dash distance/duration/shield/cooldown across all 4 Phantom Sigil × Blessing of Wind combinations plus wall-bounce
+  cooldown, health/Emberheart/ward/invulnerability/hurt stun/knockback/shove/flask heal, and soul drops (Blessing of
+  Souls, 40-soul cap, urn min/max, relic chest fallback).
+
+- `[PROPOSED]` Run `npm run measure` before and after every change to gameplay code (refactors such as T-005 and T-006
+  should keep an exact match; intentional balance changes update `tests/balance-baseline.json` via
+  `npm run measure -- --update` alongside `tests/balance.test.ts`). This is a proposal and does not change the
+  Definition of Done in `CLAUDE.md`.
 
 ## What needs a test `[PROPOSED]`
 
