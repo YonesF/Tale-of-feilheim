@@ -9,12 +9,12 @@ starting point is [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 
 | Item | State |
 | --- | --- |
-| Current phase | **Phase 0 delivered.** Phase 1 (M1, Core foundation) is next |
-| Last change | `docs/READING_ROADMAP.md`: the order in which to read and follow the docs (2026-12-07). No game code changed |
-| Before that | The Phase 0 documentation (`CLAUDE.md` and `docs/`); before it, the game's extraction from the portfolio. Both 2026-12-07; see CHANGELOG.md |
-| Version control | **None yet.** T-001 waits for the owner's OK (Q-006) |
-| Waiting on the owner | Q-001–Q-015 in [DECISION_LOG.md](DECISION_LOG.md#open-questions). The urgent ones are Q-006, Q-002, Q-003, Q-004, Q-005, and D-016 before T-003. In order: [READING_ROADMAP.md](READING_ROADMAP.md#stage-2-decide-what-unblocks-the-work-now-the-owner) |
-| Next task | T-001, then the queue in [CURRENT_TASKS.md](CURRENT_TASKS.md) |
+| Current phase | **Phase 1 (M1, Core foundation) in progress.** T-001 and T-015 done; T-002 is next |
+| Last change | T-001 & T-015: local git repository on `main`, `.gitattributes`, `.editorconfig`, `LICENSE`, and baseline commit (2026-12-07; D-023, D-024). No game code, art or tests changed |
+| Before that | `docs/READING_ROADMAP.md`, the Phase 0 documentation (`CLAUDE.md` and `docs/`), and the extraction from the portfolio (all 2026-12-07; see CHANGELOG.md) |
+| Version control | **Local git repository on `main`** (D-023; no remote). `.gitattributes` enforces LF in the index and marks binary files; baseline commit verified clean |
+| Waiting on the owner | Q-001–Q-005, Q-007–Q-013, Q-015 in [DECISION_LOG.md](DECISION_LOG.md#open-questions) (Q-006 and Q-014 answered). Urgent: D-016 before T-003, and Q-002–Q-005 before M2. In order: [READING_ROADMAP.md](READING_ROADMAP.md#stage-2-decide-what-unblocks-the-work-now-the-owner) |
+| Next task | T-002 (browser smoke test), then the queue in [CURRENT_TASKS.md](CURRENT_TASKS.md) |
 
 ## System status
 
@@ -39,10 +39,11 @@ starting point is [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 
 | Check | Result | When |
 | --- | --- | --- |
-| `npm run check` | Clean | 2026-12-07, after the docs were written (see CHANGELOG) |
-| `npm test` | 15/15 pass | 2026-12-07, after the docs were written |
-| Docs against the code | Links, anchors, paths and cited symbols checked by a script; mismatches fixed | 2026-12-07, after the docs were written |
-| `npm run build` | OK (also served from a subfolder) | 2026-12-07, extraction session |
+| `npm run check` | Clean | 2026-12-07, T-001 (after baseline commit) |
+| `npm test` | 15/15 pass (277 ms) | 2026-12-07, T-001 (after baseline commit) |
+| `npm run build` | OK (art 135.9 KiB in 642 ms; Vite 230 ms; `git status` stayed clean) | 2026-12-07, T-001 (after baseline commit) |
+| `git ls-files --eol` | 123 text files `i/lf` (66 `w/lf`, 57 portfolio-copied `w/crlf`); 35 binary files `i/-text w/-text` | 2026-12-07, T-001 |
+| Docs against the code | Links and anchors across `CLAUDE.md` and `docs/` (46 files, 370 local links) checked by script; all resolve | 2026-12-07, T-001 |
 | Browser playtest | Title, movement, combat, panels, exits, Aurelheim chunk | 2026-12-07, extraction session ([PROJECT_AUDIT.md](PROJECT_AUDIT.md#scope-and-method)) |
 | Performance baseline | **Not measured** | T-012 |
 | Full playthrough (crypt, Guardian, Aurelheim, Aldric) in this build | **Not done** | Part of T-002 and T-012 |

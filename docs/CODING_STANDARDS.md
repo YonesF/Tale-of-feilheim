@@ -50,9 +50,12 @@ How code is written in this project. Most of these rules describe how the existi
 
 - `[IMPLEMENTED]` 2-space indent, single quotes, semicolons, trailing commas in multi-line literals, no tabs.
 - `[IMPLEMENTED]` Most lines stay under about 140 characters; 112 of the 8170 lines in `src/game` are longer.
-- `[PROPOSED]` (TD-012) Add an `.editorconfig` that sets LF line endings, and with T-001 a `.gitattributes` that
-  normalises the CRLF files copied from the portfolio. A formatter (Prettier, set to the current style) would be a
-  new dev dependency, so it is a decision for the owner.
+- `[IMPLEMENTED]` (T-001, T-015) `.editorconfig` enforces UTF-8, LF line endings, 2-space indent, a final newline
+  and trailing-whitespace trimming (off for `*.md`). `.gitattributes` enforces LF in the git index
+  (`* text=auto eol=lf`, overriding system `core.autocrlf=true` and normalising the 57 portfolio-copied CRLF files
+  in the repository) and explicitly marks binary formats (`png`, `jpg`, `webp`, `pdf`, `woff`, `woff2`, `ico`).
+- `[PROPOSED]` (TD-012) A linter or formatter (such as Prettier, set to the current style) would be a new dev
+  dependency, so it remains a decision for the owner.
 
 ## Structure
 
@@ -105,8 +108,11 @@ The build is deterministic, so a diff in the generated files means the art reall
 - Each test states one rule in its name. Fairness and physics rules (R-C3–R-C6) always get a test.
 - Strategy and coverage targets: [production/TESTING_AND_QA.md](production/TESTING_AND_QA.md).
 
-## Commits `[OPEN]` (Q-006)
+## Commits `[IMPLEMENTED]` (D-023)
 
-The project has no git repository yet. Once it does, commit only when the owner asks. The commit conventions (message
-language, author, one change per commit) are the owner's to set. The portfolio uses Norwegian messages and one file
-per commit, but that has not been confirmed for this project.
+- Default branch: `main`. The repository is local only for now (no remote, no pushing).
+- Author identity: configured locally for this repository (`YonesF <Strutsensau@hotmail.com>`).
+- Commit messages in English: a short subject in the imperative, then the **why** if it is not obvious.
+- One logical change per commit.
+- No `Co-Authored-By` line in commit messages.
+- Commit and push only when the owner asks (CLAUDE.md rule 10). Do not amend or rewrite commits without asking.

@@ -4,17 +4,18 @@ Which docs to read and follow, and in what order: now, and at each milestone. [I
 which doc owns which topic; this file is the route through them. It follows
 [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md): when the milestones change, change this route to match.
 
-**You are here (2026-12-07):** M0, the audit and the docs, is delivered. Stages 1 and 2 come next: get your bearings,
-then the owner's decisions. M1 starts once Q-006 is answered. Update this line when a stage or a milestone is done.
+**You are here (2026-12-07):** M0 is delivered, Q-006 and Q-014 are answered (D-023, D-024), and M1 has started.
+T-001 (version control) and T-015 (`.editorconfig`) are done. **Next: T-002 (browser smoke test)** in Stage 3;
+Stage 2 still needs D-016 before T-003 and Q-002–Q-005 before M2. Update this line when a stage or a milestone is done.
 
 ```mermaid
 flowchart LR
-  S1["1 · Get your bearings<br/>CLAUDE.md, status,<br/>vision, audit"] --> S2["2 · Decide<br/>Q-006 first, then<br/>Q-002 to Q-005"]
-  S2 --> S3["3 · Build M1<br/>the task queue and<br/>each task's docs"]
+  S1["1 · Get your bearings<br/>CLAUDE.md, status,<br/>vision, audit"] --> S2["2 · Decide<br/>D-016 before T-003,<br/>Q-002 to Q-005"]
+  S2 --> S3["3 · Build M1<br/>T-002 next, and<br/>each task's docs"]
   S3 --> S4["4 · Design M2<br/>the whole game first,<br/>then each system"]
   S4 --> S5["5 · Later<br/>one set of docs<br/>per milestone"]
-  style S1 stroke-width:3px
   style S2 stroke-width:3px
+  style S3 stroke-width:3px
 ```
 
 ## Stage 1: Get your bearings (now)
@@ -37,8 +38,8 @@ recommendation; the docs beside it give the background.
 
 | Decision | Read first | Unblocks |
 | --- | --- | --- |
-| Q-006 Version control: git, a private remote, the commit conventions | [CURRENT_TASKS.md](CURRENT_TASKS.md#t-001-version-control), [CODING_STANDARDS.md](CODING_STANDARDS.md#commits-open-q-006) | T-001, and with it the rest of M1 |
-| Q-014 The licence; decide it with Q-006 if the code goes to a remote | [ASSET_MANAGEMENT.md](production/ASSET_MANAGEMENT.md#licences-and-provenance) | A remote repository; the release |
+| Q-006 *(answered, D-023)* Version control: local git on `main`, English imperative commits, no remote | [CURRENT_TASKS.md](CURRENT_TASKS.md#done), [CODING_STANDARDS.md](CODING_STANDARDS.md#commits-implemented-d-023) | Unblocked T-001 and M1 |
+| Q-014 *(answered, D-024)* Proprietary `LICENSE` ("All rights reserved", Yones Feili) | [ASSET_MANAGEMENT.md](production/ASSET_MANAGEMENT.md#licences-and-provenance) | Unblocked T-001; portfolio repo provenance still `[VALIDATE]` |
 | D-016 The new save format (save v1) | [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#save-v1-proposed-d-016-task-t-003) | T-003 |
 
 **During M1, because M2 cannot start without them:**
@@ -75,7 +76,7 @@ M1 makes the code safe to grow without changing how the game plays
 
 | Task | Follow |
 | --- | --- |
-| T-001 Version control | [CODING_STANDARDS.md](CODING_STANDARDS.md#commits-open-q-006); TD-011 and TD-012 in [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md#register) |
+| T-001 Version control *(done 2026-12-07)* | [CODING_STANDARDS.md](CODING_STANDARDS.md#commits-implemented-d-023); TD-011 and TD-012 in [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md#register) |
 | T-002 Browser smoke test | [TESTING_AND_QA.md](production/TESTING_AND_QA.md#layers) and its [playtest harness](production/TESTING_AND_QA.md#playtest-harness) |
 | T-003 Save v1 | [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#persistence); D-016 |
 | T-004 Balance data tables | [DIFFICULTY_AND_BALANCE.md](design/DIFFICULTY_AND_BALANCE.md#configuration-proposed), [COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md#player-kit-implemented), [ENEMY_DESIGN.md](design/ENEMY_DESIGN.md#roster-implemented) |

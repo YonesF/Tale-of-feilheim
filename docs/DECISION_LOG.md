@@ -37,6 +37,8 @@ owner answers; the linked `Q-###` asks the question.
 | D-020 | 2026-12-07 | Ember is the ability resource (ember arts) | Proposed |
 | D-021 | 2026-12-07 | Equipment slots, and relics in limited slots | Proposed |
 | D-022 | 2026-12-07 | Souls double as experience (Kindling) with four attributes | Proposed |
+| D-023 | 2026-12-07 | Version control: local git repo on `main`, English imperative commits, one logical change per commit, no remote | Implemented |
+| D-024 | 2026-12-07 | Proprietary licence (`LICENSE`, Yones Feili, all rights reserved); CV and portrait stay committed until Q-002 | Implemented |
 
 ### D-001: A standalone game project
 
@@ -152,6 +154,30 @@ The places stay; the portfolio panels go.
   - The alternative is separate experience that levels you automatically.
   - [design/PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md).
 
+### D-023: Version control and commit conventions (answers Q-006)
+
+- **Approval:** the owner answered Q-006 on 2026-12-07.
+- **What:**
+  - Local git repository initialised in the project folder on default branch `main`, with repository-local identity
+    `YonesF <Strutsensau@hotmail.com>` (matching `C:/Users/Danie/.git/config`).
+  - Commit messages in English: a short subject in the imperative, followed by the *why* if not obvious; one logical
+    change per commit; no `Co-Authored-By` trailer.
+  - No remote and no pushes for now; the repository stays local on this PC.
+  - `.gitattributes` enforces LF in the index (`* text=auto eol=lf`, overriding system `core.autocrlf=true`) and
+    explicitly marks binary formats (`png`, `jpg`, `webp`, `pdf`, `woff`, `woff2`, `ico`). The 57 portfolio-copied
+    text files that had CRLF on disk were left untouched in the working tree (`i/lf`, `w/crlf`).
+  - `.editorconfig` codifies UTF-8, LF, 2-space indent, final newline and trailing-whitespace trimming (off for `*.md`).
+  - `public/assets/Yones-Feili-CV.pdf` and `public/assets/yones.webp` stay committed as-is while Q-002 remains open.
+- **Consequences:** T-001, T-015 and TD-011 are closed; TD-012 is partially addressed. Commits and pushes still happen
+  only when the owner asks (CLAUDE.md rule 10), and commits are not amended or rewritten unprompted.
+
+### D-024: Project licence (answers Q-014)
+
+- **Approval:** the owner answered Q-014 on 2026-12-07.
+- **What:** add a root `LICENSE` file stating `Copyright (c) 2026 Yones Feili. All rights reserved.`
+- **Consequences:** the standalone project now carries an explicit proprietary copyright notice. Whether the earlier
+  `YonesF/Portfolio` repository is public and what its Apache-2.0 `LICENSE` covers remains `[VALIDATE]` before release.
+
 ## Open questions
 
 | ID | Question | Recommendation | Blocks |
@@ -161,7 +187,6 @@ The places stay; the portfolio panels go.
 | Q-003 | Approve the genre position (D-008)? | Yes | M2 design |
 | Q-004 | Approve the death model (D-009), choose Ember Remnant (A) or share lost (B), and decide whether flasks become carried items (belt) instead of healing on pickup | D-009 with option A; carried flasks | M2 descent and economy |
 | Q-005 | Approve the ×10 number scale (D-010)? Should there also be random critical hits, beside the positional ones? | Yes to ×10; positional crits only at first | M2 balance; M3 |
-| Q-006 | **Version control.** May Claude initialise git and make a baseline commit? A remote (a private repository)? Conventions: author, message language (the portfolio uses Norwegian), one change per commit? | Yes, with a private remote | T-001 |
 | Q-007 | **Aurelheim's role.** Does it stay a one-time memory with a scripted defeat (a prologue or flashback)? Should it leave a keepsake reward? Will a present-day Aurelheim come later? | Keep it a memory; add a small keepsake reward; decide on a present-day realm in M4 | M2 (reward), M4 |
 | Q-008 | **Taller areas.** Lift the 15-row limit with a vertical camera? | Yes, before M4, as a tested engine extension that leaves existing areas unchanged | M4 level design |
 | Q-009 | **Languages.** English only at launch? Which languages later? | English at launch; string tables from M2 | M2, M8 |
@@ -169,5 +194,11 @@ The places stay; the portfolio panels go.
 | Q-011 | **Scope of 1.0.** How many realms, and how many hours? | Decide after the M2 playtests, with real throughput numbers | M4 planning |
 | Q-012 | **Production method.** Code-painted art only, or hand-made PNG sheets too? Procedural audio only, or recorded music too? | Allow hand-made PNGs through a palette and scale check; keep audio procedural unless the owner wants recorded music | M2 art throughput |
 | Q-013 | **The 3 portfolio achievements** (`cartographer`, `eclipse`, `old-words`). | Re-create `eclipse` and `old-words` as secrets inside the game; drop `cartographer` or redefine it as "visit every region" | T-014; M9 achievements |
-| Q-014 | **Licence and IP.** The portfolio repository holds an Apache-2.0 `LICENSE` file; whether that repository is public is not confirmed here. This project has no licence. | Give this project an explicit proprietary notice ("all rights reserved"). Know that code already published under an open licence generally stays usable under it | Release; T-001 |
 | Q-015 | **Assists.** Offer accessibility assists (game speed, longer invulnerability, less damage) without locking content or achievements? | Yes, in M8 | M8 |
+
+### Answered questions
+
+| ID | Question | Answered | Decision |
+| --- | --- | --- | --- |
+| Q-006 | **Version control.** Git initialisation, remote, identity, commit conventions, and portfolio assets at baseline | 2026-12-07 | [D-023](#d-023-version-control-and-commit-conventions-answers-q-006) |
+| Q-014 | **Licence and IP.** Project licence notice for the standalone repository (portfolio repo Apache-2.0 scope remains `[VALIDATE]`) | 2026-12-07 | [D-024](#d-024-project-licence-answers-q-014) |

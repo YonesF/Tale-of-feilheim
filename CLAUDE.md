@@ -11,11 +11,13 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
 
 ## Where things stand
 
-- **Phase 0 (audit and documentation) was delivered on 2026-12-07.** The open questions in
-  [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers. **Next: Phase 1, Core Foundation.**
+- **Phase 0 (audit and documentation) was delivered on 2026-12-07. Phase 1 (M1, Core foundation) is underway:**
+  T-001 (version control) and T-015 (`.editorconfig`) are done; remaining open questions in
+  [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
-- **The project is not under version control yet (task T-001).** Until it is, there is no undo: never delete
-  files or rewrite many files in one pass.
+- **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
+  in the index and marking binary files. Follow [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md#commits-implemented-d-023)
+  and rule 10 below.
 
 ## Start of every session
 

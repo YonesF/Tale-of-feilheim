@@ -3,6 +3,47 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-07: Version control, editor config and licence (T-001, T-015, D-023, D-024)
+
+### Added
+
+- Local git repository on `main` (no remote) with repository-local author identity `YonesF <Strutsensau@hotmail.com>`
+  and the baseline commit (`158` files; `node_modules/` and `dist/` stay ignored).
+- `.gitattributes`: `* text=auto eol=lf` plus explicit `binary` rules for `png`, `jpg`, `webp`, `pdf`, `woff`,
+  `woff2` and `ico`.
+- `.editorconfig`: UTF-8, LF, 2-space indent, final newline, trailing-whitespace trimming (off for `*.md`).
+- `LICENSE`: `Copyright (c) 2026 Yones Feili. All rights reserved.` (D-024).
+
+### Changed
+
+- `docs/DECISION_LOG.md`: recorded D-023 and D-024; marked Q-006 and Q-014 as answered.
+- `docs/CODING_STANDARDS.md`: documented `.editorconfig`, `.gitattributes` and the commit conventions (D-023).
+- `docs/CURRENT_TASKS.md`: moved T-001 and T-015 to Done; T-002 is next.
+- `docs/TECHNICAL_DEBT.md`: marked TD-011 paid, updated TD-012 (`.editorconfig` done; lint/formatter still open), and
+  noted `LICENSE` under the portfolio-licence risk.
+- `docs/production/ASSET_MANAGEMENT.md`: recorded `LICENSE` (D-024) in the licences table.
+- `CLAUDE.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/DEVELOPMENT_ROADMAP.md` and `docs/READING_ROADMAP.md`: updated
+  version-control state and M1 progress (next: T-002).
+- `docs/PROJECT_AUDIT.md` left unchanged as a dated snapshot; byte inspection confirmed 57 of 120 text files copied
+  from the portfolio had CRLF line endings on disk, so its Tooling finding was accurate.
+
+### Game code
+
+No changes to game code, art or tests. Working-tree bytes of the 57 portfolio-copied CRLF files were left untouched
+while Git normalises them to LF in the index (`i/lf`).
+
+### Verified
+
+- Pre-init scan of 155 workspace files outside `node_modules/` and `dist/` (plus 43 files in `dist/`): 0 zero-length
+  files, 0 all-zero-byte files, no `.env` files, no `.claude/settings.local.json`, no secret patterns.
+- `npm run check`: clean.
+- `npm test`: 15/15 pass (277 ms).
+- `npm run build`: succeeded (`art` 135.9 KiB in 642 ms; Vite 230 ms); `git status` stayed clean after the art
+  repaint.
+- `git ls-files --eol`: all 123 text files are `i/lf` (`66` `w/lf`, `57` portfolio-copied `w/crlf`) with
+  `attr/text=auto eol=lf`; all 35 binary files are `i/-text w/-text`.
+- Link and anchor check across `CLAUDE.md` and `docs/` (46 Markdown files, 370 local links): 0 broken links or anchors.
+
 ## 2026-12-07: Reading roadmap
 
 ### Added

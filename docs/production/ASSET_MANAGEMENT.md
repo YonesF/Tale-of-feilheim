@@ -37,14 +37,14 @@ There are no audio files: all sound is synthesised ([AUDIO_DIRECTION.md](AUDIO_D
 
 | Asset | Licence or right | Status | Action |
 | --- | --- | --- | --- |
-| Code-painted art and sounds | Made in this project | `[IMPLEMENTED]` | The project's licence applies (Q-014) |
+| Code-painted art and sounds | Made in this project | `[IMPLEMENTED]` | The project's proprietary `LICENSE` applies (D-024) |
 | Jersey 10 | Commonly distributed under the SIL Open Font License 1.1 | `[VALIDATE]` | Confirm the source and licence; ship the licence text with builds and list it in the credits |
 | Alegreya Sans | Commonly distributed under the SIL Open Font License 1.1 | `[VALIDATE]` | Same |
 | Pixel Operator | Licence not recorded in this repository | `[VALIDATE]` | Find the original source and licence before any release |
 | Logos (Google, Microsoft, Shell, Kartverket, UiA, Pizzabakeren, Tangen) | Third-party trademarks | **Blocks release** | Remove from the commercial build (Q-002) |
 | Portrait, CV | The owner's personal data | **Owner's decision** | Q-002. The recommendation is to keep them out of the commercial build |
 | Project screenshots | Owner or client work `[VALIDATE]` | **Owner's decision** | Q-002 |
-| The code in the portfolio repository | That repository holds an Apache-2.0 `LICENSE` file | `[VALIDATE]` | Q-014: does it cover the game's code and art, and is the repository public? Choose this project's licence (for example, all rights reserved) |
+| The code in the portfolio repository | That repository holds an Apache-2.0 `LICENSE` file | `[VALIDATE]` | This standalone project has a proprietary `LICENSE` (D-024); `[VALIDATE]` whether the portfolio repository is public and what its Apache-2.0 licence covers |
 
 ## Rules `[PROPOSED]`
 

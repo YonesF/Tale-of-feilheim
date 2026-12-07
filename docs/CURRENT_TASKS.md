@@ -13,36 +13,24 @@ These decisions shape later work. Their details and recommendations are in
 
 | Question | Needed before |
 | --- | --- |
-| **Q-006** Version control: may git be set up, and with which conventions? | T-001 |
 | **D-016** Save v1: approve the new save format (old saves migrate to it) | T-003 |
 | **Q-002** Portfolio content: what happens to the CV, portrait, logos and portfolio panels? | M2 hub work |
 | **Q-003** Genre position (D-008) · **Q-004** death model (D-009) · **Q-005** number scale (D-010) | M2 design |
-| Q-001, Q-007–Q-015 | Listed per milestone in the decision log |
+| Q-001, Q-007–Q-013, Q-015 | Listed per milestone in the decision log |
 
-## The next ten tasks
+## The next tasks
 
 | # | ID | Task | Priority | Depends on |
 | ---: | --- | --- | --- | --- |
-| 1 | T-001 | Version control | P0 | Q-006 |
-| 2 | T-002 | Browser smoke test | P0 | T-001 (preferred) |
-| 3 | T-003 | Save v1 | P0 | D-016 (the owner's OK) |
-| 4 | T-004 | Balance data tables (no value changes) | P0 | T-002 |
-| 5 | T-005 | Foe registry | P0 | T-004 |
-| 6 | T-006 | Split `game.ts`, step 1: player controller | P0 | T-002, T-004 |
-| 7 | T-007 | Fix BUG-001 (panel overflow) | P1 | — |
-| 8 | T-008 | Fix BUG-002 (hidden toasts) | P1 | — |
-| 9 | T-009 | Pause menu, settings, UI components | P1 | T-003 (settings storage) |
-| 10 | T-010 | Gamepad support | P1 | T-009 (focus navigation) |
-
-### T-001 Version control
-
-- `git init` in the project folder.
-- A `.gitattributes` that normalises text to LF, which fixes the CRLF/LF mix (TD-011), and an `.editorconfig`.
-- A baseline commit of the current state. `node_modules/` and `dist/` stay ignored; the generated art stays
-  committed.
-- **Needs the owner's OK** and their conventions: author, commit message language, whether to push to a private
-  remote.
-- **Done when** `git status` is clean after the baseline commit and `git ls-files --eol` shows LF everywhere.
+| 1 | T-002 | Browser smoke test | P0 | T-001 (done) |
+| 2 | T-003 | Save v1 | P0 | D-016 (the owner's OK) |
+| 3 | T-004 | Balance data tables (no value changes) | P0 | T-002 |
+| 4 | T-005 | Foe registry | P0 | T-004 |
+| 5 | T-006 | Split `game.ts`, step 1: player controller | P0 | T-002, T-004 |
+| 6 | T-007 | Fix BUG-001 (panel overflow) | P1 | — |
+| 7 | T-008 | Fix BUG-002 (hidden toasts) | P1 | — |
+| 8 | T-009 | Pause menu, settings, UI components | P1 | T-003 (settings storage) |
+| 9 | T-010 | Gamepad support | P1 | T-009 (focus navigation) |
 
 ### T-002 Browser smoke test
 
@@ -131,7 +119,6 @@ These decisions shape later work. Their details and recommendations are in
 | T-012 | Performance baseline: five scenes, `loop.perf`, recorded in DEVELOPMENT_STATUS | P1 | PERFORMANCE_STANDARDS |
 | T-013 | Fix BUG-003: correct the header comment of `aldric.ts` | P3 | Trivial |
 | T-014 | Resolve BUG-004: remove, hide or reimplement the 3 portfolio achievements | P3 | Q-013 |
-| T-015 | `.editorconfig`, if it does not come with T-001 | P3 | TD-012 |
 | T-016 | One shared tile-to-cell mapping, used by `buildArea()` and the tests | P2 | TD-006 |
 | T-017 | Remove the dead portfolio code (`initAchievementsUI`, `wireDialog`, `initSoundToggles`) or keep it for the achievements screen | P3 | TD-014 |
 | T-018 | Draw the "Wake up." echo in the game's font instead of Georgia | P3 | ART_DIRECTION |
@@ -147,4 +134,7 @@ These decisions shape later work. Their details and recommendations are in
 
 ## Done
 
-*(nothing yet)*
+| ID | Task | Completed | Notes |
+| --- | --- | --- | --- |
+| T-001 | Version control | 2026-12-07 | Local git repo on `main` (D-023), `.gitattributes` enforcing LF in the index (`i/lf`, overriding system `core.autocrlf=true`) and explicit binary rules (57 portfolio-copied files had CRLF on disk and were left untouched in the working tree), `.editorconfig`, `LICENSE` (D-024), baseline commit. `check`, `test` (15/15), `build`, clean `git status` after build, and `git ls-files --eol` verified. Pays off TD-011 |
+| T-015 | `.editorconfig` | 2026-12-07 | Delivered with T-001: UTF-8, LF, 2-space indent, final newline, trailing-whitespace trimming (off for `*.md`). Partially addresses TD-012 |
