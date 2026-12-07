@@ -13,7 +13,7 @@ import { Hud, RELIC_NAMES } from './systems/hud.ts';
 import { renderPanel, renderMap, renderHelp, itemDetail } from './systems/panels.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
 import { unlock } from '../scripts/achievements.ts';
-import { store } from '../scripts/storage.ts';
+import { createLocalStorageSaveStore, SaveManager, type SaveV1 } from './systems/save.ts';
 import { FRAMES } from '../generated/atlas.ts';
 import type {
   AuBark,
@@ -84,17 +84,6 @@ interface Ghost {
   y: number;
   flip: boolean;
   life: number;
-}
-
-interface Save {
-  chests: string[];
-  read: string[];
-  relics: string[];
-  souls: number;
-  guardian: boolean;
-  ossuary: boolean;
-  aurelheimEntered?: boolean;
-  aurelheimCompleted?: boolean;
 }
 
 const INTERACTIVE = new Set([
@@ -223,7 +212,8 @@ export class Game {
   private near: Ent | null = null;
   private fade = { a: 1, dir: -1, then: null as null | (() => void) };
   private illusoryFound = false;
-  private save: Save;
+  private saves: SaveManager;
+  private save: SaveV1;
   private readBranches = new Set<string>();
   private reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private ac = new AbortController();
@@ -284,17 +274,8 @@ export class Game {
     this.feel = new Feel(this.reduced);
     const lowEnd = (navigator.hardwareConcurrency ?? 8) <= 4 || this.reduced;
     this.fx = new Particles(lowEnd ? 140 : 320);
-    const saved = store.json<Partial<Save>>('adventure', {});
-    this.save = {
-      chests: saved.chests ?? [],
-      read: saved.read ?? [],
-      relics: saved.relics ?? [],
-      souls: saved.souls ?? 0,
-      guardian: saved.guardian ?? false,
-      ossuary: saved.ossuary ?? false,
-      aurelheimEntered: saved.aurelheimEntered ?? false,
-      aurelheimCompleted: saved.aurelheimCompleted ?? false,
-    };
+    this.saves = new SaveManager(createLocalStorageSaveStore());
+    this.save = this.saves.save;
     this.hp = this.maxHp;
     this.loop = new Loop((dt) => this.update(dt), (alpha) => this.render(alpha));
     this.input.onAction = (a) => this.onAction(a);
@@ -351,14 +332,17 @@ export class Game {
     document.addEventListener(
       'visibilitychange',
       () => {
-        if (document.hidden) this.loop.stop();
-        else if (!this.ui.panelOpen) this.loop.start();
+        if (document.hidden) {
+          this.saves.flush();
+          this.loop.stop();
+        } else if (!this.ui.panelOpen) this.loop.start();
         // The wind falls silent in a background tab and returns with you (only in Feilheim).
         if (this.area?.theme !== 'aurelheim') wantAmbient(!document.hidden);
         this.input.clear();
       },
       { signal },
     );
+    window.addEventListener('pagehide', () => this.saves.flush(), { signal });
     this.ui.root.addEventListener('click', (e) => this.onPanelClick(e), { signal });
   }
 
@@ -366,7 +350,8 @@ export class Game {
     this.resize();
     this.enter('kingdom', 'start', false);
     this.ui.showTitle('The Awakening Grounds', 'Home');
-    if (this.save.guardian) void this.preloadAurelheim();
+    if (this.saves.notice) this.ui.showNotice(this.saves.notice);
+    if (this.save.progress.flags.guardian) void this.preloadAurelheim();
     if (!this.ui.isTouch) {
       const x0 = this.player.x;
       this.tip = { text: '← → or A D — Walk · Space — Jump · E — Talk, read, enter', t: 20, done: () => this.tried.interact || Math.abs(this.player.x - x0) > 160 };
@@ -376,6 +361,7 @@ export class Game {
   }
 
   destroy(): void {
+    this.saves.dispose();
     this.loop.stop();
     this.ac.abort();
     this.resizeObs.disconnect();
@@ -407,11 +393,11 @@ export class Game {
   }
 
   private get maxHp(): number {
-    return 5 + (this.save.relics.includes('emberheart') ? 1 : 0);
+    return 5 + (this.save.character.relics.includes('emberheart') ? 1 : 0);
   }
 
   private has(relic: string): boolean {
-    return this.save.relics.includes(relic);
+    return this.save.character.relics.includes(relic);
   }
 
   // ── Setup ────────────────────────────────────────────────────────────
@@ -495,7 +481,7 @@ export class Game {
           wantAmbient(false);
           if (!this.auAudio) this.auAudio = bundle.createAudio();
           this.auAudio.setMood('peaceful');
-          this.save.aurelheimEntered = true;
+          this.save.progress.flags.aurelheimEntered = true;
           this.writeSave();
           this.ui.setRealmTheme('aurelheim');
           this.enter('aurelheim', 'crossing', false);
@@ -521,6 +507,7 @@ export class Game {
   }
 
   private enter(id: AreaId, spawn: string, transition = true, respawn = false): void {
+    if (this.area) this.saves.flush();
     const go = () => {
       const from = this.area?.id;
       if (from === 'aurelheim' && id !== 'aurelheim') this.leaveAurelheim();
@@ -605,7 +592,7 @@ export class Game {
     this.dyn = [];
     this.spikes = [];
     this.crumbles = [];
-    this.cracked = { hits: 0, broken: this.save.ossuary, shake: 0 };
+    this.cracked = { hits: 0, broken: this.save.progress.flags.ossuary, shake: 0 };
     this.auProjectiles = [];
     this.auBeams = [];
     this.auRunes = [];
@@ -614,11 +601,11 @@ export class Game {
     this.auBarricades = [];
     this.auTimedGate = null;
     this.aldric = null;
-    this.arena = a.id === 'crypt' && this.save.guardian ? 'won' : 'idle';
+    this.arena = a.id === 'crypt' && this.save.progress.flags.guardian ? 'won' : 'idle';
     if (a.arena) {
       // The way in stays open until the fight starts; in the crypt the way out opens when the Guardian falls.
       this.gates.set(a.arena.gates[0], { closed: false, k: 0 });
-      const lockExit = a.id === 'crypt' ? !this.save.guardian : false;
+      const lockExit = a.id === 'crypt' ? !this.save.progress.flags.guardian : false;
       this.gates.set(a.arena.gates[1], { closed: lockExit, k: lockExit ? 1 : 0 });
     }
     if (a.theme === 'aurelheim' && this.au) {
@@ -718,8 +705,8 @@ export class Game {
         w: fw,
         h: fh,
         phase: Math.random() * 10,
-        opened: Boolean(d.id && this.save.chests.includes(d.id)),
-        read: Boolean(d.id && this.save.read.includes(d.id)),
+        opened: Boolean(d.id && this.save.progress.chests.includes(d.id)),
+        read: Boolean(d.id && this.save.progress.read.includes(d.id)),
         seen: false,
         openT: 0,
         done: false,
@@ -732,7 +719,7 @@ export class Game {
         this.ents.push({ kind: 'trigger', x: col * T, y: 0, title, subtitle, w: 0, h: 0, phase: 0, opened: false, read: false, seen: !subtitle, openT: 0, done: false, lit: false }),
       );
       // If the Guardian has already been defeated, the ancient memory portal stands ready.
-      if (this.save.guardian) this.spawnCryptPortal(false);
+      if (this.save.progress.flags.guardian) this.spawnCryptPortal(false);
     }
     void spawn;
     this.buildCaches();
@@ -740,7 +727,7 @@ export class Game {
 
   /** Spawns the ancient golden memory portal in Feilheim's crypt once the Guardian falls (never duplicates). */
   private spawnCryptPortal(animate: boolean): void {
-    if (this.area?.id !== 'crypt' || !this.save.guardian) return;
+    if (this.area?.id !== 'crypt' || !this.save.progress.flags.guardian) return;
     if (this.ents.some((e) => e.kind === 'portal')) return;
     const f = FRAMES['prop.portal.0'] ?? [0, 0, 36, 48];
     const x = 141 * T + T / 2;
@@ -782,7 +769,7 @@ export class Game {
         break;
       }
       case 'guardian': {
-        const g = new Guardian(d.x, d.y, this.save.guardian);
+        const g = new Guardian(d.x, d.y, this.save.progress.flags.guardian);
         g.onDefeat = () => this.winBoss();
         this.boss = g;
         this.foes.push(g);
@@ -998,12 +985,14 @@ export class Game {
   }
 
   private persist(key: 'chests' | 'read', id: string): void {
-    if (!this.save[key].includes(id)) this.save[key].push(id);
-    this.writeSave();
+    if (!this.save.progress[key].includes(id)) {
+      this.save.progress[key].push(id);
+      this.writeSave();
+    }
   }
 
   private writeSave(): void {
-    store.set('adventure', JSON.stringify(this.save));
+    this.saves.markDirty();
   }
 
   private openContent(req: PanelRequest, onClose?: () => void): void {
@@ -1043,7 +1032,7 @@ export class Game {
       { label: 'Ancient Library · Skills', area: 'library' },
       { label: 'Guild Hall · Projects', area: 'guild' },
     ];
-    if (this.save.guardian) {
+    if (this.save.progress.flags.guardian) {
       rooms.push({ label: 'Memory Portal · Aurelheim (Realm II)', area: 'crypt', spawn: 'portal' });
     }
     this.loop.stop();
@@ -1291,7 +1280,7 @@ export class Game {
       this.burst(d.c * T + 8, d.r * T + 8, 12, STONE, 120, 4, 1);
     }
     this.dyn = this.dyn.filter((d) => d.ch !== 'X');
-    this.save.ossuary = true;
+    this.save.progress.flags.ossuary = true;
     this.writeSave();
     sfx('crumble');
     this.feel.shake(0.4);
@@ -1319,7 +1308,7 @@ export class Game {
 
   private grant(id: string): void {
     if (this.has(id)) return;
-    this.save.relics.push(id);
+    this.save.character.relics.push(id);
     this.writeSave();
     if (id === 'emberheart') this.hp = Math.min(this.maxHp, this.hp + 1);
     sfx('relic');
@@ -1374,7 +1363,7 @@ export class Game {
       }
       if (k.kind === 'soul' && k.t > 0.3 && d < 9) {
         k.taken = true;
-        this.save.souls++;
+        this.save.character.souls++;
         this.writeSave();
         if (this.time - this.soulSfxT > 0.05) {
           sfx('soul');
@@ -1483,7 +1472,7 @@ export class Game {
       t: 0,
       skilled,
       spoke: false,
-      skippable: Boolean(this.save.aurelheimCompleted),
+      skippable: Boolean(this.save.progress.flags.aurelheimCompleted),
     };
     this.atk = null;
     this.dash = null;
@@ -1591,7 +1580,7 @@ export class Game {
     this.echoText = '';
     this.echoAlpha = 0;
     this.overwhelmFlash = 0;
-    this.save.aurelheimCompleted = true;
+    this.save.progress.flags.aurelheimCompleted = true;
     this.writeSave();
     unlock('forgotten-memory');
     this.leaveAurelheim();
@@ -1739,7 +1728,7 @@ export class Game {
   private winBoss(): void {
     const a = this.area.arena;
     this.arena = 'won';
-    this.save.guardian = true;
+    this.save.progress.flags.guardian = true;
     this.writeSave();
     unlock('guardian');
     this.feel.slowmo(0.9, 0.35);
@@ -2154,13 +2143,13 @@ export class Game {
 
     const combatArea = this.area.theme === 'crypt' || this.area.theme === 'aurelheim';
     this.hud.update({
-      visible: combatArea || this.save.souls > 0 || this.save.relics.length > 0,
+      visible: combatArea || this.save.character.souls > 0 || this.save.character.relics.length > 0,
       hearts: combatArea,
       hp: this.hp,
       maxHp: this.maxHp,
       ward: this.ward,
-      souls: this.save.souls,
-      relics: this.save.relics,
+      souls: this.save.character.souls,
+      relics: this.save.character.relics,
     });
 
     this.emitAmbient(sdt);

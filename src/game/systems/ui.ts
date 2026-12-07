@@ -10,6 +10,8 @@ export class GameUI {
   private areaName: HTMLElement;
   private title: HTMLElement;
   private hint: HTMLElement;
+  private notice: HTMLElement;
+  private noticeText: HTMLElement;
   private dialogue: HTMLElement;
   private speaker: HTMLElement;
   private line: HTMLElement;
@@ -42,6 +44,10 @@ export class GameUI {
       </header>
       <div class="g-title" aria-live="polite"></div>
       <p class="g-hint" aria-live="polite"></p>
+      <div class="g-notice" data-g-notice role="status" aria-live="polite" hidden>
+        <span class="g-notice-text"></span>
+        <button type="button" class="btn btn--sm btn--icon g-notice-close" data-g="notice-close" aria-label="Dismiss notice">${icon('close')}</button>
+      </div>
       <section class="g-dialogue frame" hidden aria-live="polite">
         <p class="g-speaker"></p>
         <p class="g-line"></p>
@@ -72,6 +78,8 @@ export class GameUI {
     this.areaName = q('.g-area-name');
     this.title = q('.g-title');
     this.hint = q('.g-hint');
+    this.notice = q('.g-notice');
+    this.noticeText = q('.g-notice-text');
     this.dialogue = q('.g-dialogue');
     this.speaker = q('.g-speaker');
     this.line = q('.g-line');
@@ -93,6 +101,7 @@ export class GameUI {
         else if (what === 'map') handlers.map();
         else if (what === 'help') handlers.help();
         else if (what === 'close') this.closePanel();
+        else if (what === 'notice-close') this.hideNotice();
         else if (what === 'sound') {
           setSound(!soundEnabled());
           if (soundEnabled()) sfx('select');
@@ -168,6 +177,17 @@ export class GameUI {
     this.hint.textContent = t;
     this.hint.classList.toggle('is-on', Boolean(t));
     this.actBtn.classList.toggle('is-ready', Boolean(t));
+  }
+
+  /** Shows a non-blocking notice over the canvas (does not steal focus or pause play). */
+  showNotice(text: string): void {
+    this.noticeText.textContent = text;
+    this.notice.hidden = false;
+  }
+
+  hideNotice(): void {
+    this.notice.hidden = true;
+    this.noticeText.textContent = '';
   }
 
   setMinimap(visible: boolean, landmarks: Array<{ label: string; x: number }> = [], worldW = 1): void {
