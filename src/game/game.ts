@@ -3,6 +3,8 @@ import { Loop, Input, Renderer, Particles, type Action } from './engine/core.ts'
 import { moveBody, Cell, PHYS, type Body, type TileMap } from './engine/physics.ts';
 import { BLADE, DASH, PLAYER_BODY, PLAYER_HEALTH, PLAYER_MOVEMENT } from './data/player.ts';
 import { BLESSINGS, BLESSING_LIST, RELICS, RELIC_IDS, type BlessingId, type RelicId } from './data/relics.ts';
+import { DROPS } from './data/drops.ts';
+import { CROW, GUARDIAN } from './data/feilheim.ts';
 import { Feel } from './engine/feel.ts';
 import { Lighting } from './engine/light.ts';
 import { buildWorld, T } from './world/areas.ts';
@@ -747,7 +749,7 @@ export class Game {
         this.foes.push(new Skeleton(d.x, d.y));
         break;
       case 'crow': {
-        const range = 7 * T;
+        const range = CROW.roamTiles * T;
         this.foes.push(new Crow(d.x, d.y, d.x - range, d.x + range));
         break;
       }
@@ -883,7 +885,7 @@ export class Game {
             return;
           }
           if (e.lines?.length) {
-            this.drop(e.x, e.y - 10, 12, 1);
+            this.drop(e.x, e.y - 10, DROPS.keepsakeChest.souls, DROPS.keepsakeChest.flaskChance);
             const where = this.area.id;
             this.later(() => {
               if (this.area.id === where && !this.ui.busy && !this.dying && !this.defeatSeq) {
@@ -1202,12 +1204,12 @@ export class Game {
     // Urns shatter.
     for (const e of this.ents) {
       if (e.kind !== 'urn' || e.done || a.hit.has(e)) continue;
-      if (!overlap(box, { x: e.x - 5, y: e.y - 13, w: 10, h: 13 })) continue;
+      if (!overlap(box, { x: e.x - DROPS.urn.box.halfWidth, y: e.y - DROPS.urn.box.height, w: DROPS.urn.box.width, h: DROPS.urn.box.height })) continue;
       a.hit.add(e);
       e.done = true;
       sfx('break');
       this.burst(e.x, e.y - 6, 10, CLAY, 90, 4, 0.8);
-      this.drop(e.x, e.y - 8, 1 + Math.floor(Math.random() * 3), 0.18);
+      this.drop(e.x, e.y - 8, DROPS.urn.soulsMin + Math.floor(Math.random() * DROPS.urn.soulsSpan), DROPS.urn.flaskChance);
       this.feel.stop(0.03);
     }
     // The hollow wall.
@@ -1282,7 +1284,7 @@ export class Game {
 
   // ── Loot ─────────────────────────────────────────────────────────────
   private drop(x: number, y: number, souls: number, flaskChance: number): void {
-    const n = Math.min(40, this.blessing === 'souls' ? souls * BLESSINGS.souls.soulDropMultiplier : souls);
+    const n = Math.min(DROPS.maxSoulsPerDrop, this.blessing === 'souls' ? souls * BLESSINGS.souls.soulDropMultiplier : souls);
     for (let i = 0; i < n; i++)
       this.pickups.push({ kind: 'soul', x, y, vx: (Math.random() - 0.5) * 130, vy: -60 - Math.random() * 100, t: 0, taken: false });
     if (Math.random() < flaskChance) this.pickups.push({ kind: 'flask', x, y, vx: (Math.random() - 0.5) * 40, vy: -120, t: 0, taken: false });
@@ -1292,7 +1294,7 @@ export class Game {
   private relicFrom(x: number, y: number): void {
     const missing = RELIC_IDS.filter((id) => !this.has(id));
     if (!missing.length) {
-      this.drop(x, y, 12, 0.5);
+      this.drop(x, y, DROPS.relicChestFallback.souls, DROPS.relicChestFallback.flaskChance);
       return;
     }
     const id = missing[Math.floor(Math.random() * missing.length)];
@@ -1324,14 +1326,15 @@ export class Game {
     for (const k of this.pickups) {
       if (k.taken) continue;
       k.t += dt;
+      const pk = DROPS.pickup;
       if (k.kind === 'relic') {
         // Rises, hangs in the air, then flies to you.
-        if (k.t < 0.9) k.y -= dt * 22;
+        if (k.t < pk.relicRiseDuration) k.y -= dt * pk.relicRiseSpeed;
         else {
-          k.x += (pcx - k.x) * Math.min(1, dt * 6);
-          k.y += (pcy - k.y) * Math.min(1, dt * 6);
+          k.x += (pcx - k.x) * Math.min(1, dt * pk.relicChaseRate);
+          k.y += (pcy - k.y) * Math.min(1, dt * pk.relicChaseRate);
         }
-        if (k.t > 0.9 && Math.hypot(pcx - k.x, pcy - k.y) < 8) {
+        if (k.t > pk.relicRiseDuration && Math.hypot(pcx - k.x, pcy - k.y) < pk.relicCollectRadius) {
           k.taken = true;
           this.grant(k.id!);
         }
@@ -1340,22 +1343,22 @@ export class Game {
       const dx = pcx - k.x;
       const dy = pcy - k.y;
       const d = Math.hypot(dx, dy) || 1;
-      const pulled = k.kind === 'soul' && k.t > 0.45 && d < 80 && !this.dying;
+      const pulled = k.kind === 'soul' && k.t > pk.soulMagnetDelay && d < pk.soulMagnetRadius && !this.dying;
       if (pulled) {
-        const s = 900 * (1 - d / 80) + 220;
+        const s = pk.soulMagnetAccelMax * (1 - d / pk.soulMagnetRadius) + pk.soulMagnetAccelBase;
         k.vx += (dx / d) * s * dt;
         k.vy += (dy / d) * s * dt;
-        k.vx *= Math.max(0, 1 - 4 * dt);
-        k.vy *= Math.max(0, 1 - 4 * dt);
-      } else k.vy = Math.min(300, k.vy + 620 * dt);
+        k.vx *= Math.max(0, 1 - pk.soulMagnetDrag * dt);
+        k.vy *= Math.max(0, 1 - pk.soulMagnetDrag * dt);
+      } else k.vy = Math.min(pk.maxFall, k.vy + pk.gravity * dt);
       k.x += k.vx * dt;
       k.y += k.vy * dt;
       if (!pulled && k.vy > 0 && this.groundAt(k.x, k.y)) {
         k.y = Math.floor(k.y / T) * T;
-        k.vy = Math.abs(k.vy) < 40 ? 0 : -k.vy * 0.35;
-        k.vx *= 0.6;
+        k.vy = Math.abs(k.vy) < pk.bounceMinVy ? 0 : -k.vy * pk.bounceRestitution;
+        k.vx *= pk.bounceFriction;
       }
-      if (k.kind === 'soul' && k.t > 0.3 && d < 9) {
+      if (k.kind === 'soul' && k.t > pk.collectDelay && d < pk.soulCollectRadius) {
         k.taken = true;
         this.save.character.souls++;
         this.writeSave();
@@ -1364,7 +1367,12 @@ export class Game {
           this.soulSfxT = this.time;
         }
         this.burst(k.x, k.y, 2, SOUL, 30, 3, 0.3);
-      } else if (k.kind === 'flask' && k.t > 0.3 && this.hp < this.maxHp && overlap(box, { x: k.x - 5, y: k.y - 11, w: 10, h: 11 })) {
+      } else if (
+        k.kind === 'flask' &&
+        k.t > pk.collectDelay &&
+        this.hp < this.maxHp &&
+        overlap(box, { x: k.x - pk.flaskBox.halfWidth, y: k.y - pk.flaskBox.height, w: pk.flaskBox.width, h: pk.flaskBox.height })
+      ) {
         k.taken = true;
         this.hp = Math.min(this.maxHp, this.hp + PLAYER_HEALTH.flaskHeal);
         sfx('heal');
@@ -2090,13 +2098,15 @@ export class Game {
     if (this.foes.some((f) => f.gone)) this.foes = this.foes.filter((f) => !f.gone);
     this.blockByBoss();
     for (const s of this.shocks) {
+      const sw = GUARDIAN.shockwave;
       s.t += sdt;
-      s.x += s.dir * 125 * sdt;
-      if (this.solidAt(s.x + s.dir * 6, s.y - 4)) s.t = 99;
-      if (s.t < 1.6 && overlap({ x: s.x - 6, y: s.y - 10, w: 12, h: 10 }, this.hurtBox())) this.hurtPlayer(1, s.x - s.dir * 10);
+      s.x += s.dir * sw.speed * sdt;
+      if (this.solidAt(s.x + s.dir * sw.box.halfWidth, s.y - 4)) s.t = 99;
+      if (s.t < sw.duration && overlap({ x: s.x - sw.box.halfWidth, y: s.y - sw.box.height, w: sw.box.width, h: sw.box.height }, this.hurtBox()))
+        this.hurtPlayer(sw.damage, s.x - s.dir * 10);
       if (Math.random() < sdt * 30) this.fx.emit(s.x, s.y - 2, -s.dir * 20, -20, 0.4, '#f6b462', 1, 0);
     }
-    if (this.shocks.length) this.shocks = this.shocks.filter((s) => s.t < 1.6);
+    if (this.shocks.length) this.shocks = this.shocks.filter((s) => s.t < GUARDIAN.shockwave.duration);
     this.updatePickups(sdt);
     for (const g of this.ghosts) g.life -= sdt;
     if (this.ghosts.length) this.ghosts = this.ghosts.filter((g) => g.life > 0);

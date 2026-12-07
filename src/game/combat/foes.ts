@@ -5,6 +5,7 @@
  */
 import type { Renderer } from '../engine/core.ts';
 import { moveBody, PHYS, type Body } from '../engine/physics.ts';
+import { CROW, DUMMY, GUARDIAN, SKELETON } from '../data/feilheim.ts';
 import type { Box, Light, World } from './types.ts';
 
 export const FLASH = '#f6f1e6';
@@ -19,11 +20,6 @@ const WARN = '#c45a47';
 
 export type { FoeKind } from '../world/types.ts';
 import type { FoeKind } from '../world/types.ts';
-
-/** Seconds into a skeleton's rise when its bones (frame two of three) can be struck. */
-const RISE_HITTABLE = 0.35;
-/** The longest charge: long enough to cross the whole chamber, so it always ends against a wall. */
-const CHARGE_MAX = 2.6;
 
 export abstract class Foe {
   abstract readonly kind: FoeKind;
@@ -105,22 +101,41 @@ export class Skeleton extends Foe {
   private poise = 0;
 
   constructor(x: number, y: number, dormant = true) {
-    super(x, y, 3, dormant ? 'dormant' : 'patrol');
-    this.b = { x: x - 5, y: y - 24, w: 10, h: 24, vx: 0, vy: 0, grounded: true };
+    super(x, y, SKELETON.hp, dormant ? 'dormant' : 'patrol');
+    this.damage = SKELETON.damage;
+    this.b = {
+      x: x - SKELETON.body.width / 2,
+      y: y - SKELETON.body.height,
+      w: SKELETON.body.width,
+      h: SKELETON.body.height,
+      vx: 0,
+      vy: 0,
+      grounded: true,
+    };
     this.home = x;
     this.facing = Math.random() < 0.5 ? -1 : 1;
   }
 
   hurtbox(): Box | null {
     // Once the bones start knitting together (the second frame of the rise) they can be struck.
-    if (this.dead || this.state === 'dormant' || (this.state === 'rise' && this.t < RISE_HITTABLE)) return null;
-    return { x: this.b.x - 1, y: this.b.y + 2, w: this.b.w + 2, h: this.b.h - 2 };
+    if (this.dead || this.state === 'dormant' || (this.state === 'rise' && this.t < SKELETON.rise.hittableAt)) return null;
+    return {
+      x: this.b.x - SKELETON.body.hurtPadX,
+      y: this.b.y + SKELETON.body.hurtInsetTop,
+      w: this.b.w + SKELETON.body.hurtPadX * 2,
+      h: this.b.h - SKELETON.body.hurtInsetTop,
+    };
   }
 
   attackBox(): Box | null {
-    if (this.state !== 'strike' || this.t > 0.16) return null;
+    if (this.state !== 'strike' || this.t > SKELETON.attackBox.activeDuration) return null;
     // The thrust's drawn tip is 12px from the spine; the box ends just past it.
-    return { x: this.facing > 0 ? this.x + 1 : this.x - 15, y: this.y - 20, w: 14, h: 16 };
+    return {
+      x: this.facing > 0 ? this.x + SKELETON.attackBox.offsetX : this.x - SKELETON.attackBox.leftOffsetX,
+      y: this.y + SKELETON.attackBox.offsetY,
+      w: SKELETON.attackBox.width,
+      h: SKELETON.attackBox.height,
+    };
   }
 
   update(dt: number, w: World): void {
@@ -131,12 +146,12 @@ export class Skeleton extends Foe {
     const p = w.player;
     const dx = p.x + p.w / 2 - this.x;
     const dy = p.y + p.h - this.y;
-    const sees = w.playerActive && Math.abs(dx) < 120 && Math.abs(dy) < 48;
+    const sees = w.playerActive && Math.abs(dx) < SKELETON.detection.seeRangeX && Math.abs(dy) < SKELETON.detection.rangeY;
     const b = this.b;
     let speed = 0;
     switch (this.state) {
       case 'dormant':
-        if (w.playerActive && Math.abs(dx) < 80 && Math.abs(dy) < 48) {
+        if (w.playerActive && Math.abs(dx) < SKELETON.detection.wakeRangeX && Math.abs(dy) < SKELETON.detection.rangeY) {
           this.set('rise');
           this.facing = dx > 0 ? 1 : -1;
           w.sfx('rattle');
@@ -144,44 +159,44 @@ export class Skeleton extends Foe {
         }
         break;
       case 'rise':
-        if (this.t > 0.9) this.set('chase');
+        if (this.t > SKELETON.rise.duration) this.set('chase');
         break;
       case 'patrol':
-        speed = 16;
-        if (Math.abs(this.x - this.home) > 40 && Math.sign(this.x - this.home) === this.facing) this.facing = -this.facing;
+        speed = SKELETON.movement.patrolSpeed;
+        if (Math.abs(this.x - this.home) > SKELETON.movement.patrolRadius && Math.sign(this.x - this.home) === this.facing) this.facing = -this.facing;
         if (sees) this.set('chase');
         break;
       case 'chase':
         this.facing = dx > 0 ? 1 : -1;
         this.lost = sees ? 0 : this.lost + dt;
-        if (this.lost > 2.5) this.set('patrol');
-        if (Math.abs(dx) > 20) speed = 34;
-        if (Math.abs(dx) < 30 && Math.abs(dy) < 26 && this.cooldown <= 0 && w.playerActive) {
+        if (this.lost > SKELETON.detection.loseSightDuration) this.set('patrol');
+        if (Math.abs(dx) > SKELETON.movement.chaseStopDist) speed = SKELETON.movement.chaseSpeed;
+        if (Math.abs(dx) < SKELETON.attack.rangeX && Math.abs(dy) < SKELETON.attack.rangeY && this.cooldown <= 0 && w.playerActive) {
           this.set('windup');
           w.sfx('rattle');
         }
         break;
       case 'windup':
-        if (this.t > 0.5) {
+        if (this.t > SKELETON.attack.windupDuration) {
           this.set('strike');
           w.sfx('swing');
         }
         break;
       case 'strike':
-        if (this.t < 0.12) b.vx = this.facing * 140;
-        if (this.t > 0.24) this.set('recover');
+        if (this.t < SKELETON.attack.lungeDuration) b.vx = this.facing * SKELETON.attack.lungeSpeed;
+        if (this.t > SKELETON.attack.strikeDuration) this.set('recover');
         break;
       case 'recover':
-        if (this.t > 0.6) {
-          this.cooldown = 0.8;
+        if (this.t > SKELETON.attack.recoverDuration) {
+          this.cooldown = SKELETON.attack.cooldown;
           this.set('chase');
         }
         break;
       case 'hurt':
-        if (this.t > 0.3) this.set('chase');
+        if (this.t > SKELETON.hit.hurtDuration) this.set('chase');
         break;
       case 'dying':
-        if (this.t > 3.6) this.gone = true;
+        if (this.t > SKELETON.hit.dyingDuration) this.gone = true;
         break;
     }
     if (speed > 0) {
@@ -192,7 +207,7 @@ export class Skeleton extends Foe {
       }
       b.vx = this.facing * speed;
     } else if (this.state === 'strike' || this.state === 'hurt' || this.state === 'recover' || this.state === 'dying') {
-      if (this.state !== 'strike' || this.t >= 0.12) b.vx *= Math.max(0, 1 - 9 * dt);
+      if (this.state !== 'strike' || this.t >= SKELETON.attack.lungeDuration) b.vx *= Math.max(0, 1 - SKELETON.movement.frictionRate * dt);
     } else b.vx = 0;
     walk(b, dt, w);
     this.x = b.x + b.w / 2;
@@ -207,10 +222,15 @@ export class Skeleton extends Foe {
     if (this.hp <= 0) {
       this.dead = true;
       this.set('dying');
-      this.b.vx = dir * 60;
+      this.b.vx = dir * SKELETON.hit.deathKnockbackVx;
       w.sfx('bones');
       w.burst(this.x, this.y - 14, 10, BONE, 90, 4, 0.9);
-      w.drop(this.x, this.y - 10, 3 + Math.floor(Math.random() * 3), 0.25);
+      w.drop(
+        this.x,
+        this.y - 10,
+        SKELETON.drops.soulsMin + Math.floor(Math.random() * SKELETON.drops.soulsSpan),
+        SKELETON.drops.flaskChance,
+      );
       return true;
     }
     w.burst(this.x - dir * 2, this.y - 14, 4, BONE, 70, 4, 0.6);
@@ -219,9 +239,9 @@ export class Skeleton extends Foe {
     // still pulling itself together, it keeps rising.
     if (this.state !== 'strike' && this.state !== 'windup' && this.state !== 'rise' && this.poise <= 0) {
       this.set('hurt');
-      this.b.vx = dir * 110;
+      this.b.vx = dir * SKELETON.hit.knockbackVx;
       this.facing = -dir;
-      this.poise = 0.9;
+      this.poise = SKELETON.hit.poiseCooldown;
     }
     return true;
   }
@@ -278,19 +298,22 @@ export class Crow extends Foe {
   private readonly x1: number;
 
   constructor(x: number, y: number, x0: number, x1: number) {
-    super(x, y, 1, 'perch');
+    super(x, y, CROW.hp, 'perch');
+    this.damage = CROW.damage;
     this.x0 = x0;
     this.x1 = x1;
-    this.wait = 1.2 + Math.random();
+    this.wait = CROW.hover.waitMin + Math.random() * CROW.hover.waitSpan;
   }
 
   hurtbox(): Box | null {
     if (this.dead) return null;
-    return { x: this.x - 7, y: this.y - 11, w: 14, h: 11 };
+    return { x: this.x - CROW.hurtbox.halfWidth, y: this.y - CROW.hurtbox.height, w: CROW.hurtbox.width, h: CROW.hurtbox.height };
   }
 
   attackBox(): Box | null {
-    return this.state === 'dive' ? { x: this.x - 5, y: this.y - 9, w: 10, h: 8 } : null;
+    return this.state === 'dive'
+      ? { x: this.x - CROW.attackBox.halfWidth, y: this.y + CROW.attackBox.offsetY, w: CROW.attackBox.width, h: CROW.attackBox.height }
+      : null;
   }
 
   update(dt: number, w: World): void {
@@ -303,23 +326,23 @@ export class Crow extends Foe {
     switch (this.state) {
       case 'perch':
         this.facing = dx > 0 ? 1 : -1;
-        if (w.playerActive && Math.abs(dx) < 92 && dy > -24 && dy < 140) {
+        if (w.playerActive && Math.abs(dx) < CROW.detection.rangeX && dy > CROW.detection.rangeYAbove && dy < CROW.detection.rangeYBelow) {
           this.set('takeoff');
           this.side = dx > 0 ? -1 : 1;
           w.sfx('caw');
         }
         break;
       case 'takeoff':
-        this.vy = -75;
-        this.vx = this.side * 30;
-        if (this.t > 0.4) this.set('hover');
+        this.vy = CROW.takeoff.vy;
+        this.vx = this.side * CROW.takeoff.vx;
+        if (this.t > CROW.takeoff.duration) this.set('hover');
         break;
       case 'hover': {
-        const hx = Math.max(this.x0, Math.min(this.x1, px + this.side * 44));
-        const hy = p.y - 46 + Math.sin(w.time * 3 + this.phase) * 6;
-        const k = Math.min(1, dt * 4);
-        this.vx += ((hx - this.x) * 2.6 - this.vx) * k;
-        this.vy += ((hy - this.y) * 2.6 - this.vy) * k;
+        const hx = Math.max(this.x0, Math.min(this.x1, px + this.side * CROW.hover.offsetX));
+        const hy = p.y + CROW.hover.offsetY + Math.sin(w.time * 3 + this.phase) * 6;
+        const k = Math.min(1, dt * CROW.hover.steerRate);
+        this.vx += ((hx - this.x) * CROW.hover.pullGain - this.vx) * k;
+        this.vy += ((hy - this.y) * CROW.hover.pullGain - this.vy) * k;
         this.facing = dx > 0 ? 1 : -1;
         if (this.t > this.wait && w.playerActive) {
           this.set('telegraph');
@@ -329,48 +352,48 @@ export class Crow extends Foe {
         break;
       }
       case 'telegraph':
-        this.vx *= Math.max(0, 1 - 8 * dt);
-        this.vy *= Math.max(0, 1 - 8 * dt);
+        this.vx *= Math.max(0, 1 - CROW.dive.telegraphDampRate * dt);
+        this.vy *= Math.max(0, 1 - CROW.dive.telegraphDampRate * dt);
         this.facing = dx > 0 ? 1 : -1;
-        if (this.t > 0.5) {
+        if (this.t > CROW.dive.telegraphDuration) {
           const ax = px - this.x;
           const ay = p.y + p.h - 4 - this.y;
           const len = Math.hypot(ax, ay) || 1;
-          this.vx = (ax / len) * 185;
-          this.vy = (ay / len) * 185;
+          this.vx = (ax / len) * CROW.dive.speed;
+          this.vy = (ay / len) * CROW.dive.speed;
           this.facing = this.vx > 0 ? 1 : -1;
           this.set('dive');
         }
         break;
       case 'dive':
-        if (this.t > 0.9 || w.solidAt(this.x, this.y + 1) || w.solidAt(this.x + this.facing * 7, this.y - 6)) {
+        if (this.t > CROW.dive.maxDuration || w.solidAt(this.x, this.y + 1) || w.solidAt(this.x + this.facing * 7, this.y - 6)) {
           this.set('recover');
-          this.vx *= 0.25;
-          this.vy = -70;
+          this.vx *= CROW.recover.bounceVxFactor;
+          this.vy = CROW.recover.bounceVy;
           if (w.solidAt(this.x, this.y + 1)) w.burst(this.x, this.y, 4, DUST, 30, 1);
         }
         break;
       case 'recover':
-        this.vy += (-45 - this.vy) * Math.min(1, dt * 3);
-        this.vx *= Math.max(0, 1 - 2 * dt);
-        if (this.t > 0.75) {
+        this.vy += (CROW.recover.targetVy - this.vy) * Math.min(1, dt * CROW.recover.liftRate);
+        this.vx *= Math.max(0, 1 - CROW.recover.dampRate * dt);
+        if (this.t > CROW.recover.duration) {
           this.set('hover');
-          this.wait = 1.1 + Math.random() * 1.1;
+          this.wait = CROW.hover.postRecoverWaitMin + Math.random() * CROW.hover.postRecoverWaitSpan;
           this.side = Math.random() < 0.5 ? -1 : 1;
         }
         break;
       case 'dying':
-        this.vy = Math.min(260, this.vy + 520 * dt);
+        this.vy = Math.min(CROW.death.maxFall, this.vy + CROW.death.gravity * dt);
         if (w.solidAt(this.x, this.y + 1)) {
           this.vy = 0;
           this.vx = 0;
         }
-        if (this.t > 1.4) this.gone = true;
+        if (this.t > CROW.death.duration) this.gone = true;
         break;
     }
     if (this.state !== 'perch') {
-      this.x = Math.max(this.x0 - 40, Math.min(this.x1 + 40, this.x + this.vx * dt));
-      this.y = Math.max(28, this.y + this.vy * dt);
+      this.x = Math.max(this.x0 - CROW.hover.leashPadding, Math.min(this.x1 + CROW.hover.leashPadding, this.x + this.vx * dt));
+      this.y = Math.max(CROW.hover.minY, this.y + this.vy * dt);
       if (this.state !== 'dying' && this.state !== 'dive') {
         // Never drift into the floor.
         while (this.y > 20 && w.solidAt(this.x, this.y)) this.y -= 1;
@@ -385,11 +408,16 @@ export class Crow extends Foe {
     this.flash = 0.12;
     this.dead = true;
     this.set('dying');
-    this.vx = dir * 70;
-    this.vy = -60;
+    this.vx = dir * CROW.death.knockbackVx;
+    this.vy = CROW.death.knockbackVy;
     w.sfx('caw');
     w.burst(this.x, this.y - 6, 9, FEATHER, 70, 1, 1.1);
-    w.drop(this.x, this.y - 6, 1 + Math.floor(Math.random() * 2), 0.1);
+    w.drop(
+      this.x,
+      this.y - 6,
+      CROW.drops.soulsMin + Math.floor(Math.random() * CROW.drops.soulsSpan),
+      CROW.drops.flaskChance,
+    );
     return true;
   }
 
@@ -432,8 +460,16 @@ export class Guardian extends Foe {
   private still = false;
 
   constructor(x: number, y: number, defeated = false) {
-    super(x, y, 24, defeated ? 'defeated' : 'dormant');
-    this.b = { x: x - 11, y: y - 44, w: 22, h: 44, vx: 0, vy: 0, grounded: true };
+    super(x, y, GUARDIAN.hp, defeated ? 'defeated' : 'dormant');
+    this.b = {
+      x: x - GUARDIAN.body.width / 2,
+      y: y - GUARDIAN.body.height,
+      w: GUARDIAN.body.width,
+      h: GUARDIAN.body.height,
+      vx: 0,
+      vy: 0,
+      grounded: true,
+    };
     this.facing = -1;
     if (defeated) {
       this.dead = true;
@@ -448,7 +484,8 @@ export class Guardian extends Foe {
   protected override set(state: string): void {
     super.set(state);
     // The slam and the charge are heavy blows; the sweep is a quick cut.
-    this.damage = state === 'sweep' ? 1 : 2;
+    this.damage =
+      state === 'sweep' ? GUARDIAN.damage.sweep : state === 'charge' ? GUARDIAN.damage.charge : GUARDIAN.damage.slam;
   }
 
   get awake(): boolean {
@@ -461,16 +498,25 @@ export class Guardian extends Foe {
 
   hurtbox(): Box | null {
     if (this.dead || this.state === 'dormant' || this.state === 'rise') return null;
-    return { x: this.b.x, y: this.b.y + 4, w: this.b.w, h: this.b.h - 4 };
+    return { x: this.b.x, y: this.b.y + GUARDIAN.body.hurtInsetTop, w: this.b.w, h: this.b.h - GUARDIAN.body.hurtInsetTop };
   }
 
   attackBox(): Box | null {
     const f = this.facing;
     // Each box ends where the drawn sword does (its tip is 31-32px from the spine),
     // plus a few pixels for the slam's burst of dust where the blade bites.
-    if (this.state === 'slam' && this.t < 0.14) return { x: f > 0 ? this.x + 2 : this.x - 35, y: this.y - 36, w: 33, h: 36 };
-    if (this.state === 'charge') return { x: f > 0 ? this.x - 10 : this.x - 34, y: this.y - 42, w: 44, h: 34 };
-    if (this.state === 'sweep' && this.t < 0.16) return { x: f > 0 ? this.x + 2 : this.x - 34, y: this.y - 30, w: 32, h: 24 };
+    if (this.state === 'slam' && this.t < GUARDIAN.slam.activeDuration) {
+      const box = GUARDIAN.slam.box;
+      return { x: f > 0 ? this.x + box.offsetX : this.x - box.leftOffsetX, y: this.y + box.offsetY, w: box.width, h: box.height };
+    }
+    if (this.state === 'charge') {
+      const box = GUARDIAN.charge.box;
+      return { x: f > 0 ? this.x + box.offsetX : this.x - box.leftOffsetX, y: this.y + box.offsetY, w: box.width, h: box.height };
+    }
+    if (this.state === 'sweep' && this.t < GUARDIAN.sweep.activeDuration) {
+      const box = GUARDIAN.sweep.box;
+      return { x: f > 0 ? this.x + box.offsetX : this.x - box.leftOffsetX, y: this.y + box.offsetY, w: box.width, h: box.height };
+    }
     return null;
   }
 
@@ -480,14 +526,16 @@ export class Guardian extends Foe {
     const dist = Math.abs(dx);
     this.facing = dx > 0 ? 1 : -1;
     let next: string;
-    if (dist > 120) next = Math.random() < 0.6 ? 'chargeWind' : 'walk';
-    else if (dist < 44 && Math.random() < (this.phase2 ? 0.55 : 0.4)) next = 'sweepWind';
-    else if (dist < 70) next = this.phase2 && Math.random() < 0.3 ? 'sweepWind' : 'slamWind';
+    if (dist > GUARDIAN.ai.chargeRange) next = Math.random() < GUARDIAN.ai.chargeChanceAtRange ? 'chargeWind' : 'walk';
+    else if (dist < GUARDIAN.ai.sweepRange && Math.random() < (this.phase2 ? GUARDIAN.ai.sweepChanceP2 : GUARDIAN.ai.sweepChanceP1))
+      next = 'sweepWind';
+    else if (dist < GUARDIAN.ai.slamRange) next = this.phase2 && Math.random() < GUARDIAN.ai.sweepAtSlamRangeChanceP2 ? 'sweepWind' : 'slamWind';
     else next = ['walk', 'slamWind', 'chargeWind'][Math.floor(Math.random() * 3)];
     // Never the same attack three times running.
-    if (this.last.length >= 2 && this.last[0] === next && this.last[1] === next) next = next === 'chargeWind' ? 'slamWind' : 'chargeWind';
+    if (this.last.length >= GUARDIAN.ai.maxConsecutiveRepeats && this.last[0] === next && this.last[1] === next)
+      next = next === 'chargeWind' ? 'slamWind' : 'chargeWind';
     this.last.unshift(next);
-    this.last.length = Math.min(this.last.length, 2);
+    this.last.length = Math.min(this.last.length, GUARDIAN.ai.maxConsecutiveRepeats);
     this.set(next);
     if (next === 'chargeWind' || next === 'slamWind') w.sfx('roar');
   }
@@ -497,7 +545,7 @@ export class Guardian extends Foe {
     if (this.flash > 0) this.flash -= dt;
     this.still = w.reduced;
     const b = this.b;
-    const tempo = this.phase2 ? 0.78 : 1;
+    const tempo = this.phase2 ? GUARDIAN.phase2.tempoMultiplier : 1;
     const p = w.player;
     const dx = p.x + p.w / 2 - this.x;
     let vx = 0;
@@ -507,25 +555,25 @@ export class Guardian extends Foe {
         break;
       case 'rise':
         if (this.t < 0.05) w.shake(0.3);
-        if (this.t > 1.5) this.set('idle');
+        if (this.t > GUARDIAN.riseDuration) this.set('idle');
         break;
       case 'idle':
         this.facing = dx > 0 ? 1 : -1;
-        if (this.t > 0.55 * tempo && w.playerActive) this.choose(w);
+        if (this.t > GUARDIAN.idleDuration * tempo && w.playerActive) this.choose(w);
         break;
       case 'walk':
         this.facing = dx > 0 ? 1 : -1;
-        vx = this.facing * (this.phase2 ? 36 : 27);
+        vx = this.facing * (this.phase2 ? GUARDIAN.walk.speedP2 : GUARDIAN.walk.speedP1);
         this.stepT += dt;
         if (this.stepT > 0.5) {
           this.stepT = 0;
           w.shake(0.05);
           w.sfx('thud');
         }
-        if (Math.abs(dx) < 66 || this.t > 1.8) this.choose(w);
+        if (Math.abs(dx) < GUARDIAN.walk.stopRange || this.t > GUARDIAN.walk.maxDuration) this.choose(w);
         break;
       case 'slamWind':
-        if (this.t > 0.75 * tempo) {
+        if (this.t > GUARDIAN.slam.windupDuration * tempo) {
           this.set('slam');
           const tipX = this.x + this.facing * 32;
           w.shake(0.55);
@@ -539,13 +587,13 @@ export class Guardian extends Foe {
         }
         break;
       case 'slam':
-        if (this.t > 0.16) this.set('slamRecover');
+        if (this.t > GUARDIAN.slam.stateDuration) this.set('slamRecover');
         break;
       case 'slamRecover':
-        if (this.t > 1.05 * (this.phase2 ? 0.85 : 1)) this.set('idle');
+        if (this.t > GUARDIAN.slam.recoverDuration * (this.phase2 ? GUARDIAN.slam.recoverP2Multiplier : 1)) this.set('idle');
         break;
       case 'chargeWind':
-        if (this.t > 0.7 * tempo) {
+        if (this.t > GUARDIAN.charge.windupDuration * tempo) {
           this.set('charge');
           w.sfx('dash');
         }
@@ -553,48 +601,48 @@ export class Guardian extends Foe {
         break;
       case 'charge':
         // It runs until the wall stops it, so slipping past always earns the stagger.
-        vx = this.facing * (this.phase2 ? 235 : 215);
+        vx = this.facing * (this.phase2 ? GUARDIAN.charge.speedP2 : GUARDIAN.charge.speedP1);
         if (Math.random() < dt * 30) w.burst(this.x - this.facing * 8, this.y - 2, 1, DUST, 30, 1, 0.5);
-        if (this.t > CHARGE_MAX) this.set('chargeRecover');
+        if (this.t > GUARDIAN.charge.maxDuration) this.set('chargeRecover');
         break;
       case 'chargeRecover':
-        if (this.t > 0.5) this.set('idle');
+        if (this.t > GUARDIAN.charge.recoverDuration) this.set('idle');
         break;
       case 'sweepWind':
-        if (this.t > 0.55 * tempo) {
+        if (this.t > GUARDIAN.sweep.windupDuration * tempo) {
           this.set('sweep');
           w.sfx('swing');
         }
         break;
       case 'sweep':
-        vx = this.t < 0.12 ? this.facing * 160 : 0;
-        if (this.t > 0.22) this.set('sweepRecover');
+        vx = this.t < GUARDIAN.sweep.lungeDuration ? this.facing * GUARDIAN.sweep.lungeSpeed : 0;
+        if (this.t > GUARDIAN.sweep.stateDuration) this.set('sweepRecover');
         break;
       case 'sweepRecover':
-        if (this.t > 0.6) this.set('idle');
+        if (this.t > GUARDIAN.sweep.recoverDuration) this.set('idle');
         break;
       case 'stagger':
-        if (this.t > 1.6) this.set('idle');
+        if (this.t > GUARDIAN.charge.staggerDuration) this.set('idle');
         break;
       case 'roar':
-        if (this.t > 1.1) this.set('idle');
+        if (this.t > GUARDIAN.phase2.roarDuration) this.set('idle');
         break;
       case 'dying':
         if (Math.random() < dt * 25) w.burst(this.x + (Math.random() - 0.5) * 20, this.y - 10 - Math.random() * 30, 1, EMBER, 30, 3, 0.8);
-        if (this.t > 1.7 && !this.settled) {
+        if (this.t > GUARDIAN.dyingDuration && !this.settled) {
           this.settled = true;
           w.shake(0.6);
           w.sfx('slam');
           w.burst(this.x, this.y - 6, 22, DUST, 110, 4, 1);
           this.onDefeat?.();
         }
-        if (this.t > 1.7) this.state = 'defeated';
+        if (this.t > GUARDIAN.dyingDuration) this.state = 'defeated';
         break;
     }
     b.vx = vx;
     const before = b.x;
     walk(b, dt, w);
-    if (this.state === 'charge' && this.t > 0.08 && Math.abs(b.x - before) < Math.abs(vx) * dt * 0.5) {
+    if (this.state === 'charge' && this.t > GUARDIAN.charge.wallCheckGrace && Math.abs(b.x - before) < Math.abs(vx) * dt * GUARDIAN.charge.wallStallFactor) {
       // Ran into the wall: the opening the charge was hiding.
       this.set('stagger');
       w.shake(0.6);
@@ -623,13 +671,13 @@ export class Guardian extends Foe {
       w.stop(0.2);
       w.shake(0.7);
       w.sfx('roar');
-      w.drop(this.x, this.y - 30, 30, 1);
+      w.drop(this.x, this.y - 30, GUARDIAN.drops.souls, GUARDIAN.drops.flaskChance);
       return true;
     }
-    if (!this.phase2 && this.hp <= this.maxHp / 2) {
+    if (!this.phase2 && this.hp <= this.maxHp / GUARDIAN.phase2HpDivisor) {
       this.phase2 = true;
       this.set('roar');
-      w.shove(this.x, 220);
+      w.shove(this.x, GUARDIAN.phase2.roarShoveForce);
       w.shake(0.5);
       w.sfx('roar');
       w.burst(this.x, this.y - 30, 16, EMBER, 140, 3, 0.7);
@@ -699,11 +747,11 @@ export class Dummy extends Foe {
   private dir = 1;
 
   constructor(x: number, y: number) {
-    super(x, y, 9999, 'idle');
+    super(x, y, DUMMY.hp, 'idle');
   }
 
   hurtbox(): Box {
-    return { x: this.x - 7, y: this.y - 28, w: 14, h: 28 };
+    return { x: this.x - DUMMY.hurtbox.halfWidth, y: this.y - DUMMY.hurtbox.height, w: DUMMY.hurtbox.width, h: DUMMY.hurtbox.height };
   }
 
   update(dt: number): void {
