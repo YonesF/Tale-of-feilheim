@@ -1,0 +1,224 @@
+{
+  "node": {
+    "skeleton": {
+      "maxHp": 3,
+      "damage": 1,
+      "hitsToKillBase": 3,
+      "hitsToKillBloodstone": 2,
+      "soulsMin": 3,
+      "soulsMax": 5,
+      "flaskChance": 0.25,
+      "riseHittableFrames": 22,
+      "riseFrames": 55,
+      "windupFrames": 31,
+      "strikeActiveFrames": 10,
+      "strikeTotalFrames": 15,
+      "recoverFrames": 36,
+      "patrolSpeed": 15.99999999999909,
+      "chaseSpeed": 33.99999999999977,
+      "lungeVx": 139.99999999999886
+    },
+    "crow": {
+      "maxHp": 1,
+      "damage": 1,
+      "hitsToKillBase": 1,
+      "hitsToKillBloodstone": 1,
+      "soulsMin": 1,
+      "soulsMax": 2,
+      "flaskChance": 0.1,
+      "telegraphFrames": 31,
+      "diveSpeed": 184.99999999999972
+    },
+    "guardian": {
+      "maxHp": 24,
+      "hitsToKillBase": 24,
+      "hitsToKillBloodstone": 12,
+      "phase2AtHp": 12,
+      "soulsMin": 30,
+      "soulsMax": 30,
+      "flaskChance": 1,
+      "sweepDamage": 1,
+      "slamDamage": 2,
+      "chargeDamage": 2,
+      "slamWindP1Frames": 45,
+      "slamWindP2Frames": 36,
+      "chargeWindP1Frames": 42,
+      "chargeWindP2Frames": 33,
+      "chargeVxP1": 214.99999999999886,
+      "chargeVxP2": 235.00000000000114,
+      "staggerFrames": 97
+    },
+    "dummy": {
+      "maxHp": 9999,
+      "survivesHitBase": true,
+      "survivesHitBloodstone": true
+    },
+    "rsword": {
+      "maxHp": 4,
+      "damage": 1,
+      "hitsToKillBase": 4,
+      "hitsToKillBloodstone": 2,
+      "soulsMin": 3,
+      "soulsMax": 3,
+      "flaskChance": 0.28
+    },
+    "rsent": {
+      "maxHp": 5,
+      "damage": 1,
+      "blocksFrontal": true,
+      "hitsToKillBase": 5,
+      "hitsToKillBloodstone": 3,
+      "soulsMin": 5,
+      "soulsMax": 5,
+      "flaskChance": 0.35
+    },
+    "rarch": {
+      "maxHp": 3,
+      "damage": 1,
+      "hitsToKillBase": 3,
+      "hitsToKillBloodstone": 2,
+      "soulsMin": 4,
+      "soulsMax": 4,
+      "flaskChance": 0.3,
+      "drawFrames": 44,
+      "arrowSpeed": 175,
+      "arrowDamage": 1
+    },
+    "rchamp": {
+      "maxHp": 9,
+      "damage": 1,
+      "hitsToKillBase": 9,
+      "hitsToKillBloodstone": 5,
+      "soulsMin": 10,
+      "soulsMax": 10,
+      "flaskChance": 0.75
+    },
+    "aldric": {
+      "maxHp": 44,
+      "phase2Hp": 27,
+      "finalHp": 9,
+      "patience": 55,
+      "slashDamage": 1,
+      "slashWindP1Frames": 34,
+      "slashWindP2Frames": 28,
+      "orbCountP1": 3,
+      "orbCountP2": 4,
+      "orbSpeedP1": 117.99999999999999,
+      "orbSpeedP2": 132,
+      "patienceFrames": 3301,
+      "patienceEarned": false,
+      "hitsToFinalBase": 35,
+      "hitsToFinalBloodstone": 18,
+      "phase2AtHp": 27,
+      "finalAtHp": 9
+    }
+  },
+  "browser": {
+    "run": {
+      "base": {
+        "distance1s": 88.0499999999999,
+        "finalVx": 92
+      },
+      "wanderersGrace": {
+        "distance1s": 100.45666666666602,
+        "finalVx": 105.8
+      }
+    },
+    "jump": {
+      "full": {
+        "heightPx": 42.63749999999982,
+        "apexFrames": 21,
+        "totalAirFrames": 37
+      },
+      "shortCut": {
+        "heightPx": 5.8333333333334,
+        "apexFrames": 7,
+        "totalAirFrames": 12
+      }
+    },
+    "blade": {
+      "boxW": 30,
+      "boxH": 27,
+      "activeStartFrame": 3,
+      "activeEndFrame": 8,
+      "chainFrame": 14,
+      "doneFrame": 17,
+      "damageBase": 1,
+      "damageBloodstone": 2,
+      "groundedRecoilVx": -30
+    },
+    "dash": {
+      "base": {
+        "initialVx": 265,
+        "initialShield": 0.2,
+        "durationFrames": 9,
+        "distancePx": 41.283333333333275,
+        "postDashVx": 92,
+        "shieldFrames": 13,
+        "cooldownAfterDash": 0.45,
+        "cooldownFrames": 28
+      },
+      "phantomSigil": {
+        "initialVx": 265,
+        "initialShield": 0.28,
+        "durationFrames": 9,
+        "distancePx": 41.283333333333275,
+        "postDashVx": 92,
+        "shieldFrames": 17,
+        "cooldownAfterDash": 0.28,
+        "cooldownFrames": 17
+      },
+      "blessingOfWind": {
+        "initialVx": 265,
+        "initialShield": 0.2,
+        "durationFrames": 9,
+        "distancePx": 41.283333333333275,
+        "postDashVx": 92,
+        "shieldFrames": 13,
+        "cooldownAfterDash": 0.225,
+        "cooldownFrames": 14
+      },
+      "phantomSigilAndWind": {
+        "initialVx": 265,
+        "initialShield": 0.28,
+        "durationFrames": 9,
+        "distancePx": 41.283333333333275,
+        "postDashVx": 92,
+        "shieldFrames": 17,
+        "cooldownAfterDash": 0.14,
+        "cooldownFrames": 9
+      },
+      "wallBounceCooldown": 0.3
+    },
+    "health": {
+      "baseMaxHp": 5,
+      "emberheartMaxHp": 6,
+      "hpLossOnHit": 1,
+      "wardBlocksHit": true,
+      "hurtInvInitial": 1,
+      "hurtInvFrames": 59,
+      "hurtStunInitial": 0.24,
+      "hurtStunFrames": 14,
+      "knockbackVx": 150,
+      "knockbackVy": -170,
+      "hurtHitstop": 0.09,
+      "flaskHeal": 2,
+      "shoveInRangeVx": 220,
+      "shoveInRangeVy": -121.00000000000001,
+      "shoveInRangeT": 0.3,
+      "shoveOutOfRangeVx": 0
+    },
+    "drops": {
+      "dropBase10": 10,
+      "dropBlessingSouls10": 20,
+      "dropBlessingSouls30Cap": 40,
+      "urnSoulsMin": 1,
+      "urnSoulsMax": 3,
+      "urnFlaskAt0": 1,
+      "urnFlaskAtMax": 0,
+      "relicFallbackSouls": 12,
+      "relicFallbackFlaskAt0": 1,
+      "relicFallbackFlaskAtHalf": 0
+    }
+  }
+}

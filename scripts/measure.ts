@@ -1,0 +1,1037 @@
+/**
+ * Balance measurement and regression script (T-004).
+ * Measures movement, jump, blade timing/damage, dash (with/without relics and
+ * blessings), health/invulnerability/knockback/shove, foe & boss hits-to-kill
+ * (base and Bloodstone), attack timings, and soul/flask drops in Node and via
+ * the browser `window.__game` harness.
+ *
+ * Usage:
+ *   npm run measure              # compare live measurements against tests/balance-baseline.json
+ *   npm run measure -- --update  # capture a new baseline JSON
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Cell, type Body, type TileMap } from '../src/game/engine/physics.ts';
+import type { World } from '../src/game/combat/types.ts';
+import { Crow, Dummy, Guardian, Skeleton } from '../src/game/combat/foes.ts';
+import { DawnArcher, GildedChampion, RoyalSentinel, RoyalSwordsman } from '../src/game/aurelheim/foes.ts';
+import {
+  ALDRIC_FINAL_HP,
+  ALDRIC_MAX_HP,
+  ALDRIC_PATIENCE,
+  ALDRIC_PHASE2_HP,
+  KingAldric,
+} from '../src/game/aurelheim/aldric.ts';
+import { withBrowserSession } from './lib/cdp.ts';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const BASELINE_PATH = join(ROOT, 'tests', 'balance-baseline.json');
+const DT = 1 / 60;
+const T = 16;
+
+function withRandom<TResult>(value: number, fn: () => TResult): TResult {
+  const orig = Math.random;
+  Math.random = () => value;
+  try {
+    return fn();
+  } finally {
+    Math.random = orig;
+  }
+}
+
+/** Flat open arena with solid walls at columns 0 and 59 and solid floor at row 12. */
+function flatMap(): TileMap {
+  const cols = 60;
+  const rows = 15;
+  return {
+    cols,
+    rows,
+    size: T,
+    cell(c: number, r: number): Cell {
+      if (c <= 0 || c >= cols - 1 || r >= 12) return Cell.Solid;
+      return Cell.Air;
+    },
+  };
+}
+
+interface ProbeWorld extends World {
+  drops: Array<{ souls: number; flaskChance: number }>;
+  projectiles: Array<{ kind: string; vx: number; vy: number; damage?: number }>;
+}
+
+function makeWorld(playerX = 200): ProbeWorld {
+  const map = flatMap();
+  const floorY = 12 * T;
+  const player: Body = { x: playerX - 5, y: floorY - 22, w: 10, h: 22, vx: 0, vy: 0, grounded: true };
+  const at = (x: number, y: number): Cell => {
+    const c = Math.floor(x / T);
+    const r = Math.floor(y / T);
+    if (c < 0 || c >= map.cols || r >= map.rows) return Cell.Solid;
+    if (r < 0) return Cell.Air;
+    return map.cell(c, r);
+  };
+  const drops: Array<{ souls: number; flaskChance: number }> = [];
+  const projectiles: Array<{ kind: string; vx: number; vy: number; damage?: number }> = [];
+  return {
+    time: 0,
+    map,
+    player,
+    reduced: false,
+    playerActive: true,
+    solidAt: (x, y) => at(x, y) === Cell.Solid,
+    groundAt: (x, y) => at(x, y) !== Cell.Air,
+    hurtPlayer: () => {},
+    shove: () => {},
+    burst: () => {},
+    shake: () => {},
+    stop: () => {},
+    sfx: () => {},
+    drop: (_x, _y, souls, flaskChance) => void drops.push({ souls, flaskChance }),
+    shock: () => {},
+    spawnProjectile: (p) => void projectiles.push(p),
+    spawnBeam: () => {},
+    spawnRune: () => {},
+    spawnSlash: () => {},
+    bark: () => {},
+    drops,
+    projectiles,
+  };
+}
+
+function measureNode(): Record<string, unknown> {
+  const floorY = 12 * T;
+
+  // ── Skeleton ──
+  const killSkeleton = (dmg: number, randVal: number) =>
+    withRandom(randVal, () => {
+      const w = makeWorld(400);
+      const f = new Skeleton(320, floorY, false);
+      let hits = 0;
+      while (!f.dead && hits < 100) {
+        if (f.hit(dmg, 1, w)) hits++;
+      }
+      return { hits, drop: w.drops[0] };
+    });
+  const skelBaseMin = killSkeleton(1, 0);
+  const skelBaseMax = killSkeleton(1, 0.999999);
+  const skelBlood = killSkeleton(2, 0);
+
+  const skelTimings = withRandom(0, () => {
+    const w = makeWorld(340);
+    const f = new Skeleton(320, floorY, true);
+    f.update(DT, w); // wakes to rise
+    let riseHittableFrames = 0;
+    let riseFrames = 1;
+    while (f.state === 'rise' && riseFrames < 200) {
+      if (riseHittableFrames === 0 && f.hurtbox() !== null) riseHittableFrames = riseFrames;
+      f.update(DT, w);
+      riseFrames++;
+    }
+    const fPatrol = new Skeleton(320, floorY, false);
+    const wFar = makeWorld(800);
+    const pStartX = fPatrol.x;
+    fPatrol.update(DT, wFar);
+    const patrolSpeed = Math.abs(fPatrol.x - pStartX) / DT;
+
+    const fChase = new Skeleton(320, floorY, false);
+    const wMid = makeWorld(400);
+    fChase.update(DT, wMid); // patrol -> chase
+    const cStartX = fChase.x;
+    fChase.update(DT, wMid);
+    const chaseSpeed = Math.abs(fChase.x - cStartX) / DT;
+
+    const fAtk = new Skeleton(320, floorY, false);
+    const wNear = makeWorld(336);
+    fAtk.update(DT, wNear); // patrol -> chase
+    fAtk.update(DT, wNear); // chase -> windup
+    let windupFrames = 0;
+    while (fAtk.state === 'windup' && windupFrames < 200) {
+      fAtk.update(DT, wNear);
+      windupFrames++;
+    }
+    let strikeActiveFrames = 0;
+    let strikeTotalFrames = 0;
+    let lungeVx = 0;
+    while (fAtk.state === 'strike' && strikeTotalFrames < 200) {
+      const before = fAtk.x;
+      if (fAtk.attackBox() !== null) strikeActiveFrames++;
+      fAtk.update(DT, wNear);
+      if (strikeTotalFrames === 0) lungeVx = Math.abs(fAtk.x - before) / DT;
+      strikeTotalFrames++;
+    }
+    let recoverFrames = 0;
+    while (fAtk.state === 'recover' && recoverFrames < 200) {
+      fAtk.update(DT, wNear);
+      recoverFrames++;
+    }
+    return {
+      riseHittableFrames,
+      riseFrames,
+      windupFrames,
+      strikeActiveFrames,
+      strikeTotalFrames,
+      recoverFrames,
+      patrolSpeed,
+      chaseSpeed,
+      lungeVx,
+    };
+  });
+
+  // ── Crow ──
+  const killCrow = (dmg: number, randVal: number) =>
+    withRandom(randVal, () => {
+      const w = makeWorld(400);
+      const f = new Crow(320, 96, 200, 440);
+      let hits = 0;
+      while (!f.dead && hits < 100) {
+        if (f.hit(dmg, 1, w)) hits++;
+      }
+      return { hits, drop: w.drops[0] };
+    });
+  const crowBaseMin = killCrow(1, 0);
+  const crowBaseMax = killCrow(1, 0.999999);
+  const crowBlood = killCrow(2, 0);
+
+  const crowTimings = withRandom(0, () => {
+    const w = makeWorld(320);
+    const f = new Crow(320, 120, 200, 440);
+    f.state = 'telegraph';
+    f.t = 0;
+    let telegraphFrames = 0;
+    while (f.state === 'telegraph' && telegraphFrames < 200) {
+      f.update(DT, w);
+      telegraphFrames++;
+    }
+    const bx = f.x;
+    const by = f.y;
+    f.update(DT, w);
+    const diveSpeed = Math.hypot(f.x - bx, f.y - by) / DT;
+    return { telegraphFrames, diveSpeed };
+  });
+
+  // ── Forgotten Guardian ──
+  const killGuardian = (dmg: number) =>
+    withRandom(0, () => {
+      const w = makeWorld(300);
+      const g = new Guardian(400, floorY, false);
+      g.wake();
+      for (let i = 0; i < 100 && g.state === 'rise'; i++) g.update(DT, w);
+      let hits = 0;
+      let phase2AtHp: number | null = null;
+      while (!g.dead && hits < 200) {
+        if (g.state === 'roar') {
+          g.update(DT, w);
+          continue;
+        }
+        if (g.hit(dmg, 1, w)) {
+          hits++;
+          if (g.phase2 && phase2AtHp === null) phase2AtHp = g.hp;
+        }
+      }
+      return { maxHp: g.maxHp, hits, phase2AtHp, drop: w.drops[0] };
+    });
+  const guardBase = killGuardian(1);
+  const guardBlood = killGuardian(2);
+
+  const guardTimings = withRandom(0, () => {
+    const measurePhase = (phase2: boolean) => {
+      const w = makeWorld(300);
+      const g = new Guardian(400, floorY, false);
+      g.phase2 = phase2;
+      g.state = 'slamWind';
+      g.t = 0;
+      let slamWindFrames = 0;
+      while (g.state === 'slamWind' && slamWindFrames < 200) {
+        g.update(DT, w);
+        slamWindFrames++;
+      }
+      const slamDamage = g.damage;
+
+      const gCh = new Guardian(400, floorY, false);
+      gCh.phase2 = phase2;
+      gCh.facing = 1;
+      gCh.state = 'chargeWind';
+      gCh.t = 0;
+      let chargeWindFrames = 0;
+      while (gCh.state === 'chargeWind' && chargeWindFrames < 200) {
+        gCh.update(DT, w);
+        chargeWindFrames++;
+      }
+      const before = gCh.x;
+      gCh.update(DT, w);
+      const chargeVx = Math.abs(gCh.x - before) / DT;
+      const chargeDamage = gCh.damage;
+
+      let staggerFrames = 0;
+      if (!phase2) {
+        gCh.state = 'stagger';
+        gCh.t = 0;
+        while (gCh.state === 'stagger' && staggerFrames < 200) {
+          gCh.update(DT, w);
+          staggerFrames++;
+        }
+      }
+
+      const gSw = new Guardian(400, floorY, false);
+      gSw.state = 'sweepWind';
+      gSw.t = 0;
+      while (gSw.state === 'sweepWind') gSw.update(DT, w);
+      const sweepDamage = gSw.damage;
+
+      return { slamWindFrames, slamDamage, chargeWindFrames, chargeVx, chargeDamage, sweepDamage, staggerFrames };
+    };
+    const p1 = measurePhase(false);
+    const p2 = measurePhase(true);
+    return {
+      sweepDamage: p1.sweepDamage,
+      slamDamage: p1.slamDamage,
+      chargeDamage: p1.chargeDamage,
+      slamWindP1Frames: p1.slamWindFrames,
+      slamWindP2Frames: p2.slamWindFrames,
+      chargeWindP1Frames: p1.chargeWindFrames,
+      chargeWindP2Frames: p2.chargeWindFrames,
+      chargeVxP1: p1.chargeVx,
+      chargeVxP2: p2.chargeVx,
+      staggerFrames: p1.staggerFrames,
+    };
+  });
+
+  // ── Training dummy ──
+  const dummy = new Dummy(320, floorY);
+  const wDummy = makeWorld(300);
+  const dummyHit1 = dummy.hit(1, 1, wDummy);
+  const dummyHit2 = dummy.hit(2, 1, wDummy);
+
+  // ── Aurelheim: Royal Swordsman ──
+  const killRsword = (dmg: number) =>
+    withRandom(0, () => {
+      const w = makeWorld(400);
+      const f = new RoyalSwordsman(320, floorY);
+      let hits = 0;
+      while (!f.dead && hits < 100) {
+        if (f.hit(dmg, f.facing, w)) hits++;
+      }
+      return { maxHp: f.maxHp, damage: f.damage, hits, drop: w.drops[0] };
+    });
+  const rswordBase = killRsword(1);
+  const rswordBlood = killRsword(2);
+
+  // ── Aurelheim: Royal Sentinel ──
+  const killRsent = (dmg: number) =>
+    withRandom(0, () => {
+      const w = makeWorld(400);
+      const f = new RoyalSentinel(320, floorY);
+      const blocksFrontal = !f.hit(1, -f.facing, w);
+      f.state = 'march';
+      f.t = 0;
+      let hits = 0;
+      while (!f.dead && hits < 100) {
+        if (f.hit(dmg, f.facing, w)) hits++;
+      }
+      return { maxHp: f.maxHp, damage: f.damage, blocksFrontal, hits, drop: w.drops[0] };
+    });
+  const rsentBase = killRsent(1);
+  const rsentBlood = killRsent(2);
+
+  // ── Aurelheim: Dawn Archer ──
+  const killRarch = (dmg: number) =>
+    withRandom(0, () => {
+      const w = makeWorld(400);
+      const f = new DawnArcher(320, floorY);
+      let hits = 0;
+      while (!f.dead && hits < 100) {
+        if (f.hit(dmg, 1, w)) hits++;
+      }
+      return { maxHp: f.maxHp, damage: f.damage, hits, drop: w.drops[0] };
+    });
+  const rarchBase = killRarch(1);
+  const rarchBlood = killRarch(2);
+  const rarchShot = withRandom(0, () => {
+    const w = makeWorld(460);
+    const f = new DawnArcher(320, floorY);
+    f.state = 'draw';
+    f.t = 0;
+    let drawFrames = 0;
+    while (f.state === 'draw' && drawFrames < 200) {
+      f.update(DT, w);
+      drawFrames++;
+    }
+    const proj = w.projectiles[0];
+    return {
+      drawFrames,
+      arrowSpeed: Math.hypot(proj.vx, proj.vy),
+      arrowDamage: proj.damage ?? 1,
+    };
+  });
+
+  // ── Aurelheim: Gilded Champion ──
+  const killRchamp = (dmg: number) =>
+    withRandom(0, () => {
+      const w = makeWorld(400);
+      const f = new GildedChampion(320, floorY);
+      let hits = 0;
+      while (!f.dead && hits < 100) {
+        if (f.hit(dmg, f.facing, w)) hits++;
+      }
+      return { maxHp: f.maxHp, damage: f.damage, hits, drop: w.drops[0] };
+    });
+  const rchampBase = killRchamp(1);
+  const rchampBlood = killRchamp(2);
+
+  // ── Aurelheim: King Aldric ──
+  const measureAldricHits = (dmg: number) =>
+    withRandom(0, () => {
+      const w = makeWorld(300);
+      const a = new KingAldric(400, floorY);
+      a.beginBattle();
+      let hits = 0;
+      let phase2AtHp: number | null = null;
+      let finalAtHp: number | null = null;
+      while (a.phase < 3 && hits < 200) {
+        if (a.state === 'phase2Shift') {
+          a.update(DT, w);
+          continue;
+        }
+        // Attack during recovery (open window, bypassing Radiant Aegis).
+        a.state = 'slashRecover';
+        a.t = 0;
+        if (a.hit(dmg, 1, w)) {
+          hits++;
+          if (a.phase === 2 && phase2AtHp === null) phase2AtHp = a.hp;
+          if (a.phase === 3 && finalAtHp === null) finalAtHp = a.hp;
+        }
+      }
+      return { hits, phase2AtHp, finalAtHp };
+    });
+  const aldricBase = measureAldricHits(1);
+  const aldricBlood = measureAldricHits(2);
+
+  const aldricTimings = withRandom(0, () => {
+    const runCast = (phase: 1 | 2) => {
+      const w = makeWorld(300);
+      const a = new KingAldric(400, floorY);
+      a.beginBattle();
+      a.phase = phase;
+      a.state = 'slashWind';
+      a.t = 0;
+      let slashWindFrames = 0;
+      while (a.state === 'slashWind' && slashWindFrames < 200) {
+        a.update(DT, w);
+        slashWindFrames++;
+      }
+      const aOrb = new KingAldric(400, floorY);
+      aOrb.beginBattle();
+      aOrb.phase = phase;
+      aOrb.state = 'crownWind';
+      aOrb.t = 0;
+      for (let i = 0; i < 100 && w.projectiles.length === 0; i++) aOrb.update(DT, w);
+      const orbCount = w.projectiles.length;
+      const orbSpeed = Math.hypot(w.projectiles[0].vx, w.projectiles[0].vy);
+      return { slashWindFrames, orbCount, orbSpeed, slashDamage: a.damage };
+    };
+    const p1 = runCast(1);
+    const p2 = runCast(2);
+
+    // Measure Phase II patience frames until onFinalOverwhelm(false).
+    const wPat = makeWorld(300);
+    const aPat = new KingAldric(400, floorY);
+    aPat.beginBattle();
+    aPat.triggerPhase2(wPat);
+    let ended = false;
+    let earnedFlag: boolean | null = null;
+    aPat.onFinalOverwhelm = (earned) => {
+      ended = true;
+      earnedFlag = earned;
+    };
+    while (aPat.state === 'phase2Shift') aPat.update(DT, wPat);
+    let patienceFrames = 0;
+    while (!ended && patienceFrames < 6000) {
+      aPat.state = 'idle';
+      aPat.t = 0;
+      aPat.update(DT, wPat);
+      patienceFrames++;
+    }
+    return {
+      maxHp: ALDRIC_MAX_HP,
+      phase2Hp: ALDRIC_PHASE2_HP,
+      finalHp: ALDRIC_FINAL_HP,
+      patience: ALDRIC_PATIENCE,
+      slashDamage: p1.slashDamage,
+      slashWindP1Frames: p1.slashWindFrames,
+      slashWindP2Frames: p2.slashWindFrames,
+      orbCountP1: p1.orbCount,
+      orbCountP2: p2.orbCount,
+      orbSpeedP1: p1.orbSpeed,
+      orbSpeedP2: p2.orbSpeed,
+      patienceFrames,
+      patienceEarned: earnedFlag,
+    };
+  });
+
+  return {
+    skeleton: {
+      maxHp: 3,
+      damage: new Skeleton(320, floorY, false).damage,
+      hitsToKillBase: skelBaseMin.hits,
+      hitsToKillBloodstone: skelBlood.hits,
+      soulsMin: skelBaseMin.drop.souls,
+      soulsMax: skelBaseMax.drop.souls,
+      flaskChance: skelBaseMin.drop.flaskChance,
+      ...skelTimings,
+    },
+    crow: {
+      maxHp: 1,
+      damage: new Crow(320, 96, 200, 440).damage,
+      hitsToKillBase: crowBaseMin.hits,
+      hitsToKillBloodstone: crowBlood.hits,
+      soulsMin: crowBaseMin.drop.souls,
+      soulsMax: crowBaseMax.drop.souls,
+      flaskChance: crowBaseMin.drop.flaskChance,
+      ...crowTimings,
+    },
+    guardian: {
+      maxHp: guardBase.maxHp,
+      hitsToKillBase: guardBase.hits,
+      hitsToKillBloodstone: guardBlood.hits,
+      phase2AtHp: guardBase.phase2AtHp,
+      soulsMin: guardBase.drop.souls,
+      soulsMax: guardBase.drop.souls,
+      flaskChance: guardBase.drop.flaskChance,
+      ...guardTimings,
+    },
+    dummy: {
+      maxHp: dummy.maxHp,
+      survivesHitBase: dummyHit1 && !dummy.dead,
+      survivesHitBloodstone: dummyHit2 && !dummy.dead,
+    },
+    rsword: {
+      maxHp: rswordBase.maxHp,
+      damage: rswordBase.damage,
+      hitsToKillBase: rswordBase.hits,
+      hitsToKillBloodstone: rswordBlood.hits,
+      soulsMin: rswordBase.drop.souls,
+      soulsMax: rswordBase.drop.souls,
+      flaskChance: rswordBase.drop.flaskChance,
+    },
+    rsent: {
+      maxHp: rsentBase.maxHp,
+      damage: rsentBase.damage,
+      blocksFrontal: rsentBase.blocksFrontal,
+      hitsToKillBase: rsentBase.hits,
+      hitsToKillBloodstone: rsentBlood.hits,
+      soulsMin: rsentBase.drop.souls,
+      soulsMax: rsentBase.drop.souls,
+      flaskChance: rsentBase.drop.flaskChance,
+    },
+    rarch: {
+      maxHp: rarchBase.maxHp,
+      damage: rarchBase.damage,
+      hitsToKillBase: rarchBase.hits,
+      hitsToKillBloodstone: rarchBlood.hits,
+      soulsMin: rarchBase.drop.souls,
+      soulsMax: rarchBase.drop.souls,
+      flaskChance: rarchBase.drop.flaskChance,
+      ...rarchShot,
+    },
+    rchamp: {
+      maxHp: rchampBase.maxHp,
+      damage: rchampBase.damage,
+      hitsToKillBase: rchampBase.hits,
+      hitsToKillBloodstone: rchampBlood.hits,
+      soulsMin: rchampBase.drop.souls,
+      soulsMax: rchampBase.drop.souls,
+      flaskChance: rchampBase.drop.flaskChance,
+    },
+    aldric: {
+      ...aldricTimings,
+      hitsToFinalBase: aldricBase.hits,
+      hitsToFinalBloodstone: aldricBlood.hits,
+      phase2AtHp: aldricBase.phase2AtHp,
+      finalAtHp: aldricBase.finalAtHp,
+    },
+  };
+}
+
+async function measureBrowser(): Promise<Record<string, unknown>> {
+  return withBrowserSession('feiliheim-measure-', async ({ cdp, baseUrl, assertNoErrors, waitFor }) => {
+    await cdp.send('Page.navigate', { url: baseUrl });
+    await waitFor(
+      `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
+      'title ready',
+    );
+    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await waitFor(
+      `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
+      'game mounted',
+    );
+
+    const result = await cdp.evaluate<Record<string, unknown>>(`(() => {
+      const DT = 1 / 60;
+      const g = window.__game;
+      g.loop.stop();
+
+      const reset = (opts = {}) => {
+        const relics = opts.relics ?? [];
+        g.save.character.relics = [...relics];
+        g.blessing = opts.blessing ?? null;
+        g.ward = g.blessing === 'ward' ? 1 : 0;
+        g.hp = g.maxHp;
+        g.inv = 0;
+        g.hurtT = 0;
+        g.shoveT = 0;
+        g.atk = null;
+        g.atkBuffer = 0;
+        g.dash = null;
+        g.dashBuffer = 0;
+        g.dashCd = 0;
+        g.dashShield = 0;
+        g.airDash = true;
+        g.dying = null;
+        g.returning = false;
+        g.sitting = false;
+        g.resting = 0;
+        g.awakeningT = 0;
+        g.transitioning = false;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.feel.reset();
+        g.input.clear();
+        g.pickups = [];
+        g.foes = [];
+        g.facing = 1;
+        const x = opts.x ?? 120;
+        const groundY = g.groundBelow(x);
+        g.player.x = x;
+        g.player.y = groundY - g.player.h;
+        g.player.vx = 0;
+        g.player.vy = 0;
+        g.player.grounded = true;
+        g.coyote = 0.1;
+        g.buffer = 0;
+        g.cam.x = g.clampCam(g.player.x - g.r.w / 2);
+      };
+
+      // 1. Run speed & 1 s distance (base vs Wanderer's Grace)
+      const measureRun = (relics) => {
+        reset({ relics, x: 120 });
+        const startX = g.player.x;
+        g.input.down.add('right');
+        for (let i = 0; i < 60; i++) g.update(DT);
+        g.input.down.clear();
+        return { distance1s: g.player.x - startX, finalVx: g.player.vx };
+      };
+      const run = {
+        base: measureRun([]),
+        wanderersGrace: measureRun(['wanderers-grace']),
+      };
+
+      // 2. Jump height (full hold vs 1-frame short hop)
+      const measureJump = (hold) => {
+        reset({ x: 120 });
+        const startY = g.player.y;
+        let minY = startY;
+        let apexFrames = 0;
+        let totalAirFrames = 0;
+        g.input.pressed.add('jump');
+        if (hold) g.input.down.add('jump');
+        for (let f = 1; f <= 120; f++) {
+          g.update(DT);
+          if (g.player.y < minY) {
+            minY = g.player.y;
+            apexFrames = f;
+          }
+          if (!g.player.grounded) totalAirFrames = f;
+          else if (f > 2) break;
+        }
+        g.input.down.clear();
+        return { heightPx: startY - minY, apexFrames, totalAirFrames };
+      };
+      const jump = {
+        full: measureJump(true),
+        shortCut: measureJump(false),
+      };
+
+      // 3. Blade swing timings, hit box, damage (base vs Bloodstone), grounded recoil
+      const measureBlade = () => {
+        reset({ x: 120 });
+        const box = g.bladeBox(1);
+        g.input.pressed.add('attack');
+        let activeStartFrame = -1;
+        let activeEndFrame = -1;
+        let doneFrame = -1;
+        for (let f = 1; f <= 40; f++) {
+          const hitFrames = [];
+          // Probe whether resolveBlade strikes a target on frame f.
+          const probe = {
+            kind: 'probe',
+            x: g.player.x + g.player.w / 2 + 12,
+            y: g.player.y + g.player.h,
+            dead: false,
+            gone: false,
+            isBoss: false,
+            hurtbox: () => ({ x: g.player.x + g.player.w / 2 + 8, y: g.player.y, w: 10, h: 20 }),
+            attackBox: () => null,
+            update: () => {},
+            hit: (dmg) => {
+              hitFrames.push(dmg);
+              return true;
+            },
+          };
+          g.foes = [probe];
+          g.feel.hitstop = 0;
+          g.update(DT);
+          if (hitFrames.length > 0) {
+            if (activeStartFrame === -1) activeStartFrame = f;
+            activeEndFrame = f;
+          }
+          if (g.atk === null && doneFrame === -1) {
+            doneFrame = f;
+            break;
+          }
+        }
+
+        // Measure earliest chain frame (pressing attack each frame until a new swing starts).
+        reset({ x: 120 });
+        g.input.pressed.add('attack');
+        g.update(DT);
+        const firstAtk = g.atk;
+        let chainFrame = -1;
+        for (let f = 2; f <= 30; f++) {
+          g.input.pressed.add('attack');
+          g.update(DT);
+          if (g.atk !== null && g.atk !== firstAtk) {
+            chainFrame = f;
+            break;
+          }
+        }
+
+        // Measure blade damage (base vs Bloodstone) & grounded recoil.
+        const measureDamage = (relics) => {
+          reset({ relics, x: 120 });
+          let dealt = 0;
+          const target = {
+            kind: 'skeleton',
+            x: g.player.x + g.player.w / 2 + 12,
+            y: g.player.y + g.player.h,
+            dead: false,
+            gone: false,
+            isBoss: false,
+            hurtbox: () => ({ x: g.player.x + g.player.w / 2 + 8, y: g.player.y, w: 10, h: 20 }),
+            attackBox: () => null,
+            update: () => {},
+            hit: (dmg) => {
+              dealt += dmg;
+              return true;
+            },
+          };
+          g.foes = [target];
+          g.input.pressed.add('attack');
+          let recoilVx = 0;
+          for (let f = 1; f <= 20; f++) {
+            g.update(DT);
+            if (dealt > 0) {
+              recoilVx = g.player.vx;
+              break;
+            }
+          }
+          return { damage: dealt, recoilVx };
+        };
+        const dmgBase = measureDamage([]);
+        const dmgBlood = measureDamage(['bloodstone']);
+
+        return {
+          boxW: box.w,
+          boxH: box.h,
+          activeStartFrame,
+          activeEndFrame,
+          chainFrame,
+          doneFrame,
+          damageBase: dmgBase.damage,
+          damageBloodstone: dmgBlood.damage,
+          groundedRecoilVx: dmgBase.recoilVx,
+        };
+      };
+      const blade = measureBlade();
+
+      // 4. Dash (all relic/blessing combos + wall-bounce cooldown)
+      const measureDash = (relics, blessing) => {
+        reset({ relics, blessing, x: 120 });
+        const startX = g.player.x;
+        g.input.pressed.add('dash');
+        g.update(DT);
+        const initialVx = g.player.vx;
+        const initialShield = g.dashShield;
+        let durationFrames = 1;
+        let shieldFrames = g.dashShield > 0 ? 1 : 0;
+        let postDashVx = 0;
+        let cooldownAfterDash = 0;
+        let distancePx = 0;
+        let cooldownFrames = 0;
+        for (let f = 2; f <= 120; f++) {
+          const wasDashing = g.dash !== null;
+          g.update(DT);
+          if (g.dash !== null) durationFrames = f;
+          if (wasDashing && g.dash === null) {
+            distancePx = g.player.x - startX;
+            postDashVx = g.player.vx;
+            cooldownAfterDash = g.dashCd;
+          }
+          if (g.dashShield > 0) shieldFrames = f;
+          if (g.dash === null && g.dashCd > 0) cooldownFrames++;
+          if (g.dash === null && g.dashShield <= 0 && g.dashCd <= 0) break;
+        }
+        return {
+          initialVx,
+          initialShield,
+          durationFrames,
+          distancePx,
+          postDashVx,
+          shieldFrames,
+          cooldownAfterDash,
+          cooldownFrames,
+        };
+      };
+      const measureDashWall = () => {
+        // Place player right beside left arena border (col 0 solid -> x = 16).
+        reset({ x: 18 });
+        g.facing = -1;
+        g.input.pressed.add('dash');
+        g.update(DT);
+        return { wallBounceCooldown: g.dashCd };
+      };
+      const dash = {
+        base: measureDash([], null),
+        phantomSigil: measureDash(['phantom-sigil'], null),
+        blessingOfWind: measureDash([], 'wind'),
+        phantomSigilAndWind: measureDash(['phantom-sigil'], 'wind'),
+        ...measureDashWall(),
+      };
+
+      // 5. Health, ward, invulnerability, hurt stun, knockback, flask heal, shove
+      const measureHealth = () => {
+        reset({ relics: [] });
+        const baseMaxHp = g.maxHp;
+        reset({ relics: ['emberheart'] });
+        const emberheartMaxHp = g.maxHp;
+
+        // Taking a regular hit
+        reset({ relics: [], x: 120 });
+        const hpBefore = g.hp;
+        const px = g.player.x + g.player.w / 2;
+        g.hurtPlayer(1, px - 20);
+        const hpAfter = g.hp;
+        const hurtInvInitial = g.inv;
+        const hurtStunInitial = g.hurtT;
+        const knockbackVx = g.player.vx;
+        const knockbackVy = g.player.vy;
+        const hurtHitstop = g.feel.hitstop;
+        // Clear hitstop to count invulnerability and hurt-stun frames directly.
+        g.feel.hitstop = 0;
+        let hurtInvFrames = 0;
+        let hurtStunFrames = 0;
+        for (let f = 1; f <= 120; f++) {
+          g.update(DT);
+          if (g.inv > 0) hurtInvFrames = f;
+          if (g.hurtT > 0) hurtStunFrames = f;
+          if (g.inv <= 0 && g.hurtT <= 0) break;
+        }
+
+        // Blessing of Embers ward absorbs hit before HP
+        reset({ relics: [], blessing: 'ward', x: 120 });
+        const wardBefore = g.ward;
+        const wardHpBefore = g.hp;
+        g.hurtPlayer(2, g.player.x + g.player.w / 2 - 20);
+        const wardBlocksHit = wardBefore === 1 && g.ward === 0 && g.hp === wardHpBefore;
+
+        // Ember flask heal (+2 hearts)
+        reset({ relics: [], x: 120 });
+        g.hp = 1;
+        g.pickups.push({
+          kind: 'flask',
+          x: g.player.x + g.player.w / 2,
+          y: g.player.y + g.player.h / 2,
+          vx: 0,
+          vy: 0,
+          t: 0.5,
+          taken: false,
+        });
+        g.update(DT);
+        const flaskHeal = g.hp - 1;
+
+        // Shove inside vs outside 90 px range
+        reset({ x: 120 });
+        g.shove(g.player.x + g.player.w / 2 - 30, 220);
+        const shoveInRangeVx = g.player.vx;
+        const shoveInRangeVy = g.player.vy;
+        const shoveInRangeT = g.shoveT;
+        reset({ x: 120 });
+        g.shove(g.player.x + g.player.w / 2 - 100, 220);
+        const shoveOutOfRangeVx = g.player.vx;
+
+        return {
+          baseMaxHp,
+          emberheartMaxHp,
+          hpLossOnHit: hpBefore - hpAfter,
+          wardBlocksHit,
+          hurtInvInitial,
+          hurtInvFrames,
+          hurtStunInitial,
+          hurtStunFrames,
+          knockbackVx,
+          knockbackVy,
+          hurtHitstop,
+          flaskHeal,
+          shoveInRangeVx,
+          shoveInRangeVy,
+          shoveInRangeT,
+          shoveOutOfRangeVx,
+        };
+      };
+      const health = measureHealth();
+
+      // 6. Drops & Blessing of Souls (stubbed Math.random)
+      const measureDrops = () => {
+        const origRandom = Math.random;
+        const runDrop = (blessing, souls, flaskChance, randVal) => {
+          Math.random = () => randVal;
+          try {
+            reset({ blessing, x: 120 });
+            g.drop(120, 160, souls, flaskChance);
+            return {
+              souls: g.pickups.filter((k) => k.kind === 'soul').length,
+              flasks: g.pickups.filter((k) => k.kind === 'flask').length,
+            };
+          } finally {
+            Math.random = origRandom;
+          }
+        };
+
+        // Urn break drop (min/max via Math.random stub)
+        const runUrn = (randVal) => {
+          Math.random = () => randVal;
+          try {
+            reset({ x: 120 });
+            const urn = {
+              kind: 'urn',
+              x: g.player.x + g.player.w / 2 + 12,
+              y: g.player.y + g.player.h,
+              w: 10,
+              h: 13,
+              phase: 0,
+              opened: false,
+              read: false,
+              seen: false,
+              openT: 0,
+              done: false,
+              lit: false,
+            };
+            g.ents.push(urn);
+            g.input.pressed.add('attack');
+            for (let f = 1; f <= 15 && !urn.done; f++) g.update(DT);
+            const res = {
+              souls: g.pickups.filter((k) => k.kind === 'soul').length,
+              flasks: g.pickups.filter((k) => k.kind === 'flask').length,
+            };
+            g.ents = g.ents.filter((e) => e !== urn);
+            return res;
+          } finally {
+            Math.random = origRandom;
+          }
+        };
+
+        // Relic chest fallback when all 4 relics already owned
+        const runRelicFallback = (randVal) => {
+          Math.random = () => randVal;
+          try {
+            reset({ relics: ['emberheart', 'phantom-sigil', 'bloodstone', 'wanderers-grace'], x: 120 });
+            g.relicFrom(120, 160);
+            return {
+              souls: g.pickups.filter((k) => k.kind === 'soul').length,
+              flasks: g.pickups.filter((k) => k.kind === 'flask').length,
+            };
+          } finally {
+            Math.random = origRandom;
+          }
+        };
+
+        const urnMin = runUrn(0);
+        const urnMax = runUrn(0.999999);
+        const fallbackAt0 = runRelicFallback(0);
+        const fallbackAtHalf = runRelicFallback(0.5);
+        return {
+          dropBase10: runDrop(null, 10, 0.5, 0).souls,
+          dropBlessingSouls10: runDrop('souls', 10, 0.5, 0).souls,
+          dropBlessingSouls30Cap: runDrop('souls', 30, 1, 0).souls,
+          urnSoulsMin: urnMin.souls,
+          urnSoulsMax: urnMax.souls,
+          urnFlaskAt0: urnMin.flasks,
+          urnFlaskAtMax: urnMax.flasks,
+          relicFallbackSouls: fallbackAt0.souls,
+          relicFallbackFlaskAt0: fallbackAt0.flasks,
+          relicFallbackFlaskAtHalf: fallbackAtHalf.flasks,
+        };
+      };
+      const drops = measureDrops();
+
+      return { run, jump, blade, dash, health, drops };
+    })()`);
+
+    assertNoErrors('balance measurement');
+    return result;
+  });
+}
+
+function diffValues(expected: unknown, actual: unknown, path = '', out: string[] = []): string[] {
+  if (Object.is(expected, actual)) return out;
+  if (
+    typeof expected === 'object' &&
+    expected !== null &&
+    typeof actual === 'object' &&
+    actual !== null &&
+    !Array.isArray(expected) &&
+    !Array.isArray(actual)
+  ) {
+    const expObj = expected as Record<string, unknown>;
+    const actObj = actual as Record<string, unknown>;
+    const keys = new Set([...Object.keys(expObj), ...Object.keys(actObj)]);
+    for (const key of keys) {
+      const next = path ? `${path}.${key}` : key;
+      if (!(key in expObj)) out.push(`${next}: unexpected key (actual=${JSON.stringify(actObj[key])})`);
+      else if (!(key in actObj)) out.push(`${next}: missing key (expected=${JSON.stringify(expObj[key])})`);
+      else diffValues(expObj[key], actObj[key], next, out);
+    }
+    return out;
+  }
+  out.push(`${path || '<root>'}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  return out;
+}
+
+async function main(): Promise<void> {
+  const update = process.argv.includes('--update');
+  const startedAt = Date.now();
+  const nodeData = measureNode();
+  const browserData = await measureBrowser();
+  const measured = { node: nodeData, browser: browserData };
+
+  if (update) {
+    writeFileSync(BASELINE_PATH, `${JSON.stringify(measured, null, 2)}\n`, 'utf8');
+    console.log(`measure: baseline written to tests/balance-baseline.json in ${((Date.now() - startedAt) / 1000).toFixed(2)} s`);
+    return;
+  }
+
+  const baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf8')) as unknown;
+  const diffs = diffValues(baseline, measured);
+  if (diffs.length > 0) {
+    console.error(`measure: FAILED — ${diffs.length} difference(s) from tests/balance-baseline.json:`);
+    for (const d of diffs) console.error(`  - ${d}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  console.log(`measure: exact match against tests/balance-baseline.json in ${((Date.now() - startedAt) / 1000).toFixed(2)} s`);
+}
+
+main().catch((err) => {
+  console.error(`measure: FAILED — ${err instanceof Error ? err.message : String(err)}`);
+  process.exitCode = 1;
+});
