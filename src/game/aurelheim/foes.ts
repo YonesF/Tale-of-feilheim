@@ -12,6 +12,7 @@ import type { Renderer } from '../engine/core.ts';
 import { type Body } from '../engine/physics.ts';
 import { Foe, walk } from '../combat/foes.ts';
 import type { Box, World } from '../combat/types.ts';
+import { DAWN_ARCHER, GILDED_CHAMPION, ROYAL_SENTINEL, ROYAL_SWORDSMAN } from '../data/aurelheim.ts';
 
 const GOLD_SPARK = ['#fff5d4', '#ebd07e', '#d4af58'] as const;
 const STEEL_SPARK = ['#ecf2f6', '#cbd5dd', '#a7b3bd'] as const;
@@ -43,20 +44,35 @@ export class RoyalSwordsman extends Foe {
   private spoke = false;
 
   constructor(x: number, y: number) {
-    super(x, y, 4, 'patrol');
-    this.b = { x: x - 5, y: y - 24, w: 10, h: 24, vx: 0, vy: 0, grounded: true };
+    super(x, y, ROYAL_SWORDSMAN.hp, 'patrol');
+    this.damage = ROYAL_SWORDSMAN.damage;
+    this.b = {
+      x: x - ROYAL_SWORDSMAN.body.width / 2,
+      y: y - ROYAL_SWORDSMAN.body.height,
+      w: ROYAL_SWORDSMAN.body.width,
+      h: ROYAL_SWORDSMAN.body.height,
+      vx: 0,
+      vy: 0,
+      grounded: true,
+    };
     this.home = x;
     this.facing = -1;
   }
 
   hurtbox(): Box | null {
     if (this.dead) return null;
-    return { x: this.b.x - 1, y: this.b.y + 2, w: this.b.w + 2, h: this.b.h - 2 };
+    return {
+      x: this.b.x - ROYAL_SWORDSMAN.body.hurtPadX,
+      y: this.b.y + ROYAL_SWORDSMAN.body.hurtInsetTop,
+      w: this.b.w + ROYAL_SWORDSMAN.body.hurtPadX * 2,
+      h: this.b.h - ROYAL_SWORDSMAN.body.hurtInsetTop,
+    };
   }
 
   attackBox(): Box | null {
-    if (this.state !== 'strike' || this.t > 0.16) return null;
-    return { x: this.facing > 0 ? this.x + 2 : this.x - 18, y: this.y - 22, w: 16, h: 16 };
+    if (this.state !== 'strike' || this.t > ROYAL_SWORDSMAN.attackBox.activeDuration) return null;
+    const ab = ROYAL_SWORDSMAN.attackBox;
+    return { x: this.facing > 0 ? this.x + ab.offsetX : this.x - ab.leftOffsetX, y: this.y + ab.offsetY, w: ab.width, h: ab.height };
   }
 
   update(dt: number, w: World): void {
@@ -70,14 +86,15 @@ export class RoyalSwordsman extends Foe {
     const dx = p.x + p.w / 2 - this.x;
     const dy = p.y + p.h - this.y;
     const dist = Math.abs(dx);
-    const sees = w.playerActive && dist < 130 && Math.abs(dy) < 52;
+    const sees = w.playerActive && dist < ROYAL_SWORDSMAN.detection.rangeX && Math.abs(dy) < ROYAL_SWORDSMAN.detection.rangeY;
     const b = this.b;
     let speed = 0;
 
     switch (this.state) {
       case 'patrol':
-        speed = 20;
-        if (Math.abs(this.x - this.home) > 46 && Math.sign(this.x - this.home) === this.facing) this.facing = -this.facing;
+        speed = ROYAL_SWORDSMAN.movement.patrolSpeed;
+        if (Math.abs(this.x - this.home) > ROYAL_SWORDSMAN.movement.patrolRadius && Math.sign(this.x - this.home) === this.facing)
+          this.facing = -this.facing;
         if (sees) {
           this.set('approach');
           this.facing = dx > 0 ? 1 : -1;
@@ -86,9 +103,9 @@ export class RoyalSwordsman extends Foe {
       case 'approach':
         this.facing = dx > 0 ? 1 : -1;
         this.lost = sees ? 0 : this.lost + dt;
-        if (this.lost > 2.8) this.set('patrol');
-        if (dist > 26) speed = 38;
-        if (dist < 34 && Math.abs(dy) < 28 && this.cooldown <= 0 && w.playerActive) {
+        if (this.lost > ROYAL_SWORDSMAN.detection.loseSightDuration) this.set('patrol');
+        if (dist > ROYAL_SWORDSMAN.movement.approachStopDist) speed = ROYAL_SWORDSMAN.movement.approachSpeed;
+        if (dist < ROYAL_SWORDSMAN.attack.rangeX && Math.abs(dy) < ROYAL_SWORDSMAN.attack.rangeY && this.cooldown <= 0 && w.playerActive) {
           this.set('windup');
           w.sfx('metal');
           w.burst(this.x + this.facing * 4, this.y - 24, 3, GOLD_SPARK, 40, 3, 0.25);
@@ -96,36 +113,36 @@ export class RoyalSwordsman extends Foe {
         break;
       case 'guard':
         // Disciplined brief defensive back-step with raised sword
-        b.vx = -this.facing * 45;
-        if (this.t > 0.38) {
-          this.guardCd = 2.4;
+        b.vx = -this.facing * ROYAL_SWORDSMAN.guard.backstepSpeed;
+        if (this.t > ROYAL_SWORDSMAN.guard.duration) {
+          this.guardCd = ROYAL_SWORDSMAN.guard.cooldown;
           this.set('approach');
         }
         break;
       case 'windup':
-        if (this.t > 0.48) {
+        if (this.t > ROYAL_SWORDSMAN.attack.windupDuration) {
           this.set('strike');
           w.sfx('swing');
         }
         break;
       case 'strike':
-        if (this.t < 0.12) b.vx = this.facing * 135;
-        if (this.t > 0.24) this.set('recover');
+        if (this.t < ROYAL_SWORDSMAN.attack.lungeDuration) b.vx = this.facing * ROYAL_SWORDSMAN.attack.lungeSpeed;
+        if (this.t > ROYAL_SWORDSMAN.attack.strikeDuration) this.set('recover');
         break;
       case 'recover':
-        if (this.t > 0.62) {
-          this.cooldown = 0.72;
+        if (this.t > ROYAL_SWORDSMAN.attack.recoverDuration) {
+          this.cooldown = ROYAL_SWORDSMAN.attack.cooldown;
           this.set('approach');
         }
         break;
       case 'hurt':
-        if (this.t > 0.28) {
-          if (this.guardCd <= 0 && dist < 44) this.set('guard');
+        if (this.t > ROYAL_SWORDSMAN.hit.hurtDuration) {
+          if (this.guardCd <= 0 && dist < ROYAL_SWORDSMAN.guard.triggerRange) this.set('guard');
           else this.set('approach');
         }
         break;
       case 'dying':
-        if (this.t > 2.4) this.gone = true;
+        if (this.t > ROYAL_SWORDSMAN.hit.dyingDuration) this.gone = true;
         break;
     }
 
@@ -137,7 +154,8 @@ export class RoyalSwordsman extends Foe {
       }
       b.vx = this.facing * speed;
     } else if (this.state === 'strike' || this.state === 'hurt' || this.state === 'recover' || this.state === 'dying') {
-      if (this.state !== 'strike' || this.t >= 0.12) b.vx *= Math.max(0, 1 - 9 * dt);
+      if (this.state !== 'strike' || this.t >= ROYAL_SWORDSMAN.attack.lungeDuration)
+        b.vx *= Math.max(0, 1 - ROYAL_SWORDSMAN.movement.frictionRate * dt);
     } else if (this.state !== 'guard') {
       b.vx = 0;
     }
@@ -154,7 +172,7 @@ export class RoyalSwordsman extends Foe {
     if (this.state === 'guard' && dir === -this.facing) {
       w.sfx('clang');
       w.burst(this.x + this.facing * 8, this.y - 14, 6, STEEL_SPARK, 90, 3, 0.3);
-      this.b.vx = dir * 55;
+      this.b.vx = dir * ROYAL_SWORDSMAN.guard.parryKnockbackVx;
       return false;
     }
     this.hp -= dmg;
@@ -162,7 +180,7 @@ export class RoyalSwordsman extends Foe {
     if (this.hp <= 0) {
       this.dead = true;
       this.set('dying');
-      this.b.vx = dir * 55;
+      this.b.vx = dir * ROYAL_SWORDSMAN.hit.deathKnockbackVx;
       w.sfx('hit');
       w.burst(this.x, this.y - 14, 7, STEEL_SPARK, 85, 3, 0.55);
       // Restrained crimson dissipation shimmer hinting at hidden manipulation
@@ -171,15 +189,15 @@ export class RoyalSwordsman extends Foe {
         this.spoke = true;
         w.bark?.(this.x, this.y - 30, nextLoyalLine());
       }
-      w.drop(this.x, this.y - 10, 3, 0.28);
+      w.drop(this.x, this.y - 10, ROYAL_SWORDSMAN.drops.souls, ROYAL_SWORDSMAN.drops.flaskChance);
       return true;
     }
     w.burst(this.x - dir * 2, this.y - 14, 4, STEEL_SPARK, 75, 3, 0.35);
     if (this.state !== 'strike' && this.state !== 'windup' && this.poise <= 0) {
       this.set('hurt');
-      this.b.vx = dir * 95;
+      this.b.vx = dir * ROYAL_SWORDSMAN.hit.knockbackVx;
       this.facing = -dir;
-      this.poise = 0.85;
+      this.poise = ROYAL_SWORDSMAN.hit.poiseCooldown;
     }
     return true;
   }
@@ -224,8 +242,17 @@ export class RoyalSentinel extends Foe {
   private blockFlash = 0;
 
   constructor(x: number, y: number) {
-    super(x, y, 5, 'patrol');
-    this.b = { x: x - 7, y: y - 26, w: 14, h: 26, vx: 0, vy: 0, grounded: true };
+    super(x, y, ROYAL_SENTINEL.hp, 'patrol');
+    this.damage = ROYAL_SENTINEL.damage;
+    this.b = {
+      x: x - ROYAL_SENTINEL.body.width / 2,
+      y: y - ROYAL_SENTINEL.body.height,
+      w: ROYAL_SENTINEL.body.width,
+      h: ROYAL_SENTINEL.body.height,
+      vx: 0,
+      vy: 0,
+      grounded: true,
+    };
     this.home = x;
     this.facing = -1;
   }
@@ -237,12 +264,18 @@ export class RoyalSentinel extends Foe {
 
   hurtbox(): Box | null {
     if (this.dead) return null;
-    return { x: this.b.x - 1, y: this.b.y + 2, w: this.b.w + 2, h: this.b.h - 2 };
+    return {
+      x: this.b.x - ROYAL_SENTINEL.body.hurtPadX,
+      y: this.b.y + ROYAL_SENTINEL.body.hurtInsetTop,
+      w: this.b.w + ROYAL_SENTINEL.body.hurtPadX * 2,
+      h: this.b.h - ROYAL_SENTINEL.body.hurtInsetTop,
+    };
   }
 
   attackBox(): Box | null {
-    if (this.state !== 'bash' || this.t > 0.18) return null;
-    return { x: this.facing > 0 ? this.x + 2 : this.x - 20, y: this.y - 24, w: 18, h: 20 };
+    if (this.state !== 'bash' || this.t > ROYAL_SENTINEL.attackBox.activeDuration) return null;
+    const ab = ROYAL_SENTINEL.attackBox;
+    return { x: this.facing > 0 ? this.x + ab.offsetX : this.x - ab.leftOffsetX, y: this.y + ab.offsetY, w: ab.width, h: ab.height };
   }
 
   update(dt: number, w: World): void {
@@ -255,14 +288,15 @@ export class RoyalSentinel extends Foe {
     const dx = p.x + p.w / 2 - this.x;
     const dy = p.y + p.h - this.y;
     const dist = Math.abs(dx);
-    const sees = w.playerActive && dist < 136 && Math.abs(dy) < 52;
+    const sees = w.playerActive && dist < ROYAL_SENTINEL.detection.rangeX && Math.abs(dy) < ROYAL_SENTINEL.detection.rangeY;
     const b = this.b;
     let speed = 0;
 
     switch (this.state) {
       case 'patrol':
-        speed = 14;
-        if (Math.abs(this.x - this.home) > 38 && Math.sign(this.x - this.home) === this.facing) this.facing = -this.facing;
+        speed = ROYAL_SENTINEL.movement.patrolSpeed;
+        if (Math.abs(this.x - this.home) > ROYAL_SENTINEL.movement.patrolRadius && Math.sign(this.x - this.home) === this.facing)
+          this.facing = -this.facing;
         if (sees) {
           this.set('march');
           this.facing = dx > 0 ? 1 : -1;
@@ -270,14 +304,14 @@ export class RoyalSentinel extends Foe {
         break;
       case 'march':
         // Turns slowly so a player who dashes behind has a clean flank punish!
-        if (this.t > 0.35 && Math.sign(dx) !== 0 && Math.sign(dx) !== this.facing) {
+        if (this.t > ROYAL_SENTINEL.movement.turnDelay && Math.sign(dx) !== 0 && Math.sign(dx) !== this.facing) {
           this.facing = dx > 0 ? 1 : -1;
           this.t = 0;
         }
         this.lost = sees ? 0 : this.lost + dt;
-        if (this.lost > 3) this.set('patrol');
-        if (dist > 26) speed = 22;
-        if (dist < 38 && Math.abs(dy) < 28 && this.cooldown <= 0 && w.playerActive) {
+        if (this.lost > ROYAL_SENTINEL.detection.loseSightDuration) this.set('patrol');
+        if (dist > ROYAL_SENTINEL.movement.marchStopDist) speed = ROYAL_SENTINEL.movement.marchSpeed;
+        if (dist < ROYAL_SENTINEL.attack.rangeX && Math.abs(dy) < ROYAL_SENTINEL.attack.rangeY && this.cooldown <= 0 && w.playerActive) {
           this.facing = dx > 0 ? 1 : -1;
           this.set('windup');
           w.sfx('metal');
@@ -285,37 +319,37 @@ export class RoyalSentinel extends Foe {
         }
         break;
       case 'block':
-        if (this.t > 0.42) {
+        if (this.t > ROYAL_SENTINEL.block.duration) {
           // Immediately answers a blocked strike with a telegraphed shield bash!
           this.set('windup');
           w.sfx('metal');
         }
         break;
       case 'windup':
-        if (this.t > 0.56) {
+        if (this.t > ROYAL_SENTINEL.attack.windupDuration) {
           this.set('bash');
           w.sfx('thud');
         }
         break;
       case 'bash':
-        if (this.t < 0.15) b.vx = this.facing * 145;
-        if (this.t > 0.25) {
+        if (this.t < ROYAL_SENTINEL.attack.lungeDuration) b.vx = this.facing * ROYAL_SENTINEL.attack.lungeSpeed;
+        if (this.t > ROYAL_SENTINEL.attack.bashDuration) {
           this.set('recover');
           w.burst(this.x + this.facing * 12, this.y - 3, 5, DUST, 40, 1, 0.45);
         }
         break;
       case 'recover':
         // Clear vulnerable recovery period with shield swung open!
-        if (this.t > 0.95) {
-          this.cooldown = 0.85;
+        if (this.t > ROYAL_SENTINEL.attack.recoverDuration) {
+          this.cooldown = ROYAL_SENTINEL.attack.cooldown;
           this.set('march');
         }
         break;
       case 'hurt':
-        if (this.t > 0.3) this.set('march');
+        if (this.t > ROYAL_SENTINEL.hit.hurtDuration) this.set('march');
         break;
       case 'dying':
-        if (this.t > 2.4) this.gone = true;
+        if (this.t > ROYAL_SENTINEL.hit.dyingDuration) this.gone = true;
         break;
     }
 
@@ -327,7 +361,8 @@ export class RoyalSentinel extends Foe {
       }
       b.vx = this.facing * speed;
     } else if (this.state === 'bash' || this.state === 'hurt' || this.state === 'recover' || this.state === 'dying') {
-      if (this.state !== 'bash' || this.t >= 0.15) b.vx *= Math.max(0, 1 - 10 * dt);
+      if (this.state !== 'bash' || this.t >= ROYAL_SENTINEL.attack.lungeDuration)
+        b.vx *= Math.max(0, 1 - ROYAL_SENTINEL.movement.frictionRate * dt);
     } else {
       b.vx = 0;
     }
@@ -345,9 +380,9 @@ export class RoyalSentinel extends Foe {
     if (this.shielding && dir === -this.facing) {
       this.blockFlash = 0.18;
       this.set('block');
-      this.b.vx = dir * 35;
+      this.b.vx = dir * ROYAL_SENTINEL.block.selfKnockbackVx;
       w.sfx('clang');
-      w.shove(this.x, 95);
+      w.shove(this.x, ROYAL_SENTINEL.block.shoveForce);
       w.burst(this.x + this.facing * 10, this.y - 16, 8, GOLD_SPARK, 95, 3, 0.32);
       return false;
     }
@@ -356,18 +391,18 @@ export class RoyalSentinel extends Foe {
     if (this.hp <= 0) {
       this.dead = true;
       this.set('dying');
-      this.b.vx = dir * 50;
+      this.b.vx = dir * ROYAL_SENTINEL.hit.deathKnockbackVx;
       w.sfx('hit');
       w.burst(this.x, this.y - 15, 9, GOLD_SPARK, 90, 3, 0.6);
       w.burst(this.x, this.y - 17, 5, CRIMSON_MIST, 50, 3, 0.7);
       w.bark?.(this.x, this.y - 32, 'Stand firm… for the Light…');
-      w.drop(this.x, this.y - 12, 5, 0.35);
+      w.drop(this.x, this.y - 12, ROYAL_SENTINEL.drops.souls, ROYAL_SENTINEL.drops.flaskChance);
       return true;
     }
     w.burst(this.x - dir * 3, this.y - 16, 5, STEEL_SPARK, 80, 3, 0.35);
     if (this.state === 'recover') {
       this.set('hurt');
-      this.b.vx = dir * 70;
+      this.b.vx = dir * ROYAL_SENTINEL.hit.knockbackVx;
     }
     return true;
   }
@@ -405,19 +440,33 @@ export class RoyalSentinel extends Foe {
 export class DawnArcher extends Foe {
   readonly kind = 'rarch' as const;
   private b: Body;
-  private cooldown = 0.6;
+  private cooldown: number = DAWN_ARCHER.shot.initialCooldown;
   private stepCd = 0;
   private stride = 0;
 
   constructor(x: number, y: number) {
-    super(x, y, 3, 'watch');
-    this.b = { x: x - 5, y: y - 24, w: 10, h: 24, vx: 0, vy: 0, grounded: true };
+    super(x, y, DAWN_ARCHER.hp, 'watch');
+    this.damage = DAWN_ARCHER.damage;
+    this.b = {
+      x: x - DAWN_ARCHER.body.width / 2,
+      y: y - DAWN_ARCHER.body.height,
+      w: DAWN_ARCHER.body.width,
+      h: DAWN_ARCHER.body.height,
+      vx: 0,
+      vy: 0,
+      grounded: true,
+    };
     this.facing = -1;
   }
 
   hurtbox(): Box | null {
     if (this.dead) return null;
-    return { x: this.b.x - 1, y: this.b.y + 2, w: this.b.w + 2, h: this.b.h - 2 };
+    return {
+      x: this.b.x - DAWN_ARCHER.body.hurtPadX,
+      y: this.b.y + DAWN_ARCHER.body.hurtInsetTop,
+      w: this.b.w + DAWN_ARCHER.body.hurtPadX * 2,
+      h: this.b.h - DAWN_ARCHER.body.hurtInsetTop,
+    };
   }
 
   update(dt: number, w: World): void {
@@ -430,7 +479,7 @@ export class DawnArcher extends Foe {
     const dx = p.x + p.w / 2 - this.x;
     const dy = p.y + p.h / 2 - (this.y - 14);
     const dist = Math.abs(dx);
-    const sees = w.playerActive && dist < 195 && Math.abs(dy) < 92;
+    const sees = w.playerActive && dist < DAWN_ARCHER.detection.rangeX && Math.abs(dy) < DAWN_ARCHER.detection.rangeY;
     const b = this.b;
 
     switch (this.state) {
@@ -438,10 +487,10 @@ export class DawnArcher extends Foe {
         if (sees) {
           this.facing = dx > 0 ? 1 : -1;
           // Reposition away if player gets close, otherwise prepare visibly telegraphed shot
-          if (dist < 56 && this.stepCd <= 0) {
+          if (dist < DAWN_ARCHER.backstep.triggerRange && this.stepCd <= 0) {
             this.set('backstep');
             w.sfx('dash');
-          } else if (this.cooldown <= 0 && dist < 185) {
+          } else if (this.cooldown <= 0 && dist < DAWN_ARCHER.detection.shootRangeX) {
             this.set('draw');
             w.sfx('bow');
           }
@@ -451,13 +500,13 @@ export class DawnArcher extends Foe {
         const away = dx > 0 ? -1 : 1;
         const ahead = this.x + away * 10;
         if (w.groundAt(ahead, this.y + 2) && !w.solidAt(ahead, this.y - 12)) {
-          b.vx = away * 115;
+          b.vx = away * DAWN_ARCHER.backstep.speed;
         } else {
           b.vx = 0;
         }
         this.facing = dx > 0 ? 1 : -1;
-        if (this.t > 0.28) {
-          this.stepCd = 2.1;
+        if (this.t > DAWN_ARCHER.backstep.duration) {
+          this.stepCd = DAWN_ARCHER.backstep.cooldown;
           b.vx = 0;
           this.set('watch');
         }
@@ -467,19 +516,19 @@ export class DawnArcher extends Foe {
         this.facing = dx > 0 ? 1 : -1;
         b.vx = 0;
         // Clear 0.72s visible bow draw & golden arrow glint before release!
-        if (this.t > 0.45 && this.t - dt <= 0.45) {
+        if (this.t > DAWN_ARCHER.shot.glintAt && this.t - dt <= DAWN_ARCHER.shot.glintAt) {
           w.burst(this.x + this.facing * 12, this.y - 15, 3, GOLD_SPARK, 30, 3, 0.22);
         }
-        if (this.t > 0.72) {
-          const len = Math.hypot(dx, dy * 0.65) || 1;
-          const spd = 175;
+        if (this.t > DAWN_ARCHER.shot.drawDuration) {
+          const len = Math.hypot(dx, dy * DAWN_ARCHER.shot.aimYScale) || 1;
+          const spd = DAWN_ARCHER.shot.arrowSpeed;
           w.spawnProjectile?.({
             kind: 'arrow',
             x: this.x + this.facing * 10,
             y: this.y - 15,
             vx: (dx / len) * spd,
-            vy: ((dy * 0.65) / len) * spd,
-            damage: 1,
+            vy: ((dy * DAWN_ARCHER.shot.aimYScale) / len) * spd,
+            damage: DAWN_ARCHER.shot.arrowDamage,
           });
           w.sfx('arrow');
           this.set('recover');
@@ -487,18 +536,18 @@ export class DawnArcher extends Foe {
         break;
       case 'recover':
         b.vx = 0;
-        if (this.t > 0.75) {
-          this.cooldown = 1.05;
+        if (this.t > DAWN_ARCHER.shot.recoverDuration) {
+          this.cooldown = DAWN_ARCHER.shot.cooldown;
           this.set('watch');
         }
         break;
       case 'hurt':
-        b.vx *= Math.max(0, 1 - 9 * dt);
-        if (this.t > 0.28) this.set('watch');
+        b.vx *= Math.max(0, 1 - DAWN_ARCHER.hit.frictionRate * dt);
+        if (this.t > DAWN_ARCHER.hit.hurtDuration) this.set('watch');
         break;
       case 'dying':
-        b.vx *= Math.max(0, 1 - 9 * dt);
-        if (this.t > 2.2) this.gone = true;
+        b.vx *= Math.max(0, 1 - DAWN_ARCHER.hit.frictionRate * dt);
+        if (this.t > DAWN_ARCHER.hit.dyingDuration) this.gone = true;
         break;
     }
 
@@ -515,16 +564,16 @@ export class DawnArcher extends Foe {
     if (this.hp <= 0) {
       this.dead = true;
       this.set('dying');
-      this.b.vx = dir * 65;
+      this.b.vx = dir * DAWN_ARCHER.hit.deathKnockbackVx;
       w.sfx('hit');
       w.burst(this.x, this.y - 14, 7, GOLD_SPARK, 85, 3, 0.5);
       w.burst(this.x, this.y - 16, 3, CRIMSON_MIST, 40, 3, 0.6);
-      w.drop(this.x, this.y - 10, 4, 0.3);
+      w.drop(this.x, this.y - 10, DAWN_ARCHER.drops.souls, DAWN_ARCHER.drops.flaskChance);
       return true;
     }
     w.burst(this.x - dir * 2, this.y - 14, 4, STEEL_SPARK, 70, 3, 0.3);
     this.set('hurt');
-    this.b.vx = dir * 105;
+    this.b.vx = dir * DAWN_ARCHER.hit.knockbackVx;
     this.facing = -dir;
     return true;
   }
@@ -566,22 +615,40 @@ export class GildedChampion extends Foe {
   private poise = 0;
 
   constructor(x: number, y: number) {
-    super(x, y, 9, 'patrol');
-    this.b = { x: x - 7, y: y - 30, w: 14, h: 30, vx: 0, vy: 0, grounded: true };
+    super(x, y, GILDED_CHAMPION.hp, 'patrol');
+    this.damage = GILDED_CHAMPION.damage;
+    this.b = {
+      x: x - GILDED_CHAMPION.body.width / 2,
+      y: y - GILDED_CHAMPION.body.height,
+      w: GILDED_CHAMPION.body.width,
+      h: GILDED_CHAMPION.body.height,
+      vx: 0,
+      vy: 0,
+      grounded: true,
+    };
     this.home = x;
     this.facing = -1;
   }
 
   hurtbox(): Box | null {
     if (this.dead) return null;
-    return { x: this.b.x - 1, y: this.b.y + 3, w: this.b.w + 2, h: this.b.h - 3 };
+    return {
+      x: this.b.x - GILDED_CHAMPION.body.hurtPadX,
+      y: this.b.y + GILDED_CHAMPION.body.hurtInsetTop,
+      w: this.b.w + GILDED_CHAMPION.body.hurtPadX * 2,
+      h: this.b.h - GILDED_CHAMPION.body.hurtInsetTop,
+    };
   }
 
   attackBox(): Box | null {
-    if (this.state === 'slash1' && this.t < 0.15)
-      return { x: this.facing > 0 ? this.x + 2 : this.x - 24, y: this.y - 28, w: 22, h: 22 };
-    if (this.state === 'slash2' && this.t < 0.16)
-      return { x: this.facing > 0 ? this.x + 2 : this.x - 26, y: this.y - 30, w: 24, h: 24 };
+    if (this.state === 'slash1' && this.t < GILDED_CHAMPION.combo.slash1ActiveDuration) {
+      const box = GILDED_CHAMPION.combo.slash1Box;
+      return { x: this.facing > 0 ? this.x + box.offsetX : this.x - box.leftOffsetX, y: this.y + box.offsetY, w: box.width, h: box.height };
+    }
+    if (this.state === 'slash2' && this.t < GILDED_CHAMPION.combo.slash2ActiveDuration) {
+      const box = GILDED_CHAMPION.combo.slash2Box;
+      return { x: this.facing > 0 ? this.x + box.offsetX : this.x - box.leftOffsetX, y: this.y + box.offsetY, w: box.width, h: box.height };
+    }
     return null;
   }
 
@@ -596,14 +663,15 @@ export class GildedChampion extends Foe {
     const dx = p.x + p.w / 2 - this.x;
     const dy = p.y + p.h - this.y;
     const dist = Math.abs(dx);
-    const sees = w.playerActive && dist < 155 && Math.abs(dy) < 58;
+    const sees = w.playerActive && dist < GILDED_CHAMPION.detection.rangeX && Math.abs(dy) < GILDED_CHAMPION.detection.rangeY;
     const b = this.b;
     let speed = 0;
 
     switch (this.state) {
       case 'patrol':
-        speed = 18;
-        if (Math.abs(this.x - this.home) > 36 && Math.sign(this.x - this.home) === this.facing) this.facing = -this.facing;
+        speed = GILDED_CHAMPION.movement.patrolSpeed;
+        if (Math.abs(this.x - this.home) > GILDED_CHAMPION.movement.patrolRadius && Math.sign(this.x - this.home) === this.facing)
+          this.facing = -this.facing;
         if (sees) {
           this.set('engage');
           this.facing = dx > 0 ? 1 : -1;
@@ -613,11 +681,11 @@ export class GildedChampion extends Foe {
       case 'engage':
         this.facing = dx > 0 ? 1 : -1;
         if (!sees) {
-          if (this.t > 3) this.set('patrol');
+          if (this.t > GILDED_CHAMPION.detection.loseSightDuration) this.set('patrol');
           break;
         }
-        if (dist > 34) speed = 42;
-        if (dist < 44 && Math.abs(dy) < 32 && this.cooldown <= 0) {
+        if (dist > GILDED_CHAMPION.movement.engageStopDist) speed = GILDED_CHAMPION.movement.engageSpeed;
+        if (dist < GILDED_CHAMPION.combo.triggerRangeX && Math.abs(dy) < GILDED_CHAMPION.combo.triggerRangeY && this.cooldown <= 0) {
           this.set('windup');
           w.sfx('metal');
           w.burst(this.x + this.facing * 4, this.y - 30, 5, GOLD_SPARK, 55, 3, 0.3);
@@ -625,51 +693,51 @@ export class GildedChampion extends Foe {
         break;
       case 'guard':
         b.vx = 0;
-        if (this.t > 0.52) {
-          this.guardCd = 3.2;
+        if (this.t > GILDED_CHAMPION.guard.duration) {
+          this.guardCd = GILDED_CHAMPION.guard.cooldown;
           this.set('windup');
           w.sfx('metal');
         }
         break;
       case 'windup':
-        if (this.t > 0.52) {
+        if (this.t > GILDED_CHAMPION.combo.windupDuration) {
           this.set('slash1');
           w.sfx('swing');
           w.spawnSlash?.(this.x + this.facing * 10, this.y - 16, this.facing, false);
         }
         break;
       case 'slash1':
-        if (this.t < 0.13) b.vx = this.facing * 155;
-        if (this.t > 0.28) {
+        if (this.t < GILDED_CHAMPION.combo.slash1LungeDuration) b.vx = this.facing * GILDED_CHAMPION.combo.slash1LungeSpeed;
+        if (this.t > GILDED_CHAMPION.combo.slash1Duration) {
           // Smooth 2-hit royal combo! Turns toward player before second arc
           this.facing = dx > 0 ? 1 : -1;
           this.set('comboPause');
         }
         break;
       case 'comboPause':
-        b.vx *= Math.max(0, 1 - 10 * dt);
-        if (this.t > 0.24) {
+        b.vx *= Math.max(0, 1 - GILDED_CHAMPION.combo.pauseFrictionRate * dt);
+        if (this.t > GILDED_CHAMPION.combo.pauseDuration) {
           this.set('slash2');
           w.sfx('swing');
           w.spawnSlash?.(this.x + this.facing * 12, this.y - 18, this.facing, false);
         }
         break;
       case 'slash2':
-        if (this.t < 0.14) b.vx = this.facing * 165;
-        if (this.t > 0.25) this.set('recover');
+        if (this.t < GILDED_CHAMPION.combo.slash2LungeDuration) b.vx = this.facing * GILDED_CHAMPION.combo.slash2LungeSpeed;
+        if (this.t > GILDED_CHAMPION.combo.slash2Duration) this.set('recover');
         break;
       case 'recover':
         // Generous fair punish window after completing 2-hit combo
-        if (this.t > 0.9) {
-          this.cooldown = 0.85;
+        if (this.t > GILDED_CHAMPION.combo.recoverDuration) {
+          this.cooldown = GILDED_CHAMPION.combo.cooldown;
           this.set('engage');
         }
         break;
       case 'hurt':
-        if (this.t > 0.28) this.set('engage');
+        if (this.t > GILDED_CHAMPION.hit.hurtDuration) this.set('engage');
         break;
       case 'dying':
-        if (this.t > 2.6) this.gone = true;
+        if (this.t > GILDED_CHAMPION.hit.dyingDuration) this.gone = true;
         break;
     }
 
@@ -681,7 +749,7 @@ export class GildedChampion extends Foe {
       }
       b.vx = this.facing * speed;
     } else if (this.state !== 'slash1' && this.state !== 'slash2') {
-      b.vx *= Math.max(0, 1 - 9 * dt);
+      b.vx *= Math.max(0, 1 - GILDED_CHAMPION.movement.frictionRate * dt);
     }
 
     walk(b, dt, w);
@@ -702,12 +770,12 @@ export class GildedChampion extends Foe {
     if (this.hp <= 0) {
       this.dead = true;
       this.set('dying');
-      this.b.vx = dir * 50;
+      this.b.vx = dir * GILDED_CHAMPION.hit.deathKnockbackVx;
       w.sfx('hit');
       w.burst(this.x, this.y - 18, 12, GOLD_SPARK, 110, 3, 0.7);
       w.burst(this.x, this.y - 20, 8, CRIMSON_MIST, 65, 3, 0.85);
       w.bark?.(this.x, this.y - 38, 'For… the Radiant…');
-      w.drop(this.x, this.y - 14, 10, 0.75);
+      w.drop(this.x, this.y - 14, GILDED_CHAMPION.drops.souls, GILDED_CHAMPION.drops.flaskChance);
       return true;
     }
     w.burst(this.x - dir * 2, this.y - 18, 5, GOLD_SPARK, 80, 3, 0.35);
@@ -719,8 +787,8 @@ export class GildedChampion extends Foe {
     }
     if (this.state === 'recover' && this.poise <= 0) {
       this.set('hurt');
-      this.b.vx = dir * 75;
-      this.poise = 1.1;
+      this.b.vx = dir * GILDED_CHAMPION.hit.knockbackVx;
+      this.poise = GILDED_CHAMPION.hit.poiseCooldown;
     }
     return true;
   }

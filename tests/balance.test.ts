@@ -10,6 +10,20 @@ import { BLADE, DASH, PHYS, PLAYER_BODY, PLAYER_HEALTH, PLAYER_MOVEMENT } from '
 import { BLESSINGS, BLESSING_LIST, RELICS, RELIC_IDS } from '../src/game/data/relics.ts';
 import { DROPS } from '../src/game/data/drops.ts';
 import { CROW, DUMMY, GUARDIAN, SKELETON } from '../src/game/data/feilheim.ts';
+import {
+  ALDRIC,
+  AURELHEIM_COMBAT,
+  DAWN_ARCHER,
+  GILDED_CHAMPION,
+  ROYAL_SENTINEL,
+  ROYAL_SWORDSMAN,
+} from '../src/game/data/aurelheim.ts';
+import {
+  ALDRIC_FINAL_HP,
+  ALDRIC_MAX_HP,
+  ALDRIC_PATIENCE,
+  ALDRIC_PHASE2_HP,
+} from '../src/game/aurelheim/aldric.ts';
 
 function assertDeepFrozen(value: unknown, label: string): void {
   if (typeof value !== 'object' || value === null) return;
@@ -292,5 +306,164 @@ test('Feilheim foes, Guardian and drops tables match the original values and are
       relicChaseRate: 6,
       relicCollectRadius: 8,
     },
+  });
+});
+
+test('Aurelheim foes, King Aldric and combat-hazard tables match the original values and are deep-frozen', () => {
+  assertDeepFrozen(ROYAL_SWORDSMAN, 'ROYAL_SWORDSMAN');
+  assertDeepFrozen(ROYAL_SENTINEL, 'ROYAL_SENTINEL');
+  assertDeepFrozen(DAWN_ARCHER, 'DAWN_ARCHER');
+  assertDeepFrozen(GILDED_CHAMPION, 'GILDED_CHAMPION');
+  assertDeepFrozen(ALDRIC, 'ALDRIC');
+  assertDeepFrozen(AURELHEIM_COMBAT, 'AURELHEIM_COMBAT');
+
+  // Re-exported constants kept for existing tests and AurelheimBundle.
+  assert.equal(ALDRIC_MAX_HP, ALDRIC.hp);
+  assert.equal(ALDRIC_PHASE2_HP, ALDRIC.phase2Hp);
+  assert.equal(ALDRIC_FINAL_HP, ALDRIC.finalHp);
+  assert.equal(ALDRIC_PATIENCE, ALDRIC.phase2Patience);
+
+  assert.deepEqual(ROYAL_SWORDSMAN, {
+    hp: 4,
+    damage: 1,
+    body: { width: 10, height: 24, hurtPadX: 1, hurtInsetTop: 2 },
+    attackBox: { activeDuration: 0.16, offsetX: 2, leftOffsetX: 18, offsetY: -22, width: 16, height: 16 },
+    detection: { rangeX: 130, rangeY: 52, loseSightDuration: 2.8 },
+    movement: { patrolSpeed: 20, patrolRadius: 46, approachSpeed: 38, approachStopDist: 26, frictionRate: 9 },
+    guard: { backstepSpeed: 45, duration: 0.38, cooldown: 2.4, triggerRange: 44, parryKnockbackVx: 55 },
+    attack: {
+      rangeX: 34,
+      rangeY: 28,
+      windupDuration: 0.48,
+      lungeDuration: 0.12,
+      lungeSpeed: 135,
+      strikeDuration: 0.24,
+      recoverDuration: 0.62,
+      cooldown: 0.72,
+    },
+    hit: { hurtDuration: 0.28, knockbackVx: 95, deathKnockbackVx: 55, poiseCooldown: 0.85, dyingDuration: 2.4 },
+    drops: { souls: 3, flaskChance: 0.28 },
+  });
+
+  assert.deepEqual(ROYAL_SENTINEL, {
+    hp: 5,
+    damage: 1,
+    body: { width: 14, height: 26, hurtPadX: 1, hurtInsetTop: 2 },
+    attackBox: { activeDuration: 0.18, offsetX: 2, leftOffsetX: 20, offsetY: -24, width: 18, height: 20 },
+    detection: { rangeX: 136, rangeY: 52, loseSightDuration: 3 },
+    movement: { patrolSpeed: 14, patrolRadius: 38, marchSpeed: 22, marchStopDist: 26, turnDelay: 0.35, frictionRate: 10 },
+    block: { duration: 0.42, selfKnockbackVx: 35, shoveForce: 95 },
+    attack: {
+      rangeX: 38,
+      rangeY: 28,
+      windupDuration: 0.56,
+      lungeDuration: 0.15,
+      lungeSpeed: 145,
+      bashDuration: 0.25,
+      recoverDuration: 0.95,
+      cooldown: 0.85,
+    },
+    hit: { hurtDuration: 0.3, knockbackVx: 70, deathKnockbackVx: 50, dyingDuration: 2.4 },
+    drops: { souls: 5, flaskChance: 0.35 },
+  });
+
+  assert.deepEqual(DAWN_ARCHER, {
+    hp: 3,
+    damage: 1,
+    body: { width: 10, height: 24, hurtPadX: 1, hurtInsetTop: 2 },
+    detection: { rangeX: 195, rangeY: 92, shootRangeX: 185 },
+    backstep: { triggerRange: 56, speed: 115, duration: 0.28, cooldown: 2.1 },
+    shot: {
+      initialCooldown: 0.6,
+      drawDuration: 0.72,
+      glintAt: 0.45,
+      aimYScale: 0.65,
+      arrowSpeed: 175,
+      arrowDamage: 1,
+      recoverDuration: 0.75,
+      cooldown: 1.05,
+    },
+    hit: { hurtDuration: 0.28, knockbackVx: 105, deathKnockbackVx: 65, frictionRate: 9, dyingDuration: 2.2 },
+    drops: { souls: 4, flaskChance: 0.3 },
+  });
+
+  assert.deepEqual(GILDED_CHAMPION, {
+    hp: 9,
+    damage: 1,
+    body: { width: 14, height: 30, hurtPadX: 1, hurtInsetTop: 3 },
+    detection: { rangeX: 155, rangeY: 58, loseSightDuration: 3 },
+    movement: { patrolSpeed: 18, patrolRadius: 36, engageSpeed: 42, engageStopDist: 34, frictionRate: 9 },
+    guard: { duration: 0.52, cooldown: 3.2 },
+    combo: {
+      triggerRangeX: 44,
+      triggerRangeY: 32,
+      windupDuration: 0.52,
+      slash1ActiveDuration: 0.15,
+      slash1LungeDuration: 0.13,
+      slash1LungeSpeed: 155,
+      slash1Duration: 0.28,
+      slash1Box: { offsetX: 2, leftOffsetX: 24, offsetY: -28, width: 22, height: 22 },
+      pauseDuration: 0.24,
+      pauseFrictionRate: 10,
+      slash2ActiveDuration: 0.16,
+      slash2LungeDuration: 0.14,
+      slash2LungeSpeed: 165,
+      slash2Duration: 0.25,
+      slash2Box: { offsetX: 2, leftOffsetX: 26, offsetY: -30, width: 24, height: 24 },
+      recoverDuration: 0.9,
+      cooldown: 0.85,
+    },
+    hit: { hurtDuration: 0.28, knockbackVx: 75, deathKnockbackVx: 50, poiseCooldown: 1.1, dyingDuration: 2.6 },
+    drops: { souls: 10, flaskChance: 0.75 },
+  });
+
+  assert.deepEqual(ALDRIC, {
+    hp: 44,
+    phase2Hp: 27,
+    finalHp: 9,
+    phase1StallLimit: 42,
+    phase2Patience: 55,
+    damage: 1,
+    body: { width: 20, height: 46, hurtInsetTop: 4 },
+    phase2: { tempoMultiplier: 0.82, shiftDuration: 1.15 },
+    idleDuration: 0.62,
+    walk: { speedP1: 38, speedP2: 48, stopRange: 62, maxDuration: 1.35, approachSpeed: 38, approachStopDist: 34 },
+    ai: { slashRange: 76, dominionRangeMin: 54, wardHpDropThreshold: 4, maxConsecutiveRepeats: 2 },
+    defence: { wardHits: 1, wardDuration: 1.15, aegisShoveForce: 80 },
+    slash: {
+      windupDuration: 0.56,
+      activeDuration: 0.16,
+      lungeDuration: 0.13,
+      lungeSpeed: 165,
+      stateDuration: 0.24,
+      recoverDuration: 0.72,
+      box: { offsetX: 2, leftOffsetX: 36, offsetY: -38, width: 34, height: 32 },
+    },
+    judgment: { windupDuration: 0.52, centerDelay: 0.72, flankOffset: 58, flankDelay: 0.88 },
+    crown: {
+      windupDuration: 0.55,
+      orbCountP1: 3,
+      orbCountP2: 4,
+      spreadRad: 0.26,
+      orbSpeedP1: 118,
+      orbSpeedP2: 132,
+      orbDamage: 1,
+    },
+    dominion: { windupDuration: 0.56, offsetsP1: [-44, 44], offsetsP2: [-68, 0, 68], delay: 0.85 },
+    castRecoverDuration: 0.88,
+  });
+
+  assert.deepEqual(AURELHEIM_COMBAT, {
+    projectile: {
+      arrowMaxLifetime: 2.4,
+      orbMaxLifetime: 3.6,
+      defaultDamage: 1,
+      arrowBox: { halfWidth: 6, halfHeight: 3, width: 12, height: 6 },
+      orbBox: { halfWidth: 5, halfHeight: 5, width: 10, height: 10 },
+    },
+    beam: { activeDuration: 0.34, halfWidth: 8, width: 16, damage: 1 },
+    rune: { activeDuration: 0.42, halfWidth: 10, width: 20, height: 46, damage: 1 },
+    barricadeHits: 2,
+    timedGate: { openDuration: 6.2, openRate: 2.4, closeRate: 1.4 },
   });
 });

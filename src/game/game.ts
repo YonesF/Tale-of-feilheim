@@ -290,7 +290,8 @@ export class Game {
       sfx: (n) => sfx(n),
       drop: (x, y, souls, chance) => this.drop(x, y, souls, chance),
       shock: (x, y, dir) => this.shocks.push({ x, y, dir, t: 0 }),
-      spawnProjectile: (p) =>
+      spawnProjectile: (p) => {
+        const cfg = this.au!.combat.projectile;
         this.auProjectiles.push({
           kind: p.kind,
           x: p.x,
@@ -298,15 +299,16 @@ export class Game {
           vx: p.vx,
           vy: p.vy,
           t: 0,
-          maxT: p.kind === 'arrow' ? 2.4 : 3.6,
+          maxT: p.kind === 'arrow' ? cfg.arrowMaxLifetime : cfg.orbMaxLifetime,
           crimson: Boolean(p.crimson),
-          damage: p.damage ?? 1,
+          damage: p.damage ?? cfg.defaultDamage,
           gone: false,
-        }),
+        });
+      },
       spawnBeam: (x, y, delay, crimson) =>
-        this.auBeams.push({ x, y, t: 0, delay, activeDur: 0.34, crimson: Boolean(crimson), fired: false, done: false }),
+        this.auBeams.push({ x, y, t: 0, delay, activeDur: this.au!.combat.beam.activeDuration, crimson: Boolean(crimson), fired: false, done: false }),
       spawnRune: (x, y, delay, crimson) =>
-        this.auRunes.push({ x, y, t: 0, delay, activeDur: 0.42, crimson: Boolean(crimson), fired: false, done: false }),
+        this.auRunes.push({ x, y, t: 0, delay, activeDur: this.au!.combat.rune.activeDuration, crimson: Boolean(crimson), fired: false, done: false }),
       spawnSlash: (x, y, dir, crimson) => this.auSlashes.push({ x, y, dir, t: 0, crimson: Boolean(crimson) }),
       bark: (x, y, text) => this.auBarks.push({ x, y, text, t: 0, maxT: 2.6 }),
     };
@@ -1238,7 +1240,7 @@ export class Game {
       this.feel.stop(0.04);
       this.feel.shake(0.14);
       this.burst(bar.col * T + 8, (bar.rows[0] + 1) * T, 8, ['#A1704D', '#D4AF58', '#7E5338'], 95, 4, 0.7);
-      if (bar.hits >= 2) {
+      if (bar.hits >= this.au!.combat.barricadeHits) {
         bar.broken = true;
         for (let r = bar.rows[0]; r <= bar.rows[1]; r++) {
           this.cells[r * this.map.cols + bar.col] = Cell.Air;
@@ -1605,6 +1607,7 @@ export class Game {
     for (const b of this.auBarricades) if (b.shake > 0) b.shake = Math.max(0, b.shake - dt);
 
     // Timed gilded gate & pressure plate (Area IV — The Crown's Approach)
+    const auCombat = this.au!.combat;
     const tg = this.auTimedGate;
     if (tg) {
       const onPlate =
@@ -1614,7 +1617,7 @@ export class Game {
       const pastGate = pcx > (tg.gateCol + 1) * T;
       if (onPlate && !tg.pressed) {
         tg.pressed = true;
-        tg.openTimer = 6.2;
+        tg.openTimer = auCombat.timedGate.openDuration;
         sfx('plate');
         sfx('gate');
         this.feel.shake(0.14);
@@ -1630,7 +1633,7 @@ export class Game {
       }
       const open = tg.openTimer > 0;
       const prevK = tg.k;
-      tg.k = open ? Math.max(0, tg.k - dt * 2.4) : Math.min(1, tg.k + dt * 1.4);
+      tg.k = open ? Math.max(0, tg.k - dt * auCombat.timedGate.openRate) : Math.min(1, tg.k + dt * auCombat.timedGate.closeRate);
       if (open && prevK >= 0.5 && tg.k < 0.5) {
         for (let r = tg.rows[0]; r <= tg.rows[1]; r++) this.cells[r * this.map.cols + tg.gateCol] = Cell.Air;
       } else if (!open && prevK < 0.5 && tg.k >= 0.5) {
@@ -1646,6 +1649,7 @@ export class Game {
     }
 
     // Projectiles (Dawn Arrows & Crown of Radiance Orbs)
+    const projCfg = auCombat.projectile;
     for (const pr of this.auProjectiles) {
       if (pr.gone) continue;
       pr.t += dt;
@@ -1656,7 +1660,8 @@ export class Game {
         this.burst(pr.x, pr.y, 4, pr.crimson ? ['#D43248', '#F5DDA0'] : ['#FFF5D4', '#D4AF58'], 55, 3, 0.25);
         continue;
       }
-      const hb: Box = pr.kind === 'arrow' ? { x: pr.x - 6, y: pr.y - 3, w: 12, h: 6 } : { x: pr.x - 5, y: pr.y - 5, w: 10, h: 10 };
+      const pb = pr.kind === 'arrow' ? projCfg.arrowBox : projCfg.orbBox;
+      const hb: Box = { x: pr.x - pb.halfWidth, y: pr.y - pb.halfHeight, w: pb.width, h: pb.height };
       if (this.vulnerable && overlap(hb, pBox)) {
         pr.gone = true;
         this.hurtPlayer(pr.damage, pr.x - Math.sign(pr.vx) * 12);
@@ -1665,6 +1670,7 @@ export class Game {
     if (this.auProjectiles.length) this.auProjectiles = this.auProjectiles.filter((pr) => !pr.gone);
 
     // Royal Judgment descending golden/crimson beams
+    const beamCfg = auCombat.beam;
     for (const b of this.auBeams) {
       b.t += dt;
       if (b.t >= b.delay && !b.fired) {
@@ -1674,8 +1680,8 @@ export class Game {
         this.burst(b.x, b.y - 4, 10, b.crimson ? ['#FFF5D4', '#D4AF58', '#A51F32'] : ['#FFF5D4', '#F5DDA0', '#D4AF58'], 110, 3, 0.55);
       }
       if (b.fired && b.t < b.delay + b.activeDur) {
-        if (this.vulnerable && overlap({ x: b.x - 8, y: 0, w: 16, h: b.y }, pBox)) {
-          this.hurtPlayer(1, b.x);
+        if (this.vulnerable && overlap({ x: b.x - beamCfg.halfWidth, y: 0, w: beamCfg.width, h: b.y }, pBox)) {
+          this.hurtPlayer(beamCfg.damage, b.x);
         }
       }
       if (b.t >= b.delay + b.activeDur) b.done = true;
@@ -1683,6 +1689,7 @@ export class Game {
     if (this.auBeams.length) this.auBeams = this.auBeams.filter((b) => !b.done);
 
     // Sacred Dominion floor rune eruptions
+    const runeCfg = auCombat.rune;
     for (const z of this.auRunes) {
       z.t += dt;
       if (z.t >= z.delay && !z.fired) {
@@ -1692,8 +1699,8 @@ export class Game {
         this.burst(z.x, z.y - 6, 8, z.crimson ? ['#D43248', '#F5DDA0'] : ['#FFF5D4', '#D4AF58'], 85, 3, 0.45);
       }
       if (z.fired && z.t < z.delay + z.activeDur) {
-        if (this.vulnerable && overlap({ x: z.x - 10, y: z.y - 46, w: 20, h: 46 }, pBox)) {
-          this.hurtPlayer(1, z.x);
+        if (this.vulnerable && overlap({ x: z.x - runeCfg.halfWidth, y: z.y - runeCfg.height, w: runeCfg.width, h: runeCfg.height }, pBox)) {
+          this.hurtPlayer(runeCfg.damage, z.x);
         }
       }
       if (z.t >= z.delay + z.activeDur) z.done = true;

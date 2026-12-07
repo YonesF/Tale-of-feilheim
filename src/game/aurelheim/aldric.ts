@@ -22,6 +22,7 @@ import type { Renderer } from '../engine/core.ts';
 import { type Body } from '../engine/physics.ts';
 import { Foe, walk } from '../combat/foes.ts';
 import type { Box, World } from '../combat/types.ts';
+import { ALDRIC } from '../data/aurelheim.ts';
 
 const GOLD_FX = ['#fff5d4', '#f5dda0', '#d4af58'] as const;
 const CRIMSON_FX = ['#ff5c6e', '#d43248', '#a51f32'] as const;
@@ -29,14 +30,14 @@ const CRIMSON_FX = ['#ff5c6e', '#d43248', '#a51f32'] as const;
 // Tuned by playtest bots (careful / mash / idle / avoid): a careful player sees his whole
 // kit and reaches the final threshold in about a minute, a masher who never dodges
 // usually falls first, and nobody can stand in his face trading blows.
-export const ALDRIC_MAX_HP = 44;
-export const ALDRIC_PHASE2_HP = 27;
-export const ALDRIC_FINAL_HP = 9;
+export const ALDRIC_MAX_HP = ALDRIC.hp;
+export const ALDRIC_PHASE2_HP = ALDRIC.phase2Hp;
+export const ALDRIC_FINAL_HP = ALDRIC.finalHp;
 /**
  * Phase II patience: a player who only evades is not trapped in an endless duel.
  * After this many seconds he ends it himself (without the skilled recognition).
  */
-export const ALDRIC_PATIENCE = 55;
+export const ALDRIC_PATIENCE = ALDRIC.phase2Patience;
 
 export class KingAldric extends Foe {
   readonly kind = 'aldric' as const;
@@ -62,9 +63,17 @@ export class KingAldric extends Foe {
 
   constructor(x: number, y: number) {
     super(x, y, ALDRIC_MAX_HP, 'waiting');
-    this.b = { x: x - 10, y: y - 46, w: 20, h: 46, vx: 0, vy: 0, grounded: true };
+    this.b = {
+      x: x - ALDRIC.body.width / 2,
+      y: y - ALDRIC.body.height,
+      w: ALDRIC.body.width,
+      h: ALDRIC.body.height,
+      vx: 0,
+      vy: 0,
+      grounded: true,
+    };
     this.facing = -1;
-    this.damage = 1;
+    this.damage = ALDRIC.damage;
   }
 
   get isBoss(): boolean {
@@ -88,7 +97,7 @@ export class KingAldric extends Foe {
 
   /** Gentle walk during defeat sequence toward fallen player. */
   approachPlayer(targetX: number, dt: number, w: World): boolean {
-    const stopDist = 34;
+    const stopDist = ALDRIC.walk.approachStopDist;
     const dx = targetX - this.x;
     this.facing = dx >= 0 ? 1 : -1;
     if (Math.abs(dx) <= stopDist) {
@@ -96,7 +105,7 @@ export class KingAldric extends Foe {
       this.set('standOver');
       return true;
     }
-    this.b.vx = Math.sign(dx) * 38;
+    this.b.vx = Math.sign(dx) * ALDRIC.walk.approachSpeed;
     walk(this.b, dt, w);
     this.x = this.b.x + this.b.w / 2;
     this.y = this.b.y + this.b.h;
@@ -109,13 +118,14 @@ export class KingAldric extends Foe {
     if (this.dead || this.state === 'waiting' || this.state === 'phase2Shift' || this.state === 'finalCast' || this.state === 'standOver') {
       return null;
     }
-    return { x: this.b.x, y: this.b.y + 4, w: this.b.w, h: this.b.h - 4 };
+    return { x: this.b.x, y: this.b.y + ALDRIC.body.hurtInsetTop, w: this.b.w, h: this.b.h - ALDRIC.body.hurtInsetTop };
   }
 
   attackBox(): Box | null {
-    if (this.state === 'slash' && this.t < 0.16) {
+    if (this.state === 'slash' && this.t < ALDRIC.slash.activeDuration) {
       const f = this.facing;
-      return { x: f > 0 ? this.x + 2 : this.x - 36, y: this.y - 38, w: 34, h: 32 };
+      const box = ALDRIC.slash.box;
+      return { x: f > 0 ? this.x + box.offsetX : this.x - box.leftOffsetX, y: this.y + box.offsetY, w: box.width, h: box.height };
     }
     return null;
   }
@@ -127,23 +137,23 @@ export class KingAldric extends Foe {
     this.facing = dx >= 0 ? 1 : -1;
 
     const pool: string[] = [];
-    if (dist < 76) pool.push('slashWind', 'slashWind', 'dominionWind');
+    if (dist < ALDRIC.ai.slashRange) pool.push('slashWind', 'slashWind', 'dominionWind');
     else pool.push('judgmentWind', 'crownWind', 'walk');
-    if (dist >= 54) pool.push('dominionWind', 'crownWind');
-    if (this.phase === 1 && this.hp < ALDRIC_MAX_HP - 4 && this.lastAttacks[0] !== 'ward') pool.push('ward');
+    if (dist >= ALDRIC.ai.dominionRangeMin) pool.push('dominionWind', 'crownWind');
+    if (this.phase === 1 && this.hp < ALDRIC_MAX_HP - ALDRIC.ai.wardHpDropThreshold && this.lastAttacks[0] !== 'ward') pool.push('ward');
 
     let next = pool[Math.floor(Math.random() * pool.length)];
-    if (this.lastAttacks.length >= 2 && this.lastAttacks[0] === next && this.lastAttacks[1] === next) {
+    if (this.lastAttacks.length >= ALDRIC.ai.maxConsecutiveRepeats && this.lastAttacks[0] === next && this.lastAttacks[1] === next) {
       next = next === 'slashWind' ? 'judgmentWind' : 'slashWind';
     }
     this.lastAttacks.unshift(next);
-    this.lastAttacks.length = Math.min(2, this.lastAttacks.length);
+    this.lastAttacks.length = Math.min(ALDRIC.ai.maxConsecutiveRepeats, this.lastAttacks.length);
     this.set(next);
 
     if (next === 'slashWind') w.sfx('metal');
     else if (next === 'judgmentWind' || next === 'crownWind' || next === 'dominionWind') w.sfx('chime');
     else if (next === 'ward') {
-      this.wardHits = 1;
+      this.wardHits = ALDRIC.defence.wardHits;
       w.sfx('chime');
     }
   }
@@ -191,14 +201,14 @@ export class KingAldric extends Foe {
     const px = p.x + p.w / 2;
     const dx = px - this.x;
     const b = this.b;
-    const tempo = this.phase >= 2 ? 0.82 : 1;
+    const tempo = this.phase >= 2 ? ALDRIC.phase2.tempoMultiplier : 1;
     const crimson = this.phase >= 2;
     let vx = 0;
 
     if (w.playerActive && this.state !== 'phase2Shift' && this.state !== 'finalCast') {
       this.elapsedFight += dt;
       // Defensive-play safety net: if player stalls cleanly for 42s in Phase I, reveal Phase II so fight always progresses
-      if (!this.phase2Triggered && this.elapsedFight > 42) {
+      if (!this.phase2Triggered && this.elapsedFight > ALDRIC.phase1StallLimit) {
         this.triggerPhase2(w);
         return;
       }
@@ -215,40 +225,40 @@ export class KingAldric extends Foe {
     switch (this.state) {
       case 'idle':
         this.facing = dx >= 0 ? 1 : -1;
-        if (this.t > 0.62 * tempo && w.playerActive) this.choose(w);
+        if (this.t > ALDRIC.idleDuration * tempo && w.playerActive) this.choose(w);
         break;
       case 'walk':
         this.facing = dx >= 0 ? 1 : -1;
-        vx = this.facing * (crimson ? 48 : 38);
-        if (Math.abs(dx) < 62 || this.t > 1.35) this.choose(w);
+        vx = this.facing * (crimson ? ALDRIC.walk.speedP2 : ALDRIC.walk.speedP1);
+        if (Math.abs(dx) < ALDRIC.walk.stopRange || this.t > ALDRIC.walk.maxDuration) this.choose(w);
         break;
       case 'ward':
         // Divine Protection: brief golden shield communicating royal power
         this.facing = dx >= 0 ? 1 : -1;
-        if (this.t > 1.15 || this.wardHits <= 0) this.set('idle');
+        if (this.t > ALDRIC.defence.wardDuration || this.wardHits <= 0) this.set('idle');
         break;
       case 'slashWind':
-        if (this.t > 0.56 * tempo) {
+        if (this.t > ALDRIC.slash.windupDuration * tempo) {
           this.set('slash');
           w.sfx('swing');
           w.spawnSlash?.(this.x + this.facing * 16, this.y - 22, this.facing, crimson);
         }
         break;
       case 'slash':
-        vx = this.t < 0.13 ? this.facing * 165 : 0;
-        if (this.t > 0.24) this.set('slashRecover');
+        vx = this.t < ALDRIC.slash.lungeDuration ? this.facing * ALDRIC.slash.lungeSpeed : 0;
+        if (this.t > ALDRIC.slash.stateDuration) this.set('slashRecover');
         break;
       case 'slashRecover':
-        if (this.t > 0.72 * tempo) this.set('idle');
+        if (this.t > ALDRIC.slash.recoverDuration * tempo) this.set('idle');
         break;
       case 'judgmentWind':
         this.facing = dx >= 0 ? 1 : -1;
-        if (this.t > 0.52 * tempo) {
+        if (this.t > ALDRIC.judgment.windupDuration * tempo) {
           // Royal Judgment: descending golden (or crimson-veined) pillars targeting player & flank
-          w.spawnBeam?.(px, this.y, 0.72 * tempo, crimson);
+          w.spawnBeam?.(px, this.y, ALDRIC.judgment.centerDelay * tempo, crimson);
           if (crimson) {
-            w.spawnBeam?.(px - 58, this.y, 0.88 * tempo, true);
-            w.spawnBeam?.(px + 58, this.y, 0.88 * tempo, true);
+            w.spawnBeam?.(px - ALDRIC.judgment.flankOffset, this.y, ALDRIC.judgment.flankDelay * tempo, true);
+            w.spawnBeam?.(px + ALDRIC.judgment.flankOffset, this.y, ALDRIC.judgment.flankDelay * tempo, true);
           }
           w.sfx('lightCast');
           this.set('castRecover');
@@ -256,12 +266,12 @@ export class KingAldric extends Foe {
         break;
       case 'crownWind':
         this.facing = dx >= 0 ? 1 : -1;
-        if (this.t > 0.55 * tempo) {
+        if (this.t > ALDRIC.crown.windupDuration * tempo) {
           // Crown of Radiance: controlled fan of 3 (or 4 in Phase II) spaced golden orbs
-          const count = crimson ? 4 : 3;
+          const count = crimson ? ALDRIC.crown.orbCountP2 : ALDRIC.crown.orbCountP1;
           const baseAng = Math.atan2(p.y + p.h / 2 - (this.y - 26), px - this.x);
-          const spread = 0.26;
-          const spd = crimson ? 132 : 118;
+          const spread = ALDRIC.crown.spreadRad;
+          const spd = crimson ? ALDRIC.crown.orbSpeedP2 : ALDRIC.crown.orbSpeedP1;
           for (let i = 0; i < count; i++) {
             const offset = (i - (count - 1) / 2) * spread;
             w.spawnProjectile?.({
@@ -271,7 +281,7 @@ export class KingAldric extends Foe {
               vx: Math.cos(baseAng + offset) * spd,
               vy: Math.sin(baseAng + offset) * spd,
               crimson,
-              damage: 1,
+              damage: ALDRIC.crown.orbDamage,
             });
           }
           w.sfx('lightCast');
@@ -280,21 +290,21 @@ export class KingAldric extends Foe {
         break;
       case 'dominionWind':
         this.facing = dx >= 0 ? 1 : -1;
-        if (this.t > 0.56 * tempo) {
+        if (this.t > ALDRIC.dominion.windupDuration * tempo) {
           // Sacred Dominion: glowing floor rune areas that erupt vertically
-          const offsets = crimson ? [-68, 0, 68] : [-44, 44];
+          const offsets = crimson ? ALDRIC.dominion.offsetsP2 : ALDRIC.dominion.offsetsP1;
           for (const off of offsets) {
-            w.spawnRune?.(px + off, this.y, 0.85 * tempo, crimson);
+            w.spawnRune?.(px + off, this.y, ALDRIC.dominion.delay * tempo, crimson);
           }
           w.sfx('lightCast');
           this.set('castRecover');
         }
         break;
       case 'castRecover':
-        if (this.t > 0.88 * tempo) this.set('idle');
+        if (this.t > ALDRIC.castRecoverDuration * tempo) this.set('idle');
         break;
       case 'phase2Shift':
-        if (this.t > 1.15) this.set('idle');
+        if (this.t > ALDRIC.phase2.shiftDuration) this.set('idle');
         break;
       case 'finalCast':
         // Sustained dramatic gathering of overwhelming golden-crimson light (handled by Game defeat sequence)
@@ -329,7 +339,7 @@ export class KingAldric extends Foe {
     if (this.state === 'idle' || this.state === 'walk') {
       this.aegisFlash = 0.18;
       w.sfx('clang');
-      w.shove(this.x, 80);
+      w.shove(this.x, ALDRIC.defence.aegisShoveForce);
       w.burst(this.x - dir * 10, this.y - 26, 7, this.phase >= 2 ? CRIMSON_FX : GOLD_FX, 95, 3, 0.32);
       return false;
     }

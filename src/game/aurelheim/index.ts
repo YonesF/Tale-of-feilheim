@@ -9,6 +9,7 @@ import { AURELHEIM_ART, AURELHEIM_FRAMES } from '../../generated/aurelheim-atlas
 import { buildAurelheim, AURELHEIM_REGIONS, AURELHEIM_BARRICADES, AURELHEIM_TIMED_GATE } from './world.ts';
 import { RoyalSwordsman, RoyalSentinel, DawnArcher, GildedChampion } from './foes.ts';
 import { KingAldric, ALDRIC_MAX_HP, ALDRIC_PHASE2_HP, ALDRIC_FINAL_HP } from './aldric.ts';
+import { AURELHEIM_COMBAT } from '../data/aurelheim.ts';
 import { AurelheimAudio } from './audio.ts';
 import { drawAurelheimBackdrop, drawAurelheimDynamicTiles, drawAurelheimAmbientLife, drawAurelheimCombatFx } from './render.ts';
 import type { AurelheimImages } from './types.ts';
@@ -28,6 +29,7 @@ export interface AurelheimBundle {
   ALDRIC_MAX_HP: number;
   ALDRIC_PHASE2_HP: number;
   ALDRIC_FINAL_HP: number;
+  combat: typeof AURELHEIM_COMBAT;
   createAudio: () => AurelheimAudio;
   drawBackdrop: typeof drawAurelheimBackdrop;
   drawDynamicTiles: typeof drawAurelheimDynamicTiles;
@@ -61,6 +63,7 @@ export function loadAurelheimBundle(): Promise<AurelheimBundle> {
       ALDRIC_MAX_HP,
       ALDRIC_PHASE2_HP,
       ALDRIC_FINAL_HP,
+      combat: AURELHEIM_COMBAT,
       createAudio: () => new AurelheimAudio(),
       drawBackdrop: drawAurelheimBackdrop,
       drawDynamicTiles: drawAurelheimDynamicTiles,
