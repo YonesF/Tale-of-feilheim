@@ -12,7 +12,7 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
 ## Where things stand
 
 - **Phase 0 (audit and documentation) was delivered on 2026-12-07. Phase 1 (M1, Core foundation) is underway:**
-  T-001 (version control) and T-015 (`.editorconfig`) are done; remaining open questions in
+  T-001 (version control), T-015 (`.editorconfig`) and T-002 (browser smoke test) are done; remaining open questions in
   [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
@@ -97,6 +97,7 @@ and the sound is synthesised with WebAudio. Full picture: [docs/TECHNICAL_ARCHIT
 npm run dev      # paints the art, serves http://localhost:5173
 npm run check    # tsc, strict
 npm test         # node --test, needs Node 24 (native TypeScript)
+npm run smoke    # headless Chromium/Edge smoke test over CDP (needs Node 24)
 npm run build    # paints the art, builds dist/ with relative paths
 npm run art      # repaints public/art and src/generated only
 ```
@@ -117,7 +118,7 @@ Use [docs/templates/FEATURE_TEMPLATE.md](docs/templates/FEATURE_TEMPLATE.md) for
 
 ## Testing requirements
 
-- Every change must pass `npm run check`, `npm test` and `npm run build`.
+- Every change must pass `npm run check`, `npm test`, `npm run build` and `npm run smoke`.
 - Gameplay logic that can run in Node (physics, foes, areas, data) gets a test in `tests/`. Existing tests encode
   the fairness rules and must keep passing.
 - Anything players see or hear also gets a playtest in the running game. Follow
@@ -147,7 +148,7 @@ A task is done only when all of these hold:
 - [ ] It follows [docs/CORE_DESIGN_RULES.md](docs/CORE_DESIGN_RULES.md) and [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md).
 - [ ] Existing features still work: the regression checklist was run.
 - [ ] The relevant edge cases are handled: death mid-action, area transitions, a panel open, reloads, old saves.
-- [ ] `check`, `test` and `build` pass; new logic has tests where practical.
+- [ ] `check`, `test`, `build` and `smoke` pass; new logic has tests where practical.
 - [ ] It meets the performance budget.
 - [ ] It has no known critical bugs. Known limitations are written down.
 - [ ] Its docs, status and changelog are updated, and its acceptance criteria are met.

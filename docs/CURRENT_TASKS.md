@@ -22,28 +22,14 @@ These decisions shape later work. Their details and recommendations are in
 
 | # | ID | Task | Priority | Depends on |
 | ---: | --- | --- | --- | --- |
-| 1 | T-002 | Browser smoke test | P0 | T-001 (done) |
-| 2 | T-003 | Save v1 | P0 | D-016 (the owner's OK) |
-| 3 | T-004 | Balance data tables (no value changes) | P0 | T-002 |
-| 4 | T-005 | Foe registry | P0 | T-004 |
-| 5 | T-006 | Split `game.ts`, step 1: player controller | P0 | T-002, T-004 |
-| 6 | T-007 | Fix BUG-001 (panel overflow) | P1 | — |
-| 7 | T-008 | Fix BUG-002 (hidden toasts) | P1 | — |
-| 8 | T-009 | Pause menu, settings, UI components | P1 | T-003 (settings storage) |
-| 9 | T-010 | Gamepad support | P1 | T-009 (focus navigation) |
-
-### T-002 Browser smoke test
-
-- An `npm run smoke` script that starts a headless browser against the dev server or a preview of the build.
-- It checks, in order:
-  1. The title loads with no console errors.
-  2. Begin works, and the loading spinner disappears.
-  3. The player moves under injected input (through `window.__game` in dev).
-  4. A panel opens and closes.
-  5. Esc returns to the title, and Begin works again.
-- Prefer no new dependency: drive an installed Chromium or Edge over the DevTools protocol with Node 24's built-in
-  WebSocket. If that proves brittle, a dev dependency (Playwright) needs a DECISION_LOG entry.
-- **Done when** it passes locally, fails when the game is broken on purpose, and takes under 60 s.
+| 1 | T-003 | Save v1 | P0 | D-016 (the owner's OK) |
+| 2 | T-004 | Balance data tables (no value changes) | P0 | T-002 (done) |
+| 3 | T-005 | Foe registry | P0 | T-004 |
+| 4 | T-006 | Split `game.ts`, step 1: player controller | P0 | T-002 (done), T-004 |
+| 5 | T-007 | Fix BUG-001 (panel overflow) | P1 | — |
+| 6 | T-008 | Fix BUG-002 (hidden toasts) | P1 | — |
+| 7 | T-009 | Pause menu, settings, UI components | P1 | T-003 (settings storage) |
+| 8 | T-010 | Gamepad support | P1 | T-009 (focus navigation) |
 
 ### T-003 Save v1
 
@@ -138,3 +124,4 @@ These decisions shape later work. Their details and recommendations are in
 | --- | --- | --- | --- |
 | T-001 | Version control | 2026-12-07 | Local git repo on `main` (D-023), `.gitattributes` enforcing LF in the index (`i/lf`, overriding system `core.autocrlf=true`) and explicit binary rules (57 portfolio-copied files had CRLF on disk and were left untouched in the working tree), `.editorconfig`, `LICENSE` (D-024), baseline commit. `check`, `test` (15/15), `build`, clean `git status` after build, and `git ls-files --eol` verified. Pays off TD-011 |
 | T-015 | `.editorconfig` | 2026-12-07 | Delivered with T-001: UTF-8, LF, 2-space indent, final newline, trailing-whitespace trimming (off for `*.md`). Partially addresses TD-012 |
+| T-002 | Browser smoke test | 2026-12-07 | `scripts/smoke.ts` + `npm run smoke`, zero new dependencies (Vite `createServer` + headless Chrome/Edge over CDP via Node 24's built-in `WebSocket`/`fetch`). Verified 5/5 pass in ~1.0 s on Chrome and 1.35 s on Edge, plus intentional-failure test exiting 1. Partially addresses TD-013 |

@@ -9,12 +9,12 @@ starting point is [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 
 | Item | State |
 | --- | --- |
-| Current phase | **Phase 1 (M1, Core foundation) in progress.** T-001 and T-015 done; T-002 is next |
-| Last change | T-001 & T-015: local git repository on `main`, `.gitattributes`, `.editorconfig`, `LICENSE`, and baseline commit (2026-12-07; D-023, D-024). No game code, art or tests changed |
-| Before that | `docs/READING_ROADMAP.md`, the Phase 0 documentation (`CLAUDE.md` and `docs/`), and the extraction from the portfolio (all 2026-12-07; see CHANGELOG.md) |
-| Version control | **Local git repository on `main`** (D-023; no remote). `.gitattributes` enforces LF in the index and marks binary files; baseline commit verified clean |
+| Current phase | **Phase 1 (M1, Core foundation) in progress.** T-001, T-015 and T-002 done; T-003 (needs D-016) or T-004 is next |
+| Last change | T-002: zero-dependency browser smoke test (`scripts/smoke.ts`, `npm run smoke`) over headless Chrome/Edge CDP (2026-12-07). No game code, art or existing tests changed |
+| Before that | T-001 & T-015: local git repository on `main`, `.gitattributes`, `.editorconfig`, `LICENSE`, and baseline commit (2026-12-07; D-023, D-024; see CHANGELOG.md) |
+| Version control | **Local git repository on `main`** (D-023; no remote). `.gitattributes` enforces LF in the index and marks binary files |
 | Waiting on the owner | Q-001–Q-005, Q-007–Q-013, Q-015 in [DECISION_LOG.md](DECISION_LOG.md#open-questions) (Q-006 and Q-014 answered). Urgent: D-016 before T-003, and Q-002–Q-005 before M2. In order: [READING_ROADMAP.md](READING_ROADMAP.md#stage-2-decide-what-unblocks-the-work-now-the-owner) |
-| Next task | T-002 (browser smoke test), then the queue in [CURRENT_TASKS.md](CURRENT_TASKS.md) |
+| Next task | T-003 (Save v1, once D-016 is approved) or T-004 (Balance data tables, unblocked now); see [CURRENT_TASKS.md](CURRENT_TASKS.md) |
 
 ## System status
 
@@ -39,14 +39,15 @@ starting point is [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 
 | Check | Result | When |
 | --- | --- | --- |
-| `npm run check` | Clean | 2026-12-07, T-001 (after baseline commit) |
-| `npm test` | 15/15 pass (277 ms) | 2026-12-07, T-001 (after baseline commit) |
-| `npm run build` | OK (art 135.9 KiB in 642 ms; Vite 230 ms; `git status` stayed clean) | 2026-12-07, T-001 (after baseline commit) |
+| `npm run check` | Clean | 2026-12-07, T-002 |
+| `npm test` | 15/15 pass (272 ms) | 2026-12-07, T-002 |
+| `npm run build` | OK (art 135.9 KiB in 616 ms; Vite 221 ms) | 2026-12-07, T-002 |
+| `npm run smoke` | 5/5 pass in 0.99 s (Chrome) and 1.35 s (Edge); intentional failure exited 1 | 2026-12-07, T-002 |
 | `git ls-files --eol` | 123 text files `i/lf` (66 `w/lf`, 57 portfolio-copied `w/crlf`); 35 binary files `i/-text w/-text` | 2026-12-07, T-001 |
-| Docs against the code | Links and anchors across `CLAUDE.md` and `docs/` (46 files, 370 local links) checked by script; all resolve | 2026-12-07, T-001 |
+| Docs against the code | Links and anchors across `CLAUDE.md` and `docs/` checked by script; all resolve | 2026-12-07, T-002 |
 | Browser playtest | Title, movement, combat, panels, exits, Aurelheim chunk | 2026-12-07, extraction session ([PROJECT_AUDIT.md](PROJECT_AUDIT.md#scope-and-method)) |
 | Performance baseline | **Not measured** | T-012 |
-| Full playthrough (crypt, Guardian, Aurelheim, Aldric) in this build | **Not done** | Part of T-002 and T-012 |
+| Full playthrough (crypt, Guardian, Aurelheim, Aldric) in this build | **Not done** | Regression checklist / T-012 |
 
 ## Known bugs
 

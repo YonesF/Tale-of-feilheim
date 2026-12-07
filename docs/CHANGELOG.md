@@ -3,6 +3,44 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-07: Browser smoke test (T-002)
+
+### Added
+
+- `scripts/smoke.ts` and `"smoke": "node scripts/smoke.ts"` in `package.json`: zero-dependency headless browser smoke
+  test using Vite's `createServer` on an ephemeral `127.0.0.1` port and Chrome/Edge over the Chrome DevTools Protocol
+  with Node 24's built-in `WebSocket` and `fetch`.
+  - Silences audio before page scripts run (`localStorage['yf:sound'] = 'off'` plus `--mute-audio`).
+  - Fails on any `console.error`, uncaught exception, or failed HTTP/network request.
+  - Verifies in order: (1) title loads cleanly, (2) Begin mounts the game and hides the spinner, (3) injected `right`
+    input moves the player via `window.__game`, (4) pressing `M` opens the Map panel and `Esc` closes it and resumes
+    the loop, (5) `Esc` returns to title and clicking Begin a second time mounts a fresh `Game` instance.
+
+### Changed
+
+- `docs/production/TESTING_AND_QA.md`: marked browser smoke test `[IMPLEMENTED]` and documented `npm run smoke`.
+- `CLAUDE.md`: added `npm run smoke` to commands, Testing requirements and the Definition of Done, and noted T-002 done.
+- `docs/CURRENT_TASKS.md`: moved T-002 to Done; updated T-004 and T-006 dependencies.
+- `docs/TECHNICAL_DEBT.md`: updated TD-013 to Partial (T-002 done; save and system tests still open).
+- `docs/DEVELOPMENT_STATUS.md`, `docs/DEVELOPMENT_ROADMAP.md` and `docs/READING_ROADMAP.md`: updated status, latest
+  verification runs, and next tasks (T-003 awaiting D-016, or T-004 unblocked).
+
+### Game code
+
+No changes to game code, art or existing unit tests.
+
+### Verified
+
+- `npm run check`: clean.
+- `npm test`: 15/15 pass (272 ms).
+- `npm run build`: succeeded (`art` 135.9 KiB in 616 ms; Vite 221 ms).
+- `npm run smoke`:
+  - Chrome: 5/5 passed in 0.99 s (`+87.5 px` movement, canvas `421x235`).
+  - Edge (`CHROME_PATH`): 5/5 passed in 1.35 s (`+88.1 px` movement, canvas `418x236`).
+  - Negative test (intentional error thrown in `src/main.ts` `start()`, then reverted): failed with exit code `1`,
+    reporting the exact `console.error` stack trace, and left 0 temporary profile directories behind.
+- Link and anchor check across `CLAUDE.md` and `docs/`: all local links and anchors resolve.
+
 ## 2026-12-07: Version control, editor config and licence (T-001, T-015, D-023, D-024)
 
 ### Added

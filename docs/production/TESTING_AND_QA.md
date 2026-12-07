@@ -10,7 +10,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
 | Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art | `[IMPLEMENTED]`, 15 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
-| Browser smoke test | A script driving a headless browser | Boot, title, Begin, movement, a panel, exit, no console errors | `[PROPOSED]` T-002 |
+| Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, a panel, Esc to title, second Begin, no console/network errors | `[IMPLEMENTED]` T-002 |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
 | Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
 | Release QA | Platform checklists | Desktop builds, Steam features | `[PROPOSED]` M9 |
@@ -40,6 +40,23 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 
 Tests load the real modules and the committed atlas (`src/generated/atlas.ts`, `public/art/*.png` through
 `scripts/lib/png-decode.ts`). After changing art, run `npm run art` before `npm test`.
+
+## Browser smoke test `[IMPLEMENTED]`
+
+`npm run smoke` runs `scripts/smoke.ts` with no extra dependencies: it starts an ephemeral Vite dev server on
+`127.0.0.1`, launches an installed Chromium or Edge headless (`CHROME_PATH` overrides auto-detection), silences audio
+via `localStorage['yf:sound'] = 'off'` (plus `--mute-audio`), and drives the page over the Chrome DevTools Protocol
+using Node 24's built-in `WebSocket` and `fetch`.
+
+It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies five steps in order
+(budget: under 60 s; runs in ~1–1.5 s locally):
+
+1. The title screen loads cleanly with "Tale of Feiliheim" and the Begin button.
+2. Begin mounts the game, hides the "Lighting the torches…" spinner, and renders a non-zero canvas.
+3. Holding `right` for 60 fixed steps via `window.__game` moves the player at least 40 px and resumes the loop.
+4. Pressing `M` opens the Map panel (`#g-panel-h`, pausing the loop) and pressing `Esc` closes it and resumes play.
+5. Pressing `Esc` returns to the title screen (stopping the first game's loop), and clicking Begin a second time mounts
+   a fresh `Game` instance.
 
 ## What needs a test `[PROPOSED]`
 
