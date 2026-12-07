@@ -1,4 +1,5 @@
 /** Platformer physics: AABB vs tile grid with one-way planks and step-up. */
+export { PHYS } from '../data/player.ts';
 
 export const Cell = { Air: 0, Solid: 1, OneWay: 2 } as const;
 export type Cell = (typeof Cell)[keyof typeof Cell];
@@ -19,19 +20,6 @@ export interface Body {
   vy: number;
   grounded: boolean;
 }
-
-export const PHYS = {
-  gravity: 900,
-  maxFall: 360,
-  run: 92,
-  accel: 900,
-  decel: 1300,
-  airControl: 0.65,
-  jump: 282,
-  jumpCut: 110,
-  coyote: 0.1,
-  buffer: 0.12,
-};
 
 function solidAt(map: TileMap, x: number, y: number): boolean {
   const col = Math.floor(x / map.size);

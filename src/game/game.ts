@@ -1,6 +1,7 @@
 /** Adventure Mode: world simulation, rendering and interaction. */
 import { Loop, Input, Renderer, Particles, type Action } from './engine/core.ts';
 import { moveBody, Cell, PHYS, type Body, type TileMap } from './engine/physics.ts';
+import { BLADE, DASH, PLAYER_BODY, PLAYER_HEALTH, PLAYER_MOVEMENT } from './data/player.ts';
 import { Feel } from './engine/feel.ts';
 import { Lighting } from './engine/light.ts';
 import { buildWorld, T } from './world/areas.ts';
@@ -107,13 +108,6 @@ const SKY_TOP = '#0a0b11';
 /** Decor whose extra frames are an animation rather than variants. */
 const ANIMATED = new Set(['prop.mushroom', 'prop.runestone', 'prop.candles', 'prop.tablet']);
 
-// Blade timings (seconds from the start of a swing).
-const ATK_ACTIVE = 0.05;
-const ATK_END_ACTIVE = 0.14;
-const ATK_CHAIN = 0.2;
-const ATK_DONE = 0.27;
-const DASH_TIME = 0.16;
-const DASH_SPEED = 265;
 /** How much of the crypt's darkness lifts along the edges you can stand on. */
 const RIM = 0.55;
 
@@ -193,7 +187,7 @@ export class Game {
   private awakeningT = 0;
   private echoText = '';
   private echoAlpha = 0;
-  private player: Body = { x: 0, y: 0, w: 10, h: 22, vx: 0, vy: 0, grounded: false };
+  private player: Body = { x: 0, y: 0, w: PLAYER_BODY.width, h: PLAYER_BODY.height, vx: 0, vy: 0, grounded: false };
   private facing = 1;
   /** State at the previous physics step, for render interpolation. */
   private prev = { x: 0, y: 0, cam: 0 };
@@ -227,7 +221,7 @@ export class Game {
   private api: World;
 
   // ── The wanderer in combat ──
-  private hp = 5;
+  private hp: number = PLAYER_HEALTH.baseMaxHearts;
   /** Extra hearts from the Blessing of Embers, lost first. */
   private ward = 0;
   private blessing: (typeof BLESSINGS)[number]['id'] | null = null;
@@ -393,7 +387,7 @@ export class Game {
   }
 
   private get maxHp(): number {
-    return 5 + (this.save.character.relics.includes('emberheart') ? 1 : 0);
+    return PLAYER_HEALTH.baseMaxHearts + (this.save.character.relics.includes('emberheart') ? 1 : 0);
   }
 
   private has(relic: string): boolean {
@@ -965,7 +959,7 @@ export class Game {
   private rest(e: Ent): void {
     const first = !e.lit;
     e.lit = true;
-    this.resting = 1.1;
+    this.resting = PLAYER_HEALTH.shrineRestDuration;
     this.facing = this.player.x + this.player.w / 2 < e.x ? 1 : -1;
     this.hp = this.maxHp;
     if (e.id) this.checkpoint = { area: this.area.id, spawn: e.id };
@@ -1105,14 +1099,24 @@ export class Game {
 
   private hurtBox(): Box {
     const p = this.player;
-    return { x: p.x + 1, y: p.y + 3, w: p.w - 2, h: p.h - 3 };
+    return {
+      x: p.x + PLAYER_BODY.hurtInsetX,
+      y: p.y + PLAYER_BODY.hurtInsetTop,
+      w: p.w - PLAYER_BODY.hurtInsetX * 2,
+      h: p.h - PLAYER_BODY.hurtInsetTop,
+    };
   }
 
   /** The blade's reach: exactly the drawn crescent (fx.slash spans 1-31px from the spine). */
   private bladeBox(dir: number): Box {
     const p = this.player;
     const cx = p.x + p.w / 2;
-    return { x: dir > 0 ? cx + 1 : cx - 31, y: p.y - 5, w: 30, h: 27 };
+    return {
+      x: dir > 0 ? cx + BLADE.box.offsetX : cx - BLADE.box.leftOffsetX,
+      y: p.y + BLADE.box.offsetY,
+      w: BLADE.box.width,
+      h: BLADE.box.height,
+    };
   }
 
   private hurtPlayer(dmg: number, fromX: number): void {
@@ -1120,13 +1124,13 @@ export class Game {
     const p = this.player;
     if (this.ward > 0) this.ward--;
     else this.hp = Math.max(0, this.hp - dmg);
-    this.inv = 1.0;
-    this.hurtT = 0.24;
+    this.inv = PLAYER_HEALTH.invulnerableDuration;
+    this.hurtT = PLAYER_HEALTH.hurtStunDuration;
     this.atk = null;
     this.dash = null;
     const dir = Math.sign(p.x + p.w / 2 - fromX) || -this.facing;
-    p.vx = dir * 150;
-    p.vy = -170;
+    p.vx = dir * PLAYER_HEALTH.knockbackVx;
+    p.vy = -PLAYER_HEALTH.knockbackVy;
     this.feel.stop(0.09);
     this.feel.shake(0.42);
     this.hurtFlash = 0.45;
@@ -1144,11 +1148,11 @@ export class Game {
 
   private shove(fromX: number, force: number): void {
     const p = this.player;
-    if (!this.playerActive() || this.dash || Math.abs(p.x + p.w / 2 - fromX) > 90) return;
+    if (!this.playerActive() || this.dash || Math.abs(p.x + p.w / 2 - fromX) > PLAYER_HEALTH.shoveRange) return;
     const dir = Math.sign(p.x + p.w / 2 - fromX) || -this.facing;
     p.vx = dir * force;
-    p.vy = Math.min(p.vy, -force * 0.55);
-    this.shoveT = 0.3;
+    p.vy = Math.min(p.vy, -force * PLAYER_HEALTH.shoveUpFactor);
+    this.shoveT = PLAYER_HEALTH.shoveStunDuration;
     this.atk = null;
   }
 
@@ -1181,7 +1185,7 @@ export class Game {
     this.tried.dash = true;
     this.atk = null;
     if (!p.grounded) this.airDash = false;
-    this.dashShield = DASH_TIME + (this.has('phantom-sigil') ? 0.12 : 0.04);
+    this.dashShield = DASH.duration + (this.has('phantom-sigil') ? 0.12 : DASH.shieldExtra);
     this.ghostT = 0;
     sfx('dash');
     if (p.grounded) this.burst(p.x + p.w / 2 - dir * 6, p.y + p.h - 1, 5, STONE, 40, 1, 0.4);
@@ -1190,9 +1194,9 @@ export class Game {
   /** Resolves the blade against everything it can touch, once per swing per target. */
   private resolveBlade(): void {
     const a = this.atk;
-    if (!a || a.t < ATK_ACTIVE || a.t >= ATK_END_ACTIVE) return;
+    if (!a || a.t < BLADE.activeStart || a.t >= BLADE.activeEnd) return;
     const box = this.bladeBox(a.dir);
-    const dmg = this.has('bloodstone') ? 2 : 1;
+    const dmg = this.has('bloodstone') ? 2 : BLADE.damage;
     const viewL = this.cam.x - 40;
     const viewR = this.cam.x + this.r.w + 40;
     for (const f of this.foes) {
@@ -1261,7 +1265,7 @@ export class Game {
     sfx('hit');
     this.burst(x, y, 6 + Math.round(weight * 6), SPARK, 120 + weight * 60, 3, 0.35);
     // A little recoil sells the weight of the blow.
-    if (this.player.grounded) this.player.vx -= dir * 30;
+    if (this.player.grounded) this.player.vx -= dir * BLADE.groundedRecoilVx;
   }
 
   private hitWall(): void {
@@ -1273,7 +1277,7 @@ export class Game {
     this.feel.shake(0.15);
     const wall = this.dyn.find((d) => d.ch === 'X');
     if (wall) this.burst(wall.c * T + 8, wall.r * T + 24, 8, STONE, 90, 4, 0.7);
-    if (c.hits < 3) return;
+    if (c.hits < BLADE.crackedWallHits) return;
     c.broken = true;
     for (const d of this.dyn) if (d.ch === 'X') {
       this.cells[d.r * this.map.cols + d.c] = Cell.Air;
@@ -1372,7 +1376,7 @@ export class Game {
         this.burst(k.x, k.y, 2, SOUL, 30, 3, 0.3);
       } else if (k.kind === 'flask' && k.t > 0.3 && this.hp < this.maxHp && overlap(box, { x: k.x - 5, y: k.y - 11, w: 10, h: 11 })) {
         k.taken = true;
-        this.hp = Math.min(this.maxHp, this.hp + 2);
+        this.hp = Math.min(this.maxHp, this.hp + PLAYER_HEALTH.flaskHeal);
         sfx('heal');
         for (let i = 0; i < 14; i++) this.fx.emit(pcx + (Math.random() - 0.5) * 10, p.y + p.h - Math.random() * 20, 0, -20 - Math.random() * 30, 0.9, i % 2 ? '#f6b462' : '#fde3a0', 1, 0);
       }
@@ -1790,13 +1794,13 @@ export class Game {
       if (!overlap(box, { x: s.c * T + 2, y: s.r * T + 8, w: T - 4, h: 8 })) continue;
       if (s.timed) {
         if (this.vulnerable) {
-          this.hurtPlayer(1, s.c * T + 8);
-          p.vy = -230;
+          this.hurtPlayer(PLAYER_HEALTH.hazards.spikeDamage, s.c * T + 8);
+          p.vy = -PLAYER_HEALTH.hazards.timedSpikeBounceVy;
         }
       } else {
         const wasAlive = this.hp > 0;
         if (this.vulnerable || this.inv > 0) {
-          if (this.vulnerable) this.hurtPlayer(1, s.c * T + 8);
+          if (this.vulnerable) this.hurtPlayer(PLAYER_HEALTH.hazards.spikeDamage, s.c * T + 8);
           if (wasAlive && this.hp > 0) this.pitReturn();
         }
       }
@@ -1808,10 +1812,10 @@ export class Game {
       const [hx, hy] = this.bladeHead(e);
       const nx = Math.max(box.x, Math.min(hx, box.x + box.w));
       const ny = Math.max(box.y, Math.min(hy, box.y + box.h));
-      if (Math.hypot(hx - nx, hy - ny) < 9 && this.vulnerable) {
+      if (Math.hypot(hx - nx, hy - ny) < PLAYER_HEALTH.hazards.pendulumHitRadius && this.vulnerable) {
         // Knocked along with the swing.
         const moving = Math.sign(Math.cos((this.time / (e.period ?? 2) + (e.offset ?? 0)) * Math.PI * 2)) || 1;
-        this.hurtPlayer(1, hx - moving * 20);
+        this.hurtPlayer(PLAYER_HEALTH.hazards.pendulumDamage, hx - moving * 20);
       }
     }
   }
@@ -1884,7 +1888,7 @@ export class Game {
 
     if (this.dying) {
       this.dying.t += dt;
-      if (this.dying.t > 2.3 && this.fade.dir === 0) this.enter(this.checkpoint.area, this.checkpoint.spawn, true, true);
+      if (this.dying.t > PLAYER_HEALTH.respawnDelay && this.fade.dir === 0) this.enter(this.checkpoint.area, this.checkpoint.spawn, true, true);
     }
     if (this.resting > 0) this.resting -= sdt;
     this.inv = Math.max(0, this.inv - sdt);
@@ -1957,13 +1961,13 @@ export class Game {
         move = 0;
       }
       if (inp.wasPressed('jump') || (inp.wasPressed('up') && !this.near)) this.buffer = PHYS.buffer;
-      if (inp.wasPressed('attack')) this.atkBuffer = 0.16;
-      if (inp.wasPressed('dash')) this.dashBuffer = 0.12;
+      if (inp.wasPressed('attack')) this.atkBuffer = BLADE.buffer;
+      if (inp.wasPressed('dash')) this.dashBuffer = DASH.buffer;
     }
     if (p.grounded) this.airDash = true;
     const canAct = !locked && !stunned;
     if (canAct && this.dashBuffer > 0 && !this.dash && this.dashCd <= 0 && (p.grounded || this.airDash)) this.startDash(move || this.facing);
-    else if (canAct && this.atkBuffer > 0 && !this.dash && (!this.atk || this.atk.t >= ATK_CHAIN)) {
+    else if (canAct && this.atkBuffer > 0 && !this.dash && (!this.atk || this.atk.t >= BLADE.chainAt)) {
       if (move) this.facing = move;
       this.startAttack();
     }
@@ -1972,31 +1976,31 @@ export class Game {
     if (this.dash) {
       const d = this.dash;
       d.t += sdt;
-      p.vx = d.dir * DASH_SPEED;
+      p.vx = d.dir * DASH.speed;
       p.vy = 0;
       this.ghostT -= sdt;
       if (this.ghostT <= 0) {
         this.ghostT = 0.028;
         this.ghosts.push({ key: `hero.dash.${Math.floor(d.t * 20) % 2}`, x: p.x + p.w / 2, y: p.y + p.h + 1, flip: d.dir < 0, life: 0.22 });
       }
-      if (d.t >= DASH_TIME) {
+      if (d.t >= DASH.duration) {
         this.dash = null;
         p.vx = d.dir * run;
-        this.dashCd = (this.has('phantom-sigil') ? 0.28 : 0.45) * (this.blessing === 'wind' ? 0.5 : 1);
+        this.dashCd = (this.has('phantom-sigil') ? 0.28 : DASH.cooldown) * (this.blessing === 'wind' ? 0.5 : 1);
       }
     } else if (stunned || this.dying) {
-      const dmp = PHYS.decel * sdt * 0.35;
+      const dmp = PHYS.decel * sdt * PLAYER_MOVEMENT.stunDecelFactor;
       p.vx = Math.abs(p.vx) <= dmp ? 0 : p.vx - Math.sign(p.vx) * dmp;
     } else {
       const control = p.grounded ? 1 : PHYS.airControl;
       // Planting your feet to swing slows you down.
-      const cap = this.atk && p.grounded && this.atk.t < ATK_DONE ? run * 0.35 : run;
+      const cap = this.atk && p.grounded && this.atk.t < BLADE.doneAt ? run * PLAYER_MOVEMENT.attackSlowFactor : run;
       if (move !== 0) {
         p.vx += move * PHYS.accel * control * sdt;
         p.vx = Math.max(-cap, Math.min(cap, p.vx));
         if (!this.atk) this.facing = move;
       } else {
-        const d = PHYS.decel * sdt * (p.grounded ? 1 : 0.4);
+        const d = PHYS.decel * sdt * (p.grounded ? 1 : PLAYER_MOVEMENT.airDecelFactor);
         p.vx = Math.abs(p.vx) <= d ? 0 : p.vx - Math.sign(p.vx) * d;
       }
       if (Math.abs(p.vx) > cap) p.vx = Math.sign(p.vx) * Math.max(cap, Math.abs(p.vx) - PHYS.decel * sdt);
@@ -2010,13 +2014,18 @@ export class Game {
         this.buffer = 0;
         this.coyote = 0;
         // A jump cancels the tail of a swing.
-        if (this.atk && this.atk.t >= ATK_END_ACTIVE) this.atk = null;
+        if (this.atk && this.atk.t >= BLADE.activeEnd) this.atk = null;
         sfx('jump');
       }
       if (p.vy < -PHYS.jumpCut && !inp.isDown('jump') && !inp.isDown('up') && !stunned) p.vy = -PHYS.jumpCut;
       // Heavier fall and a brief float at the apex make jumps land crisply.
       const holding = inp.isDown('jump') || inp.isDown('up');
-      const gravity = p.vy > 0 ? PHYS.gravity * 1.35 : Math.abs(p.vy) < 45 && holding ? PHYS.gravity * 0.55 : PHYS.gravity;
+      const gravity =
+        p.vy > 0
+          ? PHYS.gravity * PLAYER_MOVEMENT.fallGravityMultiplier
+          : Math.abs(p.vy) < PLAYER_MOVEMENT.apexVyThreshold && holding
+            ? PHYS.gravity * PLAYER_MOVEMENT.apexGravityMultiplier
+            : PHYS.gravity;
       p.vy = Math.min(PHYS.maxFall, p.vy + gravity * sdt);
     }
 
@@ -2024,7 +2033,7 @@ export class Game {
     if (this.dash && p.vx === 0) {
       // Dashed into a wall.
       this.dash = null;
-      this.dashCd = 0.3;
+      this.dashCd = DASH.wallBounceCooldown;
     }
     if (landed) {
       sfx('land');
@@ -2046,7 +2055,7 @@ export class Game {
     if (this.atk) {
       this.atk.t += sdt;
       this.resolveBlade();
-      if (this.atk && this.atk.t >= ATK_DONE) this.atk = null;
+      if (this.atk && this.atk.t >= BLADE.doneAt) this.atk = null;
     }
 
     // Illusory wall
@@ -2114,7 +2123,7 @@ export class Game {
     // The walk cycle advances with distance covered (its cadence is tuned to the base run
     // speed), so feet never skate while speeding up, slowing down or under Wanderer's Grace.
     this.anim.t += name === 'walk' ? (sdt * Math.abs(p.vx)) / PHYS.run : sdt;
-    if (name === 'attack') this.anim.frame = this.atk!.t < ATK_ACTIVE ? 0 : this.atk!.t < ATK_END_ACTIVE + 0.03 ? 1 : 2;
+    if (name === 'attack') this.anim.frame = this.atk!.t < BLADE.activeStart ? 0 : this.atk!.t < BLADE.activeEnd + 0.03 ? 1 : 2;
     else if (name === 'dash') this.anim.frame = Math.floor(this.dash!.t * 20) % 2;
     else if (name === 'death') {
       const dtDeath = this.dying ? this.dying.t : this.defeatSeq ? this.defeatSeq.t + (this.defeatSeq.stage === 'fall' ? 0 : 1) : 1;
@@ -2483,10 +2492,10 @@ export class Game {
     const heroY = py + p.h - camY + 1;
     this.r.drawFeet(key, heroX, heroY, this.facing < 0, blink ? 0.35 : 1);
     if (this.hurtT > 0.12) this.r.drawFeet(key, heroX, heroY, this.facing < 0, 0.7, '#c45a47');
-    if (this.atk && this.atk.t >= ATK_ACTIVE && this.atk.t < 0.21) {
+    if (this.atk && this.atk.t >= BLADE.activeStart && this.atk.t < 0.21) {
       // The full crescent holds through the impact freeze so the hit reads.
       const at = this.atk.t;
-      const f = at >= ATK_END_ACTIVE ? 2 : at >= 0.067 || this.atk.hit.size > 0 ? 1 : 0;
+      const f = at >= BLADE.activeEnd ? 2 : at >= 0.067 || this.atk.hit.size > 0 ? 1 : 0;
       const sy2 = py + p.h / 2 - 17 - camY;
       if (this.atk.dir > 0) this.r.draw(`fx.slash.${f}`, px + p.w / 2 - 1 - camX, sy2);
       else this.r.draw(`fx.slash.${f}`, px + p.w / 2 - 33 - camX, sy2, true);
@@ -2618,7 +2627,7 @@ export class Game {
     for (const [x, y, r, s] of lights) L.light(x - camX, y - camY, r, s);
     for (const k of this.pickups) if (!k.taken && k.kind !== 'flask') L.light(k.x - camX, k.y - 5 - camY, k.kind === 'relic' ? 40 : 12, 0.7);
     for (const s of this.shocks) L.light(s.x - camX, s.y - 6 - camY, 22, 0.8);
-    if (this.atk && this.atk.t >= ATK_ACTIVE && this.atk.t < ATK_END_ACTIVE)
+    if (this.atk && this.atk.t >= BLADE.activeStart && this.atk.t < BLADE.activeEnd)
       L.light(px + p.w / 2 + this.atk.dir * 16 - camX, py + 10 - camY, 40, 0.6);
     if (!this.cracked.broken)
       for (const d of this.dyn) if (d.ch === 'X' && d.r === 4) L.light(d.c * T + 8 - camX, d.r * T + 8 - camY, 14, 0.35);
