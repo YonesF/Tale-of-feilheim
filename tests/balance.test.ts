@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PHYS as PHYSICS_PHYS } from '../src/game/engine/physics.ts';
 import { BLADE, DASH, PHYS, PLAYER_BODY, PLAYER_HEALTH, PLAYER_MOVEMENT } from '../src/game/data/player.ts';
+import { BLESSINGS, BLESSING_LIST, RELICS, RELIC_IDS } from '../src/game/data/relics.ts';
 
 function assertDeepFrozen(value: unknown, label: string): void {
   if (typeof value !== 'object' || value === null) return;
@@ -94,4 +95,61 @@ test('player movement, blade, dash and health tables match the original values a
       pendulumHitRadius: 9,
     },
   });
+});
+
+test('relics and blessings tables match the original values, texts and order and are deep-frozen', () => {
+  assertDeepFrozen(RELICS, 'RELICS');
+  assertDeepFrozen(RELIC_IDS, 'RELIC_IDS');
+  assertDeepFrozen(BLESSINGS, 'BLESSINGS');
+  assertDeepFrozen(BLESSING_LIST, 'BLESSING_LIST');
+
+  assert.deepEqual(RELIC_IDS, ['emberheart', 'phantom-sigil', 'bloodstone', 'wanderers-grace']);
+  assert.deepEqual(RELICS, {
+    emberheart: {
+      name: 'Emberheart',
+      text: 'Your heart burns brighter — one more heart.',
+      extraHearts: 1,
+    },
+    'phantom-sigil': {
+      name: 'Phantom Sigil',
+      text: 'Your dash recovers faster and shields you longer.',
+      dashCooldown: 0.28,
+      dashShieldExtra: 0.12,
+    },
+    bloodstone: {
+      name: 'Bloodstone',
+      text: 'Your blade bites deeper — double damage.',
+      bladeDamage: 2,
+    },
+    'wanderers-grace': {
+      name: 'Wanderer’s Grace',
+      text: 'You move faster on your feet.',
+      runMultiplier: 1.15,
+    },
+  });
+
+  assert.deepEqual(BLESSINGS, {
+    ward: {
+      id: 'ward',
+      name: 'Blessing of Embers',
+      text: 'A warding heart shields you on this descent.',
+      wardHearts: 1,
+    },
+    wind: {
+      id: 'wind',
+      name: 'Blessing of Wind',
+      text: 'Your dash recovers twice as fast on this descent.',
+      dashCooldownMultiplier: 0.5,
+    },
+    souls: {
+      id: 'souls',
+      name: 'Blessing of Souls',
+      text: 'Fallen foes leave twice the souls on this descent.',
+      soulDropMultiplier: 2,
+    },
+  });
+  assert.deepEqual(
+    BLESSING_LIST.map((b) => b.id),
+    ['ward', 'wind', 'souls'],
+  );
 });

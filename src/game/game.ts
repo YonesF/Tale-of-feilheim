@@ -2,6 +2,7 @@
 import { Loop, Input, Renderer, Particles, type Action } from './engine/core.ts';
 import { moveBody, Cell, PHYS, type Body, type TileMap } from './engine/physics.ts';
 import { BLADE, DASH, PLAYER_BODY, PLAYER_HEALTH, PLAYER_MOVEMENT } from './data/player.ts';
+import { BLESSINGS, BLESSING_LIST, RELICS, RELIC_IDS, type BlessingId, type RelicId } from './data/relics.ts';
 import { Feel } from './engine/feel.ts';
 import { Lighting } from './engine/light.ts';
 import { buildWorld, T } from './world/areas.ts';
@@ -111,18 +112,6 @@ const ANIMATED = new Set(['prop.mushroom', 'prop.runestone', 'prop.candles', 'pr
 /** How much of the crypt's darkness lifts along the edges you can stand on. */
 const RIM = 0.55;
 
-const RELICS: Record<string, string> = {
-  emberheart: 'Your heart burns brighter — one more heart.',
-  'phantom-sigil': 'Your dash recovers faster and shields you longer.',
-  bloodstone: 'Your blade bites deeper — double damage.',
-  'wanderers-grace': 'You move faster on your feet.',
-};
-const BLESSINGS = [
-  { id: 'ward', name: 'Blessing of Embers', text: 'A warding heart shields you on this descent.' },
-  { id: 'wind', name: 'Blessing of Wind', text: 'Your dash recovers twice as fast on this descent.' },
-  { id: 'souls', name: 'Blessing of Souls', text: 'Fallen foes leave twice the souls on this descent.' },
-] as const;
-
 /** Cheap integer hash so tile variants do not repeat in visible stripes. */
 function tileHash(c: number, r: number): number {
   let h = Math.imul(c, 374761393) + Math.imul(r, 668265263);
@@ -224,7 +213,7 @@ export class Game {
   private hp: number = PLAYER_HEALTH.baseMaxHearts;
   /** Extra hearts from the Blessing of Embers, lost first. */
   private ward = 0;
-  private blessing: (typeof BLESSINGS)[number]['id'] | null = null;
+  private blessing: BlessingId | null = null;
   private inv = 0;
   private hurtT = 0;
   /** Thrown back without harm (the Guardian's roar). */
@@ -387,7 +376,7 @@ export class Game {
   }
 
   private get maxHp(): number {
-    return PLAYER_HEALTH.baseMaxHearts + (this.save.character.relics.includes('emberheart') ? 1 : 0);
+    return PLAYER_HEALTH.baseMaxHearts + (this.save.character.relics.includes('emberheart') ? RELICS.emberheart.extraHearts : 0);
   }
 
   private has(relic: string): boolean {
@@ -535,7 +524,7 @@ export class Game {
       }
       if (respawn) {
         this.hp = this.maxHp;
-        this.ward = this.blessing === 'ward' ? 1 : 0;
+        this.ward = this.blessing === 'ward' ? BLESSINGS.ward.wardHearts : 0;
         const shrine = this.ents.find((e) => e.kind === 'shrine' && e.id === spawn);
         if (shrine) shrine.lit = true;
       }
@@ -967,13 +956,13 @@ export class Game {
     for (let i = 0; i < 16; i++)
       this.fx.emit(e.x + 6 + (Math.random() - 0.5) * 8, e.y - 26, (Math.random() - 0.5) * 30, -30 - Math.random() * 40, 1.2, i % 2 ? '#f6b462' : '#fde3a0', 1, 0);
     if (!this.blessing && e.id === 'shrine1') {
-      const b = BLESSINGS[Math.floor(Math.random() * BLESSINGS.length)];
+      const b = BLESSING_LIST[Math.floor(Math.random() * BLESSING_LIST.length)];
       this.blessing = b.id;
-      if (b.id === 'ward') this.ward = 1;
+      if (b.id === 'ward') this.ward = BLESSINGS.ward.wardHearts;
       this.ui.showTitle(b.name, b.text);
       this.later(() => sfx('relic'), 350);
     } else {
-      if (this.blessing === 'ward') this.ward = 1;
+      if (this.blessing === 'ward') this.ward = BLESSINGS.ward.wardHearts;
       if (first) this.ui.showTitle('Shrine kindled', 'Your wounds close. You will return here if you fall.');
     }
   }
@@ -1185,7 +1174,7 @@ export class Game {
     this.tried.dash = true;
     this.atk = null;
     if (!p.grounded) this.airDash = false;
-    this.dashShield = DASH.duration + (this.has('phantom-sigil') ? 0.12 : DASH.shieldExtra);
+    this.dashShield = DASH.duration + (this.has('phantom-sigil') ? RELICS['phantom-sigil'].dashShieldExtra : DASH.shieldExtra);
     this.ghostT = 0;
     sfx('dash');
     if (p.grounded) this.burst(p.x + p.w / 2 - dir * 6, p.y + p.h - 1, 5, STONE, 40, 1, 0.4);
@@ -1196,7 +1185,7 @@ export class Game {
     const a = this.atk;
     if (!a || a.t < BLADE.activeStart || a.t >= BLADE.activeEnd) return;
     const box = this.bladeBox(a.dir);
-    const dmg = this.has('bloodstone') ? 2 : BLADE.damage;
+    const dmg = this.has('bloodstone') ? RELICS.bloodstone.bladeDamage : BLADE.damage;
     const viewL = this.cam.x - 40;
     const viewR = this.cam.x + this.r.w + 40;
     for (const f of this.foes) {
@@ -1293,7 +1282,7 @@ export class Game {
 
   // ── Loot ─────────────────────────────────────────────────────────────
   private drop(x: number, y: number, souls: number, flaskChance: number): void {
-    const n = Math.min(40, this.blessing === 'souls' ? souls * 2 : souls);
+    const n = Math.min(40, this.blessing === 'souls' ? souls * BLESSINGS.souls.soulDropMultiplier : souls);
     for (let i = 0; i < n; i++)
       this.pickups.push({ kind: 'soul', x, y, vx: (Math.random() - 0.5) * 130, vy: -60 - Math.random() * 100, t: 0, taken: false });
     if (Math.random() < flaskChance) this.pickups.push({ kind: 'flask', x, y, vx: (Math.random() - 0.5) * 40, vy: -120, t: 0, taken: false });
@@ -1301,7 +1290,7 @@ export class Game {
 
   /** A relic rises from a chest (or the fallen Guardian): one you do not have yet, at random. */
   private relicFrom(x: number, y: number): void {
-    const missing = Object.keys(RELICS).filter((id) => !this.has(id));
+    const missing = RELIC_IDS.filter((id) => !this.has(id));
     if (!missing.length) {
       this.drop(x, y, 12, 0.5);
       return;
@@ -1314,16 +1303,17 @@ export class Game {
     if (this.has(id)) return;
     this.save.character.relics.push(id);
     this.writeSave();
-    if (id === 'emberheart') this.hp = Math.min(this.maxHp, this.hp + 1);
+    if (id === 'emberheart') this.hp = Math.min(this.maxHp, this.hp + RELICS.emberheart.extraHearts);
     sfx('relic');
     this.feel.stop(0.06);
-    this.ui.showTitle(RELIC_NAMES[id] ?? id, RELICS[id] ?? '');
+    const relicText = id in RELICS ? RELICS[id as RelicId].text : '';
+    this.ui.showTitle(RELIC_NAMES[id] ?? id, relicText);
     const p = this.player;
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2;
       this.fx.emit(p.x + p.w / 2, p.y + 10, Math.cos(a) * 70, Math.sin(a) * 70, 0.8, i % 2 ? '#e3c891' : '#f6f1e6', 1, 3);
     }
-    if (Object.keys(RELICS).every((r) => this.has(r))) unlock('relics');
+    if (RELIC_IDS.every((r) => this.has(r))) unlock('relics');
   }
 
   private updatePickups(dt: number): void {
@@ -1972,7 +1962,7 @@ export class Game {
       this.startAttack();
     }
 
-    const run = PHYS.run * (this.has('wanderers-grace') ? 1.15 : 1);
+    const run = PHYS.run * (this.has('wanderers-grace') ? RELICS['wanderers-grace'].runMultiplier : 1);
     if (this.dash) {
       const d = this.dash;
       d.t += sdt;
@@ -1986,7 +1976,9 @@ export class Game {
       if (d.t >= DASH.duration) {
         this.dash = null;
         p.vx = d.dir * run;
-        this.dashCd = (this.has('phantom-sigil') ? 0.28 : DASH.cooldown) * (this.blessing === 'wind' ? 0.5 : 1);
+        this.dashCd =
+          (this.has('phantom-sigil') ? RELICS['phantom-sigil'].dashCooldown : DASH.cooldown) *
+          (this.blessing === 'wind' ? BLESSINGS.wind.dashCooldownMultiplier : 1);
       }
     } else if (stunned || this.dying) {
       const dmp = PHYS.decel * sdt * PLAYER_MOVEMENT.stunDecelFactor;

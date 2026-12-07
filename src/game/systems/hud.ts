@@ -5,6 +5,7 @@
  * only touches the DOM when a value actually changes.
  */
 import { ATLAS_URL, FRAMES } from '../../generated/atlas.ts';
+import { RELICS } from '../data/relics.ts';
 
 const ATLAS_W = 512;
 
@@ -38,10 +39,10 @@ export interface HudState {
 }
 
 export const RELIC_NAMES: Record<string, string> = {
-  emberheart: 'Emberheart',
-  'phantom-sigil': 'Phantom Sigil',
-  bloodstone: 'Bloodstone',
-  'wanderers-grace': 'Wanderer’s Grace',
+  emberheart: RELICS.emberheart.name,
+  'phantom-sigil': RELICS['phantom-sigil'].name,
+  bloodstone: RELICS.bloodstone.name,
+  'wanderers-grace': RELICS['wanderers-grace'].name,
 };
 
 export class Hud {
