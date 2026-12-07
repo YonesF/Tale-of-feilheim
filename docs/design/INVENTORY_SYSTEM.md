@@ -1,0 +1,67 @@
+# Inventory system
+
+Single source of truth for how items are stored, shown and managed. What items are:
+[ITEMIZATION_AND_LOOT.md](ITEMIZATION_AND_LOOT.md). Equipment slots: [WEAPONS_AND_ARMOR.md](WEAPONS_AND_ARMOR.md).
+
+## Today `[IMPLEMENTED]`
+
+There is no inventory. The save keeps three plain lists: `relics` (ids), `chests` (opened) and `read` (lore). The
+HUD shows owned relics as icons. Flasks heal the moment they are picked up, and souls are a counter.
+
+## Proposed design `[PROPOSED]`
+
+### Structure
+
+| Part | Holds | Capacity | Rules |
+| --- | --- | --- | --- |
+| **Equipped** | Weapon, armour, 2 trinkets, 2–3 relics, 3 belt consumables | Fixed slots | Change only out of combat: at shrines, in menus while paused, in the hub |
+| **Satchel** | Gear, consumables, materials | 30 gear slots; materials and consumables stack (99) | Grows with upgrades bought in Feilheim |
+| **Key items** | Quest and lore items | Unlimited, separate tab | Never sold, never dropped |
+| **Storage** (hub) | Anything | Large (e.g. 120) | In Feilheim only |
+
+- **Nothing is ever destroyed silently.** If the satchel is full, new gear goes to a "lost and found" chest in
+  Feilheim (R-X1). Selling or salvaging asks for confirmation, and the last sold item can be bought back until you
+  leave the shop.
+- **Descents:** items found during a descent are marked *unsecured* until the descent ends or you reach a shrine.
+  What happens to them on death is defined in [ROGUELIKE_SYSTEMS.md](ROGUELIKE_SYSTEMS.md) (D-009).
+
+### Screens
+
+- A **grid** with a details pane, filters (all, weapons, armour, trinkets, relics, consumables, materials) and
+  sorting (newest, rarity, type).
+- **Comparison:** the selected item against the one equipped, with the differences in colour and a plain-language
+  description of any rule change.
+- **Controller-first:**
+  - every action has a button prompt;
+  - focus moves on a grid;
+  - shoulder buttons switch tabs.
+  - Mouse and touch work too.
+- Opening the inventory **pauses the game**, as panels already do (R-X2), and follows the stone and gold frame style
+  ([../production/UI_UX_GUIDELINES.md](../production/UI_UX_GUIDELINES.md)).
+
+### Data and save (with save v1)
+
+```ts
+interface InventoryState {
+  equipped: { weapon?: string; armour?: string; trinkets: (string | null)[]; relics: (string | null)[]; belt: (string | null)[] }; // ItemInstance uids
+  satchel: ItemInstance[];
+  stacks: Record<string, number>;      // materials and consumables by def id
+  keyItems: string[];
+  storage: ItemInstance[];
+  lostAndFound: ItemInstance[];
+}
+```
+
+**Migration from save version 0:** the existing `relics` list becomes relic instances, all equipped while slots
+allow. Owners of all four relics keep all four equipped: the slot count starts at 4 for existing saves, or relic
+slots ship with 4. This must be decided before D-021 is implemented.
+
+## Dependencies
+
+The item model (TD-016), save v1 (T-003), UI components (TD-010), input with gamepad focus (T-010), and seeded rolls
+for item instances (D-014).
+
+## Open questions
+
+- The capacity numbers. Tune them in M2 playtests `[VALIDATE]`.
+- Whether materials take up satchel space. The proposal says no: they are stacks.

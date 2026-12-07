@@ -1,0 +1,268 @@
+# Technical architecture
+
+Single source of truth for the stack, the module layout, the runtime flow, the data model and the save format.
+Code conventions: [CODING_STANDARDS.md](CODING_STANDARDS.md). Dependencies between modules:
+[SYSTEM_DEPENDENCIES.md](SYSTEM_DEPENDENCIES.md). Known debt: [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md).
+
+Checked against the code on 2026-12-07. Every section is `[IMPLEMENTED]` unless it says otherwise.
+
+## Stack
+
+| Layer | Choice |
+| --- | --- |
+| Language | TypeScript 6, strict, with `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`, `verbatimModuleSyntax`, and imports that include the `.ts` extension |
+| Rendering | Canvas 2D for the world; DOM and CSS for the HUD, dialogue, panels and touch buttons |
+| Audio | WebAudio. Every sound is synthesised at runtime; there are no audio files |
+| Build | Vite 8 with `base: './'`, so all paths are relative; bundles go to `dist/bundle/`; the target is ES2022 |
+| Art | Node 24 runs `scripts/build-art.ts`, which paints PNG atlases and writes typed frame maps |
+| Tests | Node's built-in test runner on the `.ts` sources (native type stripping) |
+| Runtime dependencies | None |
+
+## Repository layout
+
+```text
+index.html               title screen, game stage, toast host
+src/main.ts              boot: CSS, art URLs, icon sprite, Begin/quit flow
+src/game/
+  index.ts               startAdventure(): inject game.css, load images, new Game
+  game.ts                class Game: simulation, combat, pickups, traps, arenas, Aurelheim glue, rendering
+  game.css               styles for the game's DOM layer
+  engine/                core.ts (Loop, Input, Renderer, Particles, loadImage), physics.ts, feel.ts, light.ts
+  world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
+  combat/                types.ts (Box, World API), foes.ts (Foe base, Skeleton, Crow, Guardian, Dummy)
+  systems/               ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML)
+  aurelheim/             index.ts (lazy bundle), world.ts, foes.ts, aldric.ts, render.ts, audio.ts, types.ts
+src/scripts/             sound.ts, achievements.ts, storage.ts
+src/content/             portfolio text the panels show (types.ts plus data files)
+src/lib/url.ts           base-URL helpers, PORTFOLIO_URL
+src/styles/              tokens.css, fonts.css (+ fonts/*.woff2), base.css
+src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas.ts, ui-icons.ts
+scripts/                 build-art.ts, preview-art.ts, art/* (painters, palettes), lib/* (pixmap, PNG encode/decode)
+public/art/              written by build-art: atlases, parallax layers, frames, items
+public/assets/           images and the PDF the panels show (portfolio heritage)
+tests/                   adventure.test.ts, aurelheim.test.ts
+```
+
+## Runtime flow
+
+1. **Boot** (`src/main.ts`):
+   - imports the fonts, the tokens and the base CSS;
+   - sets a `--art-<name>` CSS variable for each generated art file and injects the UI icon sprite;
+   - wires the **Begin** button.
+2. **Start** (`start()` in `main.ts`):
+   - hides the title and shows the stage;
+   - calls `startAdventure(stage, { onExit: quit })`;
+   - unlocks the `awakened` achievement.
+   - If anything throws, the stage shows an error and a way back.
+3. **Load** (`src/game/index.ts`):
+   - injects `game.css` once;
+   - loads the main atlas and five background images in parallel;
+   - constructs `Game` and calls `game.start()`;
+   - in dev builds, exposes `window.__game`;
+   - returns `() => game.destroy()`.
+4. **Construct** (`Game` constructor):
+   - builds the DOM UI, HUD, renderer, `Feel`, the particle pool and input;
+   - loads the save;
+   - creates the `World` API object that foes call;
+   - observes resizes, pauses on a hidden tab, traps focus.
+   - Every listener uses one `AbortController`, so `destroy()` tears everything down.
+5. **Loop** (`Loop` in `engine/core.ts`):
+   - `requestAnimationFrame` feeds an accumulator, and the loop runs fixed `update(1/60)` steps, at most 5 per
+     frame, with the frame time clamped to 0.1 s;
+   - `render(alpha)` interpolates between steps;
+   - `loop.perf` keeps moving averages of frame, update and render time and the worst frame.
+6. **Panels** stop the loop and set `input.uiCapture`. Closing a panel resumes the game.
+7. **Exit** (Esc on the title, the HUD's exit button, the map): `opts.onExit()` calls `quit()` in `main.ts`, which
+   destroys the game and shows the title again.
+
+## Engine (`src/game/engine/`)
+
+| Module | Responsibility |
+| --- | --- |
+| `core.ts` `Loop` | The fixed-step loop with perf stats |
+| `core.ts` `Input` | Maps key codes to 11 `Action`s. Keeps `down` and `pressed` sets, calls `onAction` on presses, binds touch buttons (`bindButton`), and passes keys to the UI while `uiCapture` is set |
+| `core.ts` `Renderer` | Integer-scaled canvas: the logical height targets 216 px (230 in portrait), the width is at most 560 px, and the height at most 270 px (300 in portrait). Draws atlas frames by key (`draw`, `drawFeet`), pre-tints frames, and draws glows |
+| `core.ts` `Particles` | A fixed-size pool (140 or 320) of typed particles |
+| `physics.ts` | `PHYS` constants, `moveBody()` (axis-separated tile collision with one-way platforms), `Cell` types, the `TileMap` interface |
+| `feel.ts` `Feel` | Hitstop, trauma-based screen shake (skipped under reduced motion) and slow motion |
+| `light.ts` `Lighting` | The dithered darkness overlay with point lights and lit edges, used in the crypt |
+
+## World data model (`src/game/world/types.ts`)
+
+- **`AreaDef`** fields:
+  - `id`, `name`, `subtitle`, and `cols` × `rows` (every area has 15 rows);
+  - `tiles`: one ASCII string per row;
+  - `outdoor`, `theme` (`kingdom`, `interior`, `crypt`, `aurelheim`);
+  - `entities`: a list of `EntityDef`;
+  - `spawns`: named x positions;
+  - optional: `landmarks`, `dark`, `groups` (how many members of each random group appear), `sky`, and `arena`
+    (trigger x, gate columns, rows).
+- **`EntityDef`**:
+  - 26 kinds (npc, door, chest, shrine, foe, blade, portal, plate…);
+  - a position (x is the centre, y the feet);
+  - optional fields: sprite, dialogue `lines`, `panel`, a door target `to`, a persistent `id`, `foe` kind, a
+    random `group`, `relic`, `glow`, and the pendulum parameters.
+- **Tile legends** are documented in the headers of `areas.ts` (`.` `#` `B` `=` `F` `I`), `crypt.ts` (`C` `^` `t`
+  `X` `G`) and `aurelheim/world.ts` (`P` `M` `R` `W` `K` `T` `G`…). `T = 16` px.
+- **Building an area** (`Game.buildArea()`):
+  - rasterise the tiles into a `Uint8Array` physics grid;
+  - set up dynamic tiles (the illusory wall, the cracked wall, spikes) and crumbling slabs;
+  - work out the lit rims;
+  - place entities, keeping only some members of each random group;
+  - spawn foes;
+  - build the cached tile and backdrop canvases.
+- **`AreaId`** is a closed union: `kingdom`, `hall`, `library`, `guild`, `crypt`, `aurelheim`. Adding an area means
+  editing it (TD-004).
+
+## Combat model
+
+- **`Foe`** (`src/game/combat/foes.ts`) is an abstract base class:
+  - fields: position (x is the centre, y the feet), `hp`/`maxHp`, `state` and `t`, `facing`, `flash`, `dead`/`gone`,
+    `damage`;
+  - methods: `hurtbox()`, `attackBox()`, `update(dt, world)`, `draw()`, `hit(dmg, dir, world)`, `lights()`.
+- **The `World` interface** (`combat/types.ts`) is everything a foe may ask of the game: time, map and player,
+  `solidAt`/`groundAt`, `hurtPlayer`, `shove`, particle `burst`, `shake`/`stop`, `sfx`, `drop` (souls and flasks),
+  `shock`, and for Aurelheim `spawnProjectile`, `spawnBeam`, `spawnRune`, `spawnSlash`, `bark`.
+  - Foes never touch `Game` directly. This interface is the reason foes can run in Node tests.
+- **Hits:**
+  - `Game.resolveBlade()` checks the player's blade box against every foe's `hurtbox()`;
+  - each foe's `attackBox()` is checked against the player's hurt box;
+  - Aurelheim projectiles, beams, runes and slashes are resolved in `Game.updateAurelheimSystems()`.
+- **Spawning:** `Game.spawnFoe()` is a `switch` on `FoeKind`. Aurelheim kinds spawn only when the bundle is loaded.
+
+## Realm bundles
+
+- `src/game/aurelheim/index.ts` exports `loadAurelheimBundle()`. It dynamically imports Realm II's code (its own
+  Vite chunk) and loads its art, then returns the foe classes, the draw functions, the images and the audio.
+- `Game` preloads the bundle when the player enters the crypt (`preloadAurelheim()`). The memory portal appears once
+  the Guardian is beaten.
+- `enterAurelheim()` and `leaveAurelheim()` start and stop the realm's music and theme.
+
+This is the seed of the realm module pattern (D-015). Today the realm's state (`auProjectiles`, `auBeams`, …), its
+update code and its defeat sequence still live in `Game` (TD-005).
+
+## UI layer (`src/game/systems/`)
+
+- **`GameUI`**:
+  - builds the DOM over the canvas: top bar (area name, map, help, sound, exit), HUD host, minimap, hint bar,
+    dialogue box, title card, panel frame, touch controls;
+  - `say()` runs a dialogue; `openPanel()` and `closePanel()` manage panels; `trapFocus()` keeps keyboard focus in
+    the game.
+- **`Hud`** paints hearts, souls and relic icons from atlas frames, and runs the boss bar.
+- **`panels.ts`** builds the panel, map and help HTML as strings, escaping every value with `esc()`. This fits
+  read-only panels. Stateful screens such as inventory and shops will need components (TD-010).
+
+## Audio
+
+- `src/scripts/sound.ts` owns one lazily created `AudioContext` with a master gain of 0.6.
+  - `sfx(name)` synthesises 42 named effects from oscillators and a noise buffer.
+  - `wantAmbient()` runs the wind.
+  - The on/off setting is stored as `yf:sound`; sound is on unless that key is `off`.
+- `src/game/aurelheim/audio.ts` `AurelheimAudio` plays procedural music in six moods (`peaceful`, `tension`, `boss1`,
+  `boss2`, `defeat`, `silent`) through the shared graph from `audioGraph()`.
+
+## Rendering order (`Game.render()`)
+
+1. The backdrop for the theme: sky and parallax, the crypt, an interior, or Aurelheim's.
+2. Back entities, such as façades.
+3. The cached tile layer and the dynamic tiles.
+4. Front entities, ambient life, pickups and foes (culled to the view).
+5. Shockwaves and Aurelheim's combat effects.
+6. The player: afterimages, the sprite, the slash.
+7. Particles.
+8. Lighting (the crypt) and ground fog (Feilheim).
+9. The interaction prompt.
+10. The vignette and hurt sting, the defeat haze, flashes and the fade.
+11. The "Wake up." echo text.
+
+## Persistence
+
+| Key | Owner | Content |
+| --- | --- | --- |
+| `yf:adventure` | `Game` | The save, JSON (below) |
+| `yf:ach` | `scripts/achievements.ts` | A JSON array of unlocked achievement ids |
+| `yf:sound` | `scripts/sound.ts` | `'off'` or unset |
+
+All access goes through `store` (`src/scripts/storage.ts`), which never throws: storage that is unavailable or
+full simply means nothing is saved this visit.
+
+```ts
+interface Save {                       // src/game/game.ts, no version field
+  chests: string[];                    // opened chest ids
+  read: string[];                      // read milestone/lore ids
+  relics: string[];                    // relic ids
+  souls: number;
+  guardian: boolean;                   // the Forgotten Guardian is beaten
+  ossuary: boolean;                    // the hidden ossuary is open
+  aurelheimEntered?: boolean;
+  aurelheimCompleted?: boolean;
+}
+```
+
+- **Load:** `store.json('adventure', {})`, then each field defaults with `??`. Missing fields are therefore tolerated,
+  so additive changes are safe.
+- **Write:** `writeSave()` writes the whole JSON on every change: chests, lore, relics, bosses, secrets and **every
+  single soul picked up**.
+- `[LIMITATION]` The save has no version number, slots or backup.
+- `[LIMITATION]` A save that fails to parse silently becomes the empty default, and the next write overwrites it
+  (TD-003).
+
+### Save v1 `[PROPOSED]` (D-016, task T-003)
+
+```ts
+interface SaveV1 {
+  version: 1;
+  createdAt: string; updatedAt: string;  // ISO dates
+  progress: { chests: string[]; read: string[]; flags: Record<string, boolean> };  // guardian, ossuary, aurelheim* become flags
+  character: { relics: string[]; souls: number };
+}
+```
+
+- `migrate(raw)` upgrades version 0 (today's shape) to version 1, step by step.
+- A `SaveStore` adapter (`load`, `save`, `backup`) hides localStorage now and files or Steam Cloud later.
+- Writes are debounced (for example at most once a second, plus on area change and on exit).
+- A save that fails to parse is kept as a backup, never overwritten.
+- Each future change adds `version: n+1`, a migration step and a test.
+
+## Build and assets
+
+- `npm run art`, and therefore `dev` and `build`, runs `scripts/build-art.ts`. It writes:
+  - in `public/art/`: the atlases, parallax layers, frames and item icons;
+  - in `src/generated/`: `art.ts` (URLs with `?v=<hash>` cache-busting), `atlas.ts` (`ATLAS_URL`, `FRAMES`,
+    `FACADE_DOOR_X`), `aurelheim-atlas.ts` and `ui-icons.ts`;
+  - `public/favicon.svg`.
+- The output is deterministic: the same code produces the same bytes.
+- Vite's `base: './'` keeps every URL relative, so `dist/` runs from any folder or host path.
+
+## Dev tooling
+
+- **`window.__game`** (dev builds only) is the running `Game`. The playtest harness drives it frame by frame:
+  [production/TESTING_AND_QA.md](production/TESTING_AND_QA.md#playtest-harness).
+- **`scripts/preview-art.ts`** renders the scene and the sprite sheets enlarged, for reviewing art.
+
+## Target architecture `[PROPOSED]`
+
+Reached in behaviour-preserving steps (see TD-001 and the M1 tasks); never as a rewrite. Each step needs the owner's
+approval where rule 2 of CLAUDE.md applies.
+
+| Target | Why | First step |
+| --- | --- | --- |
+| `src/game/data/` balance and content tables (player, blade, dash, relics, blessings, foes, drops, bosses) | Tuning without code changes (R-D3) | T-004: move the values without changing any of them; tests pin them |
+| Registries: `FoeKind` → factory, entity kind → handler | New content without editing the core (TD-004) | T-005: foe registry |
+| Systems split out of `Game`: player controller, combat resolution, pickups and economy, traps, arena and boss flow, area loader, world renderer | Smaller files with clear owners (TD-001) | T-006: extract the player controller |
+| `RealmModule` interface: `load()`, `onEnter()`, `update()`, `render()`, `onLeave()`, plus its own state | Realm III and later plug in without touching `Game` (D-015) | Move Aurelheim's arrays and systems behind it |
+| Seeded RNG (`createRng(seed)`), passed down instead of calling `Math.random()` | Reproducible descents and deterministic tests (D-014) | Wrap and inject; keep `Math.random()` only for cosmetic particles |
+| Save v1 and the storage adapter | Safety for saves; Steam Cloud later (D-016) | T-003 |
+| Input sources (keyboard, gamepad, touch) feeding one action map, with rebinding | Controller support and configurable controls | T-010: gamepad |
+| Small DOM UI components (list, grid, tabs, focus navigation) | Inventory, shop and settings screens usable with a controller | With the pause menu, T-009 |
+| String tables (`src/game/i18n/en.ts`) | Localisation-ready (TD-007) | New text first, then a migration pass |
+| A desktop wrapper (Electron is the candidate) with a Steamworks bridge | Steam release (D-013) | The M3 packaging spike; integration in M9 |
+
+## Constraints `[LIMITATION]`
+
+- **Areas are one screen tall** (15 rows) and the camera never scrolls vertically (Q-008).
+- **One save,** in browser storage.
+- **Canvas 2D on the main thread,** with no workers; performance headroom on low-end hardware and the Steam Deck has
+  not been measured (`[VALIDATE]`, [production/PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md)).
+- **The kingdom's world data imports portfolio content,** which needs Vite's `import.meta.env`, so Node tests can
+  load only the crypt and Aurelheim without a shim (TD-020).

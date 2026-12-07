@@ -1,0 +1,115 @@
+# Realm design
+
+Single source of truth for the reusable realm framework, the realm roster and how complete each realm is. Where
+realms sit in the world: [WORLD_BUILDING.md](WORLD_BUILDING.md). For a new realm, copy
+[../templates/REALM_TEMPLATE.md](../templates/REALM_TEMPLATE.md).
+
+## Realm framework `[APPROVED]` (directive), adapted `[PROPOSED]`
+
+A **realm** is a themed region with a settlement, wilds, a dungeon and a boss. A **memory realm** (like Aurelheim) is
+a shorter, story-led variant without a settlement economy.
+
+### Required components
+
+| Component | Full realm | Memory realm | Notes |
+| --- | --- | --- | --- |
+| Settlement or hub | Required | — | Merchants, a blacksmith or upgrade service, quest givers |
+| Environmental identity | Required | Required | Its own palette, tiles, backdrop, ambient life (R-W1) |
+| Lore and storyline | Required | Required | Advances the main story ([STORY_AND_LORE.md](STORY_AND_LORE.md)) |
+| NPCs | 4 or more | Optional (barks, tablets) | Each with a purpose: service, quest or story |
+| Merchants and stores | 1 or more, with a realm inventory | — | [ECONOMY_AND_MERCHANTS.md](ECONOMY_AND_MERCHANTS.md) |
+| Unique enemy family | 3 or more types | 2 or more | Each with its own counterplay ([ENEMY_DESIGN.md](ENEMY_DESIGN.md)) |
+| Elites | Modifiers on the family | Optional | |
+| Mini-boss | 1 | Optional | |
+| Realm boss | 1 | 1 | [BOSS_DESIGN.md](BOSS_DESIGN.md) |
+| Side quests | 3 or more | — | [QUEST_SYSTEM.md](QUEST_SYSTEM.md) |
+| Secrets | 3 or more | 1 or more | Hinted from inside the world (W-3) |
+| Dungeon or descent | 1 | — | [ROGUELIKE_SYSTEMS.md](ROGUELIKE_SYSTEMS.md) |
+| Material and gear | 1 material, 1 themed gear set | 1 keepsake | [CRAFTING_AND_UPGRADES.md](CRAFTING_AND_UPGRADES.md), [WEAPONS_AND_ARMOR.md](WEAPONS_AND_ARMOR.md) |
+| Hazard or mechanic | 1 or more of its own | 1 or more | Crypt: spikes, slabs, pendulum. Aurelheim: barricades, the pressure-plate gate |
+| Music and ambience | Required | Required | [../production/AUDIO_DIRECTION.md](../production/AUDIO_DIRECTION.md) |
+| Progression gate and reward | Required | Required | What it needs to enter, and what it unlocks |
+
+### Realm loop
+
+The directive's loop, used as a framework, not a formula:
+
+1. Arrive.
+2. Find the settlement.
+3. Meet its people.
+4. Equip and upgrade.
+5. Explore the wilds.
+6. Take on quests.
+7. Find the dungeon and secrets.
+8. Beat elites and the mini-boss.
+9. Improve your build.
+10. Face the boss.
+11. The story moves on.
+12. The next realm opens.
+
+Every realm changes at least one beat. Examples: the settlement is besieged, the boss is met early and escapes, or the
+dungeon comes before the town.
+
+### Difficulty across realms
+
+Each realm brings **new mechanics** first and higher numbers second (R-D1). Each realm has a tier that sets its item
+level and its enemies' stat tier ([DIFFICULTY_AND_BALANCE.md](DIFFICULTY_AND_BALANCE.md)). The tier is fixed per
+realm: enemies do not scale to the player (R-D2).
+
+## Realm roster
+
+### Realm I: Feilheim and the Hollow Crypt `[PARTIAL]`
+
+The candidate for the vertical slice (D-019).
+
+| Component | State |
+| --- | --- |
+| Settlement | `[PARTIAL]` The town exists (4 buildings, 3 NPCs, a crow), but its services are portfolio panels (Q-002) |
+| Identity | `[IMPLEMENTED]` Moonlit dark fantasy, fog, parallax, dithered crypt light |
+| Lore | `[IMPLEMENTED]` The Ember Order and the Guardian (5 tablets) |
+| Enemies | `[PARTIAL]` 2 types (Restless Skeleton, Cursed Crow) and a training dummy. No elites |
+| Mini-boss | Missing |
+| Boss | `[IMPLEMENTED]` The Forgotten Guardian |
+| Side quests | Missing |
+| Secrets | `[IMPLEMENTED]` The illusory wall with the `secret` chest; the hollow wall to the ossuary (relic) |
+| Dungeon | `[IMPLEMENTED]` The Hollow Crypt: 7 regions, 3 shrines, random spawn groups, a blessing |
+| Material and gear | Missing (4 relics exist) |
+| Hazards | `[IMPLEMENTED]` Spikes, timed spikes, crumbling slabs, a pendulum, a breakable wall |
+| Music | `[PARTIAL]` Wind ambience only |
+| Gate and reward | `[IMPLEMENTED]` Beating the Guardian opens the memory portal |
+
+### Realm II: Aurelheim (a memory) `[IMPLEMENTED]`, as a memory realm
+
+| Component | State |
+| --- | --- |
+| Identity | `[IMPLEMENTED]` Sunlit light fantasy with its own palette, tiles, parallax and ambient life |
+| Lore | `[IMPLEMENTED]` 8 tablets, loyalist barks, the medallion chest, the boss dialogue |
+| Enemies | `[IMPLEMENTED]` The Corrupted Royal Order: Swordsman, Sentinel, Dawn Archer, and the Gilded Champion as an elite |
+| Boss | `[IMPLEMENTED]` King Aldric, ending in a scripted defeat |
+| Mechanics | `[IMPLEMENTED]` Breakable barricades, a pressure-plate timed gate |
+| Music | `[IMPLEMENTED]` 6 moods |
+| Reward | `[PARTIAL]` An achievement and story only. It feeds no progression |
+| Open | Q-007: does Aurelheim stay a one-time memory (prologue or flashback), and does a present-day Aurelheim come later? |
+
+### Future realm seeds `[PROPOSED]` (names are placeholders)
+
+These seeds come from hooks already in the game. None of them is approved content.
+
+| Seed | Hook in the existing game | Kind |
+| --- | --- | --- |
+| **The Gate Below** | The Ember Order "swore to hold the gate below until the last flame went out", and "they are holding the gate still" | A present-day depth realm under the crypt; the natural home of endless descents ([ENDGAME.md](ENDGAME.md)) |
+| **Beyond the Forgotten Road** | The signpost at column 190: "the end of the road — for now" | A present-day realm east of Feilheim with its own settlement |
+| **The Crimson Court** | Aldric's crimson-tainted light; "The memory fades. But the darkness remains." | Where the corruption came from. A later realm or memory that answers the false-light mystery |
+
+## Producing a realm `[PROPOSED]`
+
+1. Fill in REALM_TEMPLATE.md and get the owner's approval for the concept.
+2. Set up the palette and tiles, then make a blockout in ASCII tiles and playtest the traversal.
+3. Design the enemy family with ENEMY_TEMPLATE.md, building and testing one foe at a time against R-C1–R-C6.
+4. Add the settlement, NPCs, quests and merchants as data.
+5. Build the boss with BOSS_TEMPLATE.md.
+6. Add the secrets, lore, gear and material.
+7. Add music and ambience, then polish.
+8. Run a playtest pass against the realm's acceptance criteria.
+
+The realm ships as a lazily loaded module behind the realm interface (D-015), as Aurelheim's bundle does today.

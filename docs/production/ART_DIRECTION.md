@@ -1,0 +1,108 @@
+# Art direction
+
+Single source of truth for the visual rules: style, palettes, proportions, animation, effects and the art pipeline.
+UI styling: [UI_UX_GUIDELINES.md](UI_UX_GUIDELINES.md). Files and licences: [ASSET_MANAGEMENT.md](ASSET_MANAGEMENT.md).
+
+## Style `[IMPLEMENTED]`
+
+- **Pixel art painted by code.** Every sprite, tile and backdrop comes from TypeScript painters in `scripts/art/`:
+  hand-placed pixel grids for characters (`sprites.ts`, where each character in a string is one pixel) and procedural
+  painters for terrain, skies and props. The same code always produces the same PNG bytes.
+- **Low resolution, integer scaled.** The logical view is about 216 px tall and at most 560 px wide; the canvas is
+  scaled by whole numbers only (R-V1).
+- **Two worlds, two palettes, one hand.** The dark, moonlit Feilheim and its crypt, against sunlit Aurelheim. Both
+  use the same proportions, outline logic and animation rhythm, so they read as one game.
+
+## Palettes `[IMPLEMENTED]` (R-V2)
+
+### Feilheim and the crypt: `P` in `scripts/art/palette.ts`
+
+Nine base colours, with ramps derived from them "so all art shares one light":
+
+| Name | Hex | Use |
+| --- | --- | --- |
+| abyss | `#08090D` | The deepest shadow, the page background |
+| obsidian | `#101116` | Near-black surfaces |
+| stone | `#1B1C24` | Walls, UI panels |
+| ash | `#82818C` | Weathered stone, bone shadows |
+| gold | `#C5A46D` | Accents, UI frames, relics |
+| blood | `#873838` | Danger, wounds |
+| mystic | `#665080` | Magic, souls, afterimages |
+| ember | `#E88B42` | Fire, warmth, the player's light |
+| parchment | `#E7DFCE` | Text, highlights, bone |
+
+There are ramps for the night sky (8 steps), moonlit clouds and the moon. The same base colours are CSS tokens in
+`src/styles/tokens.css`.
+
+### Aurelheim: `A` in `scripts/art/aurelheim-palette.ts`
+
+Ivory stone `#E8E3D1` · royal gold `#D4AF58` · sunlight `#F5DDA0` · sky blue `#83B8D5` · emerald grass `#547B43` ·
+deep forest `#294C35` · water blue `#659DB6` · royal burgundy `#733841` · silver steel `#A7B3BD` · **corrupted crimson
+`#A51F32`, used selectively**. Outlines use a warm charcoal-indigo ink (`#1C1A24`) instead of black, so sprites stay
+crisp against bright skies.
+
+### Colour language
+
+| Colour | Means | Where |
+| --- | --- | --- |
+| Red tint or glint (`#C45A47`) | "Danger, an attack is coming" | Skeleton and crow wind-ups, the hurt flash |
+| Gold and ivory light | Royal or radiant magic | Aldric's pillars, orbs, the slash crescent |
+| Crimson (`#A51F32` to `#FF5C6E`) | Corruption, the false light | Knights' visors, Aldric's eyes, Phase II |
+| Ember orange | The player's side: shrines, flasks, warmth | Shrines, bonfire, flask, heal particles |
+| Mystic violet | Souls, memory, afterimages | Soul pickups, dash ghosts |
+
+New realms add a palette of their own, but keep these meanings.
+
+## Proportions and sizes `[IMPLEMENTED]`
+
+| Thing | Size |
+| --- | --- |
+| Tile | 16×16 px; every area is 15 tiles tall |
+| Hero | 20×24 px frame; 10×22 px collision body |
+| Bonfire | 32×36 px |
+| Items and icons | Inventory items 16×16; journey landmarks 24×24 |
+| Scene layers | 960×270 px parallax strips (sky, far, far lights, mid, fog; Aurelheim: sky, far, mid, palace) |
+| Atlases | Shelf-packed, 512 px wide (main 512×507, Aurelheim 512×519) |
+
+Enemies are sized by role: crows smaller than the hero, skeletons and knights about hero height, the Guardian and
+King Aldric much taller. A new enemy fits this scale.
+
+## Animation `[IMPLEMENTED]`
+
+- **The hero has 23 frames:** idle 4, walk 6, jump 1, fall 1, attack 3, dash 2, hurt 1, death 3, sit 2.
+- **Few frames, strong poses.** Wind-ups hold a readable key pose, because the telegraph is the animation (R-C1).
+- **Effects carry the motion:**
+  - the slash is a 3-frame crescent;
+  - the dash leaves violet afterimages;
+  - hits flash white (`#F6F1E6`) with sparks;
+  - deaths burst into bone, feathers or embers.
+- **Reduced motion:** effects stay, screen shake and wind-up shudder go (R-V4).
+
+## Light and atmosphere `[IMPLEMENTED]`
+
+- **Crypt:** a dithered darkness overlay (`engine/light.ts`) with point lights (torches, lantern, pickups, foes) and a
+  faint lit lip on every ledge, so the way stays readable (`RIM = 0.55`).
+- **Feilheim:** a moonlit sky, drifting ground fog, a vignette and lamps.
+- **Aurelheim:** bright air with no fog, cherry blossoms and ambient life, a soft sunlit vignette.
+
+## Rules for new art
+
+1. Use the realm's palette. A new colour goes into the palette file with a comment, never inline.
+2. Match the hero's scale and outline treatment.
+3. Make silhouettes readable first. An attack's wind-up pose must read in silhouette alone.
+4. Hit boxes follow the drawn art (R-C3), and tests measure them from the atlas.
+5. One realm, one look: tiles, backdrop and ambient life change together.
+6. Canvas text uses the game's fonts. `[LIMITATION]` The "Wake up." echo is drawn in Georgia (`italic 11px Georgia,
+   serif`) and is the one exception today (T-018).
+
+## Pipeline `[IMPLEMENTED]`
+
+1. Edit or add a painter in `scripts/art/`, for example an entry in the sprite sheets of `adventure.ts` or
+   `aurelheim-actors.ts`.
+2. Run `npm run art`. It writes `public/art/*.png` and `src/generated/*.ts` (frame rectangles by key).
+3. Reference frames by key in code (`'skel.walk.3'`, `'au.shrine.0'`).
+4. Review with `node scripts/preview-art.ts`, which writes enlarged sheets.
+
+`[OPEN]` (Q-012) Painting every sprite in code is slow for large volumes of content. The proposal is to also accept
+hand-made PNG sprite sheets (the repository already has a PNG decoder, `scripts/lib/png-decode.ts`), as long as they
+are checked against the palette and the scale rules above.

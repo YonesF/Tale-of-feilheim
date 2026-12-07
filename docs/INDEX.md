@@ -1,0 +1,91 @@
+# Documentation index
+
+The map of the project's documentation. Each topic has **one** owning document, its single source of truth. Other
+documents link to it instead of repeating it. If two documents disagree, the owner below wins and the other one gets
+fixed.
+
+Last checked against the repository: **2026-12-07**.
+
+## Where to start
+
+[READING_ROADMAP.md](READING_ROADMAP.md) is the route through these docs: what to read first now, what to follow
+during each milestone, and what to look up only when needed. Every session also follows the routine in
+[`../CLAUDE.md`](../CLAUDE.md#start-of-every-session).
+
+## Who owns what
+
+### Direction and state
+
+| Document | Single source of truth for |
+| --- | --- |
+| [PROJECT_VISION.md](PROJECT_VISION.md) | Mission, the identity of the game, design pillars, genre position, target audience |
+| [PROJECT_AUDIT.md](PROJECT_AUDIT.md) | The audit of 2026-12-07: what exists, strengths, weaknesses, what to keep and what to change. A dated snapshot, never updated |
+| [CORE_DESIGN_RULES.md](CORE_DESIGN_RULES.md) | Non-negotiable design rules every feature must follow |
+| [GAME_DESIGN_DOCUMENT.md](GAME_DESIGN_DOCUMENT.md) | The game as a whole: core loop, structure, how the systems fit together (links to the system docs) |
+| [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) | Phases, milestones M0–M9, their acceptance criteria and dependencies |
+| [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) | The live state: current milestone, system status, known bugs |
+| [CURRENT_TASKS.md](CURRENT_TASKS.md) | The ordered task queue (`T-###`) |
+| [DECISION_LOG.md](DECISION_LOG.md) | Decisions (`D-###`) and open questions (`Q-###`) |
+| [CHANGELOG.md](CHANGELOG.md) | What changed, by date |
+| [READING_ROADMAP.md](READING_ROADMAP.md) | The order in which to read and follow the docs, now and at each milestone |
+
+### Technology
+
+| Document | Single source of truth for |
+| --- | --- |
+| [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md) | Stack, module layout, runtime flow, rendering, data model, persistence (save format) |
+| [CODING_STANDARDS.md](CODING_STANDARDS.md) | Code conventions, naming, file size, comments, tests |
+| [SYSTEM_DEPENDENCIES.md](SYSTEM_DEPENDENCIES.md) | Which module and system depends on which; the build order of planned systems |
+| [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) | Debt register (`TD-###`) and architectural risks |
+
+### Game design ([design/](design/))
+
+| Document | Single source of truth for |
+| --- | --- |
+| [WORLD_BUILDING.md](design/WORLD_BUILDING.md) | World structure, how places connect, the atlas of existing areas |
+| [REALM_DESIGN.md](design/REALM_DESIGN.md) | The reusable realm framework, the realm roster and how complete each realm is |
+| [COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md) | Player combat: moves, timings, damage, hit rules, game feel |
+| [PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md) | Relics, levels, attributes, permanent progression, achievements |
+| [SKILL_TREE.md](design/SKILL_TREE.md) | Abilities and skill branches |
+| [WEAPONS_AND_ARMOR.md](design/WEAPONS_AND_ARMOR.md) | Equipment slots, weapon families, armour |
+| [ITEMIZATION_AND_LOOT.md](design/ITEMIZATION_AND_LOOT.md) | Rarity, modifiers, drop sources, loot tables |
+| [INVENTORY_SYSTEM.md](design/INVENTORY_SYSTEM.md) | Item storage, inventory UI, item data model |
+| [ECONOMY_AND_MERCHANTS.md](design/ECONOMY_AND_MERCHANTS.md) | Currencies (souls), sources and sinks, shops |
+| [CRAFTING_AND_UPGRADES.md](design/CRAFTING_AND_UPGRADES.md) | Blacksmith upgrades, materials, enchanting |
+| [ENEMY_DESIGN.md](design/ENEMY_DESIGN.md) | Enemy roster and stats, behaviour rules, elites |
+| [BOSS_DESIGN.md](design/BOSS_DESIGN.md) | Bosses: the Forgotten Guardian, King Aldric, boss rules |
+| [QUEST_SYSTEM.md](design/QUEST_SYSTEM.md) | Quests, dialogue and NPC interaction |
+| [STORY_AND_LORE.md](design/STORY_AND_LORE.md) | Canon lore, characters, factions, tone of writing |
+| [ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md) | Death and respawn, descents, blessings, randomness |
+| [DIFFICULTY_AND_BALANCE.md](design/DIFFICULTY_AND_BALANCE.md) | Formulas, curves, the tuning method, balance config |
+| [ENDGAME.md](design/ENDGAME.md) | Post-story content and replayability |
+
+### Production ([production/](production/))
+
+| Document | Single source of truth for |
+| --- | --- |
+| [ART_DIRECTION.md](production/ART_DIRECTION.md) | Pixel art rules, palettes, proportions, the art pipeline |
+| [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md) | UI style, layout, input prompts, menus, accessibility |
+| [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md) | Sound effects, music, ambience |
+| [PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md) | Frame budget, memory, load times, how to measure |
+| [TESTING_AND_QA.md](production/TESTING_AND_QA.md) | Test strategy, the regression checklist, the playtest harness |
+| [ASSET_MANAGEMENT.md](production/ASSET_MANAGEMENT.md) | Where assets live, naming, generation, licensing |
+| [STEAM_RELEASE_CHECKLIST.md](production/STEAM_RELEASE_CHECKLIST.md) | Platform and release requirements and when each is scheduled |
+
+### Templates ([templates/](templates/))
+
+[REALM](templates/REALM_TEMPLATE.md) · [ENEMY](templates/ENEMY_TEMPLATE.md) · [BOSS](templates/BOSS_TEMPLATE.md) ·
+[ITEM](templates/ITEM_TEMPLATE.md) · [QUEST](templates/QUEST_TEMPLATE.md) · [FEATURE](templates/FEATURE_TEMPLATE.md).
+Copy a template for each new piece of content or feature. The filled copy becomes part of the system doc it belongs
+to, or a file next to it, such as `design/realms/REALM_03.md` once there is one.
+
+## Conventions
+
+- **Status tags:** `[IMPLEMENTED]`, `[PARTIAL]`, `[APPROVED]`, `[PROPOSED]`, `[OPEN]`, `[LIMITATION]`, `[VALIDATE]`,
+  defined in [`../CLAUDE.md`](../CLAUDE.md#status-tags-used-in-every-doc).
+- **IDs:** `D-###` decision, `Q-###` open question, `T-###` task, `TD-###` technical debt, `M0`–`M9` milestones.
+  IDs are never reused. A closed item keeps its ID and gets a status.
+- **Code references** use repository paths, such as `src/game/game.ts`, and exported symbol names. Avoid line
+  numbers: they go stale.
+- **Names:** the game is *Tale of Feiliheim*; the kingdom in the game is spelled *Feilheim* (see Q-001).
+- **Dates** are absolute (YYYY-MM-DD).

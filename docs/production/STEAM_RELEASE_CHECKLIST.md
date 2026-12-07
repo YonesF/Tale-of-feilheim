@@ -1,0 +1,47 @@
+# Steam release checklist
+
+Single source of truth for the platform and release requirements, and **when** each one is scheduled. Per the
+directive, platform integrations are not built early. Their dependencies are prepared in the milestones listed, and
+the integration itself happens in M9.
+
+## Requirements from the directive
+
+| Requirement | Today | Prepared in | Done in | Depends on |
+| --- | --- | --- | --- | --- |
+| Steam achievements | 15 browser achievements, 12 reachable (`yf:ach`) | M1: an achievements adapter interface | M9 | Q-013 (the list must contain no impossible achievement); desktop wrapper and Steamworks bridge (D-013) |
+| Steam Cloud saves | One localStorage save | M1: save v1 and the `SaveStore` adapter (T-003) | M9 | A file-based store in the wrapper |
+| Controller support | None | M1: gamepad through the Gamepad API (T-010) | M8: Steam Input glyphs, Steam Deck verification | Input sources (TD-010) |
+| Keyboard and mouse | Keyboard play; the mouse works in panels | — | M8: full mouse support in menus | UI components |
+| Configurable controls | Fixed key map | M1: an action map with rebinding in the data model | M8: a rebinding screen | Settings |
+| Graphics settings | None (automatic integer scaling) | — | M8: scale mode, screen shake, effects density (low-end particle pool exists) | Settings |
+| Audio settings | One on/off toggle | M1: volume sliders (T-009) | M8: full mix | `sound.ts` buses |
+| Resolution, fullscreen, windowed | Browser window | M3: the desktop spike validates them | M9 | Desktop wrapper |
+| Reliable save and load | Unversioned, written every soul (TD-003) | M1: T-003 | M8: stress tests | — |
+| Save versioning and migration | None | M1: T-003 | Every later milestone keeps migrations | — |
+| Accessibility options | Reduced motion respected; labelled controls | M1: screen shake toggle | M8: text size, assists (Q-015), colour-blind review of telegraphs | Settings |
+| Localisation-ready | Inline strings (TD-007) | M2: new text in string tables | M8: all text migrated; M9: languages (Q-009) | — |
+| Performance | Counters exist; no baseline | M1: baseline (T-012) | M8: budgets met on the Steam Deck | — |
+| Error handling, crash prevention | A load failure shows a message and a way back | M1: no silent save loss | M8: an error boundary around the loop; crash logs in the desktop build | Desktop wrapper |
+| Onboarding, tutorials | A safe start, one-time tips, diegetic hints | M2: the vertical slice's first hour | M8 | — |
+| Pause menu | None (panels pause) | M1: T-009 | — | UI components |
+| Professional main menu | A title screen with Begin | M2: continue, new game, slots, settings | M8: polish | Save slots |
+| Credits | None | — | M8 | Asset provenance |
+| Asset licensing | Fonts unrecorded; third-party logos and personal data present | M1/M2: Q-002 and the provenance table | M8: audit | [ASSET_MANAGEMENT.md](ASSET_MANAGEMENT.md) |
+| Production-ready builds | `vite build` for the web | M3: desktop spike | M9: signed desktop builds for Windows (and Linux/Steam Deck; macOS optional) | D-013 |
+| Release testing | — | M2: playtests | M9: a full test plan, Steam Deck verification, a staged release | — |
+
+## Store and business (M9) `[PROPOSED]`
+
+- **Steamworks:** a Steamworks partner account and the app fee, the store page, capsule art in every required size,
+  a trailer, screenshots, a description, tags and system requirements.
+- **Content survey:** age ratings (IARC through Steam), a content survey, the EULA and privacy note (the game collects
+  no data today).
+- **Releases:** an optional demo or Next Fest build drawn from the vertical slice, a playtest branch (Steam Playtest),
+  and a release date with wishlist strategy.
+- **Pricing and regions:** owner decisions, recorded in DECISION_LOG.md.
+
+## Gate
+
+Nothing here is marked done without the verification named in its milestone
+([../DEVELOPMENT_ROADMAP.md](../DEVELOPMENT_ROADMAP.md)). Release candidates pass the full regression checklist
+([TESTING_AND_QA.md](TESTING_AND_QA.md)) on every target platform.

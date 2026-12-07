@@ -1,0 +1,88 @@
+# Itemization and loot
+
+Single source of truth for item categories, rarity, modifiers, drop sources and loot tables.
+
+## Today `[IMPLEMENTED]`
+
+| Source | Drops | Code |
+| --- | --- | --- |
+| Restless Skeleton | 3–5 souls; ember flask 25% | `Skeleton` in `combat/foes.ts` |
+| Cursed Crow | 1–2 souls; flask 10% | `Crow` |
+| Forgotten Guardian | 30 souls; flask 100%; plus a relic on its defeat | `Guardian`, `Game.winBoss()` |
+| Royal Swordsman | 3 souls; flask 28% | `aurelheim/foes.ts` |
+| Royal Sentinel | 5 souls; flask 35% | " |
+| Dawn Archer | 4 souls; flask 30% | " |
+| Gilded Champion | 10 souls; flask 75% | " |
+| Urn | 1–3 souls; flask 18% | `Game.resolveBlade()` |
+| Relic chest (3) | A random relic the player lacks, otherwise 12 souls and a flask at 50% | `Game.relicFrom()` |
+| Keepsake chest with lore | 12 souls, a flask, then its lines | `Game.interact()` |
+| Content chest (`secret`, `hill`) | Opens a portfolio "loot" panel (the `hill` chest holds the CV) | `Game.interact()` |
+
+- The Blessing of Souls doubles soul drops. One drop is capped at 40 souls.
+- `[VALIDATE]` A chest is saved as opened before its relic is collected. The relic flies to the player after 0.9 s,
+  so leaving the area inside that window could lose it. This is unlikely, but it would break R-X1.
+
+There are no item instances, rarity, modifiers or loot tables yet.
+
+## Item categories `[PROPOSED]`
+
+| Category | Examples | Owner doc |
+| --- | --- | --- |
+| Weapons, armour, trinkets | Sword, greatsword, vestments, rings | [WEAPONS_AND_ARMOR.md](WEAPONS_AND_ARMOR.md) |
+| Relics | Emberheart, Phantom Sigil, Bloodstone, Wanderer's Grace, and new ones per realm | [PLAYER_PROGRESSION.md](PLAYER_PROGRESSION.md) |
+| Consumables | Ember flask variants, throwables, realm tonics | [CRAFTING_AND_UPGRADES.md](CRAFTING_AND_UPGRADES.md) |
+| Materials | One per realm (e.g., ember ash, gilded fragments) and the rare currency | [ECONOMY_AND_MERCHANTS.md](ECONOMY_AND_MERCHANTS.md) |
+| Key and lore items | The sun-medallion, keys, quest items: never sold, never dropped | [QUEST_SYSTEM.md](QUEST_SYSTEM.md) |
+
+## Rarity `[PROPOSED]` (R-P2: rarity means new properties, not just bigger numbers)
+
+| Tier | Meaning | Properties |
+| --- | --- | --- |
+| Common | A base item of its family | The family's base effect only |
+| Uncommon | A tuned base | +1 minor property (a stat) |
+| Rare | Opens a build idea | +1 minor, +1 major property (a rule change: "dash leaves embers") |
+| Epic | A strong build piece | +2 minor, +1 major, and room for one enchantment |
+| Legendary | Unique, named, fixed | One build-defining effect plus lore. Never random |
+| Mythic | A Legendary with a price | A stronger unique effect bound to a drawback or curse (endgame, P4) |
+
+These are the directive's six tiers. Merging Epic into Rare is a fallback if six turns out to be too many to read
+`[VALIDATE]` in M3.
+
+## Modifiers `[PROPOSED]`
+
+- **Curated pools per slot and family,** about 10–15 minor and 6–10 major properties each at M3. No property that
+  cannot be explained in one line.
+- **Item level is the realm tier** where the item dropped, never the player's level (R-D2). Higher tiers widen the
+  value ranges and unlock new major properties.
+- **One effect model** shared with relics, blessings and skills (TD-016): `{ stat | rule, value, condition }`.
+
+## Loot sources and rules `[PROPOSED]`
+
+| Source | Rule |
+| --- | --- |
+| Regular foes | Souls, rarely a consumable or a material. Gear seldom |
+| Elites | Guaranteed material plus a chance of gear, Uncommon or better |
+| Mini-bosses | One gear item, Rare or better, plus material |
+| Bosses | A **fixed** unique (a Legendary or a relic) on the first kill, plus a choice of 1 of 3 rewards. Repeat kills (descents, endgame) roll from the boss table |
+| Chests in the persistent world | Handcrafted and fixed: the same item for every player (R-R2) |
+| Chests in descents | Rolled from the realm's loot table, with a seeded generator (R-R4) |
+| Merchants | Fixed stock per realm, plus a rotating rare slot |
+| Quests | Fixed rewards |
+
+- **Duplicates:** never drop a duplicate unique. This generalises today's "a relic you do not have yet".
+- **Bad-luck protection:** each table guarantees a Rare after N gear drops without one.
+- **Loot tables are data** (`src/game/data/loot/*.ts`) and are tested for expected value and for "no unwinnable
+  run" (R-R5).
+
+## Data model (sketch)
+
+```ts
+interface ItemDef { id: string; category: Category; rarity: Rarity; tier: number; effects: EffectRef[]; sprite: string; text: string }
+interface ItemInstance { uid: string; def: string; rolled: EffectRoll[]; upgrade: number; seed: number }  // saved
+```
+
+## Open questions
+
+- Six tiers or five (validate in M3).
+- Whether drops are shown as world sprites or as icons.
+- Auto-pickup versus pressing interact for gear.

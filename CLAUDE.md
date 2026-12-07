@@ -1,0 +1,151 @@
+# CLAUDE.md — Tale of Feiliheim
+
+Permanent instructions for every AI development session on this project. Read this file first, every session.
+It holds the rules and points to the single source of truth for each topic; the details live in `docs/`.
+
+## Mission
+
+Grow **Tale of Feiliheim**, a 2D pixel-art action-platformer adventure, into a commercial roguelite RPG for Steam.
+The existing game is the foundation. Its feel, art direction, ember-and-memory lore and code are kept and extended,
+not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.md).
+
+## Where things stand
+
+- **Phase 0 (audit and documentation) was delivered on 2026-12-07.** The open questions in
+  [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers. **Next: Phase 1, Core Foundation.**
+- Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
+- **The project is not under version control yet (task T-001).** Until it is, there is no undo: never delete
+  files or rewrite many files in one pass.
+
+## Start of every session
+
+1. Read this file, then [docs/INDEX.md](docs/INDEX.md).
+2. Read [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md) and [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
+3. Check the current milestone in [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md).
+4. Load the system docs the task touches; INDEX.md says which doc owns which system.
+5. Read the affected source before changing it. List dependencies and risks
+   ([docs/SYSTEM_DEPENDENCIES.md](docs/SYSTEM_DEPENDENCIES.md)).
+6. Continue from the highest-priority **approved** task unless the owner says otherwise. Do not re-plan the project
+   from scratch. Change the plan only through DECISION_LOG.md.
+
+## Non-negotiable rules
+
+1. **Preserve what works.** Do not remove, replace or rebuild a working system, asset or piece of content without a
+   recorded reason. Never delete assets.
+2. **Ask before big changes.** Get the owner's approval before changing the game's identity, core gameplay,
+   architecture, save compatibility, technology stack or design direction. Record the decision as a `D-###` entry in
+   DECISION_LOG.md. Smaller decisions within the documented rules need no approval; record the notable ones anyway.
+3. **Never present plans as facts.** Every doc marks its claims with the status tags below. Never call a feature
+   done, tested or verified unless that was actually done; say what was run.
+4. **Keep changes narrow.** Change what the task names. Write other improvements you notice into
+   CURRENT_TASKS.md or TECHNICAL_DEBT.md as proposals instead of doing them on the side.
+5. **Keep saves working.** A player's progress must survive every update. Until the save is versioned (T-003), only
+   add optional fields with defaults. After that, any change to the save shape needs a version bump, a migration and
+   a test ([docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md#persistence)).
+6. **Data-driven gameplay.** Put new gameplay numbers in named, documented constants or data tables, never as
+   inline literals in logic. Values move into `src/game/data/` with T-004.
+7. **No new runtime dependency** without a DECISION_LOG entry. The game has none today; the dev tools are
+   TypeScript, Vite and @types/node.
+8. **Generated files are outputs.** `public/art/*.png` and `src/generated/*.ts` come from `npm run art`. To change
+   them, edit the painters in `scripts/art/`.
+9. **Platform work waits for its milestone.** Steamworks, the desktop wrapper and store work belong to Phase 9 (the
+   packaging spike to M3). See [docs/production/STEAM_RELEASE_CHECKLIST.md](docs/production/STEAM_RELEASE_CHECKLIST.md).
+10. **Commit and push only when the owner asks.**
+11. **Silence in shared previews.** Before playtesting in a browser pane the owner can hear, set
+    `localStorage['yf:sound'] = 'off'`.
+
+## Status tags (used in every doc)
+
+| Tag | Meaning |
+| --- | --- |
+| `[IMPLEMENTED]` | In the code today and checked against it |
+| `[PARTIAL]` | Exists but incomplete; the gap is stated |
+| `[APPROVED]` | Decided by the owner, not built yet |
+| `[PROPOSED]` | A recommendation waiting for the owner's approval |
+| `[OPEN]` | An unresolved question (`Q-###` in DECISION_LOG.md) |
+| `[LIMITATION]` | A known constraint of the current code or platform |
+| `[VALIDATE]` | An assumption to check by test, profiling or playtest |
+
+The owner's directive (the Steam goal, the design pillars, the phase structure, P0–P4, the Definition of Done) counts
+as approved. The design proposals in these docs do not, until the owner approves them.
+
+## Architecture at a glance
+
+TypeScript on a plain Canvas 2D, built by Vite. The game has no runtime dependencies; the art is painted by scripts
+and the sound is synthesised with WebAudio. Full picture: [docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md).
+
+| Path | What it is |
+| --- | --- |
+| `index.html`, `src/main.ts` | Title screen, the stage the game mounts into, achievement toasts |
+| `src/game/index.ts` | `startAdventure()`: loads the art, creates the `Game`, returns its teardown |
+| `src/game/game.ts` | `Game`: simulation, player, combat, pickups, traps, arenas, Aurelheim glue, rendering (2930 lines, TD-001) |
+| `src/game/engine/` | Fixed-step loop, input, renderer, particles (`core.ts`); tile physics (`physics.ts`); hitstop and shake (`feel.ts`); lighting (`light.ts`) |
+| `src/game/world/` | Areas as data: `areas.ts` (kingdom and interiors), `crypt.ts` (the Hollow Crypt), `types.ts` |
+| `src/game/combat/` | The `Foe` base class and the Feilheim foes (`foes.ts`), hit boxes and the `World` API (`types.ts`) |
+| `src/game/aurelheim/` | Realm II, loaded lazily: world, foes, King Aldric, render, music |
+| `src/game/systems/` | DOM UI (`ui.ts`), HUD (`hud.ts`), panels, map and help (`panels.ts`) |
+| `src/scripts/` | Sound effects (`sound.ts`), achievements, the `yf:` storage wrapper |
+| `src/content/` | Text the town's panels show (portfolio content, see Q-002) |
+| `scripts/` | Art painters (`art/`), PNG tools (`lib/`), `build-art.ts` |
+| `tests/` | Node test runner tests for combat fairness, physics and level geometry |
+
+## Commands
+
+```sh
+npm run dev      # paints the art, serves http://localhost:5173
+npm run check    # tsc, strict
+npm test         # node --test, needs Node 24 (native TypeScript)
+npm run build    # paints the art, builds dist/ with relative paths
+npm run art      # repaints public/art and src/generated only
+```
+
+## How to build a feature
+
+Use [docs/templates/FEATURE_TEMPLATE.md](docs/templates/FEATURE_TEMPLATE.md) for anything bigger than a bug fix.
+
+1. Understand the existing system: its doc and its code.
+2. State the intended improvement and its acceptance criteria.
+3. List dependencies and risks.
+4. Plan the steps. Big changes go to the owner first (rule 2).
+5. Implement in small, behaviour-preserving steps.
+6. Verify the integration and test for regressions (below).
+7. Review the performance cost ([docs/production/PERFORMANCE_STANDARDS.md](docs/production/PERFORMANCE_STANDARDS.md)).
+8. Update the docs (below).
+9. Name the next logical task in CURRENT_TASKS.md.
+
+## Testing requirements
+
+- Every change must pass `npm run check`, `npm test` and `npm run build`.
+- Gameplay logic that can run in Node (physics, foes, areas, data) gets a test in `tests/`. Existing tests encode
+  the fairness rules and must keep passing.
+- Anything players see or hear also gets a playtest in the running game. Follow
+  [docs/production/TESTING_AND_QA.md](docs/production/TESTING_AND_QA.md), which covers the regression checklist and
+  the `window.__game` harness (dev builds only).
+- Report exactly what was run and what was not.
+
+## Documentation updates (part of every change)
+
+- The system's own doc, the single source of truth named in INDEX.md.
+- DEVELOPMENT_STATUS.md, CURRENT_TASKS.md and CHANGELOG.md.
+- DECISION_LOG.md when a decision was made; TECHNICAL_DEBT.md when debt was added or paid off.
+- A doc that no longer matches the code is a bug. Fix it in the same change.
+
+## Scope management
+
+Priorities: **P0** critical foundation · **P1** core gameplay · **P2** important expansion · **P3** polish and optional
+· **P4** long-term ambitions. P2–P4 work never delays an open P0 or P1 task in the current milestone. One polished
+realm beats several unfinished ones, so build and prove a system before mass-producing content. Record every scope
+change in DECISION_LOG.md.
+
+## Definition of Done
+
+A task is done only when all of these hold:
+
+- [ ] It is implemented and integrated with the existing systems.
+- [ ] It follows [docs/CORE_DESIGN_RULES.md](docs/CORE_DESIGN_RULES.md) and [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md).
+- [ ] Existing features still work: the regression checklist was run.
+- [ ] The relevant edge cases are handled: death mid-action, area transitions, a panel open, reloads, old saves.
+- [ ] `check`, `test` and `build` pass; new logic has tests where practical.
+- [ ] It meets the performance budget.
+- [ ] It has no known critical bugs. Known limitations are written down.
+- [ ] Its docs, status and changelog are updated, and its acceptance criteria are met.

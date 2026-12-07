@@ -1,0 +1,12 @@
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  // Relative URLs, so the built game in dist/ runs from any folder or host path.
+  base: './',
+  build: {
+    target: 'es2022',
+    // public/assets already holds the panel images, so the bundles get their own folder.
+    assetsDir: 'bundle',
+  },
+  server: { port: 5173 },
+});

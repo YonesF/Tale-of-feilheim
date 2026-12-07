@@ -1,0 +1,70 @@
+/**
+ * The page around the game: a title screen, the stage the game mounts into,
+ * and the achievement toasts. On the portfolio this was the Adventure Mode
+ * overlay (src/scripts/adventure.ts); here the title screen takes the place
+ * of the website, so leaving the game returns to it.
+ */
+import './styles/fonts.css';
+import './styles/tokens.css';
+import './styles/base.css';
+import { art } from './generated/art.ts';
+import { uiIconSprite } from './generated/ui-icons.ts';
+import { unlock } from './scripts/achievements.ts';
+import { sfx } from './scripts/sound.ts';
+import { startAdventure } from './game/index.ts';
+
+// Art URLs as CSS custom properties, e.g. var(--art-bonfire). Made absolute so
+// they resolve the same from every stylesheet that uses them.
+for (const [name, a] of Object.entries(art)) {
+  document.documentElement.style.setProperty(`--art-${name}`, `url("${new URL(a.url, document.baseURI).href}")`);
+}
+
+// The pixel icons that the game's buttons and panels <use>.
+document.body.insertAdjacentHTML(
+  'afterbegin',
+  `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${uiIconSprite}</svg>`,
+);
+
+const title = document.querySelector<HTMLElement>('[data-title]')!;
+const startButton = title.querySelector<HTMLButtonElement>('[data-start]')!;
+const shell = document.querySelector<HTMLElement>('#adventure')!;
+const stage = shell.querySelector<HTMLElement>('[data-adv-stage]')!;
+const spinner = shell.querySelector<HTMLElement>('[data-adv-loading]')!;
+const spinnerHtml = spinner.innerHTML;
+
+let stop: (() => void) | null = null;
+let loading = false;
+
+async function start(): Promise<void> {
+  if (stop || loading) return;
+  loading = true;
+  title.hidden = true;
+  shell.hidden = false;
+  spinner.innerHTML = spinnerHtml;
+  spinner.hidden = false;
+  sfx('open');
+  try {
+    stop = await startAdventure(stage, { onExit: quit });
+    spinner.hidden = true;
+    unlock('awakened');
+  } catch (err) {
+    console.error(err);
+    spinner.innerHTML =
+      '<p>The way is blocked — the game could not load.</p><button type="button" class="btn btn--sm" data-adv-fail>Back to the title</button>';
+    spinner.querySelector('[data-adv-fail]')?.addEventListener('click', () => quit());
+  } finally {
+    loading = false;
+  }
+}
+
+function quit(): void {
+  stop?.();
+  stop = null;
+  stage.replaceChildren();
+  shell.hidden = true;
+  title.hidden = false;
+  sfx('close');
+  startButton.focus({ preventScroll: true });
+}
+
+startButton.addEventListener('click', () => void start());

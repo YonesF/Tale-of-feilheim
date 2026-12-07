@@ -1,0 +1,126 @@
+# Testing and QA
+
+Single source of truth for the test strategy, the regression checklist, the playtest harness and bug reporting.
+Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bugs).
+
+## Layers
+
+| Layer | Tool | Covers | Status |
+| --- | --- | --- | --- |
+| Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art | `[IMPLEMENTED]`, 15 tests |
+| Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
+| Browser smoke test | A script driving a headless browser | Boot, title, Begin, movement, a panel, exit, no console errors | `[PROPOSED]` T-002 |
+| Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
+| Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
+| Release QA | Platform checklists | Desktop builds, Steam features | `[PROPOSED]` M9 |
+
+## Existing tests `[IMPLEMENTED]`
+
+**`tests/adventure.test.ts`:**
+
+- attack boxes end where the drawn weapon does;
+- the Guardian's charge always ends against a wall, earning the stagger;
+- a rising skeleton can be struck once its bones gather, and keeps rising;
+- a skeleton still punishes standing in reach of its lunge;
+- every crypt checkpoint is a spawn point on solid ground, clear of waking foes;
+- the physics never leaves a body inside a wall.
+
+**`tests/aurelheim.test.ts`:**
+
+- the portal frames and Aurelheim's separate lazy assets exist and decode;
+- the world has all 5 areas, obstacles and safe checkpoints;
+- enemy and King Aldric attack boxes align with their sprites;
+- the Sentinel blocks frontal hits but takes damage when flanked or recovering;
+- the Dawn Archer telegraphs, fires visible arrows and backsteps;
+- the Gilded Champion's two-hit combo leads into a fair punish window;
+- Aldric moves through Phase I → II → III without a double trigger or softlock;
+- Aldric's Phase II patience ends a duel the player only evades;
+- the physics never traps a body inside a wall.
+
+Tests load the real modules and the committed atlas (`src/generated/atlas.ts`, `public/art/*.png` through
+`scripts/lib/png-decode.ts`). After changing art, run `npm run art` before `npm test`.
+
+## What needs a test `[PROPOSED]`
+
+- **Always:** a new foe or attack (R-C1–R-C3), a new checkpoint or spawn (R-C5), physics changes (R-C6), save
+  migrations (every version step, plus a corrupted-save case), balance data (values pinned so refactors cannot shift
+  them), loot tables (expected values, no impossible rolls), descent assembly (thousands of seeds: always a path,
+  shrines within N chambers).
+- **Where practical:** data validation for content (unique ids, references that resolve, frames that exist).
+- **Never mock what can be loaded.** Foes run against a small `World` stub (see the existing tests); everything else
+  is real.
+
+## Regression checklist `[PROPOSED]`
+
+Run it before marking a gameplay or UI task done; skip the parts the change cannot touch, and say so.
+
+1. `npm run check`, `npm test` and `npm run build` pass, and the console shows no errors on load.
+2. Title → Begin → the game loads; "Lighting the torches…" disappears.
+3. Walk, jump (short and full), dash on the ground and in the air; strike the training dummy; the hitstop and sparks
+   show.
+4. Talk to the Old Wanderer; read a signpost; open and close a panel (Esc and the button); toggle the map (M) and
+   help (H).
+5. Fast-travel from the map to an interior and back.
+6. Descend into the crypt:
+   - the title card appears;
+   - resting at the first shrine grants a blessing;
+   - the hint and tip appear once.
+7. Take damage: invulnerability blinks; die on purpose; respawn at the shrine after about 2.3 s with full health.
+8. Break an urn; collect souls; pick up a flask when hurt.
+9. Guardian (with a save where it is not beaten): the gates close; phase two roars; victory opens the gates; a relic
+   comes out; the portal appears.
+10. Enter Aurelheim: its music mood changes, if sound is on in a private pane; rest at a shrine; the barricade breaks;
+    the pressure plate opens its gate.
+11. Aldric: Phase II dialogue, then the defeat sequence; wake in Feilheim with "The memory fades."
+12. Reload the page: progress (souls, relics, chests, guardian) persists.
+13. Exit to the title (HUD button, map, Esc) and press Begin again: it works twice in a row.
+
+## Playtest harness
+
+In dev builds only, `window.__game` is the running `Game`. Its fields are TypeScript-private but reachable at runtime,
+so the game can be driven frame by frame from the browser console or an automation script:
+
+```js
+localStorage['yf:sound'] = 'off';          // silence first, if the owner can hear the pane
+const g = window.__game;
+g.loop.stop();                              // take over the clock
+g.input.down.add('right');                  // hold a direction ('left', 'right', 'up', 'down', 'jump', 'attack', 'dash', …)
+g.input.pressed.add('jump');                // a one-frame press
+for (let i = 0; i < 60; i++) g.update(1 / 60);   // step one second
+g.render(1);                                // draw the result for a screenshot
+g.input.down.clear();
+g.loop.start();                             // hand the clock back
+```
+
+- **To jump to Aurelheim:**
+  1. `g.enter('crypt', 'portal', false)`, then set `g.portalAppearT = 1`.
+  2. Reset `g.fade = { a: 0, dir: 0, then: null }` and `g.transitioning = false`.
+  3. Call `g.enterAurelheim()`.
+- **Read state** from `g.player`, `g.hp`, `g.foes`, `g.save` and `g.loop.perf`.
+- **Use it for** exact situations (a frame-perfect dash through an attack, a boss phase) and for measuring. It does
+  not replace playing by hand.
+- In a narrow browser pane, real-size screenshots need a larger window or a headless browser.
+
+## Bug reports
+
+Give each bug an ID (`BUG-###`) in DEVELOPMENT_STATUS.md, with:
+
+- the steps to reproduce;
+- the expected and actual result;
+- the build or date;
+- the area and position;
+- the seed (once seeds exist, D-014);
+- the save JSON if relevant (`localStorage['yf:adventure']`).
+
+Severity:
+
+- **critical:** crash, lost save, softlock;
+- **major:** a feature does not work;
+- **minor:** works badly;
+- **cosmetic.**
+
+## What "verified" means
+
+A change is verified only by checks that actually ran: the commands, the checklist items, the playtest steps. The
+session report says which ones ran and which did not (CLAUDE.md rule 3).

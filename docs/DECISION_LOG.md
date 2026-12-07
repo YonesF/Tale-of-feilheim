@@ -1,0 +1,173 @@
+# Decision log
+
+Single source of truth for decisions (`D-###`) and open questions (`Q-###`). A decision records what was chosen, why,
+its consequences, and who approved it. Proposals that need the owner (CLAUDE.md rule 2) stay **Proposed** until the
+owner answers; the linked `Q-###` asks the question.
+
+**Statuses:**
+
+- **Implemented**: in the code.
+- **Approved**: the owner said yes, not built yet.
+- **Proposed**: waiting for the owner.
+- **Rejected** and **Superseded**: kept for the record.
+
+## Decisions
+
+| ID | Date | Decision | Status |
+| --- | --- | --- | --- |
+| D-001 | 2026-12-07 | Make the game a standalone project, extracted from the portfolio | Implemented |
+| D-002 | 2026-12-07 | Vite replaces Astro as the build tool | Implemented |
+| D-003 | 2026-12-07 | A title screen replaces the website | Implemented |
+| D-004 | 2026-12-07 | "Open in portfolio" buttons open the live site in a new tab | Implemented |
+| D-005 | 2026-12-07 | The art build paints only the game's art | Implemented |
+| D-006 | 2026-12-07 | The owner's directive is the project's direction | Approved |
+| D-007 | 2026-12-07 | Keep TypeScript, Canvas 2D and Vite; no engine switch | Proposed |
+| D-008 | 2026-12-07 | Genre position: an action-platformer RPG with roguelite descents | Proposed (Q-003) |
+| D-009 | 2026-12-07 | Death model: the persistent world stays forgiving; descents put run rewards at risk | Proposed (Q-004) |
+| D-010 | 2026-12-07 | Combat numbers ×10, hearts kept in the UI | Proposed (Q-005) |
+| D-011 | 2026-12-07 | Three currencies: souls, realm materials, memory shards | Proposed |
+| D-012 | 2026-12-07 | Feilheim's buildings become game services | Proposed (needs Q-002) |
+| D-013 | 2026-12-07 | Desktop wrapper: Electron with steamworks.js as the candidate, tested by a spike in M3 | Proposed |
+| D-014 | 2026-12-07 | Seeded randomness for gameplay | Proposed |
+| D-015 | 2026-12-07 | A realm module interface | Proposed |
+| D-016 | 2026-12-07 | Save v1: versioning, migrations, adapter, backups, debounced writes | Proposed |
+| D-017 | 2026-12-07 | The documentation system and its conventions | Implemented |
+| D-018 | 2026-12-07 | Roadmap adaptation: v1 RPG systems in M2, depth in M3, the desktop spike in M3 | Proposed |
+| D-019 | 2026-12-07 | The vertical slice is Realm I: Feilheim and the Hollow Crypt | Proposed |
+| D-020 | 2026-12-07 | Ember is the ability resource (ember arts) | Proposed |
+| D-021 | 2026-12-07 | Equipment slots, and relics in limited slots | Proposed |
+| D-022 | 2026-12-07 | Souls double as experience (Kindling) with four attributes | Proposed |
+
+### D-001: A standalone game project
+
+- **Approval:** the owner asked for it, in their words: "add the game in this website into another folder … only
+  the game".
+- **What:** the portfolio's Adventure Mode (repository `YonesF/Portfolio`, branch `redesign-dark-fantasy`, commit
+  `e6b192b`) was copied into `Tale of Feiliheim`.
+- **Consequences:** two copies that do not sync. Fixes in one do not reach the other.
+
+### D-002 to D-005: Extraction choices
+
+- **Approval:** made by Claude during the extraction, reported to the owner, not reviewed separately.
+- **D-002:** the game needs no site framework, and Vite was already Astro's bundler. The cost: base-URL handling
+  moved to `import.meta.env` (TD-020).
+- **D-003:** a title screen with Begin. "Return to title" and Esc lead back to it.
+- **D-004:** panel buttons link to `https://yonesf.github.io/Portfolio/` in a new tab, instead of scrolling a page
+  that no longer exists. Revisit with Q-002 (TD-008).
+- **D-005:** no `sharp`, no website art. The game's PNGs are byte-identical to the portfolio's.
+
+### D-006: The owner's directive
+
+- **Approval:** the owner pasted the directive on 2026-12-07.
+- **What it sets:** the goal (a commercial roguelite RPG for Steam), the 11 design pillars, the documentation
+  structure, Phases 0–9, priorities P0–P4, the Definition of Done, and the rule that major changes need approval.
+
+### D-007: Keep the stack
+
+- **Why:** the code works, the feel is tuned and tested, iteration is fast, and there are no runtime dependencies.
+  The directive forbids unnecessary rewrites.
+- **Rejected alternatives:** moving to a commercial engine (a full rewrite, losing the procedural art pipeline and
+  the tests). Adding a 2D framework such as Phaser or PixiJS (a new dependency with little gain over the existing
+  engine).
+- **Consequences:** a desktop wrapper is needed for Steam (D-013). Performance on the Steam Deck must be measured
+  (T-012, the M3 spike).
+
+### D-008: Genre position (Q-003)
+
+The persistent, handcrafted world keeps today's rules. Each realm's dungeon becomes replayable descents assembled from
+handcrafted chambers. Details: [PROJECT_VISION.md](PROJECT_VISION.md) and [design/ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md).
+
+### D-009: Death model (Q-004)
+
+- **Persistent world:** respawn at the last shrine, nothing lost. This is today's behaviour.
+- **Descents:** death ends the run. Blessings, curses, run relics, and unsecured items and souls are lost. Resting
+  at a shrine secures them.
+- **Two options for souls:** A, an Ember Remnant you can recover (recommended), or B, a fixed share is lost.
+- [design/ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md#death-in-a-descent-d-009-waiting-for-q-004).
+
+### D-010: Number scale (Q-005)
+
+- **What:** multiply all internal health and damage by 10. Hearts stay in the UI (1 heart = 10).
+- **Why:** today's 1–2 damage and 1–44 HP leave no room for modifiers, critical hits or upgrades.
+- **Consequences:** a one-time rescale in the balance data (after T-004) and tests that pin the new values. Saves are
+  not affected, since they hold no health.
+
+### D-011: Currencies
+
+Souls are the primary currency and, with D-022, experience too. One material per realm. A rare currency, "memory
+shards" (a placeholder name). [design/ECONOMY_AND_MERCHANTS.md](design/ECONOMY_AND_MERCHANTS.md).
+
+### D-012: Hub services (needs Q-002)
+
+| Building | Service |
+| --- | --- |
+| Blacksmith | Upgrades |
+| Guild | Quests and bounties |
+| Library | Respec and lore |
+| Hall of Memories | Memories and the journal |
+| Bonfire | Kindling |
+| Old Wanderer | Travelling merchant |
+| — (new) | General store |
+
+The places stay; the portfolio panels go.
+
+### D-013: Desktop wrapper
+
+- **Electron** runs the same Chromium the game is developed in, so the canvas and audio behave as they do in testing,
+  and `steamworks.js` offers achievements and Steam Cloud.
+- **Tauri** gives much smaller builds but uses the system webview: WebView2 on Windows, WebKitGTK on Linux and the
+  Steam Deck. Canvas and WebAudio may differ there `[VALIDATE]`.
+- The M3 spike decides. Nothing is integrated before M9.
+
+### D-014 to D-016: Foundations
+
+- **D-014:** a seeded RNG for spawns, loot, blessings and layouts, so descents are reproducible and testable (TD-018).
+- **D-015:** a realm module interface (TD-005).
+- **D-016:** save v1 ([TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#save-v1-proposed-d-016-task-t-003)).
+  It changes how saves are stored, so the owner approves it. Old saves keep working through migration.
+
+### D-017: Documentation system
+
+- **What:** `CLAUDE.md` and `docs/`, the status tags, the ID scheme, and one owning document per topic
+  ([INDEX.md](INDEX.md)).
+- **Adaptations to the directive's structure:**
+  - the dated audit (PROJECT_AUDIT) is kept apart from the live status (DEVELOPMENT_STATUS);
+  - known bugs live in DEVELOPMENT_STATUS;
+  - open questions live here.
+
+### D-018 and D-019: Roadmap shape
+
+- **D-018:** a vertical slice needs version 1 of the RPG systems to prove the loop. The desktop spike comes early to
+  retire risk.
+- **D-019:** Realm I has the hub, the dungeon and the boss. Aurelheim is a memory realm without a settlement, so it
+  cannot carry the slice.
+
+### D-020 to D-022: Progression
+
+- **D-020:** ember as the ability resource, after the game's core motif.
+- **D-021:** the slots are weapon, armour, 2 trinkets, 2–3 relics and a 3-slot belt.
+  - Relics move from "always on" to slotted. **This changes how existing relics behave,** and existing saves migrate
+    with all four equipped ([design/INVENTORY_SYSTEM.md](design/INVENTORY_SYSTEM.md)).
+- **D-022:** Kindling spends souls at shrines on Vigor, Might, Grace and Ember.
+  - The alternative is separate experience that levels you automatically.
+  - [design/PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md).
+
+## Open questions
+
+| ID | Question | Recommendation | Blocks |
+| --- | --- | --- | --- |
+| Q-001 | **Name.** The game is *Tale of Feiliheim* (the folder); the kingdom in the game is *Feilheim*. Both come from the developer's surname. Keep both, or make them match, and which way? | Use one spelling for both, whichever the owner prefers | Store page (M9); string tables (M2) |
+| Q-002 | **Portfolio content.** What happens to the CV, portrait, third-party logos, project screenshots, the portfolio panels, the Old Wanderer's introduction and the links to the website? | Remove them from the game, turn the buildings into services (D-012), and optionally keep a small "developer's hall" credit with no trademarks or personal data. Keeping everything as it is blocks a commercial release (trademarks) | M2 hub work; release |
+| Q-003 | Approve the genre position (D-008)? | Yes | M2 design |
+| Q-004 | Approve the death model (D-009), choose Ember Remnant (A) or share lost (B), and decide whether flasks become carried items (belt) instead of healing on pickup | D-009 with option A; carried flasks | M2 descent and economy |
+| Q-005 | Approve the ×10 number scale (D-010)? Should there also be random critical hits, beside the positional ones? | Yes to ×10; positional crits only at first | M2 balance; M3 |
+| Q-006 | **Version control.** May Claude initialise git and make a baseline commit? A remote (a private repository)? Conventions: author, message language (the portfolio uses Norwegian), one change per commit? | Yes, with a private remote | T-001 |
+| Q-007 | **Aurelheim's role.** Does it stay a one-time memory with a scripted defeat (a prologue or flashback)? Should it leave a keepsake reward? Will a present-day Aurelheim come later? | Keep it a memory; add a small keepsake reward; decide on a present-day realm in M4 | M2 (reward), M4 |
+| Q-008 | **Taller areas.** Lift the 15-row limit with a vertical camera? | Yes, before M4, as a tested engine extension that leaves existing areas unchanged | M4 level design |
+| Q-009 | **Languages.** English only at launch? Which languages later? | English at launch; string tables from M2 | M2, M8 |
+| Q-010 | **The browser and touch builds.** Keep them maintained (a web demo, the portfolio)? | Keep the browser build (it is the same code) as the dev and demo target; keep touch working, but not as a release target | M1 onwards (testing scope) |
+| Q-011 | **Scope of 1.0.** How many realms, and how many hours? | Decide after the M2 playtests, with real throughput numbers | M4 planning |
+| Q-012 | **Production method.** Code-painted art only, or hand-made PNG sheets too? Procedural audio only, or recorded music too? | Allow hand-made PNGs through a palette and scale check; keep audio procedural unless the owner wants recorded music | M2 art throughput |
+| Q-013 | **The 3 portfolio achievements** (`cartographer`, `eclipse`, `old-words`). | Re-create `eclipse` and `old-words` as secrets inside the game; drop `cartographer` or redefine it as "visit every region" | T-014; M9 achievements |
+| Q-014 | **Licence and IP.** The portfolio repository holds an Apache-2.0 `LICENSE` file; whether that repository is public is not confirmed here. This project has no licence. | Give this project an explicit proprietary notice ("all rights reserved"). Know that code already published under an open licence generally stays usable under it | Release; T-001 |
+| Q-015 | **Assists.** Offer accessibility assists (game speed, longer invulnerability, less damage) without locking content or achievements? | Yes, in M8 | M8 |

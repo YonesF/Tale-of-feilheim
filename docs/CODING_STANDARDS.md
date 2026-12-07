@@ -1,0 +1,112 @@
+# Coding standards
+
+How code is written in this project. Most of these rules describe how the existing code already works
+(`[IMPLEMENTED]`). The rest are marked `[PROPOSED]`. Architecture: [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md).
+
+## Language and modules `[IMPLEMENTED]`
+
+- TypeScript in strict mode. `npm run check` must stay clean: no `any` escapes, no `@ts-ignore`.
+- ES modules. Imports include the `.ts` extension (`import { Foe } from './foes.ts'`), and type-only imports use
+  `import type` (`verbatimModuleSyntax` enforces it).
+- No runtime dependencies. Anything new needs a DECISION_LOG entry (CLAUDE.md rule 7).
+- Browser APIs stay in browser modules. Logic that should be testable in Node (physics, foes, areas, data) must not
+  touch `window`, `document` or `import.meta.env` at import time. TD-020 is the one existing exception.
+
+## Naming `[IMPLEMENTED]`
+
+| Thing | Style | Example |
+| --- | --- | --- |
+| Classes, interfaces, types | PascalCase | `RoyalSentinel`, `AreaDef`, `HudState` |
+| Functions, methods, variables | camelCase | `spawnFoe`, `buildArea`, `dashCd` |
+| Module-level constants | UPPER_SNAKE | `ATK_CHAIN`, `DASH_SPEED`, `ALDRIC_PHASE2_HP` |
+| Content ids (save data, entities) | kebab-case strings | `phantom-sigil`, `au-crossing`, `forgotten-memory` |
+| Atlas frame keys | dotted `group.name.frame` | `hero.idle.0`, `prop.shrine`, `au.shrine` |
+| Realm-prefixed things | `au` / `Au` for Aurelheim | `AuProjectile`, `au-gardens` |
+| Test names | plain sentences stating the rule | `'a skeleton still punishes standing in reach of its lunge'` |
+
+**Content ids are save data.** Never rename an id that has shipped without a save migration.
+
+## Units and coordinates `[IMPLEMENTED]`
+
+- Distances are in pixels and times in seconds. Speeds are px/s and accelerations px/s².
+- Tiles are `T = 16` px. An entity's or foe's position is its **feet**: x is the centre and y the bottom.
+- Logic runs at a fixed `dt = 1/60`. Never use frame time for gameplay.
+
+## Gameplay values
+
+- `[APPROVED]` (R-D3) No magic numbers in logic. A gameplay value gets a named constant with a comment that says what
+  it does and, if it was tuned, how. The current code still breaks this rule in places (TD-002).
+- `[PROPOSED]` From T-004 on, balance values live in `src/game/data/`: typed, frozen tables, one source per value.
+  Logic reads the table and never copies the number.
+
+## Comments `[IMPLEMENTED]`
+
+- Every module opens with a header comment saying what it is for and, where it helps, its rules. See
+  `combat/foes.ts`, `world/crypt.ts` and `aurelheim/world.ts`.
+- JSDoc on exported symbols and on fields that are not obvious. Write **why**, not what.
+- Comments must stay true. A comment that contradicts the code is a bug: BUG-003 is the stale Aldric header.
+
+## Formatting
+
+- `[IMPLEMENTED]` 2-space indent, single quotes, semicolons, trailing commas in multi-line literals, no tabs.
+- `[IMPLEMENTED]` Most lines stay under about 140 characters; 112 of the 8170 lines in `src/game` are longer.
+- `[PROPOSED]` (TD-012) Add an `.editorconfig` that sets LF line endings, and with T-001 a `.gitattributes` that
+  normalises the CRLF files copied from the portfolio. A formatter (Prettier, set to the current style) would be a
+  new dev dependency, so it is a decision for the owner.
+
+## Structure
+
+- `[PROPOSED]` Keep files under about 800 lines. A data table may be longer. When a task touches a file that is
+  already over the limit, extract the part being changed as part of the task, without changing behaviour. This is how
+  TD-001 gets paid down.
+- `[IMPLEMENTED]` Foes talk to the game only through the `World` interface. Keep that boundary: no foe imports `Game`.
+- `[PROPOSED]` New systems are classes or modules with a narrow interface (like `World`). `Game` composes them; it
+  does not grow.
+- `[PROPOSED]` Content is added through data and registries, not new `switch` cases (TD-004).
+
+## Errors and robustness `[IMPLEMENTED]`
+
+- Storage never throws: all access goes through `store`. Async failures (image loads, the Aurelheim bundle) are
+  caught and shown to the player with a way out.
+- Timers that outlive the game go through `Game.later()`, which never fires after `destroy()`.
+- Every listener takes the game's `AbortController` signal.
+- An empty `catch` needs a comment saying why ignoring the error is safe.
+
+## Performance habits `[IMPLEMENTED]`
+
+- Pool short-lived objects (particles). Cull drawing to the view. Cache static layers to offscreen canvases.
+- Avoid allocating in per-frame loops where it can be avoided. Compact arrays occasionally
+  (`if (this.pickups.length > 60)`) instead of on every frame.
+- Budgets: [production/PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md).
+
+## DOM and security `[IMPLEMENTED]`
+
+- Every value interpolated into panel HTML goes through `esc()` (`systems/panels.ts`).
+- External links use `target="_blank" rel="noopener noreferrer"`.
+
+## Randomness `[PROPOSED]` (D-014)
+
+Gameplay randomness (spawns, loot, blessings, layouts) uses the injected seeded generator once it exists.
+`Math.random()` stays only for cosmetic effects: particles, idle animation phases.
+
+## Dev-only code `[IMPLEMENTED]`
+
+Debug helpers sit behind `import.meta.env.DEV`, as `window.__game` does, so production builds strip them.
+
+## Generated code `[IMPLEMENTED]`
+
+Never edit `src/generated/*` or `public/art/*` by hand. Change the painters in `scripts/art/` and run `npm run art`.
+The build is deterministic, so a diff in the generated files means the art really changed.
+
+## Tests `[IMPLEMENTED]`
+
+- Tests use `node:test` and `node:assert/strict`, in `tests/*.test.ts`, against the **real** game modules and the
+  committed atlas. Do not mock what can be loaded.
+- Each test states one rule in its name. Fairness and physics rules (R-C3–R-C6) always get a test.
+- Strategy and coverage targets: [production/TESTING_AND_QA.md](production/TESTING_AND_QA.md).
+
+## Commits `[OPEN]` (Q-006)
+
+The project has no git repository yet. Once it does, commit only when the owner asks. The commit conventions (message
+language, author, one change per commit) are the owner's to set. The portfolio uses Norwegian messages and one file
+per commit, but that has not been confirmed for this project.

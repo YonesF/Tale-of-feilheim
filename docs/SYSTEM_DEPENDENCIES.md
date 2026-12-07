@@ -1,0 +1,122 @@
+# System dependencies
+
+What depends on what: in the code today, at runtime, and among the systems still to build. Read the relevant section
+before changing a system, so the change does not break something downstream. Module layout:
+[TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md).
+
+## Module graph today `[IMPLEMENTED]`
+
+```text
+src/main.ts
+ ├─ src/game/index.ts ── game.css, generated/atlas.ts, generated/art.ts, engine/core.ts (loadImage)
+ │   └─ src/game/game.ts
+ │       ├─ engine/core.ts, engine/physics.ts, engine/feel.ts, engine/light.ts
+ │       ├─ world/areas.ts ── world/crypt.ts, generated/atlas.ts,
+ │       │                    content/journey.ts, content/skills.ts ── lib/url.ts (import.meta.env)
+ │       ├─ combat/foes.ts ── engine/core.ts (types), engine/physics.ts, combat/types.ts
+ │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types)
+ │       ├─ systems/hud.ts ── generated/atlas.ts
+ │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts
+ │       ├─ scripts/sound.ts, scripts/achievements.ts, scripts/storage.ts
+ │       └─ aurelheim/index.ts   (type-only import; code loaded by dynamic import())
+ │           ├─ aurelheim/world.ts, foes.ts, aldric.ts ── combat/foes.ts (Foe, walk), combat/types.ts
+ │           ├─ aurelheim/render.ts, audio.ts (── scripts/sound.ts audioGraph)
+ │           └─ generated/aurelheim-atlas.ts
+ └─ scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
+scripts/build-art.ts ── scripts/art/*, scripts/lib/*  →  writes public/art/*, src/generated/*, public/favicon.svg
+tests/*.test.ts ── combat/foes.ts, aurelheim/*, world/crypt.ts, engine/physics.ts, generated/atlas.ts, scripts/lib/png-decode.ts
+```
+
+**Boundaries that hold today:**
+
+- Foes depend only on `combat/types.ts` (`World`, `Box`) and the engine. They never import `Game`.
+- Aurelheim reaches `Game` only through its bundle object and the same `World` API.
+- Area files are pure data builders.
+
+## Runtime couplings `[IMPLEMENTED]`
+
+These links are not visible in the imports, but break things when changed:
+
+| If you change… | …this depends on it |
+| --- | --- |
+| Save field `guardian` | The Guardian spawns already defeated. The crypt's exit gate is open. The memory portal spawns (`spawnCryptPortal`). The map lists the Aurelheim portal |
+| Save field `relics` | `maxHp` (Emberheart), dash cooldown and shield (Phantom Sigil), blade damage (Bloodstone), run speed (Wanderer's Grace), the HUD's relic icons, the `relics` achievement |
+| Save fields `chests` and `read` | Chests stay open. Lore and milestones count as read. The `scholar` achievement uses the read Library branches (session only) |
+| Content ids (chest, shrine, relic, achievement ids) | Saved progress. Renaming one orphans the player's data (CODING_STANDARDS: ids are save data) |
+| Shrine ids and `spawns` keys | Checkpoints (`checkpoint.spawn`) and respawn. Tests check that every crypt checkpoint is a safe spawn |
+| `content/journey.ts` and `content/skills.ts` | **The kingdom's layout:** one milestone per journey entry along the Forgotten Road, one lectern per skill branch in the Library. Removing portfolio content (Q-002) reshapes these areas |
+| Area height (15 rows) | `Game.resize()` sizes the view from `kingdom.rows`, and `camY()` assumes one-screen-tall areas |
+| Atlas frame names in `scripts/art/*` | `FRAMES` lookups in `game.ts`, `hud.ts`, `areas.ts`, the foes, and the tests that measure the drawn weapons |
+| Tile characters in a legend | `Game.buildArea()`, the Aurelheim tile renderer **and** the tests' own copy of the tile-to-cell mapping (TD-006) |
+| `Foe` base class or `World` API | Every foe in both realms, King Aldric, and both test files |
+| `PHYS` (`engine/physics.ts`) | Player movement, every walking foe (`walk()`), level geometry the tests assume reachable (jump heights, dash gaps) |
+
+## Build order for planned systems
+
+`[PROPOSED]` This order follows from the dependencies below; the milestones in
+[DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) follow it. An arrow reads "is needed by".
+
+```mermaid
+flowchart LR
+  VC[Version control] --> SMOKE[Browser smoke test]
+  SMOKE --> REFAC[game.ts split]
+  SAVE[Save v1 + adapter] --> ITEMS
+  DATA[Balance data tables] --> REG[Registries]
+  DATA --> ITEMS[Item and effect model]
+  REG --> REFAC
+  RNG[Seeded RNG] --> LOOT[Loot tables]
+  RNG --> DESC[Descent assembly]
+  INPUT[Input sources + gamepad] --> UIC[UI components]
+  UIC --> PAUSE[Pause + settings]
+  UIC --> INV[Inventory]
+  ITEMS --> INV
+  ITEMS --> RELIC[Relics as items]
+  INV --> EQUIP[Equipment slots]
+  INV --> SHOP[Merchants]
+  SOULS[Soul economy rules] --> SHOP
+  EQUIP --> SMITH[Blacksmith upgrades]
+  SAVE --> QUEST[Quest flags + quests]
+  REFAC --> REALM[Realm module interface]
+  REALM --> HUB[Feilheim hub services]
+  SHOP --> HUB
+  SMITH --> HUB
+  QUEST --> HUB
+  DESC --> SLICE[M2 vertical slice]
+  HUB --> SLICE
+  LOOT --> SLICE
+  EQUIP --> ABIL[Abilities + ember]
+  ABIL --> TREE[Skill tree]
+  TREE --> M3[M3 progression depth]
+  SMITH --> CRAFT[Crafting + materials]
+  CRAFT --> M3
+```
+
+| Order | System | Needs | Why this order |
+| ---: | --- | --- | --- |
+| 1 | Version control | — | No refactor is safe without history and diffs |
+| 2 | Browser smoke test | Version control | Catches regressions the Node tests cannot see (UI, loading, rendering) before refactors begin |
+| 3 | Save v1 and adapter | — | Every new system adds saved state, so the format must be versioned **before** it grows |
+| 4 | Balance data tables | — | Items, modifiers and difficulty all read values from data. Moving them later means touching every system twice |
+| 5 | Registries (foes, entity kinds) | Balance data | New content (elites, new realms) plugs in without editing `Game` |
+| 6 | Split of `game.ts`, in steps | Smoke test, registries | Every system after this one would otherwise grow the 2930-line class |
+| 7 | Seeded RNG | — | Loot tables and descents must be reproducible for testing and fairness checks |
+| 8 | Input sources and gamepad, UI components | — | Inventory, shop and pause screens must work with a controller from the start; adding it afterwards means rebuilding them |
+| 9 | Item and effect model | Balance data, save v1 | Relics, equipment, consumables and blessings become one modifier system instead of string checks in `Game` (TD-016) |
+| 10 | Inventory, equipment, merchants, upgrades | Items, UI components, souls | The vertical slice's economy: souls finally have sinks |
+| 11 | Quests | Save v1 (flags), dialogue | The settlement needs reasons to talk to its people |
+| 12 | Realm module interface | `game.ts` split | Realm III must not repeat TD-005 |
+| 13 | Descent assembly | Seeded RNG, registries | Roguelite runs built from handcrafted chambers (R-R3) |
+| 14 | Abilities (ember), skill tree, attributes | Equipment, balance data | Builds need gear and a resource first, or the tree has nothing to branch from |
+| 15 | Crafting and materials | Upgrades, loot | Deepens the economy after it is proven in M2 |
+| 16 | Desktop packaging spike | Save adapter, input | Proves the Steam path early (M3); the integration itself waits for M9 |
+
+## External dependencies
+
+| Dependency | Used for | Status |
+| --- | --- | --- |
+| Node 24 | Art build and tests (native TypeScript) | `[IMPLEMENTED]`. An older Node cannot run the scripts |
+| Vite 8, TypeScript 6, `@types/node` | Dev server, bundling, type checking | `[IMPLEMENTED]` dev dependencies |
+| Canvas 2D, WebAudio, `localStorage`, `ResizeObserver`, `matchMedia`, Pointer Events | The game at runtime | `[IMPLEMENTED]`. Browsers other than Chromium are untested (`[VALIDATE]`) |
+| Gamepad API | Controller support | `[PROPOSED]` M1 |
+| Electron (candidate) and steamworks.js (candidate) | Desktop build, achievements, Steam Cloud | `[PROPOSED]` (D-013). Spike in M3, integration in M9 |
+| Fonts: Jersey 10, Pixel Operator, Alegreya Sans | UI and text | `[IMPLEMENTED]` self-hosted woff2. Licences still to be bundled (`[VALIDATE]`, [production/ASSET_MANAGEMENT.md](production/ASSET_MANAGEMENT.md)) |

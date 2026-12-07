@@ -1,0 +1,140 @@
+# Reading roadmap
+
+Which docs to read and follow, and in what order: now, and at each milestone. [INDEX.md](INDEX.md) is the map of
+which doc owns which topic; this file is the route through them. It follows
+[DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md): when the milestones change, change this route to match.
+
+**You are here (2026-12-07):** M0, the audit and the docs, is delivered. Stages 1 and 2 come next: get your bearings,
+then the owner's decisions. M1 starts once Q-006 is answered. Update this line when a stage or a milestone is done.
+
+```mermaid
+flowchart LR
+  S1["1 · Get your bearings<br/>CLAUDE.md, status,<br/>vision, audit"] --> S2["2 · Decide<br/>Q-006 first, then<br/>Q-002 to Q-005"]
+  S2 --> S3["3 · Build M1<br/>the task queue and<br/>each task's docs"]
+  S3 --> S4["4 · Design M2<br/>the whole game first,<br/>then each system"]
+  S4 --> S5["5 · Later<br/>one set of docs<br/>per milestone"]
+  style S1 stroke-width:3px
+  style S2 stroke-width:3px
+```
+
+## Stage 1: Get your bearings (now)
+
+Four docs, in this order. Together they give the rules, the state, the goal and the starting point.
+
+| # | Doc | Read it for |
+| ---: | --- | --- |
+| 1 | [CLAUDE.md](../CLAUDE.md) | The rules every session follows, the status tags used in every doc, the Definition of Done |
+| 2 | [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) | One page on where things stand: what works, what is missing, the known bugs |
+| 3 | [PROJECT_VISION.md](PROJECT_VISION.md) | What the game should become: the pillars, the identity to keep, the genre proposal waiting for approval |
+| 4 | [PROJECT_AUDIT.md](PROJECT_AUDIT.md) | The game as it is today: strengths, weaknesses, and what to keep, improve or change |
+
+## Stage 2: Decide what unblocks the work (now, the owner)
+
+The answers are the owner's. Each question in [DECISION_LOG.md](DECISION_LOG.md#open-questions) has a
+recommendation; the docs beside it give the background.
+
+**Before any code changes:**
+
+| Decision | Read first | Unblocks |
+| --- | --- | --- |
+| Q-006 Version control: git, a private remote, the commit conventions | [CURRENT_TASKS.md](CURRENT_TASKS.md#t-001-version-control), [CODING_STANDARDS.md](CODING_STANDARDS.md#commits-open-q-006) | T-001, and with it the rest of M1 |
+| Q-014 The licence; decide it with Q-006 if the code goes to a remote | [ASSET_MANAGEMENT.md](production/ASSET_MANAGEMENT.md#licences-and-provenance) | A remote repository; the release |
+| D-016 The new save format (save v1) | [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#save-v1-proposed-d-016-task-t-003) | T-003 |
+
+**During M1, because M2 cannot start without them:**
+
+| Decision | Read first | Unblocks |
+| --- | --- | --- |
+| Q-002 The portfolio content: CV, portrait, logos, panels (with D-012, the hub services) | [PROJECT_AUDIT.md](PROJECT_AUDIT.md#portfolio-heritage), [ASSET_MANAGEMENT.md](production/ASSET_MANAGEMENT.md#licences-and-provenance) | M2 hub work; the release |
+| Q-003 The genre position (D-008) | [PROJECT_VISION.md](PROJECT_VISION.md#genre-position-proposed-d-008-waiting-for-approval), [ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md) | M2 design |
+| Q-004 The death model (D-009) | [ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md#death-in-a-descent-d-009-waiting-for-q-004) | M2 descents and economy |
+| Q-005 The number scale (D-010) | [DIFFICULTY_AND_BALANCE.md](design/DIFFICULTY_AND_BALANCE.md#proposed-curves), [COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md) | M2 balance |
+| Q-012 How art and audio are made | [ART_DIRECTION.md](production/ART_DIRECTION.md), [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md) | M2 art throughput |
+| Q-010 Keep the browser and touch builds? | [DECISION_LOG.md](DECISION_LOG.md#open-questions) | What M1's tests cover |
+| Q-001 The name, Q-009 languages, Q-007 Aurelheim's role | [STORY_AND_LORE.md](design/STORY_AND_LORE.md), [BOSS_DESIGN.md](design/BOSS_DESIGN.md) | M2 string tables; Aurelheim's keepsake |
+| The other proposals: D-007, D-011, D-014, D-015, D-018 to D-022 | [DECISION_LOG.md](DECISION_LOG.md#decisions) | T-011 (D-014); M2's scope and design |
+
+**Later, each before its milestone:** Q-008 taller areas (M4), Q-011 the scope of 1.0 (after the M2 playtests),
+Q-013 the portfolio achievements (T-014), Q-015 assists (M8), D-013 the desktop wrapper (the M3 spike).
+
+## Stage 3: Build M1, the core foundation (after Q-006)
+
+M1 makes the code safe to grow without changing how the game plays
+([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m1-core-foundation-phase-1)).
+
+**Keep these open all through M1:**
+
+- [CURRENT_TASKS.md](CURRENT_TASKS.md): the queue. Work from the top; each task says when it is done.
+- [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md): how the code is laid out, and where it is going.
+- [CODING_STANDARDS.md](CODING_STANDARDS.md): how new code is written.
+- [TESTING_AND_QA.md](production/TESTING_AND_QA.md): the tests, the regression checklist, the playtest harness, and
+  what "verified" means.
+- [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md): the debt each task pays off.
+
+**Add each task's docs when it starts:**
+
+| Task | Follow |
+| --- | --- |
+| T-001 Version control | [CODING_STANDARDS.md](CODING_STANDARDS.md#commits-open-q-006); TD-011 and TD-012 in [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md#register) |
+| T-002 Browser smoke test | [TESTING_AND_QA.md](production/TESTING_AND_QA.md#layers) and its [playtest harness](production/TESTING_AND_QA.md#playtest-harness) |
+| T-003 Save v1 | [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#persistence); D-016 |
+| T-004 Balance data tables | [DIFFICULTY_AND_BALANCE.md](design/DIFFICULTY_AND_BALANCE.md#configuration-proposed), [COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md#player-kit-implemented), [ENEMY_DESIGN.md](design/ENEMY_DESIGN.md#roster-implemented) |
+| T-005 Foe registry | [ENEMY_DESIGN.md](design/ENEMY_DESIGN.md#enemy-data-and-registry-m1) |
+| T-006 Split `game.ts` | [SYSTEM_DEPENDENCIES.md](SYSTEM_DEPENDENCIES.md), [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#target-architecture-proposed), the [regression checklist](production/TESTING_AND_QA.md#regression-checklist-proposed) |
+| T-007, T-008 Panel and toast bugs | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#known-problems); BUG-001 and BUG-002 in [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md#known-bugs) |
+| T-009 Pause menu and settings | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#screens-to-build-proposed), [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md#settings-to-build-proposed) |
+| T-010 Gamepad | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#principles-proposed); the input budget in [COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md#proposed-expansions-proposed) |
+| T-011 Seeded RNG | [CODING_STANDARDS.md](CODING_STANDARDS.md#randomness-proposed-d-014), [ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md#seeds-d-014) |
+| T-012 Performance baseline | [PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md#how-to-measure) |
+| T-013 to T-020 Clean-ups | The doc named in each task's notes in [CURRENT_TASKS.md](CURRENT_TASKS.md#backlog-m1-after-the-ten-above) |
+
+## Stage 4: Design M2, the vertical slice (before M2 starts)
+
+M2 makes Feilheim complete: quests, gear, an economy with sinks, descents, elites and a mini-boss
+([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-slice-feilheim-complete-phase-2)). Read the docs about the
+whole game first, then the system docs, roughly in the order the systems get built
+([SYSTEM_DEPENDENCIES.md](SYSTEM_DEPENDENCIES.md#build-order-for-planned-systems)).
+
+| # | Docs | Read them for |
+| ---: | --- | --- |
+| 1 | [GAME_DESIGN_DOCUMENT.md](GAME_DESIGN_DOCUMENT.md) | How the systems fit together, and what persists or resets |
+| 2 | [CORE_DESIGN_RULES.md](CORE_DESIGN_RULES.md) | The rules every new feature has to pass |
+| 3 | [ITEMIZATION_AND_LOOT.md](design/ITEMIZATION_AND_LOOT.md), [INVENTORY_SYSTEM.md](design/INVENTORY_SYSTEM.md), [WEAPONS_AND_ARMOR.md](design/WEAPONS_AND_ARMOR.md) | The item and effect model (T-021), the inventory and the equipment |
+| 4 | [ECONOMY_AND_MERCHANTS.md](design/ECONOMY_AND_MERCHANTS.md), [CRAFTING_AND_UPGRADES.md](design/CRAFTING_AND_UPGRADES.md), [PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md) | Merchants, upgrades +0 to +3, salvage, and what souls are spent on |
+| 5 | [QUEST_SYSTEM.md](design/QUEST_SYSTEM.md), [STORY_AND_LORE.md](design/STORY_AND_LORE.md) | Quests v1, the first main-story step, the writing rules |
+| 6 | [REALM_DESIGN.md](design/REALM_DESIGN.md), [WORLD_BUILDING.md](design/WORLD_BUILDING.md) | The realm module interface (T-022), and Feilheim as a hub |
+| 7 | [ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md) | Descent v1: chambers, blessings, the death rules |
+| 8 | [ENEMY_DESIGN.md](design/ENEMY_DESIGN.md), [BOSS_DESIGN.md](design/BOSS_DESIGN.md) | New crypt enemies, elites and the mini-boss |
+| 9 | [DIFFICULTY_AND_BALANCE.md](design/DIFFICULTY_AND_BALANCE.md) | The targets and the tuning method for the playtest round |
+| 10 | [ART_DIRECTION.md](production/ART_DIRECTION.md), [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md), [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md) | New art, Feilheim's music, the main menu, the inventory and shop screens |
+
+To add a piece of content, copy its template from [templates/](templates/): enemy, boss, item, quest or feature.
+
+## Stage 5: Later, one set per milestone
+
+| Milestone | Read before it starts |
+| --- | --- |
+| [M3](DEVELOPMENT_ROADMAP.md#m3-rpg-progression-depth-phase-3) RPG progression depth | [SKILL_TREE.md](design/SKILL_TREE.md); the ember arts in [COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md#proposed-expansions-proposed); the attributes in [PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md#attributes-four-one-per-verb-d-022); the new families in [WEAPONS_AND_ARMOR.md](design/WEAPONS_AND_ARMOR.md); [CRAFTING_AND_UPGRADES.md](design/CRAFTING_AND_UPGRADES.md). For the desktop spike: D-013, [PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md), [STEAM_RELEASE_CHECKLIST.md](production/STEAM_RELEASE_CHECKLIST.md) |
+| [M4](DEVELOPMENT_ROADMAP.md#m4-world-expansion-phase-4) World expansion | [REALM_DESIGN.md](design/REALM_DESIGN.md) with the [realm template](templates/REALM_TEMPLATE.md); [WORLD_BUILDING.md](design/WORLD_BUILDING.md); [ART_DIRECTION.md](production/ART_DIRECTION.md) |
+| [M5](DEVELOPMENT_ROADMAP.md#m5-roguelite-depth-and-replayability-phase-5) Roguelite depth | [ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md#run-modifiers): run modifiers, meta-progression, seeds |
+| [M6](DEVELOPMENT_ROADMAP.md#m6-narrative-and-content-phase-6) Narrative and content | [STORY_AND_LORE.md](design/STORY_AND_LORE.md), [QUEST_SYSTEM.md](design/QUEST_SYSTEM.md) |
+| [M7](DEVELOPMENT_ROADMAP.md#m7-endgame-phase-7) Endgame | [ENDGAME.md](design/ENDGAME.md) |
+| [M8](DEVELOPMENT_ROADMAP.md#m8-polish-and-optimisation-phase-8) Polish and optimisation | [PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md); the accessibility rules in [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md); the mix in [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md); the licence audit in [ASSET_MANAGEMENT.md](production/ASSET_MANAGEMENT.md#licences-and-provenance) |
+| [M9](DEVELOPMENT_ROADMAP.md#m9-steam-release-preparation-phase-9) Steam release | [STEAM_RELEASE_CHECKLIST.md](production/STEAM_RELEASE_CHECKLIST.md) |
+
+## Every session
+
+Every development session starts with the routine in [CLAUDE.md](../CLAUDE.md#start-of-every-session): the status,
+the task queue and the milestone, then the docs the task touches. It ends by updating the docs listed under
+[documentation updates](../CLAUDE.md#documentation-updates-part-of-every-change).
+
+## Look these up when needed
+
+| Doc | Open it when |
+| --- | --- |
+| [INDEX.md](INDEX.md) | You need the doc that owns a topic |
+| [SYSTEM_DEPENDENCIES.md](SYSTEM_DEPENDENCIES.md) | You start a system: what it needs, and what needs it |
+| [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) | You touch an area: its known debt |
+| [DECISION_LOG.md](DECISION_LOG.md) | You wonder why something is the way it is |
+| [CHANGELOG.md](CHANGELOG.md) | You want to know what changed, and when |
+| [templates/](templates/) | You add a realm, an enemy, a boss, an item, a quest or a feature |
