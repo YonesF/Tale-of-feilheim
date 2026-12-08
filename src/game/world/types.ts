@@ -2,16 +2,8 @@
 
 export type AreaId = 'kingdom' | 'hall' | 'library' | 'guild' | 'crypt' | 'aurelheim';
 
-export type FoeKind =
-  | 'skeleton'
-  | 'crow'
-  | 'guardian'
-  | 'dummy'
-  | 'rsword'
-  | 'rsent'
-  | 'rarch'
-  | 'rchamp'
-  | 'aldric';
+/** Open foe kind id; entries are registered in FoeRegistry and verified by tests/foe-registry.test.ts (D-025). */
+export type FoeKind = string;
 
 export type PanelRequest =
   | { kind: 'about' }

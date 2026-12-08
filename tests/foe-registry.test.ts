@@ -14,7 +14,7 @@ import type { Box, World } from '../src/game/combat/types.ts';
 import type { Renderer } from '../src/game/engine/core.ts';
 import { AURELHEIM_FOES } from '../src/game/aurelheim/foes.ts';
 import { buildAurelheim } from '../src/game/aurelheim/world.ts';
-import type { AreaDef, FoeKind } from '../src/game/world/types.ts';
+import type { AreaDef } from '../src/game/world/types.ts';
 
 const T = 16;
 const DEFAULT_CTX: FoeSpawnContext = Object.freeze({ tileSize: T, flags: Object.freeze({}) });
@@ -98,7 +98,7 @@ test('an unregistered or missing foe kind spawns nothing', () => {
   assert.equal(registry.spawn(undefined, 100, 192, DEFAULT_CTX), null);
   // Aurelheim kinds are absent before Aurelheim registers its entries.
   assert.equal(registry.spawn('rsword', 100, 192, DEFAULT_CTX), null);
-  assert.equal(registry.spawn('nonexistent-foe' as FoeKind, 100, 192, DEFAULT_CTX), null);
+  assert.equal(registry.spawn('nonexistent-foe', 100, 192, DEFAULT_CTX), null);
 });
 
 test('adding the same entry twice is harmless and a conflicting entry throws', () => {
@@ -119,7 +119,7 @@ test('adding the same entry twice is harmless and a conflicting entry throws', (
 
 test('a new foe registers with only its own class, data and entry', () => {
   const SHADE_DATA = deepFreeze({ hp: 6, damage: 2 });
-  const SHADE_KIND = 'test-shade' as FoeKind;
+  const SHADE_KIND = 'test-shade';
 
   class TestShade extends Foe {
     readonly kind = SHADE_KIND;

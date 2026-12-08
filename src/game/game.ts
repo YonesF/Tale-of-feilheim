@@ -4,13 +4,14 @@ import { moveBody, Cell, PHYS, type Body, type TileMap } from './engine/physics.
 import { BLADE, DASH, PLAYER_BODY, PLAYER_HEALTH, PLAYER_MOVEMENT } from './data/player.ts';
 import { BLESSINGS, BLESSING_LIST, RELICS, RELIC_IDS, type BlessingId, type RelicId } from './data/relics.ts';
 import { DROPS } from './data/drops.ts';
-import { CROW, GUARDIAN } from './data/feilheim.ts';
+import { GUARDIAN } from './data/feilheim.ts';
 import { Feel } from './engine/feel.ts';
 import { Lighting } from './engine/light.ts';
 import { buildWorld, T } from './world/areas.ts';
 import { CRYPT_REGIONS } from './world/crypt.ts';
 import type { AreaDef, AreaId, EntityDef, PanelRequest } from './world/types.ts';
-import { Crow, Dummy, Guardian, Skeleton, type Foe } from './combat/foes.ts';
+import { FEILHEIM_FOES, type Foe, type Guardian } from './combat/foes.ts';
+import { FoeRegistry } from './combat/registry.ts';
 import { overlap, type Box, type Light, type World } from './combat/types.ts';
 import { GameUI } from './systems/ui.ts';
 import { Hud, RELIC_NAMES } from './systems/hud.ts';
@@ -146,6 +147,7 @@ export class Game {
   private cells = new Uint8Array(0);
   private ents: Ent[] = [];
   private foes: Foe[] = [];
+  private foeRegistry = new FoeRegistry(FEILHEIM_FOES);
   private boss: Guardian | null = null;
   private aldric: KingAldric | null = null;
   private pickups: Pickup[] = [];
@@ -410,6 +412,12 @@ export class Game {
     return this.area.rows * T - this.r.h - (this.area.outdoor ? 8 : 0);
   }
 
+  /** Stores the loaded Aurelheim bundle and registers its foe entries idempotently. */
+  private attachAurelheim(bundle: AurelheimBundle): void {
+    this.au = bundle;
+    this.foeRegistry.registerAll(bundle.foes);
+  }
+
   /** Lazily loads the Aurelheim code & art bundle in the background. */
   private preloadAurelheim(): Promise<AurelheimBundle> {
     if (this.au) return Promise.resolve(this.au);
@@ -417,7 +425,7 @@ export class Game {
       this.auLoad = import('./aurelheim/index.ts')
         .then((m) => m.loadAurelheimBundle())
         .then((bundle) => {
-          this.au = bundle;
+          this.attachAurelheim(bundle);
           return bundle;
         })
         .catch((err) => {
@@ -461,7 +469,7 @@ export class Game {
       then: () => {
         const activate = (bundle: AurelheimBundle) => {
           if (this.ac.signal.aborted) return;
-          this.au = bundle;
+          this.attachAurelheim(bundle);
           this.areas.aurelheim = bundle.buildAurelheim();
           this.r.setSecondaryAtlas(bundle.images.atlas, bundle.frames);
           this.r.prepareTints(['#f6f1e6'], true);
@@ -746,46 +754,26 @@ export class Game {
   }
 
   private spawnFoe(d: EntityDef): void {
-    switch (d.foe) {
-      case 'skeleton':
-        this.foes.push(new Skeleton(d.x, d.y));
-        break;
-      case 'crow': {
-        const range = CROW.roamTiles * T;
-        this.foes.push(new Crow(d.x, d.y, d.x - range, d.x + range));
-        break;
-      }
-      case 'guardian': {
-        const g = new Guardian(d.x, d.y, this.save.progress.flags.guardian);
-        g.onDefeat = () => this.winBoss();
-        this.boss = g;
-        this.foes.push(g);
-        break;
-      }
-      case 'dummy':
-        this.foes.push(new Dummy(d.x, d.y));
-        break;
-      case 'rsword':
-        if (this.au) this.foes.push(new this.au.RoyalSwordsman(d.x, d.y));
-        break;
-      case 'rsent':
-        if (this.au) this.foes.push(new this.au.RoyalSentinel(d.x, d.y));
-        break;
-      case 'rarch':
-        if (this.au) this.foes.push(new this.au.DawnArcher(d.x, d.y));
-        break;
-      case 'rchamp':
-        if (this.au) this.foes.push(new this.au.GildedChampion(d.x, d.y));
-        break;
-      case 'aldric':
-        if (this.au) {
-          const king = new this.au.KingAldric(d.x, d.y);
-          king.onPhase2 = () => this.onAldricPhase2();
-          king.onFinalOverwhelm = (earned) => this.startAldricDefeat(true, earned);
-          this.aldric = king;
-          this.foes.push(king);
-        }
-        break;
+    const foe = this.foeRegistry.spawn(d.foe, d.x, d.y, {
+      tileSize: T,
+      flags: this.save.progress.flags,
+    });
+    if (!foe) return;
+    this.wireBoss(foe);
+    this.foes.push(foe);
+  }
+
+  /** Attaches boss-specific Game hooks until realm modules take ownership (TD-005, D-015). */
+  private wireBoss(foe: Foe): void {
+    if (foe.kind === 'guardian') {
+      const g = foe as Guardian;
+      g.onDefeat = () => this.winBoss();
+      this.boss = g;
+    } else if (foe.kind === 'aldric') {
+      const king = foe as KingAldric;
+      king.onPhase2 = () => this.onAldricPhase2();
+      king.onFinalOverwhelm = (earned) => this.startAldricDefeat(true, earned);
+      this.aldric = king;
     }
   }
 

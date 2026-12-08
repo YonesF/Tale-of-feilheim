@@ -7,8 +7,8 @@
 import { loadImage } from '../engine/core.ts';
 import { AURELHEIM_ART, AURELHEIM_FRAMES } from '../../generated/aurelheim-atlas.ts';
 import { buildAurelheim, AURELHEIM_REGIONS, AURELHEIM_BARRICADES, AURELHEIM_TIMED_GATE } from './world.ts';
-import { AURELHEIM_FOES, RoyalSwordsman, RoyalSentinel, DawnArcher, GildedChampion } from './foes.ts';
-import { KingAldric, ALDRIC_MAX_HP, ALDRIC_PHASE2_HP, ALDRIC_FINAL_HP } from './aldric.ts';
+import { AURELHEIM_FOES } from './foes.ts';
+import { ALDRIC_MAX_HP, ALDRIC_PHASE2_HP, ALDRIC_FINAL_HP } from './aldric.ts';
 import { AURELHEIM_COMBAT } from '../data/aurelheim.ts';
 import type { FoeRegistryEntry } from '../combat/registry.ts';
 import { AurelheimAudio } from './audio.ts';
@@ -23,11 +23,6 @@ export interface AurelheimBundle {
   barricades: typeof AURELHEIM_BARRICADES;
   timedGate: typeof AURELHEIM_TIMED_GATE;
   foes: readonly FoeRegistryEntry[];
-  RoyalSwordsman: typeof RoyalSwordsman;
-  RoyalSentinel: typeof RoyalSentinel;
-  DawnArcher: typeof DawnArcher;
-  GildedChampion: typeof GildedChampion;
-  KingAldric: typeof KingAldric;
   ALDRIC_MAX_HP: number;
   ALDRIC_PHASE2_HP: number;
   ALDRIC_FINAL_HP: number;
@@ -58,11 +53,6 @@ export function loadAurelheimBundle(): Promise<AurelheimBundle> {
       barricades: AURELHEIM_BARRICADES,
       timedGate: AURELHEIM_TIMED_GATE,
       foes: AURELHEIM_FOES,
-      RoyalSwordsman,
-      RoyalSentinel,
-      DawnArcher,
-      GildedChampion,
-      KingAldric,
       ALDRIC_MAX_HP,
       ALDRIC_PHASE2_HP,
       ALDRIC_FINAL_HP,
