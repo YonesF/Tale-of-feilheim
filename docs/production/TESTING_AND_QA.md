@@ -8,10 +8,10 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, Save v1 | `[IMPLEMENTED]`, 50 tests |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, Save v1 | `[IMPLEMENTED]`, 58 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, a panel, Esc to title, second Begin, no console/network errors | `[IMPLEMENTED]` T-002 |
-| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames) and 6-segment seeded combat trace (`669` frames) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-023 |
+| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames) and 5-segment seeded loot trace (`369` frames) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-023, T-024 |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
 | Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
 | Release QA | Platform checklists | Desktop builds, Steam features | `[PROPOSED]` M9 |
@@ -71,6 +71,28 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
   bounds) and `ctx.flags.guardian` (Guardian defeated state);
 - checks unknown/missing kinds spawn nothing (`null`), re-registering an identical entry is a no-op, conflicting
   entries throw, and a standalone fake foe registers with only its own class, data and entry.
+
+**`tests/pickups.test.ts`:**
+
+- drives `Loot` (`src/game/systems/pickups.ts`) with a stub `LootHost`, real `Feel`, real `PlayerCombat`, real
+  `PlayerController`, real `SaveV1` and shared `Body` on a flat `TileMap`, asserting exact equality against
+  `tests/balance-baseline.json` (`browser.drops` and `browser.health.flaskHeal`) where scenarios match:
+  - `drop()` base count, Blessing of Souls multiplier applied before the 40-soul cap, flask roll always drawn after
+    souls, and exact `Math.random()` call order;
+  - `relicFrom()` selecting only missing relics in `RELIC_IDS` order with one `Math.random()` call (even when only one
+    is missing), and the fallback drop when all relics are held;
+  - motion: gravity, `maxFall`, floor bounce snap/restitution/friction/`bounceMinVy`, magnet delay/radius/accel/drag,
+    and no magnet pull while dying;
+  - souls: collect delay and pre-move radius, `+1` and one save write per soul, `0.05 s` sfx throttle surviving area
+    changes, and 2-particle burst;
+  - flasks: collect delay, `placeFlask()` `t = 1` immediate availability, full-health refusal, heal capped at live
+    `maxHp` (base and Emberheart), and live `hp` across two flasks on the same frame;
+  - relics & `grant()`: rise, hang, chase, zero `Math.random()` during the particle ring, save/write/title/hitstop,
+    Emberheart's extra heart (at full health and when hurt), duplicate guard, and `'relics'` achievement only once all
+    four relics are held;
+  - compaction running only above 60 entries while preserving untaken order;
+  - `strikeUrns()` breaking overlapping urns once per swing via `atk.hit`, drawing the soul count after the clay burst,
+    setting hitstop `0.03 s`, and matching baseline min/max urn drops.
 
 **`tests/player.test.ts`:**
 
@@ -147,10 +169,15 @@ exiting non-zero on any mismatch:
   `g.update(1 / 60)` and `g.render(1)` across 6 deterministic segments (`669` frames total: `liveHitAndShove`,
   `playerEdges`, `wardAndInvuln`, `bladeAndBreakables`, `cryptHazards`, `aurelheimCombat`). Each frame records all
   player-trace fields plus `g.combat` (`ward`, `inv`, `hurtT`, `shoveT`, `hurtFlash`, `dying.t`), tracked foe HPs,
-  breakable/hazard state and `g.pickups.length`.
+  breakable/hazard state and `g.loot.pickups.length`.
+- **Seeded loot trace (browser, fresh page after the combat trace):** `browser.lootTrace` drives `g.input`,
+  `g.update(1 / 60)` and `g.render(1)` across 5 deterministic segments (`369` frames total: `dropsAndMotion`,
+  `blessingAndCompaction`, `flasks`, `relics`, `aurelheimKeepsake`). Each frame records player/combat/camera/save
+  state, `saveWrites` (wrapping `g.saves.markDirty`), `fxEmits` (wrapping `g.fx.emit`), `rngCalls`, title text, and
+  compact 64-bit hashes (`<len>#<hex>`) of `pickups`, pickup `draws`, `glows` and crypt `lights`.
 
-- `[PROPOSED]` Run `npm run measure` before and after every change to gameplay code (refactors such as T-006, T-023
-  and T-024–T-025 should keep an exact match; intentional balance changes update `tests/balance-baseline.json` via
+- `[PROPOSED]` Run `npm run measure` before and after every change to gameplay code (refactors such as T-006, T-023,
+  T-024 and T-025 should keep an exact match; intentional balance changes update `tests/balance-baseline.json` via
   `npm run measure -- --update` alongside `tests/balance.test.ts`). This is a proposal and does not change the
   Definition of Done in `CLAUDE.md`.
 
@@ -210,11 +237,12 @@ g.loop.start();                             // hand the clock back
   1. `g.enter('crypt', 'portal', false)`, then set `g.portalAppearT = 1`.
   2. Reset `g.fade = { a: 0, dir: 0, then: null }` and `g.transitioning = false`.
   3. Call `g.enterAurelheim()`.
-- **Read state** from `g.player`, `g.foes`, `g.maxHp`, `g.save` and `g.loop.perf` (all stay on `g`). Player movement,
-  dash, swing and animation state lives on `g.pc` (`facing`, `coyote`, `buffer`, `atk`, `atkBuffer`, `dash`,
+- **Read state** from `g.player`, `g.foes`, `g.ents`, `g.maxHp`, `g.save` and `g.loop.perf` (all stay on `g`). Player
+  movement, dash, swing and animation state lives on `g.pc` (`facing`, `coyote`, `buffer`, `atk`, `atkBuffer`, `dash`,
   `dashBuffer`, `dashCd`, `dashShield`, `airDash`, `anim`, `ghosts`, `ghostT`, `bladeBox()`; T-006, D-026). Player
   health, damage and combat resolution state lives on `g.combat` (`hp`, `ward`, `inv`, `hurtT`, `shoveT`, `hurtFlash`,
-  `dying`, `vulnerable`, `hurtBox()`, `hurtPlayer()`, `shove()`; T-023, D-027).
+  `dying`, `vulnerable`, `hurtBox()`, `hurtPlayer()`, `shove()`; T-023, D-027). Pickups, drops and relic spawning live
+  on `g.loot` (`pickups`, `drop()`, `relicFrom()`; T-024, D-028).
 - **Use it for** exact situations (a frame-perfect dash through an attack, a boss phase) and for measuring. It does
   not replace playing by hand.
 - In a narrow browser pane, real-size screenshots need a larger window or a headless browser.

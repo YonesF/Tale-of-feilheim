@@ -81,8 +81,8 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 
 | Field | Content |
 | --- | --- |
-| Status | **In progress** (T-001, T-015, T-002, T-003, T-004, T-005, T-006, T-023 done) |
-| Next tasks | T-024 → T-025 (need approval), T-007 → T-010 in [CURRENT_TASKS.md](CURRENT_TASKS.md) |
+| Status | **In progress** (T-001, T-015, T-002, T-003, T-004, T-005, T-006, T-023, T-024 done) |
+| Next tasks | T-025 (needs approval), T-007 → T-010 in [CURRENT_TASKS.md](CURRENT_TASKS.md) |
 
 ## M2: Vertical slice, Feilheim complete (Phase 2)
 

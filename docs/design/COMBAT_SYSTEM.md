@@ -11,8 +11,9 @@ All values live in `src/game/data/player.ts` and `src/game/data/relics.ts` (move
 `bladeBox()`, afterimages, animation selection and drawing live in `src/game/systems/player.ts` (`PlayerController`,
 T-006, D-026). Player health, ward, invulnerability, stun, flash, death state, `vulnerable`, `hurtBox()`,
 `hurtPlayer()`, `shove()`, `die()`, `resolveBlade()` (against foes) and `impact()` live in `src/game/systems/combat.ts`
-(`PlayerCombat`, T-023, D-027); non-foe breakables (`strikeBreakables()` for urns, the hollow wall and Aurelheim
-barricades) stay in `src/game/game.ts` behind a host hook (TD-023).
+(`PlayerCombat`, T-023, D-027); non-foe breakables dispatch through `Game.strikeBreakables()` — urns live in
+`src/game/systems/pickups.ts` (`Loot.strikeUrns()`, T-024, D-028), while the hollow wall and Aurelheim barricades stay
+in `src/game/game.ts` (TD-023).
 
 ### Movement (`PHYS` in `src/game/data/player.ts`, re-exported from `src/game/engine/physics.ts`)
 

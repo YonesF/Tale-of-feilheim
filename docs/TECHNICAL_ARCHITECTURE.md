@@ -25,13 +25,13 @@ index.html               title screen, game stage, toast host
 src/main.ts              boot: CSS, art URLs, icon sprite, Begin/quit flow
 src/game/
   index.ts               startAdventure(): inject game.css, load images, new Game
-  game.ts                class Game: simulation, pickups, traps, breakables, arenas, Aurelheim glue, rendering
+  game.ts                class Game: simulation, traps, remaining breakables, arenas, Aurelheim glue, rendering
   game.css               styles for the game's DOM layer
   engine/                core.ts (Loop, Input, Renderer, Particles, loadImage), physics.ts, feel.ts, light.ts
   data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables)
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
-  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), save.ts (Save v1)
+  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), save.ts (Save v1)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
 src/scripts/             sound.ts, achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
@@ -41,7 +41,7 @@ src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas
 scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, art/* (painters, palettes), lib/* (pixmap, PNG, CDP)
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
-tests/                   adventure.test.ts, aurelheim.test.ts, balance.test.ts, combat.test.ts, foe-registry.test.ts, player.test.ts, save.test.ts, balance-baseline.json
+tests/                   adventure.test.ts, aurelheim.test.ts, balance.test.ts, combat.test.ts, foe-registry.test.ts, pickups.test.ts, player.test.ts, save.test.ts, balance-baseline.json
 ```
 
 ## Runtime flow
@@ -131,9 +131,13 @@ tests/                   adventure.test.ts, aurelheim.test.ts, balance.test.ts, 
 - **Player combat:** `PlayerCombat` (`src/game/systems/combat.ts`, D-027, T-023) owns player health, ward,
   invulnerability, stun, flash and death state plus `vulnerable`, `hurtBox()`, `hurtPlayer()`, `shove()`, `die()`,
   `resolveBlade()` and `impact()` behind a Node-safe `CombatHost`, sharing `Game.player`, `PlayerController` and `Feel`.
+- **Pickups, drops and urns:** `Loot` (`src/game/systems/pickups.ts`, D-028, T-024) owns pickups (souls, ember flasks,
+  relics), `drop()`, `relicFrom()`, `grant()`, `updatePickups()`, pickup drawing/glows/lights and `strikeUrns()` behind
+  a Node-safe `LootHost`, sharing `Game.player`, `PlayerCombat`, `Feel` and `SaveV1`.
 - **Hits:**
   - `PlayerCombat.resolveBlade()` checks `this.pc.bladeBox()` against every foe's `hurtbox()` in view and then invokes
-    `Game.strikeBreakables()` for urns, the hollow wall and Aurelheim barricades (TD-023);
+    `Game.strikeBreakables()`, which dispatches urns to `Loot.strikeUrns()` (T-024, D-028) before checking the hollow
+    wall and Aurelheim barricades (TD-023);
   - each foe's `attackBox()` and Guardian shockwaves are checked against `this.combat.hurtBox()`, delegating damage and
     shoves to `PlayerCombat` (as do `World.hurtPlayer()` and `World.shove()`);
   - Aurelheim projectiles, beams, runes and slashes are resolved in `Game.updateAurelheimSystems()`.
@@ -259,7 +263,7 @@ approval where rule 2 of CLAUDE.md applies.
 | --- | --- | --- |
 | `src/game/data/` balance and content tables (player, blade, dash, relics, blessings, foes, drops, bosses) | Tuning without code changes (R-D3) | `[IMPLEMENTED]` T-004 (`src/game/data/*.ts`, `tests/balance.test.ts`, `npm run measure`) |
 | Registries: `FoeKind` → factory, entity kind → handler | New content without editing the core (TD-004) | `[PARTIAL]` Foe registry & open `FoeKind` `[IMPLEMENTED]` in T-005 (D-025); entity-kind handlers, area registration, `AreaId` and boss wiring remain open |
-| Systems split out of `Game`: player controller, combat resolution, pickups and economy, traps, arena and boss flow, area loader, world renderer | Smaller files with clear owners (TD-001) | `[PARTIAL]` Player controller (`src/game/systems/player.ts`, T-006, D-026) and combat resolution (`src/game/systems/combat.ts`, T-023, D-027) `[IMPLEMENTED]`; next: T-024 pickups and economy, T-025 traps |
+| Systems split out of `Game`: player controller, combat resolution, pickups and economy, traps, arena and boss flow, area loader, world renderer | Smaller files with clear owners (TD-001) | `[PARTIAL]` Player controller (`src/game/systems/player.ts`, T-006, D-026), combat resolution (`src/game/systems/combat.ts`, T-023, D-027) and pickups, drops and urns (`src/game/systems/pickups.ts`, T-024, D-028) `[IMPLEMENTED]`; next: T-025 traps |
 | `RealmModule` interface: `load()`, `onEnter()`, `update()`, `render()`, `onLeave()`, plus its own state | Realm III and later plug in without touching `Game` (D-015) | Move Aurelheim's arrays and systems behind it |
 | Seeded RNG (`createRng(seed)`), passed down instead of calling `Math.random()` | Reproducible descents and deterministic tests (D-014) | Wrap and inject; keep `Math.random()` only for cosmetic particles |
 | Save v1 and the storage adapter | Safety for saves; Steam Cloud later (D-016) | `[IMPLEMENTED]` T-003 (`src/game/systems/save.ts`) |

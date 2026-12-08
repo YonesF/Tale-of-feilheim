@@ -42,6 +42,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-025 | 2026-12-08 | Foe registry: stateless `{ def: { kind }, create(x, y, ctx) }` entries per realm, open `FoeKind`, boss wiring kept in `Game` until D-015 | Implemented |
 | D-026 | 2026-12-08 | Player controller extraction: move movement, jump, dash, swing, afterimages, animation and drawing into Node-safe `PlayerController` (`src/game/systems/player.ts`) behind `PlayerHost`, with `g.pc` harness alias | Implemented |
 | D-027 | 2026-12-08 | Combat resolution extraction: move player health, damage, shove, die, `resolveBlade()` (foes) and `impact()` into Node-safe `PlayerCombat` (`src/game/systems/combat.ts`) behind `CombatHost`, with `g.combat` harness alias | Implemented |
+| D-028 | 2026-12-08 | Pickups, drops and urns extraction: move pickups, soul magnet, flask/relic collection, drops, relic grants, pickup rendering/lights and breakable urns into Node-safe `Loot` (`src/game/systems/pickups.ts`) behind `LootHost`, with `g.loot` harness alias | Implemented |
 
 ### D-001: A standalone game project
 
@@ -268,6 +269,41 @@ The places stay; the portfolio panels go.
 - **Consequences:** `src/game/game.ts` shrinks from 2,761 to 2,678 lines (−83 lines; TD-001 partially paid), combat
   resolution and damage rules are unit-tested in Node (`tests/combat.test.ts`, 9 tests), TD-022 remains open, and
   D-014 and D-015 stay Proposed.
+
+### D-028: Pickups, drops and urns extraction (T-024)
+
+- **Approval:** approved by the owner on 2026-12-08 through the T-024 prompt (including urns). T-025 still needs its
+  own approval.
+- **What moved:** into `src/game/systems/pickups.ts` (`Loot`, 233 lines):
+  - State & types: `pickups` (assignable array field), `soulSfxT` (surviving area transitions), `Pickup`, `UrnTarget`,
+    and the `CLAY` / `SOUL` particle palettes.
+  - Logic: `clearForArea()`, `placeFlask()`, `drop()`, `relicFrom()`, `grant()`, `updatePickups()` (motion, soul
+    magnet, soul/flask/relic collection, compaction above 60 entries), `drawPickups()`, `drawGlows()`, `addLights()`
+    and `strikeUrns()`.
+- **The interface:**
+  - Node-safe: no `window`, `document` or `import.meta.env` at import time; nothing imported from `src/game/aurelheim/`,
+    `src/game/data/aurelheim.ts`, or `src/game/world/areas.ts` (`tileSize` is passed to the constructor so TD-020 stays
+    isolated); no new per-frame allocations.
+  - Holds the shared `Body` (`g.player`), `PlayerCombat`, `Feel` and readonly `SaveV1` directly, and reads relic names
+    and texts straight from `RELICS` in `src/game/data/relics.ts`.
+  - Side effects and live game-state checks pass through `LootHost` (`sfx`, `burst`, `emitParticle`, `showTitle`,
+    `unlockRelics`, `groundAt`, `time`, `hasSoulsBlessing`, `maxHp`, `hasRelic`, `writeSave`), reaching
+    `this.saves.markDirty()` and `this.fx.emit` dynamically at call time (never holding bound copies).
+  - Moved members keep the names used by the harness (`pickups`, `drop()`, `relicFrom()`), and `World.drop()` keeps its
+    signature and delegates to `this.loot.drop()`.
+- **What stays in `Game`:** `maxHp`, `has()`, `blessing` and `save` (`Game.writeSave()` → `SaveManager.markDirty()`
+  remains the single write path); all callers at their exact points (`World.drop`, `interact()` chest opening and
+  delayed dialogue/panels, `winBoss()` Guardian relic, `buildArea()` clearing and placing area flasks,
+  `strikeBreakables()` running `loot.strikeUrns()` first before the hollow wall and Aurelheim barricades); the HUD
+  reading souls and relics from `save`; and BUG-005 (left untouched for T-019).
+- **Harness alias and loot trace:** `scripts/measure.ts` routes moved pickup state through one `const lt = g.loot;`
+  alias per `cdp.evaluate` block (introduced on untouched code as `const lt = g;`) and adds a 5-segment (`369`-frame)
+  seeded loot trace (`browser.lootTrace`) proved against all 12 intentional breaks before extraction (after tuning the
+  urn segment seed from `0x10a3` to `0x10a5` so Break #3 failed cleanly), with `tests/balance-baseline.json`
+  byte-identical from commit `1d82156` to `HEAD`.
+- **Consequences:** `src/game/game.ts` shrinks from 2,678 to 2,555 lines (−123 lines; −370 lines total since before
+  T-006; TD-001 and TD-023 partially paid), pickup/drop/urn rules are unit-tested in Node (`tests/pickups.test.ts`, 8
+  tests), BUG-005, TD-021 and TD-022 stay unchanged, and D-014 and D-015 stay Proposed.
 
 ## Open questions
 

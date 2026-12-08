@@ -3,6 +3,62 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-08: Pickups, drops and urns extraction and seeded loot trace (T-024, D-028, TD-001, TD-023)
+
+### Added
+
+- `src/game/systems/pickups.ts` (233 lines): Node-safe `Loot` behind `LootHost` (no browser globals, zero Aurelheim
+  imports, no `world/areas.ts` import), owning `pickups`, `soulSfxT`, `Pickup`, `UrnTarget`, `clearForArea()`,
+  `placeFlask()`, `drop()`, `relicFrom()`, `grant()`, `updatePickups()`, `drawPickups()`, `drawGlows()`, `addLights()`,
+  `strikeUrns()`, and the `CLAY`/`SOUL` palettes.
+- `tests/pickups.test.ts`: 8 Node unit tests driving `Loot` with a stub `LootHost`, real `Feel`, real `PlayerCombat`,
+  real `PlayerController`, real `SaveV1` and shared `Body` on a flat `TileMap`, asserting exact equality with
+  `tests/balance-baseline.json` (`browser.drops` and `browser.health.flaskHeal`).
+- Seeded loot trace (`browser.lootTrace`) in `scripts/measure.ts` (recorded on untouched code in `191c415` and tuned
+  urn seed `0x10a5` in `1d82156`): 5 segments (`369` frames total: `dropsAndMotion`, `blessingAndCompaction`, `flasks`,
+  `relics`, `aurelheimKeepsake`) hashing `pickups`, `draws`, `glows` and crypt `lights` and proved against all 12
+  intentional breaks before extraction.
+
+### Changed
+
+- T-023 follow-up (`ed68ac4`): clarified TD-024 (`40 px` blade view margin stayed in `Game.update()`), updated stale
+  combat pointers in `docs/CORE_DESIGN_RULES.md` (`R-C7`) and `docs/design/ITEMIZATION_AND_LOOT.md`, and tightened the
+  `finishSwingIfDone()` comment in `src/game/systems/player.ts`.
+- `scripts/measure.ts`: routed moved pickup state (`pickups`, `drop()`, `relicFrom()`) through `const lt = g;` per
+  `cdp.evaluate` block on untouched code first (`bee45e7`), then switched only those four alias lines to
+  `const lt = g.loot;` during extraction (`b51f52f`).
+- `src/game/game.ts`: wired `this.loot = new Loot(this.player, this.combat, this.feel, this.save, T, host)`, delegated
+  `World.drop()`, chest/boss drops, pickup update/drawing/glows/crypt lights and urn breaking (`Loot.strikeUrns()` first
+  in `Game.strikeBreakables()`) to `this.loot`, and kept BUG-005 untouched for T-019, shrinking `game.ts` from 2,678 to
+  2,555 lines (−123 lines; −370 total since before T-006).
+- Docs updated for D-028 (Implemented), TD-001 (Partial), TD-013 (58 tests + loot trace), TD-023 (Partial: urns done),
+  new proposal TD-025 (inline pickup/drop/urn constants), BUG-005 location (`Game.interact()`, `Loot.relicFrom()`,
+  `Loot.clearForArea()`), and T-024 (Done): `docs/DECISION_LOG.md`, `docs/TECHNICAL_DEBT.md`,
+  `docs/design/ITEMIZATION_AND_LOOT.md`, `docs/design/COMBAT_SYSTEM.md`, `docs/TECHNICAL_ARCHITECTURE.md`,
+  `docs/SYSTEM_DEPENDENCIES.md`, `CLAUDE.md`, `docs/production/TESTING_AND_QA.md`, `docs/CURRENT_TASKS.md`,
+  `docs/DEVELOPMENT_STATUS.md`, `docs/DEVELOPMENT_ROADMAP.md` and `docs/READING_ROADMAP.md`.
+
+### Verified
+
+- Baseline integrity: 0 pre-existing values changed when recording `browser.lootTrace` on untouched code (`191c415` /
+  `1d82156`); all 12 intentional breaks caught before extraction; `tests/balance-baseline.json` remained byte-identical
+  from `1d82156` to `HEAD`; `git diff 1d82156 HEAD -- scripts` touches only the four `const lt = g;` → `const lt = g.loot;`
+  alias lines.
+- `npm run check`: clean.
+- `npm test`: 58/58 pass (8 new `Loot` tests; all existing test suites untouched).
+- `npm run build`: succeeded (separate `dist/bundle/aurelheim-*.js` lazy chunk preserved; 0 Aurelheim
+  bundle/foe/render/audio code in `dist/bundle/index-*.js`).
+- `npm run smoke`: 5/5 passed (Chrome).
+- `npm run measure`: exact match against `tests/balance-baseline.json` (including all 759 player-trace, 669
+  combat-trace and 369 loot-trace frames).
+- Regression checklist steps 8, 9 and 12 run scripted over CDP against a live Vite dev server
+  (`localStorage['yf:sound'] = 'off'`, 0 console/network errors) with 7 screenshots verified (urn breaking with 3
+  souls, souls magnetised mid-flight, flask drunk while hurt healing 2 → 4 hearts, relic rising from `trial` chest,
+  Phantom Sigil title card, Guardian's Wanderer's Grace relic with open gates and golden portal, and HUD showing 33
+  souls and 2 relics after a 1.35 s debounce wait and page reload).
+- `git ls-files --eol`: every new and changed file is `i/lf` with no `w/mixed`.
+- Link and anchor check across `CLAUDE.md` and `docs/`: all local links and anchors resolve.
+
 ## 2026-12-08: Combat resolution extraction and seeded combat trace (T-023, D-027, TD-001)
 
 ### Added
