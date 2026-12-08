@@ -129,7 +129,7 @@ tests/                   adventure.test.ts, aurelheim.test.ts, balance.test.ts, 
   dash, swing timers and `bladeBox()`, afterimages, animation selection and player drawing behind a Node-safe
   `PlayerHost` interface, mutating `Game.player`'s shared `Body` in place.
 - **Hits:**
-  - `Game.resolveBlade()` checks `this.pc.bladeBox()` against every foe's `hurtbox()` (T-023);
+  - `Game.resolveBlade()` checks `this.pc.bladeBox()` against every foe's `hurtbox()`;
   - each foe's `attackBox()` is checked against the player's hurt box;
   - Aurelheim projectiles, beams, runes and slashes are resolved in `Game.updateAurelheimSystems()`.
 - **Spawning:** `Game` owns a `FoeRegistry` (`src/game/combat/registry.ts`, D-025) initialised with `FEILHEIM_FOES`

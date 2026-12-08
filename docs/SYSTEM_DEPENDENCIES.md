@@ -16,7 +16,7 @@ src/main.ts
  │       │                    content/journey.ts, content/skills.ts ── lib/url.ts (import.meta.env)
  │       ├─ combat/registry.ts (FoeRegistry; no browser globals)
  │       ├─ combat/foes.ts ── data/feilheim.ts, combat/registry.ts (types), engine/core.ts (types), engine/physics.ts, combat/types.ts
- │       ├─ systems/player.ts ── engine/physics.ts, data/player.ts, data/relics.ts (PlayerController, PlayerHost; no browser globals)
+ │       ├─ systems/player.ts ── engine/physics.ts, data/player.ts, data/relics.ts, engine/core.ts (types), combat/types.ts (types), scripts/sound.ts (types) (PlayerController, PlayerHost; no browser globals)
  │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types)
  │       ├─ systems/hud.ts ── data/relics.ts, generated/atlas.ts
  │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts
