@@ -1,7 +1,7 @@
 /** Adventure Mode: world simulation, rendering and interaction. */
 import { Loop, Input, Renderer, Particles, type Action } from './engine/core.ts';
-import { moveBody, Cell, PHYS, type Body, type TileMap } from './engine/physics.ts';
-import { BLADE, DASH, PLAYER_BODY, PLAYER_HEALTH, PLAYER_MOVEMENT } from './data/player.ts';
+import { Cell, PHYS, type Body, type TileMap } from './engine/physics.ts';
+import { BLADE, PLAYER_BODY, PLAYER_HEALTH } from './data/player.ts';
 import { BLESSINGS, BLESSING_LIST, RELICS, RELIC_IDS, type BlessingId, type RelicId } from './data/relics.ts';
 import { DROPS } from './data/drops.ts';
 import { GUARDIAN } from './data/feilheim.ts';
@@ -1132,27 +1132,6 @@ export class Game {
     this.ui.showTitle('The ember gutters…', 'and is rekindled where you last rested');
   }
 
-  private startAttack(): void {
-    this.pc.atk = { t: 0, dir: this.pc.facing, hit: new Set(), struck: false };
-    this.pc.atkBuffer = 0;
-    this.tried.strike = true;
-    sfx('swing');
-  }
-
-  private startDash(dir: number): void {
-    const p = this.player;
-    this.pc.dash = { t: 0, dir };
-    this.pc.facing = dir;
-    this.pc.dashBuffer = 0;
-    this.tried.dash = true;
-    this.pc.atk = null;
-    if (!p.grounded) this.pc.airDash = false;
-    this.pc.dashShield = DASH.duration + (this.has('phantom-sigil') ? RELICS['phantom-sigil'].dashShieldExtra : DASH.shieldExtra);
-    this.pc.ghostT = 0;
-    sfx('dash');
-    if (p.grounded) this.burst(p.x + p.w / 2 - dir * 6, p.y + p.h - 1, 5, STONE, 40, 1, 0.4);
-  }
-
   /** Resolves the blade against everything it can touch, once per swing per target. */
   private resolveBlade(): void {
     const a = this.pc.atk;
@@ -1867,10 +1846,7 @@ export class Game {
     this.hurtT = Math.max(0, this.hurtT - sdt);
     this.shoveT = Math.max(0, this.shoveT - sdt);
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
-    this.pc.dashCd = Math.max(0, this.pc.dashCd - sdt);
-    this.pc.dashShield = Math.max(0, this.pc.dashShield - sdt);
-    this.pc.atkBuffer = Math.max(0, this.pc.atkBuffer - sdt);
-    this.pc.dashBuffer = Math.max(0, this.pc.dashBuffer - sdt);
+    this.pc.tickTimers(sdt);
 
     const locked =
       this.ui.busy ||
@@ -1932,87 +1908,8 @@ export class Game {
         this.interact(this.near);
         move = 0;
       }
-      if (inp.wasPressed('jump') || (inp.wasPressed('up') && !this.near)) this.pc.buffer = PHYS.buffer;
-      if (inp.wasPressed('attack')) this.pc.atkBuffer = BLADE.buffer;
-      if (inp.wasPressed('dash')) this.pc.dashBuffer = DASH.buffer;
     }
-    if (p.grounded) this.pc.airDash = true;
-    const canAct = !locked && !stunned;
-    if (canAct && this.pc.dashBuffer > 0 && !this.pc.dash && this.pc.dashCd <= 0 && (p.grounded || this.pc.airDash)) this.startDash(move || this.pc.facing);
-    else if (canAct && this.pc.atkBuffer > 0 && !this.pc.dash && (!this.pc.atk || this.pc.atk.t >= BLADE.chainAt)) {
-      if (move) this.pc.facing = move;
-      this.startAttack();
-    }
-
-    const run = PHYS.run * (this.has('wanderers-grace') ? RELICS['wanderers-grace'].runMultiplier : 1);
-    if (this.pc.dash) {
-      const d = this.pc.dash;
-      d.t += sdt;
-      p.vx = d.dir * DASH.speed;
-      p.vy = 0;
-      this.pc.ghostT -= sdt;
-      if (this.pc.ghostT <= 0) {
-        this.pc.ghostT = 0.028;
-        this.pc.ghosts.push({ key: `hero.dash.${Math.floor(d.t * 20) % 2}`, x: p.x + p.w / 2, y: p.y + p.h + 1, flip: d.dir < 0, life: 0.22 });
-      }
-      if (d.t >= DASH.duration) {
-        this.pc.dash = null;
-        p.vx = d.dir * run;
-        this.pc.dashCd =
-          (this.has('phantom-sigil') ? RELICS['phantom-sigil'].dashCooldown : DASH.cooldown) *
-          (this.blessing === 'wind' ? BLESSINGS.wind.dashCooldownMultiplier : 1);
-      }
-    } else if (stunned || this.dying) {
-      const dmp = PHYS.decel * sdt * PLAYER_MOVEMENT.stunDecelFactor;
-      p.vx = Math.abs(p.vx) <= dmp ? 0 : p.vx - Math.sign(p.vx) * dmp;
-    } else {
-      const control = p.grounded ? 1 : PHYS.airControl;
-      // Planting your feet to swing slows you down.
-      const cap = this.pc.atk && p.grounded && this.pc.atk.t < BLADE.doneAt ? run * PLAYER_MOVEMENT.attackSlowFactor : run;
-      if (move !== 0) {
-        p.vx += move * PHYS.accel * control * sdt;
-        p.vx = Math.max(-cap, Math.min(cap, p.vx));
-        if (!this.pc.atk) this.pc.facing = move;
-      } else {
-        const d = PHYS.decel * sdt * (p.grounded ? 1 : PLAYER_MOVEMENT.airDecelFactor);
-        p.vx = Math.abs(p.vx) <= d ? 0 : p.vx - Math.sign(p.vx) * d;
-      }
-      if (Math.abs(p.vx) > cap) p.vx = Math.sign(p.vx) * Math.max(cap, Math.abs(p.vx) - PHYS.decel * sdt);
-    }
-
-    if (!this.pc.dash) {
-      this.pc.coyote = p.grounded ? PHYS.coyote : Math.max(0, this.pc.coyote - sdt);
-      this.pc.buffer = Math.max(0, this.pc.buffer - sdt);
-      if (this.pc.buffer > 0 && this.pc.coyote > 0 && !locked && !stunned) {
-        p.vy = -PHYS.jump;
-        this.pc.buffer = 0;
-        this.pc.coyote = 0;
-        // A jump cancels the tail of a swing.
-        if (this.pc.atk && this.pc.atk.t >= BLADE.activeEnd) this.pc.atk = null;
-        sfx('jump');
-      }
-      if (p.vy < -PHYS.jumpCut && !inp.isDown('jump') && !inp.isDown('up') && !stunned) p.vy = -PHYS.jumpCut;
-      // Heavier fall and a brief float at the apex make jumps land crisply.
-      const holding = inp.isDown('jump') || inp.isDown('up');
-      const gravity =
-        p.vy > 0
-          ? PHYS.gravity * PLAYER_MOVEMENT.fallGravityMultiplier
-          : Math.abs(p.vy) < PLAYER_MOVEMENT.apexVyThreshold && holding
-            ? PHYS.gravity * PLAYER_MOVEMENT.apexGravityMultiplier
-            : PHYS.gravity;
-      p.vy = Math.min(PHYS.maxFall, p.vy + gravity * sdt);
-    }
-
-    const landed = moveBody(p, sdt, this.map);
-    if (this.pc.dash && p.vx === 0) {
-      // Dashed into a wall.
-      this.pc.dash = null;
-      this.pc.dashCd = DASH.wallBounceCooldown;
-    }
-    if (landed) {
-      sfx('land');
-      for (let i = 0; i < 5; i++) this.fx.emit(p.x + p.w / 2 + (Math.random() - 0.5) * 8, p.y + p.h - 1, (Math.random() - 0.5) * 40, -20 - Math.random() * 20, 0.35, '#50515f', 1, 1);
-    }
+    this.pc.stepMovement(sdt, this.map, inp, move, Boolean(this.near), locked, stunned, Boolean(this.dying));
     // Remember the last solid footing (for pits).
     if (p.grounded && !this.returning && !this.dying) {
       const row = Math.floor((p.y + p.h + 1) / T);
@@ -2026,10 +1923,9 @@ export class Game {
     }
 
     // The blade.
-    if (this.pc.atk) {
-      this.pc.atk.t += sdt;
+    if (this.pc.advanceSwing(sdt)) {
       this.resolveBlade();
-      if (this.pc.atk && this.pc.atk.t >= BLADE.doneAt) this.pc.atk = null;
+      this.pc.finishSwingIfDone();
     }
 
     // Illusory wall

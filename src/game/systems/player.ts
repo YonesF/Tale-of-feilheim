@@ -4,8 +4,9 @@
  * No browser globals at import time; side effects go through PlayerHost.
  */
 import type { Action, Renderer } from '../engine/core.ts';
-import type { Body } from '../engine/physics.ts';
-import { BLADE } from '../data/player.ts';
+import { moveBody, PHYS, type Body, type TileMap } from '../engine/physics.ts';
+import { BLADE, DASH, PLAYER_MOVEMENT } from '../data/player.ts';
+import { BLESSINGS, RELICS } from '../data/relics.ts';
 import type { Box } from '../combat/types.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 
@@ -115,6 +116,147 @@ export class PlayerController {
     this.atk = null;
     this.dash = null;
     this.dashShield = 0;
+  }
+
+  /** Advances cooldown, shield and input-buffer timers on scaled dt. */
+  tickTimers(sdt: number): void {
+    this.dashCd = Math.max(0, this.dashCd - sdt);
+    this.dashShield = Math.max(0, this.dashShield - sdt);
+    this.atkBuffer = Math.max(0, this.atkBuffer - sdt);
+    this.dashBuffer = Math.max(0, this.dashBuffer - sdt);
+  }
+
+  private startAttack(): void {
+    this.atk = { t: 0, dir: this.facing, hit: new Set(), struck: false };
+    this.atkBuffer = 0;
+    this.host.onTriedStrike();
+    this.host.sfx('swing');
+  }
+
+  private startDash(dir: number): void {
+    const p = this.body;
+    this.dash = { t: 0, dir };
+    this.facing = dir;
+    this.dashBuffer = 0;
+    this.host.onTriedDash();
+    this.atk = null;
+    if (!p.grounded) this.airDash = false;
+    this.dashShield = DASH.duration + (this.host.hasRelic('phantom-sigil') ? RELICS['phantom-sigil'].dashShieldExtra : DASH.shieldExtra);
+    this.ghostT = 0;
+    this.host.sfx('dash');
+    if (p.grounded) this.host.dashBurst(p.x + p.w / 2 - dir * 6, p.y + p.h - 1);
+  }
+
+  /**
+   * Buffers jump/attack/dash (after Game handles interaction), runs dash/run/stun
+   * velocity, coyote/jump/jump-cut/apex gravity, tile collision, dash wall bounce
+   * and landing effects. Zero per-frame allocations in the hot path.
+   */
+  stepMovement(
+    sdt: number,
+    map: TileMap,
+    inp: PlayerInput,
+    move: number,
+    nearPresent: boolean,
+    locked: boolean,
+    stunned: boolean,
+    dying: boolean,
+  ): void {
+    const p = this.body;
+    if (!locked && !stunned) {
+      if (inp.wasPressed('jump') || (inp.wasPressed('up') && !nearPresent)) this.buffer = PHYS.buffer;
+      if (inp.wasPressed('attack')) this.atkBuffer = BLADE.buffer;
+      if (inp.wasPressed('dash')) this.dashBuffer = DASH.buffer;
+    }
+    if (p.grounded) this.airDash = true;
+    const canAct = !locked && !stunned;
+    if (canAct && this.dashBuffer > 0 && !this.dash && this.dashCd <= 0 && (p.grounded || this.airDash)) this.startDash(move || this.facing);
+    else if (canAct && this.atkBuffer > 0 && !this.dash && (!this.atk || this.atk.t >= BLADE.chainAt)) {
+      if (move) this.facing = move;
+      this.startAttack();
+    }
+
+    const run = PHYS.run * (this.host.hasRelic('wanderers-grace') ? RELICS['wanderers-grace'].runMultiplier : 1);
+    if (this.dash) {
+      const d = this.dash;
+      d.t += sdt;
+      p.vx = d.dir * DASH.speed;
+      p.vy = 0;
+      this.ghostT -= sdt;
+      if (this.ghostT <= 0) {
+        this.ghostT = 0.028;
+        this.ghosts.push({ key: `hero.dash.${Math.floor(d.t * 20) % 2}`, x: p.x + p.w / 2, y: p.y + p.h + 1, flip: d.dir < 0, life: 0.22 });
+      }
+      if (d.t >= DASH.duration) {
+        this.dash = null;
+        p.vx = d.dir * run;
+        this.dashCd =
+          (this.host.hasRelic('phantom-sigil') ? RELICS['phantom-sigil'].dashCooldown : DASH.cooldown) *
+          (this.host.hasWindBlessing() ? BLESSINGS.wind.dashCooldownMultiplier : 1);
+      }
+    } else if (stunned || dying) {
+      const dmp = PHYS.decel * sdt * PLAYER_MOVEMENT.stunDecelFactor;
+      p.vx = Math.abs(p.vx) <= dmp ? 0 : p.vx - Math.sign(p.vx) * dmp;
+    } else {
+      const control = p.grounded ? 1 : PHYS.airControl;
+      // Planting your feet to swing slows you down.
+      const cap = this.atk && p.grounded && this.atk.t < BLADE.doneAt ? run * PLAYER_MOVEMENT.attackSlowFactor : run;
+      if (move !== 0) {
+        p.vx += move * PHYS.accel * control * sdt;
+        p.vx = Math.max(-cap, Math.min(cap, p.vx));
+        if (!this.atk) this.facing = move;
+      } else {
+        const d = PHYS.decel * sdt * (p.grounded ? 1 : PLAYER_MOVEMENT.airDecelFactor);
+        p.vx = Math.abs(p.vx) <= d ? 0 : p.vx - Math.sign(p.vx) * d;
+      }
+      if (Math.abs(p.vx) > cap) p.vx = Math.sign(p.vx) * Math.max(cap, Math.abs(p.vx) - PHYS.decel * sdt);
+    }
+
+    if (!this.dash) {
+      this.coyote = p.grounded ? PHYS.coyote : Math.max(0, this.coyote - sdt);
+      this.buffer = Math.max(0, this.buffer - sdt);
+      if (this.buffer > 0 && this.coyote > 0 && !locked && !stunned) {
+        p.vy = -PHYS.jump;
+        this.buffer = 0;
+        this.coyote = 0;
+        // A jump cancels the tail of a swing.
+        if (this.atk && this.atk.t >= BLADE.activeEnd) this.atk = null;
+        this.host.sfx('jump');
+      }
+      if (p.vy < -PHYS.jumpCut && !inp.isDown('jump') && !inp.isDown('up') && !stunned) p.vy = -PHYS.jumpCut;
+      // Heavier fall and a brief float at the apex make jumps land crisply.
+      const holding = inp.isDown('jump') || inp.isDown('up');
+      const gravity =
+        p.vy > 0
+          ? PHYS.gravity * PLAYER_MOVEMENT.fallGravityMultiplier
+          : Math.abs(p.vy) < PLAYER_MOVEMENT.apexVyThreshold && holding
+            ? PHYS.gravity * PLAYER_MOVEMENT.apexGravityMultiplier
+            : PHYS.gravity;
+      p.vy = Math.min(PHYS.maxFall, p.vy + gravity * sdt);
+    }
+
+    const landed = moveBody(p, sdt, map);
+    if (this.dash && p.vx === 0) {
+      // Dashed into a wall.
+      this.dash = null;
+      this.dashCd = DASH.wallBounceCooldown;
+    }
+    if (landed) {
+      this.host.sfx('land');
+      this.host.landingDust(p.x + p.w / 2, p.y + p.h - 1);
+    }
+  }
+
+  /** Advances an active swing timer and returns whether a swing is in flight. */
+  advanceSwing(sdt: number): boolean {
+    if (!this.atk) return false;
+    this.atk.t += sdt;
+    return true;
+  }
+
+  /** Ends a completed swing after Game.resolveBlade() (keeps null guard if a hit cleared atk). */
+  finishSwingIfDone(): void {
+    if (this.atk && this.atk.t >= BLADE.doneAt) this.atk = null;
   }
 }
 
