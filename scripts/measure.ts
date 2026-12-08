@@ -1234,6 +1234,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     const spawns = await cdp.evaluate<Record<string, unknown>>(`(async () => {
       const DT = 1 / 60;
       const g = window.__game;
+      const ar = g;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -1265,7 +1266,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
             rec.roamX1 = f.x1;
           }
           if (f.kind === 'guardian') {
-            rec.isGameBoss = g.boss === f;
+            rec.isGameBoss = ar.boss === f;
             rec.hasOnDefeat = typeof f.onDefeat === 'function';
           }
           if (f.kind === 'aldric') {
@@ -1347,6 +1348,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const cb = g.combat;
       const lt = g.loot;
       const tp = g.traps;
+      const ar = g;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -1419,7 +1421,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.input.clear();
         lt.pickups = [];
         g.foes = [];
-        g.shocks = [];
+        ar.shocks = [];
         g.tip = null;
         pc.atk = null;
         pc.atkBuffer = 0;
@@ -1608,7 +1610,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         // 8. in-frame hit delivered inside g.update() via a Guardian shockwave
         const inFrameHit = [];
         resetSeg(0x1011, { x: 180 });
-        g.shocks.push({ x: g.player.x + g.player.w / 2 + 12, y: g.player.y + g.player.h, dir: -1, t: 0 });
+        ar.shocks.push({ x: g.player.x + g.player.w / 2 + 12, y: g.player.y + g.player.h, dir: -1, t: 0 });
         for (let i = 0; i < 32; i++) stepFrame(inFrameHit);
 
         // 9. panel opened mid-jump while holding jump + right, then closed
@@ -1633,7 +1635,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         let postRespawn = -1;
         for (let i = 1; i <= 320; i++) {
           if (i === 4) {
-            g.shocks.push({ x: g.player.x + g.player.w / 2 + 12, y: g.player.y + g.player.h, dir: -1, t: 0 });
+            ar.shocks.push({ x: g.player.x + g.player.w / 2 + 12, y: g.player.y + g.player.h, dir: -1, t: 0 });
           }
           const wasDying = Boolean(cb.dying);
           stepFrame(deathMidSwing);
@@ -1678,6 +1680,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const cb = g.combat;
       const lt = g.loot;
       const tp = g.traps;
+      const ar = g;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -1770,7 +1773,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.input.uiCapture = false;
         g.input.clear();
         lt.pickups = [];
-        g.shocks = [];
+        ar.shocks = [];
         g.auProjectiles = [];
         g.auBeams = [];
         g.auRunes = [];
@@ -1852,7 +1855,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
 
         // 1b. Guardian phase-2 roar shove in-frame during active swing + refused hit during roar
         resetCombatSeg(0xc102, { area: 'crypt', spawn: 'shrine2', guardianDefeated: false });
-        const boss = g.boss;
+        const boss = ar.boss;
         if (!boss) throw new Error('combatTrace: no guardian in crypt');
         // Enter chamber so boss wakes and arena locks cleanly.
         placePlayer(boss.x - 28);
@@ -1899,7 +1902,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
             // Dash ended on frame 10, dashShield still active (0.28s): shove applies without clearing shield,
             // and a shockwave on the next frame is still blocked by dashShield.
             cb.shove(g.player.x + g.player.w / 2 + 20, 220);
-            g.shocks.push({ x: g.player.x + g.player.w / 2 + 6, y: g.player.y + g.player.h, dir: -1, t: 0 });
+            ar.shocks.push({ x: g.player.x + g.player.w / 2 + 6, y: g.player.y + g.player.h, dir: -1, t: 0 });
           }
           stepCombatFrame(liveHitAndShove);
         }
@@ -1988,7 +1991,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         cb.hp = 1;
         cb.inv = 0;
         cb.ward = 0;
-        g.shocks.push({ x: g.player.x + g.player.w / 2 + 10, y: g.player.y + g.player.h, dir: -1, t: 0 });
+        ar.shocks.push({ x: g.player.x + g.player.w / 2 + 10, y: g.player.y + g.player.h, dir: -1, t: 0 });
         // Step first 16 frames (records hurtFlash decaying during die()'s slowmo as well!).
         for (let i = 0; i < 16; i++) stepCombatFrame(playerEdges);
         // Advance dying.t close to respawnDelay (2.3s) without inflating the trace.
@@ -2017,7 +2020,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         // - after invulnerability expires again: hit during a dash ignored
         const wardAndInvuln = [];
         resetCombatSeg(0xc301, { area: 'crypt', spawn: 'shrine2', guardianDefeated: false, blessing: 'ward' });
-        const bossW = g.boss;
+        const bossW = ar.boss;
         if (!bossW) throw new Error('combatTrace: no guardian for wardAndInvuln');
         // Wake Guardian and position at slam range (52 px: > sweepRange 44, < slamRange 70).
         placePlayer(bossW.x - 52);
@@ -2048,19 +2051,19 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         // Remove boss for clean deterministic shockwave tests:
         // (a) hit during invulnerability -> ignored
         g.foes = [];
-        g.shocks = [];
-        g.shocks.push({ x: g.player.x + g.player.w / 2 + 8, y: g.player.y + g.player.h, dir: -1, t: 0 });
+        ar.shocks = [];
+        ar.shocks.push({ x: g.player.x + g.player.w / 2 + 8, y: g.player.y + g.player.h, dir: -1, t: 0 });
         for (let i = 0; i < 8; i++) stepCombatFrame(wardAndInvuln);
         if (cb.hp !== g.maxHp) throw new Error('combatTrace: hit during invulnerability dealt damage');
 
         // (b) step until inv expires, then push TWO overlapping shockwaves on the exact same frame
         while (cb.inv > 0) g.update(DT);
-        g.shocks = [];
+        ar.shocks = [];
         g.feel.reset();
         const cxSame = g.player.x + g.player.w / 2;
         const fySame = g.player.y + g.player.h;
-        g.shocks.push({ x: cxSame + 6, y: fySame, dir: -1, t: 0 });
-        g.shocks.push({ x: cxSame - 6, y: fySame, dir: 1, t: 0 });
+        ar.shocks.push({ x: cxSame + 6, y: fySame, dir: -1, t: 0 });
+        ar.shocks.push({ x: cxSame - 6, y: fySame, dir: 1, t: 0 });
         for (let i = 0; i < 12; i++) stepCombatFrame(wardAndInvuln);
         if (cb.hp !== g.maxHp - 1) {
           throw new Error('combatTrace: same-frame double hit should deal exactly 1 damage (hp=' + cb.hp + ')');
@@ -2068,11 +2071,11 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
 
         // (c) step until inv expires, then dash through a shockwave -> ignored
         while (cb.inv > 0) g.update(DT);
-        g.shocks = [];
+        ar.shocks = [];
         g.feel.reset();
         pc.dashCd = 0;
         g.input.pressed.add('dash');
-        g.shocks.push({ x: g.player.x + g.player.w / 2 + 10, y: g.player.y + g.player.h, dir: -1, t: 0 });
+        ar.shocks.push({ x: g.player.x + g.player.w / 2 + 10, y: g.player.y + g.player.h, dir: -1, t: 0 });
         const hpBeforeDashHit = cb.hp;
         for (let i = 0; i < 14; i++) stepCombatFrame(wardAndInvuln);
         if (cb.hp !== hpBeforeDashHit || cb.inv !== 0) {
@@ -2260,7 +2263,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.update(DT);
         if (g.ui.busy) g.ui.endDialogue();
         g.update(DT);
-        if (g.arena !== 'fight') throw new Error('combatTrace: Aldric arena did not enter fight (arena=' + g.arena + ')');
+        if (ar.arena !== 'fight') throw new Error('combatTrace: Aldric arena did not enter fight (arena=' + ar.arena + ')');
         cb.hp = 1;
         cb.inv = 0;
         cb.ward = 0;
@@ -2311,6 +2314,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const cb = g.combat;
       const lt = g.loot;
       const tp = g.traps;
+      const ar = g;
       g.loop.stop();
 
       // Preload Aurelheim BEFORE any segment opens a chest or defeats the Guardian so no
@@ -2450,7 +2454,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.input.uiCapture = false;
         g.input.clear();
         if (!opts.keepPickups) lt.pickups = [];
-        g.shocks = [];
+        ar.shocks = [];
         g.tip = null;
         g.ui.title.textContent = '';
         pc.atk = null;
@@ -2566,7 +2570,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         const pyD = g.player.y + g.player.h / 2;
         lt.pickups.push({ kind: 'soul', x: pxD + 30, y: pyD, vx: 0, vy: 0, t: 0.6, taken: false });
         lt.pickups.push({ kind: 'soul', x: pxD - 30, y: pyD, vx: 0, vy: 0, t: 0.6, taken: false });
-        g.shocks.push({ x: pxD + 10, y: g.player.y + g.player.h, dir: -1, t: 0 });
+        ar.shocks.push({ x: pxD + 10, y: g.player.y + g.player.h, dir: -1, t: 0 });
         for (let i = 0; i < 18; i++) stepLootFrame(dropsAndMotion);
         if (!cb.dying) throw new Error('lootTrace: player did not die');
         while (cb.dying && cb.dying.t < 2.25) g.update(DT);
@@ -2589,7 +2593,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         }
 
         // 2b. Guardian defeat under Blessing of Souls (30 * 2 -> capped to 40 souls + flask; then relic rises inside foe loop -> granted!)
-        const boss = g.boss;
+        const boss = ar.boss;
         if (!boss) throw new Error('lootTrace: Guardian not found');
         lt.pickups = [];
         placePlayer(boss.x - 28);
@@ -2862,6 +2866,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const cb = g.combat;
       const lt = g.loot;
       const tp = g.traps;
+      const ar = g;
       g.loop.stop();
 
       // Preload Aurelheim BEFORE any crypt segment enters so no async load resolves mid-trace.
@@ -3002,7 +3007,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.input.clear();
         lt.pickups = [];
         g.foes = [];
-        g.shocks = [];
+        ar.shocks = [];
         g.tip = null;
         pc.atk = null;
         pc.atkBuffer = 0;
