@@ -3875,7 +3875,544 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     })()`);
 
     assertNoErrors('arena trace');
-    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace, arenaTrace };
+
+    // Fresh page for the seeded area trace (T-027) with clean storage so both
+    // ossuary and illusory achievements start locked and illusoryFound starts false.
+    await cdp.evaluate<void>(`try { localStorage.removeItem('yf:adventure'); localStorage.removeItem('yf:ach'); } catch {}`);
+    await cdp.send('Page.navigate', { url: baseUrl });
+    await waitFor(
+      `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
+      'title screen ready for area trace',
+    );
+    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await waitFor(
+      `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
+      'fresh game mounted for area trace',
+    );
+
+    const areaTrace = await cdp.evaluate<Record<string, unknown>>(`(async () => {
+      const DT = 1 / 60;
+      const T = 16;
+      const g = window.__game;
+      const pc = g.pc;
+      const cb = g.combat;
+      const lt = g.loot;
+      const tp = g.traps;
+      const ar = g.bossArena;
+      const gr = g;
+      g.loop.stop();
+
+      // Preload Aurelheim BEFORE any segment runs so no async import resolves mid-trace.
+      await g.preloadAurelheim();
+
+      const makeSeeded = (seed) => {
+        let s = seed >>> 0;
+        return () => {
+          s = (s + 0x6d2b79f5) >>> 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      };
+
+      const hashList = (items) => {
+        let h1 = 0x811c9dc5 >>> 0;
+        let h2 = 0x9e3779b9 >>> 0;
+        for (let i = 0; i < items.length; i++) {
+          const str = items[i];
+          for (let j = 0; j < str.length; j++) {
+            const c = str.charCodeAt(j);
+            h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+            h2 = Math.imul((h2 + c + ((h2 << 6) >>> 0) + (h2 >>> 2)) >>> 0, 0x85ebca6b) >>> 0;
+          }
+          h1 = Math.imul(h1 ^ 0xff, 0x01000193) >>> 0;
+          h2 = Math.imul(h2 ^ 0xa5, 0xc2b2ae35) >>> 0;
+        }
+        return items.length + '#' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+      };
+
+      const origRandom = Math.random;
+      let rngCalls = 0;
+      let seededFn = makeSeeded(0xab000001);
+      Math.random = () => {
+        rngCalls++;
+        return seededFn();
+      };
+
+      const origMarkDirty = g.saves.markDirty.bind(g.saves);
+      let saveWrites = 0;
+      g.saves.markDirty = () => {
+        saveWrites++;
+        return origMarkDirty();
+      };
+
+      const origFxEmit = g.fx.emit.bind(g.fx);
+      let emitLog = [];
+      g.fx.emit = (x, y, vx, vy, life, color, size, kind) => {
+        emitLog.push(x + ',' + y + ',' + vx + ',' + vy + ',' + life + ',' + color + ',' + size + ',' + kind);
+        return origFxEmit(x, y, vx, vy, life, color, size, kind);
+      };
+
+      const origDrawFeet = g.r.drawFeet.bind(g.r);
+      const origDraw = g.r.draw.bind(g.r);
+      const origLight = g.lighting.light.bind(g.lighting);
+      const origEdge = g.lighting.edge.bind(g.lighting);
+
+      let drawLog = [];
+      let lightLog = [];
+      let edgeLog = [];
+      let inDrawFeet = false;
+
+      const isAreaSprite = (key) => key.startsWith('tile.crypt-') || key.startsWith('tile.spikes-');
+      const fmtDraw = (tag, key, x, y, flip, alpha, tint) =>
+        tag + ':' + key + '@' + x + ',' + y + ',' + (flip ? 1 : 0) + ',' + (alpha === undefined ? 1 : alpha) + ',' + (tint ?? '');
+
+      g.r.drawFeet = (key, x, y, flip = false, alpha = 1, tint) => {
+        inDrawFeet = true;
+        try {
+          return origDrawFeet(key, x, y, flip, alpha, tint);
+        } finally {
+          inDrawFeet = false;
+        }
+      };
+      g.r.draw = (key, x, y, flip = false, alpha = 1, tint) => {
+        if (!inDrawFeet && isAreaSprite(key)) drawLog.push(fmtDraw('D', key, x, y, flip, alpha, tint));
+        return origDraw(key, x, y, flip, alpha, tint);
+      };
+      g.lighting.light = (x, y, radius, strength = 1) => {
+        lightLog.push(x + ',' + y + ',' + radius + ',' + strength);
+        return origLight(x, y, radius, strength);
+      };
+      g.lighting.edge = (x, y, len, strength) => {
+        edgeLog.push(x + ',' + y + ',' + len + ',' + strength);
+        return origEdge(x, y, len, strength);
+      };
+
+      const hasAch = (id) => {
+        try {
+          const raw = localStorage.getItem('yf:ach');
+          if (!raw) return 0;
+          const list = JSON.parse(raw);
+          return Array.isArray(list) && list.includes(id) ? 1 : 0;
+        } catch {
+          return 0;
+        }
+      };
+
+      const placePlayer = (x, yOpt) => {
+        const groundY = gr.groundBelow(x);
+        g.player.x = x;
+        g.player.y = yOpt !== undefined ? yOpt : groundY - g.player.h;
+        g.player.vx = 0;
+        g.player.vy = 0;
+        g.player.grounded = yOpt === undefined;
+        g.look = pc.facing * 24;
+        g.cam.x = g.clampCam(g.player.x - g.r.w / 2);
+        g.prev = { x: g.player.x, y: g.player.y, cam: g.cam.x };
+      };
+
+      const snapshotBuild = (extraProbes) => {
+        const cols = gr.map.cols;
+        const rows = gr.map.rows;
+        const cellChunks = [];
+        for (let r = 0; r < rows; r++) {
+          let rowStr = '';
+          for (let c = 0; c < cols; c++) rowStr += String(gr.cells[r * cols + c]);
+          cellChunks.push(rowStr);
+        }
+        const dynList = gr.dyn.map((d) => d.c + ',' + d.r + ',' + d.ch);
+        const rimList = gr.rims.map((rm) => rm[0] + ',' + rm[1] + ',' + rm[2]);
+        const crumbleList = tp.crumbles.map((s) => s.c + ',' + s.r);
+        const spikeList = tp.spikes.map((s) => s.c + ',' + s.r + ',' + (s.timed ? 1 : 0));
+        const gateParts = [];
+        for (const [col, st] of ar.gates) gateParts.push(col + ':' + (st.closed ? 1 : 0) + ':' + st.k);
+        const entList = g.ents.map(
+          (e) =>
+            e.kind + ',' + (e.id ?? '') + ',' + e.x + ',' + e.y + ',' + e.w + ',' + e.h + ',' +
+            e.phase + ',' + (e.opened ? 1 : 0) + ',' + (e.read ? 1 : 0) + ',' + (e.seen ? 1 : 0) + ',' + (e.lit ? 1 : 0),
+        );
+        const foeList = g.foes.map((f) => f.kind + ',' + f.x + ',' + f.y);
+        const gbList = [];
+        for (let c = 0; c < cols; c++) gbList.push(String(gr.groundBelow(c * T + T / 2)));
+
+        const W = cols * T;
+        const H = rows * T;
+        const probes = [
+          [-1, 5 * T],
+          [W, 5 * T],
+          [5 * T, -1],
+          [5 * T, H],
+          [-1, -1],
+          [W, -1],
+          [0, 0],
+          [W - 1, 0],
+          [0, H - 1],
+          [W - 1, H - 1],
+          ...extraProbes,
+        ];
+        const solidBits = probes.map(([px, py]) => (gr.solidAt(px, py) ? '1' : '0')).join('');
+        const groundBits = probes.map(([px, py]) => (gr.groundAt(px, py) ? '1' : '0')).join('');
+        const hasPortal = g.ents.some((e) => e.kind === 'portal') ? 1 : 0;
+
+        return (
+          g.area.id + ',' + cols + ',' + rows +
+          '|' + hashList(cellChunks) +
+          '|' + hashList(dynList) +
+          '|' + hashList(rimList) +
+          '|' + hashList(crumbleList) +
+          '|' + hashList(spikeList) +
+          '|' + gateParts.join(';') +
+          '|' + gr.cracked.hits + ',' + (gr.cracked.broken ? 1 : 0) + ',' + gr.cracked.shake + ',' + (gr.illusoryFound ? 1 : 0) +
+          '|' + hashList(entList) +
+          '|' + hashList(foeList) +
+          '|' + rngCalls + ',' + emitLog.length +
+          '|' + hashList(gbList) +
+          '|' + solidBits +
+          '|' + groundBits +
+          '|' + hasPortal + ',' + g.portalAppearT
+        );
+      };
+
+      const resetAreaSeg = (seed, opts = {}) => {
+        seededFn = makeSeeded(seed);
+        if (g.ui.panelOpen) {
+          g.ui.closePanel();
+          g.loop.stop();
+        }
+        if (g.ui.busy) g.ui.endDialogue();
+        g.reduced = Boolean(opts.reduced);
+        g.save.character.relics = [];
+        g.save.progress.flags.guardian = Boolean(opts.guardianDefeated);
+        g.save.progress.flags.ossuary = Boolean(opts.ossuary);
+        g.fade = { a: 0, dir: 0, then: null };
+        g.transitioning = false;
+        g.defeatSeq = null;
+        if (opts.area) {
+          g.enter(opts.area, opts.spawn ?? 'entry', false);
+        }
+        g.blessing = null;
+        cb.ward = 0;
+        cb.hp = g.maxHp;
+        cb.inv = 0;
+        cb.hurtT = 0;
+        cb.shoveT = 0;
+        cb.hurtFlash = 0;
+        cb.dying = null;
+        tp.returning = false;
+        g.sitting = false;
+        g.resting = 0;
+        g.awakeningT = 0;
+        g.transitioning = false;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.time = opts.time ?? 0;
+        g.feel.reset();
+        g.input.uiCapture = false;
+        g.input.clear();
+        lt.pickups = [];
+        g.foes = [];
+        ar.shocks = [];
+        g.tip = null;
+        pc.atk = null;
+        pc.atkBuffer = 0;
+        pc.dash = null;
+        pc.dashBuffer = 0;
+        pc.dashCd = 0;
+        pc.dashShield = 0;
+        pc.airDash = true;
+        pc.facing = opts.facing ?? 1;
+        pc.anim = { name: 'idle', frame: 0, t: 0 };
+        pc.ghosts = [];
+        pc.ghostT = 0;
+        pc.coyote = 0.1;
+        pc.buffer = 0;
+        if (opts.x !== undefined) {
+          placePlayer(opts.x, opts.y);
+          if (opts.grounded !== undefined) g.player.grounded = opts.grounded;
+        }
+      };
+
+      const stepAreaFrame = (out) => {
+        rngCalls = 0;
+        saveWrites = 0;
+        emitLog = [];
+        drawLog = [];
+        lightLog = [];
+        edgeLog = [];
+        g.update(DT);
+        g.render(1);
+        const p = g.player;
+        const cols = gr.map.cols;
+        const wallCells =
+          g.area.id === 'crypt'
+            ? String(gr.cells[3 * cols + 103]) + String(gr.cells[4 * cols + 103]) + String(gr.cells[5 * cols + 103])
+            : '';
+        const dynList = gr.dyn.map((d) => d.c + ',' + d.r + ',' + d.ch);
+        out.push(
+          p.x + ',' + p.y + ',' + p.vx + ',' + p.vy + ',' + (p.grounded ? 1 : 0) +
+          '|' + g.cam.x +
+          '|' + gr.cracked.hits + ',' + (gr.cracked.broken ? 1 : 0) + ',' + gr.cracked.shake + ',' + wallCells +
+          '|' + hashList(dynList) +
+          '|' + (gr.illusoryFound ? 1 : 0) +
+          '|' + saveWrites + ',' + (g.save.progress.flags.ossuary ? 1 : 0) + ',' + hasAch('ossuary') + ',' + hasAch('illusory') +
+          '|' + rngCalls + ',' + hashList(emitLog) +
+          '|' + hashList(drawLog) +
+          '|' + hashList(lightLog) +
+          '|' + hashList(edgeLog),
+        );
+      };
+
+      try {
+        if (gr.illusoryFound || hasAch('ossuary') !== 0 || hasAch('illusory') !== 0) {
+          throw new Error('areaTrace: fresh page should start with illusoryFound=false and both achievements locked');
+        }
+
+        // ── Segment 1: builds ───────────────────────────────────────────────
+        // One record per build across every area + crypt unbeaten/beaten + Aurelheim,
+        // each with its own seed, checking cells, dyn, rims, Traps, BossArena gates,
+        // cracked, illusoryFound, ents/foes (groups & RNG order), groundBelow, solidAt, groundAt, portal.
+        const builds = {};
+        const runBuild = (key, seed, setupFn, extraProbes) => {
+          seededFn = makeSeeded(seed);
+          rngCalls = 0;
+          emitLog = [];
+          g.time = 0;
+          g.feel.reset();
+          g.input.clear();
+          g.fade = { a: 0, dir: 0, then: null };
+          g.transitioning = false;
+          g.defeatSeq = null;
+          setupFn();
+          builds[key] = snapshotBuild(extraProbes);
+        };
+
+        runBuild(
+          'kingdom',
+          0xab01,
+          () => {
+            g.save.progress.flags.guardian = false;
+            g.save.progress.flags.ossuary = false;
+            g.enter('kingdom', 'start', false);
+          },
+          [
+            [11 * T + 8, 5 * T + 8], // Air
+            [11 * T + 8, 12 * T + 8], // Solid floor '#'
+            [37 * T + 8, 8 * T + 8], // OneWay '='
+            [4 * T + 8, 5 * T + 8], // Illusory 'I' (Air)
+          ],
+        );
+        runBuild(
+          'hall',
+          0xab02,
+          () => g.enter('hall', 'entry', false),
+          [
+            [5 * T + 8, 5 * T + 8], // Air
+            [5 * T + 8, 12 * T + 8], // Solid floor
+          ],
+        );
+        runBuild(
+          'library',
+          0xab03,
+          () => g.enter('library', 'entry', false),
+          [
+            [5 * T + 8, 5 * T + 8],
+            [5 * T + 8, 12 * T + 8],
+          ],
+        );
+        runBuild(
+          'guild',
+          0xab04,
+          () => g.enter('guild', 'entry', false),
+          [
+            [5 * T + 8, 5 * T + 8],
+            [5 * T + 8, 12 * T + 8],
+          ],
+        );
+        runBuild(
+          'cryptUnbeaten',
+          0xab05,
+          () => {
+            g.save.progress.flags.guardian = false;
+            g.save.progress.flags.ossuary = false;
+            g.enter('crypt', 'entry', false);
+          },
+          [
+            [4 * T + 8, 5 * T + 8], // Air
+            [4 * T + 8, 12 * T + 8], // Solid '#'
+            [49 * T + 8, 11 * T + 8], // OneWay '='
+            [53 * T + 8, 10 * T + 8], // Crumble 'C' (OneWay)
+            [103 * T + 8, 4 * T + 8], // Hollow wall 'X' (Solid when unbeaten)
+            [118 * T + 8, 10 * T + 8], // Open gate 'G' (Air)
+            [145 * T + 8, 10 * T + 8], // Closed exit gate 'G' (Solid)
+            [73 * T + 8, 11 * T + 8], // Timed spike 't' (Air)
+          ],
+        );
+        runBuild(
+          'cryptBeaten',
+          0xab06,
+          () => {
+            g.save.progress.flags.guardian = true;
+            g.save.progress.flags.ossuary = true;
+            g.enter('crypt', 'entry', false);
+          },
+          [
+            [4 * T + 8, 5 * T + 8],
+            [4 * T + 8, 12 * T + 8],
+            [49 * T + 8, 11 * T + 8],
+            [53 * T + 8, 10 * T + 8],
+            [103 * T + 8, 4 * T + 8], // Hollow wall 'X' (Air when ossuary flag set)
+            [118 * T + 8, 10 * T + 8],
+            [145 * T + 8, 10 * T + 8], // Exit gate 'G' (Air when guardian beaten)
+            [73 * T + 8, 11 * T + 8],
+          ],
+        );
+        runBuild(
+          'aurelheim',
+          0xab07,
+          () => {
+            g.save.progress.flags.guardian = true;
+            g.save.progress.flags.ossuary = false;
+            g.enterAurelheim();
+            for (let i = 0; i < 60 && g.area.id !== 'aurelheim'; i++) g.update(DT);
+            if (g.area.id !== 'aurelheim') throw new Error('areaTrace: failed to enter aurelheim');
+          },
+          [
+            [4 * T + 8, 5 * T + 8], // Air
+            [4 * T + 8, 12 * T + 8], // Solid ground
+            [18 * T + 8, 12 * T + 8], // Bridge 'R' (Solid)
+            [77 * T + 8, 11 * T + 8], // Bridge 'R' (Solid)
+            [254 * T + 8, 10 * T + 8], // Court gate 'G' (Air)
+          ],
+        );
+
+        // ── Segment 2: hollowWall ───────────────────────────────────────────
+        // - normal motion: stand within 200 px until hollow-wall dust passes; swing short;
+        //   3 swings (cracked art after 1st, jitter while shaking, break on 3rd: Air, 'X' leaves dyn,
+        //   flag, 1 save write, ossuary achievement, bursts); post-break (no dust, no light, no wall)
+        // - reduced motion (g.reduced = true): dust rate 0.3, same 3 swings (no jitter, bursts halved)
+        // - leave crypt and return with flag set: open (Air, not in dyn, hits 0), no dust roll
+        const hollowWall = [];
+
+        // 2a. Normal motion: dust pass + short swing + 3 hitting swings + post-break
+        resetAreaSeg(0xab10, { area: 'crypt', spawn: 'cloister', ossuary: false, guardianDefeated: false });
+        // Stand on ledge cols 99-100, row 8 (within 200 px of col 103, out of blade reach) until dust emits
+        placePlayer(99 * T + 4, 8 * T - g.player.h);
+        g.player.grounded = true;
+        pc.facing = 1;
+        let dustFrame = -1;
+        for (let i = 0; i < 120; i++) {
+          stepAreaFrame(hollowWall);
+          if (emitLog.some((e) => e.includes(',#6a6976,1,1'))) {
+            dustFrame = hollowWall.length - 1;
+            break;
+          }
+        }
+        if (dustFrame < 0) throw new Error('areaTrace: hollow-wall dust roll never passed within 120 frames');
+        // Swing that falls short
+        g.input.pressed.add('attack');
+        for (let i = 0; i < 16; i++) stepAreaFrame(hollowWall);
+        if (gr.cracked.hits !== 0) throw new Error('areaTrace: short swing should not hit hollow wall');
+        // Move onto ledge cols 101-102, row 6 (in reach of col 103) and strike 3 times
+        placePlayer(102 * T - 4, 6 * T - g.player.h);
+        g.player.grounded = true;
+        pc.facing = 1;
+        for (let s = 0; s < 3; s++) {
+          g.input.pressed.add('attack');
+          for (let i = 0; i < 18; i++) stepAreaFrame(hollowWall);
+        }
+        if (
+          !gr.cracked.broken ||
+          gr.cracked.hits !== 3 ||
+          !g.save.progress.flags.ossuary ||
+          hasAch('ossuary') !== 1 ||
+          gr.dyn.some((d) => d.ch === 'X') ||
+          gr.cells[3 * gr.map.cols + 103] !== 0
+        ) {
+          throw new Error('areaTrace: hollow wall did not break cleanly on 3rd swing');
+        }
+        // Post-break frames: no dust roll, no wall light, no wall drawn
+        for (let i = 0; i < 6; i++) stepAreaFrame(hollowWall);
+
+        // 2b. Reduced motion (g.reduced = true) from fresh crypt build with ossuary flag reset
+        resetAreaSeg(0xab11, { area: 'crypt', spawn: 'cloister', ossuary: false, guardianDefeated: false, reduced: true });
+        placePlayer(102 * T - 4, 6 * T - g.player.h);
+        g.player.grounded = true;
+        pc.facing = 1;
+        for (let i = 0; i < 10; i++) stepAreaFrame(hollowWall);
+        for (let s = 0; s < 3; s++) {
+          g.input.pressed.add('attack');
+          for (let i = 0; i < 18; i++) stepAreaFrame(hollowWall);
+        }
+        if (!gr.cracked.broken) throw new Error('areaTrace: reduced-motion hollow wall did not break');
+        g.reduced = false;
+
+        // 2c. Leave crypt and return with ossuary flag set: stays open (Air, not in dyn, hits 0), no dust roll
+        g.enter('kingdom', 'crypt', false);
+        g.fade = { a: 0, dir: 0, then: null };
+        g.foes = [];
+        stepAreaFrame(hollowWall);
+        g.enter('crypt', 'cloister', false);
+        g.fade = { a: 0, dir: 0, then: null };
+        g.foes = [];
+        placePlayer(102 * T - 4, 6 * T - g.player.h);
+        g.player.grounded = true;
+        pc.facing = 1;
+        for (let i = 0; i < 6; i++) stepAreaFrame(hollowWall);
+        if (!gr.cracked.broken || gr.cracked.hits !== 0 || gr.dyn.some((d) => d.ch === 'X') || gr.cells[4 * gr.map.cols + 103] !== 0) {
+          throw new Error('areaTrace: hollow wall did not stay open on crypt reload');
+        }
+
+        // ── Segment 3: illusoryWall ─────────────────────────────────────────
+        // - kingdom from start spawn, ossuary flag false (dust roll runs every frame despite no 'X')
+        // - walk west into illusory wall (cols 4-5, rows 2-11): found on first frame player centre is in 'I',
+        //   illusory achievement unlocks, alpha flips 1 -> 0.45 in same frame's render, top row floor art & wall art below
+        // - leave for hall and come back: illusoryFound stays true, unlocked only once
+        const illusoryWall = [];
+        if (gr.illusoryFound) throw new Error('areaTrace: illusoryFound must still be false entering illusoryWall');
+        resetAreaSeg(0xab20, { area: 'kingdom', spawn: 'start', ossuary: false, guardianDefeated: false });
+        // Place just east of col 5 (col 5 ends at x = 96; centre = p.x + 5) and walk west
+        placePlayer(104);
+        pc.facing = -1;
+        g.input.down.add('left');
+        let illusoryFrame = -1;
+        for (let i = 0; i < 24; i++) {
+          const wasFound = gr.illusoryFound;
+          stepAreaFrame(illusoryWall);
+          if (!wasFound && gr.illusoryFound) illusoryFrame = illusoryWall.length - 1;
+        }
+        g.input.down.clear();
+        if (illusoryFrame < 0 || !gr.illusoryFound || hasAch('illusory') !== 1) {
+          throw new Error('areaTrace: illusory wall was not found walking west (frame=' + illusoryFrame + ')');
+        }
+        const toastsAfterFirst = document.querySelectorAll('[data-toasts] > *').length;
+        // Leave for hall and return to kingdom: illusoryFound persists and does not re-unlock
+        g.enter('hall', 'entry', false);
+        g.fade = { a: 0, dir: 0, then: null };
+        stepAreaFrame(illusoryWall);
+        stepAreaFrame(illusoryWall);
+        g.enter('kingdom', 'start', false);
+        g.fade = { a: 0, dir: 0, then: null };
+        g.foes = [];
+        placePlayer(80); // directly inside illusory wall col 5
+        for (let i = 0; i < 4; i++) stepAreaFrame(illusoryWall);
+        if (!gr.illusoryFound || document.querySelectorAll('[data-toasts] > *').length !== toastsAfterFirst) {
+          throw new Error('areaTrace: illusoryFound reset or re-unlocked on kingdom reload');
+        }
+
+        return { builds, hollowWall, illusoryWall };
+      } finally {
+        Math.random = origRandom;
+        g.saves.markDirty = origMarkDirty;
+        g.fx.emit = origFxEmit;
+        g.r.drawFeet = origDrawFeet;
+        g.r.draw = origDraw;
+        g.lighting.light = origLight;
+        g.lighting.edge = origEdge;
+        g.reduced = false;
+      }
+    })()`);
+
+    assertNoErrors('area trace');
+    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace, arenaTrace, areaTrace };
   });
 }
 
@@ -4138,6 +4675,124 @@ function diffArenaTraceFrame(path: string, expected: string, actual: string, out
   }
 }
 
+function diffAreaBuild(path: string, expected: string, actual: string, out: string[]): void {
+  const parse = (s: string) => {
+    const [
+      areaPart = '',
+      cellsPart = '',
+      dynPart = '',
+      rimsPart = '',
+      crumblesPart = '',
+      spikesPart = '',
+      gatesPart = '',
+      wallStatePart = '',
+      entsPart = '',
+      foesPart = '',
+      countsPart = '',
+      groundBelowPart = '',
+      solidAtPart = '',
+      groundAtPart = '',
+      portalPart = '',
+    ] = s.split('|');
+    const [areaId = '', cols = '', rows = ''] = areaPart.split(',');
+    const [hits = '', broken = '', shake = '', illusoryFound = ''] = wallStatePart.split(',');
+    const [rngCalls = '', fxEmits = ''] = countsPart.split(',');
+    const [hasPortal = '', portalAppearT = ''] = portalPart.split(',');
+    return {
+      areaId,
+      cols,
+      rows,
+      cells: cellsPart,
+      dyn: dynPart,
+      rims: rimsPart,
+      crumbles: crumblesPart,
+      spikes: spikesPart,
+      gates: gatesPart,
+      'cracked.hits': hits,
+      'cracked.broken': broken,
+      'cracked.shake': shake,
+      illusoryFound,
+      ents: entsPart,
+      foes: foesPart,
+      rngCalls,
+      fxEmits,
+      groundBelow: groundBelowPart,
+      solidAt: solidAtPart,
+      groundAt: groundAtPart,
+      hasPortal,
+      portalAppearT,
+    };
+  };
+  const exp = parse(expected);
+  const act = parse(actual);
+  let reported = false;
+  for (const field of Object.keys(exp) as Array<keyof typeof exp>) {
+    if (exp[field] !== act[field]) {
+      out.push(`${path}.${field}: expected ${JSON.stringify(exp[field])}, got ${JSON.stringify(act[field])}`);
+      reported = true;
+    }
+  }
+  if (!reported) {
+    out.push(`${path}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
+}
+
+function diffAreaTraceFrame(path: string, expected: string, actual: string, out: string[]): void {
+  const parse = (s: string) => {
+    const [
+      bodyPart = '',
+      camPart = '',
+      crackedPart = '',
+      dynPart = '',
+      illusoryPart = '',
+      metaPart = '',
+      rngEmitPart = '',
+      drawsPart = '',
+      lightsPart = '',
+      edgesPart = '',
+    ] = s.split('|');
+    const [x = '', y = '', vx = '', vy = '', grounded = ''] = bodyPart.split(',');
+    const [hits = '', broken = '', shake = '', wallCells = ''] = crackedPart.split(',');
+    const [saveWrites = '', ossuaryFlag = '', ossuaryAch = '', illusoryAch = ''] = metaPart.split(',');
+    const [rngCalls = '', emits = ''] = rngEmitPart.split(',');
+    return {
+      'player.x': x,
+      'player.y': y,
+      'player.vx': vx,
+      'player.vy': vy,
+      'player.grounded': grounded,
+      'cam.x': camPart,
+      'cracked.hits': hits,
+      'cracked.broken': broken,
+      'cracked.shake': shake,
+      wallCells,
+      dyn: dynPart,
+      illusoryFound: illusoryPart,
+      saveWrites,
+      'flags.ossuary': ossuaryFlag,
+      'ach.ossuary': ossuaryAch,
+      'ach.illusory': illusoryAch,
+      rngCalls,
+      emits,
+      draws: drawsPart,
+      lights: lightsPart,
+      edges: edgesPart,
+    };
+  };
+  const exp = parse(expected);
+  const act = parse(actual);
+  let reported = false;
+  for (const field of Object.keys(exp) as Array<keyof typeof exp>) {
+    if (exp[field] !== act[field]) {
+      out.push(`${path}.${field}: expected ${JSON.stringify(exp[field])}, got ${JSON.stringify(act[field])}`);
+      reported = true;
+    }
+  }
+  if (!reported) {
+    out.push(`${path}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
+}
+
 function diffValues(expected: unknown, actual: unknown, path = '', out: string[] = []): string[] {
   if (Object.is(expected, actual)) return out;
   if (typeof expected === 'string' && typeof actual === 'string') {
@@ -4159,6 +4814,14 @@ function diffValues(expected: unknown, actual: unknown, path = '', out: string[]
     }
     if (path.startsWith('browser.arenaTrace.')) {
       diffArenaTraceFrame(path, expected, actual, out);
+      return out;
+    }
+    if (path.startsWith('browser.areaTrace.builds.')) {
+      diffAreaBuild(path, expected, actual, out);
+      return out;
+    }
+    if (path.startsWith('browser.areaTrace.')) {
+      diffAreaTraceFrame(path, expected, actual, out);
       return out;
     }
   }
