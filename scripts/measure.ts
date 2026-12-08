@@ -2286,7 +2286,558 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     })()`);
 
     assertNoErrors('combat trace');
-    return { ...result, spawns, trace, combatTrace };
+
+    // 10. Seeded loot trace on a fresh page (runs after all existing
+    //     measurements, player trace and combat trace so no earlier value can shift).
+    await cdp.evaluate<void>(`try { localStorage.removeItem('yf:adventure'); } catch {}`);
+    await cdp.send('Page.navigate', { url: baseUrl });
+    await waitFor(
+      `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
+      'fresh title ready for loot trace',
+    );
+    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await waitFor(
+      `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
+      'fresh game mounted for loot trace',
+    );
+
+    const lootTrace = await cdp.evaluate<Record<string, string[]>>(`(async () => {
+      const DT = 1 / 60;
+      const g = window.__game;
+      const pc = g.pc;
+      const cb = g.combat;
+      const lt = g;
+      g.loop.stop();
+
+      // Preload Aurelheim BEFORE any segment opens a chest or defeats the Guardian so no
+      // real-time later() setTimeout callback can ever fire during an await mid-trace.
+      await g.preloadAurelheim();
+
+      const makeSeeded = (seed) => {
+        let s = seed >>> 0;
+        return () => {
+          s = (s + 0x6d2b79f5) >>> 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      };
+
+      // Deterministic 64-bit hex fingerprint (two independent 32-bit mixers) for long per-frame lists.
+      const hashList = (items) => {
+        let h1 = 0x811c9dc5 >>> 0;
+        let h2 = 0x9e3779b9 >>> 0;
+        for (let i = 0; i < items.length; i++) {
+          const str = items[i];
+          for (let j = 0; j < str.length; j++) {
+            const c = str.charCodeAt(j);
+            h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+            h2 = Math.imul((h2 + c + ((h2 << 6) >>> 0) + (h2 >>> 2)) >>> 0, 0x85ebca6b) >>> 0;
+          }
+          h1 = Math.imul(h1 ^ 0xff, 0x01000193) >>> 0;
+          h2 = Math.imul(h2 ^ 0xa5, 0xc2b2ae35) >>> 0;
+        }
+        return items.length + '#' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+      };
+
+      const origRandom = Math.random;
+      let rngCalls = 0;
+      let seededFn = makeSeeded(0x10070001);
+      Math.random = () => {
+        rngCalls++;
+        return seededFn();
+      };
+
+      const origMarkDirty = g.saves.markDirty.bind(g.saves);
+      let saveWrites = 0;
+      g.saves.markDirty = () => {
+        saveWrites++;
+        return origMarkDirty();
+      };
+
+      const origFxEmit = g.fx.emit.bind(g.fx);
+      let fxEmits = 0;
+      g.fx.emit = (...args) => {
+        fxEmits++;
+        return origFxEmit(...args);
+      };
+
+      const origDrawFeet = g.r.drawFeet.bind(g.r);
+      const origDraw = g.r.draw.bind(g.r);
+      const origGlow = g.r.glow.bind(g.r);
+      const origLight = g.lighting.light.bind(g.lighting);
+
+      let drawLog = [];
+      let glowLog = [];
+      let lightLog = [];
+      let inDrawFeet = false;
+      const isPickupSprite = (key) => key.startsWith('prop.soul.') || key.startsWith('prop.flask.') || key.startsWith('relic.');
+      const fmtDraw = (tag, key, x, y, flip, alpha, tint) =>
+        tag + ':' + key + '@' + x + ',' + y + ',' + (flip ? 1 : 0) + ',' + (alpha === undefined ? 1 : alpha) + ',' + (tint ?? '');
+
+      g.r.drawFeet = (key, x, y, flip = false, alpha = 1, tint) => {
+        if (isPickupSprite(key)) drawLog.push(fmtDraw('F', key, x, y, flip, alpha, tint));
+        inDrawFeet = true;
+        try {
+          return origDrawFeet(key, x, y, flip, alpha, tint);
+        } finally {
+          inDrawFeet = false;
+        }
+      };
+      g.r.draw = (key, x, y, flip = false, alpha = 1, tint) => {
+        if (!inDrawFeet && isPickupSprite(key)) drawLog.push(fmtDraw('D', key, x, y, flip, alpha, tint));
+        return origDraw(key, x, y, flip, alpha, tint);
+      };
+      g.r.glow = (key, x, y, alpha = 1) => {
+        glowLog.push(key + '@' + x + ',' + y + ',' + alpha);
+        return origGlow(key, x, y, alpha);
+      };
+      g.lighting.light = (x, y, radius, strength = 1) => {
+        lightLog.push(x + ',' + y + ',' + radius + ',' + strength);
+        return origLight(x, y, radius, strength);
+      };
+
+      const placePlayer = (x, yOpt) => {
+        const groundY = g.groundBelow(x);
+        g.player.x = x;
+        g.player.y = yOpt !== undefined ? yOpt : groundY - g.player.h;
+        g.player.vx = 0;
+        g.player.vy = 0;
+        g.player.grounded = yOpt === undefined;
+        g.look = pc.facing * 24;
+        g.cam.x = g.clampCam(g.player.x - g.r.w / 2);
+        g.prev = { x: g.player.x, y: g.player.y, cam: g.cam.x };
+      };
+
+      const resetLootSeg = (seed, opts = {}) => {
+        seededFn = makeSeeded(seed);
+        if (g.ui.panelOpen) {
+          g.ui.closePanel();
+          g.loop.stop();
+        }
+        if (g.ui.busy) g.ui.endDialogue();
+        g.save.character.relics = [...(opts.relics ?? [])];
+        g.save.character.souls = opts.souls ?? 0;
+        g.save.progress.chests = [...(opts.chests ?? [])];
+        g.save.progress.flags.guardian = Boolean(opts.guardianDefeated);
+        g.save.progress.flags.ossuary = false;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.transitioning = false;
+        g.defeatSeq = null;
+        if (opts.area && opts.area !== 'aurelheim') {
+          g.enter(opts.area, opts.spawn ?? 'entry', false);
+        }
+        g.blessing = opts.blessing ?? null;
+        cb.ward = opts.ward !== undefined ? opts.ward : g.blessing === 'ward' ? 1 : 0;
+        cb.hp = opts.hp ?? g.maxHp;
+        cb.inv = 0;
+        cb.hurtT = 0;
+        cb.shoveT = 0;
+        cb.hurtFlash = 0;
+        cb.dying = null;
+        g.returning = false;
+        g.sitting = false;
+        g.resting = 0;
+        g.awakeningT = 0;
+        g.transitioning = false;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.time = opts.time ?? 0;
+        g.feel.reset();
+        g.input.uiCapture = false;
+        g.input.clear();
+        if (!opts.keepPickups) lt.pickups = [];
+        g.shocks = [];
+        g.tip = null;
+        g.ui.title.textContent = '';
+        pc.atk = null;
+        pc.atkBuffer = 0;
+        pc.dash = null;
+        pc.dashBuffer = 0;
+        pc.dashCd = 0;
+        pc.dashShield = 0;
+        pc.airDash = true;
+        pc.facing = opts.facing ?? 1;
+        pc.anim = { name: 'idle', frame: 0, t: 0 };
+        pc.ghosts = [];
+        pc.ghostT = 0;
+        pc.coyote = 0.1;
+        pc.buffer = 0;
+        if (opts.x !== undefined) {
+          placePlayer(opts.x, opts.y);
+          if (opts.grounded !== undefined) g.player.grounded = opts.grounded;
+        }
+      };
+
+      const stepLootFrame = (out) => {
+        rngCalls = 0;
+        saveWrites = 0;
+        fxEmits = 0;
+        drawLog = [];
+        glowLog = [];
+        lightLog = [];
+        g.update(DT);
+        g.render(1);
+        const p = g.player;
+        const pkStrings = lt.pickups.map(
+          (k) => k.kind + ',' + (k.id ?? '') + ',' + k.x + ',' + k.y + ',' + k.vx + ',' + k.vy + ',' + k.t + ',' + (k.taken ? 1 : 0),
+        );
+        const titleText = (g.ui.title.textContent ?? '').replace(/\|/g, '/');
+        out.push(
+          p.x + ',' + p.y + ',' + p.vx + ',' + p.vy + ',' + (p.grounded ? 1 : 0) +
+          '|' + cb.hp + ',' + g.maxHp + ',' + g.cam.x +
+          '|' + g.save.character.souls + ';' + g.save.character.relics.join(',') + ';' + g.save.progress.chests.join(',') +
+          '|' + hashList(pkStrings) +
+          '|' + saveWrites + ',' + fxEmits + ',' + rngCalls +
+          '|' + titleText +
+          '|' + hashList(drawLog) +
+          '|' + hashList(glowLog) +
+          '|' + hashList(lightLog),
+        );
+      };
+
+      try {
+        // ── Segment 1: dropsAndMotion ───────────────────────────────────────
+        // - skeleton killed by blade: souls scatter, bounce, settle, magnetise & collect as player walks up
+        // - souls falling off Bone Corridor dais ledge to floor below + off-screen pickup (updated, not drawn)
+        // - urn broken by blade and its souls collected
+        // - souls within magnet reach while player is dying, through respawn that clears them
+        const dropsAndMotion = [];
+
+        // 1a. Skeleton kill -> souls scatter, bounce, settle, then walk up to pull & collect
+        resetLootSeg(0x10a1, { area: 'crypt', spawn: 'entry' });
+        const skel = g.foes.find((f) => f.kind === 'skeleton');
+        if (!skel) throw new Error('lootTrace: no skeleton in crypt');
+        g.foes = [skel];
+        placePlayer(skel.x - 20);
+        for (let i = 0; i < 40 && !skel.hurtbox(); i++) g.update(DT);
+        skel.hp = 1;
+        cb.inv = 0; cb.hurtT = 0; g.feel.reset();
+        lt.pickups = [];
+        placePlayer(skel.x - 18);
+        pc.facing = 1;
+        g.input.pressed.add('attack');
+        // Record kill + initial scatter & bounce
+        for (let i = 0; i < 28; i++) stepLootFrame(dropsAndMotion);
+        if (lt.pickups.filter((k) => k.kind === 'soul').length < 3) {
+          throw new Error('lootTrace: skeleton kill did not drop >= 3 souls');
+        }
+        // Walk toward dropped souls so magnet pulls and collects them
+        g.input.down.add('right');
+        for (let i = 0; i < 36; i++) stepLootFrame(dropsAndMotion);
+        g.input.down.clear();
+        if (g.save.character.souls <= 0) throw new Error('lootTrace: skeleton souls were not collected');
+
+        // 1b. Souls falling off dais ledge (col 31 row 10 -> floor row 12) + off-screen pickup
+        resetLootSeg(0x10a2, { area: 'crypt', spawn: 'entry' });
+        g.foes = [];
+        placePlayer(29 * 16, 10 * 16 - g.player.h);
+        g.player.grounded = true;
+        // Ledge drop soul falling off right edge of col 31 (x = 512) down to floor row 12 (y = 192)
+        lt.pickups.push({ kind: 'soul', x: 506, y: 152, vx: 45, vy: -30, t: 0, taken: false });
+        // Off-screen soul far to the right (x = 1200): updated (falls & bounces) but culled from draws/glows
+        lt.pickups.push({ kind: 'soul', x: 1200, y: 160, vx: 0, vy: 0, t: 0.5, taken: false });
+        for (let i = 0; i < 30; i++) stepLootFrame(dropsAndMotion);
+        if (lt.pickups[0].y < 185) throw new Error('lootTrace: ledge soul did not fall to floor below (y=' + lt.pickups[0].y + ')');
+
+        // 1c. Urn broken by blade, souls collected
+        resetLootSeg(0x10a3, { area: 'crypt', spawn: 'entry' });
+        g.foes = [];
+        const urn = g.ents.find((e) => e.kind === 'urn' && !e.done);
+        if (!urn) throw new Error('lootTrace: no urn in crypt');
+        placePlayer(urn.x - 18);
+        pc.facing = 1;
+        g.input.pressed.add('attack');
+        for (let i = 0; i < 16; i++) stepLootFrame(dropsAndMotion);
+        if (!urn.done) throw new Error('lootTrace: urn did not break');
+        g.input.down.add('right');
+        for (let i = 0; i < 36; i++) stepLootFrame(dropsAndMotion);
+        g.input.down.clear();
+        if (g.save.character.souls <= 0) throw new Error('lootTrace: urn souls not collected');
+
+        // 1d. Souls within magnet reach while dying, through respawn that clears them
+        resetLootSeg(0x10a4, { area: 'crypt', spawn: 'shrine1', hp: 1 });
+        g.foes = [];
+        g.checkpoint = { area: 'crypt', spawn: 'shrine1' };
+        const pxD = g.player.x + g.player.w / 2;
+        const pyD = g.player.y + g.player.h / 2;
+        lt.pickups.push({ kind: 'soul', x: pxD + 30, y: pyD, vx: 0, vy: 0, t: 0.6, taken: false });
+        lt.pickups.push({ kind: 'soul', x: pxD - 30, y: pyD, vx: 0, vy: 0, t: 0.6, taken: false });
+        g.shocks.push({ x: pxD + 10, y: g.player.y + g.player.h, dir: -1, t: 0 });
+        for (let i = 0; i < 18; i++) stepLootFrame(dropsAndMotion);
+        if (!cb.dying) throw new Error('lootTrace: player did not die');
+        while (cb.dying && cb.dying.t < 2.25) g.update(DT);
+        for (let i = 0; i < 24; i++) stepLootFrame(dropsAndMotion);
+        if (cb.dying !== null) throw new Error('lootTrace: respawn did not finish');
+        if (lt.pickups.some((k) => k.kind === 'soul')) throw new Error('lootTrace: respawn did not clear souls');
+
+        // ── Segment 2: blessingAndCompaction ────────────────────────────────
+        // - doubled drop under Blessing of Souls
+        // - Guardian defeat under Blessing of Souls: hits 40-soul cap; after dyingDuration, winBoss() spawns relic inside foe loop -> rises & collected
+        // - compaction: <= 60 entries (some taken) stays uncompacted; > 60 compacts keeping untaken order
+        const blessingAndCompaction = [];
+
+        // 2a. Doubled drop (6 -> 12 souls) under Blessing of Souls
+        resetLootSeg(0x10b1, { area: 'crypt', spawn: 'shrine2', blessing: 'souls', guardianDefeated: false });
+        lt.drop(g.player.x + 20, g.player.y, 6, 0);
+        for (let i = 0; i < 4; i++) stepLootFrame(blessingAndCompaction);
+        if (lt.pickups.filter((k) => k.kind === 'soul').length !== 12) {
+          throw new Error('lootTrace: Blessing of Souls did not double 6 -> 12');
+        }
+
+        // 2b. Guardian defeat under Blessing of Souls (30 * 2 -> capped to 40 souls + flask; then relic rises inside foe loop -> granted!)
+        const boss = g.boss;
+        if (!boss) throw new Error('lootTrace: Guardian not found');
+        lt.pickups = [];
+        placePlayer(boss.x - 28);
+        for (let i = 0; i < 120 && boss.state !== 'idle'; i++) g.update(DT);
+        boss.hp = 1;
+        cb.hp = g.maxHp; cb.inv = 0; cb.hurtT = 0; cb.shoveT = 0; g.feel.reset();
+        placePlayer(boss.x - 28);
+        pc.facing = 1;
+        g.input.pressed.add('attack');
+        // Record kill frame + 4 frames (40-soul cap + 1 flask!)
+        for (let i = 0; i < 8; i++) stepLootFrame(blessingAndCompaction);
+        const bossSouls = lt.pickups.filter((k) => k.kind === 'soul').length;
+        if (bossSouls !== 40) throw new Error('lootTrace: Guardian drop under Blessing of Souls expected 40 souls, got ' + bossSouls);
+        // Advance Guardian dying timer close to dyingDuration (1.7s) without inflating trace frames
+        while (!boss.gone && boss.t < 1.64) g.update(DT);
+        // Step through winBoss() creating the relic INSIDE the foe loop (catches updatePickups-before-foe-loop break!)
+        // and let it rise for a few frames (crypt darkness draws radius-40 relic light!)
+        let relicSpawned = false;
+        for (let i = 0; i < 14; i++) {
+          stepLootFrame(blessingAndCompaction);
+          if (lt.pickups.some((k) => k.kind === 'relic')) relicSpawned = true;
+        }
+        if (!relicSpawned) throw new Error('lootTrace: Guardian relic did not spawn from winBoss()');
+        // Fast-forward relic rise near 0.9s, then record fly-in and collection + grant!
+        const relicP = lt.pickups.find((k) => k.kind === 'relic');
+        relicP.t = 0.88;
+        let postGrant = -1;
+        for (let i = 0; i < 80; i++) {
+          stepLootFrame(blessingAndCompaction);
+          if (g.save.character.relics.length > 0) {
+            postGrant++;
+            if (postGrant >= 2) break;
+          }
+        }
+        if (g.save.character.relics.length !== 1) {
+          throw new Error('lootTrace: Guardian relic was not collected (relics=' + g.save.character.relics.length + ')');
+        }
+
+        // 2c. Compaction threshold: 60 pickups (10 taken) does NOT compact; 62 pickups DOES compact to 52
+        resetLootSeg(0x10b2, { area: 'crypt', spawn: 'entry' });
+        g.foes = [];
+        for (let i = 0; i < 60; i++) {
+          lt.pickups.push({ kind: 'soul', x: 500 + (i % 10) * 4, y: 180, vx: 0, vy: 0, t: 0, taken: i < 10 });
+        }
+        stepLootFrame(blessingAndCompaction);
+        if (lt.pickups.length !== 60) throw new Error('lootTrace: compacted early at length 60 (len=' + lt.pickups.length + ')');
+        lt.pickups.push({ kind: 'soul', x: 540, y: 180, vx: 0, vy: 0, t: 0, taken: false });
+        lt.pickups.push({ kind: 'soul', x: 544, y: 180, vx: 0, vy: 0, t: 0, taken: false });
+        stepLootFrame(blessingAndCompaction);
+        if (lt.pickups.length !== 52) throw new Error('lootTrace: did not compact at length 62 -> 52 (len=' + lt.pickups.length + ')');
+
+        // ── Segment 3: flasks ───────────────────────────────────────────────
+        // - flask at full health stays, then drunk after a hit
+        // - heal capped at maxHp, with and without Emberheart
+        // - two flasks reached on same frame 2 hearts down -> only first drunk
+        // - crypt placed flask (col 114) drunk immediately when hurt player reaches it
+        // - dropped flask not collected before collectDelay (0.3s) even when hurt
+        const flasks = [];
+
+        // 3a. Full health flask stays, then drunk after hit (capped at maxHp = 5)
+        resetLootSeg(0x10c1, { area: 'crypt', spawn: 'entry' });
+        g.foes = [];
+        const pxF = g.player.x + g.player.w / 2;
+        const pyF = g.player.y + g.player.h;
+        lt.pickups.push({ kind: 'flask', x: pxF, y: pyF, vx: 0, vy: 0, t: 0.5, taken: false });
+        for (let i = 0; i < 3; i++) stepLootFrame(flasks);
+        if (lt.pickups[0].taken) throw new Error('lootTrace: flask was drunk at full health');
+        cb.hurtPlayer(1, pxF - 20);
+        g.feel.hitstop = 0;
+        g.player.vx = 0; g.player.vy = 0;
+        placePlayer(g.player.x);
+        lt.pickups[0].x = g.player.x + g.player.w / 2;
+        lt.pickups[0].y = g.player.y + g.player.h;
+        for (let i = 0; i < 3; i++) stepLootFrame(flasks);
+        if (!lt.pickups[0].taken || cb.hp !== 5) throw new Error('lootTrace: flask not drunk after hit or not capped at 5');
+
+        // 3b. Dropped flask not collected before collectDelay (0.3s) even when hurt
+        resetLootSeg(0x10c2, { area: 'crypt', spawn: 'entry', hp: 3 });
+        g.foes = [];
+        lt.pickups.push({ kind: 'flask', x: g.player.x + g.player.w / 2, y: g.player.y + g.player.h, vx: 0, vy: 0, t: 0, taken: false });
+        for (let i = 0; i < 20; i++) stepLootFrame(flasks);
+        if (!lt.pickups[0].taken || cb.hp !== 5) throw new Error('lootTrace: dropped flask did not heal after collectDelay');
+
+        // 3c. Heal capped at maxHp WITH Emberheart (maxHp = 6, hp = 5 -> 6)
+        resetLootSeg(0x10c3, { area: 'crypt', spawn: 'entry', relics: ['emberheart'], hp: 5 });
+        g.foes = [];
+        lt.pickups.push({ kind: 'flask', x: g.player.x + g.player.w / 2, y: g.player.y + g.player.h, vx: 0, vy: 0, t: 0.5, taken: false });
+        stepLootFrame(flasks);
+        if (cb.hp !== 6 || g.maxHp !== 6) throw new Error('lootTrace: Emberheart flask heal expected hp=6/6');
+
+        // 3d. Two flasks on SAME frame 2 hearts down (hp=3, maxHp=5) -> only first drunk!
+        resetLootSeg(0x10c4, { area: 'crypt', spawn: 'entry', hp: 3 });
+        g.foes = [];
+        const px2 = g.player.x + g.player.w / 2;
+        const py2 = g.player.y + g.player.h;
+        lt.pickups.push({ kind: 'flask', x: px2, y: py2, vx: 0, vy: 0, t: 0.5, taken: false });
+        lt.pickups.push({ kind: 'flask', x: px2, y: py2, vx: 0, vy: 0, t: 0.5, taken: false });
+        stepLootFrame(flasks);
+        stepLootFrame(flasks);
+        if (!lt.pickups[0].taken || lt.pickups[1].taken || cb.hp !== 5) {
+          throw new Error('lootTrace: two flasks same frame expected only first taken');
+        }
+
+        // 3e. Crypt placed flask (col 114, x=1832) drunk immediately when hurt player reaches it
+        resetLootSeg(0x10c5, { area: 'crypt', spawn: 'shrine2', hp: 3, keepPickups: true });
+        g.foes = [];
+        const placedFlask = lt.pickups.find((k) => k.kind === 'flask');
+        if (!placedFlask) throw new Error('lootTrace: crypt placed flask missing');
+        placePlayer(placedFlask.x - g.player.w / 2);
+        stepLootFrame(flasks);
+        stepLootFrame(flasks);
+        if (!placedFlask.taken || cb.hp !== 5) {
+          throw new Error('lootTrace: crypt placed flask not drunk immediately (taken=' + placedFlask.taken + ', t=' + placedFlask.t + ')');
+        }
+
+        // ── Segment 4: relics ───────────────────────────────────────────────
+        // - relic chest opened with interact: rises, hangs, flies in & granted (title card + save write + crypt light r=40)
+        // - Emberheart granted at full health (hp 5 -> 6) and when hurt (hp 3 -> 4)
+        // - relic chest opened with all relics held -> fallback drop
+        // - two relic pickups with same id -> duplicate guard
+        // - leaving area while relic rises -> BUG-005 (relic lost, chest stays opened)
+        const relics = [];
+
+        // 4a. Relic chest opened with interact (trial chest at col 52, row 6 -> x=840, y=96)
+        resetLootSeg(0x10d1, { area: 'crypt', spawn: 'entry' });
+        g.foes = [];
+        const trialChest = g.ents.find((e) => e.kind === 'chest' && e.id === 'trial');
+        if (!trialChest) throw new Error('lootTrace: trial chest not found');
+        placePlayer(trialChest.x - g.player.w / 2, trialChest.y - g.player.h);
+        g.player.grounded = true;
+        stepLootFrame(relics); // detects g.near = trialChest
+        g.input.pressed.add('interact');
+        // Record open + rise (6 frames), fast-forward near 0.9s, then record hang -> chase -> grant!
+        for (let i = 0; i < 8; i++) stepLootFrame(relics);
+        const chestRelic = lt.pickups.find((k) => k.kind === 'relic');
+        if (!chestRelic) throw new Error('lootTrace: chest did not spawn relic');
+        chestRelic.t = 0.87;
+        for (let i = 0; i < 22; i++) {
+          stepLootFrame(relics);
+          if (g.save.character.relics.length > 0 && i > 6) break;
+        }
+        if (g.save.character.relics.length !== 1) throw new Error('lootTrace: chest relic not granted');
+
+        // 4b. Emberheart granted at full health (5 -> 6) AND when hurt (3 -> 4)
+        for (const [seed, startHp, expectHp] of [
+          [0x10d2, 5, 6],
+          [0x10d3, 3, 4],
+        ]) {
+          resetLootSeg(seed, {
+            area: 'crypt',
+            spawn: 'entry',
+            relics: ['phantom-sigil', 'bloodstone', 'wanderers-grace'],
+            hp: startHp,
+          });
+          g.foes = [];
+          lt.relicFrom(g.player.x + g.player.w / 2, g.player.y + g.player.h / 2);
+          // Step 2 frames (records relicFrom RNG & initial rise), then advance to collect
+          stepLootFrame(relics);
+          stepLootFrame(relics);
+          lt.pickups[0].t = 0.89;
+          for (let i = 0; i < 12; i++) stepLootFrame(relics);
+          if (cb.hp !== expectHp || g.maxHp !== 6 || !g.save.character.relics.includes('emberheart')) {
+            throw new Error('lootTrace: Emberheart grant failed (hp=' + cb.hp + ', expect=' + expectHp + ', maxHp=' + g.maxHp + ')');
+          }
+        }
+
+        // 4c. Relic chest opened with all 4 relics held -> fallback drop (12 souls + 50% flask, no relic)
+        resetLootSeg(0x10d4, {
+          area: 'crypt',
+          spawn: 'entry',
+          relics: ['emberheart', 'phantom-sigil', 'bloodstone', 'wanderers-grace'],
+        });
+        g.foes = [];
+        const chestAll = g.ents.find((e) => e.kind === 'chest' && e.id === 'trial');
+        placePlayer(chestAll.x - g.player.w / 2, chestAll.y - g.player.h);
+        g.player.grounded = true;
+        stepLootFrame(relics);
+        g.input.pressed.add('interact');
+        for (let i = 0; i < 6; i++) stepLootFrame(relics);
+        if (lt.pickups.filter((k) => k.kind === 'soul').length !== 12 || lt.pickups.some((k) => k.kind === 'relic')) {
+          throw new Error('lootTrace: all-relics chest did not produce 12-soul fallback');
+        }
+
+        // 4d. Two relic pickups with the same id -> duplicate guard
+        resetLootSeg(0x10d5, { area: 'crypt', spawn: 'entry' });
+        g.foes = [];
+        const pxR = g.player.x + g.player.w / 2;
+        const pyR = g.player.y + g.player.h / 2;
+        lt.pickups.push({ kind: 'relic', id: 'bloodstone', x: pxR, y: pyR, vx: 0, vy: 0, t: 0.95, taken: false });
+        lt.pickups.push({ kind: 'relic', id: 'bloodstone', x: pxR, y: pyR, vx: 0, vy: 0, t: 0.95, taken: false });
+        stepLootFrame(relics);
+        stepLootFrame(relics);
+        if (g.save.character.relics.length !== 1 || !lt.pickups[0].taken || !lt.pickups[1].taken) {
+          throw new Error('lootTrace: duplicate relic guard failed');
+        }
+
+        // 4e. Leaving area while relic rises -> BUG-005 (relic lost, chest stays opened)
+        resetLootSeg(0x10d6, { area: 'crypt', spawn: 'entry' });
+        g.foes = [];
+        const chestBug = g.ents.find((e) => e.kind === 'chest' && e.id === 'trial');
+        placePlayer(chestBug.x - g.player.w / 2, chestBug.y - g.player.h);
+        g.player.grounded = true;
+        stepLootFrame(relics);
+        g.input.pressed.add('interact');
+        for (let i = 0; i < 4; i++) stepLootFrame(relics);
+        g.enter('kingdom', 'crypt', false);
+        stepLootFrame(relics);
+        stepLootFrame(relics);
+        if (lt.pickups.length !== 0 || !g.save.progress.chests.includes('trial') || g.save.character.relics.length !== 0) {
+          throw new Error('lootTrace: BUG-005 scenario did not match expected state');
+        }
+
+        // ── Segment 5: aurelheimKeepsake ────────────────────────────────────
+        // - garden keepsake chest (au-garden-chest): 12 souls and 1 sure flask
+        const aurelheimKeepsake = [];
+        g.save.progress.flags.guardian = true;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.transitioning = false;
+        g.portalAppearT = 1;
+        g.enterAurelheim();
+        for (let i = 0; i < 60 && g.area.id !== 'aurelheim'; i++) g.update(DT);
+        if (g.area.id !== 'aurelheim') throw new Error('lootTrace: failed to enter aurelheim');
+
+        resetLootSeg(0x10e1, {});
+        g.foes = [];
+        const gardenChest = g.ents.find((e) => e.kind === 'chest' && e.id === 'au-garden-chest');
+        if (!gardenChest) throw new Error('lootTrace: au-garden-chest not found');
+        placePlayer(gardenChest.x - g.player.w / 2, gardenChest.y - g.player.h);
+        g.player.grounded = true;
+        stepLootFrame(aurelheimKeepsake);
+        g.input.pressed.add('interact');
+        for (let i = 0; i < 16; i++) stepLootFrame(aurelheimKeepsake);
+        const auSouls = lt.pickups.filter((k) => k.kind === 'soul').length;
+        const auFlasks = lt.pickups.filter((k) => k.kind === 'flask').length;
+        if (auSouls !== 12 || auFlasks !== 1) {
+          throw new Error('lootTrace: garden keepsake chest expected 12 souls + 1 flask, got ' + auSouls + '/' + auFlasks);
+        }
+
+        return { dropsAndMotion, blessingAndCompaction, flasks, relics, aurelheimKeepsake };
+      } finally {
+        Math.random = origRandom;
+        g.saves.markDirty = origMarkDirty;
+        g.fx.emit = origFxEmit;
+        g.r.drawFeet = origDrawFeet;
+        g.r.draw = origDraw;
+        g.r.glow = origGlow;
+        g.lighting.light = origLight;
+      }
+    })()`);
+
+    assertNoErrors('loot trace');
+    return { ...result, spawns, trace, combatTrace, lootTrace };
   });
 }
 
@@ -2369,6 +2920,59 @@ function diffCombatTraceFrame(path: string, expected: string, actual: string, ou
   }
 }
 
+function diffLootTraceFrame(path: string, expected: string, actual: string, out: string[]): void {
+  const parse = (s: string) => {
+    const [
+      bodyPart = '',
+      healthCamPart = '',
+      savePart = '',
+      pickupsPart = '',
+      countsPart = '',
+      titlePart = '',
+      drawsPart = '',
+      glowsPart = '',
+      lightsPart = '',
+    ] = s.split('|');
+    const [x = '', y = '', vx = '', vy = '', grounded = ''] = bodyPart.split(',');
+    const [hp = '', maxHp = '', camX = ''] = healthCamPart.split(',');
+    const [souls = '', relics = '', chests = ''] = savePart.split(';');
+    const [saveWrites = '', fxEmits = '', rngCalls = ''] = countsPart.split(',');
+    return {
+      'player.x': x,
+      'player.y': y,
+      'player.vx': vx,
+      'player.vy': vy,
+      'player.grounded': grounded,
+      hp,
+      maxHp,
+      'cam.x': camX,
+      souls,
+      relics,
+      chests,
+      pickups: pickupsPart,
+      saveWrites,
+      fxEmits,
+      rngCalls,
+      title: titlePart,
+      draws: drawsPart,
+      glows: glowsPart,
+      lights: lightsPart,
+    };
+  };
+  const exp = parse(expected);
+  const act = parse(actual);
+  let reported = false;
+  for (const field of Object.keys(exp) as Array<keyof typeof exp>) {
+    if (exp[field] !== act[field]) {
+      out.push(`${path}.${field}: expected ${JSON.stringify(exp[field])}, got ${JSON.stringify(act[field])}`);
+      reported = true;
+    }
+  }
+  if (!reported) {
+    out.push(`${path}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
+}
+
 function diffValues(expected: unknown, actual: unknown, path = '', out: string[] = []): string[] {
   if (Object.is(expected, actual)) return out;
   if (typeof expected === 'string' && typeof actual === 'string') {
@@ -2378,6 +2982,10 @@ function diffValues(expected: unknown, actual: unknown, path = '', out: string[]
     }
     if (path.startsWith('browser.combatTrace.')) {
       diffCombatTraceFrame(path, expected, actual, out);
+      return out;
+    }
+    if (path.startsWith('browser.lootTrace.')) {
+      diffLootTraceFrame(path, expected, actual, out);
       return out;
     }
   }
