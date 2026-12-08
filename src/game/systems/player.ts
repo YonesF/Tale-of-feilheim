@@ -254,7 +254,7 @@ export class PlayerController {
     return true;
   }
 
-  /** Ends a completed swing after Game.resolveBlade() (keeps null guard if a hit cleared atk). */
+  /** Ends a completed swing after PlayerCombat.resolveBlade() (keeps null guard if a hit cleared atk). */
   finishSwingIfDone(): void {
     if (this.atk && this.atk.t >= BLADE.doneAt) this.atk = null;
   }

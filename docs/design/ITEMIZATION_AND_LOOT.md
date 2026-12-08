@@ -15,7 +15,7 @@ Drop values live in `src/game/data/drops.ts`, `src/game/data/feilheim.ts` and `s
 | Royal Sentinel | 5 souls; flask 35% | `ROYAL_SENTINEL.drops` (`data/aurelheim.ts`), " |
 | Dawn Archer | 4 souls; flask 30% | `DAWN_ARCHER.drops` (`data/aurelheim.ts`), " |
 | Gilded Champion | 10 souls; flask 75% | `GILDED_CHAMPION.drops` (`data/aurelheim.ts`), " |
-| Urn | 1–3 souls; flask 18% | `DROPS.urn` (`data/drops.ts`), `Game.resolveBlade()` |
+| Urn | 1–3 souls; flask 18% | `DROPS.urn` (`data/drops.ts`), `Game.strikeBreakables()` |
 | Relic chest (3) | A random relic the player lacks, otherwise 12 souls and a flask at 50% | `DROPS.relicChestFallback` (`data/drops.ts`), `Game.relicFrom()` |
 | Keepsake chest with lore | 12 souls, a flask, then its lines | `DROPS.keepsakeChest` (`data/drops.ts`), `Game.interact()` |
 | Content chest (`secret`, `hill`) | Opens a portfolio "loot" panel (the `hill` chest holds the CV) | `Game.interact()` |

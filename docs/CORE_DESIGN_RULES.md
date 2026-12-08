@@ -19,7 +19,7 @@ The tag says where each rule comes from:
 | R-C4 | No softlocks. A boss always ends, and evading forever is not a trap | `[IMPLEMENTED]` Aldric's phase and patience tests; the Guardian's charge always ends at a wall |
 | R-C5 | Respawn points stand on solid ground, clear of waking foes | `[IMPLEMENTED]` test "every crypt checkpoint is a spawn point on solid ground…" and the Aurelheim checkpoint test |
 | R-C6 | No body is ever left inside a wall | `[IMPLEMENTED]` physics tests for both realms |
-| R-C7 | Taking a hit gives 1 s of invulnerability and cancels your swing and dash. Dying ends anything you had in flight | `[IMPLEMENTED]` `Game.hurtPlayer()`, `Game.die()` |
+| R-C7 | Taking a hit gives 1 s of invulnerability and cancels your swing and dash. Dying ends anything you had in flight | `[IMPLEMENTED]` `PlayerCombat.hurtPlayer()`, `PlayerCombat.die()` |
 | R-C8 | Scripted moments clear active hazards first, so nobody is hit while reading | `[IMPLEMENTED]` `Game.onAldricPhase2()` |
 | R-C9 | A new attack, foe or hazard ships with a test or a written playtest case proving R-C1–R-C6 | `[PROPOSED]` |
 
