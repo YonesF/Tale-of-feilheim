@@ -5,7 +5,9 @@
  * No browser globals at import time; nothing imported from Aurelheim or world/areas.ts.
  */
 import { Cell, type Body, type TileMap } from '../engine/physics.ts';
+import type { Renderer } from '../engine/core.ts';
 import type { Feel } from '../engine/feel.ts';
+import type { Lighting } from '../engine/light.ts';
 import { BLADE } from '../data/player.ts';
 import { overlap, type Box } from '../combat/types.ts';
 import type { AreaDef, EntityDef } from '../world/types.ts';
@@ -248,5 +250,55 @@ export class AreaGrid {
         this.host.sfx('door');
       }
     }
+  }
+
+  /** Draws visible dynamic tiles ('I', 'X', 't') in dyn order. */
+  drawDynamicTiles(r: Renderer, area: AreaDef, camX: number, camY: number, time: number, reduced: boolean): void {
+    const T = this.tileSize;
+    const w = r.w;
+    for (const d of this.dyn) {
+      if (!(d.c * T > camX - T && d.c * T < camX + w + T)) continue;
+      const x = d.c * T - camX;
+      const y = d.r * T - camY;
+      const q = (d.r & 1) * 2 + (d.c & 1);
+      if (d.ch === 'I') {
+        r.draw(
+          this.tileArtAbove(area, d.c, d.r) ? `tile.crypt-floor-${(d.c * 7 + d.r * 3) % 3}` : `tile.crypt-wall-2-${q}`,
+          x,
+          y,
+          false,
+          this.illusoryFound ? 0.45 : 1,
+        );
+      } else if (d.ch === 'X') {
+        const jitter = this.cracked.shake > 0 && !reduced ? Math.round(Math.sin(time * 80)) : 0;
+        r.draw(`tile.crypt-cracked-${this.cracked.hits > 0 ? 1 : 0}`, x + jitter, y);
+      } else if (d.ch === 't') {
+        const phase = this.host.spikePhase(d.c);
+        const rattle = phase === 1 && !reduced ? Math.round(Math.sin(time * 70)) : 0;
+        r.draw(`tile.spikes-${phase}`, x + rattle, y + T - 12);
+      }
+    }
+  }
+
+  /** Adds the hollow wall's row-4 glint light to the crypt darkness pass when unbroken. */
+  addWallLight(L: Lighting, camX: number, camY: number): void {
+    const T = this.tileSize;
+    if (!this.cracked.broken) {
+      for (const d of this.dyn) {
+        if (d.ch === 'X' && d.r === 4) L.light(d.c * T + 8 - camX, d.r * T + 8 - camY, 14, 0.35);
+      }
+    }
+  }
+
+  /** Adds visible crypt surface rims to the darkness pass before Traps.drawRims(). */
+  drawRims(L: Lighting, camX: number, camY: number, w: number, rimStrength: number): void {
+    for (const [x, y, len] of this.rims) {
+      if (x + len > camX && x < camX + w) L.edge(x - camX, y - camY, len, rimStrength);
+    }
+  }
+
+  private tileArtAbove(area: AreaDef, c: number, r: number): boolean {
+    const above = area.tiles[r - 1]?.[c] ?? '.';
+    return above === '.' || above === '=';
   }
 }

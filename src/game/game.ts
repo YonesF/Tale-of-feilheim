@@ -1978,40 +1978,18 @@ export class Game {
     this.bossArena.addShockLights(L, camX, camY);
     if (this.pc.atk && this.pc.atk.t >= BLADE.activeStart && this.pc.atk.t < BLADE.activeEnd)
       L.light(px + p.w / 2 + this.pc.atk.dir * 16 - camX, py + 10 - camY, 40, 0.6);
-    if (!this.grid.cracked.broken)
-      for (const d of this.grid.dyn) if (d.ch === 'X' && d.r === 4) L.light(d.c * T + 8 - camX, d.r * T + 8 - camY, 14, 0.35);
+    this.grid.addWallLight(L, camX, camY);
     // Ledges, slabs and floors keep a faint lit lip, so the way stays readable beyond your lantern.
-    for (const [x, y, len] of this.grid.rims) if (x + len > camX && x < camX + w) L.edge(x - camX, y - camY, len, RIM);
+    this.grid.drawRims(L, camX, camY, w, RIM);
     this.traps.drawRims(L, camX, camY, w, RIM);
     L.end(ctx);
     void h;
   }
 
   private drawDynamicTiles(camX: number, camY: number): void {
-    const w = this.r.w;
-    const inView = (c: number) => c * T > camX - T && c * T < camX + w + T;
-    for (const d of this.grid.dyn) {
-      if (!inView(d.c)) continue;
-      const x = d.c * T - camX;
-      const y = d.r * T - camY;
-      const q = (d.r & 1) * 2 + (d.c & 1);
-      if (d.ch === 'I') this.r.draw(this.tileArtAbove(d.c, d.r) ? `tile.crypt-floor-${(d.c * 7 + d.r * 3) % 3}` : `tile.crypt-wall-2-${q}`, x, y, false, this.grid.illusoryFound ? 0.45 : 1);
-      else if (d.ch === 'X') {
-        const jitter = this.grid.cracked.shake > 0 && !this.reduced ? Math.round(Math.sin(this.time * 80)) : 0;
-        this.r.draw(`tile.crypt-cracked-${this.grid.cracked.hits > 0 ? 1 : 0}`, x + jitter, y);
-      } else if (d.ch === 't') {
-        const phase = this.traps.spikePhase(d.c);
-        const rattle = phase === 1 && !this.reduced ? Math.round(Math.sin(this.time * 70)) : 0;
-        this.r.draw(`tile.spikes-${phase}`, x + rattle, y + T - 12);
-      }
-    }
+    this.grid.drawDynamicTiles(this.r, this.area, camX, camY, this.time, this.reduced);
     this.traps.drawSlabs(this.r, camX, camY, this.reduced);
     this.bossArena.drawGates(this.r, this.area.arena, camX, camY);
-  }
-
-  private tileArtAbove(c: number, r: number): boolean {
-    const above = this.area.tiles[r - 1]?.[c] ?? '.';
-    return above === '.' || above === '=';
   }
 
   private groundScreenY(camY: number): number {
