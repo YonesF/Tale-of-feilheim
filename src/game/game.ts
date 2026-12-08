@@ -2146,7 +2146,7 @@ export class Game {
     else this.drawDynamicTiles(camX, camY);
     for (const e of this.ents) if (!e.back) this.drawEnt(e, camX, camY, t);
     if (isAu) this.au!.drawAmbientLife(this.r, camX, camY, t, this.reduced);
-    this.drawPickups(camX, camY, t);
+    this.loot.drawPickups(this.r, camX, camY, t);
 
     for (const f of this.foes) if (f.x > camX - 60 && f.x < camX + w + 60) f.draw(this.r, camX, camY, t);
     for (const s of this.shocks) this.r.drawFeet(`fx.shock.${Math.floor(s.t * 14) % 3}`, s.x - camX, s.y - camY + 1, s.dir < 0);
@@ -2174,11 +2174,7 @@ export class Game {
       else if (e.kind === 'shrine' && e.lit) this.r.glow(isAu ? 'glow.sun' : 'glow.fire', e.x + (isAu ? 0 : 6) - camX, e.y - 24 - camY, (isAu ? 0.42 : 0.55) + flick * 2);
       else if (!isAu && (e.glow || e.kind === 'tablet')) this.r.glow('glow.soul', e.x - camX, e.y - 6 - camY, 0.35 + Math.sin(t * 2 + e.phase) * 0.1);
     }
-    for (const k of this.loot.pickups) {
-      if (k.taken || k.x < camX - 20 || k.x > camX + w + 20) continue;
-      if (k.kind === 'soul') this.r.glow('glow.soul', k.x - camX, k.y - 5 - camY, 0.5);
-      else if (k.kind === 'relic') this.r.glow('glow.fire', k.x - camX, k.y - camY, 0.6 + Math.sin(t * 6) * 0.15);
-    }
+    this.loot.drawGlows(this.r, camX, camY, t);
 
     // Fog drifting along the ground outdoors (Feilheim only; Aurelheim is bright sunlit air)
     if (this.area.outdoor && !isAu) {
@@ -2280,7 +2276,7 @@ export class Game {
     lights.length = 0;
     for (const f of this.foes) if (f.x > camX - 60 && f.x < camX + w + 60) f.lights(lights);
     for (const [x, y, r, s] of lights) L.light(x - camX, y - camY, r, s);
-    for (const k of this.loot.pickups) if (!k.taken && k.kind !== 'flask') L.light(k.x - camX, k.y - 5 - camY, k.kind === 'relic' ? 40 : 12, 0.7);
+    this.loot.addLights(L, camX, camY);
     for (const s of this.shocks) L.light(s.x - camX, s.y - 6 - camY, 22, 0.8);
     if (this.pc.atk && this.pc.atk.t >= BLADE.activeStart && this.pc.atk.t < BLADE.activeEnd)
       L.light(px + p.w / 2 + this.pc.atk.dir * 16 - camX, py + 10 - camY, 40, 0.6);
@@ -2343,19 +2339,6 @@ export class Game {
   private tileArtAbove(c: number, r: number): boolean {
     const above = this.area.tiles[r - 1]?.[c] ?? '.';
     return above === '.' || above === '=';
-  }
-
-  private drawPickups(camX: number, camY: number, t: number): void {
-    const w = this.r.w;
-    for (const k of this.loot.pickups) {
-      if (k.taken || k.x < camX - 20 || k.x > camX + w + 20) continue;
-      if (k.kind === 'soul') this.r.drawFeet(`prop.soul.${Math.floor(t * 10 + k.x) % 4}`, k.x - camX, k.y - camY + Math.round(Math.sin(t * 5 + k.x) * 1.5));
-      else if (k.kind === 'flask') this.r.drawFeet(`prop.flask.${Math.floor(t * 3) % 2}`, k.x - camX, k.y - camY + 1);
-      else if (k.kind === 'relic') {
-        const bob = Math.round(Math.sin(t * 4) * 2);
-        this.r.draw(`relic.${k.id}`, k.x - 8 - camX, k.y - 8 - camY + bob);
-      }
-    }
   }
 
   private groundScreenY(camY: number): number {

@@ -4,7 +4,9 @@
  * No browser globals at import time; nothing imported from Aurelheim.
  */
 import type { Body } from '../engine/physics.ts';
+import type { Renderer } from '../engine/core.ts';
 import type { Feel } from '../engine/feel.ts';
+import type { Lighting } from '../engine/light.ts';
 import { PLAYER_HEALTH } from '../data/player.ts';
 import { BLESSINGS, RELICS, RELIC_IDS, type RelicId } from '../data/relics.ts';
 import { DROPS } from '../data/drops.ts';
@@ -175,5 +177,34 @@ export class Loot {
       }
     }
     if (this.pickups.length > 60) this.pickups = this.pickups.filter((k) => !k.taken);
+  }
+
+  /** Draws untaken pickups within camX - 20 .. camX + w + 20. */
+  drawPickups(r: Renderer, camX: number, camY: number, t: number): void {
+    const w = r.w;
+    for (const k of this.pickups) {
+      if (k.taken || k.x < camX - 20 || k.x > camX + w + 20) continue;
+      if (k.kind === 'soul') r.drawFeet(`prop.soul.${Math.floor(t * 10 + k.x) % 4}`, k.x - camX, k.y - camY + Math.round(Math.sin(t * 5 + k.x) * 1.5));
+      else if (k.kind === 'flask') r.drawFeet(`prop.flask.${Math.floor(t * 3) % 2}`, k.x - camX, k.y - camY + 1);
+      else if (k.kind === 'relic') {
+        const bob = Math.round(Math.sin(t * 4) * 2);
+        r.draw(`relic.${k.id}`, k.x - 8 - camX, k.y - 8 - camY + bob);
+      }
+    }
+  }
+
+  /** Draws soul and relic glows after entity glows, with the same horizontal culling. */
+  drawGlows(r: Renderer, camX: number, camY: number, t: number): void {
+    const w = r.w;
+    for (const k of this.pickups) {
+      if (k.taken || k.x < camX - 20 || k.x > camX + w + 20) continue;
+      if (k.kind === 'soul') r.glow('glow.soul', k.x - camX, k.y - 5 - camY, 0.5);
+      else if (k.kind === 'relic') r.glow('glow.fire', k.x - camX, k.y - camY, 0.6 + Math.sin(t * 6) * 0.15);
+    }
+  }
+
+  /** Adds crypt darkness cutout lights for every untaken soul and relic (unculled). */
+  addLights(L: Lighting, camX: number, camY: number): void {
+    for (const k of this.pickups) if (!k.taken && k.kind !== 'flask') L.light(k.x - camX, k.y - 5 - camY, k.kind === 'relic' ? 40 : 12, 0.7);
   }
 }
