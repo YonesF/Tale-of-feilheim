@@ -17,6 +17,7 @@ export class GameUI {
   private line: HTMLElement;
   private panel: HTMLElement;
   private panelBody: HTMLElement;
+  private panelFoot: HTMLElement;
   private minimap: HTMLElement;
   private mmPlayer: HTMLElement;
   readonly touch: HTMLElement;
@@ -56,7 +57,8 @@ export class GameUI {
       <div class="g-panel" hidden>
         <div class="g-panel-frame frame frame--gold" role="dialog" aria-modal="true" aria-labelledby="g-panel-h">
           <button type="button" class="btn btn--icon btn--sm g-panel-close" data-g="close" aria-label="Close panel (Esc)">${icon('close')}</button>
-          <div class="g-panel-body"></div>
+          <div class="g-panel-body" tabindex="0"></div>
+          <div class="g-panel-foot" hidden></div>
         </div>
       </div>
       <div class="g-touch" hidden>
@@ -85,6 +87,7 @@ export class GameUI {
     this.line = q('.g-line');
     this.panel = q('.g-panel');
     this.panelBody = q('.g-panel-body');
+    this.panelFoot = q('.g-panel-foot');
     this.minimap = q('.g-minimap');
     this.mmPlayer = q('.g-mm-player');
     this.touch = q('.g-touch');
@@ -279,6 +282,14 @@ export class GameUI {
   openPanel(html: string, onClose: () => void, wire?: (body: HTMLElement) => void): void {
     this.lastFocus = document.activeElement as HTMLElement | null;
     this.panelBody.innerHTML = html;
+    const foot = this.panelBody.querySelector<HTMLElement>(':scope > .g-actions:last-child');
+    if (foot) {
+      this.panelFoot.replaceChildren(foot);
+      this.panelFoot.hidden = false;
+    } else {
+      this.panelFoot.innerHTML = '';
+      this.panelFoot.hidden = true;
+    }
     this.panel.hidden = false;
     this.panelClose = onClose;
     this.panelBody.scrollTop = 0;
@@ -295,6 +306,8 @@ export class GameUI {
     if (this.panel.hidden) return;
     this.panel.hidden = true;
     this.panelBody.innerHTML = '';
+    this.panelFoot.innerHTML = '';
+    this.panelFoot.hidden = true;
     const cb = this.panelClose;
     this.panelClose = null;
     sfx('close');
