@@ -413,6 +413,16 @@ test('random groups draw (members - 1) rolls in Object.entries order, keep first
     'shuffled picks still returned in original area.entities order',
   );
 
+  // Different rolls per group pin Object.entries(groups) order: reversing a/b would keep [30] and [40, 70] instead.
+  // Forward ('a' then 'b'): 'a' gets [0.999, 0.999, 0.999] -> [20, 40]; 'b' gets [0, 0] -> [60].
+  const orderRun = withRandom([0.999, 0.999, 0.999, 0, 0], () => rig.grid.build(area));
+  assert.equal(orderRun.calls, 5);
+  assert.deepEqual(
+    orderRun.result.map((e) => e.x),
+    [10, 20, 40, 50, 60],
+    'group order follows Object.entries(groups), not reversed',
+  );
+
   // Real crypt() groups: verify exact draw count and per-group kept counts.
   const cryptDef = crypt();
   const expectedDraws = Object.entries(cryptDef.groups ?? {}).reduce((sum, [g]) => {
@@ -597,6 +607,38 @@ test('hollow wall strikeHollowWall(), hitWall() (all 9 effects in order) and tic
   assert.ok(settled <= 0, `expected shake <= 0 after 13 ticks, got ${settled}`);
   rig.grid.tickWallShake(DT);
   assert.equal(rig.grid.cracked.shake, settled, 'shake stops decrementing once <= 0');
+
+  // Pin all four strict overlap() edges of a single 'X' tile (3,4) = [48, 64) x [64, 80) to 1 px.
+  const singleXArea = makeArea([
+    '......',
+    '......',
+    '......',
+    '......',
+    '...X..',
+    '......',
+  ]);
+  const edgeCases: Array<{ label: string; miss: { x: number; y: number; w: number; h: number }; hit: { x: number; y: number; w: number; h: number } }> = [
+    { label: 'left', miss: { x: 3 * T - 1, y: 4 * T + 4, w: 1, h: 1 }, hit: { x: 3 * T, y: 4 * T + 4, w: 1, h: 1 } },
+    { label: 'right', miss: { x: 4 * T, y: 4 * T + 4, w: 1, h: 1 }, hit: { x: 4 * T - 1, y: 4 * T + 4, w: 1, h: 1 } },
+    { label: 'top', miss: { x: 3 * T + 4, y: 4 * T - 1, w: 1, h: 1 }, hit: { x: 3 * T + 4, y: 4 * T, w: 1, h: 1 } },
+    { label: 'bottom', miss: { x: 3 * T + 4, y: 5 * T, w: 1, h: 1 }, hit: { x: 3 * T + 4, y: 5 * T - 1, w: 1, h: 1 } },
+  ];
+  for (const ec of edgeCases) {
+    const eRig = makeRig({ ossuary: false });
+    eRig.grid.build(singleXArea);
+    eRig.grid.strikeHollowWall(ec.miss, makeSwing());
+    assert.equal(eRig.grid.cracked.hits, 0, `${ec.label} touching edge must miss`);
+    eRig.grid.strikeHollowWall(ec.hit, makeSwing());
+    assert.equal(eRig.grid.cracked.hits, 1, `${ec.label} 1 px inside edge must hit`);
+  }
+
+  // Each hollow-wall row (3, 4 and 5) can be hit on its own while the other two are out of reach.
+  for (const row of [3, 4, 5]) {
+    const rRig = makeRig({ ossuary: false });
+    rRig.grid.build(area);
+    rRig.grid.strikeHollowWall({ x: 3 * T + 4, y: row * T + 4, w: 4, h: 4 }, makeSwing());
+    assert.equal(rRig.grid.cracked.hits, 1, `row ${row} 'X' tile must be hittable on its own`);
+  }
 });
 
 test('emitHollowWallDust() rolls once unbroken even without X, enforces strict < threshold, r===5, <200px, and skips broken', () => {
