@@ -16,7 +16,7 @@ import { overlap, type Box, type Light, type World } from './combat/types.ts';
 import { GameUI } from './systems/ui.ts';
 import { Hud, RELIC_NAMES } from './systems/hud.ts';
 import { renderPanel, renderMap, renderHelp, itemDetail } from './systems/panels.ts';
-import { PlayerController } from './systems/player.ts';
+import { PlayerController, type PlayerAttack } from './systems/player.ts';
 import { PlayerCombat } from './systems/combat.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
 import { unlock } from '../scripts/achievements.ts';
@@ -116,7 +116,6 @@ function tileHash(c: number, r: number): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-const SPARK = ['#f6f1e6', '#e3c891', '#fde3a0'] as const;
 const STONE = ['#50515f', '#3c3d4c', '#6a6976', '#2e2f3c'] as const;
 const CLAY = ['#5d4331', '#7a5a40', '#443024'] as const;
 const SOUL = ['#b39cd0', '#8a71a8', '#f6f1e6'] as const;
@@ -271,6 +270,7 @@ export class Game {
         }
         return false;
       },
+      strikeBreakables: (box, atk) => this.strikeBreakables(box, atk),
     });
     this.combat.hp = this.maxHp;
     this.loop = new Loop((dt) => this.update(dt), (alpha) => this.render(alpha));
@@ -1078,25 +1078,8 @@ export class Game {
     );
   }
 
-  /** Resolves the blade against everything it can touch, once per swing per target. */
-  private resolveBlade(): void {
-    const a = this.pc.atk;
-    if (!a || a.t < BLADE.activeStart || a.t >= BLADE.activeEnd) return;
-    const box = this.pc.bladeBox(a.dir);
-    const dmg = this.has('bloodstone') ? RELICS.bloodstone.bladeDamage : BLADE.damage;
-    const viewL = this.cam.x - 40;
-    const viewR = this.cam.x + this.r.w + 40;
-    for (const f of this.foes) {
-      if (a.hit.has(f) || f.x < viewL || f.x > viewR) continue;
-      const hb = f.hurtbox();
-      if (!hb || !overlap(box, hb)) continue;
-      if (!f.hit(dmg, a.dir, this.api)) continue;
-      a.hit.add(f);
-      const ix = Math.max(hb.x, Math.min(hb.x + hb.w, box.x + (a.dir > 0 ? 0 : box.w)));
-      const iy = Math.max(hb.y, Math.min(hb.y + hb.h, box.y + box.h / 2));
-      this.impact(ix, iy, a.dir, f.dead ? 1 : f.isBoss ? 0.6 : f.kind === 'dummy' ? 0.3 : 0.5);
-      if (f.kind !== 'dummy') a.struck = true;
-    }
+  /** Strikes non-foe breakables (urns, hollow wall, Aurelheim barricades) after foes. */
+  private strikeBreakables(box: Box, a: PlayerAttack): void {
     // Urns shatter.
     for (const e of this.ents) {
       if (e.kind !== 'urn' || e.done || a.hit.has(e)) continue;
@@ -1144,15 +1127,6 @@ export class Game {
         this.feel.shake(0.32);
       }
     }
-  }
-
-  private impact(x: number, y: number, dir: number, weight: number): void {
-    this.feel.stop(0.035 + weight * 0.045);
-    this.feel.shake(0.08 + weight * 0.16);
-    sfx('hit');
-    this.burst(x, y, 6 + Math.round(weight * 6), SPARK, 120 + weight * 60, 3, 0.35);
-    // A little recoil sells the weight of the blow.
-    if (this.player.grounded) this.player.vx -= dir * BLADE.groundedRecoilVx;
   }
 
   private hitWall(): void {
@@ -1867,7 +1841,7 @@ export class Game {
 
     // The blade.
     if (this.pc.advanceSwing(sdt)) {
-      this.resolveBlade();
+      this.combat.resolveBlade(this.foes, this.api, this.cam.x - 40, this.cam.x + this.r.w + 40);
       this.pc.finishSwingIfDone();
     }
 
