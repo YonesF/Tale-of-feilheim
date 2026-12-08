@@ -4,7 +4,6 @@ import { Cell, type Body, type TileMap } from './engine/physics.ts';
 import { BLADE, PLAYER_BODY, PLAYER_HEALTH } from './data/player.ts';
 import { BLESSINGS, BLESSING_LIST, RELICS, type BlessingId } from './data/relics.ts';
 import { DROPS } from './data/drops.ts';
-import { GUARDIAN } from './data/feilheim.ts';
 import { Feel } from './engine/feel.ts';
 import { Lighting } from './engine/light.ts';
 import { buildWorld, T } from './world/areas.ts';
@@ -780,7 +779,7 @@ export class Game {
   /** Attaches boss-specific Game hooks until realm modules take ownership (TD-005, D-015). */
   private wireBoss(foe: Foe): void {
     if (foe.kind === 'guardian') {
-      this.bossArena.attachGuardian(foe as Guardian, () => this.winBoss());
+      this.bossArena.attachGuardian(foe as Guardian);
     } else if (foe.kind === 'aldric') {
       const king = foe as KingAldric;
       king.onPhase2 = () => this.onAldricPhase2();
@@ -1151,34 +1150,18 @@ export class Game {
   }
 
   // ── Arena ────────────────────────────────────────────────────────────
-  private setGate(col: number, closed: boolean): void {
-    const g = this.bossArena.gates.get(col);
-    if (!g || g.closed === closed) return;
-    g.closed = closed;
-    const a = this.area.arena!;
-    // Solid the moment it starts to fall; open once it has lifted halfway.
-    if (closed) for (let r = a.rows[0]; r <= a.rows[1]; r++) this.cells[r * this.map.cols + col] = Cell.Solid;
-    sfx('gate');
-    this.feel.shake(0.2);
-  }
-
   private updateArena(dt: number): void {
     const a = this.area.arena;
     if (!a) return;
-    for (const [col, g] of this.bossArena.gates) {
-      const was = g.k;
-      g.k = g.closed ? Math.min(1, g.k + dt * 3) : Math.max(0, g.k - dt * 1.6);
-      if (!g.closed && was >= 0.5 && g.k < 0.5) for (let r = a.rows[0]; r <= a.rows[1]; r++) this.cells[r * this.map.cols + col] = Cell.Air;
-      if (g.closed && was < 1 && g.k >= 1) this.burst(col * T + 8, (a.rows[1] + 1) * T - 2, 6, STONE, 50, 1, 0.5);
-    }
+    this.bossArena.updateGates(dt, a, this.map, this.cells);
     // ── King Aldric — The Sunlit Court (Realm II) ──
     const king = this.aldric;
     if (king && this.area.id === 'aurelheim') {
       const p = this.player;
       if (this.bossArena.arena === 'idle' && p.x > a.trigger && this.playerActive()) {
         this.bossArena.arena = 'intro';
-        this.setGate(a.gates[0], true);
-        this.setGate(a.gates[1], true);
+        this.bossArena.setGate(a.gates[0], true);
+        this.bossArena.setGate(a.gates[1], true);
         p.vx = 0;
         this.pc.facing = 1;
         this.ui.say(
@@ -1205,16 +1188,7 @@ export class Game {
       return;
     }
 
-    const boss = this.bossArena.boss;
-    if (!boss) return;
-    const p = this.player;
-    if (this.bossArena.arena === 'idle' && !boss.dead && p.x > a.trigger && this.playerActive()) {
-      this.bossArena.arena = 'fight';
-      this.setGate(a.gates[0], true);
-      boss.wake();
-      this.ui.showTitle('The Forgotten Guardian', 'Last of the Ember Order');
-    }
-    if (this.bossArena.arena === 'fight' && !this.combat.dying) this.hud.showBoss('The Forgotten Guardian', boss.hp / boss.maxHp);
+    this.bossArena.updateGuardian(a);
   }
 
   private onAldricPhase2(): void {
@@ -1478,44 +1452,6 @@ export class Game {
     if (this.auBarks.length) this.auBarks = this.auBarks.filter((bk) => bk.t < bk.maxT);
   }
 
-  /**
-   * The Guardian is a wall of armour: you cannot stroll through it or hide
-   * behind it, only dash past (the dash's i-frames carry you through).
-   */
-  private blockByBoss(): void {
-    const boss = this.bossArena.boss;
-    if (!boss || boss.dead || !boss.awake || boss.state === 'charge' || this.pc.dash || !this.playerActive()) return;
-    const hb = boss.hurtbox();
-    if (!hb) return;
-    const p = this.player;
-    if (p.x + p.w <= hb.x || p.x >= hb.x + hb.w || p.y + p.h <= hb.y + 6 || p.y >= hb.y + hb.h) return;
-    const toLeft = p.x + p.w / 2 < boss.x;
-    const x = toLeft ? hb.x - p.w : hb.x + hb.w;
-    // Never shove the wanderer into a wall; if the way is shut, let them overlap.
-    const probe = toLeft ? x + 1 : x + p.w - 1;
-    if (this.solidAt(probe, p.y + 2) || this.solidAt(probe, p.y + p.h - 2)) return;
-    p.x = x;
-    if (toLeft ? p.vx > 0 : p.vx < 0) p.vx = 0;
-  }
-
-  private winBoss(): void {
-    const a = this.area.arena;
-    this.bossArena.arena = 'won';
-    this.save.progress.flags.guardian = true;
-    this.writeSave();
-    unlock('guardian');
-    this.feel.slowmo(0.9, 0.35);
-    this.ui.showTitle('Rest now, Guardian', 'The gate is open');
-    if (a) {
-      this.setGate(a.gates[0], false);
-      this.setGate(a.gates[1], false);
-    }
-    if (this.bossArena.boss) this.loot.relicFrom(this.bossArena.boss.x, this.bossArena.boss.y - 30);
-    this.later(() => this.hud.hideBoss(), 1400);
-    // After a brief beat of silence, the ancient golden memory portal awakens in the chamber!
-    this.later(() => this.spawnCryptPortal(true), 1200);
-  }
-
   // ── Simulation ───────────────────────────────────────────────────────
   private update(dt: number): void {
     const p = this.player;
@@ -1675,17 +1611,8 @@ export class Game {
       if (hit && overlap(hit, this.combat.hurtBox())) this.combat.hurtPlayer(f.damage, f.x);
     }
     if (this.foes.some((f) => f.gone)) this.foes = this.foes.filter((f) => !f.gone);
-    this.blockByBoss();
-    for (const s of this.bossArena.shocks) {
-      const sw = GUARDIAN.shockwave;
-      s.t += sdt;
-      s.x += s.dir * sw.speed * sdt;
-      if (this.solidAt(s.x + s.dir * sw.box.halfWidth, s.y - 4)) s.t = 99;
-      if (s.t < sw.duration && overlap({ x: s.x - sw.box.halfWidth, y: s.y - sw.box.height, w: sw.box.width, h: sw.box.height }, this.combat.hurtBox()))
-        this.combat.hurtPlayer(sw.damage, s.x - s.dir * 10);
-      if (Math.random() < sdt * 30) this.fx.emit(s.x, s.y - 2, -s.dir * 20, -20, 0.4, '#f6b462', 1, 0);
-    }
-    if (this.bossArena.shocks.length) this.bossArena.shocks = this.bossArena.shocks.filter((s) => s.t < GUARDIAN.shockwave.duration);
+    this.bossArena.blockByBoss();
+    this.bossArena.updateShocks(sdt);
     this.loot.updatePickups(sdt);
     this.pc.ageGhosts(sdt);
 
