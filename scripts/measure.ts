@@ -818,17 +818,18 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const DT = 1 / 60;
       const g = window.__game;
       const pc = g.pc;
+      const cb = g;
       g.loop.stop();
 
       const reset = (opts = {}) => {
         const relics = opts.relics ?? [];
         g.save.character.relics = [...relics];
         g.blessing = opts.blessing ?? null;
-        g.ward = g.blessing === 'ward' ? 1 : 0;
-        g.hp = g.maxHp;
-        g.inv = 0;
-        g.hurtT = 0;
-        g.shoveT = 0;
+        cb.ward = g.blessing === 'ward' ? 1 : 0;
+        cb.hp = g.maxHp;
+        cb.inv = 0;
+        cb.hurtT = 0;
+        cb.shoveT = 0;
         pc.atk = null;
         pc.atkBuffer = 0;
         pc.dash = null;
@@ -836,7 +837,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         pc.dashCd = 0;
         pc.dashShield = 0;
         pc.airDash = true;
-        g.dying = null;
+        cb.dying = null;
         g.returning = false;
         g.sitting = false;
         g.resting = 0;
@@ -1065,12 +1066,12 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
 
         // Taking a regular hit
         reset({ relics: [], x: 120 });
-        const hpBefore = g.hp;
+        const hpBefore = cb.hp;
         const px = g.player.x + g.player.w / 2;
-        g.hurtPlayer(1, px - 20);
-        const hpAfter = g.hp;
-        const hurtInvInitial = g.inv;
-        const hurtStunInitial = g.hurtT;
+        cb.hurtPlayer(1, px - 20);
+        const hpAfter = cb.hp;
+        const hurtInvInitial = cb.inv;
+        const hurtStunInitial = cb.hurtT;
         const knockbackVx = g.player.vx;
         const knockbackVy = g.player.vy;
         const hurtHitstop = g.feel.hitstop;
@@ -1080,21 +1081,21 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         let hurtStunFrames = 0;
         for (let f = 1; f <= 120; f++) {
           g.update(DT);
-          if (g.inv > 0) hurtInvFrames = f;
-          if (g.hurtT > 0) hurtStunFrames = f;
-          if (g.inv <= 0 && g.hurtT <= 0) break;
+          if (cb.inv > 0) hurtInvFrames = f;
+          if (cb.hurtT > 0) hurtStunFrames = f;
+          if (cb.inv <= 0 && cb.hurtT <= 0) break;
         }
 
         // Blessing of Embers ward absorbs hit before HP
         reset({ relics: [], blessing: 'ward', x: 120 });
-        const wardBefore = g.ward;
-        const wardHpBefore = g.hp;
-        g.hurtPlayer(2, g.player.x + g.player.w / 2 - 20);
-        const wardBlocksHit = wardBefore === 1 && g.ward === 0 && g.hp === wardHpBefore;
+        const wardBefore = cb.ward;
+        const wardHpBefore = cb.hp;
+        cb.hurtPlayer(2, g.player.x + g.player.w / 2 - 20);
+        const wardBlocksHit = wardBefore === 1 && cb.ward === 0 && cb.hp === wardHpBefore;
 
         // Ember flask heal (+2 hearts)
         reset({ relics: [], x: 120 });
-        g.hp = 1;
+        cb.hp = 1;
         g.pickups.push({
           kind: 'flask',
           x: g.player.x + g.player.w / 2,
@@ -1105,16 +1106,16 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
           taken: false,
         });
         g.update(DT);
-        const flaskHeal = g.hp - 1;
+        const flaskHeal = cb.hp - 1;
 
         // Shove inside vs outside 90 px range
         reset({ x: 120 });
-        g.shove(g.player.x + g.player.w / 2 - 30, 220);
+        cb.shove(g.player.x + g.player.w / 2 - 30, 220);
         const shoveInRangeVx = g.player.vx;
         const shoveInRangeVy = g.player.vy;
-        const shoveInRangeT = g.shoveT;
+        const shoveInRangeT = cb.shoveT;
         reset({ x: 120 });
-        g.shove(g.player.x + g.player.w / 2 - 100, 220);
+        cb.shove(g.player.x + g.player.w / 2 - 100, 220);
         const shoveOutOfRangeVx = g.player.vx;
 
         return {
@@ -1341,6 +1342,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const DT = 1 / 60;
       const g = window.__game;
       const pc = g.pc;
+      const cb = g;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -1394,13 +1396,13 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         }
         g.save.character.relics = [...(opts.relics ?? [])];
         g.blessing = opts.blessing ?? null;
-        g.ward = g.blessing === 'ward' ? 1 : 0;
-        g.hp = opts.hp ?? g.maxHp;
-        g.inv = 0;
-        g.hurtT = 0;
-        g.shoveT = 0;
-        g.hurtFlash = 0;
-        g.dying = null;
+        cb.ward = g.blessing === 'ward' ? 1 : 0;
+        cb.hp = opts.hp ?? g.maxHp;
+        cb.inv = 0;
+        cb.hurtT = 0;
+        cb.shoveT = 0;
+        cb.hurtFlash = 0;
+        cb.dying = null;
         g.returning = false;
         g.sitting = false;
         g.resting = 0;
@@ -1448,7 +1450,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         const p = g.player;
         out.push(
           p.x + ',' + p.y + ',' + p.vx + ',' + p.vy + ',' + (p.grounded ? 1 : 0) +
-          '|' + g.hp + ',' + g.cam.x +
+          '|' + cb.hp + ',' + g.cam.x +
           '|' + rngCalls +
           '|' + drawLog.join(';'),
         );
@@ -1629,9 +1631,9 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
           if (i === 4) {
             g.shocks.push({ x: g.player.x + g.player.w / 2 + 12, y: g.player.y + g.player.h, dir: -1, t: 0 });
           }
-          const wasDying = Boolean(g.dying);
+          const wasDying = Boolean(cb.dying);
           stepFrame(deathMidSwing);
-          if (wasDying && !g.dying) postRespawn = 0;
+          if (wasDying && !cb.dying) postRespawn = 0;
           else if (postRespawn >= 0) {
             postRespawn++;
             if (postRespawn >= 60) break;
