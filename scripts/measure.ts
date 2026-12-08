@@ -819,6 +819,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const g = window.__game;
       const pc = g.pc;
       const cb = g.combat;
+      const lt = g;
       g.loop.stop();
 
       const reset = (opts = {}) => {
@@ -846,7 +847,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.fade = { a: 0, dir: 0, then: null };
         g.feel.reset();
         g.input.clear();
-        g.pickups = [];
+        lt.pickups = [];
         g.foes = [];
         pc.facing = 1;
         const x = opts.x ?? 120;
@@ -1096,7 +1097,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         // Ember flask heal (+2 hearts)
         reset({ relics: [], x: 120 });
         cb.hp = 1;
-        g.pickups.push({
+        lt.pickups.push({
           kind: 'flask',
           x: g.player.x + g.player.w / 2,
           y: g.player.y + g.player.h / 2,
@@ -1146,10 +1147,10 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
           Math.random = () => randVal;
           try {
             reset({ blessing, x: 120 });
-            g.drop(120, 160, souls, flaskChance);
+            lt.drop(120, 160, souls, flaskChance);
             return {
-              souls: g.pickups.filter((k) => k.kind === 'soul').length,
-              flasks: g.pickups.filter((k) => k.kind === 'flask').length,
+              souls: lt.pickups.filter((k) => k.kind === 'soul').length,
+              flasks: lt.pickups.filter((k) => k.kind === 'flask').length,
             };
           } finally {
             Math.random = origRandom;
@@ -1179,8 +1180,8 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
             g.input.pressed.add('attack');
             for (let f = 1; f <= 15 && !urn.done; f++) g.update(DT);
             const res = {
-              souls: g.pickups.filter((k) => k.kind === 'soul').length,
-              flasks: g.pickups.filter((k) => k.kind === 'flask').length,
+              souls: lt.pickups.filter((k) => k.kind === 'soul').length,
+              flasks: lt.pickups.filter((k) => k.kind === 'flask').length,
             };
             g.ents = g.ents.filter((e) => e !== urn);
             return res;
@@ -1194,10 +1195,10 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
           Math.random = () => randVal;
           try {
             reset({ relics: ['emberheart', 'phantom-sigil', 'bloodstone', 'wanderers-grace'], x: 120 });
-            g.relicFrom(120, 160);
+            lt.relicFrom(120, 160);
             return {
-              souls: g.pickups.filter((k) => k.kind === 'soul').length,
-              flasks: g.pickups.filter((k) => k.kind === 'flask').length,
+              souls: lt.pickups.filter((k) => k.kind === 'soul').length,
+              flasks: lt.pickups.filter((k) => k.kind === 'flask').length,
             };
           } finally {
             Math.random = origRandom;
@@ -1343,6 +1344,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const g = window.__game;
       const pc = g.pc;
       const cb = g.combat;
+      const lt = g;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -1413,7 +1415,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.feel.reset();
         g.input.uiCapture = false;
         g.input.clear();
-        g.pickups = [];
+        lt.pickups = [];
         g.foes = [];
         g.shocks = [];
         g.tip = null;
@@ -1672,6 +1674,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const g = window.__game;
       const pc = g.pc;
       const cb = g.combat;
+      const lt = g;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -1763,7 +1766,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.feel.reset();
         g.input.uiCapture = false;
         g.input.clear();
-        g.pickups = [];
+        lt.pickups = [];
         g.shocks = [];
         g.auProjectiles = [];
         g.auBeams = [];
@@ -1804,7 +1807,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
           '|' + cb.hp + ',' + cb.ward + ',' + cb.inv + ',' + cb.hurtT + ',' + cb.shoveT + ',' + cb.hurtFlash + ',' + dyingT + ',' + g.cam.x +
           '|' + foePart +
           '|' + brkPart +
-          '|' + g.pickups.length +
+          '|' + lt.pickups.length +
           '|' + rngCalls +
           '|' + drawLog.join(';'),
         );
