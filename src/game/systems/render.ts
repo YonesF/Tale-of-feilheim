@@ -104,6 +104,8 @@ export interface WorldRendererHost {
 }
 
 const SKY_TOP = '#0a0b11';
+/** Decor whose extra frames are an animation rather than variants. */
+const ANIMATED = new Set(['prop.mushroom', 'prop.runestone', 'prop.candles', 'prop.tablet']);
 
 /** Cheap integer hash so tile variants do not repeat in visible stripes. */
 export function tileHash(c: number, r: number): number {
@@ -159,6 +161,7 @@ export class WorldRenderer {
   backCache: HTMLCanvasElement | null = null;
   private ceilGrad: CanvasGradient | null = null;
   private ceilGradY = Number.NaN;
+  private readonly hasFrame = (k: string): boolean => this.r.has(k);
 
   constructor(deps: WorldRendererDeps, host: WorldRendererHost) {
     this.r = deps.r;
@@ -491,5 +494,121 @@ export class WorldRenderer {
     ctx.fillStyle = this.ceilGrad;
     ctx.fillRect(0, 0, w, 9 * T - camY);
     void h;
+  }
+
+  drawEnt(e: RenderEntity, camX: number, camY: number, t: number): void {
+    if (e.kind === 'trigger') return;
+    const margin = 120;
+    if (e.x < camX - margin || e.x > camX + this.r.w + margin) return;
+    const T = this.tileSize;
+    const x = e.x - camX;
+    const y = e.y - camY;
+    switch (e.kind) {
+      case 'bonfire':
+        this.r.drawFeet(`fire.${Math.floor(t * 9 + e.phase) % 8}`, x, y + 1);
+        return;
+      case 'torch':
+        this.r.drawFeet(`torch.${Math.floor(t * 9 + e.phase) % 4}`, x, y);
+        return;
+      case 'lamp':
+        this.r.drawFeet('prop.lamppost.0', x, y);
+        this.r.drawFeet(`torch.${Math.floor(t * 9 + e.phase) % 4}`, x, y - 30);
+        return;
+      case 'chest': {
+        const f = e.opened ? (e.openT < 0.5 ? 1 : 2) : 0;
+        const prefix = e.sprite ?? 'chest';
+        this.r.drawFeet(`${prefix}.${f}`, x, y);
+        return;
+      }
+      case 'portal': {
+        const frame = Math.floor(t * 7) % 4;
+        const portalAppearT = this.host.portalAppearT;
+        const alpha = Math.min(1, portalAppearT * 1.25);
+        this.r.drawFeet(`prop.portal.${frame}`, x, y + 1, false, alpha);
+        // Distorted golden-ivory dimensional light shimmer around the opening
+        const ctx = this.r.ctx;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.22 * portalAppearT;
+        ctx.fillStyle = '#F5DDA0';
+        const shimmerW = Math.round(14 + Math.sin(t * 4.5) * 3);
+        ctx.fillRect(Math.round(x - shimmerW / 2), Math.round(y - 38), shimmerW, 34);
+        ctx.restore();
+        return;
+      }
+      case 'plate':
+        // Rendered inside drawAurelheimDynamicTiles for exact press-state sync
+        return;
+      case 'npc':
+      case 'crow': {
+        const frame = Math.floor(t * 1.6 + e.phase) % 2;
+        const faceLeft = e.kind === 'npc' ? this.body.x + this.body.w / 2 < e.x : Boolean(e.flip);
+        this.r.drawFeet(`${e.sprite}.${frame}`, x, y, e.kind === 'npc' ? faceLeft : false);
+        return;
+      }
+      case 'wisp': {
+        const frame = Math.floor(t * 6 + e.phase) % 3;
+        this.r.drawFeet(`${e.sprite}.${frame}`, x, y + Math.sin(t * 2 + e.phase) * 3);
+        return;
+      }
+      case 'lectern':
+        this.r.drawFeet(`prop.lectern.${Math.floor(t * 2 + e.phase) % 2}`, x, y);
+        return;
+      case 'milestone':
+        this.r.drawFeet(`prop.milestone.${e.read ? 1 : 0}`, x, y);
+        return;
+      case 'pedestal':
+        this.r.drawFeet('prop.pedestal.0', x, y);
+        this.r.drawFeet(`${e.sprite}.0`, x, y - 12 + Math.round(Math.sin(t * 2 + e.phase)));
+        return;
+      case 'door':
+        if (e.sprite) this.r.drawFeet(`${e.sprite}.0`, x, y);
+        return;
+      case 'shrine': {
+        const prefix = e.sprite ?? 'prop.shrine';
+        this.r.drawFeet(`${prefix}.${e.lit ? 1 + (Math.floor(t * 8 + e.phase) % 2) : 0}`, x, y + 1);
+        return;
+      }
+      case 'urn':
+        if (!e.done) this.r.drawFeet('prop.urn.0', x, y + 1);
+        return;
+      case 'chain':
+        for (let k = 0; k < (e.len ?? 32); k += 16) this.r.draw('prop.chain.0', x - 3, y + k);
+        return;
+      case 'blade': {
+        const [hx, hy, ang] = this.traps.bladeHead(e);
+        const ctx = this.r.ctx;
+        // The chain: alternating links from the pivot to the head.
+        const len = e.len ?? 80;
+        for (let k = 0; k < len; k += 3) {
+          const cx = Math.round(x + Math.sin(ang) * k);
+          const cy = Math.round(y + Math.cos(ang) * k);
+          ctx.fillStyle = (k / 3) % 2 ? '#3c3d4c' : '#6a6976';
+          ctx.fillRect(cx - 1, cy - 1, 2, 2);
+        }
+        ctx.save();
+        ctx.translate(Math.round(hx - camX), Math.round(hy - camY));
+        ctx.rotate(-ang);
+        const f = FRAMES['prop.blade.0'];
+        if (f) ctx.drawImage(this.img.atlas, f[0], f[1], f[2], f[3], -Math.floor(f[2] / 2), -12, f[2], f[3]);
+        ctx.restore();
+        return;
+      }
+      default: {
+        const reduced = this.host.reduced;
+        let key = frameKey(e, 0, this.hasFrame);
+        if (e.sprite === 'au.fountain' || e.sprite === 'au.banner') {
+          const speed = e.sprite === 'au.fountain' ? 6 : 2.6;
+          key = frameKey(e, reduced ? 0 : Math.floor(t * speed + e.phase) % 3, this.hasFrame);
+        } else if (e.sprite === 'au.cherry' || e.sprite === 'au.oak' || e.sprite === 'au.wheat') {
+          key = frameKey(e, reduced ? 0 : Math.sin(t * 1.4 + e.phase) > 0.35 ? 1 : 0, this.hasFrame);
+        } else if (e.sprite && ANIMATED.has(e.sprite)) {
+          key = frameKey(e, Math.floor(t * 1.5 + e.phase) % 2, this.hasFrame);
+        } else if (e.sprite === 'prop.grave' || e.sprite === 'prop.fern') {
+          key = frameKey(e, Math.floor(e.x / T) % (e.sprite === 'prop.grave' ? 3 : 2), this.hasFrame);
+        }
+        if (key) this.r.drawFeet(key, x, y, Boolean(e.flip));
+      }
+    }
   }
 }
