@@ -1963,7 +1963,7 @@ export class Game {
     this.loot.drawPickups(this.r, camX, camY, t);
 
     for (const f of this.foes) if (f.x > camX - 60 && f.x < camX + w + 60) f.draw(this.r, camX, camY, t);
-    for (const s of this.bossArena.shocks) this.r.drawFeet(`fx.shock.${Math.floor(s.t * 14) % 3}`, s.x - camX, s.y - camY + 1, s.dir < 0);
+    this.bossArena.drawShocks(this.r, camX, camY);
     if (isAu) this.au!.drawCombatFx(this.r, camX, camY, t, this.auProjectiles, this.auBeams, this.auRunes, this.auSlashes, this.auBarks);
 
     // Player: afterimages, the wanderer (blinking while untouchable), the slash.
@@ -2091,7 +2091,7 @@ export class Game {
     for (const f of this.foes) if (f.x > camX - 60 && f.x < camX + w + 60) f.lights(lights);
     for (const [x, y, r, s] of lights) L.light(x - camX, y - camY, r, s);
     this.loot.addLights(L, camX, camY);
-    for (const s of this.bossArena.shocks) L.light(s.x - camX, s.y - 6 - camY, 22, 0.8);
+    this.bossArena.addShockLights(L, camX, camY);
     if (this.pc.atk && this.pc.atk.t >= BLADE.activeStart && this.pc.atk.t < BLADE.activeEnd)
       L.light(px + p.w / 2 + this.pc.atk.dir * 16 - camX, py + 10 - camY, 40, 0.6);
     if (!this.cracked.broken)
@@ -2122,23 +2122,7 @@ export class Game {
       }
     }
     this.traps.drawSlabs(this.r, camX, camY, this.reduced);
-    const a = this.area.arena;
-    if (a)
-      for (const [col, g] of this.bossArena.gates) {
-        if (!inView(col) || g.k <= 0) continue;
-        const x = col * T - camX;
-        const top = a.rows[0] * T - camY;
-        const height = (a.rows[1] - a.rows[0] + 1) * T;
-        const shown = Math.round(height * g.k);
-        const ctx = this.r.ctx;
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(x, top, T, shown + 4);
-        ctx.clip();
-        for (let yy = top + shown - height; yy < top + shown; yy += T) this.r.draw('tile.gate', x, yy);
-        this.r.draw('tile.gate-foot', x, top + shown);
-        ctx.restore();
-      }
+    this.bossArena.drawGates(this.r, this.area.arena, camX, camY);
   }
 
   private tileArtAbove(c: number, r: number): boolean {

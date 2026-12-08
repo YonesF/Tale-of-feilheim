@@ -6,7 +6,9 @@
  * No browser globals at import time; nothing imported from Aurelheim or world/areas.ts.
  */
 import { Cell, type Body, type TileMap } from '../engine/physics.ts';
+import type { Renderer } from '../engine/core.ts';
 import type { Feel } from '../engine/feel.ts';
+import type { Lighting } from '../engine/light.ts';
 import { GUARDIAN } from '../data/feilheim.ts';
 import { overlap } from '../combat/types.ts';
 import type { Guardian } from '../combat/foes.ts';
@@ -223,5 +225,37 @@ export class BossArena {
     this.host.later(() => this.host.hideBoss(), 1400);
     // After a brief beat of silence, the ancient golden memory portal awakens in the chamber!
     this.host.later(() => this.host.spawnCryptPortal(true), 1200);
+  }
+
+  /** Draws visible non-Aurelheim arena portcullises in map order. */
+  drawGates(r: Renderer, arena: ArenaDef | undefined, camX: number, camY: number): void {
+    if (!arena) return;
+    const T = this.tileSize;
+    const w = r.w;
+    for (const [col, g] of this.gates) {
+      if (!(col * T > camX - T && col * T < camX + w + T) || g.k <= 0) continue;
+      const x = col * T - camX;
+      const top = arena.rows[0] * T - camY;
+      const height = (arena.rows[1] - arena.rows[0] + 1) * T;
+      const shown = Math.round(height * g.k);
+      const ctx = r.ctx;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, top, T, shown + 4);
+      ctx.clip();
+      for (let yy = top + shown - height; yy < top + shown; yy += T) r.draw('tile.gate', x, yy);
+      r.draw('tile.gate-foot', x, top + shown);
+      ctx.restore();
+    }
+  }
+
+  /** Draws ground shockwaves after foes in render(). */
+  drawShocks(r: Renderer, camX: number, camY: number): void {
+    for (const s of this.shocks) r.drawFeet(`fx.shock.${Math.floor(s.t * 14) % 3}`, s.x - camX, s.y - camY + 1, s.dir < 0);
+  }
+
+  /** Adds shockwave lights to the crypt darkness pass after loot lights. */
+  addShockLights(L: Lighting, camX: number, camY: number): void {
+    for (const s of this.shocks) L.light(s.x - camX, s.y - 6 - camY, 22, 0.8);
   }
 }
