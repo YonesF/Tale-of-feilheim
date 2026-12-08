@@ -8,7 +8,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1 | `[IMPLEMENTED]`, 92 tests |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1 | `[IMPLEMENTED]`, 99 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, a panel, Esc to title, second Begin, no console/network errors | `[IMPLEMENTED]` T-002 |
 | Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames) and seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-023–T-028 |
@@ -168,28 +168,38 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 - drives `WorldRenderer`, `frameKey()` and `tileHash()` (`src/game/systems/render.ts`) with a stub `WorldRendererHost`,
   real `Feel`, shared `Body`, recording fakes for `Renderer`/`CanvasRenderingContext2D`, `Lighting`, `Particles`,
   `PlayerController`, `Loot`, `Traps`, `BossArena`, `AreaGrid` and offscreen canvas creation, using hand-made `AreaDef`s
-  and real `crypt()` (`src/game/world/crypt.ts`) with atlas rects taken from `FRAMES`:
-  - early return before the first area, exact pass ordering across all four themes and `isAu` gating (`au !== null`);
+  and real `crypt()` (`src/game/world/crypt.ts`) with atlas rects taken from `FRAMES` (16 tests):
+  - early return before the first area, pass ordering across all four themes and `isAu` gating (`au !== null`);
   - camera `alpha` clamping (`[0, 1]`), interpolation, both rounding modes (`camFollows` true vs false) and `Feel`
     shake offset;
-  - gating for lantern, fog, dark vignette, interaction prompt (`near`, `uiBusy`, `isTouch`, door vs non-door bob),
-    wound sting (`hurtFlash`, `dying` 0.85 cap, low-health pulse in crypt and Aurelheim only), defeat haze stages and
-    Aldric's crimson eyes (`aldric` null / facing both ways), overwhelm flash `0.92` cap, fade colour/ordering, echo
-    `> 0.02` threshold and invulnerability blink (suppressed while dying);
+  - gating for lantern, fog, dark vignette, interaction prompt (`near`, `uiBusy`, `isTouch`, door vs non-door offset,
+    and bob speed at `t = 0.6` distinguishing `sin(t × 5)` from `sin(t × 4)`), wound sting (`hurtFlash`, `dying`
+    below its cap at `t = 0.5` → `0.3` and capped at `0.85`, low-health pulse on its own in crypt and Aurelheim, off
+    in kingdom, off at `hp = 2` in crypt, and off at `hp = 1` in Aurelheim during `defeatSeq`'s `'overwhelm'` stage),
+    defeat haze stages and Aldric's crimson eyes (`aldric` null / facing both ways), overwhelm flash `0.92` cap, fade
+    colour/ordering, echo at `0.02` (skipped), `0.025` (drawn) and `1.4` (clamped), and invulnerability blink
+    (suppressed while dying);
   - exact view-culling margins: foes and foe lights (`60 px`), entity glows (`80 px`), entity darkness lights (`90 px`),
     and entity draws (`120 px`);
-  - `frameKey()` for every entity kind plus `.0` default fallback, and `drawEnt()` offsets, flip, live body-centre NPC
-    facing, alpha, reduced-motion freezing of Aurelheim decor only, pendulum chain links and `-ang` head rotation, and
-    no-op triggers/plates;
-  - `drawDarkness()` exact call order (sky shafts, player, entities, foes, pickups, shocks, swing light inside/outside
-    its active window, hollow-wall glint, and both rim passes with `RIM = 0.55`);
-  - `buildCaches()` and pinned `tileHash()`: skipped dynamic/air tiles (including `'F'` only in Aurelheim), every
-    theme's tile keys, kingdom grass tufts, crypt hard edges/overhang drips and `backCache` (pillars, niches, moon lip,
-    vault gradient) on real `crypt()`, Aurelheim ivory ledge posts and `0.07 × depth` shading, and `dropCaches()`;
-  - backdrops (outdoor parallax factors and flicker alpha, crypt moon clip before `backCache`, interior pillars, window
-    beam culling, `ceilGrad` caching on `camY` and `dropCeilingGradient()`) and lazy vignettes (radial gradient geometry
-    and stops, reuse across frames, and `dropVignettes()` rebuild on resize);
+  - `frameKey()` for every entity kind plus `.0` default fallback; `drawEnt()` keys/flips/checks for live body-centre
+    NPC facing, non-flipping crow, closed/opening/opened chest, lamp post + torch (`y − 30`), portal alpha + `lighter`
+    shimmer alpha, unbroken/broken urn, 16 px chain spacing, lit/unlit shrine, read/unread milestone,
+    pedestal/wisp/lectern/door keys, pendulum chain link count and `-ang` head transform, reduced-motion freezing of
+    `au.fountain`/`au.cherry` while keeping `prop.mushroom` animating, Aurelheim `au.cherry`/`au.oak`/`au.wheat` sway
+    across the `0.35` sine threshold (`0.33` → frame `0`, `0.36` → frame `1`), and no-op triggers/plates;
+  - `drawDarkness()` exact call order and arguments (sky shafts, player, entities, foes, pickups, shocks, swing light
+    inside/outside its active window, hollow-wall glint, and both rim passes with `RIM = 0.55`);
+  - `buildCaches()` and pinned `tileHash()` (`(0,0)`, `(1,0)`, `(3,5)`, `(12,11)`): skipped row-0 dynamic/air tiles,
+    kingdom grass tuft count under `above === '.' && (c × 13 + r) % 4 !== 0`, interior `'F'` floor draw, Aurelheim
+    atlas usage, `#C6BFA9` post fill and `source-atop` `0.070`/`0.140` depth-shade fills, crypt `#08090d` edge fill,
+    overhang drip rect and `backCache` presence (only in crypt, with `#2e2f3c`/`#14151d` moon-lip fills, pillar-cap
+    rect and `[0, 0, 0, 8 × T]` vault gradient) on real `crypt()`, and `dropCaches()`;
+  - backdrops (outdoor parallax factors and `drawSky()` window-light flicker outside and inside the `sin(t × 2.1) > 0.97`
+    `−0.3` dip; crypt moon `rect`/`clip`/`restore` before `backCache` and omission of `mid.png`; interior window-beam
+    culling count, `ceilGrad` geometry/stops/caching on `camY` and `dropCeilingGradient()`) and lazy vignettes (radial
+    gradient geometry and stops, reuse across frames, and `dropVignettes()` rebuild at a new size);
   - zero `Math.random()` draws across `buildCaches()` + `render()` in all four themes.
+  *(Additional visual details covered only by `browser.renderTrace` are tracked in TD-013.)*
 
 **`tests/save.test.ts`:**
 
