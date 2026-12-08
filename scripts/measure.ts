@@ -817,6 +817,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     const result = await cdp.evaluate<Record<string, unknown>>(`(() => {
       const DT = 1 / 60;
       const g = window.__game;
+      const pc = g;
       g.loop.stop();
 
       const reset = (opts = {}) => {
@@ -828,13 +829,13 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.inv = 0;
         g.hurtT = 0;
         g.shoveT = 0;
-        g.atk = null;
-        g.atkBuffer = 0;
-        g.dash = null;
-        g.dashBuffer = 0;
-        g.dashCd = 0;
-        g.dashShield = 0;
-        g.airDash = true;
+        pc.atk = null;
+        pc.atkBuffer = 0;
+        pc.dash = null;
+        pc.dashBuffer = 0;
+        pc.dashCd = 0;
+        pc.dashShield = 0;
+        pc.airDash = true;
         g.dying = null;
         g.returning = false;
         g.sitting = false;
@@ -846,7 +847,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.input.clear();
         g.pickups = [];
         g.foes = [];
-        g.facing = 1;
+        pc.facing = 1;
         const x = opts.x ?? 120;
         const groundY = g.groundBelow(x);
         g.player.x = x;
@@ -854,8 +855,8 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.player.vx = 0;
         g.player.vy = 0;
         g.player.grounded = true;
-        g.coyote = 0.1;
-        g.buffer = 0;
+        pc.coyote = 0.1;
+        pc.buffer = 0;
         g.cam.x = g.clampCam(g.player.x - g.r.w / 2);
       };
 
@@ -902,7 +903,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       // 3. Blade swing timings, hit box, damage (base vs Bloodstone), grounded recoil
       const measureBlade = () => {
         reset({ x: 120 });
-        const box = g.bladeBox(1);
+        const box = pc.bladeBox(1);
         g.input.pressed.add('attack');
         let activeStartFrame = -1;
         let activeEndFrame = -1;
@@ -932,7 +933,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
             if (activeStartFrame === -1) activeStartFrame = f;
             activeEndFrame = f;
           }
-          if (g.atk === null && doneFrame === -1) {
+          if (pc.atk === null && doneFrame === -1) {
             doneFrame = f;
             break;
           }
@@ -942,12 +943,12 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         reset({ x: 120 });
         g.input.pressed.add('attack');
         g.update(DT);
-        const firstAtk = g.atk;
+        const firstAtk = pc.atk;
         let chainFrame = -1;
         for (let f = 2; f <= 30; f++) {
           g.input.pressed.add('attack');
           g.update(DT);
-          if (g.atk !== null && g.atk !== firstAtk) {
+          if (pc.atk !== null && pc.atk !== firstAtk) {
             chainFrame = f;
             break;
           }
@@ -1008,25 +1009,25 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.input.pressed.add('dash');
         g.update(DT);
         const initialVx = g.player.vx;
-        const initialShield = g.dashShield;
+        const initialShield = pc.dashShield;
         let durationFrames = 1;
-        let shieldFrames = g.dashShield > 0 ? 1 : 0;
+        let shieldFrames = pc.dashShield > 0 ? 1 : 0;
         let postDashVx = 0;
         let cooldownAfterDash = 0;
         let distancePx = 0;
         let cooldownFrames = 0;
         for (let f = 2; f <= 120; f++) {
-          const wasDashing = g.dash !== null;
+          const wasDashing = pc.dash !== null;
           g.update(DT);
-          if (g.dash !== null) durationFrames = f;
-          if (wasDashing && g.dash === null) {
+          if (pc.dash !== null) durationFrames = f;
+          if (wasDashing && pc.dash === null) {
             distancePx = g.player.x - startX;
             postDashVx = g.player.vx;
-            cooldownAfterDash = g.dashCd;
+            cooldownAfterDash = pc.dashCd;
           }
-          if (g.dashShield > 0) shieldFrames = f;
-          if (g.dash === null && g.dashCd > 0) cooldownFrames++;
-          if (g.dash === null && g.dashShield <= 0 && g.dashCd <= 0) break;
+          if (pc.dashShield > 0) shieldFrames = f;
+          if (pc.dash === null && pc.dashCd > 0) cooldownFrames++;
+          if (pc.dash === null && pc.dashShield <= 0 && pc.dashCd <= 0) break;
         }
         return {
           initialVx,
@@ -1042,10 +1043,10 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const measureDashWall = () => {
         // Place player right beside left arena border (col 0 solid -> x = 16).
         reset({ x: 18 });
-        g.facing = -1;
+        pc.facing = -1;
         g.input.pressed.add('dash');
         g.update(DT);
-        return { wallBounceCooldown: g.dashCd };
+        return { wallBounceCooldown: pc.dashCd };
       };
       const dash = {
         base: measureDash([], null),
