@@ -64,6 +64,28 @@ What changed, newest first. Every session that changes the project adds an entry
 - `git ls-files --eol`: every new and changed file is `i/lf` with no `w/mixed`; `src/game/game.ts` retains `w/crlf`.
 - Link and anchor check across `CLAUDE.md` and `docs/`: all local links and anchors resolve.
 
+### Follow-ups (2026-12-08)
+
+- `docs/TECHNICAL_DEBT.md` (`0c249a6`): corrected TD-029's portal light strength (`1`), torch light radius (`68 + flick × 40`)
+  and fog drift (`camX × 1.2 + t × 6`) to match `src/game/systems/render.ts`.
+- `scripts/measure.ts` and `tests/balance-baseline.json` (`66710a0`): replaced the no-op `g.ui.isTouch = true` assignment
+  with `Object.defineProperty(g.ui, 'isTouch', { configurable: true, get: () => true })` (restored via `delete` in
+  `finally` and guarded by an assertion), re-recorded only `browser.renderTrace.promptAndVignettes[2]`
+  (`66#edeccf2cbcb6b75f` → `66#f450db3d7d4eeeec`), verified two consecutive exact `npm run measure` runs, and proved
+  forcing `'prompt.1'` in `render.ts` fails `measure` on that entry before reverting.
+- `tests/render.test.ts` (`2cafd03`): added 7 Node unit tests (92 → 99 tests) pinning crypt `hp = 2` and Aurelheim
+  `'overwhelm'` `hp = 1` low-health pulse suppression, `echoAlpha = 0.025` drawing, prompt bob speed at `t = 0.6`,
+  `drawSky()` window-light flicker outside/inside the `sin(t × 2.1) > 0.97` dip, Aurelheim `au.cherry`/`au.oak`/`au.wheat`
+  sway across `0.35`, standalone Aurelheim low-health pulse, and `dying.t = 0.5` sting scaling below its `0.85` cap;
+  proved every case catches its corresponding break before reverting.
+- `docs/production/TESTING_AND_QA.md` and `docs/TECHNICAL_DEBT.md` (`515becc`): reworded the `tests/render.test.ts`
+  summary to claim only what the tests pin and listed trace-only render coverage in TD-013 (noting that re-recording
+  the render baseline drops that cover).
+- `docs/TECHNICAL_DEBT.md` (`9cc4dce`): confirmed live over CDP (`localStorage['yf:sound'] = 'off'`) with Aurelheim
+  loaded that `g.r.has('glow.sun')` and `g.r.has('glow.crimson')` are `false` while `g.r.has('glow.sun.0')` and
+  `g.r.has('glow.crimson.0')` are `true`, and recorded the visual-only atlas key mismatch across all nine callers as
+  TD-030 (`[PROPOSED]`, P2, waiting for owner approval). `src/` stayed byte-identical to `ab3ce71`.
+
 ## 2026-12-08: Area grid and dynamic tiles extraction and seeded area trace (T-027, D-031, TD-001, TD-006, TD-023)
 
 ### Added

@@ -40,7 +40,7 @@ starting point is [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 | Check | Result | When |
 | --- | --- | --- |
 | `npm run check` | Clean | 2026-12-08, T-028 |
-| `npm test` | 92/92 pass (includes 9 `WorldRenderer` tests, 9 `AreaGrid` tests, 7 `BossArena` tests, 9 `Traps` tests, 8 `Loot` tests, 9 `PlayerCombat` tests, 8 `PlayerController` tests, 5 foe-registry tests, 4 balance pin tests and 9 Save v1 tests) | 2026-12-08, T-028 |
+| `npm test` | 99/99 pass (includes 16 `WorldRenderer` tests, 9 `AreaGrid` tests, 7 `BossArena` tests, 9 `Traps` tests, 8 `Loot` tests, 9 `PlayerCombat` tests, 8 `PlayerController` tests, 5 foe-registry tests, 4 balance pin tests and 9 Save v1 tests) | 2026-12-08, T-028 follow-up |
 | `npm run build` | OK (art 135.9 KiB; separate `dist/bundle/aurelheim-*.js` lazy chunk preserved; 0 Aurelheim bundle/foe/render/audio code in `index-*.js`) | 2026-12-08, T-028 |
 | `npm run smoke` | 5/5 pass (Chrome) | 2026-12-08, T-028 |
 | `npm run measure` | Exact match against `tests/balance-baseline.json` (Node foes/bosses + attack cycles; browser balance values, seeded area-spawn snapshots, 10-segment seeded player trace / `759` frames, 6-segment seeded combat trace / `669` frames, 5-segment seeded loot trace / `369` frames, 5-segment seeded trap trace / `533` frames, 4-segment seeded arena trace / `280` frames, seeded area trace / `7` builds + `206` frames, and seeded render trace / `7` builds + `75` frames + `5` canvas pixel hashes) | 2026-12-08, T-028 |
