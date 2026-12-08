@@ -7,7 +7,7 @@
  * Zero extra dependencies; fails on any console error, uncaught exception, or
  * failed resource load.
  */
-import { withBrowserSession } from './lib/cdp.ts';
+import { sleep, withBrowserSession, type BrowserSession } from './lib/cdp.ts';
 
 const TOTAL_BUDGET_MS = 60_000;
 const MIN_WALK_DISTANCE_PX = 40;
@@ -22,13 +22,14 @@ interface MoveResult {
 async function run(): Promise<void> {
   const startedAt = Date.now();
 
-  await withBrowserSession('feiliheim-smoke-', async ({ cdp, baseUrl, browserPath, assertNoErrors, waitFor }) => {
+  await withBrowserSession('feiliheim-smoke-', async (session) => {
+    const { cdp, baseUrl, browserPath, assertNoErrors, waitFor } = session;
     const step = async (index: number, label: string, fn: () => Promise<string | void>): Promise<void> => {
       const t0 = Date.now();
       const detail = await fn();
       assertNoErrors(label);
       const suffix = detail ? ` (${detail})` : '';
-      console.log(`  [${index}/5] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
+      console.log(`  [${index}/6] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
     };
 
     console.log(`smoke: ${baseUrl} (${browserPath})`);
@@ -150,11 +151,244 @@ async function run(): Promise<void> {
       return 'restarted cleanly';
     });
 
+    // 6. Every panel keeps its actions reachable, uncovered and inside the frame (BUG-001 / T-007).
+    await step(6, 'All panels keep actions reachable and uncovered (desktop and touch)', async () => {
+      const checkPanelsForMode = async (
+        session: BrowserSession,
+        touch: boolean,
+      ): Promise<{ checked: number; failures: string[] }> => {
+        const modeLabel = touch ? 'touch' : 'desktop';
+        const sizes: ReadonlyArray<readonly [number, number]> = [
+          [1280, 600],
+          [360, 640],
+        ];
+        // Instant modal-in animation (base.css prefers-reduced-motion) keeps smoke fast.
+        await session.cdp.send('Emulation.setEmulatedMedia', {
+          features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+        });
+        await session.cdp.send('Emulation.setTouchEmulationEnabled', {
+          enabled: touch,
+          maxTouchPoints: touch ? 5 : 1,
+        });
+        await session.cdp.send('Emulation.setDeviceMetricsOverride', {
+          width: sizes[0][0],
+          height: sizes[0][1],
+          deviceScaleFactor: 1,
+          mobile: touch,
+        });
+        if (touch) {
+          // Reload before Begin so GameUI detects touch on mount and shows the touch pads.
+          await session.cdp.send('Page.navigate', { url: session.baseUrl });
+          await session.waitFor(
+            `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
+            'title screen ready for touch pass',
+          );
+          await session.cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+          await session.waitFor(
+            `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden) && Boolean(window.__game.loop?.isRunning)`,
+            'touch game mounted',
+          );
+          const isTouch = await session.cdp.evaluate<boolean>(`Boolean(window.__game.ui.isTouch)`);
+          if (!isTouch) {
+            throw new Error('Touch pass expected window.__game.ui.isTouch === true, got false.');
+          }
+        }
+
+        const panelReqs = await session.cdp.evaluate<Array<{ label: string; expr: string }>>(`(() => {
+          const g = window.__game;
+          const reqs = [];
+          const seen = new Set();
+          for (const a of Object.values(g.areas)) {
+            if (!a) continue;
+            for (const e of a.entities) {
+              if (!e.panel) continue;
+              const k = JSON.stringify(e.panel);
+              if (!seen.has(k)) {
+                seen.add(k);
+                reqs.push({ label: k, expr: 'g.openContent(' + k + ')' });
+              }
+            }
+          }
+          if (!seen.has('{"kind":"quests"}')) {
+            reqs.push({ label: '{"kind":"quests"}', expr: 'g.openContent({"kind":"quests"})' });
+          }
+          reqs.push({ label: 'map', expr: 'g.openMap()' });
+          reqs.push({
+            label: 'map+portal',
+            expr: 'const prev = g.save.progress.flags.guardian; g.save.progress.flags.guardian = true; g.openMap(); g.save.progress.flags.guardian = prev;',
+          });
+          reqs.push({ label: 'help', expr: 'g.openHelp()' });
+          return reqs;
+        })()`);
+
+        const failures: string[] = [];
+        let checked = 0;
+
+        for (const [w, h] of sizes) {
+          await session.cdp.send('Emulation.setDeviceMetricsOverride', {
+            width: w,
+            height: h,
+            deviceScaleFactor: 1,
+            mobile: touch,
+          });
+          await session.cdp.evaluate<void>(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+
+          const batchIssues = await session.cdp.evaluate<string[]>(`(() => {
+            const g = window.__game;
+            const panels = ${JSON.stringify(panelReqs)};
+            const issues = [];
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            const probePoints = (r) => [0.25, 0.5, 0.75].map((fx) => [r.left + r.width * fx, r.top + r.height / 2]);
+            const isTopmost = (el) => {
+              const r = el.getBoundingClientRect();
+              if (r.width <= 0 || r.height <= 0) return false;
+              return probePoints(r).every(([x, y]) => {
+                const t = document.elementFromPoint(x, y);
+                return Boolean(t && (t === el || el.contains(t)));
+              });
+            };
+            const clipFor = (el, frame, body) => {
+              const fr = frame.getBoundingClientRect();
+              const cs = getComputedStyle(frame);
+              const bt = parseFloat(cs.borderTopWidth) || 0;
+              const bb = parseFloat(cs.borderBottomWidth) || 0;
+              const bl = parseFloat(cs.borderLeftWidth) || 0;
+              const br = parseFloat(cs.borderRightWidth) || 0;
+              const inBody = body.contains(el);
+              const b = body.getBoundingClientRect();
+              return {
+                top: Math.max(0, fr.top + bt, inBody ? b.top : -1e9),
+                bottom: Math.min(vh, fr.bottom - bb, inBody ? b.bottom : 1e9),
+                left: Math.max(0, fr.left + bl, inBody ? b.left : -1e9),
+                right: Math.min(vw, fr.right - br, inBody ? b.right : 1e9),
+              };
+            };
+            const fitsIn = (el, frame, body) => {
+              const c = clipFor(el, frame, body);
+              const r = el.getBoundingClientRect();
+              return r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5 && r.left >= c.left - 0.5 && r.right <= c.right + 0.5;
+            };
+
+            for (const p of panels) {
+              if (g.ui.panelOpen) g.ui.closePanel();
+              new Function('g', p.expr)(g);
+              const root = document.querySelector('.g-root');
+              const frame = document.querySelector('.g-panel-frame');
+              const body = document.querySelector('.g-panel-body');
+              const foot = document.querySelector('.g-panel-foot');
+              const close = document.querySelector('.g-panel-close');
+              const title = document.querySelector('#g-panel-h')?.textContent?.trim() ?? '';
+              const reasons = [];
+
+              const fr = frame.getBoundingClientRect();
+              if (fr.top < -0.5 || fr.left < -0.5 || fr.bottom > vh + 0.5 || fr.right > vw + 0.5) {
+                reasons.push('frame leaves viewport');
+              }
+
+              const cr = close.getBoundingClientRect();
+              if (cr.top < -0.5 || cr.left < -0.5 || cr.bottom > vh + 0.5 || cr.right > vw + 0.5 || !isTopmost(close)) {
+                reasons.push('close button off-screen or covered');
+              }
+
+              const hasFoot = Boolean(foot && !foot.hidden && foot.querySelector('a, button'));
+              const bodyActionRows = [...body.querySelectorAll(':scope > .g-actions')];
+              const lastRow = hasFoot ? foot : bodyActionRows[bodyActionRows.length - 1] ?? null;
+              const otherRows = hasFoot ? bodyActionRows : bodyActionRows.slice(0, -1);
+
+              // Last action row must be fully inside frame & viewport and topmost at open (no scrolling).
+              if (lastRow) {
+                for (const ctrl of lastRow.querySelectorAll('a, button')) {
+                  if (!fitsIn(ctrl, frame, body)) {
+                    reasons.push('last-row control cut off at open: ' + (ctrl.textContent?.trim() || ctrl.tagName));
+                  } else if (!isTopmost(ctrl)) {
+                    reasons.push('last-row control covered: ' + (ctrl.textContent?.trim() || ctrl.tagName));
+                  }
+                }
+              }
+
+              // Other top-level action rows must be reachable by scrolling the body and topmost in view.
+              for (const row of otherRows) {
+                for (const ctrl of row.querySelectorAll('a, button')) {
+                  if (!fitsIn(ctrl, frame, body)) {
+                    const b = body.getBoundingClientRect();
+                    const r = ctrl.getBoundingClientRect();
+                    body.scrollTop += r.bottom - b.bottom + 8;
+                  }
+                  if (!fitsIn(ctrl, frame, body)) {
+                    reasons.push('other top-level control not scrollable into view: ' + (ctrl.textContent?.trim() || ctrl.tagName));
+                  } else if (!isTopmost(ctrl)) {
+                    reasons.push('other top-level control covered: ' + (ctrl.textContent?.trim() || ctrl.tagName));
+                  }
+                }
+              }
+              body.scrollTop = 0;
+
+              if (root.scrollTop !== 0) {
+                reasons.push('.g-root scrolled (' + root.scrollTop + ' px)');
+              }
+
+              if (reasons.length) {
+                issues.push('${modeLabel} ${w}x${h} ' + p.label + ' ("' + title + '"): ' + reasons.join('; '));
+              }
+            }
+            if (g.ui.panelOpen) g.ui.closePanel();
+            return issues;
+          })()`);
+
+          checked += panelReqs.length;
+          failures.push(...batchIssues);
+
+          // Follow a tome's [data-quest] link to the quest board and confirm .g-root does not scroll.
+          await session.cdp.evaluate<void>(`(() => {
+            const g = window.__game;
+            if (g.ui.panelOpen) g.ui.closePanel();
+            g.openContent({ kind: 'skills', branch: 'frontend' });
+            const link = document.querySelector('.g-panel-body [data-quest]');
+            if (!link) throw new Error('No [data-quest] link found in frontend tome');
+            link.click();
+          })()`);
+          await sleep(120); // allow game.ts's 60 ms later() scrollIntoView() to run
+          const questFlowIssue = await session.cdp.evaluate<string | null>(`(() => {
+            const root = document.querySelector('.g-root');
+            const close = document.querySelector('.g-panel-close');
+            const cr = close.getBoundingClientRect();
+            const vh = window.innerHeight;
+            const vw = window.innerWidth;
+            const reasons = [];
+            if (root.scrollTop !== 0) reasons.push('.g-root scrolled (' + root.scrollTop + ' px)');
+            if (cr.top < -0.5 || cr.left < -0.5 || cr.bottom > vh + 0.5 || cr.right > vw + 0.5) {
+              reasons.push('close button off-screen (top=' + Math.round(cr.top) + ')');
+            }
+            window.__game.ui.closePanel();
+            return reasons.length ? '${modeLabel} ${w}x${h} [data-quest] flow: ' + reasons.join('; ') : null;
+          })()`);
+          if (questFlowIssue) failures.push(questFlowIssue);
+        }
+
+        return { checked, failures };
+      };
+
+      const desktop = await checkPanelsForMode(session, false);
+      const touch = await checkPanelsForMode(session, true);
+
+      // Restore default emulation state cleanly.
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+      await cdp.send('Emulation.clearDeviceMetricsOverride');
+      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+
+      const allFailures = [...desktop.failures, ...touch.failures];
+      if (allFailures.length > 0) {
+        throw new Error(`Panel overflow/coverage failures (${allFailures.length}):\n  ${allFailures.join('\n  ')}`);
+      }
+      return `${desktop.checked} desktop + ${touch.checked} touch panel checks`;
+    });
+
     const elapsed = Date.now() - startedAt;
     if (elapsed > TOTAL_BUDGET_MS) {
       throw new Error(`Smoke test exceeded ${TOTAL_BUDGET_MS} ms budget (${elapsed} ms).`);
     }
-    console.log(`smoke: 5/5 passed in ${(elapsed / 1000).toFixed(2)} s`);
+    console.log(`smoke: 6/6 passed in ${(elapsed / 1000).toFixed(2)} s`);
   });
 }
 
