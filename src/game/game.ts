@@ -18,6 +18,7 @@ import { Hud, RELIC_NAMES } from './systems/hud.ts';
 import { renderPanel, renderMap, renderHelp, itemDetail } from './systems/panels.ts';
 import { PlayerController, type PlayerAttack } from './systems/player.ts';
 import { PlayerCombat } from './systems/combat.ts';
+import { Loot } from './systems/pickups.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
 import { unlock } from '../scripts/achievements.ts';
 import { createLocalStorageSaveStore, SaveManager, type SaveV1 } from './systems/save.ts';
@@ -57,17 +58,6 @@ interface Images {
   lights: HTMLImageElement;
   mid: HTMLImageElement;
   fog: HTMLImageElement;
-}
-
-interface Pickup {
-  kind: 'soul' | 'flask' | 'relic';
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  t: number;
-  id?: string;
-  taken: boolean;
 }
 
 interface Shock {
@@ -142,7 +132,7 @@ export class Game {
   private foeRegistry = new FoeRegistry(FEILHEIM_FOES);
   private boss: Guardian | null = null;
   private aldric: KingAldric | null = null;
-  private pickups: Pickup[] = [];
+  private loot: Loot;
   private shocks: Shock[] = [];
   private crumbles: Crumble[] = [];
   /** Dynamic tiles drawn every frame: illusory wall, cracked wall, timed spikes. */
@@ -273,6 +263,23 @@ export class Game {
       strikeBreakables: (box, atk) => this.strikeBreakables(box, atk),
     });
     this.combat.hp = this.maxHp;
+    this.loot = new Loot(this.player, this.combat, this.feel, this.save, T, {
+      sfx: (name) => sfx(name),
+      burst: (x, y, n, colors, speed, kind, life) => this.burst(x, y, n, colors, speed, kind, life),
+      emitParticle: (x, y, vx, vy, life, color, size, kind) => this.fx.emit(x, y, vx, vy, life, color, size, kind),
+      showTitle: (title, subtitle) => this.ui.showTitle(title, subtitle),
+      unlockRelicsAchievement: () => unlock('relics'),
+      groundAt: (x, y) => this.groundAt(x, y),
+      get time() {
+        return game.time;
+      },
+      hasSoulsBlessing: () => this.blessing === 'souls',
+      get maxHp() {
+        return game.maxHp;
+      },
+      hasRelic: (id) => this.has(id),
+      writeSave: () => this.writeSave(),
+    });
     this.loop = new Loop((dt) => this.update(dt), (alpha) => this.render(alpha));
     this.input.onAction = (a) => this.onAction(a);
 
@@ -298,7 +305,7 @@ export class Game {
       shake: (a) => this.feel.shake(a),
       stop: (s) => this.feel.stop(s),
       sfx: (n) => sfx(n),
-      drop: (x, y, souls, chance) => this.drop(x, y, souls, chance),
+      drop: (x, y, souls, chance) => this.loot.drop(x, y, souls, chance),
       shock: (x, y, dir) => this.shocks.push({ x, y, dir, t: 0 }),
       spawnProjectile: (p) => {
         const cfg = this.au!.combat.projectile;
@@ -682,7 +689,7 @@ export class Game {
     const defs = a.entities.filter((e) => !e.group || keep.has(e));
     this.foes = [];
     this.boss = null;
-    this.pickups = [];
+    this.loot.clearForArea();
     this.shocks = [];
     this.pc.clearGhosts();
     this.ents = [];
@@ -692,7 +699,7 @@ export class Game {
         continue;
       }
       if (d.kind === 'flask') {
-        this.pickups.push({ kind: 'flask', x: d.x, y: d.y, vx: 0, vy: 0, t: 1, taken: false });
+        this.loot.placeFlask(d.x, d.y);
         continue;
       }
       const key = this.frameKey(d, 0);
@@ -875,11 +882,11 @@ export class Game {
           for (let i = 0; i < 18; i++)
             this.fx.emit(e.x + (Math.random() - 0.5) * 10, e.y - 10, (Math.random() - 0.5) * 50, -40 - Math.random() * 60, 0.9, i % 2 ? '#f6b462' : '#e3c891', 1, 0);
           if (e.relic) {
-            this.relicFrom(e.x, e.y - 12);
+            this.loot.relicFrom(e.x, e.y - 12);
             return;
           }
           if (e.lines?.length) {
-            this.drop(e.x, e.y - 10, DROPS.keepsakeChest.souls, DROPS.keepsakeChest.flaskChance);
+            this.loot.drop(e.x, e.y - 10, DROPS.keepsakeChest.souls, DROPS.keepsakeChest.flaskChance);
             const where = this.area.id;
             this.later(() => {
               if (this.area.id === where && !this.ui.busy && !this.combat.dying && !this.defeatSeq) {
@@ -1088,7 +1095,7 @@ export class Game {
       e.done = true;
       sfx('break');
       this.burst(e.x, e.y - 6, 10, CLAY, 90, 4, 0.8);
-      this.drop(e.x, e.y - 8, DROPS.urn.soulsMin + Math.floor(Math.random() * DROPS.urn.soulsSpan), DROPS.urn.flaskChance);
+      this.loot.drop(e.x, e.y - 8, DROPS.urn.soulsMin + Math.floor(Math.random() * DROPS.urn.soulsSpan), DROPS.urn.flaskChance);
       this.feel.stop(0.03);
     }
     // The hollow wall.
@@ -1153,24 +1160,6 @@ export class Game {
   }
 
   // ── Loot ─────────────────────────────────────────────────────────────
-  private drop(x: number, y: number, souls: number, flaskChance: number): void {
-    const n = Math.min(DROPS.maxSoulsPerDrop, this.blessing === 'souls' ? souls * BLESSINGS.souls.soulDropMultiplier : souls);
-    for (let i = 0; i < n; i++)
-      this.pickups.push({ kind: 'soul', x, y, vx: (Math.random() - 0.5) * 130, vy: -60 - Math.random() * 100, t: 0, taken: false });
-    if (Math.random() < flaskChance) this.pickups.push({ kind: 'flask', x, y, vx: (Math.random() - 0.5) * 40, vy: -120, t: 0, taken: false });
-  }
-
-  /** A relic rises from a chest (or the fallen Guardian): one you do not have yet, at random. */
-  private relicFrom(x: number, y: number): void {
-    const missing = RELIC_IDS.filter((id) => !this.has(id));
-    if (!missing.length) {
-      this.drop(x, y, DROPS.relicChestFallback.souls, DROPS.relicChestFallback.flaskChance);
-      return;
-    }
-    const id = missing[Math.floor(Math.random() * missing.length)];
-    this.pickups.push({ kind: 'relic', id, x, y, vx: 0, vy: 0, t: 0, taken: false });
-  }
-
   private grant(id: string): void {
     if (this.has(id)) return;
     this.save.character.relics.push(id);
@@ -1193,7 +1182,7 @@ export class Game {
     const pcx = p.x + p.w / 2;
     const pcy = p.y + p.h / 2;
     const box = this.combat.hurtBox();
-    for (const k of this.pickups) {
+    for (const k of this.loot.pickups) {
       if (k.taken) continue;
       k.t += dt;
       const pk = DROPS.pickup;
@@ -1249,7 +1238,7 @@ export class Game {
         for (let i = 0; i < 14; i++) this.fx.emit(pcx + (Math.random() - 0.5) * 10, p.y + p.h - Math.random() * 20, 0, -20 - Math.random() * 30, 0.9, i % 2 ? '#f6b462' : '#fde3a0', 1, 0);
       }
     }
-    if (this.pickups.length > 60) this.pickups = this.pickups.filter((k) => !k.taken);
+    if (this.loot.pickups.length > 60) this.loot.pickups = this.loot.pickups.filter((k) => !k.taken);
   }
 
   // ── Arena ────────────────────────────────────────────────────────────
@@ -1612,7 +1601,7 @@ export class Game {
       this.setGate(a.gates[0], false);
       this.setGate(a.gates[1], false);
     }
-    if (this.boss) this.relicFrom(this.boss.x, this.boss.y - 30);
+    if (this.boss) this.loot.relicFrom(this.boss.x, this.boss.y - 30);
     this.later(() => this.hud.hideBoss(), 1400);
     // After a brief beat of silence, the ancient golden memory portal awakens in the chamber!
     this.later(() => this.spawnCryptPortal(true), 1200);
@@ -2269,7 +2258,7 @@ export class Game {
       else if (e.kind === 'shrine' && e.lit) this.r.glow(isAu ? 'glow.sun' : 'glow.fire', e.x + (isAu ? 0 : 6) - camX, e.y - 24 - camY, (isAu ? 0.42 : 0.55) + flick * 2);
       else if (!isAu && (e.glow || e.kind === 'tablet')) this.r.glow('glow.soul', e.x - camX, e.y - 6 - camY, 0.35 + Math.sin(t * 2 + e.phase) * 0.1);
     }
-    for (const k of this.pickups) {
+    for (const k of this.loot.pickups) {
       if (k.taken || k.x < camX - 20 || k.x > camX + w + 20) continue;
       if (k.kind === 'soul') this.r.glow('glow.soul', k.x - camX, k.y - 5 - camY, 0.5);
       else if (k.kind === 'relic') this.r.glow('glow.fire', k.x - camX, k.y - camY, 0.6 + Math.sin(t * 6) * 0.15);
@@ -2375,7 +2364,7 @@ export class Game {
     lights.length = 0;
     for (const f of this.foes) if (f.x > camX - 60 && f.x < camX + w + 60) f.lights(lights);
     for (const [x, y, r, s] of lights) L.light(x - camX, y - camY, r, s);
-    for (const k of this.pickups) if (!k.taken && k.kind !== 'flask') L.light(k.x - camX, k.y - 5 - camY, k.kind === 'relic' ? 40 : 12, 0.7);
+    for (const k of this.loot.pickups) if (!k.taken && k.kind !== 'flask') L.light(k.x - camX, k.y - 5 - camY, k.kind === 'relic' ? 40 : 12, 0.7);
     for (const s of this.shocks) L.light(s.x - camX, s.y - 6 - camY, 22, 0.8);
     if (this.pc.atk && this.pc.atk.t >= BLADE.activeStart && this.pc.atk.t < BLADE.activeEnd)
       L.light(px + p.w / 2 + this.pc.atk.dir * 16 - camX, py + 10 - camY, 40, 0.6);
@@ -2442,7 +2431,7 @@ export class Game {
 
   private drawPickups(camX: number, camY: number, t: number): void {
     const w = this.r.w;
-    for (const k of this.pickups) {
+    for (const k of this.loot.pickups) {
       if (k.taken || k.x < camX - 20 || k.x > camX + w + 20) continue;
       if (k.kind === 'soul') this.r.drawFeet(`prop.soul.${Math.floor(t * 10 + k.x) % 4}`, k.x - camX, k.y - camY + Math.round(Math.sin(t * 5 + k.x) * 1.5));
       else if (k.kind === 'flask') this.r.drawFeet(`prop.flask.${Math.floor(t * 3) % 2}`, k.x - camX, k.y - camY + 1);
