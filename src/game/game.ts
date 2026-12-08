@@ -71,8 +71,6 @@ const INTERACTIVE = new Set([
   'tablet',
   'portal',
 ]);
-const SKY_TOP = '#0a0b11';
-/** Decor whose extra frames are an animation rather than variants. */
 const ANIMATED = new Set(['prop.mushroom', 'prop.runestone', 'prop.candles', 'prop.tablet']);
 
 /** How much of the crypt's darkness lifts along the edges you can stand on. */
@@ -128,8 +126,6 @@ export class Game {
   /** State at the previous physics step, for render interpolation. */
   private prev = { x: 0, y: 0, cam: 0 };
   private look = 24;
-  private ceilGrad: CanvasGradient | null = null;
-  private ceilGradY = Number.NaN;
   private sitting = false;
   private resting = 0;
   private cam = { x: 0, y: 0 };
@@ -678,7 +674,7 @@ export class Game {
       this.cam.y = this.camY();
       this.prev = { x: p.x, y: p.y, cam: this.cam.x };
       this.look = this.pc.facing * 24;
-      this.ceilGrad = null;
+      this.view.dropCeilingGradient();
       this.ui.setArea(this.area.name);
       this.ui.setMinimap(this.area.outdoor, this.area.landmarks, this.area.cols * T);
       this.hud.hideBoss();
@@ -1697,9 +1693,9 @@ export class Game {
     const isAu = this.area.theme === 'aurelheim' && Boolean(this.au);
 
     if (isAu) this.au!.drawBackdrop(this.r, this.au!.images, camX, camY, t, this.reduced);
-    else if (this.area.outdoor) this.drawOutdoorBackdrop(camX, camY);
-    else if (crypt) this.drawCryptBackdrop(camX, camY);
-    else this.drawInteriorBackdrop(camX, camY);
+    else if (this.area.outdoor) this.view.drawOutdoorBackdrop(camX, camY);
+    else if (crypt) this.view.drawCryptBackdrop(camX, camY);
+    else this.view.drawInteriorBackdrop(camX, camY);
 
     // Back entities (facades, shelves, windows, Aurelheim houses/trees/pillars…)
     for (const e of this.ents) if (e.back) this.drawEnt(e, camX, camY, t);
@@ -1741,7 +1737,7 @@ export class Game {
     // Fog drifting along the ground outdoors (Feilheim only; Aurelheim is bright sunlit air)
     if (this.area.outdoor && !isAu) {
       const fog = this.img.fog;
-      const fy = this.groundScreenY(camY) - 64;
+      const fy = this.view.groundScreenY(camY) - 64;
       const off = ((camX * 1.2 + t * 6) % fog.width + fog.width) % fog.width;
       ctx.globalAlpha = 0.6;
       for (let x = -off; x < w; x += fog.width) ctx.drawImage(fog, Math.round(x), fy);
@@ -1854,101 +1850,6 @@ export class Game {
     this.grid.drawDynamicTiles(this.r, this.area, camX, camY, this.time, this.reduced);
     this.traps.drawSlabs(this.r, camX, camY, this.reduced);
     this.bossArena.drawGates(this.r, this.area.arena, camX, camY);
-  }
-
-  private groundScreenY(camY: number): number {
-    return 12 * T - camY;
-  }
-
-  private drawOutdoorBackdrop(camX: number, camY: number): void {
-    const { ctx, w, h } = this.r;
-    ctx.fillStyle = SKY_TOP;
-    ctx.fillRect(0, 0, w, h);
-    this.drawSky(camX, camY, true);
-  }
-
-  /** Parallax night sky; aligned so the layers' horizon sits on the ground line. */
-  private drawSky(camX: number, camY: number, withMid: boolean): void {
-    const { ctx, w } = this.r;
-    const top = this.groundScreenY(camY) - 228;
-    const layer = (img: HTMLImageElement, factor: number, alpha = 1) => {
-      const off = ((camX * factor) % img.width + img.width) % img.width;
-      if (alpha !== 1) ctx.globalAlpha = alpha;
-      for (let x = -off; x < w; x += img.width) ctx.drawImage(img, Math.round(x), top);
-      ctx.globalAlpha = 1;
-    };
-    layer(this.img.sky, 0.04);
-    layer(this.img.far, 0.12);
-    const flicker = 0.85 + (Math.sin(this.time * 2.1) > 0.97 ? -0.3 : 0) + Math.sin(this.time * 7) * 0.05;
-    layer(this.img.lights, 0.12, flicker);
-    if (withMid) layer(this.img.mid, 0.32, 0.9);
-  }
-
-  private drawCryptBackdrop(camX: number, camY: number): void {
-    const { ctx, w, h } = this.r;
-    ctx.fillStyle = '#08090d';
-    ctx.fillRect(0, 0, w, h);
-    const sky = this.area.sky;
-    if (sky) {
-      // The moon through the fallen vault.
-      const x0 = sky[0] * T - camX;
-      const x1 = (sky[1] + 1) * T - camX;
-      if (x1 > 0 && x0 < w) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(Math.max(0, x0), 0, Math.min(w, x1) - Math.max(0, x0), h);
-        ctx.clip();
-        ctx.fillStyle = SKY_TOP;
-        ctx.fillRect(0, 0, w, h);
-        this.drawSky(camX, camY, false);
-        ctx.restore();
-      }
-    }
-    if (this.view.backCache) this.view.blitCache(this.view.backCache, camX, camY);
-  }
-
-  private drawInteriorBackdrop(camX: number, camY: number): void {
-    const { ctx, w, h } = this.r;
-    ctx.fillStyle = '#0d0e14';
-    ctx.fillRect(0, 0, w, h);
-    const c0 = Math.max(0, Math.floor(camX / T));
-    const c1 = Math.min(this.area.cols - 1, Math.ceil((camX + w) / T));
-    for (let r = 0; r < 12; r++)
-      for (let c = c0; c <= c1; c++) this.r.draw(r < 4 ? 'tile.brick-dark' : 'tile.brick', c * T - camX, r * T - camY);
-    // Stone pillars every 8 columns, carved like the crypt's: fluted shaft, capital and base.
-    for (let c = c0 - (c0 % 8); c <= c1 + 1; c += 8) {
-      const x = c * T - camX;
-      for (let r = 2; r < 12; r++) this.r.draw('prop.pillar-shaft.0', x, r * T - camY);
-      this.r.draw('prop.pillar-cap.0', x - 2, 2 * T - camY);
-      this.r.draw('prop.pillar-base.0', x - 2, 12 * T - 8 - camY);
-    }
-    // Moonlight falling through the windows onto the floor.
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = 'rgba(70, 78, 110, 0.11)';
-    for (const e of this.ents) {
-      if (e.sprite !== 'prop.window' || e.x < camX - 120 || e.x > camX + w + 60) continue;
-      const wx = e.x - camX;
-      const wy = e.y - camY - 26;
-      const floor = 12 * T - camY;
-      ctx.beginPath();
-      ctx.moveTo(wx - 5, wy);
-      ctx.lineTo(wx + 5, wy);
-      ctx.lineTo(wx + 30, floor);
-      ctx.lineTo(wx + 6, floor);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    // Darken towards the ceiling (gradient cached per view height).
-    if (!this.ceilGrad || this.ceilGradY !== camY) {
-      this.ceilGrad = ctx.createLinearGradient(0, 2 * T - camY, 0, 9 * T - camY);
-      this.ceilGrad.addColorStop(0, 'rgba(5,6,9,0.75)');
-      this.ceilGrad.addColorStop(1, 'rgba(5,6,9,0)');
-      this.ceilGradY = camY;
-    }
-    ctx.fillStyle = this.ceilGrad;
-    ctx.fillRect(0, 0, w, 9 * T - camY);
-    void h;
   }
 
   private drawEnt(e: Ent, camX: number, camY: number, t: number): void {

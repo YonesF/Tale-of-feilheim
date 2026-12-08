@@ -103,6 +103,8 @@ export interface WorldRendererHost {
   createCanvas: CanvasFactory;
 }
 
+const SKY_TOP = '#0a0b11';
+
 /** Cheap integer hash so tile variants do not repeat in visible stripes. */
 export function tileHash(c: number, r: number): number {
   let h = Math.imul(c, 374761393) + Math.imul(r, 668265263);
@@ -155,6 +157,8 @@ export class WorldRenderer {
 
   tileCache: HTMLCanvasElement | null = null;
   backCache: HTMLCanvasElement | null = null;
+  private ceilGrad: CanvasGradient | null = null;
+  private ceilGradY = Number.NaN;
 
   constructor(deps: WorldRendererDeps, host: WorldRendererHost) {
     this.r = deps.r;
@@ -177,6 +181,11 @@ export class WorldRenderer {
   dropCaches(): void {
     this.tileCache = null;
     this.backCache = null;
+  }
+
+  /** Drops the cached interior ceiling gradient on area entry. */
+  dropCeilingGradient(): void {
+    this.ceilGrad = null;
   }
 
   /** Paints every static tile (and the crypt's back wall) once per area visit. */
@@ -380,5 +389,107 @@ export class WorldRenderer {
     const sh = Math.min(cache.height, camY + h) - sy;
     if (sw <= 0 || sh <= 0) return;
     ctx.drawImage(cache, sx, sy, sw, sh, sx - camX, sy - camY, sw, sh);
+  }
+
+  groundScreenY(camY: number): number {
+    return 12 * this.tileSize - camY;
+  }
+
+  drawOutdoorBackdrop(camX: number, camY: number): void {
+    const { ctx, w, h } = this.r;
+    ctx.fillStyle = SKY_TOP;
+    ctx.fillRect(0, 0, w, h);
+    this.drawSky(camX, camY, true);
+  }
+
+  /** Parallax night sky; aligned so the layers' horizon sits on the ground line. */
+  private drawSky(camX: number, camY: number, withMid: boolean): void {
+    const { ctx, w } = this.r;
+    const top = this.groundScreenY(camY) - 228;
+    const layer = (img: HTMLImageElement, factor: number, alpha = 1) => {
+      const off = ((camX * factor) % img.width + img.width) % img.width;
+      if (alpha !== 1) ctx.globalAlpha = alpha;
+      for (let x = -off; x < w; x += img.width) ctx.drawImage(img, Math.round(x), top);
+      ctx.globalAlpha = 1;
+    };
+    layer(this.img.sky, 0.04);
+    layer(this.img.far, 0.12);
+    const t = this.host.time;
+    const flicker = 0.85 + (Math.sin(t * 2.1) > 0.97 ? -0.3 : 0) + Math.sin(t * 7) * 0.05;
+    layer(this.img.lights, 0.12, flicker);
+    if (withMid) layer(this.img.mid, 0.32, 0.9);
+  }
+
+  drawCryptBackdrop(camX: number, camY: number): void {
+    const area = this.host.area;
+    if (!area) return;
+    const T = this.tileSize;
+    const { ctx, w, h } = this.r;
+    ctx.fillStyle = '#08090d';
+    ctx.fillRect(0, 0, w, h);
+    const sky = area.sky;
+    if (sky) {
+      // The moon through the fallen vault.
+      const x0 = sky[0] * T - camX;
+      const x1 = (sky[1] + 1) * T - camX;
+      if (x1 > 0 && x0 < w) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(Math.max(0, x0), 0, Math.min(w, x1) - Math.max(0, x0), h);
+        ctx.clip();
+        ctx.fillStyle = SKY_TOP;
+        ctx.fillRect(0, 0, w, h);
+        this.drawSky(camX, camY, false);
+        ctx.restore();
+      }
+    }
+    if (this.backCache) this.blitCache(this.backCache, camX, camY);
+  }
+
+  drawInteriorBackdrop(camX: number, camY: number): void {
+    const area = this.host.area;
+    if (!area) return;
+    const T = this.tileSize;
+    const { ctx, w, h } = this.r;
+    ctx.fillStyle = '#0d0e14';
+    ctx.fillRect(0, 0, w, h);
+    const c0 = Math.max(0, Math.floor(camX / T));
+    const c1 = Math.min(area.cols - 1, Math.ceil((camX + w) / T));
+    for (let r = 0; r < 12; r++)
+      for (let c = c0; c <= c1; c++) this.r.draw(r < 4 ? 'tile.brick-dark' : 'tile.brick', c * T - camX, r * T - camY);
+    // Stone pillars every 8 columns, carved like the crypt's: fluted shaft, capital and base.
+    for (let c = c0 - (c0 % 8); c <= c1 + 1; c += 8) {
+      const x = c * T - camX;
+      for (let r = 2; r < 12; r++) this.r.draw('prop.pillar-shaft.0', x, r * T - camY);
+      this.r.draw('prop.pillar-cap.0', x - 2, 2 * T - camY);
+      this.r.draw('prop.pillar-base.0', x - 2, 12 * T - 8 - camY);
+    }
+    // Moonlight falling through the windows onto the floor.
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(70, 78, 110, 0.11)';
+    for (const e of this.host.ents) {
+      if (e.sprite !== 'prop.window' || e.x < camX - 120 || e.x > camX + w + 60) continue;
+      const wx = e.x - camX;
+      const wy = e.y - camY - 26;
+      const floor = 12 * T - camY;
+      ctx.beginPath();
+      ctx.moveTo(wx - 5, wy);
+      ctx.lineTo(wx + 5, wy);
+      ctx.lineTo(wx + 30, floor);
+      ctx.lineTo(wx + 6, floor);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    // Darken towards the ceiling (gradient cached per view height).
+    if (!this.ceilGrad || this.ceilGradY !== camY) {
+      this.ceilGrad = ctx.createLinearGradient(0, 2 * T - camY, 0, 9 * T - camY);
+      this.ceilGrad.addColorStop(0, 'rgba(5,6,9,0.75)');
+      this.ceilGrad.addColorStop(1, 'rgba(5,6,9,0)');
+      this.ceilGradY = camY;
+    }
+    ctx.fillStyle = this.ceilGrad;
+    ctx.fillRect(0, 0, w, 9 * T - camY);
+    void h;
   }
 }
