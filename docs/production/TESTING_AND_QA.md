@@ -8,10 +8,10 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, Save v1 | `[IMPLEMENTED]`, 28 tests |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, Save v1 | `[IMPLEMENTED]`, 33 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, a panel, Esc to title, second Begin, no console/network errors | `[IMPLEMENTED]` T-002 |
-| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill & drops against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004 |
+| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops and area-spawn snapshots against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005 |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
 | Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
 | Release QA | Platform checklists | Desktop builds, Steam features | `[PROPOSED]` M9 |
@@ -43,6 +43,15 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 
 - pins every value in `src/game/data/` (`player.ts`, `relics.ts`, `drops.ts`, `feilheim.ts`, `aurelheim.ts`), checks
   relic/blessing texts and order, verifies `PHYS` and `ALDRIC_*` re-exports, and asserts every table is deep-frozen.
+
+**`tests/foe-registry.test.ts`:**
+
+- verifies every foe placed in any Feilheim or Aurelheim area (`buildWorld()` via a `url.ts` shim for TD-020, plus
+  `buildAurelheim()`) has a registered entry in `FEILHEIM_FOES` / `AURELHEIM_FOES`;
+- checks each entry's `create(x, y, ctx)` produces a `Foe` matching `def.kind` and honours `ctx.tileSize` (Crow roam
+  bounds) and `ctx.flags.guardian` (Guardian defeated state);
+- checks unknown/missing kinds spawn nothing (`null`), re-registering an identical entry is a no-op, conflicting
+  entries throw, and a standalone fake foe registers with only its own class, data and entry.
 
 **`tests/save.test.ts`:**
 
@@ -83,15 +92,20 @@ exiting non-zero on any mismatch:
 
 - **In Node:** imports every Feilheim and Aurelheim foe/boss class directly (stubbing `Math.random()` for deterministic
   drop min/max) and measures hits-to-kill (base and Bloodstone), soul drops, flask chances, attack wind-up/active/recover
-  timings, speeds, damages and Aldric's phase thresholds and patience timer.
+  timings, speeds and damages — including full attack cycles for Cursed Crow (takeoff, hover, telegraph, dive, recover,
+  post-recover hover), Royal Swordsman, Royal Sentinel, Dawn Archer (draw, recover, cooldown, backstep) and Gilded
+  Champion (both combo slashes and pause), plus Aldric's phase thresholds and patience timer.
 - **In the browser (`window.__game`):** silences audio, stops the loop, injects input and steps `update(1 / 60)` to
   measure run distance/speed (base and Wanderer's Grace), full and short-cut jump height, blade swing frames/box/damage/recoil,
   dash distance/duration/shield/cooldown across all 4 Phantom Sigil × Blessing of Wind combinations plus wall-bounce
-  cooldown, health/Emberheart/ward/invulnerability/hurt stun/knockback/shove/flask heal, and soul drops (Blessing of
-  Souls, 40-soul cap, urn min/max, relic chest fallback).
+  cooldown, health/Emberheart/ward/invulnerability/hurt stun/knockback/shove/flask heal, soul drops (Blessing of Souls,
+  40-soul cap, urn min/max, relic chest fallback), and a deterministic seeded area-spawn snapshot across every area
+  (`kingdom`, `hall`, `library`, `guild`, `crypt` with Guardian undefeated and defeated, and `aurelheim` via `Game`'s
+  own bundle loader) recording each spawned foe's kind, position, HP, damage, state, facing, random phase, `isBoss`,
+  Crow roam bounds, and Guardian/Aldric hook attachment.
 
-- `[PROPOSED]` Run `npm run measure` before and after every change to gameplay code (refactors such as T-005 and T-006
-  should keep an exact match; intentional balance changes update `tests/balance-baseline.json` via
+- `[PROPOSED]` Run `npm run measure` before and after every change to gameplay code (refactors such as T-006 should
+  keep an exact match; intentional balance changes update `tests/balance-baseline.json` via
   `npm run measure -- --update` alongside `tests/balance.test.ts`). This is a proposal and does not change the
   Definition of Done in `CLAUDE.md`.
 

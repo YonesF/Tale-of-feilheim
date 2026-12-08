@@ -3,6 +3,57 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-08: Foe registry and extended spawn/cycle measurements (T-005, D-025, TD-004)
+
+### Added
+
+- `src/game/combat/registry.ts`: stateless `FoeRegistry` (`register`, `registerAll`, `get`, `has`, `kinds`, `spawn`),
+  `FoeSpawnContext` (`{ tileSize, flags }`), `FoeDef` (`{ kind }`) and `FoeRegistryEntry` (`{ def, create }`), free of
+  browser globals.
+- `FEILHEIM_FOES` in `src/game/combat/foes.ts` (`skeleton`, `crow`, `guardian`, `dummy`) and `AURELHEIM_FOES` in
+  `src/game/aurelheim/foes.ts` (`rsword`, `rsent`, `rarch`, `rchamp`, `aldric`), exposed as `foes` on `AurelheimBundle`.
+- `tests/foe-registry.test.ts`: 5 Node tests verifying every foe placed in `buildWorld()` (via a narrow `url.ts` shim
+  for TD-020) and `buildAurelheim()` has a registry entry, `create(x, y, ctx)` matches `def.kind` and honours
+  `tileSize` and `flags.guardian`, unknown/missing kinds spawn nothing, duplicate entries are idempotent while
+  conflicting entries throw, and a standalone fake foe registers with only its own class, data and entry.
+- Extended `scripts/measure.ts` (and refreshed `tests/balance-baseline.json` on untouched code):
+  - Node: full attack cycles for Cursed Crow (takeoff, hover, telegraph, dive, recover, post-recover hover), Royal
+    Swordsman, Royal Sentinel, Dawn Archer (cooldown, draw, recover, backstep) and Gilded Champion (2-hit combo and
+    pause).
+  - Browser (`window.__game`): deterministic seeded area-spawn snapshots across `kingdom`, `hall`, `library`, `guild`,
+    `crypt` (Guardian undefeated and defeated), and `aurelheim` (via `Game`'s own bundle loader) recording every foe's
+    kind, position, HP, damage, state, facing, random phase, `isBoss`, Crow roam bounds and Guardian/Aldric hooks.
+
+### Changed
+
+- `src/game/game.ts`: replaced `spawnFoe()`'s `switch` with `this.foeRegistry` (initialised with `FEILHEIM_FOES`),
+  registered `bundle.foes` idempotently in `attachAurelheim()` wherever `this.au` is set, and kept Guardian/Aldric
+  hook attachment in one kind-keyed `wireBoss()` step until D-015/TD-005.
+- `src/game/world/types.ts`: widened `FoeKind` to an open `string`.
+- `src/game/aurelheim/index.ts`: exposed `foes: AURELHEIM_FOES` on `AurelheimBundle` and dropped the 5 now-unused foe
+  class properties (`RoyalSwordsman`, `RoyalSentinel`, `DawnArcher`, `GildedChampion`, `KingAldric`), keeping Aurelheim
+  lazy-loaded.
+- Docs updated for D-025 (Implemented), TD-004 (Partial), TD-013 (updated), T-005 (Done), and the T-004 carry-over fix
+  in `docs/design/DIFFICULTY_AND_BALANCE.md` (noting trap timings and hitstop/shake stay in `game.ts`):
+  `docs/DECISION_LOG.md`, `docs/TECHNICAL_DEBT.md`, `docs/design/ENEMY_DESIGN.md`, `docs/templates/ENEMY_TEMPLATE.md`,
+  `docs/design/DIFFICULTY_AND_BALANCE.md`, `docs/TECHNICAL_ARCHITECTURE.md`, `docs/SYSTEM_DEPENDENCIES.md`,
+  `CLAUDE.md`, `docs/production/TESTING_AND_QA.md`, `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md` and `docs/READING_ROADMAP.md`.
+
+### Verified
+
+- Baseline refresh check: 0 pre-existing values changed or removed in `tests/balance-baseline.json`; 39 new keys added
+  (38 Node cycle metrics + `browser.spawns`).
+- `npm run check`: clean.
+- `npm test`: 33/33 pass (existing `adventure`, `aurelheim`, `balance` and `save` tests untouched + 5 new
+  `foe-registry` tests).
+- `npm run build`: succeeded (`art` 135.9 KiB; separate `dist/bundle/aurelheim-*.js` 52.34 kB preserved; 0 Aurelheim
+  foe bark strings in `dist/bundle/index-*.js`).
+- `npm run smoke`: 5/5 passed (Chrome).
+- `npm run measure`: exact match against `tests/balance-baseline.json` (including all 7 area-spawn snapshots and all
+  new foe cycle metrics).
+- Link and anchor check across `CLAUDE.md` and `docs/`: all local links and anchors resolve.
+
 ## 2026-12-08: Balance data tables and measurement baseline (T-004, TD-002)
 
 ### Added

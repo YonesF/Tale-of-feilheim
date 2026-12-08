@@ -39,6 +39,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-022 | 2026-12-07 | Souls double as experience (Kindling) with four attributes | Proposed |
 | D-023 | 2026-12-07 | Version control: local git repo on `main`, English imperative commits, one logical change per commit, no remote | Implemented |
 | D-024 | 2026-12-07 | Proprietary licence (`LICENSE`, Yones Feili, all rights reserved); CV and portrait stay committed until Q-002 | Implemented |
+| D-025 | 2026-12-08 | Foe registry: stateless `{ def: { kind }, create(x, y, ctx) }` entries per realm, open `FoeKind`, boss wiring kept in `Game` until D-015 | Implemented |
 
 ### D-001: A standalone game project
 
@@ -182,6 +183,26 @@ The places stay; the portfolio panels go.
 - **What:** add a root `LICENSE` file stating `Copyright (c) 2026 Yones Feili. All rights reserved.`
 - **Consequences:** the standalone project now carries an explicit proprietary copyright notice. Whether the earlier
   `YonesF/Portfolio` repository is public and what its Apache-2.0 `LICENSE` covers remains `[VALIDATE]` before release.
+
+### D-025: Foe registry (T-005)
+
+- **Approval:** approved by the owner on 2026-12-08 through the T-005 prompt.
+- **What:**
+  - `FoeRegistry` in `src/game/combat/registry.ts` (no browser globals) maps open string `FoeKind` ids to stateless
+    `{ def: { kind }, create(x, y, ctx) }` entries. `def` holds only `kind` (stats stay in `src/game/data/`). `ctx` is a
+    read-only `FoeSpawnContext` (`{ tileSize, flags }`).
+  - Each realm owns its entry list with no closures over `Game`: `FEILHEIM_FOES` in `src/game/combat/foes.ts`, and
+    `AURELHEIM_FOES` in `src/game/aurelheim/foes.ts` exposed as `foes` on `AurelheimBundle` (dropping the now-unused
+    foe classes from the bundle so Aurelheim stays lazy-loaded).
+  - `Game` owns a `FoeRegistry` seeded with `FEILHEIM_FOES` and registers `bundle.foes` idempotently via
+    `attachAurelheim()` wherever `this.au` is set. Re-registering the same entry is a no-op; a conflicting entry for
+    an existing kind throws; an unregistered kind spawns nothing.
+  - `FoeKind` in `src/game/world/types.ts` becomes an open `string`, with `tests/foe-registry.test.ts` verifying every
+    foe placed in any Feilheim or Aurelheim area has an entry.
+  - Guardian (`winBoss`, `this.boss`) and King Aldric (`onPhase2`, `onFinalOverwhelm`, `this.aldric`) wiring remains in
+    one kind-keyed step (`Game.wireBoss()`) until realm modules arrive (D-015, TD-005).
+- **Consequences:** adding a new foe no longer touches `Game` or `world/types.ts` (TD-004 partially paid; entity-kind
+  handlers, area registration, `AreaId` and boss wiring remain open). D-014 and D-015 stay Proposed.
 
 ## Open questions
 

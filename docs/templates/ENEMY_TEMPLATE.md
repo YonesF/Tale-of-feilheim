@@ -7,7 +7,7 @@ The rules are R-C1–R-C6 in [../CORE_DESIGN_RULES.md](../CORE_DESIGN_RULES.md).
 
 ## Identity
 
-- **Kind id** (`FoeKind`, saved in area data): `kind`
+- **Kind id** (`FoeKind`, open string id in area data, verified by `tests/foe-registry.test.ts`): `kind`
 - **Name:**
 - **Realm and family:** (for example, the Royal Order)
 - **Role in the family:** grunt / blocker / ranged / elite / flyer / other
@@ -44,7 +44,7 @@ The rules are R-C1–R-C6 in [../CORE_DESIGN_RULES.md](../CORE_DESIGN_RULES.md).
 
 - **Class:** `extends Foe` in the realm's `foes.ts`; only `World` API calls (no `Game` imports)
 - **Atlas frames:** `group.state.frame` keys
-- **Registry entry:** kind → factory (TD-004)
+- **Registry entry:** stateless `{ def: { kind }, create(x, y, ctx) }` entry in the realm's `*_FOES` list (`FEILHEIM_FOES` in `combat/foes.ts`, `AURELHEIM_FOES` in `aurelheim/foes.ts`; D-025)
 - **Projectiles or effects:** which `World` calls it uses
 
 ## Tests (required)

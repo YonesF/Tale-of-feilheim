@@ -64,8 +64,10 @@ numbers per system live in their own docs: player in [COMBAT_SYSTEM.md](COMBAT_S
 
 ## Configuration `[IMPLEMENTED]`
 
-All current gameplay balance numbers live in typed, deep-frozen, unit-commented tables under `src/game/data/` with no
-browser globals (so Node tests import them directly):
+Documented combat, movement, relic, blessing, foe, boss and drop balance numbers live in typed, deep-frozen,
+unit-commented tables under `src/game/data/` with no browser globals (so Node tests import them directly). Level-trap
+timings (timed spikes, crumbling slabs, pendulum defaults) and visual/feel hitstop and screen-shake values still live
+in `src/game/game.ts` (matching TD-002):
 
 | File | Tables | Scope |
 | --- | --- | --- |

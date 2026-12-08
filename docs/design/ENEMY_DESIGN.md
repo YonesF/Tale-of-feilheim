@@ -40,8 +40,8 @@ unless stated otherwise.
 - **Gaps:**
   - Feilheim's own realm has only two enemy types, and no elites or mini-boss.
   - The Gilded Champion is the only elite-like foe, and it is a separate class, not a modifier.
-  - Enemy stats now live in `src/game/data/feilheim.ts` and `src/game/data/aurelheim.ts` (T-004 done); spawning still
-    uses a `switch` (TD-004, T-005).
+  - Enemy stats live in `src/game/data/` (T-004) and enemy spawning runs through `FoeRegistry` (T-005, D-025); boss
+    hook wiring (`Game.wireBoss()`) still lives in `Game` until realm modules (TD-005).
 
 ## Proposed `[PROPOSED]`
 
@@ -67,12 +67,33 @@ placeholder name and design.
 
 ### Enemy data and registry (M1)
 
+**`[IMPLEMENTED]` (T-004, T-005, D-025):**
+
 ```ts
-interface FoeDef { kind: FoeKind; hp: number; damage: number; souls: [number, number]; flaskChance: number; tier: number; family: string }
-// registry: kind → { def, create(x, y, ctx) }   (replaces Game.spawnFoe's switch; TD-004)
+// src/game/combat/registry.ts (no browser globals)
+interface FoeSpawnContext { readonly tileSize: number; readonly flags: Readonly<Record<string, boolean>> }
+interface FoeDef { readonly kind: FoeKind }                         // stats stay in src/game/data/
+interface FoeRegistryEntry { readonly def: FoeDef; create(x: number, y: number, ctx: FoeSpawnContext): Foe }
+// FoeRegistry maps open string FoeKind ids → stateless entries; unknown kinds spawn nothing.
 ```
 
-Numbers now live in `src/game/data/` (T-004 done); the registry is next (T-005). Behaviour stays in the classes.
+- Feilheim's entries live in `FEILHEIM_FOES` (`src/game/combat/foes.ts`); Aurelheim's live in `AURELHEIM_FOES`
+  (`src/game/aurelheim/foes.ts`) and are exposed on `AurelheimBundle.foes`, registered idempotently whenever `Game`
+  attaches the bundle.
+- `FoeKind` (`src/game/world/types.ts`) is an open `string`; `tests/foe-registry.test.ts` checks that every foe placed
+  in `buildWorld()` or `buildAurelheim()` has a registered entry.
+- **How to add a new foe** (art and level placement aside):
+  1. Add its frozen stats table in `src/game/data/feilheim.ts` or `src/game/data/aurelheim.ts` (and pin it in
+     `tests/balance.test.ts`).
+  2. Implement the `Foe` subclass in the realm's `foes.ts` (talking only through the `World` API).
+  3. Add one stateless `{ def: { kind }, create(x, y, ctx) }` entry to `FEILHEIM_FOES` or `AURELHEIM_FOES`. No edits to
+     `Game` or `world/types.ts` are needed.
+
+**`[PROPOSED]` (M2+):**
+
+- Additional descriptor metadata on `FoeDef` (such as `tier` and `family` for descent spawning and elites), without
+  duplicating stats out of `src/game/data/`.
+- Moving boss hook wiring (`Game.wireBoss()`) into realm modules (D-015, TD-005).
 
 ### Families for future realms
 

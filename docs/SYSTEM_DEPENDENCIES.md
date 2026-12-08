@@ -14,7 +14,8 @@ src/main.ts
  │       ├─ engine/core.ts, engine/physics.ts (re-exports PHYS from data/player.ts), engine/feel.ts, engine/light.ts
  │       ├─ world/areas.ts ── world/crypt.ts, generated/atlas.ts,
  │       │                    content/journey.ts, content/skills.ts ── lib/url.ts (import.meta.env)
- │       ├─ combat/foes.ts ── data/feilheim.ts, engine/core.ts (types), engine/physics.ts, combat/types.ts
+ │       ├─ combat/registry.ts (FoeRegistry; no browser globals)
+ │       ├─ combat/foes.ts ── data/feilheim.ts, combat/registry.ts (types), engine/core.ts (types), engine/physics.ts, combat/types.ts
  │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types)
  │       ├─ systems/hud.ts ── data/relics.ts, generated/atlas.ts
  │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts
@@ -22,20 +23,21 @@ src/main.ts
  │       ├─ scripts/sound.ts, scripts/achievements.ts (── scripts/storage.ts)
  │       └─ aurelheim/index.ts   (type-only import; code loaded by dynamic import())
  │           ├─ data/aurelheim.ts (── data/freeze.ts; stays inside lazy chunk, exposed via AurelheimBundle.combat)
- │           ├─ aurelheim/world.ts, foes.ts, aldric.ts ── data/aurelheim.ts, combat/foes.ts (Foe, walk), combat/types.ts
+ │           ├─ aurelheim/world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts ── data/aurelheim.ts, combat/foes.ts (Foe, walk), combat/registry.ts (types), combat/types.ts
  │           ├─ aurelheim/render.ts, audio.ts (── scripts/sound.ts audioGraph)
  │           └─ generated/aurelheim-atlas.ts
  └─ scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
 scripts/build-art.ts ── scripts/art/*, scripts/lib/*  →  writes public/art/*, src/generated/*, public/favicon.svg
 scripts/smoke.ts, scripts/measure.ts ── scripts/lib/cdp.ts (headless Chromium/Edge over CDP)
-tests/*.test.ts ── data/*, combat/foes.ts, aurelheim/*, world/crypt.ts, engine/physics.ts, systems/save.ts, generated/atlas.ts, scripts/lib/png-decode.ts
+tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, systems/save.ts, generated/atlas.ts, scripts/lib/png-decode.ts
 ```
 
 **Boundaries that hold today:**
 
-- `src/game/data/*` has no browser globals and is deep-frozen; `data/aurelheim.ts` is imported only from
-  `aurelheim/*` (plus Node tests/scripts) so Vite keeps Aurelheim lazy-loaded.
-- Foes depend only on `combat/types.ts` (`World`, `Box`), their balance tables and the engine. They never import `Game`.
+- `src/game/data/*` has no browser globals and is deep-frozen; `data/aurelheim.ts` and `AURELHEIM_FOES` are imported
+  only from `aurelheim/*` (plus Node tests/scripts) so Vite keeps Aurelheim lazy-loaded.
+- `combat/registry.ts` has no browser globals, entries are stateless with no closures over `Game`, and foes depend only
+  on `combat/types.ts` (`World`, `Box`), their balance tables and the engine. They never import `Game`.
 - Aurelheim reaches `Game` only through its bundle object and the same `World` API.
 - Area files are pure data builders.
 

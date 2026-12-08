@@ -30,9 +30,9 @@ src/game/
   engine/                core.ts (Loop, Input, Renderer, Particles, loadImage), physics.ts, feel.ts, light.ts
   data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables)
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
-  combat/                types.ts (Box, World API), foes.ts (Foe base, Skeleton, Crow, Guardian, Dummy)
+  combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
   systems/               ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), save.ts (Save v1)
-  aurelheim/             index.ts (lazy bundle), world.ts, foes.ts, aldric.ts, render.ts, audio.ts, types.ts
+  aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
 src/scripts/             sound.ts, achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
 src/lib/url.ts           base-URL helpers, PORTFOLIO_URL
@@ -41,7 +41,7 @@ src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas
 scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, art/* (painters, palettes), lib/* (pixmap, PNG, CDP)
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
-tests/                   adventure.test.ts, aurelheim.test.ts, balance.test.ts, save.test.ts, balance-baseline.json
+tests/                   adventure.test.ts, aurelheim.test.ts, balance.test.ts, foe-registry.test.ts, save.test.ts, balance-baseline.json
 ```
 
 ## Runtime flow
@@ -129,13 +129,17 @@ tests/                   adventure.test.ts, aurelheim.test.ts, balance.test.ts, 
   - `Game.resolveBlade()` checks the player's blade box against every foe's `hurtbox()`;
   - each foe's `attackBox()` is checked against the player's hurt box;
   - Aurelheim projectiles, beams, runes and slashes are resolved in `Game.updateAurelheimSystems()`.
-- **Spawning:** `Game.spawnFoe()` is a `switch` on `FoeKind`. Aurelheim kinds spawn only when the bundle is loaded.
+- **Spawning:** `Game` owns a `FoeRegistry` (`src/game/combat/registry.ts`, D-025) initialised with `FEILHEIM_FOES`
+  and extended idempotently with `bundle.foes` (`AURELHEIM_FOES`) via `attachAurelheim()` whenever `this.au` is set.
+  `Game.spawnFoe()` spawns through the registry with `{ tileSize: T, flags: this.save.progress.flags }` (unknown kinds
+  spawn nothing) and then runs `Game.wireBoss()` to attach Guardian/Aldric hooks by kind until realm modules arrive
+  (TD-005, D-015). `FoeKind` is an open `string`, verified by `tests/foe-registry.test.ts`.
 
 ## Realm bundles
 
 - `src/game/aurelheim/index.ts` exports `loadAurelheimBundle()`. It dynamically imports Realm II's code (its own
-  Vite chunk, including `src/game/data/aurelheim.ts`) and loads its art, then returns the foe classes, combat hazard
-  table (`combat: AURELHEIM_COMBAT`), draw functions, images and audio.
+  Vite chunk, including `src/game/data/aurelheim.ts` and `AURELHEIM_FOES`) and loads its art, then returns the foe
+  registry entries (`foes`), combat hazard table (`combat: AURELHEIM_COMBAT`), draw functions, images and audio.
 - `Game` preloads the bundle when the player enters the crypt (`preloadAurelheim()`). The memory portal appears once
   the Guardian is beaten.
 - `enterAurelheim()` and `leaveAurelheim()` start and stop the realm's music and theme.
@@ -246,7 +250,7 @@ approval where rule 2 of CLAUDE.md applies.
 | Target | Why | First step |
 | --- | --- | --- |
 | `src/game/data/` balance and content tables (player, blade, dash, relics, blessings, foes, drops, bosses) | Tuning without code changes (R-D3) | `[IMPLEMENTED]` T-004 (`src/game/data/*.ts`, `tests/balance.test.ts`, `npm run measure`) |
-| Registries: `FoeKind` → factory, entity kind → handler | New content without editing the core (TD-004) | T-005: foe registry |
+| Registries: `FoeKind` → factory, entity kind → handler | New content without editing the core (TD-004) | `[PARTIAL]` Foe registry & open `FoeKind` `[IMPLEMENTED]` in T-005 (D-025); entity-kind handlers, area registration, `AreaId` and boss wiring remain open |
 | Systems split out of `Game`: player controller, combat resolution, pickups and economy, traps, arena and boss flow, area loader, world renderer | Smaller files with clear owners (TD-001) | T-006: extract the player controller |
 | `RealmModule` interface: `load()`, `onEnter()`, `update()`, `render()`, `onLeave()`, plus its own state | Realm III and later plug in without touching `Game` (D-015) | Move Aurelheim's arrays and systems behind it |
 | Seeded RNG (`createRng(seed)`), passed down instead of calling `Math.random()` | Reproducible descents and deterministic tests (D-014) | Wrap and inject; keep `Math.random()` only for cosmetic particles |
