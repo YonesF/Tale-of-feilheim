@@ -2,7 +2,7 @@
 import { Loop, Input, Renderer, Particles, type Action } from './engine/core.ts';
 import { Cell, type Body, type TileMap } from './engine/physics.ts';
 import { BLADE, PLAYER_BODY, PLAYER_HEALTH } from './data/player.ts';
-import { BLESSINGS, BLESSING_LIST, RELICS, RELIC_IDS, type BlessingId, type RelicId } from './data/relics.ts';
+import { BLESSINGS, BLESSING_LIST, RELICS, type BlessingId } from './data/relics.ts';
 import { DROPS } from './data/drops.ts';
 import { GUARDIAN } from './data/feilheim.ts';
 import { Feel } from './engine/feel.ts';
@@ -14,7 +14,7 @@ import { FEILHEIM_FOES, type Foe, type Guardian } from './combat/foes.ts';
 import { FoeRegistry } from './combat/registry.ts';
 import { overlap, type Box, type Light, type World } from './combat/types.ts';
 import { GameUI } from './systems/ui.ts';
-import { Hud, RELIC_NAMES } from './systems/hud.ts';
+import { Hud } from './systems/hud.ts';
 import { renderPanel, renderMap, renderHelp, itemDetail } from './systems/panels.ts';
 import { PlayerController, type PlayerAttack } from './systems/player.ts';
 import { PlayerCombat } from './systems/combat.ts';
@@ -108,7 +108,6 @@ function tileHash(c: number, r: number): number {
 
 const STONE = ['#50515f', '#3c3d4c', '#6a6976', '#2e2f3c'] as const;
 const CLAY = ['#5d4331', '#7a5a40', '#443024'] as const;
-const SOUL = ['#b39cd0', '#8a71a8', '#f6f1e6'] as const;
 
 export interface GameOptions {
   onExit: () => void;
@@ -198,7 +197,6 @@ export class Game {
   private checkpoint: { area: AreaId; spawn: string } = { area: 'kingdom', spawn: 'start' };
   private safe = { x: 0, y: 0 };
   private returning = false;
-  private soulSfxT = 0;
   private lights: Light[] = [];
   /** Top edges of everything you can stand on in the crypt: x, y, width (px). */
   private rims: Array<[number, number, number]> = [];
@@ -1159,88 +1157,6 @@ export class Game {
     unlock('ossuary');
   }
 
-  // ── Loot ─────────────────────────────────────────────────────────────
-  private grant(id: string): void {
-    if (this.has(id)) return;
-    this.save.character.relics.push(id);
-    this.writeSave();
-    if (id === 'emberheart') this.combat.hp = Math.min(this.maxHp, this.combat.hp + RELICS.emberheart.extraHearts);
-    sfx('relic');
-    this.feel.stop(0.06);
-    const relicText = id in RELICS ? RELICS[id as RelicId].text : '';
-    this.ui.showTitle(RELIC_NAMES[id] ?? id, relicText);
-    const p = this.player;
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2;
-      this.fx.emit(p.x + p.w / 2, p.y + 10, Math.cos(a) * 70, Math.sin(a) * 70, 0.8, i % 2 ? '#e3c891' : '#f6f1e6', 1, 3);
-    }
-    if (RELIC_IDS.every((r) => this.has(r))) unlock('relics');
-  }
-
-  private updatePickups(dt: number): void {
-    const p = this.player;
-    const pcx = p.x + p.w / 2;
-    const pcy = p.y + p.h / 2;
-    const box = this.combat.hurtBox();
-    for (const k of this.loot.pickups) {
-      if (k.taken) continue;
-      k.t += dt;
-      const pk = DROPS.pickup;
-      if (k.kind === 'relic') {
-        // Rises, hangs in the air, then flies to you.
-        if (k.t < pk.relicRiseDuration) k.y -= dt * pk.relicRiseSpeed;
-        else {
-          k.x += (pcx - k.x) * Math.min(1, dt * pk.relicChaseRate);
-          k.y += (pcy - k.y) * Math.min(1, dt * pk.relicChaseRate);
-        }
-        if (k.t > pk.relicRiseDuration && Math.hypot(pcx - k.x, pcy - k.y) < pk.relicCollectRadius) {
-          k.taken = true;
-          this.grant(k.id!);
-        }
-        continue;
-      }
-      const dx = pcx - k.x;
-      const dy = pcy - k.y;
-      const d = Math.hypot(dx, dy) || 1;
-      const pulled = k.kind === 'soul' && k.t > pk.soulMagnetDelay && d < pk.soulMagnetRadius && !this.combat.dying;
-      if (pulled) {
-        const s = pk.soulMagnetAccelMax * (1 - d / pk.soulMagnetRadius) + pk.soulMagnetAccelBase;
-        k.vx += (dx / d) * s * dt;
-        k.vy += (dy / d) * s * dt;
-        k.vx *= Math.max(0, 1 - pk.soulMagnetDrag * dt);
-        k.vy *= Math.max(0, 1 - pk.soulMagnetDrag * dt);
-      } else k.vy = Math.min(pk.maxFall, k.vy + pk.gravity * dt);
-      k.x += k.vx * dt;
-      k.y += k.vy * dt;
-      if (!pulled && k.vy > 0 && this.groundAt(k.x, k.y)) {
-        k.y = Math.floor(k.y / T) * T;
-        k.vy = Math.abs(k.vy) < pk.bounceMinVy ? 0 : -k.vy * pk.bounceRestitution;
-        k.vx *= pk.bounceFriction;
-      }
-      if (k.kind === 'soul' && k.t > pk.collectDelay && d < pk.soulCollectRadius) {
-        k.taken = true;
-        this.save.character.souls++;
-        this.writeSave();
-        if (this.time - this.soulSfxT > 0.05) {
-          sfx('soul');
-          this.soulSfxT = this.time;
-        }
-        this.burst(k.x, k.y, 2, SOUL, 30, 3, 0.3);
-      } else if (
-        k.kind === 'flask' &&
-        k.t > pk.collectDelay &&
-        this.combat.hp < this.maxHp &&
-        overlap(box, { x: k.x - pk.flaskBox.halfWidth, y: k.y - pk.flaskBox.height, w: pk.flaskBox.width, h: pk.flaskBox.height })
-      ) {
-        k.taken = true;
-        this.combat.hp = Math.min(this.maxHp, this.combat.hp + PLAYER_HEALTH.flaskHeal);
-        sfx('heal');
-        for (let i = 0; i < 14; i++) this.fx.emit(pcx + (Math.random() - 0.5) * 10, p.y + p.h - Math.random() * 20, 0, -20 - Math.random() * 30, 0.9, i % 2 ? '#f6b462' : '#fde3a0', 1, 0);
-      }
-    }
-    if (this.loot.pickups.length > 60) this.loot.pickups = this.loot.pickups.filter((k) => !k.taken);
-  }
-
   // ── Arena ────────────────────────────────────────────────────────────
   private setGate(col: number, closed: boolean): void {
     const g = this.gates.get(col);
@@ -1883,7 +1799,7 @@ export class Game {
       if (Math.random() < sdt * 30) this.fx.emit(s.x, s.y - 2, -s.dir * 20, -20, 0.4, '#f6b462', 1, 0);
     }
     if (this.shocks.length) this.shocks = this.shocks.filter((s) => s.t < GUARDIAN.shockwave.duration);
-    this.updatePickups(sdt);
+    this.loot.updatePickups(sdt);
     this.pc.ageGhosts(sdt);
 
     // Animation
