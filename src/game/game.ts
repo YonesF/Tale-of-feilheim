@@ -1466,15 +1466,7 @@ export class Game {
     }
 
     // Illusory wall
-    if (!this.grid.illusoryFound && this.area.id === 'kingdom') {
-      const col = Math.floor((p.x + p.w / 2) / T);
-      const row = Math.floor((p.y + p.h / 2) / T);
-      if (this.area.tiles[row]?.[col] === 'I') {
-        this.grid.illusoryFound = true;
-        unlock('illusory');
-        sfx('door');
-      }
-    }
+    this.grid.checkIllusoryWall(this.area);
 
     // Title-card triggers, and the region name in the HUD.
     let region = this.area.name;

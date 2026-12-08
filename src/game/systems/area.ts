@@ -234,4 +234,19 @@ export class AreaGrid {
       }
     }
   }
+
+  /** Reveals the kingdom's illusory wall once the player's centre enters an 'I' tile. */
+  checkIllusoryWall(area: AreaDef): void {
+    if (!this.illusoryFound && area.id === 'kingdom') {
+      const T = this.tileSize;
+      const p = this.body;
+      const col = Math.floor((p.x + p.w / 2) / T);
+      const row = Math.floor((p.y + p.h / 2) / T);
+      if (area.tiles[row]?.[col] === 'I') {
+        this.illusoryFound = true;
+        this.host.unlockIllusory();
+        this.host.sfx('door');
+      }
+    }
+  }
 }
