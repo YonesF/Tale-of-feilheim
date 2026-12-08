@@ -820,6 +820,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
+      const tp = g;
       g.loop.stop();
 
       const reset = (opts = {}) => {
@@ -839,7 +840,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         pc.dashShield = 0;
         pc.airDash = true;
         cb.dying = null;
-        g.returning = false;
+        tp.returning = false;
         g.sitting = false;
         g.resting = 0;
         g.awakeningT = 0;
@@ -1345,6 +1346,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
+      const tp = g;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -1405,7 +1407,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         cb.shoveT = 0;
         cb.hurtFlash = 0;
         cb.dying = null;
-        g.returning = false;
+        tp.returning = false;
         g.sitting = false;
         g.resting = 0;
         g.awakeningT = 0;
@@ -1675,6 +1677,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
+      const tp = g;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -1756,7 +1759,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         cb.shoveT = 0;
         cb.hurtFlash = 0;
         cb.dying = null;
-        g.returning = false;
+        tp.returning = false;
         g.sitting = false;
         g.resting = 0;
         g.awakeningT = 0;
@@ -2156,12 +2159,12 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         // 5b. Pit spike at full health, then again while invulnerable
         resetCombatSeg(0xc502, { area: 'crypt', spawn: 'entry' });
         g.foes = [];
-        // Stand on solid col 47 (row 12) for 2 frames so g.safe records solid footing.
+        // Stand on solid col 47 (row 12) for 2 frames so tp.safe records solid footing.
         placePlayer(47 * 16 - 4);
         stepCombatFrame(cryptHazards);
         stepCombatFrame(cryptHazards);
-        const safeX = g.safe.x;
-        // Fall onto pit spike at col 48, row 13 (spike box y=216..224) while airborne so g.safe stays on col 47.
+        const safeX = tp.safe.x;
+        // Fall onto pit spike at col 48, row 13 (spike box y=216..224) while airborne so tp.safe stays on col 47.
         placePlayer(48 * 16 + 2, 13 * 16 + 10 - g.player.h);
         g.player.grounded = false;
         g.player.vy = 80;
@@ -2307,6 +2310,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
+      const tp = g;
       g.loop.stop();
 
       // Preload Aurelheim BEFORE any segment opens a chest or defeats the Guardian so no
@@ -2435,7 +2439,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         cb.shoveT = 0;
         cb.hurtFlash = 0;
         cb.dying = null;
-        g.returning = false;
+        tp.returning = false;
         g.sitting = false;
         g.resting = 0;
         g.awakeningT = 0;
