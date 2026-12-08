@@ -257,6 +257,23 @@ test('spike pits damage and return, return without damage when invulnerable, kil
   assert.equal(shielded.combat.hp, BASELINE.browser.health.baseMaxHp);
   assert.equal(shielded.traps.returning, false);
   assert.equal(shielded.pitFades.length, 0);
+
+  // 5) Spike box edges: { x: c*T + 2, y: r*T + 8, w: T - 4, h: 8 } = [82, 94] x [184, 192] for (5, 11).
+  // Player hurtBox is [p.x + 1, p.x + 9] x [p.y + 3, p.y + 22]. Pin each edge 1 px outside vs 1 px inside.
+  const spikeHits = (x: number, y: number): boolean => {
+    const r = makeRig({ x, y });
+    r.traps.addSpike(5, 11, false);
+    r.traps.updateHazards([]);
+    return r.pitFades.length === 1 && r.combat.hp === BASELINE.browser.health.baseMaxHp - PLAYER_HEALTH.hazards.spikeDamage;
+  };
+  assert.equal(spikeHits(73, 168), false, 'left edge: hurtBox right (82) touching spike left (82) misses');
+  assert.equal(spikeHits(74, 168), true, 'left edge: hurtBox right (83) 1 px inside spike left (82) hits');
+  assert.equal(spikeHits(93, 168), false, 'right edge: hurtBox left (94) touching spike right (94) misses');
+  assert.equal(spikeHits(92, 168), true, 'right edge: hurtBox left (93) 1 px inside spike right (94) hits');
+  assert.equal(spikeHits(83, 162), false, 'top edge: hurtBox bottom (184) touching spike top (184) misses');
+  assert.equal(spikeHits(83, 163), true, 'top edge: hurtBox bottom (185) 1 px inside spike top (184) hits');
+  assert.equal(spikeHits(83, 189), false, 'bottom edge: hurtBox top (192) touching spike bottom (192) misses');
+  assert.equal(spikeHits(83, 188), true, 'bottom edge: hurtBox top (191) 1 px inside spike bottom (192) hits');
 });
 
 test('first overlapping spike ends the loop on a small map where a timed spike sits next to a pit', () => {
@@ -289,21 +306,33 @@ test('hazard gate skips spikes and pendulums while !playerActive() or returning'
   rig.traps.addSpike(5, 11, false);
   const blade: PendulumTarget = { kind: 'blade', x: rig.body.x + 5, y: rig.body.y - 78, len: 80, amp: 0, period: 2, offset: 0 };
 
+  // Give inv > 0 over a pit spike so pitReturn() WOULD fire in either gated state if updateHazards() lacked its gate.
+  rig.combat.inv = 0.5;
   rig.setActive(false);
   rig.traps.updateHazards([blade]);
   assert.equal(rig.combat.hp, BASELINE.browser.health.baseMaxHp);
+  assert.equal(rig.traps.returning, false, '!playerActive() blocks pitReturn even when inv > 0');
   assert.equal(rig.pitFades.length, 0);
 
   rig.setActive(true);
   rig.traps.returning = true;
   rig.traps.updateHazards([blade]);
   assert.equal(rig.combat.hp, BASELINE.browser.health.baseMaxHp);
-  assert.equal(rig.pitFades.length, 0);
+  assert.equal(rig.pitFades.length, 0, 'returning blocks pitReturn even when inv > 0');
 
+  // Lifting both gates with inv > 0 still active proves the pit return actually fires when ungated.
   rig.traps.returning = false;
   rig.traps.updateHazards([blade]);
-  assert.equal(rig.combat.hp, BASELINE.browser.health.baseMaxHp - PLAYER_HEALTH.hazards.spikeDamage);
+  assert.equal(rig.combat.hp, BASELINE.browser.health.baseMaxHp);
+  assert.equal(rig.traps.returning, true);
   assert.equal(rig.pitFades.length, 1);
+
+  // Ungated and vulnerable (inv = 0): pit damages and returns.
+  rig.traps.returning = false;
+  rig.combat.inv = 0;
+  rig.traps.updateHazards([blade]);
+  assert.equal(rig.combat.hp, BASELINE.browser.health.baseMaxHp - PLAYER_HEALTH.hazards.spikeDamage);
+  assert.equal(rig.pitFades.length, 2);
 });
 
 test('crumbling slabs crack with partner (1-frame order offset), fall after 0.5 s and return after 3 s once unblocked', () => {
@@ -352,21 +381,38 @@ test('crumbling slabs crack with partner (1-frame order offset), fall after 0.5 
   const burst4 = rig.stoneBursts.find((b) => b.x === 4 * T + 8 && b.y === 10 * T + 4);
   assert.deepEqual(burst4, { x: 4 * T + 8, y: 10 * T + 4, n: 6, speed: 50, kind: 4, life: 0.8 });
 
-  // Block s4 by overlapping its top 8 px (y in [160, 168]) past t = 3 s
-  s4.t = 2.99;
-  rig.body.x = 4 * T + 3;
+  // Unblocked fallen slab stays fallen at exact t = 3 (strict > 3), then returns on the next step
+  s4.t = 3;
+  rig.traps.updateSlabs(0, rig.map, rig.cells);
+  assert.equal(s4.state, 2, 'unblocked fallen slab stays fallen at exact t = 3');
+  assert.equal(s4.t, 3);
+  assert.equal(rig.cells[10 * COLS + 4], Cell.Air);
+
+  rig.traps.updateSlabs(DT, rig.map, rig.cells);
+  assert.equal(s4.state, 0, 'unblocked fallen slab returns on the first step past t = 3');
+  assert.equal(s4.t, 0);
+  assert.equal(rig.cells[10 * COLS + 4], Cell.OneWay);
+
+  // Let partner s5 fall naturally, then block s5 by overlapping its top 8 px (y in [160, 168]) past t = 3 s
+  s5.t = 0.5;
+  rig.traps.updateSlabs(DT, rig.map, rig.cells);
+  assert.equal(s5.state, 2);
+  assert.equal(rig.cells[10 * COLS + 5], Cell.Air);
+
+  s5.t = 2.99;
+  rig.body.x = 5 * T + 3;
   rig.body.y = 10 * T + 4; // y = 164 < 168 and y + 22 = 186 > 160 -> blocked!
   rig.traps.updateSlabs(DT, rig.map, rig.cells);
-  assert.equal(s4.state, 2, 'blocked slab stays fallen past 3 s');
-  assert.ok(s4.t > 3, 't keeps growing while blocked');
-  assert.equal(rig.cells[10 * COLS + 4], Cell.Air);
+  assert.equal(s5.state, 2, 'blocked slab stays fallen past 3 s');
+  assert.ok(s5.t > 3, 't keeps growing while blocked');
+  assert.equal(rig.cells[10 * COLS + 5], Cell.Air);
 
   // Clear the top 8 px (y = 10*T + 8 = 168 -> not < 168): returns immediately on the very first clear frame
   rig.body.y = 10 * T + 8;
   rig.traps.updateSlabs(DT, rig.map, rig.cells);
-  assert.equal(s4.state, 0);
-  assert.equal(s4.t, 0);
-  assert.equal(rig.cells[10 * COLS + 4], Cell.OneWay);
+  assert.equal(s5.state, 0);
+  assert.equal(s5.t, 0);
+  assert.equal(rig.cells[10 * COLS + 5], Cell.OneWay);
 });
 
 test('pendulums compute head with/without defaults, enforce 140 px reach, exact hit radius, vulnerability and knockback direction', () => {
