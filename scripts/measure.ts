@@ -821,7 +821,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const cb = g.combat;
       const lt = g.loot;
       const tp = g.traps;
-      const gr = g;
+      const gr = g.grid;
       g.loop.stop();
 
       const reset = (opts = {}) => {
@@ -1350,7 +1350,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const lt = g.loot;
       const tp = g.traps;
       const ar = g.bossArena;
-      const gr = g;
+      const gr = g.grid;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -1683,7 +1683,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const lt = g.loot;
       const tp = g.traps;
       const ar = g.bossArena;
-      const gr = g;
+      const gr = g.grid;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -2318,7 +2318,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const lt = g.loot;
       const tp = g.traps;
       const ar = g.bossArena;
-      const gr = g;
+      const gr = g.grid;
       g.loop.stop();
 
       // Preload Aurelheim BEFORE any segment opens a chest or defeats the Guardian so no
@@ -2871,7 +2871,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const lt = g.loot;
       const tp = g.traps;
       const ar = g.bossArena;
-      const gr = g;
+      const gr = g.grid;
       g.loop.stop();
 
       // Preload Aurelheim BEFORE any crypt segment enters so no async load resolves mid-trace.
@@ -3364,7 +3364,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const lt = g.loot;
       const tp = g.traps;
       const ar = g.bossArena;
-      const gr = g;
+      const gr = g.grid;
       g.loop.stop();
 
       // Preload Aurelheim BEFORE any segment runs so no async import resolves mid-trace.
@@ -3899,7 +3899,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const lt = g.loot;
       const tp = g.traps;
       const ar = g.bossArena;
-      const gr = g;
+      const gr = g.grid;
       g.loop.stop();
 
       // Preload Aurelheim BEFORE any segment runs so no async import resolves mid-trace.

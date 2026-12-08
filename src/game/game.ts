@@ -1,6 +1,6 @@
 /** Adventure Mode: world simulation, rendering and interaction. */
 import { Loop, Input, Renderer, Particles, type Action } from './engine/core.ts';
-import { Cell, type Body, type TileMap } from './engine/physics.ts';
+import { Cell, type Body } from './engine/physics.ts';
 import { BLADE, PLAYER_BODY, PLAYER_HEALTH } from './data/player.ts';
 import { BLESSINGS, BLESSING_LIST, RELICS, type BlessingId } from './data/relics.ts';
 import { DROPS } from './data/drops.ts';
@@ -20,6 +20,7 @@ import { PlayerCombat } from './systems/combat.ts';
 import { Loot } from './systems/pickups.ts';
 import { Traps } from './systems/traps.ts';
 import { BossArena } from './systems/arena.ts';
+import { AreaGrid } from './systems/area.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
 import { unlock } from '../scripts/achievements.ts';
 import { createLocalStorageSaveStore, SaveManager, type SaveV1 } from './systems/save.ts';
@@ -109,8 +110,6 @@ export class Game {
   private lighting = new Lighting();
   private areas: Partial<Record<AreaId, AreaDef>> = buildWorld();
   private area!: AreaDef;
-  private map!: TileMap;
-  private cells = new Uint8Array(0);
   private ents: Ent[] = [];
   private foes: Foe[] = [];
   private foeRegistry = new FoeRegistry(FEILHEIM_FOES);
@@ -118,9 +117,7 @@ export class Game {
   private loot: Loot;
   private traps: Traps;
   private bossArena: BossArena;
-  /** Dynamic tiles drawn every frame: illusory wall, cracked wall, timed spikes. */
-  private dyn: Array<{ c: number; r: number; ch: string }> = [];
-  private cracked = { hits: 0, broken: false, shake: 0 };
+  private grid: AreaGrid;
   private tileCache: HTMLCanvasElement | null = null;
   private backCache: HTMLCanvasElement | null = null;
   // ── Realm II — Aurelheim (lazy-loaded on demand) ──
@@ -157,7 +154,6 @@ export class Game {
   private time = 0;
   private near: Ent | null = null;
   private fade = { a: 1, dir: -1, then: null as null | (() => void) };
-  private illusoryFound = false;
   private saves: SaveManager;
   private save: SaveV1;
   private readBranches = new Set<string>();
@@ -177,8 +173,6 @@ export class Game {
   private blessing: BlessingId | null = null;
   private checkpoint: { area: AreaId; spawn: string } = { area: 'kingdom', spawn: 'start' };
   private lights: Light[] = [];
-  /** Top edges of everything you can stand on in the crypt: x, y, width (px). */
-  private rims: Array<[number, number, number]> = [];
   /** A one-off control tip for the hint bar (keyboard players only; touch buttons are labelled). */
   private tip: { text: string; t: number; done: () => boolean } | null = null;
   /** What the visitor has tried so far this session, so tips stop once they are learned. */
@@ -246,7 +240,7 @@ export class Game {
       emitParticle: (x, y, vx, vy, life, color, size, kind) => this.fx.emit(x, y, vx, vy, life, color, size, kind),
       showTitle: (title, subtitle) => this.ui.showTitle(title, subtitle),
       unlockRelicsAchievement: () => unlock('relics'),
-      groundAt: (x, y) => this.groundAt(x, y),
+      groundAt: (x, y) => this.grid.groundAt(x, y),
       get time() {
         return game.time;
       },
@@ -284,11 +278,23 @@ export class Game {
       relicFrom: (x, y) => this.loot.relicFrom(x, y),
       later: (fn, ms) => this.later(fn, ms),
       spawnCryptPortal: (animate) => this.spawnCryptPortal(animate),
-      solidAt: (x, y) => this.solidAt(x, y),
+      solidAt: (x, y) => this.grid.solidAt(x, y),
       playerActive: () => this.playerActive(),
       currentArena: () => this.area.arena,
-      currentMap: () => this.map,
-      currentCells: () => this.cells,
+      currentMap: () => this.grid.map,
+      currentCells: () => this.grid.cells,
+    });
+    this.grid = new AreaGrid(this.player, this.feel, this.save, T, {
+      sfx: (name) => sfx(name),
+      stoneBurst: (x, y, n, speed, kind, life) => this.burst(x, y, n, STONE, speed, kind, life),
+      emitParticle: (x, y, vx, vy, life, color, size, kind) => this.fx.emit(x, y, vx, vy, life, color, size, kind),
+      writeSave: () => this.writeSave(),
+      unlockOssuary: () => unlock('ossuary'),
+      unlockIllusory: () => unlock('illusory'),
+      addCrumble: (c, r) => this.traps.addCrumble(c, r),
+      addSpike: (c, r, timed) => this.traps.addSpike(c, r, timed),
+      spikePhase: (c) => this.traps.spikePhase(c),
+      isGateClosed: (col) => Boolean(this.bossArena.gates.get(col)?.closed),
     });
     this.loop = new Loop((dt) => this.update(dt), (alpha) => this.render(alpha));
     this.input.onAction = (a) => this.onAction(a);
@@ -298,7 +304,7 @@ export class Game {
         return game.time;
       },
       get map() {
-        return game.map;
+        return game.grid.map;
       },
       get player() {
         return game.player;
@@ -307,8 +313,8 @@ export class Game {
       get playerActive() {
         return game.playerActive();
       },
-      solidAt: (x, y) => this.solidAt(x, y),
-      groundAt: (x, y) => this.groundAt(x, y),
+      solidAt: (x, y) => this.grid.solidAt(x, y),
+      groundAt: (x, y) => this.grid.groundAt(x, y),
       hurtPlayer: (dmg, fromX) => this.combat.hurtPlayer(dmg, fromX),
       shove: (fromX, force) => this.combat.shove(fromX, force),
       burst: (x, y, n, colors, speed, kind, life) => this.burst(x, y, n, colors, speed, kind, life),
@@ -573,7 +579,7 @@ export class Game {
       const x = this.area.spawns[spawn] ?? this.area.spawns.start ?? this.area.spawns.entry ?? 48;
       const p = this.player;
       p.x = x - p.w / 2;
-      p.y = this.groundBelow(x) - p.h;
+      p.y = this.grid.groundBelow(x) - p.h;
       p.vx = 0;
       p.vy = 0;
       this.traps.setSafeOnEnter(p.x, p.y);
@@ -602,12 +608,8 @@ export class Game {
   /** Builds the physics grid, entities, foes, traps and render caches for the current area. */
   private buildArea(spawn: string): void {
     const a = this.area;
-    const cols = a.cols;
-    this.cells = new Uint8Array(cols * a.rows);
     this.bossArena.clearGates();
-    this.dyn = [];
     this.traps.clearForArea();
-    this.cracked = { hits: 0, broken: this.save.progress.flags.ossuary, shake: 0 };
     this.auProjectiles = [];
     this.auBeams = [];
     this.auRunes = [];
@@ -637,59 +639,7 @@ export class Game {
         pressed: false,
       };
     }
-    for (let r = 0; r < a.rows; r++)
-      for (let c = 0; c < cols; c++) {
-        const ch = a.tiles[r][c];
-        let cell: number = Cell.Air;
-        if (ch === '#' || ch === 'B' || ch === 'F' || ch === 'P' || ch === 'M' || ch === 'R') {
-          cell = a.theme === 'aurelheim' && ch === 'F' ? Cell.Air : Cell.Solid;
-        } else if (ch === '=') cell = Cell.OneWay;
-        else if (ch === 'K' || ch === 'T') cell = Cell.Solid;
-        else if (ch === 'C') {
-          cell = Cell.OneWay;
-          this.traps.addCrumble(c, r);
-        } else if (ch === 'X') {
-          cell = this.cracked.broken ? Cell.Air : Cell.Solid;
-          if (!this.cracked.broken) this.dyn.push({ c, r, ch });
-        } else if (ch === 'G') cell = this.bossArena.gates.get(c)?.closed ? Cell.Solid : Cell.Air;
-        else if (ch === '^') this.traps.addSpike(c, r, false);
-        else if (ch === 't') {
-          this.traps.addSpike(c, r, true);
-          this.dyn.push({ c, r, ch });
-        } else if (ch === 'I') this.dyn.push({ c, r, ch });
-        this.cells[r * cols + c] = cell;
-      }
-    this.map = { cols, rows: a.rows, size: T, cell: (c, r) => this.cells[r * cols + c] as Cell };
-
-    // In the crypt's dark, the top edge of every surface you can stand on catches a little light.
-    this.rims = [];
-    if (a.theme === 'crypt') {
-      const open = (ch: string | undefined) => ch === '.' || ch === '^' || ch === 't';
-      for (let r = 1; r < a.rows; r++) {
-        let start = -1;
-        for (let c = 0; c <= cols; c++) {
-          const ch = a.tiles[r][c];
-          const stand = c < cols && (ch === '#' || ch === 'B' || ch === '=') && open(a.tiles[r - 1][c]);
-          if (stand && start < 0) start = c;
-          else if (!stand && start >= 0) {
-            this.rims.push([start * T, r * T, (c - start) * T]);
-            start = -1;
-          }
-        }
-      }
-    }
-
-    // Entities; random groups keep only some of their members on each visit.
-    const keep = new Set<EntityDef>();
-    for (const [group, n] of Object.entries(a.groups ?? {})) {
-      const members = a.entities.filter((e) => e.group === group);
-      for (let i = members.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [members[i], members[j]] = [members[j], members[i]];
-      }
-      members.slice(0, n).forEach((e) => keep.add(e));
-    }
-    const defs = a.entities.filter((e) => !e.group || keep.has(e));
+    const defs = this.grid.build(a);
     this.foes = [];
     this.bossArena.clearBossAndShocks();
     this.loot.clearForArea();
@@ -786,31 +736,6 @@ export class Game {
       king.onFinalOverwhelm = (earned) => this.startAldricDefeat(true, earned);
       this.aldric = king;
     }
-  }
-
-  /** Top of the first floor beneath open air (skips ceilings). */
-  private groundBelow(x: number): number {
-    const col = Math.floor(x / T);
-    for (let r = 1; r < this.map.rows; r++)
-      if (this.map.cell(col, r) === Cell.Solid && this.map.cell(col, r - 1) !== Cell.Solid) return r * T;
-    return this.map.rows * T;
-  }
-
-  private solidAt(x: number, y: number): boolean {
-    const c = Math.floor(x / T);
-    const r = Math.floor(y / T);
-    if (c < 0 || c >= this.map.cols) return true;
-    if (r < 0) return false;
-    if (r >= this.map.rows) return true;
-    return this.cells[r * this.map.cols + c] === Cell.Solid;
-  }
-
-  private groundAt(x: number, y: number): boolean {
-    const c = Math.floor(x / T);
-    const r = Math.floor(y / T);
-    if (c < 0 || c >= this.map.cols || r >= this.map.rows) return true;
-    if (r < 0) return false;
-    return this.cells[r * this.map.cols + c] !== Cell.Air;
   }
 
   private frameKey(e: EntityDef, frame: number): string {
@@ -1089,10 +1014,10 @@ export class Game {
   private strikeBreakables(box: Box, a: PlayerAttack): void {
     this.loot.strikeUrns(box, a, this.ents);
     // The hollow wall.
-    if (!this.cracked.broken && !a.hit.has(this.cracked)) {
-      for (const d of this.dyn) {
+    if (!this.grid.cracked.broken && !a.hit.has(this.grid.cracked)) {
+      for (const d of this.grid.dyn) {
         if (d.ch !== 'X' || !overlap(box, { x: d.c * T, y: d.r * T, w: T, h: T })) continue;
-        a.hit.add(this.cracked);
+        a.hit.add(this.grid.cracked);
         this.hitWall();
         break;
       }
@@ -1117,7 +1042,7 @@ export class Game {
       if (bar.hits >= this.au!.combat.barricadeHits) {
         bar.broken = true;
         for (let r = bar.rows[0]; r <= bar.rows[1]; r++) {
-          this.cells[r * this.map.cols + bar.col] = Cell.Air;
+          this.grid.cells[r * this.grid.map.cols + bar.col] = Cell.Air;
           this.burst(bar.col * T + 8, r * T + 8, 10, ['#A1704D', '#D4AF58', '#E8E3D1'], 125, 4, 0.9);
         }
         sfx('break');
@@ -1127,21 +1052,21 @@ export class Game {
   }
 
   private hitWall(): void {
-    const c = this.cracked;
+    const c = this.grid.cracked;
     c.hits++;
     c.shake = 0.2;
     sfx('hit');
     this.feel.stop(0.05);
     this.feel.shake(0.15);
-    const wall = this.dyn.find((d) => d.ch === 'X');
+    const wall = this.grid.dyn.find((d) => d.ch === 'X');
     if (wall) this.burst(wall.c * T + 8, wall.r * T + 24, 8, STONE, 90, 4, 0.7);
     if (c.hits < BLADE.crackedWallHits) return;
     c.broken = true;
-    for (const d of this.dyn) if (d.ch === 'X') {
-      this.cells[d.r * this.map.cols + d.c] = Cell.Air;
+    for (const d of this.grid.dyn) if (d.ch === 'X') {
+      this.grid.cells[d.r * this.grid.map.cols + d.c] = Cell.Air;
       this.burst(d.c * T + 8, d.r * T + 8, 12, STONE, 120, 4, 1);
     }
-    this.dyn = this.dyn.filter((d) => d.ch !== 'X');
+    this.grid.dyn = this.grid.dyn.filter((d) => d.ch !== 'X');
     this.save.progress.flags.ossuary = true;
     this.writeSave();
     sfx('crumble');
@@ -1153,7 +1078,7 @@ export class Game {
   private updateArena(dt: number): void {
     const a = this.area.arena;
     if (!a) return;
-    this.bossArena.updateGates(dt, a, this.map, this.cells);
+    this.bossArena.updateGates(dt, a, this.grid.map, this.grid.cells);
     // ── King Aldric — The Sunlit Court (Realm II) ──
     const king = this.aldric;
     if (king && this.area.id === 'aurelheim') {
@@ -1373,9 +1298,9 @@ export class Game {
       const prevK = tg.k;
       tg.k = open ? Math.max(0, tg.k - dt * auCombat.timedGate.openRate) : Math.min(1, tg.k + dt * auCombat.timedGate.closeRate);
       if (open && prevK >= 0.5 && tg.k < 0.5) {
-        for (let r = tg.rows[0]; r <= tg.rows[1]; r++) this.cells[r * this.map.cols + tg.gateCol] = Cell.Air;
+        for (let r = tg.rows[0]; r <= tg.rows[1]; r++) this.grid.cells[r * this.grid.map.cols + tg.gateCol] = Cell.Air;
       } else if (!open && prevK < 0.5 && tg.k >= 0.5) {
-        for (let r = tg.rows[0]; r <= tg.rows[1]; r++) this.cells[r * this.map.cols + tg.gateCol] = Cell.Solid;
+        for (let r = tg.rows[0]; r <= tg.rows[1]; r++) this.grid.cells[r * this.grid.map.cols + tg.gateCol] = Cell.Solid;
         sfx('gate');
       }
     }
@@ -1393,7 +1318,7 @@ export class Game {
       pr.t += dt;
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
-      if (pr.t > pr.maxT || this.solidAt(pr.x, pr.y)) {
+      if (pr.t > pr.maxT || this.grid.solidAt(pr.x, pr.y)) {
         pr.gone = true;
         this.burst(pr.x, pr.y, 4, pr.crimson ? ['#D43248', '#F5DDA0'] : ['#FFF5D4', '#D4AF58'], 55, 3, 0.25);
         continue;
@@ -1562,8 +1487,8 @@ export class Game {
         move = 0;
       }
     }
-    this.pc.stepMovement(sdt, this.map, inp, move, Boolean(this.near), locked, stunned, Boolean(this.combat.dying));
-    this.traps.recordSafeFooting(this.map, this.cells);
+    this.pc.stepMovement(sdt, this.grid.map, inp, move, Boolean(this.near), locked, stunned, Boolean(this.combat.dying));
+    this.traps.recordSafeFooting(this.grid.map, this.grid.cells);
 
     // The blade.
     if (this.pc.advanceSwing(sdt)) {
@@ -1572,11 +1497,11 @@ export class Game {
     }
 
     // Illusory wall
-    if (!this.illusoryFound && this.area.id === 'kingdom') {
+    if (!this.grid.illusoryFound && this.area.id === 'kingdom') {
       const col = Math.floor((p.x + p.w / 2) / T);
       const row = Math.floor((p.y + p.h / 2) / T);
       if (this.area.tiles[row]?.[col] === 'I') {
-        this.illusoryFound = true;
+        this.grid.illusoryFound = true;
         unlock('illusory');
         sfx('door');
       }
@@ -1596,8 +1521,8 @@ export class Game {
 
     // The world reacts.
     this.updateArena(sdt);
-    this.traps.updateSlabs(sdt, this.map, this.cells);
-    if (this.cracked.shake > 0) this.cracked.shake -= sdt;
+    this.traps.updateSlabs(sdt, this.grid.map, this.grid.cells);
+    if (this.grid.cracked.shake > 0) this.grid.cracked.shake -= sdt;
     this.traps.updateHazards(this.ents);
     this.updateAurelheimSystems(sdt);
     const awakeL = this.cam.x - 200;
@@ -1711,8 +1636,8 @@ export class Game {
         this.fx.emit(e.x + (Math.random() - 0.5) * 16, e.y - 22 - Math.random() * 12, (Math.random() - 0.5) * 14, -14 - Math.random() * 10, 0.7, '#ECF8FB', 1, 1);
     }
     // Dust sifting from the hollow wall gives it away to the patient eye.
-    if (!this.cracked.broken && Math.random() < dt * 1.2 * rate)
-      for (const d of this.dyn)
+    if (!this.grid.cracked.broken && Math.random() < dt * 1.2 * rate)
+      for (const d of this.grid.dyn)
         if (d.ch === 'X' && d.r === 5 && Math.abs(d.c * T - this.player.x) < 200) this.fx.emit(d.c * T + 4 + Math.random() * 8, d.r * T + 15, 0, 10, 1.4, '#6a6976', 1, 1);
     if (this.area.theme === 'aurelheim') {
       // Sunlit golden pollen drifting lazily in the warm breeze
@@ -2094,10 +2019,10 @@ export class Game {
     this.bossArena.addShockLights(L, camX, camY);
     if (this.pc.atk && this.pc.atk.t >= BLADE.activeStart && this.pc.atk.t < BLADE.activeEnd)
       L.light(px + p.w / 2 + this.pc.atk.dir * 16 - camX, py + 10 - camY, 40, 0.6);
-    if (!this.cracked.broken)
-      for (const d of this.dyn) if (d.ch === 'X' && d.r === 4) L.light(d.c * T + 8 - camX, d.r * T + 8 - camY, 14, 0.35);
+    if (!this.grid.cracked.broken)
+      for (const d of this.grid.dyn) if (d.ch === 'X' && d.r === 4) L.light(d.c * T + 8 - camX, d.r * T + 8 - camY, 14, 0.35);
     // Ledges, slabs and floors keep a faint lit lip, so the way stays readable beyond your lantern.
-    for (const [x, y, len] of this.rims) if (x + len > camX && x < camX + w) L.edge(x - camX, y - camY, len, RIM);
+    for (const [x, y, len] of this.grid.rims) if (x + len > camX && x < camX + w) L.edge(x - camX, y - camY, len, RIM);
     this.traps.drawRims(L, camX, camY, w, RIM);
     L.end(ctx);
     void h;
@@ -2106,15 +2031,15 @@ export class Game {
   private drawDynamicTiles(camX: number, camY: number): void {
     const w = this.r.w;
     const inView = (c: number) => c * T > camX - T && c * T < camX + w + T;
-    for (const d of this.dyn) {
+    for (const d of this.grid.dyn) {
       if (!inView(d.c)) continue;
       const x = d.c * T - camX;
       const y = d.r * T - camY;
       const q = (d.r & 1) * 2 + (d.c & 1);
-      if (d.ch === 'I') this.r.draw(this.tileArtAbove(d.c, d.r) ? `tile.crypt-floor-${(d.c * 7 + d.r * 3) % 3}` : `tile.crypt-wall-2-${q}`, x, y, false, this.illusoryFound ? 0.45 : 1);
+      if (d.ch === 'I') this.r.draw(this.tileArtAbove(d.c, d.r) ? `tile.crypt-floor-${(d.c * 7 + d.r * 3) % 3}` : `tile.crypt-wall-2-${q}`, x, y, false, this.grid.illusoryFound ? 0.45 : 1);
       else if (d.ch === 'X') {
-        const jitter = this.cracked.shake > 0 && !this.reduced ? Math.round(Math.sin(this.time * 80)) : 0;
-        this.r.draw(`tile.crypt-cracked-${this.cracked.hits > 0 ? 1 : 0}`, x + jitter, y);
+        const jitter = this.grid.cracked.shake > 0 && !this.reduced ? Math.round(Math.sin(this.time * 80)) : 0;
+        this.r.draw(`tile.crypt-cracked-${this.grid.cracked.hits > 0 ? 1 : 0}`, x + jitter, y);
       } else if (d.ch === 't') {
         const phase = this.traps.spikePhase(d.c);
         const rattle = phase === 1 && !this.reduced ? Math.round(Math.sin(this.time * 70)) : 0;

@@ -1,0 +1,177 @@
+/**
+ * Current area physics grid, tile legend/scan, crypt rims, random entity groups,
+ * ground queries, hollow wall and illusory wall (T-027, D-031): owns area-grid
+ * state and dynamic tiles behind a narrow, Node-safe interface.
+ * No browser globals at import time; nothing imported from Aurelheim or world/areas.ts.
+ */
+import { Cell, type Body, type TileMap } from '../engine/physics.ts';
+import type { Feel } from '../engine/feel.ts';
+import type { AreaDef, EntityDef } from '../world/types.ts';
+import type { SaveV1 } from './save.ts';
+import type { Sfx } from '../../scripts/sound.ts';
+
+export interface DynamicTile {
+  c: number;
+  r: number;
+  ch: string;
+}
+
+export interface CrackedWall {
+  hits: number;
+  broken: boolean;
+  shake: number;
+}
+
+/** Side-effect and live game-state host provided by Game (stubbed in Node tests). */
+export interface AreaHost {
+  sfx(name: Sfx): void;
+  /** Hollow wall stone bursts (Game supplies STONE and applies reduced-motion count halving). */
+  stoneBurst(x: number, y: number, n: number, speed: number, kind: 4, life: number): void;
+  emitParticle(x: number, y: number, vx: number, vy: number, life: number, color: string, size: number, kind: 1): void;
+  writeSave(): void;
+  unlockOssuary(): void;
+  unlockIllusory(): void;
+  addCrumble(c: number, r: number): void;
+  addSpike(c: number, r: number, timed: boolean): void;
+  spikePhase(c: number): 0 | 1 | 2;
+  isGateClosed(col: number): boolean;
+}
+
+/**
+ * Pure tile-to-cell legend shared across every area theme (TD-006).
+ * Unknown characters default to Cell.Air.
+ */
+export function cellOfTile(
+  ch: string,
+  theme: AreaDef['theme'],
+  opts?: { crackedBroken?: boolean; gateClosed?: boolean },
+): Cell {
+  if (ch === '#' || ch === 'B' || ch === 'F' || ch === 'P' || ch === 'M' || ch === 'R') {
+    return theme === 'aurelheim' && ch === 'F' ? Cell.Air : Cell.Solid;
+  }
+  if (ch === '=' || ch === 'C') return Cell.OneWay;
+  if (ch === 'K' || ch === 'T') return Cell.Solid;
+  if (ch === 'X') return opts?.crackedBroken ? Cell.Air : Cell.Solid;
+  if (ch === 'G') return opts?.gateClosed ? Cell.Solid : Cell.Air;
+  return Cell.Air;
+}
+
+export class AreaGrid {
+  readonly body: Body;
+  readonly feel: Feel;
+  readonly save: SaveV1;
+  readonly tileSize: number;
+  readonly host: AreaHost;
+
+  cells = new Uint8Array(0);
+  map: TileMap;
+  /** Dynamic tiles drawn every frame: illusory wall, cracked wall, timed spikes. */
+  dyn: DynamicTile[] = [];
+  cracked: CrackedWall = { hits: 0, broken: false, shake: 0 };
+  rims: Array<[number, number, number]> = [];
+  illusoryFound = false;
+
+  constructor(body: Body, feel: Feel, save: SaveV1, tileSize: number, host: AreaHost) {
+    this.body = body;
+    this.feel = feel;
+    this.save = save;
+    this.tileSize = tileSize;
+    this.host = host;
+    this.map = { cols: 0, rows: 0, size: tileSize, cell: () => Cell.Air };
+  }
+
+  /**
+   * Resets cells/dyn/cracked, scans tiles in row-major order, builds the live TileMap,
+   * computes crypt lit rims, shuffles random groups and returns the kept entity defs.
+   */
+  build(area: AreaDef): EntityDef[] {
+    const T = this.tileSize;
+    const cols = area.cols;
+    this.cells = new Uint8Array(cols * area.rows);
+    this.dyn = [];
+    this.cracked = { hits: 0, broken: this.save.progress.flags.ossuary, shake: 0 };
+
+    for (let r = 0; r < area.rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const ch = area.tiles[r][c];
+        const cell = cellOfTile(ch, area.theme, {
+          crackedBroken: this.cracked.broken,
+          gateClosed: ch === 'G' ? this.host.isGateClosed(c) : false,
+        });
+        if (ch === 'C') {
+          this.host.addCrumble(c, r);
+        } else if (ch === 'X') {
+          if (!this.cracked.broken) this.dyn.push({ c, r, ch });
+        } else if (ch === '^') {
+          this.host.addSpike(c, r, false);
+        } else if (ch === 't') {
+          this.host.addSpike(c, r, true);
+          this.dyn.push({ c, r, ch });
+        } else if (ch === 'I') {
+          this.dyn.push({ c, r, ch });
+        }
+        this.cells[r * cols + c] = cell;
+      }
+    }
+    this.map = { cols, rows: area.rows, size: T, cell: (c, r) => this.cells[r * cols + c] as Cell };
+
+    // In the crypt's dark, the top edge of every surface you can stand on catches a little light.
+    this.rims = [];
+    if (area.theme === 'crypt') {
+      const open = (ch: string | undefined) => ch === '.' || ch === '^' || ch === 't';
+      for (let r = 1; r < area.rows; r++) {
+        let start = -1;
+        for (let c = 0; c <= cols; c++) {
+          const ch = area.tiles[r][c];
+          const stand = c < cols && (ch === '#' || ch === 'B' || ch === '=') && open(area.tiles[r - 1][c]);
+          if (stand && start < 0) start = c;
+          else if (!stand && start >= 0) {
+            this.rims.push([start * T, r * T, (c - start) * T]);
+            start = -1;
+          }
+        }
+      }
+    }
+
+    // Entities; random groups keep only some of their members on each visit.
+    const keep = new Set<EntityDef>();
+    for (const [group, n] of Object.entries(area.groups ?? {})) {
+      const members = area.entities.filter((e) => e.group === group);
+      for (let i = members.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [members[i], members[j]] = [members[j], members[i]];
+      }
+      members.slice(0, n).forEach((e) => keep.add(e));
+    }
+    return area.entities.filter((e) => !e.group || keep.has(e));
+  }
+
+  /** Top of the first floor beneath open air (skips ceilings). */
+  groundBelow(x: number): number {
+    const T = this.tileSize;
+    const col = Math.floor(x / T);
+    for (let r = 1; r < this.map.rows; r++) {
+      if (this.map.cell(col, r) === Cell.Solid && this.map.cell(col, r - 1) !== Cell.Solid) return r * T;
+    }
+    return this.map.rows * T;
+  }
+
+  solidAt(x: number, y: number): boolean {
+    const T = this.tileSize;
+    const c = Math.floor(x / T);
+    const r = Math.floor(y / T);
+    if (c < 0 || c >= this.map.cols) return true;
+    if (r < 0) return false;
+    if (r >= this.map.rows) return true;
+    return this.cells[r * this.map.cols + c] === Cell.Solid;
+  }
+
+  groundAt(x: number, y: number): boolean {
+    const T = this.tileSize;
+    const c = Math.floor(x / T);
+    const r = Math.floor(y / T);
+    if (c < 0 || c >= this.map.cols || r >= this.map.rows) return true;
+    if (r < 0) return false;
+    return this.cells[r * this.map.cols + c] !== Cell.Air;
+  }
+}
