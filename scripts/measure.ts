@@ -1234,7 +1234,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     const spawns = await cdp.evaluate<Record<string, unknown>>(`(async () => {
       const DT = 1 / 60;
       const g = window.__game;
-      const ar = g;
+      const ar = g.bossArena;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -1348,7 +1348,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const cb = g.combat;
       const lt = g.loot;
       const tp = g.traps;
-      const ar = g;
+      const ar = g.bossArena;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -1680,7 +1680,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const cb = g.combat;
       const lt = g.loot;
       const tp = g.traps;
-      const ar = g;
+      const ar = g.bossArena;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -2314,7 +2314,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const cb = g.combat;
       const lt = g.loot;
       const tp = g.traps;
-      const ar = g;
+      const ar = g.bossArena;
       g.loop.stop();
 
       // Preload Aurelheim BEFORE any segment opens a chest or defeats the Guardian so no
@@ -2866,7 +2866,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const cb = g.combat;
       const lt = g.loot;
       const tp = g.traps;
-      const ar = g;
+      const ar = g.bossArena;
       g.loop.stop();
 
       // Preload Aurelheim BEFORE any crypt segment enters so no async load resolves mid-trace.
@@ -3358,7 +3358,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const cb = g.combat;
       const lt = g.loot;
       const tp = g.traps;
-      const ar = g;
+      const ar = g.bossArena;
       g.loop.stop();
 
       // Preload Aurelheim BEFORE any segment runs so no async import resolves mid-trace.

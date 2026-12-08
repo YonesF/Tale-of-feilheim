@@ -20,6 +20,7 @@ import { PlayerController, type PlayerAttack } from './systems/player.ts';
 import { PlayerCombat } from './systems/combat.ts';
 import { Loot } from './systems/pickups.ts';
 import { Traps } from './systems/traps.ts';
+import { BossArena } from './systems/arena.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
 import { unlock } from '../scripts/achievements.ts';
 import { createLocalStorageSaveStore, SaveManager, type SaveV1 } from './systems/save.ts';
@@ -59,13 +60,6 @@ interface Images {
   lights: HTMLImageElement;
   mid: HTMLImageElement;
   fog: HTMLImageElement;
-}
-
-interface Shock {
-  x: number;
-  y: number;
-  dir: number;
-  t: number;
 }
 
 const INTERACTIVE = new Set([
@@ -121,15 +115,12 @@ export class Game {
   private ents: Ent[] = [];
   private foes: Foe[] = [];
   private foeRegistry = new FoeRegistry(FEILHEIM_FOES);
-  private boss: Guardian | null = null;
   private aldric: KingAldric | null = null;
   private loot: Loot;
   private traps: Traps;
-  private shocks: Shock[] = [];
+  private bossArena: BossArena;
   /** Dynamic tiles drawn every frame: illusory wall, cracked wall, timed spikes. */
   private dyn: Array<{ c: number; r: number; ch: string }> = [];
-  private gates = new Map<number, { closed: boolean; k: number }>();
-  private arena: 'idle' | 'intro' | 'fight' | 'won' = 'idle';
   private cracked = { hits: 0, broken: false, shake: 0 };
   private tileCache: HTMLCanvasElement | null = null;
   private backCache: HTMLCanvasElement | null = null;
@@ -241,7 +232,7 @@ export class Game {
       },
       hasRelic: (id) => this.has(id),
       tryAldricDefeat: () => {
-        if (this.area.id === 'aurelheim' && this.aldric && this.arena === 'fight') {
+        if (this.area.id === 'aurelheim' && this.aldric && this.bossArena.arena === 'fight') {
           this.startAldricDefeat(false);
           return true;
         }
@@ -282,6 +273,24 @@ export class Game {
         this.prev.y = y;
       },
     });
+    this.bossArena = new BossArena(this.player, this.pc, this.combat, this.feel, this.save, T, {
+      sfx: (name) => sfx(name),
+      stoneBurst: (x, y, n, speed, kind, life) => this.burst(x, y, n, STONE, speed, kind, life),
+      emitParticle: (x, y, vx, vy, life, color, size, kind) => this.fx.emit(x, y, vx, vy, life, color, size, kind),
+      showTitle: (title, subtitle) => this.ui.showTitle(title, subtitle),
+      showBoss: (name, frac) => this.hud.showBoss(name, frac),
+      hideBoss: () => this.hud.hideBoss(),
+      writeSave: () => this.writeSave(),
+      unlockGuardian: () => unlock('guardian'),
+      relicFrom: (x, y) => this.loot.relicFrom(x, y),
+      later: (fn, ms) => this.later(fn, ms),
+      spawnCryptPortal: (animate) => this.spawnCryptPortal(animate),
+      solidAt: (x, y) => this.solidAt(x, y),
+      playerActive: () => this.playerActive(),
+      currentArena: () => this.area.arena,
+      currentMap: () => this.map,
+      currentCells: () => this.cells,
+    });
     this.loop = new Loop((dt) => this.update(dt), (alpha) => this.render(alpha));
     this.input.onAction = (a) => this.onAction(a);
 
@@ -308,7 +317,7 @@ export class Game {
       stop: (s) => this.feel.stop(s),
       sfx: (n) => sfx(n),
       drop: (x, y, souls, chance) => this.loot.drop(x, y, souls, chance),
-      shock: (x, y, dir) => this.shocks.push({ x, y, dir, t: 0 }),
+      shock: (x, y, dir) => this.bossArena.spawnShock(x, y, dir),
       spawnProjectile: (p) => {
         const cfg = this.au!.combat.projectile;
         this.auProjectiles.push({
@@ -596,7 +605,7 @@ export class Game {
     const a = this.area;
     const cols = a.cols;
     this.cells = new Uint8Array(cols * a.rows);
-    this.gates.clear();
+    this.bossArena.clearGates();
     this.dyn = [];
     this.traps.clearForArea();
     this.cracked = { hits: 0, broken: this.save.progress.flags.ossuary, shake: 0 };
@@ -608,13 +617,7 @@ export class Game {
     this.auBarricades = [];
     this.auTimedGate = null;
     this.aldric = null;
-    this.arena = a.id === 'crypt' && this.save.progress.flags.guardian ? 'won' : 'idle';
-    if (a.arena) {
-      // The way in stays open until the fight starts; in the crypt the way out opens when the Guardian falls.
-      this.gates.set(a.arena.gates[0], { closed: false, k: 0 });
-      const lockExit = a.id === 'crypt' ? !this.save.progress.flags.guardian : false;
-      this.gates.set(a.arena.gates[1], { closed: lockExit, k: lockExit ? 1 : 0 });
-    }
+    this.bossArena.setupArea(a.id, a.arena);
     if (a.theme === 'aurelheim' && this.au) {
       this.auBarricades = this.au.barricades.map((b) => ({
         id: b.id,
@@ -649,7 +652,7 @@ export class Game {
         } else if (ch === 'X') {
           cell = this.cracked.broken ? Cell.Air : Cell.Solid;
           if (!this.cracked.broken) this.dyn.push({ c, r, ch });
-        } else if (ch === 'G') cell = this.gates.get(c)?.closed ? Cell.Solid : Cell.Air;
+        } else if (ch === 'G') cell = this.bossArena.gates.get(c)?.closed ? Cell.Solid : Cell.Air;
         else if (ch === '^') this.traps.addSpike(c, r, false);
         else if (ch === 't') {
           this.traps.addSpike(c, r, true);
@@ -689,9 +692,8 @@ export class Game {
     }
     const defs = a.entities.filter((e) => !e.group || keep.has(e));
     this.foes = [];
-    this.boss = null;
+    this.bossArena.clearBossAndShocks();
     this.loot.clearForArea();
-    this.shocks = [];
     this.pc.clearGhosts();
     this.ents = [];
     for (const d of defs) {
@@ -778,9 +780,7 @@ export class Game {
   /** Attaches boss-specific Game hooks until realm modules take ownership (TD-005, D-015). */
   private wireBoss(foe: Foe): void {
     if (foe.kind === 'guardian') {
-      const g = foe as Guardian;
-      g.onDefeat = () => this.winBoss();
-      this.boss = g;
+      this.bossArena.attachGuardian(foe as Guardian, () => this.winBoss());
     } else if (foe.kind === 'aldric') {
       const king = foe as KingAldric;
       king.onPhase2 = () => this.onAldricPhase2();
@@ -1078,7 +1078,7 @@ export class Game {
       !this.defeatSeq &&
       !this.transitioning &&
       this.awakeningT <= 0 &&
-      this.arena !== 'intro' &&
+      this.bossArena.arena !== 'intro' &&
       this.fade.dir <= 0 &&
       !this.ui.busy &&
       !this.sitting &&
@@ -1152,7 +1152,7 @@ export class Game {
 
   // ── Arena ────────────────────────────────────────────────────────────
   private setGate(col: number, closed: boolean): void {
-    const g = this.gates.get(col);
+    const g = this.bossArena.gates.get(col);
     if (!g || g.closed === closed) return;
     g.closed = closed;
     const a = this.area.arena!;
@@ -1165,7 +1165,7 @@ export class Game {
   private updateArena(dt: number): void {
     const a = this.area.arena;
     if (!a) return;
-    for (const [col, g] of this.gates) {
+    for (const [col, g] of this.bossArena.gates) {
       const was = g.k;
       g.k = g.closed ? Math.min(1, g.k + dt * 3) : Math.max(0, g.k - dt * 1.6);
       if (!g.closed && was >= 0.5 && g.k < 0.5) for (let r = a.rows[0]; r <= a.rows[1]; r++) this.cells[r * this.map.cols + col] = Cell.Air;
@@ -1175,8 +1175,8 @@ export class Game {
     const king = this.aldric;
     if (king && this.area.id === 'aurelheim') {
       const p = this.player;
-      if (this.arena === 'idle' && p.x > a.trigger && this.playerActive()) {
-        this.arena = 'intro';
+      if (this.bossArena.arena === 'idle' && p.x > a.trigger && this.playerActive()) {
+        this.bossArena.arena = 'intro';
         this.setGate(a.gates[0], true);
         this.setGate(a.gates[1], true);
         p.vx = 0;
@@ -1192,29 +1192,29 @@ export class Game {
           ],
           () => {
             if (this.area.id !== 'aurelheim' || this.defeatSeq) return;
-            this.arena = 'fight';
+            this.bossArena.arena = 'fight';
             this.ui.showTitle('KING ALDRIC', 'The Radiant Sovereign');
             this.auAudio?.setMood('boss1');
             king.beginBattle();
           },
         );
       }
-      if (this.arena === 'fight' && !this.defeatSeq && !this.combat.dying) {
+      if (this.bossArena.arena === 'fight' && !this.defeatSeq && !this.combat.dying) {
         this.hud.showBoss('King Aldric · The Radiant Sovereign', king.hp / king.maxHp, king.phase >= 2 ? 'aldric2' : 'aldric1');
       }
       return;
     }
 
-    const boss = this.boss;
+    const boss = this.bossArena.boss;
     if (!boss) return;
     const p = this.player;
-    if (this.arena === 'idle' && !boss.dead && p.x > a.trigger && this.playerActive()) {
-      this.arena = 'fight';
+    if (this.bossArena.arena === 'idle' && !boss.dead && p.x > a.trigger && this.playerActive()) {
+      this.bossArena.arena = 'fight';
       this.setGate(a.gates[0], true);
       boss.wake();
       this.ui.showTitle('The Forgotten Guardian', 'Last of the Ember Order');
     }
-    if (this.arena === 'fight' && !this.combat.dying) this.hud.showBoss('The Forgotten Guardian', boss.hp / boss.maxHp);
+    if (this.bossArena.arena === 'fight' && !this.combat.dying) this.hud.showBoss('The Forgotten Guardian', boss.hp / boss.maxHp);
   }
 
   private onAldricPhase2(): void {
@@ -1407,7 +1407,7 @@ export class Game {
     }
 
     // Dynamic outdoor musical progression (peaceful Crossing/Gardens → tension Silent Kingdom/Approach)
-    if (this.auAudio && !this.defeatSeq && this.arena === 'idle') {
+    if (this.auAudio && !this.defeatSeq && this.bossArena.arena === 'idle') {
       const col = pcx / T;
       this.auAudio.setMood(col >= 116 ? 'tension' : 'peaceful');
     }
@@ -1483,7 +1483,7 @@ export class Game {
    * behind it, only dash past (the dash's i-frames carry you through).
    */
   private blockByBoss(): void {
-    const boss = this.boss;
+    const boss = this.bossArena.boss;
     if (!boss || boss.dead || !boss.awake || boss.state === 'charge' || this.pc.dash || !this.playerActive()) return;
     const hb = boss.hurtbox();
     if (!hb) return;
@@ -1500,7 +1500,7 @@ export class Game {
 
   private winBoss(): void {
     const a = this.area.arena;
-    this.arena = 'won';
+    this.bossArena.arena = 'won';
     this.save.progress.flags.guardian = true;
     this.writeSave();
     unlock('guardian');
@@ -1510,7 +1510,7 @@ export class Game {
       this.setGate(a.gates[0], false);
       this.setGate(a.gates[1], false);
     }
-    if (this.boss) this.loot.relicFrom(this.boss.x, this.boss.y - 30);
+    if (this.bossArena.boss) this.loot.relicFrom(this.bossArena.boss.x, this.bossArena.boss.y - 30);
     this.later(() => this.hud.hideBoss(), 1400);
     // After a brief beat of silence, the ancient golden memory portal awakens in the chamber!
     this.later(() => this.spawnCryptPortal(true), 1200);
@@ -1668,7 +1668,7 @@ export class Game {
     const awakeR = this.cam.x + this.r.w + 200;
     for (const f of this.foes) {
       // Only foes near the screen think; active bosses always do once awake.
-      if ((f.x < awakeL || f.x > awakeR) && !(f.isBoss && this.arena === 'fight')) continue;
+      if ((f.x < awakeL || f.x > awakeR) && !(f.isBoss && this.bossArena.arena === 'fight')) continue;
       if (this.defeatSeq && f === this.aldric && this.defeatSeq.stage !== 'overwhelm') continue;
       f.update(sdt, this.api);
       const hit = f.attackBox();
@@ -1676,7 +1676,7 @@ export class Game {
     }
     if (this.foes.some((f) => f.gone)) this.foes = this.foes.filter((f) => !f.gone);
     this.blockByBoss();
-    for (const s of this.shocks) {
+    for (const s of this.bossArena.shocks) {
       const sw = GUARDIAN.shockwave;
       s.t += sdt;
       s.x += s.dir * sw.speed * sdt;
@@ -1685,7 +1685,7 @@ export class Game {
         this.combat.hurtPlayer(sw.damage, s.x - s.dir * 10);
       if (Math.random() < sdt * 30) this.fx.emit(s.x, s.y - 2, -s.dir * 20, -20, 0.4, '#f6b462', 1, 0);
     }
-    if (this.shocks.length) this.shocks = this.shocks.filter((s) => s.t < GUARDIAN.shockwave.duration);
+    if (this.bossArena.shocks.length) this.bossArena.shocks = this.bossArena.shocks.filter((s) => s.t < GUARDIAN.shockwave.duration);
     this.loot.updatePickups(sdt);
     this.pc.ageGhosts(sdt);
 
@@ -1725,7 +1725,7 @@ export class Game {
     let min = 0;
     let max = this.area.cols * T - this.r.w;
     const a = this.area.arena;
-    if (a && (this.arena === 'fight' || this.arena === 'intro' || Boolean(this.defeatSeq))) {
+    if (a && (this.bossArena.arena === 'fight' || this.bossArena.arena === 'intro' || Boolean(this.defeatSeq))) {
       // Frame the whole chamber during the fight when it fits.
       const l = a.gates[0] * T - 8;
       const r = (a.gates[1] + 1) * T + 8;
@@ -2029,14 +2029,14 @@ export class Game {
     // Back entities (facades, shelves, windows, Aurelheim houses/trees/pillars…)
     for (const e of this.ents) if (e.back) this.drawEnt(e, camX, camY, t);
     if (this.tileCache) this.blitCache(this.tileCache, camX, camY);
-    if (isAu) this.au!.drawDynamicTiles(this.r, this.area, camX, camY, t, this.reduced, this.auBarricades, this.auTimedGate, this.gates);
+    if (isAu) this.au!.drawDynamicTiles(this.r, this.area, camX, camY, t, this.reduced, this.auBarricades, this.auTimedGate, this.bossArena.gates);
     else this.drawDynamicTiles(camX, camY);
     for (const e of this.ents) if (!e.back) this.drawEnt(e, camX, camY, t);
     if (isAu) this.au!.drawAmbientLife(this.r, camX, camY, t, this.reduced);
     this.loot.drawPickups(this.r, camX, camY, t);
 
     for (const f of this.foes) if (f.x > camX - 60 && f.x < camX + w + 60) f.draw(this.r, camX, camY, t);
-    for (const s of this.shocks) this.r.drawFeet(`fx.shock.${Math.floor(s.t * 14) % 3}`, s.x - camX, s.y - camY + 1, s.dir < 0);
+    for (const s of this.bossArena.shocks) this.r.drawFeet(`fx.shock.${Math.floor(s.t * 14) % 3}`, s.x - camX, s.y - camY + 1, s.dir < 0);
     if (isAu) this.au!.drawCombatFx(this.r, camX, camY, t, this.auProjectiles, this.auBeams, this.auRunes, this.auSlashes, this.auBarks);
 
     // Player: afterimages, the wanderer (blinking while untouchable), the slash.
@@ -2164,7 +2164,7 @@ export class Game {
     for (const f of this.foes) if (f.x > camX - 60 && f.x < camX + w + 60) f.lights(lights);
     for (const [x, y, r, s] of lights) L.light(x - camX, y - camY, r, s);
     this.loot.addLights(L, camX, camY);
-    for (const s of this.shocks) L.light(s.x - camX, s.y - 6 - camY, 22, 0.8);
+    for (const s of this.bossArena.shocks) L.light(s.x - camX, s.y - 6 - camY, 22, 0.8);
     if (this.pc.atk && this.pc.atk.t >= BLADE.activeStart && this.pc.atk.t < BLADE.activeEnd)
       L.light(px + p.w / 2 + this.pc.atk.dir * 16 - camX, py + 10 - camY, 40, 0.6);
     if (!this.cracked.broken)
@@ -2197,7 +2197,7 @@ export class Game {
     this.traps.drawSlabs(this.r, camX, camY, this.reduced);
     const a = this.area.arena;
     if (a)
-      for (const [col, g] of this.gates) {
+      for (const [col, g] of this.bossArena.gates) {
         if (!inView(col) || g.k <= 0) continue;
         const x = col * T - camX;
         const top = a.rows[0] * T - camY;
