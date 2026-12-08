@@ -370,6 +370,28 @@ test('soul collection honours delay, pre-move radius, 1 save write per soul, 0.0
   assert.equal(rig.loot.pickups[0].taken, false);
   assert.equal(rig.save.character.souls, 0);
 
+  // Pre-move radius check:
+  // 1) Starts outside soulCollectRadius (d = 15 >= 14), moves well inside during the frame (post-move d < 11) -> NOT taken yet.
+  // 2) Starts inside soulCollectRadius (d = 13 < 14), moves well outside during the frame (post-move d > 17) -> TAKEN this frame.
+  const preRig = makeRig({ x: 120 });
+  const preCx = preRig.body.x + preRig.body.w / 2;
+  const preCy = preRig.body.y + preRig.body.h / 2;
+  const rCol = DROPS.pickup.soulCollectRadius;
+  const movingIn = { kind: 'soul' as const, x: preCx + rCol + 1, y: preCy, vx: -300, vy: 0, t: 0.35, taken: false };
+  const movingOut = { kind: 'soul' as const, x: preCx + rCol - 1, y: preCy, vx: 300, vy: 0, t: 0.35, taken: false };
+  preRig.loot.pickups = [movingIn, movingOut];
+  preRig.setTime(0.5);
+  preRig.loot.updatePickups(DT);
+  assert.ok(Math.hypot(preCx - movingIn.x, preCy - movingIn.y) < rCol, 'movingIn ended inside collect radius');
+  assert.equal(movingIn.taken, false, 'soul entering radius during the frame is not collected using post-move position');
+  assert.ok(Math.hypot(preCx - movingOut.x, preCy - movingOut.y) > rCol, 'movingOut ended outside collect radius');
+  assert.equal(movingOut.taken, true, 'soul starting inside radius is collected even if motion carries it out');
+  assert.equal(preRig.save.character.souls, 1);
+  // On the next frame movingIn starts inside collect radius, so it is collected now.
+  preRig.loot.updatePickups(DT);
+  assert.equal(movingIn.taken, true);
+  assert.equal(preRig.save.character.souls, 2);
+
   // Two souls ready on same frame at time = 0.1 -> both increment souls & writeSave, but ONLY ONE 'soul' sfx!
   rig.loot.pickups = [
     { kind: 'soul', x: pcx + 4, y: pcy, vx: 0, vy: 0, t: 0.5, taken: false },
@@ -445,6 +467,27 @@ test('flask collection respects delay, refuses full hp, caps at maxHp, and reads
 });
 
 test('relic rise/chase/collect, grant() save/title/ring/Emberheart, duplicate guard and relics achievement', () => {
+  // Rising relic right on player centre (distance 0 < relicCollectRadius) must NOT collect while t <= relicRiseDuration
+  const earlyRig = makeRig({ x: 120, hp: 5 });
+  const earlyCx = earlyRig.body.x + earlyRig.body.w / 2;
+  const earlyCy = earlyRig.body.y + earlyRig.body.h / 2;
+  const earlyRelic = { kind: 'relic' as const, id: 'bloodstone', x: earlyCx, y: earlyCy, vx: 0, vy: 0, t: 0, taken: false };
+  earlyRig.loot.pickups.push(earlyRelic);
+  earlyRig.loot.updatePickups(DT);
+  assert.ok(Math.hypot(earlyCx - earlyRelic.x, earlyCy - earlyRelic.y) < DROPS.pickup.relicCollectRadius);
+  assert.equal(earlyRelic.taken, false, 'relic inside collect radius is not collected during rise');
+  // Boundary: t === relicRiseDuration still does not collect (requires strict t > relicRiseDuration)
+  earlyRelic.x = earlyCx;
+  earlyRelic.y = earlyCy;
+  earlyRelic.t = DROPS.pickup.relicRiseDuration;
+  earlyRig.loot.updatePickups(0);
+  assert.equal(earlyRelic.taken, false, 'relic at exact t === relicRiseDuration is not collected yet');
+  assert.equal(earlyRig.save.character.relics.length, 0);
+  // One tick past relicRiseDuration -> collected immediately
+  earlyRig.loot.updatePickups(DT);
+  assert.equal(earlyRelic.taken, true);
+  assert.deepEqual(earlyRig.save.character.relics, ['bloodstone']);
+
   // Full rise -> chase -> collect cycle for Emberheart at full health (5 -> 6)
   const rig = makeRig({ x: 120, relics: ['phantom-sigil', 'bloodstone', 'wanderers-grace'], hp: 5 });
   const pcx = rig.body.x + rig.body.w / 2;
