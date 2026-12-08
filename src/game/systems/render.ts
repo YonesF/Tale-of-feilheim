@@ -1,0 +1,384 @@
+/**
+ * World renderer (T-028, D-032): owns tile and back-wall caches, the four
+ * backdrops, entity drawing, crypt darkness, glows and screen overlays behind
+ * a narrow, Node-safe interface.
+ * No browser globals at import time; no runtime imports from Aurelheim or
+ * world/areas.ts; offscreen canvases are created via host.createCanvas().
+ */
+import { FRAMES } from '../../generated/atlas.ts';
+import type { Particles, Renderer } from '../engine/core.ts';
+import type { Body } from '../engine/physics.ts';
+import type { Feel } from '../engine/feel.ts';
+import type { Lighting } from '../engine/light.ts';
+import type { Foe } from '../combat/foes.ts';
+import type { AreaDef, EntityDef } from '../world/types.ts';
+import type { PlayerController } from './player.ts';
+import type { PlayerCombat } from './combat.ts';
+import type { Loot } from './pickups.ts';
+import type { Traps } from './traps.ts';
+import type { BossArena } from './arena.ts';
+import type { AreaGrid } from './area.ts';
+import type {
+  AuBark,
+  AuBarricade,
+  AuBeam,
+  AuProjectile,
+  AuRuneZone,
+  AuSlashArc,
+  AuTimedGate,
+  AurelheimBundle,
+  DefeatSequence,
+  KingAldric,
+} from '../aurelheim/index.ts';
+
+export interface Images {
+  atlas: HTMLImageElement;
+  sky: HTMLImageElement;
+  far: HTMLImageElement;
+  lights: HTMLImageElement;
+  mid: HTMLImageElement;
+  fog: HTMLImageElement;
+}
+
+/** Structural entity shape read by rendering (Game's Ent satisfies this directly). */
+export interface RenderEntity extends EntityDef {
+  w: number;
+  h: number;
+  phase: number;
+  opened: boolean;
+  read: boolean;
+  openT: number;
+  done: boolean;
+  lit: boolean;
+}
+
+export type CanvasFactory = (width: number, height: number) => HTMLCanvasElement;
+
+/** Shared engine and system instances owned by Game and read directly by WorldRenderer. */
+export interface WorldRendererDeps {
+  readonly r: Renderer;
+  readonly lighting: Lighting;
+  readonly fx: Particles;
+  readonly feel: Feel;
+  readonly body: Body;
+  readonly pc: PlayerController;
+  readonly combat: PlayerCombat;
+  readonly loot: Loot;
+  readonly traps: Traps;
+  readonly bossArena: BossArena;
+  readonly grid: AreaGrid;
+  readonly img: Images;
+  readonly tileSize: number;
+}
+
+/** Live read-only state getters and canvas factory provided by Game (stubbed in Node tests). */
+export interface WorldRendererHost {
+  readonly area: AreaDef | undefined;
+  readonly ents: readonly RenderEntity[];
+  readonly foes: readonly Foe[];
+  readonly time: number;
+  readonly reduced: boolean;
+  readonly near: RenderEntity | null;
+  readonly uiBusy: boolean;
+  readonly isTouch: boolean;
+  readonly cam: { readonly x: number; readonly y: number };
+  readonly prev: { readonly x: number; readonly y: number; readonly cam: number };
+  readonly camFollows: boolean;
+  readonly portalAppearT: number;
+  readonly au: AurelheimBundle | null;
+  readonly auBarricades: readonly AuBarricade[];
+  readonly auTimedGate: AuTimedGate | null;
+  readonly auProjectiles: readonly AuProjectile[];
+  readonly auBeams: readonly AuBeam[];
+  readonly auRunes: readonly AuRuneZone[];
+  readonly auSlashes: readonly AuSlashArc[];
+  readonly auBarks: readonly AuBark[];
+  readonly aldric: KingAldric | null;
+  readonly defeatSeq: DefeatSequence | null;
+  readonly overwhelmFlash: number;
+  readonly fade: { readonly a: number };
+  readonly fadeColor: string;
+  readonly echoText: string;
+  readonly echoAlpha: number;
+  createCanvas: CanvasFactory;
+}
+
+/** Cheap integer hash so tile variants do not repeat in visible stripes. */
+export function tileHash(c: number, r: number): number {
+  let h = Math.imul(c, 374761393) + Math.imul(r, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** Resolves an entity's atlas frame key for a given animation frame index. */
+export function frameKey(
+  e: Pick<EntityDef, 'kind' | 'sprite'>,
+  frame: number,
+  hasFrame: (key: string) => boolean,
+): string {
+  switch (e.kind) {
+    case 'bonfire':
+      return `fire.${frame % 8}`;
+    case 'torch':
+      return `torch.${frame % 4}`;
+    case 'lamp':
+      return 'prop.lamppost.0';
+    case 'chest':
+      return e.sprite ? `${e.sprite}.${frame}` : `chest.${frame}`;
+    case 'portal':
+      return `prop.portal.${frame % 4}`;
+    case 'facade':
+      return e.sprite!;
+    default: {
+      if (!e.sprite) return '';
+      const k = `${e.sprite}.${frame}`;
+      return hasFrame(k) ? k : `${e.sprite}.0`;
+    }
+  }
+}
+
+export class WorldRenderer {
+  readonly r: Renderer;
+  readonly lighting: Lighting;
+  readonly fx: Particles;
+  readonly feel: Feel;
+  readonly body: Body;
+  readonly pc: PlayerController;
+  readonly combat: PlayerCombat;
+  readonly loot: Loot;
+  readonly traps: Traps;
+  readonly bossArena: BossArena;
+  readonly grid: AreaGrid;
+  readonly img: Images;
+  readonly tileSize: number;
+  readonly host: WorldRendererHost;
+
+  tileCache: HTMLCanvasElement | null = null;
+  backCache: HTMLCanvasElement | null = null;
+
+  constructor(deps: WorldRendererDeps, host: WorldRendererHost) {
+    this.r = deps.r;
+    this.lighting = deps.lighting;
+    this.fx = deps.fx;
+    this.feel = deps.feel;
+    this.body = deps.body;
+    this.pc = deps.pc;
+    this.combat = deps.combat;
+    this.loot = deps.loot;
+    this.traps = deps.traps;
+    this.bossArena = deps.bossArena;
+    this.grid = deps.grid;
+    this.img = deps.img;
+    this.tileSize = deps.tileSize;
+    this.host = host;
+  }
+
+  /** Releases cached area canvases on teardown. */
+  dropCaches(): void {
+    this.tileCache = null;
+    this.backCache = null;
+  }
+
+  /** Paints every static tile (and the crypt's back wall) once per area visit. */
+  buildCaches(): void {
+    const a = this.host.area;
+    if (!a) return;
+    const T = this.tileSize;
+    const W = a.cols * T;
+    const H = a.rows * T;
+    const make = () => {
+      const c = this.host.createCanvas(W, H);
+      const g = c.getContext('2d')!;
+      g.imageSmoothingEnabled = false;
+      return { c, g };
+    };
+    const au = this.host.au;
+    const isAu = a.theme === 'aurelheim' && Boolean(au);
+    const atlas = isAu ? au!.images.atlas : this.img.atlas;
+    const frameMap = isAu ? au!.frames : FRAMES;
+    const put = (g: CanvasRenderingContext2D, key: string, x: number, y: number, alpha = 1) => {
+      const f = frameMap[key];
+      if (!f) return;
+      if (alpha !== 1) g.globalAlpha = alpha;
+      g.drawImage(atlas, f[0], f[1], f[2], f[3], Math.round(x), Math.round(y), f[2], f[3]);
+      if (alpha !== 1) g.globalAlpha = 1;
+    };
+    const tiles = a.tiles;
+    const at = (c: number, r: number) => tiles[r]?.[c] ?? (r < 0 ? '.' : 'B');
+    const solid = (ch: string) => ch === '#' || ch === 'B' || ch === 'F' || ch === 'X' || ch === 'I' || ch === 'P' || ch === 'M' || ch === 'R';
+
+    const fore = make();
+    for (let r = 0; r < a.rows; r++)
+      for (let c = 0; c < a.cols; c++) {
+        const ch = tiles[r][c];
+        if (ch === '.' || ch === 'C' || ch === 'X' || ch === 'G' || ch === 't' || ch === 'I' || ch === 'W' || ch === 'K' || ch === 'T') continue;
+        if (isAu && ch === 'F') continue;
+        const x = c * T;
+        const y = r * T;
+        const v = tileHash(c, r) % 3;
+        const q = (r & 1) * 2 + (c & 1);
+        const above = at(c, r - 1);
+        const open = !solid(above);
+        if (isAu) {
+          if (ch === '#') {
+            const left = at(c - 1, r) === '.';
+            const right = at(c + 1, r) === '.';
+            const key = open ? (left ? 'au.grass-l' : right ? 'au.grass-r' : `au.grass-${v}`) : `au.earth-${v}`;
+            put(fore.g, key, x, y);
+          } else if (ch === 'P') put(fore.g, open ? `au.cobble-${v}` : `au.wall-${q}`, x, y);
+          else if (ch === 'M') put(fore.g, open ? `au.marble-${v}` : `au.wall-${q}`, x, y);
+          else if (ch === 'B') put(fore.g, `au.wall-${q}`, x, y);
+          else if (ch === 'R') put(fore.g, 'au.bridge', x, y);
+          else if (ch === '=') put(fore.g, 'au.ledge', x, y);
+        } else if (a.theme === 'kingdom') {
+          if (ch === '#') {
+            const left = at(c - 1, r) === '.';
+            const right = at(c + 1, r) === '.';
+            let key: string;
+            if (open) key = left ? 'tile.ground-top-l' : right ? 'tile.ground-top-r' : `tile.ground-top-${v}`;
+            else if (left) key = 'tile.ground-side-l';
+            else if (right) key = 'tile.ground-side-r';
+            else {
+              let depth = 0;
+              while (depth < 3 && at(c, r - depth - 1) === '#') depth++;
+              key = depth >= 2 ? `tile.ground-deep-${v}` : tileHash(r, c) % 17 === 0 ? 'tile.ground-bone' : `tile.ground-${v}`;
+            }
+            put(fore.g, key, x, y);
+            if (above === '.' && (c * 13 + r) % 4 !== 0) put(fore.g, `tile.tuft-${(c * 5) % 3}`, x, y - 7);
+          } else if (ch === 'B') put(fore.g, open ? `tile.crypt-floor-${v}` : `tile.crypt-wall-2-${q}`, x, y);
+          else if (ch === '=') put(fore.g, 'tile.plank', x, y);
+        } else if (a.theme === 'crypt') {
+          if (ch === '#' || ch === 'B') {
+            put(fore.g, open ? `tile.crypt-floor-${v}` : ch === 'B' ? `tile.crypt-wall-2-${q}` : `tile.crypt-wall-1-${q}`, x, y);
+            // Exposed faces get a hard edge; overhangs a shadow and drips.
+            fore.g.fillStyle = '#08090d';
+            if (!solid(at(c - 1, r))) fore.g.fillRect(x, y + (open ? 2 : 0), 1, T - (open ? 2 : 0));
+            if (!solid(at(c + 1, r))) fore.g.fillRect(x + T - 1, y + (open ? 2 : 0), 1, T - (open ? 2 : 0));
+            if (r + 1 < a.rows && !solid(at(c, r + 1))) put(fore.g, 'tile.crypt-under', x, y + T);
+          } else if (ch === '=') put(fore.g, 'tile.ledge', x, y);
+          else if (ch === '^') put(fore.g, 'tile.spikes-2', x, y + T - 12);
+        } else {
+          // Under a hall's floor: plain foundation, no buried bones or roots.
+          if (ch === '#') put(fore.g, open ? `tile.ground-top-${v}` : `tile.ground-deep-${v}`, x, y);
+          else if (ch === 'F') put(fore.g, at(c, r - 1) === 'F' ? `tile.ground-deep-${v}` : 'tile.floor', x, y);
+          else if (ch === 'B') put(fore.g, 'tile.block', x, y);
+          else if (ch === '=') put(fore.g, 'tile.plank', x, y);
+          if (ch === '#' && above === '.' && (c * 13 + r) % 4 !== 0) put(fore.g, `tile.tuft-${(c * 5) % 3}`, x, y - 7);
+        }
+      }
+    if (isAu) {
+      // Supports: every one-way ledge stands on slender ivory posts down to the ground below,
+      // so pergolas, balconies and court platforms read as built, not as floating planks.
+      const post = (x: number, y0: number, y1: number) => {
+        const g = fore.g;
+        g.fillStyle = '#C6BFA9';
+        g.fillRect(x - 2, y0, 4, y1 - y0);
+        g.fillStyle = '#F5F1E3';
+        g.fillRect(x - 2, y0, 1, y1 - y0);
+        g.fillStyle = '#A09884';
+        g.fillRect(x + 1, y0, 1, y1 - y0);
+        g.fillStyle = '#E8E3D1';
+        g.fillRect(x - 3, y0, 6, 2);
+        g.fillRect(x - 3, y1 - 2, 6, 2);
+        g.fillStyle = '#7B7463';
+        g.fillRect(x - 3, y0 + 2, 6, 1);
+      };
+      for (let r = 0; r < a.rows; r++)
+        for (let c = 0; c < a.cols; c++) {
+          if (tiles[r][c] !== '=' || tiles[r][c - 1] === '=') continue;
+          let end = c;
+          while (tiles[r][end + 1] === '=') end++;
+          const xs = end - c >= 2 ? [c * T + 4, (end + 1) * T - 4] : [((c + end + 1) * T) / 2];
+          for (const x of xs) {
+            const col = Math.floor(x / T);
+            let ground = r + 1;
+            while (ground < a.rows && !solid(at(col, ground))) ground++;
+            if (ground >= a.rows || ground - r > 6) continue; // over water or a drop: leave it bracketed
+            post(x, r * T + 8, ground * T);
+          }
+        }
+
+      // Depth shading: masonry and earth darken one step per row below the walkable surface,
+      // so the foundations read as mass instead of one flat, endlessly repeating sheet.
+      fore.g.save();
+      fore.g.globalCompositeOperation = 'source-atop';
+      for (let c = 0; c < a.cols; c++) {
+        let depth = -1;
+        for (let r = 0; r < a.rows; r++) {
+          const ch = tiles[r][c];
+          if (ch === '#' || ch === 'B' || ch === 'M' || ch === 'P') {
+            depth++;
+            if (depth > 0) {
+              fore.g.fillStyle = `rgba(52, 40, 46, ${Math.min(0.36, 0.07 * depth).toFixed(3)})`;
+              fore.g.fillRect(c * T, r * T, T, T);
+            }
+          } else depth = -1;
+        }
+      }
+      fore.g.restore();
+    }
+    this.tileCache = fore.c;
+
+    this.backCache = null;
+    if (a.theme !== 'crypt') return;
+    // The crypt's far wall: big worn stones, pillars, ossuary niches, cobwebs.
+    const back = make();
+    const g = back.g;
+    const [sky0, sky1] = a.sky ?? [-1, -2];
+    // In the cloister the wall has fallen: a ragged top edge per column.
+    const brokenTop = (c: number) => (c < sky0 || c > sky1 ? 0 : 3 + ((c * 7) % 5 === 0 ? 2 : (c * 3) % 4 === 0 ? 1 : 0) + Math.round(Math.sin(c * 0.7) * 1.2));
+    for (let c = 0; c < a.cols; c++)
+      for (let r = brokenTop(c); r < a.rows; r++) put(g, `tile.crypt-wall-0-${(r & 1) * 2 + (c & 1)}`, c * T, r * T);
+    for (let c = sky0; c <= sky1; c++) {
+      // Broken wall top: a lit lip catching the moon.
+      const r = brokenTop(c);
+      g.fillStyle = '#2e2f3c';
+      g.fillRect(c * T, r * T, T, 1);
+      g.fillStyle = '#14151d';
+      g.fillRect(c * T, r * T + 1, T, 1);
+    }
+    // Pillars every 9 columns where the wall stands to the vault.
+    const shaft = FRAMES['prop.pillar-shaft.0'];
+    for (let c = 4; c < a.cols - 2; c += 9) {
+      if (c >= sky0 - 1 && c <= sky1 + 1) continue;
+      let r0 = 0;
+      while (r0 < a.rows && solid(at(c, r0))) r0++;
+      let r1 = r0;
+      while (r1 < a.rows && !solid(at(c, r1))) r1++;
+      if (r1 - r0 < 4 || !shaft) continue;
+      const x = c * T;
+      for (let y = r0 * T; y < r1 * T; y += T) put(g, 'prop.pillar-shaft.0', x, y);
+      put(g, 'prop.pillar-cap.0', x - 2, r0 * T);
+      put(g, 'prop.pillar-base.0', x - 2, r1 * T - 8);
+      put(g, 'prop.cobweb.0', x + 14, r0 * T);
+    }
+    // Ossuary niches in the corridors.
+    for (let c = 2; c < a.cols - 2; c++) {
+      if (c >= sky0 - 1 && c <= sky1 + 1) continue;
+      if ((c * 5) % 7 > 1 || (c + 4) % 9 < 2) continue;
+      for (const r of [7, 9]) {
+        if (solid(at(c, r)) || solid(at(c, r + 1)) || solid(at(c, r - 1))) continue;
+        if (r === 7 && (c * 3) % 5 === 0) continue;
+        put(g, `prop.niche.${(c + r) % 2}`, c * T, r * T);
+      }
+    }
+    // Shadow gathers under the vault.
+    const shade = g.createLinearGradient(0, 0, 0, 8 * T);
+    shade.addColorStop(0, 'rgba(5,6,9,0.7)');
+    shade.addColorStop(1, 'rgba(5,6,9,0)');
+    g.fillStyle = shade;
+    g.fillRect(0, 0, W, 8 * T);
+    this.backCache = back.c;
+  }
+
+  /** Copies the visible part of a world-sized cache to the screen. */
+  blitCache(cache: HTMLCanvasElement, camX: number, camY: number): void {
+    const { ctx, w, h } = this.r;
+    const sx = Math.max(0, camX);
+    const sy = Math.max(0, camY);
+    const sw = Math.min(cache.width, camX + w) - sx;
+    const sh = Math.min(cache.height, camY + h) - sy;
+    if (sw <= 0 || sh <= 0) return;
+    ctx.drawImage(cache, sx, sy, sw, sh, sx - camX, sy - camY, sw, sh);
+  }
+}

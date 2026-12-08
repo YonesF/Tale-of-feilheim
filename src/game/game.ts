@@ -21,6 +21,7 @@ import { Loot } from './systems/pickups.ts';
 import { Traps } from './systems/traps.ts';
 import { BossArena } from './systems/arena.ts';
 import { AreaGrid } from './systems/area.ts';
+import { WorldRenderer, frameKey, type Images } from './systems/render.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
 import { unlock } from '../scripts/achievements.ts';
 import { createLocalStorageSaveStore, SaveManager, type SaveV1 } from './systems/save.ts';
@@ -53,15 +54,6 @@ interface Ent extends EntityDef {
   lit: boolean;
 }
 
-interface Images {
-  atlas: HTMLImageElement;
-  sky: HTMLImageElement;
-  far: HTMLImageElement;
-  lights: HTMLImageElement;
-  mid: HTMLImageElement;
-  fog: HTMLImageElement;
-}
-
 const INTERACTIVE = new Set([
   'npc',
   'sign',
@@ -85,13 +77,6 @@ const ANIMATED = new Set(['prop.mushroom', 'prop.runestone', 'prop.candles', 'pr
 
 /** How much of the crypt's darkness lifts along the edges you can stand on. */
 const RIM = 0.55;
-
-/** Cheap integer hash so tile variants do not repeat in visible stripes. */
-function tileHash(c: number, r: number): number {
-  let h = Math.imul(c, 374761393) + Math.imul(r, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return (h ^ (h >>> 16)) >>> 0;
-}
 
 const STONE = ['#50515f', '#3c3d4c', '#6a6976', '#2e2f3c'] as const;
 
@@ -118,8 +103,7 @@ export class Game {
   private traps: Traps;
   private bossArena: BossArena;
   private grid: AreaGrid;
-  private tileCache: HTMLCanvasElement | null = null;
-  private backCache: HTMLCanvasElement | null = null;
+  private view: WorldRenderer;
   // ── Realm II — Aurelheim (lazy-loaded on demand) ──
   private au: AurelheimBundle | null = null;
   private auLoad: Promise<AurelheimBundle> | null = null;
@@ -296,6 +280,112 @@ export class Game {
       spikePhase: (c) => this.traps.spikePhase(c),
       isGateClosed: (col) => Boolean(this.bossArena.gates.get(col)?.closed),
     });
+    this.view = new WorldRenderer(
+      {
+        r: this.r,
+        lighting: this.lighting,
+        fx: this.fx,
+        feel: this.feel,
+        body: this.player,
+        pc: this.pc,
+        combat: this.combat,
+        loot: this.loot,
+        traps: this.traps,
+        bossArena: this.bossArena,
+        grid: this.grid,
+        img: this.img,
+        tileSize: T,
+      },
+      {
+        get area() {
+          return game.area;
+        },
+        get ents() {
+          return game.ents;
+        },
+        get foes() {
+          return game.foes;
+        },
+        get time() {
+          return game.time;
+        },
+        get reduced() {
+          return game.reduced;
+        },
+        get near() {
+          return game.near;
+        },
+        get uiBusy() {
+          return game.ui.busy;
+        },
+        get isTouch() {
+          return game.ui.isTouch;
+        },
+        get cam() {
+          return game.cam;
+        },
+        get prev() {
+          return game.prev;
+        },
+        get camFollows() {
+          return game.camFollows;
+        },
+        get portalAppearT() {
+          return game.portalAppearT;
+        },
+        get au() {
+          return game.au;
+        },
+        get auBarricades() {
+          return game.auBarricades;
+        },
+        get auTimedGate() {
+          return game.auTimedGate;
+        },
+        get auProjectiles() {
+          return game.auProjectiles;
+        },
+        get auBeams() {
+          return game.auBeams;
+        },
+        get auRunes() {
+          return game.auRunes;
+        },
+        get auSlashes() {
+          return game.auSlashes;
+        },
+        get auBarks() {
+          return game.auBarks;
+        },
+        get aldric() {
+          return game.aldric;
+        },
+        get defeatSeq() {
+          return game.defeatSeq;
+        },
+        get overwhelmFlash() {
+          return game.overwhelmFlash;
+        },
+        get fade() {
+          return game.fade;
+        },
+        get fadeColor() {
+          return game.fadeColor;
+        },
+        get echoText() {
+          return game.echoText;
+        },
+        get echoAlpha() {
+          return game.echoAlpha;
+        },
+        createCanvas: (width, height) => {
+          const c = document.createElement('canvas');
+          c.width = width;
+          c.height = height;
+          return c;
+        },
+      },
+    );
     this.loop = new Loop((dt) => this.update(dt), (alpha) => this.render(alpha));
     this.input.onAction = (a) => this.onAction(a);
 
@@ -391,8 +481,7 @@ export class Game {
     wantAmbient(false);
     this.r.canvas.width = 0;
     this.r.canvas.height = 0;
-    this.tileCache = null;
-    this.backCache = null;
+    this.view.dropCaches();
     this.ui.root.remove();
   }
 
@@ -654,7 +743,7 @@ export class Game {
         this.loot.placeFlask(d.x, d.y);
         continue;
       }
-      const key = this.frameKey(d, 0);
+      const key = frameKey(d, 0, (k) => this.r.has(k));
       const f = this.r.size(key);
       const fw = f[2] || 16;
       const fh = f[3] || 16;
@@ -680,7 +769,7 @@ export class Game {
       if (this.save.progress.flags.guardian) this.spawnCryptPortal(false);
     }
     void spawn;
-    this.buildCaches();
+    this.view.buildCaches();
   }
 
   /** Spawns the ancient golden memory portal in Feilheim's crypt once the Guardian falls (never duplicates). */
@@ -735,28 +824,6 @@ export class Game {
       king.onPhase2 = () => this.onAldricPhase2();
       king.onFinalOverwhelm = (earned) => this.startAldricDefeat(true, earned);
       this.aldric = king;
-    }
-  }
-
-  private frameKey(e: EntityDef, frame: number): string {
-    switch (e.kind) {
-      case 'bonfire':
-        return `fire.${frame % 8}`;
-      case 'torch':
-        return `torch.${frame % 4}`;
-      case 'lamp':
-        return 'prop.lamppost.0';
-      case 'chest':
-        return e.sprite ? `${e.sprite}.${frame}` : `chest.${frame}`;
-      case 'portal':
-        return `prop.portal.${frame % 4}`;
-      case 'facade':
-        return e.sprite!;
-      default: {
-        if (!e.sprite) return '';
-        const k = `${e.sprite}.${frame}`;
-        return this.r.has(k) ? k : `${e.sprite}.0`;
-      }
     }
   }
 
@@ -1610,209 +1677,6 @@ export class Game {
       this.fx.emit(this.cam.x + Math.random() * this.r.w, this.cam.y + this.r.h * (0.2 + Math.random() * 0.6), 0, 0, 6, '#8f8676', 1, 2);
   }
 
-  // ── Render caches ────────────────────────────────────────────────────
-  /** Paints every static tile (and the crypt's back wall) once per area visit. */
-  private buildCaches(): void {
-    const a = this.area;
-    const W = a.cols * T;
-    const H = a.rows * T;
-    const make = () => {
-      const c = document.createElement('canvas');
-      c.width = W;
-      c.height = H;
-      const g = c.getContext('2d')!;
-      g.imageSmoothingEnabled = false;
-      return { c, g };
-    };
-    const isAu = a.theme === 'aurelheim' && Boolean(this.au);
-    const atlas = isAu ? this.au!.images.atlas : this.img.atlas;
-    const frameMap = isAu ? this.au!.frames : FRAMES;
-    const put = (g: CanvasRenderingContext2D, key: string, x: number, y: number, alpha = 1) => {
-      const f = frameMap[key];
-      if (!f) return;
-      if (alpha !== 1) g.globalAlpha = alpha;
-      g.drawImage(atlas, f[0], f[1], f[2], f[3], Math.round(x), Math.round(y), f[2], f[3]);
-      if (alpha !== 1) g.globalAlpha = 1;
-    };
-    const tiles = a.tiles;
-    const at = (c: number, r: number) => tiles[r]?.[c] ?? (r < 0 ? '.' : 'B');
-    const solid = (ch: string) => ch === '#' || ch === 'B' || ch === 'F' || ch === 'X' || ch === 'I' || ch === 'P' || ch === 'M' || ch === 'R';
-
-    const fore = make();
-    for (let r = 0; r < a.rows; r++)
-      for (let c = 0; c < a.cols; c++) {
-        const ch = tiles[r][c];
-        if (ch === '.' || ch === 'C' || ch === 'X' || ch === 'G' || ch === 't' || ch === 'I' || ch === 'W' || ch === 'K' || ch === 'T') continue;
-        if (isAu && ch === 'F') continue;
-        const x = c * T;
-        const y = r * T;
-        const v = tileHash(c, r) % 3;
-        const q = (r & 1) * 2 + (c & 1);
-        const above = at(c, r - 1);
-        const open = !solid(above);
-        if (isAu) {
-          if (ch === '#') {
-            const left = at(c - 1, r) === '.';
-            const right = at(c + 1, r) === '.';
-            const key = open ? (left ? 'au.grass-l' : right ? 'au.grass-r' : `au.grass-${v}`) : `au.earth-${v}`;
-            put(fore.g, key, x, y);
-          } else if (ch === 'P') put(fore.g, open ? `au.cobble-${v}` : `au.wall-${q}`, x, y);
-          else if (ch === 'M') put(fore.g, open ? `au.marble-${v}` : `au.wall-${q}`, x, y);
-          else if (ch === 'B') put(fore.g, `au.wall-${q}`, x, y);
-          else if (ch === 'R') put(fore.g, 'au.bridge', x, y);
-          else if (ch === '=') put(fore.g, 'au.ledge', x, y);
-        } else if (a.theme === 'kingdom') {
-          if (ch === '#') {
-            const left = at(c - 1, r) === '.';
-            const right = at(c + 1, r) === '.';
-            let key: string;
-            if (open) key = left ? 'tile.ground-top-l' : right ? 'tile.ground-top-r' : `tile.ground-top-${v}`;
-            else if (left) key = 'tile.ground-side-l';
-            else if (right) key = 'tile.ground-side-r';
-            else {
-              let depth = 0;
-              while (depth < 3 && at(c, r - depth - 1) === '#') depth++;
-              key = depth >= 2 ? `tile.ground-deep-${v}` : tileHash(r, c) % 17 === 0 ? 'tile.ground-bone' : `tile.ground-${v}`;
-            }
-            put(fore.g, key, x, y);
-            if (above === '.' && (c * 13 + r) % 4 !== 0) put(fore.g, `tile.tuft-${(c * 5) % 3}`, x, y - 7);
-          } else if (ch === 'B') put(fore.g, open ? `tile.crypt-floor-${v}` : `tile.crypt-wall-2-${q}`, x, y);
-          else if (ch === '=') put(fore.g, 'tile.plank', x, y);
-        } else if (a.theme === 'crypt') {
-          if (ch === '#' || ch === 'B') {
-            put(fore.g, open ? `tile.crypt-floor-${v}` : ch === 'B' ? `tile.crypt-wall-2-${q}` : `tile.crypt-wall-1-${q}`, x, y);
-            // Exposed faces get a hard edge; overhangs a shadow and drips.
-            fore.g.fillStyle = '#08090d';
-            if (!solid(at(c - 1, r))) fore.g.fillRect(x, y + (open ? 2 : 0), 1, T - (open ? 2 : 0));
-            if (!solid(at(c + 1, r))) fore.g.fillRect(x + T - 1, y + (open ? 2 : 0), 1, T - (open ? 2 : 0));
-            if (r + 1 < a.rows && !solid(at(c, r + 1))) put(fore.g, 'tile.crypt-under', x, y + T);
-          } else if (ch === '=') put(fore.g, 'tile.ledge', x, y);
-          else if (ch === '^') put(fore.g, 'tile.spikes-2', x, y + T - 12);
-        } else {
-          // Under a hall's floor: plain foundation, no buried bones or roots.
-          if (ch === '#') put(fore.g, open ? `tile.ground-top-${v}` : `tile.ground-deep-${v}`, x, y);
-          else if (ch === 'F') put(fore.g, at(c, r - 1) === 'F' ? `tile.ground-deep-${v}` : 'tile.floor', x, y);
-          else if (ch === 'B') put(fore.g, 'tile.block', x, y);
-          else if (ch === '=') put(fore.g, 'tile.plank', x, y);
-          if (ch === '#' && above === '.' && (c * 13 + r) % 4 !== 0) put(fore.g, `tile.tuft-${(c * 5) % 3}`, x, y - 7);
-        }
-      }
-    if (isAu) {
-      // Supports: every one-way ledge stands on slender ivory posts down to the ground below,
-      // so pergolas, balconies and court platforms read as built, not as floating planks.
-      const post = (x: number, y0: number, y1: number) => {
-        const g = fore.g;
-        g.fillStyle = '#C6BFA9';
-        g.fillRect(x - 2, y0, 4, y1 - y0);
-        g.fillStyle = '#F5F1E3';
-        g.fillRect(x - 2, y0, 1, y1 - y0);
-        g.fillStyle = '#A09884';
-        g.fillRect(x + 1, y0, 1, y1 - y0);
-        g.fillStyle = '#E8E3D1';
-        g.fillRect(x - 3, y0, 6, 2);
-        g.fillRect(x - 3, y1 - 2, 6, 2);
-        g.fillStyle = '#7B7463';
-        g.fillRect(x - 3, y0 + 2, 6, 1);
-      };
-      for (let r = 0; r < a.rows; r++)
-        for (let c = 0; c < a.cols; c++) {
-          if (tiles[r][c] !== '=' || tiles[r][c - 1] === '=') continue;
-          let end = c;
-          while (tiles[r][end + 1] === '=') end++;
-          const xs = end - c >= 2 ? [c * T + 4, (end + 1) * T - 4] : [((c + end + 1) * T) / 2];
-          for (const x of xs) {
-            const col = Math.floor(x / T);
-            let ground = r + 1;
-            while (ground < a.rows && !solid(at(col, ground))) ground++;
-            if (ground >= a.rows || ground - r > 6) continue; // over water or a drop: leave it bracketed
-            post(x, r * T + 8, ground * T);
-          }
-        }
-
-      // Depth shading: masonry and earth darken one step per row below the walkable surface,
-      // so the foundations read as mass instead of one flat, endlessly repeating sheet.
-      fore.g.save();
-      fore.g.globalCompositeOperation = 'source-atop';
-      for (let c = 0; c < a.cols; c++) {
-        let depth = -1;
-        for (let r = 0; r < a.rows; r++) {
-          const ch = tiles[r][c];
-          if (ch === '#' || ch === 'B' || ch === 'M' || ch === 'P') {
-            depth++;
-            if (depth > 0) {
-              fore.g.fillStyle = `rgba(52, 40, 46, ${Math.min(0.36, 0.07 * depth).toFixed(3)})`;
-              fore.g.fillRect(c * T, r * T, T, T);
-            }
-          } else depth = -1;
-        }
-      }
-      fore.g.restore();
-    }
-    this.tileCache = fore.c;
-
-    this.backCache = null;
-    if (a.theme !== 'crypt') return;
-    // The crypt's far wall: big worn stones, pillars, ossuary niches, cobwebs.
-    const back = make();
-    const g = back.g;
-    const [sky0, sky1] = a.sky ?? [-1, -2];
-    // In the cloister the wall has fallen: a ragged top edge per column.
-    const brokenTop = (c: number) => (c < sky0 || c > sky1 ? 0 : 3 + ((c * 7) % 5 === 0 ? 2 : (c * 3) % 4 === 0 ? 1 : 0) + Math.round(Math.sin(c * 0.7) * 1.2));
-    for (let c = 0; c < a.cols; c++)
-      for (let r = brokenTop(c); r < a.rows; r++) put(g, `tile.crypt-wall-0-${(r & 1) * 2 + (c & 1)}`, c * T, r * T);
-    for (let c = sky0; c <= sky1; c++) {
-      // Broken wall top: a lit lip catching the moon.
-      const r = brokenTop(c);
-      g.fillStyle = '#2e2f3c';
-      g.fillRect(c * T, r * T, T, 1);
-      g.fillStyle = '#14151d';
-      g.fillRect(c * T, r * T + 1, T, 1);
-    }
-    // Pillars every 9 columns where the wall stands to the vault.
-    const shaft = FRAMES['prop.pillar-shaft.0'];
-    for (let c = 4; c < a.cols - 2; c += 9) {
-      if (c >= sky0 - 1 && c <= sky1 + 1) continue;
-      let r0 = 0;
-      while (r0 < a.rows && solid(at(c, r0))) r0++;
-      let r1 = r0;
-      while (r1 < a.rows && !solid(at(c, r1))) r1++;
-      if (r1 - r0 < 4 || !shaft) continue;
-      const x = c * T;
-      for (let y = r0 * T; y < r1 * T; y += T) put(g, 'prop.pillar-shaft.0', x, y);
-      put(g, 'prop.pillar-cap.0', x - 2, r0 * T);
-      put(g, 'prop.pillar-base.0', x - 2, r1 * T - 8);
-      put(g, 'prop.cobweb.0', x + 14, r0 * T);
-    }
-    // Ossuary niches in the corridors.
-    for (let c = 2; c < a.cols - 2; c++) {
-      if (c >= sky0 - 1 && c <= sky1 + 1) continue;
-      if ((c * 5) % 7 > 1 || (c + 4) % 9 < 2) continue;
-      for (const r of [7, 9]) {
-        if (solid(at(c, r)) || solid(at(c, r + 1)) || solid(at(c, r - 1))) continue;
-        if (r === 7 && (c * 3) % 5 === 0) continue;
-        put(g, `prop.niche.${(c + r) % 2}`, c * T, r * T);
-      }
-    }
-    // Shadow gathers under the vault.
-    const shade = g.createLinearGradient(0, 0, 0, 8 * T);
-    shade.addColorStop(0, 'rgba(5,6,9,0.7)');
-    shade.addColorStop(1, 'rgba(5,6,9,0)');
-    g.fillStyle = shade;
-    g.fillRect(0, 0, W, 8 * T);
-    this.backCache = back.c;
-  }
-
-  /** Copies the visible part of a world-sized cache to the screen. */
-  private blitCache(cache: HTMLCanvasElement, camX: number, camY: number): void {
-    const { ctx, w, h } = this.r;
-    const sx = Math.max(0, camX);
-    const sy = Math.max(0, camY);
-    const sw = Math.min(cache.width, camX + w) - sx;
-    const sh = Math.min(cache.height, camY + h) - sy;
-    if (sw <= 0 || sh <= 0) return;
-    ctx.drawImage(cache, sx, sy, sw, sh, sx - camX, sy - camY, sw, sh);
-  }
-
   // ── Rendering ────────────────────────────────────────────────────────
   private render(alpha = 1): void {
     if (!this.area) return;
@@ -1839,7 +1703,7 @@ export class Game {
 
     // Back entities (facades, shelves, windows, Aurelheim houses/trees/pillars…)
     for (const e of this.ents) if (e.back) this.drawEnt(e, camX, camY, t);
-    if (this.tileCache) this.blitCache(this.tileCache, camX, camY);
+    if (this.view.tileCache) this.view.blitCache(this.view.tileCache, camX, camY);
     if (isAu) this.au!.drawDynamicTiles(this.r, this.area, camX, camY, t, this.reduced, this.auBarricades, this.auTimedGate, this.bossArena.gates);
     else this.drawDynamicTiles(camX, camY);
     for (const e of this.ents) if (!e.back) this.drawEnt(e, camX, camY, t);
@@ -2040,7 +1904,7 @@ export class Game {
         ctx.restore();
       }
     }
-    if (this.backCache) this.blitCache(this.backCache, camX, camY);
+    if (this.view.backCache) this.view.blitCache(this.view.backCache, camX, camY);
   }
 
   private drawInteriorBackdrop(camX: number, camY: number): void {
@@ -2184,16 +2048,17 @@ export class Game {
         return;
       }
       default: {
-        let key = this.frameKey(e, 0);
+        const has = (k: string) => this.r.has(k);
+        let key = frameKey(e, 0, has);
         if (e.sprite === 'au.fountain' || e.sprite === 'au.banner') {
           const speed = e.sprite === 'au.fountain' ? 6 : 2.6;
-          key = this.frameKey(e, this.reduced ? 0 : Math.floor(t * speed + e.phase) % 3);
+          key = frameKey(e, this.reduced ? 0 : Math.floor(t * speed + e.phase) % 3, has);
         } else if (e.sprite === 'au.cherry' || e.sprite === 'au.oak' || e.sprite === 'au.wheat') {
-          key = this.frameKey(e, this.reduced ? 0 : Math.sin(t * 1.4 + e.phase) > 0.35 ? 1 : 0);
+          key = frameKey(e, this.reduced ? 0 : Math.sin(t * 1.4 + e.phase) > 0.35 ? 1 : 0, has);
         } else if (e.sprite && ANIMATED.has(e.sprite)) {
-          key = this.frameKey(e, Math.floor(t * 1.5 + e.phase) % 2);
+          key = frameKey(e, Math.floor(t * 1.5 + e.phase) % 2, has);
         } else if (e.sprite === 'prop.grave' || e.sprite === 'prop.fern') {
-          key = this.frameKey(e, Math.floor(e.x / T) % (e.sprite === 'prop.grave' ? 3 : 2));
+          key = frameKey(e, Math.floor(e.x / T) % (e.sprite === 'prop.grave' ? 3 : 2), has);
         }
         if (key) this.r.drawFeet(key, x, y, Boolean(e.flip));
       }

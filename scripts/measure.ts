@@ -4448,7 +4448,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const tp = g.traps;
       const ar = g.bossArena;
       const gr = g.grid;
-      const vw = g;
+      const vw = g.view;
       g.loop.stop();
       // Disconnect ResizeObserver so async viewport resize notifications never race with our
       // deterministic frames or drop vignettes unexpectedly. Recording is also gated by a flag
