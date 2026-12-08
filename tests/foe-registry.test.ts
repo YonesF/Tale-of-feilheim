@@ -60,7 +60,10 @@ test('every foe placed in any Feilheim or Aurelheim area has a registry entry', 
       placedKinds.add(ent.foe);
     }
   }
-  assert.equal(placedKinds.size, 9, 'all 9 existing foe kinds should be placed across the world');
+  const expectedKinds = ['skeleton', 'crow', 'guardian', 'dummy', 'rsword', 'rsent', 'rarch', 'rchamp', 'aldric'];
+  for (const kind of expectedKinds) {
+    assert.ok(placedKinds.has(kind), `expected known foe kind "${kind}" to be placed in at least one area`);
+  }
 });
 
 test('every realm entry creates a foe whose kind matches its def and honours spawn context', () => {
