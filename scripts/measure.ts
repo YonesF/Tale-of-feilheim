@@ -1321,12 +1321,376 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     })()`);
 
     assertNoErrors('balance measurement');
-    return { ...result, spawns };
+
+    // 8. Seeded player trace on a fresh page (runs after all existing
+    //    measurements so no existing value can shift). Records only observable
+    //    outputs (Body, hp, cam.x, hero/slash draw calls, per-frame RNG count).
+    await cdp.evaluate<void>(`try { localStorage.removeItem('yf:adventure'); } catch {}`);
+    await cdp.send('Page.navigate', { url: baseUrl });
+    await waitFor(
+      `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
+      'fresh title ready for player trace',
+    );
+    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await waitFor(
+      `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
+      'fresh game mounted for player trace',
+    );
+
+    const trace = await cdp.evaluate<Record<string, string[]>>(`(() => {
+      const DT = 1 / 60;
+      const g = window.__game;
+      const pc = g;
+      g.loop.stop();
+
+      const makeSeeded = (seed) => {
+        let s = seed >>> 0;
+        return () => {
+          s = (s + 0x6d2b79f5) >>> 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      };
+
+      const origRandom = Math.random;
+      let rngCalls = 0;
+      let seededFn = makeSeeded(0x7aace001);
+      Math.random = () => {
+        rngCalls++;
+        return seededFn();
+      };
+
+      const origDrawFeet = g.r.drawFeet.bind(g.r);
+      const origDraw = g.r.draw.bind(g.r);
+      let drawLog = [];
+      let inDrawFeet = false;
+      const fmtDraw = (tag, key, x, y, flip, alpha, tint) =>
+        tag + ':' + key + '@' + x + ',' + y + ',' + (flip ? 1 : 0) + ',' + (alpha === undefined ? 1 : alpha) + ',' + (tint ?? '');
+
+      g.r.drawFeet = (key, x, y, flip = false, alpha = 1, tint) => {
+        if (key.startsWith('hero.') || key.startsWith('fx.slash.')) {
+          drawLog.push(fmtDraw('F', key, x, y, flip, alpha, tint));
+        }
+        inDrawFeet = true;
+        try {
+          return origDrawFeet(key, x, y, flip, alpha, tint);
+        } finally {
+          inDrawFeet = false;
+        }
+      };
+      g.r.draw = (key, x, y, flip = false, alpha = 1, tint) => {
+        if (!inDrawFeet && (key.startsWith('hero.') || key.startsWith('fx.slash.'))) {
+          drawLog.push(fmtDraw('D', key, x, y, flip, alpha, tint));
+        }
+        return origDraw(key, x, y, flip, alpha, tint);
+      };
+
+      const resetSeg = (seed, opts = {}) => {
+        seededFn = makeSeeded(seed);
+        if (g.ui.panelOpen) {
+          g.ui.closePanel();
+          g.loop.stop();
+        }
+        g.save.character.relics = [...(opts.relics ?? [])];
+        g.blessing = opts.blessing ?? null;
+        g.ward = g.blessing === 'ward' ? 1 : 0;
+        g.hp = opts.hp ?? g.maxHp;
+        g.inv = 0;
+        g.hurtT = 0;
+        g.shoveT = 0;
+        g.hurtFlash = 0;
+        g.dying = null;
+        g.returning = false;
+        g.sitting = false;
+        g.resting = 0;
+        g.awakeningT = 0;
+        g.transitioning = false;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.time = 0;
+        g.feel.reset();
+        g.input.uiCapture = false;
+        g.input.clear();
+        g.pickups = [];
+        g.foes = [];
+        g.shocks = [];
+        g.tip = null;
+        pc.atk = null;
+        pc.atkBuffer = 0;
+        pc.dash = null;
+        pc.dashBuffer = 0;
+        pc.dashCd = 0;
+        pc.dashShield = 0;
+        pc.airDash = true;
+        pc.facing = opts.facing ?? 1;
+        pc.anim = { name: 'idle', frame: 0, t: 0 };
+        pc.ghosts = [];
+        pc.ghostT = 0;
+        pc.coyote = opts.coyote ?? 0.1;
+        pc.buffer = 0;
+        const x = opts.x ?? 120;
+        const groundY = g.groundBelow(x);
+        g.player.x = x;
+        g.player.y = opts.y ?? groundY - g.player.h;
+        g.player.vx = opts.vx ?? 0;
+        g.player.vy = opts.vy ?? 0;
+        g.player.grounded = opts.grounded ?? true;
+        g.look = pc.facing * 24;
+        g.cam.x = g.clampCam(g.player.x - g.r.w / 2);
+        g.prev = { x: g.player.x, y: g.player.y, cam: g.cam.x };
+      };
+
+      const stepFrame = (out) => {
+        rngCalls = 0;
+        drawLog = [];
+        g.update(DT);
+        g.render(1);
+        const p = g.player;
+        out.push(
+          p.x + ',' + p.y + ',' + p.vx + ',' + p.vy + ',' + (p.grounded ? 1 : 0) +
+          '|' + g.hp + ',' + g.cam.x +
+          '|' + rngCalls +
+          '|' + drawLog.join(';'),
+        );
+      };
+
+      try {
+        // 1. idle
+        const idle = [];
+        resetSeg(0x1001, { x: 120 });
+        for (let i = 0; i < 35; i++) stepFrame(idle);
+
+        // 2. walking right & left (turnaround, walk cadence), also with Wanderer's Grace
+        const walk = [];
+        resetSeg(0x1002, { x: 120 });
+        g.input.down.add('right');
+        for (let i = 0; i < 24; i++) stepFrame(walk);
+        g.input.down.delete('right');
+        g.input.down.add('left');
+        for (let i = 0; i < 24; i++) stepFrame(walk);
+        g.input.down.clear();
+        for (let i = 0; i < 8; i++) stepFrame(walk);
+        resetSeg(0x1003, { x: 120, relics: ['wanderers-grace'] });
+        g.input.down.add('right');
+        for (let i = 0; i < 24; i++) stepFrame(walk);
+        g.input.down.clear();
+
+        // 3. full jump and short hop, turning and letting go in the air
+        const jump = [];
+        resetSeg(0x1004, { x: 120 });
+        g.input.down.add('right');
+        g.input.down.add('jump');
+        g.input.pressed.add('jump');
+        for (let i = 0; i < 12; i++) stepFrame(jump);
+        g.input.down.delete('right');
+        g.input.down.add('left');
+        for (let i = 0; i < 12; i++) stepFrame(jump);
+        g.input.down.delete('left');
+        g.input.down.delete('jump');
+        for (let i = 0; i < 20; i++) stepFrame(jump);
+
+        resetSeg(0x1005, { x: 120 });
+        g.input.down.add('right');
+        g.input.pressed.add('jump');
+        stepFrame(jump); // short hop: jump released immediately on frame 2 -> jumpCut
+        for (let i = 0; i < 4; i++) stepFrame(jump);
+        g.input.down.delete('right');
+        g.input.down.add('left');
+        for (let i = 0; i < 4; i++) stepFrame(jump);
+        g.input.down.clear();
+        for (let i = 0; i < 10; i++) stepFrame(jump);
+
+        // 4. jump buffer before landing
+        const jumpBuffer = [];
+        resetSeg(0x1006, { x: 120, y: 192 - g.player.h - 20, vy: 140, grounded: false, coyote: 0 });
+        for (let i = 0; i < 4; i++) stepFrame(jumpBuffer);
+        g.input.pressed.add('jump');
+        g.input.down.add('jump');
+        for (let i = 0; i < 20; i++) stepFrame(jumpBuffer);
+        g.input.down.clear();
+
+        // 5. coyote jump off the one-way platform ledge (cols 36..39, row 8 => y = 128), and a late one after window
+        const coyote = [];
+        const ledgeY = 8 * 16 - g.player.h;
+        resetSeg(0x1007, { x: 632, y: ledgeY, grounded: true });
+        g.input.down.add('right');
+        let air = 0;
+        for (let i = 0; i < 30; i++) {
+          if (!g.player.grounded) {
+            air++;
+            if (air === 3) {
+              g.input.pressed.add('jump');
+              g.input.down.add('jump');
+            }
+          }
+          stepFrame(coyote);
+        }
+        g.input.down.clear();
+
+        resetSeg(0x1008, { x: 632, y: ledgeY, grounded: true });
+        g.input.down.add('right');
+        air = 0;
+        for (let i = 0; i < 25; i++) {
+          if (!g.player.grounded) {
+            air++;
+            if (air === 8) {
+              g.input.pressed.add('jump');
+              g.input.down.add('jump');
+            }
+          }
+          stepFrame(coyote);
+        }
+        g.input.down.clear();
+
+        // 6. ground swing, chained second swing, swing while running, jump cancelling swing tail
+        const swing = [];
+        resetSeg(0x1009, { x: 120 });
+        g.input.pressed.add('attack');
+        for (let i = 0; i < 19; i++) stepFrame(swing);
+
+        resetSeg(0x100a, { x: 120 });
+        g.input.pressed.add('attack');
+        for (let i = 1; i <= 32; i++) {
+          if (i === 13) g.input.pressed.add('attack');
+          stepFrame(swing);
+        }
+
+        resetSeg(0x100b, { x: 120 });
+        g.input.down.add('right');
+        for (let i = 0; i < 10; i++) stepFrame(swing);
+        g.input.pressed.add('attack');
+        for (let i = 0; i < 18; i++) stepFrame(swing);
+        g.input.down.clear();
+
+        resetSeg(0x100c, { x: 120 });
+        g.input.pressed.add('attack');
+        for (let i = 1; i <= 18; i++) {
+          if (i === 10) {
+            g.input.pressed.add('jump');
+            g.input.down.add('jump');
+          }
+          stepFrame(swing);
+        }
+        g.input.down.clear();
+
+        // 7. ground dash with afterimages, air dash + refused 2nd air dash, dash into wall, attack pressed during dash
+        const dash = [];
+        resetSeg(0x100d, { x: 120 });
+        g.input.pressed.add('dash');
+        for (let i = 0; i < 24; i++) stepFrame(dash);
+
+        // High airborne start so base dashCd (0.45s = 28f) finishes while still airborne,
+        // testing a refused second air dash specifically due to airDash === false.
+        resetSeg(0x100e, { x: 120, y: 20, grounded: false, coyote: 0 });
+        g.input.pressed.add('dash');
+        for (let i = 1; i <= 50; i++) {
+          if (i === 40) g.input.pressed.add('dash');
+          stepFrame(dash);
+        }
+
+        resetSeg(0x100f, { x: 18, facing: -1 });
+        g.input.pressed.add('dash');
+        for (let i = 0; i < 8; i++) stepFrame(dash);
+
+        resetSeg(0x1010, { x: 120 });
+        g.input.pressed.add('dash');
+        for (let i = 1; i <= 22; i++) {
+          if (i === 4) g.input.pressed.add('attack');
+          stepFrame(dash);
+        }
+
+        // 8. in-frame hit delivered inside g.update() via a Guardian shockwave
+        const inFrameHit = [];
+        resetSeg(0x1011, { x: 180 });
+        g.shocks.push({ x: g.player.x + g.player.w / 2 + 12, y: g.player.y + g.player.h, dir: -1, t: 0 });
+        for (let i = 0; i < 32; i++) stepFrame(inFrameHit);
+
+        // 9. panel opened mid-jump while holding jump + right, then closed
+        const panelMidJump = [];
+        resetSeg(0x1012, { x: 120 });
+        g.input.down.add('right');
+        g.input.down.add('jump');
+        g.input.pressed.add('jump');
+        for (let i = 0; i < 6; i++) stepFrame(panelMidJump);
+        g.openMap();
+        for (let i = 0; i < 3; i++) stepFrame(panelMidJump);
+        g.ui.closePanel();
+        g.loop.stop();
+        for (let i = 0; i < 35; i++) stepFrame(panelMidJump);
+        g.input.down.clear();
+
+        // 10. death mid-swing (hp 1 + in-frame shockwave), through respawn via enter() and 1 s after it
+        const deathMidSwing = [];
+        resetSeg(0x1013, { x: 180, hp: 1 });
+        g.checkpoint = { area: 'kingdom', spawn: 'start' };
+        g.input.pressed.add('attack');
+        let postRespawn = -1;
+        for (let i = 1; i <= 320; i++) {
+          if (i === 4) {
+            g.shocks.push({ x: g.player.x + g.player.w / 2 + 12, y: g.player.y + g.player.h, dir: -1, t: 0 });
+          }
+          const wasDying = Boolean(g.dying);
+          stepFrame(deathMidSwing);
+          if (wasDying && !g.dying) postRespawn = 0;
+          else if (postRespawn >= 0) {
+            postRespawn++;
+            if (postRespawn >= 60) break;
+          }
+        }
+        if (postRespawn < 60) {
+          throw new Error('deathMidSwing did not complete respawn + 1 s (postRespawn=' + postRespawn + ')');
+        }
+
+        return { idle, walk, jump, jumpBuffer, coyote, swing, dash, inFrameHit, panelMidJump, deathMidSwing };
+      } finally {
+        Math.random = origRandom;
+        g.r.drawFeet = origDrawFeet;
+        g.r.draw = origDraw;
+      }
+    })()`);
+
+    assertNoErrors('player trace');
+    return { ...result, spawns, trace };
   });
+}
+
+function diffTraceFrame(path: string, expected: string, actual: string, out: string[]): void {
+  const parse = (s: string) => {
+    const [bodyPart = '', statePart = '', rngPart = '', drawsPart = ''] = s.split('|');
+    const [x = '', y = '', vx = '', vy = '', grounded = ''] = bodyPart.split(',');
+    const [hp = '', camX = ''] = statePart.split(',');
+    return {
+      'player.x': x,
+      'player.y': y,
+      'player.vx': vx,
+      'player.vy': vy,
+      'player.grounded': grounded,
+      hp,
+      'cam.x': camX,
+      rngCalls: rngPart,
+      draws: drawsPart,
+    };
+  };
+  const exp = parse(expected);
+  const act = parse(actual);
+  let reported = false;
+  for (const field of Object.keys(exp) as Array<keyof typeof exp>) {
+    if (exp[field] !== act[field]) {
+      out.push(`${path}.${field}: expected ${JSON.stringify(exp[field])}, got ${JSON.stringify(act[field])}`);
+      reported = true;
+    }
+  }
+  if (!reported) {
+    out.push(`${path}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
 }
 
 function diffValues(expected: unknown, actual: unknown, path = '', out: string[] = []): string[] {
   if (Object.is(expected, actual)) return out;
+  if (typeof expected === 'string' && typeof actual === 'string' && path.startsWith('browser.trace.')) {
+    diffTraceFrame(path, expected, actual, out);
+    return out;
+  }
   if (Array.isArray(expected) && Array.isArray(actual)) {
     if (expected.length !== actual.length) {
       out.push(`${path}: expected array length ${expected.length}, got ${actual.length}`);
