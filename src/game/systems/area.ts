@@ -6,7 +6,10 @@
  */
 import { Cell, type Body, type TileMap } from '../engine/physics.ts';
 import type { Feel } from '../engine/feel.ts';
+import { BLADE } from '../data/player.ts';
+import { overlap, type Box } from '../combat/types.ts';
 import type { AreaDef, EntityDef } from '../world/types.ts';
+import type { PlayerAttack } from './player.ts';
 import type { SaveV1 } from './save.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 
@@ -173,5 +176,62 @@ export class AreaGrid {
     if (c < 0 || c >= this.map.cols || r >= this.map.rows) return true;
     if (r < 0) return false;
     return this.cells[r * this.map.cols + c] !== Cell.Air;
+  }
+
+  /** Strikes the hollow wall once per swing when unbroken and overlapping any 'X' tile. */
+  strikeHollowWall(box: Box, a: PlayerAttack): void {
+    const T = this.tileSize;
+    if (!this.cracked.broken && !a.hit.has(this.cracked)) {
+      for (const d of this.dyn) {
+        if (d.ch !== 'X' || !overlap(box, { x: d.c * T, y: d.r * T, w: T, h: T })) continue;
+        a.hit.add(this.cracked);
+        this.hitWall();
+        break;
+      }
+    }
+  }
+
+  /** Applies one blade hit to the hollow wall and shatters it on BLADE.crackedWallHits. */
+  hitWall(): void {
+    const T = this.tileSize;
+    const c = this.cracked;
+    c.hits++;
+    c.shake = 0.2;
+    this.host.sfx('hit');
+    this.feel.stop(0.05);
+    this.feel.shake(0.15);
+    const wall = this.dyn.find((d) => d.ch === 'X');
+    if (wall) this.host.stoneBurst(wall.c * T + 8, wall.r * T + 24, 8, 90, 4, 0.7);
+    if (c.hits < BLADE.crackedWallHits) return;
+    c.broken = true;
+    for (const d of this.dyn) {
+      if (d.ch === 'X') {
+        this.cells[d.r * this.map.cols + d.c] = Cell.Air;
+        this.host.stoneBurst(d.c * T + 8, d.r * T + 8, 12, 120, 4, 1);
+      }
+    }
+    this.dyn = this.dyn.filter((d) => d.ch !== 'X');
+    this.save.progress.flags.ossuary = true;
+    this.host.writeSave();
+    this.host.sfx('crumble');
+    this.feel.shake(0.4);
+    this.host.unlockOssuary();
+  }
+
+  /** Ticks the hollow wall hit-shake timer on scaled dt. */
+  tickWallShake(sdt: number): void {
+    if (this.cracked.shake > 0) this.cracked.shake -= sdt;
+  }
+
+  /** Dust sifting from the hollow wall (draws once per frame while unbroken, in every area). */
+  emitHollowWallDust(dt: number, rate: number): void {
+    const T = this.tileSize;
+    if (!this.cracked.broken && Math.random() < dt * 1.2 * rate) {
+      for (const d of this.dyn) {
+        if (d.ch === 'X' && d.r === 5 && Math.abs(d.c * T - this.body.x) < 200) {
+          this.host.emitParticle(d.c * T + 4 + Math.random() * 8, d.r * T + 15, 0, 10, 1.4, '#6a6976', 1, 1);
+        }
+      }
+    }
   }
 }

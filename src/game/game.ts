@@ -1013,15 +1013,7 @@ export class Game {
   /** Strikes non-foe breakables (urns, hollow wall, Aurelheim barricades) after foes. */
   private strikeBreakables(box: Box, a: PlayerAttack): void {
     this.loot.strikeUrns(box, a, this.ents);
-    // The hollow wall.
-    if (!this.grid.cracked.broken && !a.hit.has(this.grid.cracked)) {
-      for (const d of this.grid.dyn) {
-        if (d.ch !== 'X' || !overlap(box, { x: d.c * T, y: d.r * T, w: T, h: T })) continue;
-        a.hit.add(this.grid.cracked);
-        this.hitWall();
-        break;
-      }
-    }
+    this.grid.strikeHollowWall(box, a);
     // Aurelheim breakable royal barricades.
     for (const bar of this.auBarricades) {
       if (bar.broken || a.hit.has(bar)) continue;
@@ -1049,29 +1041,6 @@ export class Game {
         this.feel.shake(0.32);
       }
     }
-  }
-
-  private hitWall(): void {
-    const c = this.grid.cracked;
-    c.hits++;
-    c.shake = 0.2;
-    sfx('hit');
-    this.feel.stop(0.05);
-    this.feel.shake(0.15);
-    const wall = this.grid.dyn.find((d) => d.ch === 'X');
-    if (wall) this.burst(wall.c * T + 8, wall.r * T + 24, 8, STONE, 90, 4, 0.7);
-    if (c.hits < BLADE.crackedWallHits) return;
-    c.broken = true;
-    for (const d of this.grid.dyn) if (d.ch === 'X') {
-      this.grid.cells[d.r * this.grid.map.cols + d.c] = Cell.Air;
-      this.burst(d.c * T + 8, d.r * T + 8, 12, STONE, 120, 4, 1);
-    }
-    this.grid.dyn = this.grid.dyn.filter((d) => d.ch !== 'X');
-    this.save.progress.flags.ossuary = true;
-    this.writeSave();
-    sfx('crumble');
-    this.feel.shake(0.4);
-    unlock('ossuary');
   }
 
   // ── Arena ────────────────────────────────────────────────────────────
@@ -1522,7 +1491,7 @@ export class Game {
     // The world reacts.
     this.updateArena(sdt);
     this.traps.updateSlabs(sdt, this.grid.map, this.grid.cells);
-    if (this.grid.cracked.shake > 0) this.grid.cracked.shake -= sdt;
+    this.grid.tickWallShake(sdt);
     this.traps.updateHazards(this.ents);
     this.updateAurelheimSystems(sdt);
     const awakeL = this.cam.x - 200;
@@ -1636,9 +1605,7 @@ export class Game {
         this.fx.emit(e.x + (Math.random() - 0.5) * 16, e.y - 22 - Math.random() * 12, (Math.random() - 0.5) * 14, -14 - Math.random() * 10, 0.7, '#ECF8FB', 1, 1);
     }
     // Dust sifting from the hollow wall gives it away to the patient eye.
-    if (!this.grid.cracked.broken && Math.random() < dt * 1.2 * rate)
-      for (const d of this.grid.dyn)
-        if (d.ch === 'X' && d.r === 5 && Math.abs(d.c * T - this.player.x) < 200) this.fx.emit(d.c * T + 4 + Math.random() * 8, d.r * T + 15, 0, 10, 1.4, '#6a6976', 1, 1);
+    this.grid.emitHollowWallDust(dt, rate);
     if (this.area.theme === 'aurelheim') {
       // Sunlit golden pollen drifting lazily in the warm breeze
       if (Math.random() < dt * 2.8 * rate) {
