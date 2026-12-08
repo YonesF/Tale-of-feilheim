@@ -4181,6 +4181,9 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
           g.fade = { a: 0, dir: 0, then: null };
           g.transitioning = false;
           g.defeatSeq = null;
+          // Pin grounded before setupFn(): enter() never writes player.grounded, so if g.loop.stop()
+          // beat the first rAF tick, frame 1 of enterAurelheim()'s fade would trigger landingDust.
+          g.player.grounded = true;
           setupFn();
           builds[key] = snapshotBuild(extraProbes);
         };
