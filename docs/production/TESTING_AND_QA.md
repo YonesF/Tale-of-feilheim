@@ -184,7 +184,8 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
   - `frameKey()` for every entity kind plus `.0` default fallback; `drawEnt()` keys/flips/checks for live body-centre
     NPC facing, non-flipping crow, closed/opening/opened chest, lamp post + torch (`y − 30`), portal alpha + `lighter`
     shimmer alpha, unbroken/broken urn, 16 px chain spacing, lit/unlit shrine, read/unread milestone,
-    pedestal/wisp/lectern/door keys, pendulum chain link count and `-ang` head transform, reduced-motion freezing of
+    pedestal/wisp/lectern/door keys, pendulum chain link positions/colours (`k = 0, 3, 6`, alternating `#6a6976` /
+    `#3c3d4c`) and `-ang` head transform, reduced-motion freezing of
     `au.fountain`/`au.cherry` while keeping `prop.mushroom` animating, Aurelheim `au.cherry`/`au.oak`/`au.wheat` sway
     across the `0.35` sine threshold (`0.33` → frame `0`, `0.36` → frame `1`), and no-op triggers/plates;
   - `drawDarkness()` exact call order and arguments (sky shafts, player, entities, foes, pickups, shocks, swing light
@@ -195,7 +196,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
     overhang drip rect and `backCache` presence (only in crypt, with `#2e2f3c`/`#14151d` moon-lip fills, pillar-cap
     rect and `[0, 0, 0, 8 × T]` vault gradient) on real `crypt()`, and `dropCaches()`;
   - backdrops (outdoor parallax factors and `drawSky()` window-light flicker outside and inside the `sin(t × 2.1) > 0.97`
-    `−0.3` dip; crypt moon `rect`/`clip`/`restore` before `backCache` and omission of `mid.png`; interior window-beam
+    `−0.3` dip, bounded tightly at `t = 0.6` (`sin ≈ 0.952`) and `t = 0.65` (`sin ≈ 0.979`); crypt moon `rect`/`clip`/`restore` before `backCache` and omission of `mid.png`; interior window-beam
     culling count, `ceilGrad` geometry/stops/caching on `camY` and `dropCeilingGradient()`) and lazy vignettes (radial
     gradient geometry and stops, reuse across frames, and `dropVignettes()` rebuild at a new size);
   - zero `Math.random()` draws across `buildCaches()` + `render()` in all four themes.
