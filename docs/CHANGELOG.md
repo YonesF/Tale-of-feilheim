@@ -69,6 +69,18 @@ What changed, newest first. Every session that changes the project adds an entry
 - `git ls-files --eol`: every new and changed file is `i/lf` with no `w/mixed`.
 - Link and anchor check across `CLAUDE.md` and `docs/`: all local links and anchors resolve.
 
+### Follow-ups (2026-12-08)
+
+- `scripts/measure.ts` (`2ea64ad`): pinned `g.player.grounded = true` before `setupFn()` in `areaTrace`'s `runBuild()`
+  so `builds.aurelheim` no longer flakes when `g.loop.stop()` runs before the first `rAF` tick (verified across 20
+  consecutive exact `npm run measure` runs with `tests/balance-baseline.json` byte-identical).
+- `tests/area.test.ts` (`6406097`): pinned all four strict `overlap()` edges of a single `'X'` tile to `1 px`, tested
+  each hollow-wall row (`3`, `4` and `5`) independently, and added distinct per-group `Math.random()` rolls so reversed
+  `Object.entries(groups)` order fails.
+- `docs/production/TESTING_AND_QA.md` and `docs/TECHNICAL_DEBT.md` (TD-013): documented the grounded pin, new area-test
+  coverage, and remaining untested paths (`OneWay` platform interactions for foes/drops, Aurelheim projectile/barricade/gate
+  cell paths, and visual reduced-motion hollow-wall dust rate).
+
 ## 2026-12-08: Arena and boss flow extraction and seeded arena trace (T-026, D-030, TD-001, TD-004, TD-005)
 
 ### Added

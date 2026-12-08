@@ -38,14 +38,15 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
     baseline;
   - crypt rims covering `#`, `B` and `=` beneath `.`, `^` or `t`, closing runs at the right edge, skipping row `0` and
     producing none outside the `crypt` theme;
-  - random entity groups drawing `members − 1` `Math.random()` values per group in `Object.entries` order, keeping the
-    first `n` after Fisher-Yates shuffle, keeping ungrouped entities and preserving original entity order (including on
-    real `crypt()`);
+  - random entity groups drawing `members − 1` `Math.random()` values per group in `Object.entries` order (pinned with
+    distinct per-group rolls so reversed group order fails), keeping the first `n` after Fisher-Yates shuffle, keeping
+    ungrouped entities and preserving original entity order (including on real `crypt()`);
   - `groundBelow()`, `solidAt()` and `groundAt()` across ceilings, `OneWay`, `Solid`, `Air`, fallthrough (`rows × T`),
     all four corners and all four out-of-bounds edges (including `x`-edge checks winning over `r < 0`);
-  - hollow wall reset from `flags.ossuary`, one hit per swing via `atk.hit` holding `cracked`, all 9 `hitWall()`
-    effects in exact order with exact arguments, shatter at `BLADE.crackedWallHits` (3), and `tickWallShake()` matching
-    baseline break-frame shake;
+  - hollow wall reset from `flags.ossuary`, one hit per swing via `atk.hit` holding `cracked`, all four strict
+    `overlap()` edges of a single `'X'` tile pinned to `1 px`, each of rows `3`, `4` and `5` hittable on its own, all
+    9 `hitWall()` effects in exact order with exact arguments, shatter at `BLADE.crackedWallHits` (3), and
+    `tickWallShake()` matching baseline break-frame shake;
   - `emitHollowWallDust()` drawing once per call while unbroken even without `'X'` tiles, strict `<` threshold,
     `r === 5` and `|c·T − body.x| < 200`, exact particle arguments, reduced-motion rate `0.3`, and zero draws once
     broken;
@@ -265,7 +266,7 @@ exiting non-zero on any mismatch:
   `fx.shock.*` `draws`, portcullis `clips` (wrapping `g.r.ctx.rect`) and crypt `lights`.
 - **Seeded area trace (browser, fresh page after the arena trace with clean `yf:adventure` and `yf:ach`):**
   `browser.areaTrace` records 7 seeded area builds (`kingdom`, `hall`, `library`, `guild`, `cryptUnbeaten`,
-  `cryptBeaten`, `aurelheim` via `g.enterAurelheim()`) — hashing `cells`, `dyn`, `rims`, `crumbles`, `spikes`, `ents`,
+  `cryptBeaten`, `aurelheim` via `g.enterAurelheim()`, pinning `g.player.grounded = true` before each build) — hashing `cells`, `dyn`, `rims`, `crumbles`, `spikes`, `ents`,
   `foes` and per-column `groundBelow()`, and recording gate states, `cracked`, `illusoryFound`, `rngCalls`, `fxEmits`,
   `solidAt()`/`groundAt()` probes across edges/corners/tile kinds, and portal presence/`portalAppearT` — plus two
   frame-by-frame segments (`206` frames total: `hollowWall` with `176` frames covering normal-motion dust wait, short
