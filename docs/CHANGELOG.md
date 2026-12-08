@@ -3,6 +3,55 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-09: Fix panel overflow, fixed footer and hidden touch pads (T-007, BUG-001, D-033)
+
+### Added
+
+- `scripts/smoke.ts` (`030c6a5`): added step 6 verifying every panel from the area definitions plus map, map-with-portal,
+  help and the tome `[data-quest]` flow at `1280×600` and `360×640` in both desktop and touch modes (emulating
+  `prefers-reduced-motion: reduce` for speed). Proved on unfixed code first (51 failures caught across cut-off buttons,
+  touch-pad coverage and `.g-root` scroll).
+
+### Changed
+
+- T-028 follow-ups (`524c494`, `5a6eba1`): tightened `tests/render.test.ts` (count unchanged at 99) to bound `drawSky()`
+  window-light flicker tightly around `> 0.97` (`t = 0.6` and `t = 0.65`) and assert the pendulum chain's exact link
+  positions and alternating `#6a6976`/`#3c3d4c` colours (proving all 4 breaks before reverting); updated
+  `docs/production/TESTING_AND_QA.md`.
+- `src/game/systems/ui.ts` and `src/game/game.css` (`1e5084d`, `28818fe`, keeping `w/crlf` on disk):
+  - `.g-panel-frame` now uses `grid-template-rows: minmax(0, 1fr) auto` so `.g-panel-body` shrinks and scrolls inside
+    the frame on short and narrow viewports;
+  - added `<div class="g-panel-foot" hidden></div>` outside `.g-panel-body`; `GameUI.openPanel()` moves the body's last
+    top-level action row (`:scope > .g-actions:last-child`) into `.g-panel-foot` and unhides it, while `closePanel()`
+    empties and hides it;
+  - added `tabindex="0"` and a `:focus-visible` inset focus ring (no ring on mouse click) to `.g-panel-body` for
+    keyboard scrolling (`ArrowUp`/`ArrowDown`/`PageUp`/`PageDown`/`Home`/`End`; Space remains a `[LIMITATION]` in
+    `core.ts`);
+  - added `overflow: hidden` to `.g-viewport` so a taller canvas during viewport shrinks cannot inflate
+    `.g-root.scrollHeight` and cause `[data-quest]`'s `scrollIntoView()` to scroll `.g-root`;
+  - hid `.g-touch` while a panel is open (`.g-panel:not([hidden]) ~ .g-touch { display: none; }`) and dispatched
+    `pointercancel` on any held `.g-tbtn.is-down` in `GameUI.openPanel()` so pressed touch pads clear immediately.
+- Docs updated for D-033, BUG-001 fixed, TD-031 proposed and T-007 done (T-008 next):
+  `docs/production/UI_UX_GUIDELINES.md`, `docs/DECISION_LOG.md`, `docs/DEVELOPMENT_STATUS.md`,
+  `docs/CURRENT_TASKS.md`, `docs/production/TESTING_AND_QA.md`, `docs/TECHNICAL_DEBT.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `CLAUDE.md` and `docs/READING_ROADMAP.md`.
+
+### Verified
+
+- `npm run check`: clean.
+- `npm test`: 99/99 pass.
+- `npm run build`: clean (separate `dist/bundle/aurelheim-*.js` lazy chunk preserved).
+- `npm run smoke`: 6/6 pass in ~2.8 s (Chrome; verified across 5 consecutive runs; up from ~1.2 s for 5 steps).
+- `npm run measure`: exact match against `tests/balance-baseline.json` (baseline untouched by T-007).
+- Live CDP audit across 7 sizes (`1920×1080`, `1366×768`, `1280×700`, `1280×600`, and with touch `390×844`, `360×640`,
+  `844×390`): all 30 panels + `[data-quest]` flow had 0 cut/covered buttons and 0 `.g-root` scrolls; all behaviour
+  checks (Esc/close/backdrop, M/H toggle, Arsenal inspect swap, tome `"Used in:"` scroll, Tab wrap + `:focus-visible` +
+  keyboard scroll, open-panel window resize, held touch-pad release on panel open, map footer exit) and regression
+  steps 4, 5 and 13 passed with 0 console/network errors and 4 visually inspected screenshots.
+- `git diff 91278ea HEAD -- src/` touches only `src/game/systems/ui.ts` and `src/game/game.css`; `git ls-files --eol`
+  shows `i/lf` for every changed file (with `w/crlf` preserved on `ui.ts` and `game.css`) and 0 `w/mixed`.
+- Link and anchor check across `CLAUDE.md` and `docs/`: all local links and anchors resolve.
+
 ## 2026-12-08: World renderer extraction and seeded render trace (T-028, D-032, TD-001 paid)
 
 ### Added

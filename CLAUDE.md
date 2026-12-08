@@ -15,9 +15,9 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
   T-001 (version control), T-015 (`.editorconfig`), T-002 (browser smoke test), T-003 (Save v1, D-016), T-004 (balance
   data tables, TD-002), T-005 (foe registry, D-025), T-006 (player controller extraction, D-026), T-023 (combat
   resolution extraction, D-027), T-024 (pickups, drops and urns extraction, D-028), T-025 (traps extraction, D-029),
-  T-026 (arena and boss flow extraction, D-030), T-027 (area grid and dynamic tiles extraction, D-031) and T-028
-  (world renderer extraction, D-032; TD-001 paid) are done; remaining open questions in
-  [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
+  T-026 (arena and boss flow extraction, D-030), T-027 (area grid and dynamic tiles extraction, D-031), T-028
+  (world renderer extraction, D-032; TD-001 paid) and T-007 (BUG-001 panel overflow fix, D-033) are done; remaining open
+  questions in [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
   in the index and marking binary files. Follow [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md#commits-implemented-d-023)

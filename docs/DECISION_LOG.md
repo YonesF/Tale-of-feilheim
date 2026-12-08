@@ -47,6 +47,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-030 | 2026-12-08 | Arena and boss flow extraction: move shared arena phase/gates and Forgotten Guardian boss flow (lock-in, boss bar, `blockByBoss()`, shockwaves, `winBoss()`, portcullis/shock drawing and lights) into Node-safe `BossArena` (`src/game/systems/arena.ts`) behind `ArenaHost`, with `g.bossArena` harness alias | Implemented |
 | D-031 | 2026-12-08 | Area grid and dynamic tiles extraction: move `cells`, `map`, `dyn`, `cracked`, `rims`, `illusoryFound`, pure `cellOfTile()` legend, tile scan, crypt rims, random groups, ground queries, hollow wall, illusory wall and dynamic-tile/rim drawing into Node-safe `AreaGrid` (`src/game/systems/area.ts`) behind `AreaHost`, with `g.grid` harness alias | Implemented |
 | D-032 | 2026-12-08 | World renderer extraction: move tile/back-wall caches, backdrops, ceiling gradient, entity drawing, `frameKey()`, `tileHash()`, crypt darkness/glows, dynamic-tile dispatch, vignettes and ending overlays into Node-safe `WorldRenderer` (`src/game/systems/render.ts`) behind `WorldRendererHost` + `WorldRendererDeps`, with `g.view` harness alias | Implemented |
+| D-033 | 2026-12-09 | Panel layout convention: `.g-panel-body` scrolls inside `.g-panel-frame` (`minmax(0, 1fr) auto`, keyboard-scrollable via `tabindex="0"`), the last top-level `.g-actions` row moves into a fixed `.g-panel-foot`, `.g-viewport` clips the canvas, and touch pads hide (clearing held pads) while a panel is open | Implemented |
 
 ### D-001: A standalone game project
 
@@ -492,6 +493,30 @@ The places stay; the portfolio panels go.
   Paid**). `WorldRenderer`, `frameKey()` and `tileHash()` are unit-tested in Node (`tests/render.test.ts`, 9 tests),
   visibility/gameplay render numbers are proposed under TD-029, Aurelheim remains lazy-loaded in its own Vite chunk,
   and D-014 and D-015 stay Proposed.
+
+### D-033: Panel scrolling body, fixed footer and hidden touch pads (T-007)
+
+- **Approval:** bug fix (BUG-001) within documented UI rules (CLAUDE.md rule 2 needs no owner approval; recorded as a
+  convention for future menus such as T-009).
+- **What:** changes confined to `src/game/systems/ui.ts` and `src/game/game.css`:
+  - `.g-panel-frame` sets `grid-template-rows: minmax(0, 1fr) auto`, letting `.g-panel-body` shrink below its intrinsic
+    height and scroll inside `max-height: calc(100dvh - 24px)`.
+  - `GameUI`'s template adds `<div class="g-panel-foot" hidden></div>` after `.g-panel-body`. `openPanel()` moves the
+    body's last direct-child action row (`:scope > .g-actions:last-child`) into `.g-panel-foot` and unhides it (leaving
+    nested `.g-actions` inside quest `<details>` and earlier rows such as Contact's first row in the scrolling body);
+    `closePanel()` empties and hides `.g-panel-foot`.
+  - `.g-panel-body` has `tabindex="0"` with a `:focus-visible` inset focus ring (and no focus ring on mouse click) so
+    Tab moves close → body → footer → close and `ArrowUp`/`ArrowDown`/`PageUp`/`PageDown`/`Home`/`End` scroll the body.
+    `[LIMITATION]` Space still forwards as `jump` in `src/game/engine/core.ts` when focus is not on a button or link
+    (`core.ts` left untouched).
+  - `.g-viewport` adds `overflow: hidden` so an oversized canvas during a window shrink can never inflate
+    `.g-root.scrollHeight` and cause `[data-quest]`'s `scrollIntoView()` to scroll `.g-root`.
+  - `.g-panel:not([hidden]) ~ .g-touch { display: none; }` hides touch pads while a panel is open, and `openPanel()`
+    dispatches `pointercancel` on any `.g-tbtn.is-down` so held touch pads release immediately (since `display: none`
+    on a connected element does not fire `lostpointercapture` in Chromium).
+- **Consequences:** BUG-001 is fixed across all 30 panels at desktop (`1920×1080`, `1366×768`, `1280×700`, `1280×600`)
+  and touch (`390×844`, `360×640`, `844×390`) viewports, guarded permanently by step 6 of `scripts/smoke.ts`. Later
+  menus (T-009 onwards) follow the same scrolling-body + fixed-footer pattern.
 
 ## Open questions
 

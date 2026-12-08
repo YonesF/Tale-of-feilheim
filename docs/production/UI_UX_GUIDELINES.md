@@ -16,7 +16,7 @@ Visual rules for the world: [ART_DIRECTION.md](ART_DIRECTION.md).
 | Title card | Centre | Area and region names, story beats, relic names |
 | Hint bar | Bottom | The interaction prompt ("Talk", "Open", "Rest"), one-time control tips |
 | Dialogue box | Bottom, framed | Speaker, line, a "next" marker |
-| Panel | Centre, gold frame | Content, map, help; it pauses the game |
+| Panel | Centre, gold frame | Content, map, help; content scrolls inside the frame while the last top-level action row stays visible as a fixed footer (D-033); pauses the game |
 | Touch controls | Bottom corners, on coarse pointers | Left and right; interact, dash, strike, jump |
 | Toasts | Corner (`[data-toasts]` in `index.html`) | "Achievement unlocked" |
 
@@ -35,21 +35,31 @@ and others).
 
 - **Frames:** `frame`, `frame--gold`, and the stone and gold frame images (`public/art/frame-stone.png`,
   `frame-gold.png`).
+- **Panel footer (D-033):** `GameUI.openPanel()` moves a panel's last top-level action row
+  (`:scope > .g-actions:last-child`) out of `.g-panel-body` into `.g-panel-foot`, keeping it visible outside the scroll
+  area (`grid-template-rows: minmax(0, 1fr) auto`). Nested `.g-actions` rows (such as inside a quest's `<details>`) and
+  earlier top-level `.g-actions` rows (such as Contact's first button row) remain inside the scrolling body.
 - **Buttons:** `btn`, with the modifiers `btn--sm`, `btn--icon`, `btn--primary`, `btn--ghost` and `btn--ember`.
 - **Icons:** the UI icon sprite (`src/generated/ui-icons.ts`, injected by `src/main.ts`).
 
 ### Behaviour
 
-- Panels, the map and help **pause the game**. Esc or the close button closes them; M and H toggle their own panel.
-- Focus is trapped inside the game (`trapFocus()`). Every button has an `aria-label`, and the sound toggle exposes
-  `aria-pressed`.
+- Panels, the map and help **pause the game**. Esc, the close button or clicking the backdrop closes them; M and H
+  toggle their own panel.
+- Touch pads (`.g-touch`) hide while a panel is open (`.g-panel:not([hidden]) ~ .g-touch { display: none; }`), and
+  `GameUI.openPanel()` cancels any held touch pad (`pointercancel`) so pressed states clear immediately (D-033).
+- Focus is trapped inside the game (`trapFocus()`). `.g-panel-body` carries `tabindex="0"` so keyboard users can Tab
+  into it (showing a `:focus-visible` ring, without a ring on mouse click) and scroll with `ArrowUp`/`ArrowDown`,
+  `PageUp`/`PageDown`, `Home` and `End`. `[LIMITATION]` Space does not scroll `.g-panel-body`, because `Input` in
+  `src/game/engine/core.ts` forwards Space as `jump` whenever focus is not on a button or link. Every button has an
+  `aria-label`, and the sound toggle exposes `aria-pressed`.
 - Tips appear once per session and hide when the move has been used (R-X3).
 - Reduced motion: no screen shake; the UI respects `prefers-reduced-motion`.
 
 ### Known problems
 
-- **BUG-001:** a panel's content overflows its frame on short viewports. At 768 px tall, the About panel's buttons
-  are cut off.
+- **BUG-001** *(fixed 2026-12-09, T-007, D-033)*: panels now scroll inside the gold frame with a fixed footer,
+  `[data-quest]` links scroll `.g-panel-body` without scrolling `.g-root`, and touch pads hide while a panel is open.
 - **BUG-002:** achievement toasts (z-index 90) render under the game overlay (z-index 100).
 - **Portfolio leftovers:** the "Adventure Mode" kicker, and panel buttons linking to the website (TD-008).
 - **Missing:** controller navigation, input glyphs other than keyboard, a pause menu, settings, a main menu, save
