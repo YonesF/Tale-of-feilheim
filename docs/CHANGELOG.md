@@ -3,6 +3,67 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-08: World renderer extraction and seeded render trace (T-028, D-032, TD-001 paid)
+
+### Added
+
+- `src/game/systems/render.ts` (850 lines): Node-safe `WorldRenderer`, exported pure `frameKey()` and `tileHash()`,
+  `WorldRendererDeps` and `WorldRendererHost` (no browser globals at import time, offscreen canvas creation injected
+  via `createCanvas()`, zero runtime Aurelheim imports, no `world/areas.ts` import), owning offscreen tile/back-wall
+  caches (`tileCache`, `backCache`, `buildCaches()`, `blitCache()`, `dropCaches()`), the four backdrops and cached
+  interior ceiling gradient (`drawOutdoorBackdrop()`, `drawSky()`, `drawCryptBackdrop()`, `drawInteriorBackdrop()`,
+  `groundScreenY()`, `SKY_TOP`, `ceilGrad`/`ceilGradY`, `dropCeilingGradient()`), entity drawing (`drawEnt()`,
+  `ANIMATED`), crypt darkness (`drawDarkness()`, `lights`, `RIM`), dynamic-tile dispatch (`drawDynamicTiles()`), and
+  full frame composition (`render()`: camera interpolation/rounding/shake, view culling, glows, outdoor fog, prompt,
+  lazy `vignette`/`hurtVignette`/`makeVignette()`/`dropVignettes()`, wound sting, defeat haze + Aldric eyes, overwhelm
+  flash, fade, echo text and `Images`).
+- `tests/render.test.ts`: 9 Node unit tests driving `WorldRenderer`, `frameKey()` and `tileHash()` with a stub host,
+  real `Feel`, shared `Body` and recording fakes on hand-made `AreaDef`s and real `crypt()` (`FRAMES` atlas rects).
+- Seeded render trace (`browser.renderTrace`) in `scripts/measure.ts` (recorded once on untouched code, commit
+  `cb7c5e9`): `7` seeded cache builds (`tileCache`/`backCache` sizes and `getImageData` hashes), `75` frames across `6`
+  segments (`backdrops` 11, `alphaAndShake` 7, `entitiesAndCulling` 22, `darknessAndGlows` 6, `promptAndVignettes` 12,
+  `overlaysAndBlink` 17) hashing wrapped `g.r.ctx` calls and recording `g.lighting` calls + `0` render RNG draws, and
+  `5` full main-canvas pixel hashes, with `ResizeObserver` disconnected and recording gated to synchronous
+  `g.render(alpha)`. Proved against all 20 intentional breaks before extraction.
+
+### Changed
+
+- `scripts/measure.ts`: routed render-trace cache reads through `const vw = g;` on untouched code (`cb7c5e9`), then
+  switched only that single line to `const vw = g.view;` during extraction (`5c1c7cc`).
+- `src/game/game.ts`: wired `this.view = new WorldRenderer(...)`, delegated `render(alpha = 1)` to
+  `this.view.render(alpha)`, routed `buildArea()`, `enter()`, `resize()` and `destroy()` to `buildCaches()`,
+  `dropCeilingGradient()`, `dropVignettes()` and `dropCaches()`, imported `frameKey` for `buildArea()`, dropped the
+  `img` field plus unused `BLADE` and `Light` imports, and shrunk `game.ts` from 2,217 to **1,672 lines** (−545 lines;
+  −1,253 total since 2,925 before T-006, meeting M1 criterion 5 and completing TD-001's extraction order).
+- Docs updated for D-032 (Implemented), **TD-001 (Paid)**, TD-013 (92 tests + render trace), new proposal TD-029
+  (inline visibility/readability render constants), T-028 (Done; T-007 next, no further `game.ts` split):
+  `docs/DECISION_LOG.md`, `docs/TECHNICAL_DEBT.md`, `docs/TECHNICAL_ARCHITECTURE.md`, `docs/SYSTEM_DEPENDENCIES.md`,
+  `CLAUDE.md`, `docs/production/TESTING_AND_QA.md` (including step 14 window resize in the regression checklist and
+  `g.view` in the playtest harness), `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md` and `docs/READING_ROADMAP.md`.
+
+### Verified
+
+- T-027 flake fix (`2ea64ad`): 20/20 consecutive `npm run measure` runs matched `tests/balance-baseline.json` exactly.
+- Baseline integrity: 0 pre-existing values changed when recording `browser.renderTrace` on untouched code (`cb7c5e9`);
+  all 20 intentional breaks caught on first run before extraction; `tests/balance-baseline.json` remained
+  byte-identical from `cb7c5e9` to `HEAD`; `git diff cb7c5e9 HEAD -- scripts` shows only the single `const vw = g;` →
+  `const vw = g.view;` line.
+- `npm run check`: clean.
+- `npm test`: 92/92 pass (9 new `WorldRenderer` tests; existing tests untouched apart from the step-0 additions in
+  `tests/area.test.ts`).
+- `npm run build`: succeeded (separate `dist/bundle/aurelheim-*.js` lazy chunk preserved; 0 Aurelheim
+  bundle/foe/render/audio code in `dist/bundle/index-*.js`).
+- `npm run smoke`: 5/5 passed (Chrome).
+- `npm run measure`: exact match against `tests/balance-baseline.json` (including all `7` builds + `75` frames + `5`
+  canvas pixel hashes in `browser.renderTrace`).
+- `loop.perf` render spot-checks at `1280×720` (`426×240` logical, `localStorage['yf:sound'] = 'off'`): Crypt Broken
+  Cloister `0.41 ms` → `0.48 ms`, Aurelheim Silent Kingdom `0.26 ms` → `0.39 ms` (both well under the `6 ms` budget).
+- Regression checklist steps 2, 4, 5, 6, 7, 10, 11, 13 plus window resize run scripted over CDP against a live Vite dev
+  server (`localStorage['yf:sound'] = 'off'`, 0 console/network errors) with all 8 screenshots visually verified.
+- `git ls-files --eol`: every new and changed file is `i/lf` with no `w/mixed`; `src/game/game.ts` retains `w/crlf`.
+- Link and anchor check across `CLAUDE.md` and `docs/`: all local links and anchors resolve.
+
 ## 2026-12-08: Area grid and dynamic tiles extraction and seeded area trace (T-027, D-031, TD-001, TD-006, TD-023)
 
 ### Added

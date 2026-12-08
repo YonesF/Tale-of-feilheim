@@ -25,13 +25,13 @@ index.html               title screen, game stage, toast host
 src/main.ts              boot: CSS, art URLs, icon sprite, Begin/quit flow
 src/game/
   index.ts               startAdventure(): inject game.css, load images, new Game
-  game.ts                class Game: simulation, area orchestration/caches, Aldric/Aurelheim glue, rendering
+  game.ts                class Game: loop, simulation orchestration, camera, buildArea()/enter(), Aldric/Aurelheim glue, UI glue
   game.css               styles for the game's DOM layer
   engine/                core.ts (Loop, Input, Renderer, Particles, loadImage), physics.ts, feel.ts, light.ts
   data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables)
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
-  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), save.ts (Save v1)
+  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), save.ts (Save v1)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
 src/scripts/             sound.ts, achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
@@ -41,7 +41,7 @@ src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas
 scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, art/* (painters, palettes), lib/* (pixmap, PNG, CDP)
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
-tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, combat.test.ts, foe-registry.test.ts, pickups.test.ts, player.test.ts, save.test.ts, traps.test.ts, balance-baseline.json
+tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, combat.test.ts, foe-registry.test.ts, pickups.test.ts, player.test.ts, render.test.ts, save.test.ts, traps.test.ts, balance-baseline.json
 ```
 
 ## Runtime flow
@@ -114,7 +114,7 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
     returns the kept entity definitions;
   - instantiates the kept entities and spawns foes in one pass in `Game` (keeping `ents`, `foes` and RNG order intact),
     adds the crypt's region triggers and the memory portal when the Guardian is beaten;
-  - builds the cached tile and backdrop DOM canvases (`Game.buildCaches()`).
+  - builds the cached tile and backdrop offscreen canvases (`WorldRenderer.buildCaches()`).
 - **`AreaId`** is a closed union: `kingdom`, `hall`, `library`, `guild`, `crypt`, `aurelheim`. Adding an area means
   editing it (TD-004).
 
@@ -152,8 +152,15 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
   `tickWallShake()`, `emitHollowWallDust()`, `addWallLight()`), the kingdom's illusory wall (`checkIllusoryWall()`),
   and dynamic-tile/rim drawing (`drawDynamicTiles()`, `drawRims()`) behind a Node-safe `AreaHost`, sharing
   `Game.player`, `Feel` and `SaveV1`. `Game.buildArea()` (order of calls), `enter()`, `ents`/`foes` instantiation,
-  `spawnCryptPortal()`/`portalAppearT`, DOM canvas caches (`tileCache`, `backCache`, `buildCaches()`, `blitCache()`),
-  and Aurelheim's barricades and timed gate stay in `Game`.
+  `spawnCryptPortal()`/`portalAppearT`, and Aurelheim's barricades and timed gate stay in `Game`.
+- **World rendering:** `WorldRenderer`, pure `frameKey()` and `tileHash()` (`src/game/systems/render.ts`, D-032, T-028)
+  own the offscreen tile/back-wall caches (`tileCache`, `backCache`, `buildCaches()`, `blitCache()`), the four
+  backdrops and interior ceiling gradient, entity drawing (`drawEnt()`, `ANIMATED`), crypt darkness (`drawDarkness()`,
+  `RIM`), dynamic-tile dispatch (`drawDynamicTiles()`), and full frame composition (`render()`: glows, outdoor fog,
+  interaction prompt, lazy vignettes, wound sting, defeat haze with Aldric's eyes, overwhelm flash, fade and echo
+  text), behind a Node-safe `WorldRendererHost` (injecting canvas creation) and `WorldRendererDeps` (sharing `Game`'s
+  live engine and system instances). `Game.render(alpha = 1)` delegates to `this.view.render(alpha)`, and `resize()`,
+  `enter()` and `destroy()` call `dropVignettes()`, `dropCeilingGradient()` and `dropCaches()` at their exact hooks.
 - **Hits:**
   - `PlayerCombat.resolveBlade()` checks `this.pc.bladeBox()` against every foe's `hurtbox()` in view and then invokes
     `Game.strikeBreakables()`, a thin dispatch that routes urns to `Loot.strikeUrns()` (T-024, D-028), the hollow wall
@@ -200,18 +207,18 @@ update code and its defeat sequence still live in `Game` (TD-005).
 - `src/game/aurelheim/audio.ts` `AurelheimAudio` plays procedural music in six moods (`peaceful`, `tension`, `boss1`,
   `boss2`, `defeat`, `silent`) through the shared graph from `audioGraph()`.
 
-## Rendering order (`Game.render()`)
+## Rendering order (`WorldRenderer.render()`, delegated from `Game.render()`)
 
-1. The backdrop for the theme: sky and parallax, the crypt, an interior, or Aurelheim's.
-2. Back entities, such as façades.
-3. The cached tile layer and the dynamic tiles.
-4. Front entities, ambient life, pickups and foes (culled to the view).
-5. Shockwaves and Aurelheim's combat effects.
-6. The player: afterimages, the sprite, the slash.
-7. Particles.
-8. Lighting (the crypt) and ground fog (Feilheim).
-9. The interaction prompt.
-10. The vignette and hurt sting, the defeat haze, flashes and the fade.
+1. The backdrop for the theme: sky and parallax (`drawOutdoorBackdrop()`), the crypt's moon and back wall (`drawCryptBackdrop()`), an interior with window beams and cached ceiling gradient (`drawInteriorBackdrop()`), or Aurelheim's (`au.drawBackdrop()`).
+2. Back entities, such as façades (`drawEnt()`).
+3. The cached tile layer (`tileCache` via `blitCache()`) and the dynamic tiles (`drawDynamicTiles()` or `au.drawDynamicTiles()`).
+4. Front entities (`drawEnt()`), Aurelheim ambient life (`au.drawAmbientLife()`), pickups (`Loot.drawPickups()`) and foes (culled to 60 px outside the view).
+5. Shockwaves (`BossArena.drawShocks()`) and Aurelheim's combat effects (`au.drawCombatFx()`).
+6. The player: afterimages, the sprite, the slash (`PlayerController.draw()`).
+7. Particles (`Particles.draw()`).
+8. Crypt darkness (`drawDarkness()` with sky shafts, lights and `RIM` lit edges), glows (player lantern outside Aurelheim, entity glows within 80 px, pickup glows) and ground fog (Feilheim outdoors).
+9. The interaction prompt (suppressed while the UI is busy).
+10. The dark vignette (Feilheim only) and crimson wound sting (`hurtVignette`), the defeat haze with Aldric's glowing eyes, the overwhelm flash and the fade.
 11. The "Wake up." echo text.
 
 ## Persistence
@@ -284,7 +291,7 @@ approval where rule 2 of CLAUDE.md applies.
 | --- | --- | --- |
 | `src/game/data/` balance and content tables (player, blade, dash, relics, blessings, foes, drops, bosses) | Tuning without code changes (R-D3) | `[IMPLEMENTED]` T-004 (`src/game/data/*.ts`, `tests/balance.test.ts`, `npm run measure`) |
 | Registries: `FoeKind` → factory, entity kind → handler | New content without editing the core (TD-004) | `[PARTIAL]` Foe registry & open `FoeKind` `[IMPLEMENTED]` in T-005 (D-025); entity-kind handlers, area registration, `AreaId` and boss wiring remain open |
-| Systems split out of `Game`: player controller, combat resolution, pickups and economy, traps, arena and boss flow, area grid and dynamic tiles, world renderer | Smaller files with clear owners (TD-001) | `[PARTIAL]` Player controller (`src/game/systems/player.ts`, T-006, D-026), combat resolution (`src/game/systems/combat.ts`, T-023, D-027), pickups, drops and urns (`src/game/systems/pickups.ts`, T-024, D-028), traps (`src/game/systems/traps.ts`, T-025, D-029), arena and boss flow (`src/game/systems/arena.ts`, T-026, D-030) and area grid and dynamic tiles (`src/game/systems/area.ts`, T-027, D-031) `[IMPLEMENTED]`; next: T-028 world renderer (with caches and backdrops) |
+| Systems split out of `Game`: player controller, combat resolution, pickups and economy, traps, arena and boss flow, area grid and dynamic tiles, world renderer | Smaller files with clear owners (TD-001) | `[IMPLEMENTED]` All seven splits done (TD-001 paid, `game.ts` at 1,672 lines): player controller (`src/game/systems/player.ts`, T-006, D-026), combat resolution (`src/game/systems/combat.ts`, T-023, D-027), pickups, drops and urns (`src/game/systems/pickups.ts`, T-024, D-028), traps (`src/game/systems/traps.ts`, T-025, D-029), arena and boss flow (`src/game/systems/arena.ts`, T-026, D-030), area grid and dynamic tiles (`src/game/systems/area.ts`, T-027, D-031) and world renderer (`src/game/systems/render.ts`, T-028, D-032) |
 | `RealmModule` interface: `load()`, `onEnter()`, `update()`, `render()`, `onLeave()`, plus its own state | Realm III and later plug in without touching `Game` (D-015) | Move Aurelheim's arrays and systems behind it |
 | Seeded RNG (`createRng(seed)`), passed down instead of calling `Math.random()` | Reproducible descents and deterministic tests (D-014) | Wrap and inject; keep `Math.random()` only for cosmetic particles |
 | Save v1 and the storage adapter | Safety for saves; Steam Cloud later (D-016) | `[IMPLEMENTED]` T-003 (`src/game/systems/save.ts`) |

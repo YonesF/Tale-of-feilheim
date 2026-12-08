@@ -8,10 +8,10 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, Save v1 | `[IMPLEMENTED]`, 83 tests |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1 | `[IMPLEMENTED]`, 92 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, a panel, Esc to title, second Begin, no console/network errors | `[IMPLEMENTED]` T-002 |
-| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames) and seeded area trace (`7` builds + `206` frames) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-023–T-027 |
+| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames) and seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-023–T-028 |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
 | Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
 | Release QA | Platform checklists | Desktop builds, Steam features | `[PROPOSED]` M9 |
@@ -163,6 +163,34 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
   - jumping during a swing preserves the active hitbox before `BLADE.activeEnd` and cancels the swing tail from
     `BLADE.activeEnd` onwards.
 
+**`tests/render.test.ts`:**
+
+- drives `WorldRenderer`, `frameKey()` and `tileHash()` (`src/game/systems/render.ts`) with a stub `WorldRendererHost`,
+  real `Feel`, shared `Body`, recording fakes for `Renderer`/`CanvasRenderingContext2D`, `Lighting`, `Particles`,
+  `PlayerController`, `Loot`, `Traps`, `BossArena`, `AreaGrid` and offscreen canvas creation, using hand-made `AreaDef`s
+  and real `crypt()` (`src/game/world/crypt.ts`) with atlas rects taken from `FRAMES`:
+  - early return before the first area, exact pass ordering across all four themes and `isAu` gating (`au !== null`);
+  - camera `alpha` clamping (`[0, 1]`), interpolation, both rounding modes (`camFollows` true vs false) and `Feel`
+    shake offset;
+  - gating for lantern, fog, dark vignette, interaction prompt (`near`, `uiBusy`, `isTouch`, door vs non-door bob),
+    wound sting (`hurtFlash`, `dying` 0.85 cap, low-health pulse in crypt and Aurelheim only), defeat haze stages and
+    Aldric's crimson eyes (`aldric` null / facing both ways), overwhelm flash `0.92` cap, fade colour/ordering, echo
+    `> 0.02` threshold and invulnerability blink (suppressed while dying);
+  - exact view-culling margins: foes and foe lights (`60 px`), entity glows (`80 px`), entity darkness lights (`90 px`),
+    and entity draws (`120 px`);
+  - `frameKey()` for every entity kind plus `.0` default fallback, and `drawEnt()` offsets, flip, live body-centre NPC
+    facing, alpha, reduced-motion freezing of Aurelheim decor only, pendulum chain links and `-ang` head rotation, and
+    no-op triggers/plates;
+  - `drawDarkness()` exact call order (sky shafts, player, entities, foes, pickups, shocks, swing light inside/outside
+    its active window, hollow-wall glint, and both rim passes with `RIM = 0.55`);
+  - `buildCaches()` and pinned `tileHash()`: skipped dynamic/air tiles (including `'F'` only in Aurelheim), every
+    theme's tile keys, kingdom grass tufts, crypt hard edges/overhang drips and `backCache` (pillars, niches, moon lip,
+    vault gradient) on real `crypt()`, Aurelheim ivory ledge posts and `0.07 × depth` shading, and `dropCaches()`;
+  - backdrops (outdoor parallax factors and flicker alpha, crypt moon clip before `backCache`, interior pillars, window
+    beam culling, `ceilGrad` caching on `camY` and `dropCeilingGradient()`) and lazy vignettes (radial gradient geometry
+    and stops, reuse across frames, and `dropVignettes()` rebuild on resize);
+  - zero `Math.random()` draws across `buildCaches()` + `render()` in all four themes.
+
 **`tests/save.test.ts`:**
 
 - empty, partial and full version 0 saves migrate losslessly to Save v1 and keep a first-time v0 backup;
@@ -276,6 +304,17 @@ exiting non-zero on any mismatch:
   `saveWrites`, `flags.ossuary`, `ossuary`/`illusory` achievements (`localStorage['yf:ach']`), `rngCalls`, and compact
   64-bit hashes (`<len>#<hex>`) of `dyn`, `g.fx.emit` calls, `tile.crypt-*`/`tile.spikes-*` `draws`, `lights` and
   `edges`.
+- **Seeded render trace (browser, fresh page after the area trace with clean `yf:adventure` and `yf:ach`):**
+  `browser.renderTrace` preloads Aurelheim, disconnects `ResizeObserver` after `g.loop.stop()` and gates recording to
+  synchronous `g.render(alpha)` calls so asynchronous resizes never pollute the log. It records `7` seeded cache builds
+  (`kingdom`, `hall`, `library`, `guild`, `cryptUnbeaten`, `cryptBeaten`, `aurelheim` via `g.enterAurelheim()`, pinning
+  `g.player.grounded = true` before each build) with sizes and `getImageData` pixel hashes of `g.view.tileCache` and
+  `g.view.backCache`, `75` frames across `6` segments (`backdrops` 11, `alphaAndShake` 7, `entitiesAndCulling` 22,
+  `darknessAndGlows` 6, `promptAndVignettes` 12, `overlaysAndBlink` 17) hashing the wrapped `g.r.ctx` display list
+  (naming images by URL filename, known caches by role+size, other canvases by first-seen order with first-draw pixel
+  hash, gradients by creation order, skipping `Lighting`'s own canvas while recording all `g.lighting` calls) plus
+  per-frame `Math.random()` count (`0` in render), and `5` full main-canvas pixel hashes (`kingdomTown`, `hall`,
+  `cryptCloister`, `aurelheimApproach`, `defeatHaze`).
 
 - `[PROPOSED]` Run `npm run measure` before and after every change to gameplay code (refactors such as T-006 and
   T-023–T-028 should keep an exact match; intentional balance changes update `tests/balance-baseline.json` via
@@ -322,6 +361,8 @@ Run it before marking a gameplay or UI task done; skip the parts the change cann
 11. Aldric: Phase II dialogue, then the defeat sequence; wake in Feilheim with "The memory fades."
 12. Reload the page: progress (souls, relics, chests, guardian) persists.
 13. Exit to the title (HUD button, map, Esc) and press Begin again: it works twice in a row.
+14. Resize the browser window during play: the canvas rescales cleanly, the camera re-frames and both vignettes rebuild
+    at the new viewport size without errors or distortion.
 
 ## Playtest harness
 
@@ -344,8 +385,9 @@ g.loop.start();                             // hand the clock back
   1. `g.enter('crypt', 'portal', false)`, then set `g.portalAppearT = 1`.
   2. Reset `g.fade = { a: 0, dir: 0, then: null }` and `g.transitioning = false`.
   3. Call `g.enterAurelheim()`.
-- **Read state** from `g.player`, `g.area`, `g.foes`, `g.ents`, `g.enter()`, `g.fade`, `g.time`, `g.maxHp`, `g.save`,
-  `g.aldric`, `g.defeatSeq`, `g.portalAppearT`, `g.clampCam()` and `g.loop.perf` (all stay on `g`). Player movement,
+- **Read state** from `g.player`, `g.area`, `g.foes`, `g.ents`, `g.enter()`, `g.r`, `g.fx`, `g.lighting`, `g.render()`,
+  `g.cam`, `g.prev`, `g.look`, `g.near`, `g.fade`, `g.time`, `g.maxHp`, `g.save`, `g.aldric`, `g.defeatSeq`,
+  `g.portalAppearT`, `g.clampCam()` and `g.loop.perf` (all stay on `g`). Player movement,
   dash, swing and animation state lives on `g.pc` (`facing`, `coyote`, `buffer`, `atk`, `atkBuffer`, `dash`,
   `dashBuffer`, `dashCd`, `dashShield`, `airDash`, `anim`, `ghosts`, `ghostT`, `bladeBox()`; T-006, D-026). Player
   health, damage and combat resolution state lives on `g.combat` (`hp`, `ward`, `inv`, `hurtT`, `shoveT`, `hurtFlash`,
@@ -354,7 +396,8 @@ g.loop.start();                             // hand the clock back
   `g.traps` (`safe`, `returning`, `crumbles`, `spikes`; T-025, D-029). Shared arena state and Forgotten Guardian boss
   flow live on `g.bossArena` (`arena`, `gates`, `boss`, `shocks`; T-026, D-030). The current area's tile grid, dynamic
   tiles, hollow wall, crypt rims, illusory wall and ground queries live on `g.grid` (`cells`, `map`, `dyn`, `cracked`,
-  `rims`, `illusoryFound`, `groundBelow()`, `solidAt()`, `groundAt()`; T-027, D-031).
+  `rims`, `illusoryFound`, `groundBelow()`, `solidAt()`, `groundAt()`; T-027, D-031). World-render offscreen caches live
+  on `g.view` (`tileCache`, `backCache`; T-028, D-032).
 - **Use it for** exact situations (a frame-perfect dash through an attack, a boss phase) and for measuring. It does
   not replace playing by hand.
 - In a narrow browser pane, real-size screenshots need a larger window or a headless browser.

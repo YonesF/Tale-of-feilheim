@@ -66,7 +66,7 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
    overwritten. Both are tested.
 4. Balance values are unchanged: tests pin them, and harness measurements (run distance, jump height, swing timing)
    match the values recorded before the change.
-5. `game.ts` is down to about 2,100 lines or less, with no change in behaviour.
+5. `game.ts` is down to about 2,100 lines or less, with no change in behaviour *(met 2026-12-08: 1,672 lines after T-028, TD-001 paid)*.
 6. Pause menu: resume, settings (four volume sliders, a screen shake toggle) and return to title. It works with
    keyboard, mouse and gamepad.
 7. The whole game can be played with a standard gamepad.
@@ -81,8 +81,8 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 
 | Field | Content |
 | --- | --- |
-| Status | **In progress** (T-001, T-015, T-002–T-006, T-023–T-027 done) |
-| Next tasks | T-028 (needs approval), T-007 → T-010 in [CURRENT_TASKS.md](CURRENT_TASKS.md) |
+| Status | **In progress** (T-001, T-015, T-002–T-006, T-023–T-028 done; M1 criteria 1–5 met) |
+| Next tasks | T-007 → T-010 in [CURRENT_TASKS.md](CURRENT_TASKS.md) |
 
 ## M2: Vertical slice, Feilheim complete (Phase 2)
 

@@ -46,6 +46,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-029 | 2026-12-08 | Traps extraction: move crumbling slabs, spike pits, timed spikes, pendulum helpers, pit return, safe-footing capture and slab/rim drawing into Node-safe `Traps` (`src/game/systems/traps.ts`) behind `TrapsHost`, with `g.traps` harness alias | Implemented |
 | D-030 | 2026-12-08 | Arena and boss flow extraction: move shared arena phase/gates and Forgotten Guardian boss flow (lock-in, boss bar, `blockByBoss()`, shockwaves, `winBoss()`, portcullis/shock drawing and lights) into Node-safe `BossArena` (`src/game/systems/arena.ts`) behind `ArenaHost`, with `g.bossArena` harness alias | Implemented |
 | D-031 | 2026-12-08 | Area grid and dynamic tiles extraction: move `cells`, `map`, `dyn`, `cracked`, `rims`, `illusoryFound`, pure `cellOfTile()` legend, tile scan, crypt rims, random groups, ground queries, hollow wall, illusory wall and dynamic-tile/rim drawing into Node-safe `AreaGrid` (`src/game/systems/area.ts`) behind `AreaHost`, with `g.grid` harness alias | Implemented |
+| D-032 | 2026-12-08 | World renderer extraction: move tile/back-wall caches, backdrops, ceiling gradient, entity drawing, `frameKey()`, `tileHash()`, crypt darkness/glows, dynamic-tile dispatch, vignettes and ending overlays into Node-safe `WorldRenderer` (`src/game/systems/render.ts`) behind `WorldRendererHost` + `WorldRendererDeps`, with `g.view` harness alias | Implemented |
 
 ### D-001: A standalone game project
 
@@ -436,6 +437,61 @@ The places stay; the portfolio panels go.
   (`tests/area.test.ts`, 9 tests), inline hollow-wall and illusory-wall constants are proposed under TD-028,
   `tests/adventure.test.ts`'s copied legend stays for T-016 (TD-006), BUG-003 / BUG-005 / TD-021 / TD-022 stay
   unchanged, and D-014 and D-015 stay Proposed.
+
+### D-032: World renderer extraction (T-028)
+
+- **Approval:** the owner approved T-028 on 2026-12-08 under CLAUDE.md rule 2 as the final split in TD-001's
+  extraction order (no further `game.ts` splits are proposed; D-014 and D-015 stay Proposed).
+- **What:** move world rendering out of `Game` into `src/game/systems/render.ts` (`WorldRenderer`, 850 lines, plus
+  exported pure `frameKey()` and `tileHash()`), keeping `Game.render(alpha = 1)` as a one-line delegate
+  (`this.view.render(alpha);`), with no behaviour change and zero `Math.random()` draws:
+  - Caches: `tileCache`, `backCache`, `buildCaches()`, `blitCache()`, `tileHash()`, `dropCaches()`.
+  - Backdrops and ceiling gradient: `drawOutdoorBackdrop()`, `drawSky()`, `drawCryptBackdrop()`,
+    `drawInteriorBackdrop()`, `groundScreenY()`, `SKY_TOP`, `ceilGrad` / `ceilGradY`, `dropCeilingGradient()`.
+  - Entities: `drawEnt()`, `ANIMATED`, and exported pure `frameKey()` (still used by `Game.buildArea()` to size each
+    entity).
+  - Light and dynamic-tile dispatch: `drawDarkness()`, its `lights` scratch array, `RIM` (`0.55`), and
+    `drawDynamicTiles()` (calling `AreaGrid.drawDynamicTiles()`, then `Traps.drawSlabs()`, then `BossArena.drawGates()`).
+  - Frame composition and overlays (`render()`): camera alpha clamp/interpolation/rounding/shake, entity/foe/glow/light
+    culling, glows, outdoor fog, interaction prompt, lazy vignettes (`vignette`, `hurtVignette`, `makeVignette()`,
+    `dropVignettes()`), wound sting, defeat haze with Aldric's crimson eyes, overwhelm flash, fade, echo text, and the
+    `Images` bundle (`img`, dropped from `Game` once its last reader moved).
+- **The interface:**
+  - Node-safe: no `window`, `document` or `import.meta.env` at import time; offscreen canvases are created through
+    `WorldRendererHost.createCanvas()` (implemented in `Game` with `document.createElement('canvas')`, and faked in
+    Node tests). Nothing is imported at runtime from `src/game/aurelheim/` (type-only imports only),
+    `src/game/data/aurelheim.ts`, or `src/game/world/areas.ts` (`tileSize` is passed via deps so TD-020 stays isolated);
+    `FRAMES` (`generated/atlas.ts`) and `BLADE` (`data/player.ts`) are Node-safe.
+  - Shared objects (`WorldRendererDeps`): holds the live engine and system instances owned by `Game` directly (`r`,
+    `lighting`, `fx`, `feel`, `body`, `pc`, `combat`, `loot`, `traps`, `bossArena`, `grid`, `img`, `tileSize`), so
+    harness method wraps on `g.lighting`, `g.r` and `g.r.ctx` work unchanged.
+  - Host (`WorldRendererHost`): exposes read-only getters for live render-read state (`area`, `ents`, `foes`, `time`,
+    `reduced`, `near`, `uiBusy`, `isTouch`, `cam`, `prev`, `camFollows`, `portalAppearT`, `au`, `auBarricades`,
+    `auTimedGate`, `auProjectiles`, `auBeams`, `auRunes`, `auSlashes`, `auBarks`, `aldric`, `defeatSeq`,
+    `overwhelmFlash`, `fade`, `fadeColor`, `echoText`, `echoAlpha`) plus `createCanvas()`. Nothing is cached across
+    frames except the existing caches, ceiling gradient and lazy vignettes; resets remain exact (`resize()` calls
+    `dropVignettes()`, `enter()` calls `dropCeilingGradient()`, `destroy()` calls `dropCaches()` — no blanket
+    `reset()`).
+  - Held on `Game.view`; `tileCache` and `backCache` keep their names.
+- **What stays in `Game` (and why):** `render(alpha = 1)` as a one-line delegate (`Loop`, `resize()`, the harness and
+  `smoke` call it); `loop`, `update()` and `emitAmbient()` (simulation drawing `Math.random()`); camera (`cam`, `prev`,
+  `look`, `camFollows`, `camY()`, `clampCam()`); `resize()`, `enter()`, `buildArea()` and `destroy()` (calling the
+  three narrow renderer hooks at the exact original points); shared engine objects (`r`, `fx`, `feel`, `lighting`);
+  simulation and realm state that the renderer only reads (`area`, `ents`, `foes`, `time`, `reduced`, `near`,
+  `portalAppearT`, `au`, `au*`, `aldric`, `defeatSeq`, `overwhelmFlash`, `fade`, `fadeColor`, `echoText`, `echoAlpha`,
+  owned by `update()` and realm code until T-022 / D-015); `STONE`, `INTERACTIVE` and `Ent`; and Aurelheim's own
+  drawing in `src/game/aurelheim/render.ts`.
+- **Harness alias and render trace:** `scripts/measure.ts` routes cache reads in the new render trace through one
+  `const vw = g;` alias on untouched code (`cb7c5e9`), switched in one line to `const vw = g.view;` during extraction
+  (`5c1c7cc`), and adds seeded `browser.renderTrace` (7 area cache builds + 75 frames across 6 frame segments + 5
+  full-canvas pixel hashes, disconnecting `ResizeObserver` and gating recording to synchronous `g.render(alpha)`),
+  proved against all 20 intentional breaks before extraction, with `tests/balance-baseline.json` byte-identical from
+  commit `cb7c5e9` to `HEAD`.
+- **Consequences:** `src/game/game.ts` shrinks from 2,217 to 1,672 lines (−545 lines; −1,253 lines total since 2,925
+  before T-006), completing TD-001's extraction order and meeting M1 acceptance criterion 5 (≤ ~2,100 lines; **TD-001
+  Paid**). `WorldRenderer`, `frameKey()` and `tileHash()` are unit-tested in Node (`tests/render.test.ts`, 9 tests),
+  visibility/gameplay render numbers are proposed under TD-029, Aurelheim remains lazy-loaded in its own Vite chunk,
+  and D-014 and D-015 stay Proposed.
 
 ## Open questions
 
