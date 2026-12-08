@@ -2841,7 +2841,496 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     })()`);
 
     assertNoErrors('loot trace');
-    return { ...result, spawns, trace, combatTrace, lootTrace };
+
+    // Fresh page for the seeded trap trace (T-025) so no prior timers or state carry over.
+    await cdp.send('Page.navigate', { url: baseUrl });
+    await waitFor(
+      `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
+      'title screen ready for trap trace',
+    );
+    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await waitFor(
+      `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
+      'fresh game mounted for trap trace',
+    );
+
+    const trapTrace = await cdp.evaluate<Record<string, string[]>>(`(async () => {
+      const DT = 1 / 60;
+      const T = 16;
+      const g = window.__game;
+      const pc = g.pc;
+      const cb = g.combat;
+      const lt = g.loot;
+      const tp = g;
+      g.loop.stop();
+
+      // Preload Aurelheim BEFORE any crypt segment enters so no async load resolves mid-trace.
+      await g.preloadAurelheim();
+
+      const makeSeeded = (seed) => {
+        let s = seed >>> 0;
+        return () => {
+          s = (s + 0x6d2b79f5) >>> 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      };
+
+      const hashList = (items) => {
+        let h1 = 0x811c9dc5 >>> 0;
+        let h2 = 0x9e3779b9 >>> 0;
+        for (let i = 0; i < items.length; i++) {
+          const str = items[i];
+          for (let j = 0; j < str.length; j++) {
+            const c = str.charCodeAt(j);
+            h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+            h2 = Math.imul((h2 + c + ((h2 << 6) >>> 0) + (h2 >>> 2)) >>> 0, 0x85ebca6b) >>> 0;
+          }
+          h1 = Math.imul(h1 ^ 0xff, 0x01000193) >>> 0;
+          h2 = Math.imul(h2 ^ 0xa5, 0xc2b2ae35) >>> 0;
+        }
+        return items.length + '#' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+      };
+
+      const origRandom = Math.random;
+      let rngCalls = 0;
+      let seededFn = makeSeeded(0x7a900001);
+      Math.random = () => {
+        rngCalls++;
+        return seededFn();
+      };
+
+      const origFxEmit = g.fx.emit.bind(g.fx);
+      let fxEmits = 0;
+      g.fx.emit = (...args) => {
+        fxEmits++;
+        return origFxEmit(...args);
+      };
+
+      const origDrawFeet = g.r.drawFeet.bind(g.r);
+      const origDraw = g.r.draw.bind(g.r);
+      const origEdge = g.lighting.edge.bind(g.lighting);
+      const origTranslate = g.r.ctx.translate.bind(g.r.ctx);
+      const origRotate = g.r.ctx.rotate.bind(g.r.ctx);
+
+      let drawLog = [];
+      let edgeLog = [];
+      let pendulumLog = [];
+      let inDrawFeet = false;
+      let lastTx = 0;
+      let lastTy = 0;
+
+      const isTrapSprite = (key) => key.startsWith('tile.spikes-') || key.startsWith('tile.crumble-');
+      const fmtDraw = (tag, key, x, y, flip, alpha, tint) =>
+        tag + ':' + key + '@' + x + ',' + y + ',' + (flip ? 1 : 0) + ',' + (alpha === undefined ? 1 : alpha) + ',' + (tint ?? '');
+
+      g.r.drawFeet = (key, x, y, flip = false, alpha = 1, tint) => {
+        if (isTrapSprite(key)) drawLog.push(fmtDraw('F', key, x, y, flip, alpha, tint));
+        inDrawFeet = true;
+        try {
+          return origDrawFeet(key, x, y, flip, alpha, tint);
+        } finally {
+          inDrawFeet = false;
+        }
+      };
+      g.r.draw = (key, x, y, flip = false, alpha = 1, tint) => {
+        if (!inDrawFeet && isTrapSprite(key)) drawLog.push(fmtDraw('D', key, x, y, flip, alpha, tint));
+        return origDraw(key, x, y, flip, alpha, tint);
+      };
+      g.lighting.edge = (x, y, len, strength) => {
+        edgeLog.push(x + ',' + y + ',' + len + ',' + strength);
+        return origEdge(x, y, len, strength);
+      };
+      // Pendulum head is the only call site in render() that calls ctx.translate followed by ctx.rotate.
+      g.r.ctx.translate = (x, y) => {
+        lastTx = x;
+        lastTy = y;
+        return origTranslate(x, y);
+      };
+      g.r.ctx.rotate = (angle) => {
+        pendulumLog.push(lastTx + ',' + lastTy + ',' + angle);
+        return origRotate(angle);
+      };
+
+      const placePlayer = (x, yOpt) => {
+        const groundY = g.groundBelow(x);
+        g.player.x = x;
+        g.player.y = yOpt !== undefined ? yOpt : groundY - g.player.h;
+        g.player.vx = 0;
+        g.player.vy = 0;
+        g.player.grounded = yOpt === undefined;
+        g.look = pc.facing * 24;
+        g.cam.x = g.clampCam(g.player.x - g.r.w / 2);
+        g.prev = { x: g.player.x, y: g.player.y, cam: g.cam.x };
+      };
+
+      const resetTrapSeg = (seed, opts = {}) => {
+        seededFn = makeSeeded(seed);
+        if (g.ui.panelOpen) {
+          g.ui.closePanel();
+          g.loop.stop();
+        }
+        if (g.ui.busy) g.ui.endDialogue();
+        g.reduced = Boolean(opts.reduced);
+        g.save.character.relics = [...(opts.relics ?? [])];
+        g.save.progress.flags.guardian = false;
+        g.save.progress.flags.ossuary = false;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.transitioning = false;
+        g.defeatSeq = null;
+        if (opts.area) {
+          g.enter(opts.area, opts.spawn ?? 'entry', false);
+        }
+        g.blessing = null;
+        cb.ward = 0;
+        cb.hp = opts.hp ?? g.maxHp;
+        cb.inv = 0;
+        cb.hurtT = 0;
+        cb.shoveT = 0;
+        cb.hurtFlash = 0;
+        cb.dying = null;
+        tp.returning = false;
+        g.sitting = false;
+        g.resting = 0;
+        g.awakeningT = 0;
+        g.transitioning = false;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.time = opts.time ?? 0;
+        g.feel.reset();
+        g.input.uiCapture = false;
+        g.input.clear();
+        lt.pickups = [];
+        g.foes = [];
+        g.shocks = [];
+        g.tip = null;
+        pc.atk = null;
+        pc.atkBuffer = 0;
+        pc.dash = null;
+        pc.dashBuffer = 0;
+        pc.dashCd = 0;
+        pc.dashShield = 0;
+        pc.airDash = true;
+        pc.facing = opts.facing ?? 1;
+        pc.anim = { name: 'idle', frame: 0, t: 0 };
+        pc.ghosts = [];
+        pc.ghostT = 0;
+        pc.coyote = 0.1;
+        pc.buffer = 0;
+        if (opts.x !== undefined) {
+          placePlayer(opts.x, opts.y);
+          if (opts.grounded !== undefined) g.player.grounded = opts.grounded;
+        }
+      };
+
+      const stepTrapFrame = (out) => {
+        rngCalls = 0;
+        fxEmits = 0;
+        drawLog = [];
+        edgeLog = [];
+        pendulumLog = [];
+        g.update(DT);
+        g.render(1);
+        const p = g.player;
+        const cols = g.map.cols;
+        const slabStrings = tp.crumbles.map(
+          (s) => s.c + ',' + s.r + ',' + s.state + ',' + s.t + ',' + g.cells[s.r * cols + s.c],
+        );
+        out.push(
+          p.x + ',' + p.y + ',' + p.vx + ',' + p.vy + ',' + (p.grounded ? 1 : 0) +
+          '|' + cb.hp + ',' + cb.inv + ',' + g.cam.x +
+          '|' + tp.safe.x + ',' + tp.safe.y + ',' + (tp.returning ? 1 : 0) +
+          '|' + g.fade.a + ',' + g.fade.dir +
+          '|' + g.prev.x + ',' + g.prev.y +
+          '|' + hashList(slabStrings) +
+          '|' + rngCalls + ',' + fxEmits +
+          '|' + hashList(drawLog) +
+          '|' + hashList(edgeLog) +
+          '|' + pendulumLog.join(';'),
+        );
+      };
+
+      try {
+        // ── Segment 1: slabs ────────────────────────────────────────────────
+        // - left half of (53,10)-(54,10): crack + partner 1-frame offset, fall (cell Air + burst + drop), return after 3 s
+        // - right half of (55,8)-(56,8): opposite 1-frame offset, blocked return while player overlaps top 8 px, return on clear
+        // - (70,11)-(71,11) with g.reduced = true: no wobble and burst count halved (3 instead of 6)
+        const slabs = [];
+        resetTrapSeg(0x7a01, { area: 'crypt', spawn: 'entry' });
+        // 1a. Step on left half (53, 10); partner (54, 10) is later in array so gets t += dt on same frame.
+        placePlayer(53 * T + 3, 10 * T - g.player.h);
+        g.player.grounded = true;
+        // Record cracking (0.5 s) + falling sprite (0.5 s) + player dropping through
+        for (let i = 0; i < 64; i++) stepTrapFrame(slabs);
+        const s53 = tp.crumbles.find((s) => s.c === 53 && s.r === 10);
+        const s54 = tp.crumbles.find((s) => s.c === 54 && s.r === 10);
+        if (!s53 || !s54 || s53.state !== 2 || s54.state !== 2 || g.cells[10 * g.map.cols + 53] !== 0) {
+          throw new Error('trapTrace: (53,10)-(54,10) did not fall cleanly');
+        }
+        // Advance quietly through empty mid-wait (t ~ 0.55 -> 2.55) keeping player safely on pillar (57,10)
+        placePlayer(57 * T + 3, 10 * T - g.player.h);
+        g.player.grounded = true;
+        tp.returning = false;
+        g.fade = { a: 0, dir: 0, then: null };
+        for (let i = 0; i < 120; i++) g.update(DT);
+        // Record fade-in (t > 2.6) and return to whole (t > 3.0)
+        for (let i = 0; i < 36; i++) stepTrapFrame(slabs);
+        if (s53.state !== 0 || s54.state !== 0 || g.cells[10 * g.map.cols + 53] !== 2) {
+          throw new Error('trapTrace: (53,10)-(54,10) did not return to OneWay after 3 s');
+        }
+
+        // 1b. Right half of (55, 8)-(56, 8): partner (55, 8) is earlier in array (opposite 1-frame offset).
+        resetTrapSeg(0x7a02, { area: 'crypt', spawn: 'entry' });
+        placePlayer(56 * T + 3, 8 * T - g.player.h);
+        g.player.grounded = true;
+        for (let i = 0; i < 36; i++) stepTrapFrame(slabs);
+        const s55 = tp.crumbles.find((s) => s.c === 55 && s.r === 8);
+        const s56 = tp.crumbles.find((s) => s.c === 56 && s.r === 8);
+        if (!s55 || !s56 || s55.state !== 2 || s56.state !== 2) {
+          throw new Error('trapTrace: (55,8)-(56,8) did not fall');
+        }
+        // Advance fallen wait on safe ledge (51, 6) until just before t = 3.0
+        placePlayer(52 * T, 6 * T - g.player.h);
+        g.player.grounded = true;
+        for (let i = 0; i < 168; i++) g.update(DT);
+        // Position player overlapping top 8 px of (56, 8) (y in [128, 136]) so return is blocked while falling past it
+        placePlayer(56 * T + 3, 8 * T - g.player.h + 4);
+        g.player.grounded = false;
+        let sawBlocked = false;
+        for (let i = 0; i < 24; i++) {
+          stepTrapFrame(slabs);
+          if (s56.state === 2 && s56.t > 3) sawBlocked = true;
+        }
+        if (!sawBlocked || s56.state !== 0) {
+          throw new Error('trapTrace: blocked slab return did not block then restore (sawBlocked=' + sawBlocked + ', state=' + s56.state + ')');
+        }
+
+        // 1c. (70, 11)-(71, 11) fall with g.reduced = true (no wobble, burst halved)
+        resetTrapSeg(0x7a03, { area: 'crypt', spawn: 'entry', reduced: true });
+        placePlayer(70 * T + 3, 11 * T - g.player.h);
+        g.player.grounded = true;
+        let reducedFallFx = 0;
+        for (let i = 0; i < 36; i++) {
+          stepTrapFrame(slabs);
+          if (i >= 28 && i <= 33) reducedFallFx += fxEmits;
+        }
+        const s70 = tp.crumbles.find((s) => s.c === 70 && s.r === 11);
+        if (!s70 || s70.state !== 2 || reducedFallFx === 0) {
+          throw new Error('trapTrace: reduced-motion slab fall failed (state=' + s70?.state + ', fx=' + reducedFallFx + ')');
+        }
+        g.reduced = false;
+
+        // ── Segment 2: safeFooting ──────────────────────────────────────────
+        // - recorded on solid ground (walking & landing), not half over ledge, not in air,
+        //   not on OneWay plank or crumbling slab, and not while dying
+        const safeFooting = [];
+        resetTrapSeg(0x7a04, { area: 'crypt', spawn: 'entry' });
+        // Start slightly airborne over solid col 46, land on solid ground, walk right across col 46 -> col 47 edge
+        placePlayer(46 * T + 2, 12 * T - g.player.h - 4);
+        g.player.grounded = false;
+        g.input.down.add('right');
+        for (let i = 0; i < 22; i++) stepTrapFrame(safeFooting);
+        g.input.down.clear();
+        const solidSafeX = tp.safe.x;
+        // Stand half over the right edge of solid col 47 (left foot on col 47 Solid, right foot over col 48 Air)
+        placePlayer(47 * T + 10, 12 * T - g.player.h);
+        g.player.grounded = true;
+        for (let i = 0; i < 4; i++) stepTrapFrame(safeFooting);
+        if (tp.safe.x !== solidSafeX) {
+          throw new Error('trapTrace: safe footing updated while half over ledge');
+        }
+        // Stand on OneWay plank (49, 11) and crumbling slab (53, 10) -> safe must NOT update
+        placePlayer(49 * T + 3, 11 * T - g.player.h);
+        g.player.grounded = true;
+        for (let i = 0; i < 4; i++) stepTrapFrame(safeFooting);
+        placePlayer(53 * T + 3, 10 * T - g.player.h);
+        g.player.grounded = true;
+        for (let i = 0; i < 4; i++) stepTrapFrame(safeFooting);
+        if (tp.safe.x !== solidSafeX) {
+          throw new Error('trapTrace: safe footing updated on OneWay tile');
+        }
+        // Die on solid ground at col 44 -> safe must NOT update while dying
+        placePlayer(44 * T + 2, 12 * T - g.player.h);
+        g.player.grounded = true;
+        cb.hp = 1;
+        cb.hurtPlayer(1, 45 * T);
+        for (let i = 0; i < 8; i++) stepTrapFrame(safeFooting);
+        if (!cb.dying || tp.safe.x !== solidSafeX) {
+          throw new Error('trapTrace: safe footing updated while dying');
+        }
+
+        // ── Segment 3: timedSpikes ──────────────────────────────────────────
+        // - full 2.4 s cycle standing on (73, 11): phases 0 -> 1 -> 2 (hurt + vy = -230 + invuln stay) -> 1 -> 0
+        // - standing on bared timed spikes while playerActive() is false (g.resting > 0, shrine rest), then true
+        const timedSpikes = [];
+        resetTrapSeg(0x7a05, { area: 'crypt', spawn: 'cloister', time: 0 });
+        placePlayer(73 * T + 2, 12 * T - g.player.h);
+        g.player.grounded = true;
+        let sawBounceVy = false;
+        for (let i = 0; i < 146; i++) {
+          stepTrapFrame(timedSpikes);
+          if (g.player.vy === -230) sawBounceVy = true;
+        }
+        if (!sawBounceVy || cb.hp >= g.maxHp) {
+          throw new Error('trapTrace: timed spike cycle did not hurt & bounce to -230 (hp=' + cb.hp + ')');
+        }
+
+        // Standing on bared timed spike while playerActive() is false (g.resting = 0.1), then true as resting expires
+        resetTrapSeg(0x7a06, { area: 'crypt', spawn: 'cloister', time: 1.55 });
+        placePlayer(73 * T + 2, 12 * T - g.player.h);
+        g.player.grounded = true;
+        g.resting = 0.1;
+        for (let i = 0; i < 5; i++) stepTrapFrame(timedSpikes);
+        if (cb.hp !== g.maxHp) throw new Error('trapTrace: timed spike hurt player while resting (playerActive=false)');
+        for (let i = 0; i < 6; i++) stepTrapFrame(timedSpikes);
+        if (cb.hp !== g.maxHp - 1) throw new Error('trapTrace: timed spike did not hurt once resting ended');
+
+        // ── Segment 4: spikePits ────────────────────────────────────────────
+        // - full health fall onto (48, 13): damage, faster fade, lands on solid row 14 during fade (safe must not move),
+        //   teleport to safe, prev snapped, fade back out
+        // - fall while invulnerable: no damage, still returns
+        // - lethal fall at 1 heart: death, no pitReturn, then respawn
+        // - dashing across pit spike with dashShield > 0 and inv = 0: nothing
+        const spikePits = [];
+        resetTrapSeg(0x7a07, { area: 'crypt', spawn: 'entry' });
+        placePlayer(47 * T - 2, 12 * T - g.player.h);
+        g.player.grounded = true;
+        stepTrapFrame(spikePits);
+        stepTrapFrame(spikePits);
+        const pitSafeX = tp.safe.x;
+        const pitSafeY = tp.safe.y;
+        // 4a. Fall into pit at col 48, row 13 at full health: damage, faster fade, teleport to safe, prev snapped, fade out
+        placePlayer(48 * T + 2, 13 * T + 10 - g.player.h);
+        g.player.grounded = false;
+        g.player.vy = 80;
+        for (let i = 0; i < 32; i++) stepTrapFrame(spikePits);
+        if (cb.hp !== g.maxHp - 1 || tp.safe.x !== pitSafeX || tp.safe.y !== pitSafeY || Math.abs(g.player.x - pitSafeX) > 1 || cb.inv <= 0) {
+          throw new Error('trapTrace: full-health pit return failed (hp=' + cb.hp + ', x=' + g.player.x + ')');
+        }
+        // 4b. Fall again while still invulnerable: 0 damage, lands on solid row 14 during the fade (safe must not move), still returns
+        const hpBeforeInvPit = cb.hp;
+        placePlayer(48 * T + 2, 13 * T + 10 - g.player.h);
+        g.player.grounded = false;
+        g.player.vy = 80;
+        let sawGroundedDuringReturn = false;
+        for (let i = 0; i < 28; i++) {
+          stepTrapFrame(spikePits);
+          if (tp.returning && g.player.grounded) sawGroundedDuringReturn = true;
+        }
+        if (!sawGroundedDuringReturn || cb.hp !== hpBeforeInvPit || tp.safe.x !== pitSafeX || tp.safe.y !== pitSafeY || Math.abs(g.player.x - pitSafeX) > 1) {
+          throw new Error('trapTrace: invulnerable pit return failed (groundedDuringReturn=' + sawGroundedDuringReturn + ', hp=' + cb.hp + ', x=' + g.player.x + ')');
+        }
+        // 4c. Lethal fall at 1 heart: death, NO pitReturn, then respawn after respawnDelay
+        resetTrapSeg(0x7a08, { area: 'crypt', spawn: 'entry', hp: 1 });
+        placePlayer(47 * T - 2, 12 * T - g.player.h);
+        g.player.grounded = true;
+        stepTrapFrame(spikePits);
+        placePlayer(48 * T + 2, 13 * T + 10 - g.player.h);
+        g.player.grounded = false;
+        g.player.vy = 80;
+        for (let i = 0; i < 10; i++) stepTrapFrame(spikePits);
+        if (!cb.dying || tp.returning || g.fade.dir !== 0) {
+          throw new Error('trapTrace: lethal pit spike must kill without pitReturn');
+        }
+        // Advance dying timer through most of respawnDelay (2.3 s), then record respawn trigger & fade
+        for (let i = 0; i < 126; i++) g.update(DT);
+        for (let i = 0; i < 32; i++) stepTrapFrame(spikePits);
+        if (cb.dying || cb.hp !== g.maxHp) {
+          throw new Error('trapTrace: lethal pit respawn did not finish (dying=' + Boolean(cb.dying) + ', hp=' + cb.hp + ')');
+        }
+        // 4d. Real dash across pit spike with dashShield > 0 and inv = 0: nothing happens
+        resetTrapSeg(0x7a09, { area: 'crypt', spawn: 'entry' });
+        placePlayer(48 * T - 8, 13 * T + 10 - g.player.h);
+        g.player.grounded = false;
+        pc.facing = 1;
+        g.input.pressed.add('dash');
+        for (let i = 0; i < 10; i++) stepTrapFrame(spikePits);
+        if (cb.hp !== g.maxHp || tp.returning) {
+          throw new Error('trapTrace: dash shield with inv=0 should ignore pit spike (hp=' + cb.hp + ', returning=' + tp.returning + ')');
+        }
+
+        // ── Segment 5: pendulumAndReload ────────────────────────────────────
+        // - hit swinging right (t = 0) -> knockback right (vx > 0)
+        // - hit swinging left (t = 1.1) -> knockback left (vx < 0)
+        // - pass while invulnerable -> no damage
+        // - near miss just outside pendulumHitRadius (13 px), then hit when head swings in
+        // - leave crypt to kingdom and return -> slabs & spikes rebuilt in tile order, fallen slab whole again
+        const pendulumAndReload = [];
+        // 5a. Swinging right (t = 0, head at (960, 130), moving = +1)
+        resetTrapSeg(0x7a0a, { area: 'crypt', spawn: 'entry', time: 0 });
+        placePlayer(955, 118);
+        g.player.grounded = false;
+        for (let i = 0; i < 8; i++) stepTrapFrame(pendulumAndReload);
+        if (cb.hp !== g.maxHp - 1 || g.player.vx <= 0) {
+          throw new Error('trapTrace: rightward pendulum hit expected vx > 0 (hp=' + cb.hp + ', vx=' + g.player.vx + ')');
+        }
+        // 5b. Swinging left (t = 1.1 = period/2, head at (960, 130), moving = -1)
+        resetTrapSeg(0x7a0b, { area: 'crypt', spawn: 'entry', time: 1.1 });
+        placePlayer(955, 118);
+        g.player.grounded = false;
+        for (let i = 0; i < 6; i++) stepTrapFrame(pendulumAndReload);
+        if (cb.hp !== g.maxHp - 1 || g.player.vx >= 0) {
+          throw new Error('trapTrace: leftward pendulum hit expected vx < 0 (hp=' + cb.hp + ', vx=' + g.player.vx + ')');
+        }
+        // 5c. Pass through head while still invulnerable -> 0 damage
+        const hpBeforeInvPend = cb.hp;
+        placePlayer(955, 118);
+        g.player.grounded = false;
+        for (let i = 0; i < 4; i++) stepTrapFrame(pendulumAndReload);
+        if (cb.hp !== hpBeforeInvPend) {
+          throw new Error('trapTrace: pendulum hit player while invulnerable');
+        }
+        // 5d. Near miss just outside pendulumHitRadius (9 px), then hit as head swings right into range
+        resetTrapSeg(0x7a0c, { area: 'crypt', spawn: 'entry', time: 0 });
+        placePlayer(973, 118); // hurtBox.x = 974; at t = DT hx = 964.04 -> dist = 9.96 >= 9 (miss); frame 2 hx = 968.07 -> dist = 5.93 < 9 (hit)
+        g.player.grounded = false;
+        stepTrapFrame(pendulumAndReload);
+        if (cb.hp !== g.maxHp) {
+          throw new Error('trapTrace: pendulum near-miss (dist ~9.96 >= 9) should not hit');
+        }
+        stepTrapFrame(pendulumAndReload);
+        if (cb.hp !== g.maxHp - 1) {
+          throw new Error('trapTrace: pendulum should hit once head swings inside radius');
+        }
+        // 5e. Leave crypt with a fallen slab and return: slabs & spikes rebuilt in tile order, slab whole again
+        resetTrapSeg(0x7a0d, { area: 'crypt', spawn: 'entry' });
+        placePlayer(53 * T + 3, 10 * T - g.player.h);
+        g.player.grounded = true;
+        for (let i = 0; i < 34; i++) g.update(DT);
+        if (tp.crumbles.find((s) => s.c === 53 && s.r === 10)?.state !== 2) {
+          throw new Error('trapTrace: setup slab did not fall before area leave');
+        }
+        stepTrapFrame(pendulumAndReload);
+        g.enter('kingdom', 'crypt', false);
+        g.fade = { a: 0, dir: 0, then: null };
+        stepTrapFrame(pendulumAndReload);
+        if (tp.crumbles.length !== 0 || tp.spikes.length !== 0) {
+          throw new Error('trapTrace: kingdom should have 0 slabs and 0 spikes');
+        }
+        g.enter('crypt', 'entry', false);
+        g.fade = { a: 0, dir: 0, then: null };
+        g.foes = [];
+        stepTrapFrame(pendulumAndReload);
+        const rebuilt53 = tp.crumbles.find((s) => s.c === 53 && s.r === 10);
+        if (!rebuilt53 || rebuilt53.state !== 0 || g.cells[10 * g.map.cols + 53] !== 2 || tp.spikes.length === 0) {
+          throw new Error('trapTrace: crypt reload did not restore slabs/spikes');
+        }
+
+        return { slabs, safeFooting, timedSpikes, spikePits, pendulumAndReload };
+      } finally {
+        Math.random = origRandom;
+        g.fx.emit = origFxEmit;
+        g.r.drawFeet = origDrawFeet;
+        g.r.draw = origDraw;
+        g.lighting.edge = origEdge;
+        g.r.ctx.translate = origTranslate;
+        g.r.ctx.rotate = origRotate;
+        g.reduced = false;
+      }
+    })()`);
+
+    assertNoErrors('trap trace');
+    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace };
   });
 }
 
@@ -2977,6 +3466,64 @@ function diffLootTraceFrame(path: string, expected: string, actual: string, out:
   }
 }
 
+function diffTrapTraceFrame(path: string, expected: string, actual: string, out: string[]): void {
+  const parse = (s: string) => {
+    const [
+      bodyPart = '',
+      combatCamPart = '',
+      safePart = '',
+      fadePart = '',
+      prevPart = '',
+      slabsPart = '',
+      countsPart = '',
+      drawsPart = '',
+      edgesPart = '',
+      pendulumPart = '',
+    ] = s.split('|');
+    const [x = '', y = '', vx = '', vy = '', grounded = ''] = bodyPart.split(',');
+    const [hp = '', inv = '', camX = ''] = combatCamPart.split(',');
+    const [safeX = '', safeY = '', returning = ''] = safePart.split(',');
+    const [fadeA = '', fadeDir = ''] = fadePart.split(',');
+    const [prevX = '', prevY = ''] = prevPart.split(',');
+    const [rngCalls = '', fxEmits = ''] = countsPart.split(',');
+    return {
+      'player.x': x,
+      'player.y': y,
+      'player.vx': vx,
+      'player.vy': vy,
+      'player.grounded': grounded,
+      hp,
+      inv,
+      'cam.x': camX,
+      'safe.x': safeX,
+      'safe.y': safeY,
+      returning,
+      'fade.a': fadeA,
+      'fade.dir': fadeDir,
+      'prev.x': prevX,
+      'prev.y': prevY,
+      slabs: slabsPart,
+      rngCalls,
+      fxEmits,
+      draws: drawsPart,
+      edges: edgesPart,
+      pendulum: pendulumPart,
+    };
+  };
+  const exp = parse(expected);
+  const act = parse(actual);
+  let reported = false;
+  for (const field of Object.keys(exp) as Array<keyof typeof exp>) {
+    if (exp[field] !== act[field]) {
+      out.push(`${path}.${field}: expected ${JSON.stringify(exp[field])}, got ${JSON.stringify(act[field])}`);
+      reported = true;
+    }
+  }
+  if (!reported) {
+    out.push(`${path}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
+}
+
 function diffValues(expected: unknown, actual: unknown, path = '', out: string[] = []): string[] {
   if (Object.is(expected, actual)) return out;
   if (typeof expected === 'string' && typeof actual === 'string') {
@@ -2990,6 +3537,10 @@ function diffValues(expected: unknown, actual: unknown, path = '', out: string[]
     }
     if (path.startsWith('browser.lootTrace.')) {
       diffLootTraceFrame(path, expected, actual, out);
+      return out;
+    }
+    if (path.startsWith('browser.trapTrace.')) {
+      diffTrapTraceFrame(path, expected, actual, out);
       return out;
     }
   }
