@@ -2539,8 +2539,8 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         for (let i = 0; i < 30; i++) stepLootFrame(dropsAndMotion);
         if (lt.pickups[0].y < 185) throw new Error('lootTrace: ledge soul did not fall to floor below (y=' + lt.pickups[0].y + ')');
 
-        // 1c. Urn broken by blade, souls collected
-        resetLootSeg(0x10a3, { area: 'crypt', spawn: 'entry' });
+        // 1c. Urn broken by blade, souls collected (seed chosen so urn soul-count draw differs before vs after clay burst)
+        resetLootSeg(0x10a5, { area: 'crypt', spawn: 'entry' });
         g.foes = [];
         const urn = g.ents.find((e) => e.kind === 'urn' && !e.done);
         if (!urn) throw new Error('lootTrace: no urn in crypt');
