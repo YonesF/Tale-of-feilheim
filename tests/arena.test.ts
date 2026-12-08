@@ -495,6 +495,17 @@ test('blockByBoss() pushes out on each side, zeroes vx only when moving in, resp
   assert.equal(rig.body.x, hb.x - rig.body.w);
   assert.equal(rig.body.vx, 0);
 
+  // 1b) Side choice uses player centre (p.x + p.w / 2), not left edge p.x:
+  // boss.x strictly between p.x and centre -> pushed RIGHT
+  rig.body.x = boss.x - 3; // left = boss.x - 3 < boss.x, centre = boss.x + 2 >= boss.x
+  rig.body.vx = 0;
+  rig.bossArena.blockByBoss();
+  assert.equal(rig.body.x, hb.x + hb.w, 'boss.x between left edge and centre pushes right');
+  // boss.x strictly between centre and right edge -> pushed LEFT
+  rig.body.x = boss.x - 7; // centre = boss.x - 2 < boss.x, right = boss.x + 3 > boss.x
+  rig.bossArena.blockByBoss();
+  assert.equal(rig.body.x, hb.x - rig.body.w, 'boss.x between centre and right edge pushes left');
+
   // 2) Left side, moving away from boss (vx < 0): pushed out, vx preserved
   rig.body.x = boss.x - 8;
   rig.body.vx = -80;
@@ -583,39 +594,63 @@ test('shocks travel, stop at walls, expire at duration, knock back both ways, an
   assert.equal(atBoundary.calls, 1);
   assert.equal(rig.particles.length, 0);
 
-  // 2) Expiry at GUARDIAN.shockwave.duration (kept while t < duration, dropped at t >= duration)
+  // 2) Expiry at GUARDIAN.shockwave.duration: kept while t < duration, dropped at t >= duration without hurting an overlapping player
   rig.bossArena.shocks = [{ x: 12 * T, y: FLOOR_Y, dir: 1, t: sw.duration - DT * 1.5 }];
   withStubbedRandom([0.99], () => rig.bossArena.updateShocks(DT));
   assert.equal(rig.bossArena.shocks.length, 1, 'kept while t < duration');
-  withStubbedRandom([0.99], () => rig.bossArena.updateShocks(DT));
-  assert.equal(rig.bossArena.shocks.length, 0, 'dropped once t >= duration');
+  const expOverlap = makeRig({ x: 12 * T - 3, y: FLOOR_Y - PLAYER_BODY.height });
+  // After +DT step, s.x = 192 + 2.083 overlaps hurtBox [190, 198] while s.t >= sw.duration -> must NOT hurt
+  expOverlap.bossArena.shocks = [{ x: 12 * T, y: FLOOR_Y, dir: 1, t: sw.duration - DT * 0.5 }];
+  withStubbedRandom([0.99], () => expOverlap.bossArena.updateShocks(DT));
+  assert.equal(expOverlap.bossArena.shocks.length, 0, 'dropped once t >= duration');
+  assert.equal(expOverlap.combat.hp, BASELINE.browser.health.baseMaxHp, 'expired shock does not hurt an overlapping player');
 
-  // 3) Wall stop: closed exit gate at col 24 (x = 384). Place player right behind wall (col 24) to verify wall stops hit too.
-  rig.body.x = 24 * T + 2;
-  rig.bossArena.shocks = [{ x: 24 * T - sw.box.halfWidth - 0.5, y: FLOOR_Y, dir: 1, t: 0 }];
-  withStubbedRandom([0.99], () => rig.bossArena.updateShocks(DT));
-  assert.equal(rig.bossArena.shocks.length, 0, 'wall ends shockwave with t = 99 and filters it out');
-  assert.equal(rig.combat.hp, BASELINE.browser.health.baseMaxHp, 'wall-stopped shockwave does not hurt player');
+  // 3) Wall stop: closed exit gate at col 24 (x = 384). Overlap the player just inside the wall so t = 99 must skip the hit too.
+  const wallRig = makeRig({ x: 24 * T - 10, y: FLOOR_Y - PLAYER_BODY.height });
+  // After +DT step, s.x = 379.583 overlaps hurtBox [375, 383], and probe s.x + 6 = 385.583 hits col 24 wall -> t = 99
+  wallRig.bossArena.shocks = [{ x: 24 * T - sw.box.halfWidth - 0.5, y: FLOOR_Y, dir: 1, t: 0 }];
+  withStubbedRandom([0.99], () => wallRig.bossArena.updateShocks(DT));
+  assert.equal(wallRig.bossArena.shocks.length, 0, 'wall ends shockwave with t = 99 and filters it out');
+  assert.equal(wallRig.combat.hp, BASELINE.browser.health.baseMaxHp, 'wall-stopped shockwave does not hurt an overlapping player');
 
-  // 4) Hit + knockback direction BOTH ways (using shock offset slightly past centre to pin `x - dir * 10`)
-  // 4a. Moving left (dir = -1): fromX = s.x + 10 -> knocks player LEFT (-knockbackVx)
+  // 4) Shock hit box edges: { x: s.x - 6, y: FLOOR_Y - 10, w: 12, h: 10 } = [186, 198] x [182, 192] at s.x = 192.
+  // Player hurtBox is [p.x + 1, p.x + 9] x [p.y + 3, p.y + 22]. Pin top (jump clearance), left and right edges to 1 px (sdt = 0).
+  const shockHitsAt = (px: number, py: number): boolean => {
+    const r = makeRig({ x: px, y: py });
+    r.bossArena.shocks = [{ x: 12 * T, y: FLOOR_Y, dir: 1, t: 0 }];
+    withStubbedRandom([0.99], () => r.bossArena.updateShocks(0));
+    return r.combat.hp === BASELINE.browser.health.baseMaxHp - sw.damage;
+  };
+  assert.equal(shockHitsAt(187, 160), false, 'top edge: hurtBox bottom (182) touching shock top (182) misses (jump clears shock)');
+  assert.equal(shockHitsAt(187, 161), true, 'top edge: hurtBox bottom (183) 1 px below shock top (182) hits');
+  assert.equal(shockHitsAt(177, FLOOR_Y - PLAYER_BODY.height), false, 'left edge: hurtBox right (186) touching shock left (186) misses');
+  assert.equal(shockHitsAt(178, FLOOR_Y - PLAYER_BODY.height), true, 'left edge: hurtBox right (187) 1 px inside shock left (186) hits');
+  assert.equal(shockHitsAt(197, FLOOR_Y - PLAYER_BODY.height), false, 'right edge: hurtBox left (198) touching shock right (198) misses');
+  assert.equal(shockHitsAt(196, FLOOR_Y - PLAYER_BODY.height), true, 'right edge: hurtBox left (197) 1 px inside shock right (198) hits');
+
+  // 5) Hit + knockback direction BOTH ways at 9.5 px past player centre in the shock's direction of travel.
+  // Strict overlap needs |s.x - pCenter| < 4 (hurtBox half-width) + 6 (shock halfWidth) = 10 px, so a shock that hits
+  // can never be >= 10 px past pCenter; testing at 9.5 px pins the knockback offset strictly above 9.5 px (the maximum a hit test can pin).
+  // 5a. Moving left (dir = -1): post-step s.x = pCenter - 9.5 -> fromX = s.x + 10 = pCenter + 0.5 -> knocks LEFT (-knockbackVx)
   const leftHit = makeRig({ x: 12 * T });
-  leftHit.bossArena.shocks = [{ x: leftHit.body.x + leftHit.body.w / 2 + 2, y: FLOOR_Y, dir: -1, t: 0 }];
+  const leftCenter = leftHit.body.x + leftHit.body.w / 2;
+  leftHit.bossArena.shocks = [{ x: leftCenter - 9.5 + sw.speed * DT, y: FLOOR_Y, dir: -1, t: 0 }];
   withStubbedRandom([0.99], () => leftHit.bossArena.updateShocks(DT));
   assert.equal(leftHit.combat.hp, BASELINE.browser.health.baseMaxHp - sw.damage);
   assert.equal(sw.damage, BASELINE.browser.health.hpLossOnHit);
-  assert.equal(leftHit.body.vx, -BASELINE.browser.health.knockbackVx, 'dir=-1 shock knocks player left');
+  assert.equal(leftHit.body.vx, -BASELINE.browser.health.knockbackVx, 'dir=-1 shock 9.5 px past centre still knocks player left');
   assert.equal(leftHit.body.vy, BASELINE.browser.health.knockbackVy);
   assert.equal(leftHit.combat.inv, BASELINE.browser.health.hurtInvInitial);
   assert.equal(leftHit.combat.hurtT, BASELINE.browser.health.hurtStunInitial);
   assert.equal(leftHit.feel.hitstop, BASELINE.browser.health.hurtHitstop);
 
-  // 4b. Moving right (dir = +1): fromX = s.x - 10 -> knocks player RIGHT (+knockbackVx)
+  // 5b. Moving right (dir = +1): post-step s.x = pCenter + 9.5 -> fromX = s.x - 10 = pCenter - 0.5 -> knocks RIGHT (+knockbackVx)
   const rightHit = makeRig({ x: 12 * T });
-  rightHit.bossArena.shocks = [{ x: rightHit.body.x + rightHit.body.w / 2 - 2, y: FLOOR_Y, dir: 1, t: 0 }];
+  const rightCenter = rightHit.body.x + rightHit.body.w / 2;
+  rightHit.bossArena.shocks = [{ x: rightCenter + 9.5 - sw.speed * DT, y: FLOOR_Y, dir: 1, t: 0 }];
   withStubbedRandom([0.99], () => rightHit.bossArena.updateShocks(DT));
   assert.equal(rightHit.combat.hp, BASELINE.browser.health.baseMaxHp - sw.damage);
-  assert.equal(rightHit.body.vx, BASELINE.browser.health.knockbackVx, 'dir=+1 shock knocks player right');
+  assert.equal(rightHit.body.vx, BASELINE.browser.health.knockbackVx, 'dir=+1 shock 9.5 px past centre still knocks player right');
 });
 
 test('winBoss() runs all 10 effects in exact order, schedules 1400/1200 ms callbacks, drops relic at (boss.x, boss.y - 30), and wires onDefeat', () => {
