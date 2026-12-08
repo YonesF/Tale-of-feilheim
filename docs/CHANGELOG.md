@@ -3,6 +3,58 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-08: Combat resolution extraction and seeded combat trace (T-023, D-027, TD-001)
+
+### Added
+
+- `src/game/systems/combat.ts` (163 lines): Node-safe `PlayerCombat` behind `CombatHost` (no browser globals, zero
+  Aurelheim imports), owning `hp`, `ward`, `inv`, `hurtT`, `shoveT`, `hurtFlash`, `dying`, live `vulnerable`,
+  fresh-`Box` `hurtBox()`, `tickTimers(sdt, dt)`, narrow `clearOnEnter()` (preserving `hurtFlash`), `hurtPlayer()`,
+  `shove()`, `die()`, `resolveBlade()` (against foes, delegating non-foe breakables to `CombatHost.strikeBreakables()`),
+  `impact()`, and the `BLOOD`/`SPARK` palettes.
+- `tests/combat.test.ts`: 9 Node unit tests driving `PlayerCombat` with a stub `CombatHost`, real `Feel`, real
+  `PlayerController`, shared `Body` on a flat `TileMap`, and real foes from `FEILHEIM_FOES`, asserting exact equality
+  with `tests/balance-baseline.json` (`browser.health` and `browser.blade`).
+- Seeded combat trace (`browser.combatTrace`) in `scripts/measure.ts` (and recorded once into
+  `tests/balance-baseline.json` on untouched code, commit `3389084`): 6 segments (`669` frames total: `liveHitAndShove`,
+  `playerEdges`, `wardAndInvuln`, `bladeAndBreakables`, `cryptHazards`, `aurelheimCombat`) proved against all 10
+  intentional breaks (11 variants) before extraction.
+
+### Changed
+
+- T-006 follow-up (`82284df`): added type-only imports to `systems/player.ts` in `docs/SYSTEM_DEPENDENCIES.md` and
+  removed the stray `(T-023)` tag on `resolveBlade()` in `docs/TECHNICAL_ARCHITECTURE.md`.
+- `scripts/measure.ts`: routed moved combat state through `const cb = g;` per `cdp.evaluate` block on untouched code
+  first (`c973660`), then switched only those three alias lines to `const cb = g.combat;` during extraction.
+- `src/game/game.ts`: wired `this.combat = new PlayerCombat(this.player, this.pc, this.feel, host)`, delegated
+  `World.hurtPlayer`/`World.shove` and all combat calls to `this.combat`, and kept non-foe breakables (urns, hollow
+  wall, Aurelheim barricades) in `Game.strikeBreakables()`, shrinking `game.ts` from 2,761 to 2,678 lines (−83 lines).
+- Docs updated for D-027 (Implemented), TD-001 (Partial), TD-013 (50 tests + combat trace), TD-022 (reads
+  `this.combat`, stays Open), new proposals TD-023 (breakables placement) and TD-024 (combat hitstop/slowmo constants),
+  and T-023 (Done): `docs/DECISION_LOG.md`, `docs/TECHNICAL_DEBT.md`, `docs/design/COMBAT_SYSTEM.md`,
+  `docs/TECHNICAL_ARCHITECTURE.md`, `docs/SYSTEM_DEPENDENCIES.md`, `CLAUDE.md`, `docs/production/TESTING_AND_QA.md`,
+  `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/DEVELOPMENT_ROADMAP.md` and `docs/READING_ROADMAP.md`.
+
+### Verified
+
+- Baseline integrity: 0 pre-existing values changed when recording `browser.combatTrace` on untouched code (`3389084`);
+  all 10 intentional breaks (11 variants) caught before extraction; `tests/balance-baseline.json` remained
+  byte-identical from `3389084` to `HEAD`; `git diff 3389084 HEAD -- scripts` touches only the three
+  `const cb = g;` → `const cb = g.combat;` alias lines.
+- `npm run check`: clean.
+- `npm test`: 50/50 pass (9 new `PlayerCombat` tests; all existing test suites untouched).
+- `npm run build`: succeeded (art 135.9 KiB; separate `dist/bundle/aurelheim-*.js` 52.34 kB lazy chunk preserved; 0
+  Aurelheim bundle/foe/audio code in `dist/bundle/index-*.js`).
+- `npm run smoke`: 5/5 passed (Chrome).
+- `npm run measure`: exact match against `tests/balance-baseline.json` (including all 759 player-trace + 669
+  combat-trace frames).
+- Regression checklist steps 3, 7, 8, 9 and 11 run scripted over CDP against a live Vite dev server
+  (`localStorage['yf:sound'] = 'off'`, 0 console/network errors) with 8 screenshots verified (foe hit sparks,
+  invulnerability blink, shrine respawn, urn breaking with souls, Guardian Phase 2 roar, Guardian victory open gates
+  and portal, Aldric defeat sequence, waking in Feilheim).
+- `git ls-files --eol`: every new and changed file is `i/lf` with no `w/mixed`.
+- Link and anchor check across `CLAUDE.md` and `docs/`: all local links and anchors resolve.
+
 ## 2026-12-08: Player controller extraction and seeded player trace (T-006, D-026, TD-001)
 
 ### Added

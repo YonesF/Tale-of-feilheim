@@ -8,10 +8,10 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, Save v1 | `[IMPLEMENTED]`, 41 tests |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, Save v1 | `[IMPLEMENTED]`, 50 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, a panel, Esc to title, second Begin, no console/network errors | `[IMPLEMENTED]` T-002 |
-| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots and a 10-segment seeded player trace (`759` frames) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006 |
+| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames) and 6-segment seeded combat trace (`669` frames) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-023 |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
 | Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
 | Release QA | Platform checklists | Desktop builds, Steam features | `[PROPOSED]` M9 |
@@ -43,6 +43,24 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 
 - pins every value in `src/game/data/` (`player.ts`, `relics.ts`, `drops.ts`, `feilheim.ts`, `aurelheim.ts`), checks
   relic/blessing texts and order, verifies `PHYS` and `ALDRIC_*` re-exports, and asserts every table is deep-frozen.
+
+**`tests/combat.test.ts`:**
+
+- drives `PlayerCombat` (`src/game/systems/combat.ts`) with a stub `CombatHost`, real `Feel`, real `PlayerController`,
+  shared `Body` on a flat `TileMap`, and real foes from `FEILHEIM_FOES`, asserting exact equality against
+  `tests/balance-baseline.json` (`browser.health` and `browser.blade`) where scenarios match:
+  - damage clamping `hp` at `0`, fresh `hurtBox()` per call, baseline `inv`/`hurtT`/knockback/hitstop;
+  - Blessing of Embers ward absorbing a whole multi-damage hit;
+  - vulnerability refusing hits during invulnerability, dash shield, inactive player and pit return (live check);
+  - knockback direction including the centred (`-facing`) fallback;
+  - shove range, dash/inactive refusal, immunity to `inv`/`dashShield`, `Math.min` upward `vy` rule, and clearing only
+    the attack;
+  - lethal damage calling `die()` once only and routing Aldric-fight lethal hits through `tryAldricDefeat()`;
+  - timers (`inv`/`hurtT`/`shoveT` on `sdt`, `hurtFlash` on `dt` under slowmo) and `clearOnEnter()` preserving
+    `hurtFlash`;
+  - `resolveBlade()` active window, base vs Bloodstone damage, once-per-swing per foe, refused hits (Guardian roar)
+    not added to `atk.hit`, view bounds, impact weights (`1`/`0.6`/`0.3`/`0.5`), `struck` (except dummy), grounded-only
+    recoil, and `strikeBreakables(box, atk)` running after foes.
 
 **`tests/foe-registry.test.ts`:**
 
@@ -122,12 +140,17 @@ exiting non-zero on any mismatch:
 - **Seeded player trace (browser, fresh page after all measurements above):** drives `g.input`, `g.update(1 / 60)` and
   `g.render(1)` across 10 deterministic segments (`759` frames total: `idle`, `walk`, `jump`, `jumpBuffer`, `coyote`,
   `swing`, `dash`, `inFrameHit`, `panelMidJump`, `deathMidSwing`). Each frame records only observable output — `g.player`
-  (`x`, `y`, `vx`, `vy`, `grounded`), `g.hp`, `g.cam.x`, every `hero.*` and `fx.slash.*` renderer call (key, position,
-  flip, alpha, tint) and the per-frame `Math.random()` call count — stored as compact strings so mismatches name the
-  exact segment, frame and field.
+  (`x`, `y`, `vx`, `vy`, `grounded`), `g.combat.hp`, `g.cam.x`, every `hero.*` and `fx.slash.*` renderer call (key,
+  position, flip, alpha, tint) and the per-frame `Math.random()` call count — stored as compact strings so mismatches
+  name the exact segment, frame and field.
+- **Seeded combat trace (browser, fresh page after the player trace):** `browser.combatTrace` drives `g.input`,
+  `g.update(1 / 60)` and `g.render(1)` across 6 deterministic segments (`669` frames total: `liveHitAndShove`,
+  `playerEdges`, `wardAndInvuln`, `bladeAndBreakables`, `cryptHazards`, `aurelheimCombat`). Each frame records all
+  player-trace fields plus `g.combat` (`ward`, `inv`, `hurtT`, `shoveT`, `hurtFlash`, `dying.t`), tracked foe HPs,
+  breakable/hazard state and `g.pickups.length`.
 
-- `[PROPOSED]` Run `npm run measure` before and after every change to gameplay code (refactors such as T-006 and
-  T-023–T-025 should keep an exact match; intentional balance changes update `tests/balance-baseline.json` via
+- `[PROPOSED]` Run `npm run measure` before and after every change to gameplay code (refactors such as T-006, T-023
+  and T-024–T-025 should keep an exact match; intentional balance changes update `tests/balance-baseline.json` via
   `npm run measure -- --update` alongside `tests/balance.test.ts`). This is a proposal and does not change the
   Definition of Done in `CLAUDE.md`.
 
@@ -187,9 +210,11 @@ g.loop.start();                             // hand the clock back
   1. `g.enter('crypt', 'portal', false)`, then set `g.portalAppearT = 1`.
   2. Reset `g.fade = { a: 0, dir: 0, then: null }` and `g.transitioning = false`.
   3. Call `g.enterAurelheim()`.
-- **Read state** from `g.player`, `g.hp`, `g.foes`, `g.save` and `g.loop.perf` (all stay on `g` as before). Player
-  movement, dash, swing and animation state lives on `g.pc` (`facing`, `coyote`, `buffer`, `atk`, `atkBuffer`, `dash`,
-  `dashBuffer`, `dashCd`, `dashShield`, `airDash`, `anim`, `ghosts`, `ghostT`, `bladeBox()`; T-006, D-026).
+- **Read state** from `g.player`, `g.foes`, `g.maxHp`, `g.save` and `g.loop.perf` (all stay on `g`). Player movement,
+  dash, swing and animation state lives on `g.pc` (`facing`, `coyote`, `buffer`, `atk`, `atkBuffer`, `dash`,
+  `dashBuffer`, `dashCd`, `dashShield`, `airDash`, `anim`, `ghosts`, `ghostT`, `bladeBox()`; T-006, D-026). Player
+  health, damage and combat resolution state lives on `g.combat` (`hp`, `ward`, `inv`, `hurtT`, `shoveT`, `hurtFlash`,
+  `dying`, `vulnerable`, `hurtBox()`, `hurtPlayer()`, `shove()`; T-023, D-027).
 - **Use it for** exact situations (a frame-perfect dash through an attack, a boss phase) and for measuring. It does
   not replace playing by hand.
 - In a narrow browser pane, real-size screenshots need a larger window or a headless browser.

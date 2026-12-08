@@ -9,8 +9,10 @@ Single source of truth for the player's moves, timings, damage and hit rules, an
 All values live in `src/game/data/player.ts` and `src/game/data/relics.ts` (moved unchanged in T-004, pinned by
 `tests/balance.test.ts` and `npm run measure`). Player movement, jump/coyote/buffer, dash, swing state and
 `bladeBox()`, afterimages, animation selection and drawing live in `src/game/systems/player.ts` (`PlayerController`,
-T-006, D-026); health, damage (`hurtPlayer()`, `shove()`, `die()`) and combat resolution (`resolveBlade()`, `impact()`)
-stay in `src/game/game.ts` until T-023.
+T-006, D-026). Player health, ward, invulnerability, stun, flash, death state, `vulnerable`, `hurtBox()`,
+`hurtPlayer()`, `shove()`, `die()`, `resolveBlade()` (against foes) and `impact()` live in `src/game/systems/combat.ts`
+(`PlayerCombat`, T-023, D-027); non-foe breakables (`strikeBreakables()` for urns, the hollow wall and Aurelheim
+barricades) stay in `src/game/game.ts` behind a host hook (TD-023).
 
 ### Movement (`PHYS` in `src/game/data/player.ts`, re-exported from `src/game/engine/physics.ts`)
 

@@ -13,8 +13,9 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
 
 - **Phase 0 (audit and documentation) was delivered on 2026-12-07. Phase 1 (M1, Core foundation) is underway:**
   T-001 (version control), T-015 (`.editorconfig`), T-002 (browser smoke test), T-003 (Save v1, D-016), T-004 (balance
-  data tables, TD-002), T-005 (foe registry, D-025) and T-006 (player controller extraction, D-026) are done; remaining
-  open questions in [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
+  data tables, TD-002), T-005 (foe registry, D-025), T-006 (player controller extraction, D-026) and T-023 (combat
+  resolution extraction, D-027) are done; remaining open questions in
+  [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
   in the index and marking binary files. Follow [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md#commits-implemented-d-023)
@@ -82,17 +83,17 @@ and the sound is synthesised with WebAudio. Full picture: [docs/TECHNICAL_ARCHIT
 | --- | --- |
 | `index.html`, `src/main.ts` | Title screen, the stage the game mounts into, achievement toasts |
 | `src/game/index.ts` | `startAdventure()`: loads the art, creates the `Game`, returns its teardown |
-| `src/game/game.ts` | `Game`: simulation, combat resolution, pickups, traps, arenas, Aurelheim glue, rendering (2761 lines, TD-001) |
+| `src/game/game.ts` | `Game`: simulation, pickups, traps, breakables, arenas, Aurelheim glue, rendering (2678 lines, TD-001) |
 | `src/game/engine/` | Fixed-step loop, input, renderer, particles (`core.ts`); tile physics (`physics.ts`); hitstop and shake (`feel.ts`); lighting (`light.ts`) |
 | `src/game/data/` | Typed, deep-frozen balance tables: `player.ts`, `relics.ts`, `drops.ts`, `feilheim.ts`, `aurelheim.ts` (lazy-loaded), `freeze.ts` |
 | `src/game/world/` | Areas as data: `areas.ts` (kingdom and interiors), `crypt.ts` (the Hollow Crypt), `types.ts` |
 | `src/game/combat/` | `FoeRegistry` (`registry.ts`), the `Foe` base class, Feilheim foes and `FEILHEIM_FOES` (`foes.ts`), hit boxes and the `World` API (`types.ts`) |
 | `src/game/aurelheim/` | Realm II, loaded lazily: world, foes (`+ AURELHEIM_FOES`), King Aldric, render, music |
-| `src/game/systems/` | Player controller (`player.ts`), DOM UI (`ui.ts`), HUD (`hud.ts`), panels, map and help (`panels.ts`), Save v1 (`save.ts`) |
+| `src/game/systems/` | Player controller (`player.ts`), combat resolution (`combat.ts`), DOM UI (`ui.ts`), HUD (`hud.ts`), panels, map and help (`panels.ts`), Save v1 (`save.ts`) |
 | `src/scripts/` | Sound effects (`sound.ts`), achievements, the `yf:` storage wrapper |
 | `src/content/` | Text the town's panels show (portfolio content, see Q-002) |
 | `scripts/` | Art painters (`art/`), PNG & CDP helpers (`lib/`), `build-art.ts`, `smoke.ts`, `measure.ts` |
-| `tests/` | Node test runner tests for combat fairness, physics, geometry, balance tables (`balance.test.ts` + `balance-baseline.json`), foe registry (`foe-registry.test.ts`), player controller (`player.test.ts`) and Save v1 |
+| `tests/` | Node test runner tests for combat fairness, physics, geometry, balance tables (`balance.test.ts` + `balance-baseline.json`), foe registry (`foe-registry.test.ts`), player controller (`player.test.ts`), combat resolution (`combat.test.ts`) and Save v1 |
 
 ## Commands
 

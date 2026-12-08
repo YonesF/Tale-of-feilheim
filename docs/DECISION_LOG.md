@@ -41,6 +41,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-024 | 2026-12-07 | Proprietary licence (`LICENSE`, Yones Feili, all rights reserved); CV and portrait stay committed until Q-002 | Implemented |
 | D-025 | 2026-12-08 | Foe registry: stateless `{ def: { kind }, create(x, y, ctx) }` entries per realm, open `FoeKind`, boss wiring kept in `Game` until D-015 | Implemented |
 | D-026 | 2026-12-08 | Player controller extraction: move movement, jump, dash, swing, afterimages, animation and drawing into Node-safe `PlayerController` (`src/game/systems/player.ts`) behind `PlayerHost`, with `g.pc` harness alias | Implemented |
+| D-027 | 2026-12-08 | Combat resolution extraction: move player health, damage, shove, die, `resolveBlade()` (foes) and `impact()` into Node-safe `PlayerCombat` (`src/game/systems/combat.ts`) behind `CombatHost`, with `g.combat` harness alias | Implemented |
 
 ### D-001: A standalone game project
 
@@ -236,6 +237,37 @@ The places stay; the portfolio panels go.
 - **Consequences:** `src/game/game.ts` shrinks from 2,925 to 2,761 lines (−164 lines; TD-001 partially paid), player
   movement/dash/jump/swing mechanics are directly unit-tested in Node (`tests/player.test.ts`), and D-014 and D-015 stay
   Proposed.
+
+### D-027: Combat resolution extraction (T-023)
+
+- **Approval:** approved by the owner on 2026-12-08 through the T-023 prompt. T-024 and T-025 still need their own
+  approval.
+- **What moved:** into `src/game/systems/combat.ts` (`PlayerCombat`, 163 lines):
+  - State: `hp`, `ward`, `inv`, `hurtT`, `shoveT`, `hurtFlash`, `dying`.
+  - Logic: live `vulnerable` getter, `hurtBox()` (returning a fresh `Box`), `tickTimers(sdt, dt)` (`inv`/`hurtT`/`shoveT`
+    on `sdt`, `hurtFlash` on `dt`), `clearOnEnter()` (leaving `hurtFlash` intact), `hurtPlayer()`, `shove()`, `die()`,
+    `resolveBlade()` against foes, `impact()`, and the `BLOOD`/`SPARK` particle palettes.
+- **The interface:**
+  - Node-safe: no `window`, `document` or `import.meta.env` at import time; nothing imported from `src/game/aurelheim/`
+    or `src/game/data/aurelheim.ts`; no new per-frame allocations (`hurtBox()` still returns a fresh `Box` as before).
+  - Holds the shared `Body` (`g.player`), `PlayerController` and `Feel` directly. `resolveBlade()` takes `(foes, world,
+    viewL, viewR)`.
+  - Side effects and game-state checks pass through `CombatHost` (`sfx`, `burst`, `flinchHud`, `hideBossBar`,
+    `showDeathTitle`, `playerActive`, `returning`, `hasRelic`, `tryAldricDefeat`, `strikeBreakables`), keeping exact
+    moved member names and `World.hurtPlayer`/`World.shove` signatures.
+  - Narrow `clearOnEnter()` preserves `enter()`'s reset semantics (no blanket `reset()`; `hurtFlash` carries over).
+- **What stays in `Game`:** `maxHp`, `has()`, `blessing` and `checkpoint`; non-combat writes to `hp`/`ward`
+  (constructor, `enter()`, bonfire, `rest()`, flask, Emberheart grant, `startAldricDefeat()`, overwhelm stage and
+  `awakenInFeilheim()`); the `dying.t` tick and respawn `enter()` check; non-foe breakables (`Game.strikeBreakables()`
+  for urns, `hitWall()` hollow wall and Aurelheim barricades, called from `resolveBlade()` after foes); and all callers
+  (foe/shockwave loops, traps, Aurelheim hazards, pickups, arena, defeat sequence, HUD and rendering).
+- **Harness alias and combat trace:** `scripts/measure.ts` routes moved combat state through one `const cb = g.combat;`
+  alias per `cdp.evaluate` block (introduced on untouched code as `const cb = g;`) and adds a 6-segment (`669`-frame)
+  seeded combat trace (`browser.combatTrace`) proved against all 10 intentional breaks before extraction, with
+  `tests/balance-baseline.json` byte-identical from commit `3389084` to `HEAD`.
+- **Consequences:** `src/game/game.ts` shrinks from 2,761 to 2,678 lines (−83 lines; TD-001 partially paid), combat
+  resolution and damage rules are unit-tested in Node (`tests/combat.test.ts`, 9 tests), TD-022 remains open, and
+  D-014 and D-015 stay Proposed.
 
 ## Open questions
 

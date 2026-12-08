@@ -17,6 +17,7 @@ src/main.ts
  │       ├─ combat/registry.ts (FoeRegistry; no browser globals)
  │       ├─ combat/foes.ts ── data/feilheim.ts, combat/registry.ts (types), engine/core.ts (types), engine/physics.ts, combat/types.ts
  │       ├─ systems/player.ts ── engine/physics.ts, data/player.ts, data/relics.ts, engine/core.ts (types), combat/types.ts (types), scripts/sound.ts (types) (PlayerController, PlayerHost; no browser globals)
+ │       ├─ systems/combat.ts ── data/player.ts, data/relics.ts, combat/types.ts, engine/physics.ts (types), engine/feel.ts (types), combat/foes.ts (types), systems/player.ts (types), scripts/sound.ts (types) (PlayerCombat, CombatHost; no browser globals)
  │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types)
  │       ├─ systems/hud.ts ── data/relics.ts, generated/atlas.ts
  │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts
@@ -30,7 +31,7 @@ src/main.ts
  └─ scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
 scripts/build-art.ts ── scripts/art/*, scripts/lib/*  →  writes public/art/*, src/generated/*, public/favicon.svg
 scripts/smoke.ts, scripts/measure.ts ── scripts/lib/cdp.ts (headless Chromium/Edge over CDP)
-tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, systems/player.ts, systems/save.ts, generated/atlas.ts, scripts/lib/png-decode.ts
+tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, systems/player.ts, systems/combat.ts, systems/save.ts, generated/atlas.ts, scripts/lib/png-decode.ts
 ```
 
 **Boundaries that hold today:**
@@ -41,6 +42,9 @@ tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, 
   on `combat/types.ts` (`World`, `Box`), their balance tables and the engine. They never import `Game`.
 - `systems/player.ts` (`PlayerController`, D-026) has no browser globals at import time, mutates the shared `Body` at
   `Game.player` in place, and reaches `Game` only through `PlayerHost` and `PlayerInput`.
+- `systems/combat.ts` (`PlayerCombat`, D-027) has no browser globals at import time, imports nothing from
+  `aurelheim/` or `data/aurelheim.ts`, shares `Game.player`, `PlayerController` and `Feel`, and reaches `Game` only
+  through `CombatHost`.
 - Aurelheim reaches `Game` only through its bundle object and the same `World` API.
 - Area files are pure data builders.
 
