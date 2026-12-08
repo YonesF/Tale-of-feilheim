@@ -14,8 +14,9 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
 - **Phase 0 (audit and documentation) was delivered on 2026-12-07. Phase 1 (M1, Core foundation) is underway:**
   T-001 (version control), T-015 (`.editorconfig`), T-002 (browser smoke test), T-003 (Save v1, D-016), T-004 (balance
   data tables, TD-002), T-005 (foe registry, D-025), T-006 (player controller extraction, D-026), T-023 (combat
-  resolution extraction, D-027), T-024 (pickups, drops and urns extraction, D-028), T-025 (traps extraction, D-029)
-  and T-026 (arena and boss flow extraction, D-030) are done; remaining open questions in
+  resolution extraction, D-027), T-024 (pickups, drops and urns extraction, D-028), T-025 (traps extraction, D-029),
+  T-026 (arena and boss flow extraction, D-030) and T-027 (area grid and dynamic tiles extraction, D-031) are done;
+  remaining open questions in
   [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
@@ -84,17 +85,17 @@ and the sound is synthesised with WebAudio. Full picture: [docs/TECHNICAL_ARCHIT
 | --- | --- |
 | `index.html`, `src/main.ts` | Title screen, the stage the game mounts into, achievement toasts |
 | `src/game/index.ts` | `startAdventure()`: loads the art, creates the `Game`, returns its teardown |
-| `src/game/game.ts` | `Game`: simulation, area loading/caching and hollow wall, Aldric/Aurelheim glue, rendering (2355 lines, TD-001) |
+| `src/game/game.ts` | `Game`: simulation, area orchestration/caches, Aldric/Aurelheim glue, rendering (2217 lines, TD-001) |
 | `src/game/engine/` | Fixed-step loop, input, renderer, particles (`core.ts`); tile physics (`physics.ts`); hitstop and shake (`feel.ts`); lighting (`light.ts`) |
 | `src/game/data/` | Typed, deep-frozen balance tables: `player.ts`, `relics.ts`, `drops.ts`, `feilheim.ts`, `aurelheim.ts` (lazy-loaded), `freeze.ts` |
 | `src/game/world/` | Areas as data: `areas.ts` (kingdom and interiors), `crypt.ts` (the Hollow Crypt), `types.ts` |
 | `src/game/combat/` | `FoeRegistry` (`registry.ts`), the `Foe` base class, Feilheim foes and `FEILHEIM_FOES` (`foes.ts`), hit boxes and the `World` API (`types.ts`) |
 | `src/game/aurelheim/` | Realm II, loaded lazily: world, foes (`+ AURELHEIM_FOES`), King Aldric, render, music |
-| `src/game/systems/` | Player controller (`player.ts`), combat resolution (`combat.ts`), pickups, drops and urns (`pickups.ts`), level traps (`traps.ts`), arena and Guardian boss flow (`arena.ts`), DOM UI (`ui.ts`), HUD (`hud.ts`), panels, map and help (`panels.ts`), Save v1 (`save.ts`) |
+| `src/game/systems/` | Player controller (`player.ts`), combat resolution (`combat.ts`), pickups, drops and urns (`pickups.ts`), level traps (`traps.ts`), arena and Guardian boss flow (`arena.ts`), area grid and dynamic tiles (`area.ts`), DOM UI (`ui.ts`), HUD (`hud.ts`), panels, map and help (`panels.ts`), Save v1 (`save.ts`) |
 | `src/scripts/` | Sound effects (`sound.ts`), achievements, the `yf:` storage wrapper |
 | `src/content/` | Text the town's panels show (portfolio content, see Q-002) |
 | `scripts/` | Art painters (`art/`), PNG & CDP helpers (`lib/`), `build-art.ts`, `smoke.ts`, `measure.ts` |
-| `tests/` | Node test runner tests for combat fairness, physics, geometry, balance tables (`balance.test.ts` + `balance-baseline.json`), foe registry (`foe-registry.test.ts`), player controller (`player.test.ts`), combat resolution (`combat.test.ts`), pickups/loot (`pickups.test.ts`), traps (`traps.test.ts`), arena/boss flow (`arena.test.ts`) and Save v1 |
+| `tests/` | Node test runner tests for combat fairness, physics, geometry, balance tables (`balance.test.ts` + `balance-baseline.json`), foe registry (`foe-registry.test.ts`), player controller (`player.test.ts`), combat resolution (`combat.test.ts`), pickups/loot (`pickups.test.ts`), traps (`traps.test.ts`), arena/boss flow (`arena.test.ts`), area grid (`area.test.ts`) and Save v1 |
 
 ## Commands
 

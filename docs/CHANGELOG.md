@@ -3,6 +3,72 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-08: Area grid and dynamic tiles extraction and seeded area trace (T-027, D-031, TD-001, TD-006, TD-023)
+
+### Added
+
+- `src/game/systems/area.ts` (304 lines): Node-safe `AreaGrid` and pure `cellOfTile()` behind `AreaHost` (no browser
+  globals, zero Aurelheim imports, no `world/areas.ts` import), owning `cells`, `map`, `dyn` (`DynamicTile[]`),
+  `cracked` (`CrackedWall`), `rims`, `illusoryFound`, `build()`, `groundBelow()`, `solidAt()`, `groundAt()`,
+  `strikeHollowWall()`, `hitWall()`, `tickWallShake()`, `emitHollowWallDust()`, `checkIllusoryWall()`,
+  `drawDynamicTiles()` (with private `tileArtAbove()`), `addWallLight()` and `drawRims()`.
+- `tests/area.test.ts`: 9 Node unit tests driving `AreaGrid` and `cellOfTile()` with a stub `AreaHost`, real `Feel`,
+  real `SaveV1` and shared `Body` on hand-made `AreaDef`s and real `crypt()`, asserting exact equality with `BLADE`
+  and `tests/balance-baseline.json` (`browser.areaTrace`).
+- Seeded area trace (`browser.areaTrace`) in `scripts/measure.ts` (recorded once on untouched code, commit `5274b5d`):
+  7 seeded area builds (`kingdom`, `hall`, `library`, `guild`, `cryptUnbeaten`, `cryptBeaten`, `aurelheim`) plus two
+  frame-by-frame segments (`hollowWall` 176 frames, `illusoryWall` 30 frames) on a fresh page with clean `yf:adventure`
+  and `yf:ach`, hashing `cells`, `dyn`, `rims`, `crumbles`, `spikes`, `ents`, `foes`, `groundBelow()`, `g.fx.emit`
+  calls, `tile.crypt-*`/`tile.spikes-*` draws, `lights` and `edges`, and proved against all 15 intentional breaks
+  before extraction.
+
+### Changed
+
+- T-026 follow-ups (`f60e9e3`, `8c02ad3`): tightened `tests/arena.test.ts` to pin shock hit-box top/left/right edges to
+  1 px, test knockback at `9.5 px` past player centre in both directions, verify `blockByBoss()`'s player-centre side
+  choice and overlap the player in both wall-stop (`t = 99`) and expiry tests; aligned `docs/production/TESTING_AND_QA.md`.
+- `scripts/measure.ts`: routed moved grid state (`cells`, `map`, `cracked`, `groundBelow()`) through `const gr = g;`
+  per `cdp.evaluate` block on untouched code first (`e9a1fa6`), then switched only those seven alias lines to
+  `const gr = g.grid;` during extraction (`74172ff`).
+- `src/game/game.ts`: wired `this.grid = new AreaGrid(this.player, this.feel, this.save, T, host)`, routed all live
+  grid/cell/query readers (`Traps`, `BossArena`, `Loot`, `PlayerController`, `World` API, `enter()`, `buildArea()`,
+  Aurelheim barricades/projectiles/timed gate), turned `strikeBreakables()` into a thin dispatch (urns → `Loot`,
+  hollow wall → `AreaGrid`, barricades in `Game`), delegated hollow-wall tick/dust/light, illusory-wall reveal, dynamic
+  tile drawing and crypt rim drawing to `this.grid` (keeping `buildArea()` order of calls, `enter()`, `ents`/`foes`,
+  `spawnCryptPortal()`/`portalAppearT`, DOM canvas caches, Aurelheim obstacles, `tileHash()`, `RIM` and `STONE` in
+  `Game`), dropped `TileMap` from `game.ts`'s physics import, and shrunk `game.ts` from 2,355 to 2,217 lines (−138
+  lines; −708 total since before T-006).
+- `src/game/aurelheim/world.ts`: updated comment naming moved `Game.solidAt` to `AreaGrid.solidAt`.
+- Docs updated for D-031 (Implemented), TD-001/TD-006/TD-023 (Partial), TD-013 (83 tests + area trace), new proposal
+  TD-028 (inline hollow-wall and illusory-wall constants), T-027 (Done), T-016 (`cellOfTile()` location) and new
+  proposal T-028 (renderer, caches and backdrops): `docs/DECISION_LOG.md`, `docs/TECHNICAL_DEBT.md`,
+  `docs/design/DIFFICULTY_AND_BALANCE.md`, `docs/design/COMBAT_SYSTEM.md`, `docs/TECHNICAL_ARCHITECTURE.md`,
+  `docs/SYSTEM_DEPENDENCIES.md`, `CLAUDE.md`, `docs/production/TESTING_AND_QA.md` (including illusory wall in step 4
+  and hollow wall in step 6 of the regression checklist), `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md` and `docs/READING_ROADMAP.md`.
+
+### Verified
+
+- Baseline integrity: 0 pre-existing values changed when recording `browser.areaTrace` on untouched code (`5274b5d`);
+  all 15 intentional breaks caught on first run before extraction; `tests/balance-baseline.json` remained
+  byte-identical from `5274b5d` to `HEAD`; `git diff 5274b5d HEAD -- scripts` touches only the seven `const gr = g;` →
+  `const gr = g.grid;` alias lines.
+- `npm run check`: clean.
+- `npm test`: 83/83 pass (9 new `AreaGrid` tests; existing tests untouched apart from the step-0 additions in
+  `tests/arena.test.ts`).
+- `npm run build`: succeeded (separate `dist/bundle/aurelheim-*.js` lazy chunk preserved; 0 Aurelheim
+  bundle/foe/render/audio code in `dist/bundle/index-*.js`).
+- `npm run smoke`: 5/5 passed (Chrome).
+- `npm run measure`: exact match against `tests/balance-baseline.json` (including all 759 player-trace, 669
+  combat-trace, 369 loot-trace, 533 trap-trace, 280 arena-trace frames and 7 builds + 206 area-trace frames).
+- Regression checklist steps 2, 4 (illusory wall), 5, 6 (hollow wall), 8, 10 and 12 run scripted over CDP against a
+  live Vite dev server (`localStorage['yf:sound'] = 'off'`, 0 console/network errors) with 8 screenshots visually
+  inspected (illusory wall faded with `secret` chest; Hall of Memories after fast travel; crypt rims lit in the dark;
+  hollow wall cracked after 1 hit; ossuary open after 3rd hit and still open after reload; Aurelheim garden barricade
+  broken; Crown's Approach pressure-plate gate open).
+- `git ls-files --eol`: every new and changed file is `i/lf` with no `w/mixed`.
+- Link and anchor check across `CLAUDE.md` and `docs/`: all local links and anchors resolve.
+
 ## 2026-12-08: Arena and boss flow extraction and seeded arena trace (T-026, D-030, TD-001, TD-004, TD-005)
 
 ### Added

@@ -21,6 +21,7 @@ src/main.ts
  │       ├─ systems/pickups.ts ── data/player.ts, data/relics.ts, data/drops.ts, combat/types.ts, engine/physics.ts (types), engine/core.ts (types), engine/feel.ts (types), engine/light.ts (types), systems/player.ts (types), systems/combat.ts (types), systems/save.ts (types), scripts/sound.ts (types) (Loot, LootHost; no browser globals)
  │       ├─ systems/traps.ts ── engine/physics.ts, data/player.ts, combat/types.ts, engine/core.ts (types), engine/light.ts (types), systems/combat.ts (types), scripts/sound.ts (types) (Traps, TrapsHost; no browser globals)
  │       ├─ systems/arena.ts ── engine/physics.ts, data/feilheim.ts, combat/types.ts, engine/core.ts (types), engine/feel.ts (types), engine/light.ts (types), combat/foes.ts (types), systems/player.ts (types), systems/combat.ts (types), systems/save.ts (types), scripts/sound.ts (types) (BossArena, ArenaHost; no browser globals)
+ │       ├─ systems/area.ts ── engine/physics.ts, data/player.ts, combat/types.ts, engine/core.ts (types), engine/feel.ts (types), engine/light.ts (types), world/types.ts (types), systems/player.ts (types), systems/save.ts (types), scripts/sound.ts (types) (AreaGrid, cellOfTile, AreaHost; no browser globals)
  │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types)
  │       ├─ systems/hud.ts ── data/relics.ts, generated/atlas.ts
  │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts
@@ -34,7 +35,7 @@ src/main.ts
  └─ scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
 scripts/build-art.ts ── scripts/art/*, scripts/lib/*  →  writes public/art/*, src/generated/*, public/favicon.svg
 scripts/smoke.ts, scripts/measure.ts ── scripts/lib/cdp.ts (headless Chromium/Edge over CDP)
-tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/traps.ts, systems/arena.ts, systems/save.ts, generated/atlas.ts, scripts/lib/png-decode.ts
+tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/traps.ts, systems/arena.ts, systems/area.ts, systems/save.ts, generated/atlas.ts, scripts/lib/png-decode.ts
 ```
 
 **Boundaries that hold today:**
@@ -60,6 +61,10 @@ tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, 
   `data/aurelheim.ts` or `world/areas.ts` (`tileSize` is passed via constructor), never caches `area.arena`, `map` or
   `cells` across areas (passed per call or read live via `ArenaHost`), shares `Game.player`, `PlayerController`,
   `PlayerCombat`, `Feel` and `SaveV1`, and reaches `Game` only through `ArenaHost` (without duplicating `STONE`).
+- `systems/area.ts` (`AreaGrid`, `cellOfTile`, D-031) has no browser globals at import time, imports nothing from
+  `aurelheim/`, `data/aurelheim.ts` or `world/areas.ts` (`tileSize` is passed via constructor), never caches `area` or
+  `reduced` between calls (passed per call along with `time`, camera, view width, `RIM` and ambient rate), shares
+  `Game.player`, `Feel` and `SaveV1`, and reaches `Game` only through `AreaHost` (without duplicating `STONE` or `RIM`).
 - Aurelheim reaches `Game` only through its bundle object and the same `World` API.
 - Area files are pure data builders.
 
@@ -77,7 +82,7 @@ These links are not visible in the imports, but break things when changed:
 | `content/journey.ts` and `content/skills.ts` | **The kingdom's layout:** one milestone per journey entry along the Forgotten Road, one lectern per skill branch in the Library. Removing portfolio content (Q-002) reshapes these areas |
 | Area height (15 rows) | `Game.resize()` sizes the view from `kingdom.rows`, and `camY()` assumes one-screen-tall areas |
 | Atlas frame names in `scripts/art/*` | `FRAMES` lookups in `game.ts`, `hud.ts`, `areas.ts`, the foes, and the tests that measure the drawn weapons |
-| Tile characters in a legend | `Game.buildArea()`, the Aurelheim tile renderer **and** the tests' own copy of the tile-to-cell mapping (TD-006) |
+| Tile characters in a legend | `AreaGrid.build()` / `cellOfTile()` (`src/game/systems/area.ts`), `Game.buildCaches()`, the Aurelheim tile renderer **and** the tests' own copy of the tile-to-cell mapping (TD-006) |
 | `Foe` base class or `World` API | Every foe in both realms, King Aldric, and both test files |
 | `PHYS` (`data/player.ts`, re-exported from `engine/physics.ts`) | Player movement, every walking foe (`walk()`), level geometry the tests assume reachable (jump heights, dash gaps) |
 

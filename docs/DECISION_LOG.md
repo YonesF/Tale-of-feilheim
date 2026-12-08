@@ -45,6 +45,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-028 | 2026-12-08 | Pickups, drops and urns extraction: move pickups, soul magnet, flask/relic collection, drops, relic grants, pickup rendering/lights and breakable urns into Node-safe `Loot` (`src/game/systems/pickups.ts`) behind `LootHost`, with `g.loot` harness alias | Implemented |
 | D-029 | 2026-12-08 | Traps extraction: move crumbling slabs, spike pits, timed spikes, pendulum helpers, pit return, safe-footing capture and slab/rim drawing into Node-safe `Traps` (`src/game/systems/traps.ts`) behind `TrapsHost`, with `g.traps` harness alias | Implemented |
 | D-030 | 2026-12-08 | Arena and boss flow extraction: move shared arena phase/gates and Forgotten Guardian boss flow (lock-in, boss bar, `blockByBoss()`, shockwaves, `winBoss()`, portcullis/shock drawing and lights) into Node-safe `BossArena` (`src/game/systems/arena.ts`) behind `ArenaHost`, with `g.bossArena` harness alias | Implemented |
+| D-031 | 2026-12-08 | Area grid and dynamic tiles extraction: move `cells`, `map`, `dyn`, `cracked`, `rims`, `illusoryFound`, pure `cellOfTile()` legend, tile scan, crypt rims, random groups, ground queries, hollow wall, illusory wall and dynamic-tile/rim drawing into Node-safe `AreaGrid` (`src/game/systems/area.ts`) behind `AreaHost`, with `g.grid` harness alias | Implemented |
 
 ### D-001: A standalone game project
 
@@ -384,6 +385,57 @@ The places stay; the portfolio panels go.
   (`tests/arena.test.ts`, 7 tests), inline arena/boss-flow constants are proposed under TD-027, `game.ts` drops its
   direct `data/feilheim.ts` import, BUG-003 / BUG-005 / TD-021 / TD-022 stay unchanged, and D-014 and D-015 stay
   Proposed.
+
+### D-031: Area grid and dynamic tiles extraction (T-027)
+
+- **Approval:** approved by the owner on 2026-12-08 through the T-027 prompt (architecture change under CLAUDE.md
+  rule 2). T-028 (renderer, caches and backdrops) still needs its own approval. D-014 (seeded RNG) and D-015
+  (`RealmModule`) remain Proposed.
+- **What moved:** into `src/game/systems/area.ts` (`class AreaGrid` and exported pure `cellOfTile()`, 304 lines),
+  with no behaviour change:
+  - State & types: `cells` (`Uint8Array`), `map` (`TileMap`), `dyn` (`DynamicTile[]`), `cracked` (`CrackedWall`, fresh
+    object per build so a swing's `hit` set still tracks it), `rims` (`Array<[number, number, number]>`), and
+    `illusoryFound` (session-scoped; never reset on `build()`).
+  - Build & queries: `cellOfTile(ch, theme, opts)` (single shared tile-to-cell legend for TD-006), `build(area)`
+    (resets `cells`/`dyn`/`cracked`, row-major tile scan registering crumbling slabs and spikes with `Traps` and reading
+    gate state from `BossArena`, live `map.cell(c, r)`, crypt rims, Fisher-Yates random entity groups returning the kept
+    `EntityDef[]` in original entity order), `groundBelow()`, `solidAt()` and `groundAt()`.
+  - Hollow wall, illusory wall & drawing: `strikeHollowWall()`, `hitWall()`, `tickWallShake()`, `emitHollowWallDust()`,
+    `checkIllusoryWall()`, `drawDynamicTiles()` (including private `tileArtAbove()`), `addWallLight()` and `drawRims()`.
+- **The interface:**
+  - Node-safe: no `window`, `document` or `import.meta.env` at import time; nothing imported from `src/game/aurelheim/`,
+    `src/game/data/aurelheim.ts`, or `src/game/world/areas.ts` (`tileSize` is passed to the constructor so TD-020 stays
+    isolated); `BLADE` (`data/player.ts`), `Cell` (`engine/physics.ts`) and `overlap()` (`combat/types.ts`) are
+    Node-safe; no new per-frame allocations (the break's `dyn` filter keeps its existing one-time allocation).
+  - Holds the shared `Body` (`g.player`), `Feel` and `SaveV1` directly. Never caches `area` or `reduced` between calls:
+    `area`, `reduced`, `time`, camera, view width, `RIM` strength and ambient rate are passed per call so harness flips
+    (such as `g.reduced = true`) take effect live.
+  - Side effects and neighbour queries pass through `AreaHost` (`sfx`, `stoneBurst` supplying `STONE` through
+    `Game.burst()` without duplicating `STONE`, `emitParticle`, `writeSave`, `unlockOssuary`, `unlockIllusory`,
+    `addCrumble`, `addSpike`, `spikePhase`, `isGateClosed`), reading `g.fx.emit` and `g.saves.markDirty` dynamically at
+    call time.
+  - Moved members keep the names used by the harness (`cells`, `map`, `dyn`, `cracked`, `rims`, `illusoryFound`,
+    `groundBelow()`, `solidAt()`, `groundAt()`), held on `Game.grid`.
+- **What stays in `Game` (and why):** `buildArea()` itself as the order of calls; `enter()` (realm switch, health,
+  blessing, checkpoints, player placement, camera, minimap, boss bar, title); `ents`, `foes` and the single instantiation
+  loop (preserving RNG order across foe constructors and entity phases, plus crypt region triggers); `spawnCryptPortal()`
+  and `portalAppearT` (portal is an entity rendered/lit by render code, reached by `BossArena` via its host, and entered
+  by the realm switch moving to `RealmModule` in T-022 / D-015); `buildCaches()`, `blitCache()`, `tileCache` and
+  `backCache` (paint DOM canvases from atlas images and Aurelheim's lazy frames, so they are not Node-safe and go with
+  the renderer in T-028); Aurelheim's barricades, pressure-plate timed gate and `au*` state (T-022 / D-015, now writing
+  `this.grid.cells` directly); `Game.strikeBreakables()` as a thin dispatch (urns → `Loot`, hollow wall → `AreaGrid`,
+  barricades in `Game`); the rest of `emitAmbient()` and `drawDarkness()`, `tileHash()`, `RIM` and `STONE`.
+- **Harness alias and area trace:** `scripts/measure.ts` routes moved grid state through one `const gr = g.grid;` alias
+  per `cdp.evaluate` block (7 blocks; introduced on untouched code as `const gr = g;` in `e9a1fa6`) and adds a seeded
+  area trace (`browser.areaTrace`: 7 area builds across Feilheim, unbeaten/beaten crypt and Aurelheim, plus `hollowWall`
+  with `176` frames and `illusoryWall` with `30` frames, reading `ossuary`/`illusory` achievements from
+  `localStorage['yf:ach']` on a clean page) proved against all 15 intentional breaks before extraction, with
+  `tests/balance-baseline.json` byte-identical from commit `5274b5d` to `HEAD`.
+- **Consequences:** `src/game/game.ts` shrinks from 2,355 to 2,217 lines (−138 lines; −708 lines total since before
+  T-006; TD-001, TD-006 and TD-023 partially paid), `AreaGrid` and `cellOfTile()` are unit-tested in Node
+  (`tests/area.test.ts`, 9 tests), inline hollow-wall and illusory-wall constants are proposed under TD-028,
+  `tests/adventure.test.ts`'s copied legend stays for T-016 (TD-006), BUG-003 / BUG-005 / TD-021 / TD-022 stay
+  unchanged, and D-014 and D-015 stay Proposed.
 
 ## Open questions
 

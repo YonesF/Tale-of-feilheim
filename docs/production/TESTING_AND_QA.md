@@ -8,10 +8,10 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, Save v1 | `[IMPLEMENTED]`, 74 tests |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, Save v1 | `[IMPLEMENTED]`, 83 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, a panel, Esc to title, second Begin, no console/network errors | `[IMPLEMENTED]` T-002 |
-| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames) and 4-segment seeded arena trace (`280` frames) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-023–T-026 |
+| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames) and seeded area trace (`7` builds + `206` frames) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-023–T-027 |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
 | Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
 | Release QA | Platform checklists | Desktop builds, Steam features | `[PROPOSED]` M9 |
@@ -26,6 +26,34 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 - a skeleton still punishes standing in reach of its lunge;
 - every crypt checkpoint is a spawn point on solid ground, clear of waking foes;
 - the physics never leaves a body inside a wall.
+
+**`tests/area.test.ts`:**
+
+- drives `AreaGrid` and `cellOfTile()` (`src/game/systems/area.ts`) with a stub `AreaHost`, real `Feel`, real `SaveV1`
+  and shared `Body` on hand-made `AreaDef`s and real `crypt()` (`src/game/world/crypt.ts`), asserting exact equality
+  with `BLADE` and `tests/balance-baseline.json` (`browser.areaTrace`):
+  - `cellOfTile()` across every legend character and all four themes (pinning `'F'` as `Cell.Air` only in Aurelheim,
+    `'G'` open vs closed, `'X'` unbroken vs broken, and unknown characters as `Cell.Air`), row-major `build()` scan
+    order, `map.cell()` reflecting live writes to `cells`, and real `crypt()` unbeaten/beaten counts against the
+    baseline;
+  - crypt rims covering `#`, `B` and `=` beneath `.`, `^` or `t`, closing runs at the right edge, skipping row `0` and
+    producing none outside the `crypt` theme;
+  - random entity groups drawing `members − 1` `Math.random()` values per group in `Object.entries` order, keeping the
+    first `n` after Fisher-Yates shuffle, keeping ungrouped entities and preserving original entity order (including on
+    real `crypt()`);
+  - `groundBelow()`, `solidAt()` and `groundAt()` across ceilings, `OneWay`, `Solid`, `Air`, fallthrough (`rows × T`),
+    all four corners and all four out-of-bounds edges (including `x`-edge checks winning over `r < 0`);
+  - hollow wall reset from `flags.ossuary`, one hit per swing via `atk.hit` holding `cracked`, all 9 `hitWall()`
+    effects in exact order with exact arguments, shatter at `BLADE.crackedWallHits` (3), and `tickWallShake()` matching
+    baseline break-frame shake;
+  - `emitHollowWallDust()` drawing once per call while unbroken even without `'X'` tiles, strict `<` threshold,
+    `r === 5` and `|c·T − body.x| < 200`, exact particle arguments, reduced-motion rate `0.3`, and zero draws once
+    broken;
+  - `addWallLight()` lighting only unbroken row-4 `'X'` tiles at `(c·T + 8 − camX, r·T + 8 − camY, 14, 0.35)`;
+  - `checkIllusoryWall()` running in `kingdom` only, reading `area.tiles` at player centre (not left edge or feet),
+    firing `unlockIllusory()` then `sfx('door')` once only, and surviving rebuilds;
+  - `drawDynamicTiles()` and `drawRims()` checking `'I'` floor/wall art and `1` vs `0.45` alpha, `'X'` art and jitter,
+    `'t'` spike phase and phase-1 rattle, reduced motion suppression, `dyn` order and exact pixel culling boundaries.
 
 **`tests/arena.test.ts`:**
 
@@ -235,9 +263,21 @@ exiting non-zero on any mismatch:
   `feel.timeScale`, `saveWrites`, `flags.guardian`, `guardian` achievement (`localStorage['yf:ach']`), portal presence
   and `portalAppearT`, `rngCalls`, `fxEmits`, and compact 64-bit hashes (`<len>#<hex>`) of `shocks`, `tile.gate*` /
   `fx.shock.*` `draws`, portcullis `clips` (wrapping `g.r.ctx.rect`) and crypt `lights`.
+- **Seeded area trace (browser, fresh page after the arena trace with clean `yf:adventure` and `yf:ach`):**
+  `browser.areaTrace` records 7 seeded area builds (`kingdom`, `hall`, `library`, `guild`, `cryptUnbeaten`,
+  `cryptBeaten`, `aurelheim` via `g.enterAurelheim()`) — hashing `cells`, `dyn`, `rims`, `crumbles`, `spikes`, `ents`,
+  `foes` and per-column `groundBelow()`, and recording gate states, `cracked`, `illusoryFound`, `rngCalls`, `fxEmits`,
+  `solidAt()`/`groundAt()` probes across edges/corners/tile kinds, and portal presence/`portalAppearT` — plus two
+  frame-by-frame segments (`206` frames total: `hollowWall` with `176` frames covering normal-motion dust wait, short
+  swing, 3-hit crack/jitter/break, post-break silence, reduced-motion 3 swings and crypt reload; and `illusoryWall`
+  with `30` frames covering dust roll in `kingdom`, walking west to reveal alpha `1 → 0.45`, hall round trip and
+  single unlock). Each frame records player/camera state, `cracked` and wall-column cells, `illusoryFound`,
+  `saveWrites`, `flags.ossuary`, `ossuary`/`illusory` achievements (`localStorage['yf:ach']`), `rngCalls`, and compact
+  64-bit hashes (`<len>#<hex>`) of `dyn`, `g.fx.emit` calls, `tile.crypt-*`/`tile.spikes-*` `draws`, `lights` and
+  `edges`.
 
 - `[PROPOSED]` Run `npm run measure` before and after every change to gameplay code (refactors such as T-006 and
-  T-023–T-027 should keep an exact match; intentional balance changes update `tests/balance-baseline.json` via
+  T-023–T-028 should keep an exact match; intentional balance changes update `tests/balance-baseline.json` via
   `npm run measure -- --update` alongside `tests/balance.test.ts`). This is a proposal and does not change the
   Definition of Done in `CLAUDE.md`.
 
@@ -260,15 +300,18 @@ Run it before marking a gameplay or UI task done; skip the parts the change cann
 3. Walk, jump (short and full), dash on the ground and in the air; strike the training dummy; the hitstop and sparks
    show.
 4. Talk to the Old Wanderer; read a signpost; open and close a panel (Esc and the button); toggle the map (M) and
-   help (H).
+   help (H); walk west into the illusory wall (columns 4–5 of the Awakening Grounds) so it fades and reveals the
+   `secret` chest behind it.
 5. Fast-travel from the map to an interior and back.
 6. Descend into the crypt:
-   - the title card appears;
+   - the title card appears and the crypt's surface rims are lit in the dark;
    - resting at the first shrine grants a blessing;
    - the hint and tip appear once;
    - cross the Trial of Steps (columns 47–74): crumbling slabs crack, fall and return; the pendulum swings and hits
      fairly; jump-dash across the gap; timed spikes cycle and bounce when bared; falling onto pit spikes returns you
-     to the last solid footing.
+     to the last solid footing;
+   - in the Broken Cloister, strike the hollow wall (column 103) from the upper ledge: it cracks and shakes on the
+     first hit, shatters on the third hit into the hidden ossuary, and stays open after a reload.
 7. Take damage: invulnerability blinks; die on purpose; respawn at the shrine after about 2.3 s with full health.
 8. Break an urn; collect souls; pick up a flask when hurt.
 9. Guardian (with a save where it is not beaten): the gates close; phase two roars; victory opens the gates; a relic
@@ -300,15 +343,17 @@ g.loop.start();                             // hand the clock back
   1. `g.enter('crypt', 'portal', false)`, then set `g.portalAppearT = 1`.
   2. Reset `g.fade = { a: 0, dir: 0, then: null }` and `g.transitioning = false`.
   3. Call `g.enterAurelheim()`.
-- **Read state** from `g.player`, `g.foes`, `g.ents`, `g.fade`, `g.time`, `g.cracked`, `g.maxHp`, `g.save`, `g.aldric`,
-  `g.defeatSeq`, `g.portalAppearT`, `g.clampCam()` and `g.loop.perf` (all stay on `g`). Player movement, dash, swing
-  and animation state lives on `g.pc` (`facing`, `coyote`, `buffer`, `atk`, `atkBuffer`, `dash`, `dashBuffer`,
-  `dashCd`, `dashShield`, `airDash`, `anim`, `ghosts`, `ghostT`, `bladeBox()`; T-006, D-026). Player health, damage and
-  combat resolution state lives on `g.combat` (`hp`, `ward`, `inv`, `hurtT`, `shoveT`, `hurtFlash`, `dying`,
-  `vulnerable`, `hurtBox()`, `hurtPlayer()`, `shove()`; T-023, D-027). Pickups, drops and relic spawning live on
-  `g.loot` (`pickups`, `drop()`, `relicFrom()`; T-024, D-028). Level traps, pit return and safe footing live on
+- **Read state** from `g.player`, `g.area`, `g.foes`, `g.ents`, `g.enter()`, `g.fade`, `g.time`, `g.maxHp`, `g.save`,
+  `g.aldric`, `g.defeatSeq`, `g.portalAppearT`, `g.clampCam()` and `g.loop.perf` (all stay on `g`). Player movement,
+  dash, swing and animation state lives on `g.pc` (`facing`, `coyote`, `buffer`, `atk`, `atkBuffer`, `dash`,
+  `dashBuffer`, `dashCd`, `dashShield`, `airDash`, `anim`, `ghosts`, `ghostT`, `bladeBox()`; T-006, D-026). Player
+  health, damage and combat resolution state lives on `g.combat` (`hp`, `ward`, `inv`, `hurtT`, `shoveT`, `hurtFlash`,
+  `dying`, `vulnerable`, `hurtBox()`, `hurtPlayer()`, `shove()`; T-023, D-027). Pickups, drops and relic spawning live
+  on `g.loot` (`pickups`, `drop()`, `relicFrom()`; T-024, D-028). Level traps, pit return and safe footing live on
   `g.traps` (`safe`, `returning`, `crumbles`, `spikes`; T-025, D-029). Shared arena state and Forgotten Guardian boss
-  flow live on `g.bossArena` (`arena`, `gates`, `boss`, `shocks`; T-026, D-030).
+  flow live on `g.bossArena` (`arena`, `gates`, `boss`, `shocks`; T-026, D-030). The current area's tile grid, dynamic
+  tiles, hollow wall, crypt rims, illusory wall and ground queries live on `g.grid` (`cells`, `map`, `dyn`, `cracked`,
+  `rims`, `illusoryFound`, `groundBelow()`, `solidAt()`, `groundAt()`; T-027, D-031).
 - **Use it for** exact situations (a frame-perfect dash through an attack, a boss phase) and for measuring. It does
   not replace playing by hand.
 - In a narrow browser pane, real-size screenshots need a larger window or a headless browser.

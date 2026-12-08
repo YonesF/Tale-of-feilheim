@@ -54,7 +54,7 @@ export function buildAurelheim(): AreaDef {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) g[y][x] = ch;
   };
 
-  // No border columns: everything outside the map is already solid to physics (Game.solidAt),
+  // No border columns: everything outside the map is already solid to physics (AreaGrid.solidAt),
   // and the camera stops at the edges, so the meadow and the court simply run to the frame
   // instead of ending in a full-height white wall.
 

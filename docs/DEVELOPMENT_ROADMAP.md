@@ -12,7 +12,7 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 | Phase | Milestone | Goal | Priority | Status | Starts after |
 | --- | --- | --- | --- | --- | --- |
 | 0 | **M0** Audit and documentation | Know the game; set the rules and the plan | P0 | **Delivered 2026-12-07**; the owner's review is pending | — |
-| 1 | **M1** Core foundation | Make the code safe to grow, without changing the feel | P0/P1 | **In progress** (T-001, T-015, T-002–T-006, T-023–T-026 done) | M0, the owner's OK for T-001 |
+| 1 | **M1** Core foundation | Make the code safe to grow, without changing the feel | P0/P1 | **In progress** (T-001, T-015, T-002–T-006, T-023–T-027 done) | M0, the owner's OK for T-001 |
 | 2 | **M2** Vertical slice: Feilheim complete | Prove the whole loop in one realm | P1 | Not started | M1; decisions Q-002–Q-005 |
 | 3 | **M3** RPG progression depth | Builds: skills, attributes, families, rarity, crafting | P1/P2 | Not started | M2 playtest results |
 | 4 | **M4** World expansion | More realms through the proven pipeline | P2 | Not started | M3 |
@@ -53,7 +53,7 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 | Field | Content |
 | --- | --- |
 | Objectives | Make the codebase safe to expand without changing how the game plays. Fix the visible bugs. Lay the platform-neutral foundations: saves, input, settings |
-| Deliverables | T-001 version control (P0) · T-002 browser smoke test (P0) · T-003 save v1 with adapter, migration, backup and debounced writes (P0) · T-004 balance data tables (P0) · T-005 foe registry (P0) · T-006 and its follow-ups (T-023–T-027): `game.ts` split, first systems (P0) · T-007 BUG-001 panel overflow (P1) · T-008 BUG-002 hidden toasts (P1) · T-009 pause menu, settings and UI components (P1) · T-010 gamepad support (P1) · T-011 seeded RNG (P1) · T-012 performance baseline (P1) · T-013–T-020 P2/P3 clean-ups |
+| Deliverables | T-001 version control (P0) · T-002 browser smoke test (P0) · T-003 save v1 with adapter, migration, backup and debounced writes (P0) · T-004 balance data tables (P0) · T-005 foe registry (P0) · T-006 and its follow-ups (T-023–T-028): `game.ts` split, core systems (P0) · T-007 BUG-001 panel overflow (P1) · T-008 BUG-002 hidden toasts (P1) · T-009 pause menu, settings and UI components (P1) · T-010 gamepad support (P1) · T-011 seeded RNG (P1) · T-012 performance baseline (P1) · T-013–T-020 P2/P3 clean-ups |
 | Dependencies | M0. The owner's OK and conventions for T-001 (Q-006), and the owner's approval of the save format (D-016) for T-003 |
 | Priority | P0 (foundation), P1 (bugs, pause, gamepad) |
 | Testing | New unit tests: save migration (with v0 fixtures and a corrupted save), values pinned in the balance tables, registry, RNG determinism. The smoke test. The full regression checklist after every extraction. Harness measurements of movement before and after |
@@ -81,8 +81,8 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 
 | Field | Content |
 | --- | --- |
-| Status | **In progress** (T-001, T-015, T-002–T-006, T-023–T-026 done) |
-| Next tasks | T-027 (needs approval), T-007 → T-010 in [CURRENT_TASKS.md](CURRENT_TASKS.md) |
+| Status | **In progress** (T-001, T-015, T-002–T-006, T-023–T-027 done) |
+| Next tasks | T-028 (needs approval), T-007 → T-010 in [CURRENT_TASKS.md](CURRENT_TASKS.md) |
 
 ## M2: Vertical slice, Feilheim complete (Phase 2)
 
