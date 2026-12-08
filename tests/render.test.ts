@@ -1,0 +1,1469 @@
+/**
+ * Node unit tests for WorldRenderer, frameKey and tileHash (T-028, D-032).
+ * Drives WorldRenderer directly with recording fakes for Renderer/ctx,
+ * Lighting, systems, CanvasFactory, a real Feel, hand-made AreaDefs and real
+ * crypt() — taking atlas rects from FRAMES rather than copying numbers.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FRAMES } from '../src/generated/atlas.ts';
+import { BLADE, PLAYER_BODY } from '../src/game/data/player.ts';
+import { Feel } from '../src/game/engine/feel.ts';
+import type { Particles, Renderer } from '../src/game/engine/core.ts';
+import type { Body } from '../src/game/engine/physics.ts';
+import type { Lighting } from '../src/game/engine/light.ts';
+import type { Foe } from '../src/game/combat/foes.ts';
+import type { Light } from '../src/game/combat/types.ts';
+import type { AreaDef, EntityDef } from '../src/game/world/types.ts';
+import { crypt } from '../src/game/world/crypt.ts';
+import type { PlayerAttack, PlayerController } from '../src/game/systems/player.ts';
+import type { PlayerCombat } from '../src/game/systems/combat.ts';
+import type { Loot } from '../src/game/systems/pickups.ts';
+import type { Traps } from '../src/game/systems/traps.ts';
+import type { BossArena } from '../src/game/systems/arena.ts';
+import type { AreaGrid } from '../src/game/systems/area.ts';
+import type {
+  AuBark,
+  AuBarricade,
+  AuBeam,
+  AuProjectile,
+  AuRuneZone,
+  AuSlashArc,
+  AuTimedGate,
+  AurelheimBundle,
+  DefeatSequence,
+  KingAldric,
+} from '../src/game/aurelheim/index.ts';
+import {
+  WorldRenderer,
+  frameKey,
+  tileHash,
+  type Images,
+  type RenderEntity,
+  type WorldRendererHost,
+} from '../src/game/systems/render.ts';
+
+const T = 16;
+
+interface FakeGradient {
+  kind: 'linear' | 'radial';
+  id: number;
+  args: number[];
+  stops: Array<[number, string]>;
+  addColorStop(offset: number, color: string): void;
+}
+
+interface FakeCtx {
+  log: string[];
+  gradients: FakeGradient[];
+  imageSmoothingEnabled: boolean;
+  globalAlpha: number;
+  fillStyle: string | FakeGradient;
+  globalCompositeOperation: string;
+  font: string;
+  textAlign: string;
+  drawImage(...args: unknown[]): void;
+  fillRect(x: number, y: number, w: number, h: number): void;
+  fillText(text: string, x: number, y: number): void;
+  beginPath(): void;
+  moveTo(x: number, y: number): void;
+  lineTo(x: number, y: number): void;
+  closePath(): void;
+  fill(): void;
+  rect(x: number, y: number, w: number, h: number): void;
+  clip(): void;
+  save(): void;
+  restore(): void;
+  translate(x: number, y: number): void;
+  rotate(a: number): void;
+  scale(x: number, y: number): void;
+  createLinearGradient(x0: number, y0: number, x1: number, y1: number): FakeGradient;
+  createRadialGradient(x0: number, y0: number, r0: number, x1: number, y1: number, r1: number): FakeGradient;
+}
+
+interface FakeCanvas {
+  id: number;
+  width: number;
+  height: number;
+  ctx: FakeCtx;
+  getContext(type: '2d'): FakeCtx;
+}
+
+function makeFakeCtx(sharedLog?: string[], prefix = ''): FakeCtx {
+  const log = sharedLog ?? [];
+  const gradients: FakeGradient[] = [];
+  let nextGrad = 1;
+  let _alpha = 1;
+  let _fill: string | FakeGradient = '#000';
+  let _gco = 'source-over';
+  let _font = '';
+  let _align = 'start';
+  const emit = (s: string) => log.push(prefix + s);
+  const srcName = (s: unknown): string => {
+    if (s && typeof s === 'object') {
+      if ('__name' in s) return String((s as { __name: string }).__name);
+      if ('id' in s && 'width' in s && 'height' in s) {
+        const c = s as FakeCanvas;
+        return `canvas#${c.id}(${c.width}x${c.height})`;
+      }
+    }
+    return String(s);
+  };
+  return {
+    log,
+    gradients,
+    imageSmoothingEnabled: true,
+    get globalAlpha() {
+      return _alpha;
+    },
+    set globalAlpha(v: number) {
+      _alpha = v;
+      emit(`alpha=${v}`);
+    },
+    get fillStyle() {
+      return _fill;
+    },
+    set fillStyle(v: string | FakeGradient) {
+      _fill = v;
+      emit(`fillStyle=${typeof v === 'string' ? v : `${v.kind}Grad#${v.id}`}`);
+    },
+    get globalCompositeOperation() {
+      return _gco;
+    },
+    set globalCompositeOperation(v: string) {
+      _gco = v;
+      emit(`gco=${v}`);
+    },
+    get font() {
+      return _font;
+    },
+    set font(v: string) {
+      _font = v;
+      emit(`font=${v}`);
+    },
+    get textAlign() {
+      return _align;
+    },
+    set textAlign(v: string) {
+      _align = v;
+      emit(`align=${v}`);
+    },
+    drawImage(...args: unknown[]) {
+      emit(`drawImage(${srcName(args[0])},${args.slice(1).join(',')})`);
+    },
+    fillRect(x, y, w, h) {
+      emit(`fillRect(${x},${y},${w},${h})`);
+    },
+    fillText(text, x, y) {
+      emit(`fillText(${text},${x},${y})`);
+    },
+    beginPath() {
+      emit('beginPath');
+    },
+    moveTo(x, y) {
+      emit(`moveTo(${x},${y})`);
+    },
+    lineTo(x, y) {
+      emit(`lineTo(${x},${y})`);
+    },
+    closePath() {
+      emit('closePath');
+    },
+    fill() {
+      emit('fill');
+    },
+    rect(x, y, w, h) {
+      emit(`rect(${x},${y},${w},${h})`);
+    },
+    clip() {
+      emit('clip');
+    },
+    save() {
+      emit('save');
+    },
+    restore() {
+      emit('restore');
+    },
+    translate(x, y) {
+      emit(`translate(${x},${y})`);
+    },
+    rotate(a) {
+      emit(`rotate(${a})`);
+    },
+    scale(x, y) {
+      emit(`scale(${x},${y})`);
+    },
+    createLinearGradient(x0, y0, x1, y1) {
+      const g: FakeGradient = {
+        kind: 'linear',
+        id: nextGrad++,
+        args: [x0, y0, x1, y1],
+        stops: [],
+        addColorStop(offset, color) {
+          g.stops.push([offset, color]);
+          emit(`stop(linear#${g.id},${offset},${color})`);
+        },
+      };
+      gradients.push(g);
+      emit(`createLinearGradient(${x0},${y0},${x1},${y1})->linear#${g.id}`);
+      return g;
+    },
+    createRadialGradient(x0, y0, r0, x1, y1, r1) {
+      const g: FakeGradient = {
+        kind: 'radial',
+        id: nextGrad++,
+        args: [x0, y0, r0, x1, y1, r1],
+        stops: [],
+        addColorStop(offset, color) {
+          g.stops.push([offset, color]);
+          emit(`stop(radial#${g.id},${offset},${color})`);
+        },
+      };
+      gradients.push(g);
+      emit(`createRadialGradient(${x0},${y0},${r0},${x1},${y1},${r1})->radial#${g.id}`);
+      return g;
+    },
+  };
+}
+
+function makeImg(name: string, width = 128, height = 128): HTMLImageElement {
+  return { __name: name, width, height, naturalWidth: width, naturalHeight: height } as unknown as HTMLImageElement;
+}
+
+function makeEnt(def: Partial<RenderEntity> & Pick<EntityDef, 'kind' | 'x' | 'y'>): RenderEntity {
+  return {
+    w: 16,
+    h: 16,
+    phase: 0,
+    opened: false,
+    read: false,
+    openT: 0,
+    done: false,
+    lit: false,
+    ...def,
+  };
+}
+
+function makeArea(
+  tiles: string[],
+  opts?: Partial<Omit<AreaDef, 'tiles' | 'cols' | 'rows'>>,
+): AreaDef {
+  return {
+    id: opts?.id ?? 'kingdom',
+    name: opts?.name ?? 'Test Area',
+    subtitle: opts?.subtitle ?? '',
+    cols: tiles[0]?.length ?? 0,
+    rows: tiles.length,
+    tiles,
+    outdoor: opts?.outdoor ?? false,
+    theme: opts?.theme ?? 'kingdom',
+    entities: opts?.entities ?? [],
+    spawns: opts?.spawns ?? { start: 32 },
+    dark: opts?.dark,
+    sky: opts?.sky,
+    arena: opts?.arena,
+  };
+}
+
+const AU_FRAMES_FAKE: Record<string, readonly [number, number, number, number]> = {
+  'au.grass-l': [10, 0, 16, 16],
+  'au.grass-r': [26, 0, 16, 16],
+  'au.grass-0': [42, 0, 16, 16],
+  'au.grass-1': [58, 0, 16, 16],
+  'au.grass-2': [74, 0, 16, 16],
+  'au.earth-0': [10, 16, 16, 16],
+  'au.earth-1': [26, 16, 16, 16],
+  'au.earth-2': [42, 16, 16, 16],
+  'au.cobble-0': [10, 32, 16, 16],
+  'au.cobble-1': [26, 32, 16, 16],
+  'au.cobble-2': [42, 32, 16, 16],
+  'au.marble-0': [10, 48, 16, 16],
+  'au.marble-1': [26, 48, 16, 16],
+  'au.marble-2': [42, 48, 16, 16],
+  'au.wall-0': [10, 64, 16, 16],
+  'au.wall-1': [26, 64, 16, 16],
+  'au.wall-2': [42, 64, 16, 16],
+  'au.wall-3': [58, 64, 16, 16],
+  'au.bridge': [10, 80, 16, 16],
+  'au.ledge': [26, 80, 16, 16],
+};
+
+interface RenderRig {
+  view: WorldRenderer;
+  feel: Feel;
+  body: Body;
+  mainCtx: FakeCtx;
+  events: string[];
+  draws: Array<{ kind: 'draw' | 'drawFeet' | 'glow'; key: string; args: unknown[] }>;
+  lightCalls: string[];
+  createdCanvases: FakeCanvas[];
+  r: { w: number; h: number; ctx: FakeCtx; hasKeys: Set<string> };
+  pcState: { facing: 1 | -1; atk: PlayerAttack | null; drawCalls: unknown[][] };
+  combatState: { hp: number; inv: number; hurtT: number; hurtFlash: number; dying: { t: number } | null };
+  bladeHeadFn: (e: EntityDef) => [number, number, number];
+  state: {
+    area: AreaDef | undefined;
+    ents: RenderEntity[];
+    foes: Foe[];
+    time: number;
+    reduced: boolean;
+    near: RenderEntity | null;
+    uiBusy: boolean;
+    isTouch: boolean;
+    cam: { x: number; y: number };
+    prev: { x: number; y: number; cam: number };
+    camFollows: boolean;
+    portalAppearT: number;
+    au: AurelheimBundle | null;
+    auBarricades: AuBarricade[];
+    auTimedGate: AuTimedGate | null;
+    auProjectiles: AuProjectile[];
+    auBeams: AuBeam[];
+    auRunes: AuRuneZone[];
+    auSlashes: AuSlashArc[];
+    auBarks: AuBark[];
+    aldric: KingAldric | null;
+    defeatSeq: DefeatSequence | null;
+    overwhelmFlash: number;
+    fade: { a: number };
+    fadeColor: string;
+    echoText: string;
+    echoAlpha: number;
+  };
+  makeAuBundle(): AurelheimBundle;
+  clearLogs(): void;
+}
+
+function makeRig(opts?: { w?: number; h?: number; reduced?: boolean }): RenderRig {
+  const events: string[] = [];
+  const draws: RenderRig['draws'] = [];
+  const lightCalls: string[] = [];
+  const createdCanvases: FakeCanvas[] = [];
+  const mainCtx = makeFakeCtx(events, 'ctx.');
+
+  const hasKeys = new Set<string>([
+    ...Object.keys(FRAMES),
+    ...Object.keys(AU_FRAMES_FAKE),
+    'au.fountain.0', 'au.fountain.1', 'au.fountain.2',
+    'au.banner.0', 'au.banner.1', 'au.banner.2',
+    'au.cherry.0', 'au.cherry.1',
+    'au.oak.0', 'au.oak.1',
+    'au.wheat.0', 'au.wheat.1',
+    'prop.custom.0',
+  ]);
+
+  const rState = {
+    w: opts?.w ?? 320,
+    h: opts?.h ?? 216,
+    ctx: mainCtx,
+    hasKeys,
+    has(k: string) {
+      return hasKeys.has(k);
+    },
+    draw(key: string, x: number, y: number, flip?: boolean, alpha?: number, tint?: string) {
+      draws.push({ kind: 'draw', key, args: [x, y, flip, alpha, tint] });
+      events.push(`r.draw(${key},${x},${y},${flip ?? ''},${alpha ?? ''})`);
+    },
+    drawFeet(key: string, x: number, y: number, flip?: boolean, alpha?: number, tint?: string) {
+      draws.push({ kind: 'drawFeet', key, args: [x, y, flip, alpha, tint] });
+      events.push(`r.drawFeet(${key},${x},${y},${flip ?? ''},${alpha ?? ''})`);
+    },
+    glow(key: string, cx: number, cy: number, alpha: number) {
+      draws.push({ kind: 'glow', key, args: [cx, cy, alpha] });
+      events.push(`r.glow(${key},${cx},${cy},${alpha})`);
+    },
+  };
+
+  const lightingFake = {
+    begin(w: number, h: number, a: number) {
+      const s = `L.begin(${w},${h},${a})`;
+      lightCalls.push(s);
+      events.push(s);
+    },
+    shaft(x0: number, x1: number, strength: number) {
+      const s = `L.shaft(${x0},${x1},${strength})`;
+      lightCalls.push(s);
+      events.push(s);
+    },
+    light(x: number, y: number, radius: number, strength = 1) {
+      const s = `L.light(${x},${y},${radius},${strength})`;
+      lightCalls.push(s);
+      events.push(s);
+    },
+    edge(x: number, y: number, len: number, strength: number) {
+      const s = `L.edge(${x},${y},${len},${strength})`;
+      lightCalls.push(s);
+      events.push(s);
+    },
+    end() {
+      const s = 'L.end';
+      lightCalls.push(s);
+      events.push(s);
+    },
+  };
+
+  const fxFake = {
+    draw(_ctx: unknown, camX: number, camY: number, t: number) {
+      events.push(`fx.draw(${camX},${camY},${t})`);
+    },
+  };
+
+  const pcState: RenderRig['pcState'] = { facing: 1, atk: null, drawCalls: [] };
+  const pcFake = {
+    get facing() {
+      return pcState.facing;
+    },
+    get atk() {
+      return pcState.atk;
+    },
+    draw(_r: unknown, camX: number, camY: number, px: number, py: number, blink: boolean, hurt: boolean) {
+      pcState.drawCalls.push([camX, camY, px, py, blink, hurt]);
+      events.push(`pc.draw(${camX},${camY},${px},${py},${blink},${hurt})`);
+    },
+  };
+
+  const combatState: RenderRig['combatState'] = { hp: 5, inv: 0, hurtT: 0, hurtFlash: 0, dying: null };
+
+  const lootFake = {
+    drawPickups(_r: unknown, camX: number, camY: number, t: number) {
+      events.push(`loot.drawPickups(${camX},${camY},${t})`);
+    },
+    drawGlows(_r: unknown, camX: number, camY: number, t: number) {
+      events.push(`loot.drawGlows(${camX},${camY},${t})`);
+    },
+    addLights(_L: unknown, camX: number, camY: number) {
+      lightCalls.push(`loot.addLights(${camX},${camY})`);
+      events.push(`loot.addLights(${camX},${camY})`);
+    },
+  };
+
+  let bladeHeadFn: (e: EntityDef) => [number, number, number] = (e) => [e.x + 12, e.y + 40, 0.4];
+  const trapsFake = {
+    bladeHead(e: EntityDef) {
+      return bladeHeadFn(e);
+    },
+    drawSlabs(_r: unknown, camX: number, camY: number, reduced: boolean) {
+      events.push(`traps.drawSlabs(${camX},${camY},${reduced})`);
+    },
+    drawRims(_L: unknown, camX: number, camY: number, w: number, rim: number) {
+      const s = `traps.drawRims(${camX},${camY},${w},${rim})`;
+      lightCalls.push(s);
+      events.push(s);
+    },
+  };
+
+  const gatesMap = new Map<number, { closed: boolean; k: number }>();
+  const bossArenaFake = {
+    gates: gatesMap,
+    drawGates(_r: unknown, _arena: unknown, camX: number, camY: number) {
+      events.push(`bossArena.drawGates(${camX},${camY})`);
+    },
+    drawShocks(_r: unknown, camX: number, camY: number) {
+      events.push(`bossArena.drawShocks(${camX},${camY})`);
+    },
+    addShockLights(_L: unknown, camX: number, camY: number) {
+      const s = `bossArena.addShockLights(${camX},${camY})`;
+      lightCalls.push(s);
+      events.push(s);
+    },
+  };
+
+  const gridFake = {
+    drawDynamicTiles(_r: unknown, _area: unknown, camX: number, camY: number, t: number, reduced: boolean) {
+      events.push(`grid.drawDynamicTiles(${camX},${camY},${t},${reduced})`);
+    },
+    addWallLight(_L: unknown, camX: number, camY: number) {
+      const s = `grid.addWallLight(${camX},${camY})`;
+      lightCalls.push(s);
+      events.push(s);
+    },
+    drawRims(_L: unknown, camX: number, camY: number, w: number, rim: number) {
+      const s = `grid.drawRims(${camX},${camY},${w},${rim})`;
+      lightCalls.push(s);
+      events.push(s);
+    },
+  };
+
+  const img: Images = {
+    atlas: makeImg('atlas.png', 512, 512),
+    sky: makeImg('sky.png', 200, 128),
+    far: makeImg('far.png', 200, 128),
+    lights: makeImg('far-lights.png', 200, 128),
+    mid: makeImg('mid.png', 200, 128),
+    fog: makeImg('fog.png', 160, 64),
+  };
+
+  const feel = new Feel(Boolean(opts?.reduced));
+  const body: Body = {
+    x: 80,
+    y: 12 * T - PLAYER_BODY.height,
+    w: PLAYER_BODY.width,
+    h: PLAYER_BODY.height,
+    vx: 0,
+    vy: 0,
+    grounded: true,
+  };
+
+  const state: RenderRig['state'] = {
+    area: undefined,
+    ents: [],
+    foes: [],
+    time: 1.0,
+    reduced: Boolean(opts?.reduced),
+    near: null,
+    uiBusy: false,
+    isTouch: false,
+    cam: { x: 0, y: 24 },
+    prev: { x: 80, y: 12 * T - PLAYER_BODY.height, cam: 0 },
+    camFollows: false,
+    portalAppearT: 1,
+    au: null,
+    auBarricades: [],
+    auTimedGate: null,
+    auProjectiles: [],
+    auBeams: [],
+    auRunes: [],
+    auSlashes: [],
+    auBarks: [],
+    aldric: null,
+    defeatSeq: null,
+    overwhelmFlash: 0,
+    fade: { a: 0 },
+    fadeColor: '#050609',
+    echoText: '',
+    echoAlpha: 0,
+  };
+
+  let nextCanvasId = 1;
+  const createCanvas = (width: number, height: number): HTMLCanvasElement => {
+    const id = nextCanvasId++;
+    const ctx = makeFakeCtx();
+    const fc: FakeCanvas = {
+      id,
+      width,
+      height,
+      ctx,
+      getContext() {
+        return ctx;
+      },
+    };
+    createdCanvases.push(fc);
+    return fc as unknown as HTMLCanvasElement;
+  };
+
+  const host: WorldRendererHost = {
+    get area() { return state.area; },
+    get ents() { return state.ents; },
+    get foes() { return state.foes; },
+    get time() { return state.time; },
+    get reduced() { return state.reduced; },
+    get near() { return state.near; },
+    get uiBusy() { return state.uiBusy; },
+    get isTouch() { return state.isTouch; },
+    get cam() { return state.cam; },
+    get prev() { return state.prev; },
+    get camFollows() { return state.camFollows; },
+    get portalAppearT() { return state.portalAppearT; },
+    get au() { return state.au; },
+    get auBarricades() { return state.auBarricades; },
+    get auTimedGate() { return state.auTimedGate; },
+    get auProjectiles() { return state.auProjectiles; },
+    get auBeams() { return state.auBeams; },
+    get auRunes() { return state.auRunes; },
+    get auSlashes() { return state.auSlashes; },
+    get auBarks() { return state.auBarks; },
+    get aldric() { return state.aldric; },
+    get defeatSeq() { return state.defeatSeq; },
+    get overwhelmFlash() { return state.overwhelmFlash; },
+    get fade() { return state.fade; },
+    get fadeColor() { return state.fadeColor; },
+    get echoText() { return state.echoText; },
+    get echoAlpha() { return state.echoAlpha; },
+    createCanvas,
+  };
+
+  const view = new WorldRenderer(
+    {
+      r: rState as unknown as Renderer,
+      lighting: lightingFake as unknown as Lighting,
+      fx: fxFake as unknown as Particles,
+      feel,
+      body,
+      pc: pcFake as unknown as PlayerController,
+      combat: combatState as unknown as PlayerCombat,
+      loot: lootFake as unknown as Loot,
+      traps: trapsFake as unknown as Traps,
+      bossArena: bossArenaFake as unknown as BossArena,
+      grid: gridFake as unknown as AreaGrid,
+      img,
+      tileSize: T,
+    },
+    host,
+  );
+
+  const makeAuBundle = (): AurelheimBundle =>
+    ({
+      images: {
+        sky: makeImg('au-sky.png'),
+        far: makeImg('au-far.png'),
+        mid: makeImg('au-mid.png'),
+        palace: makeImg('au-palace.png'),
+        atlas: makeImg('au-atlas.png', 512, 512),
+      },
+      frames: AU_FRAMES_FAKE,
+      drawBackdrop(_r: unknown, _imgs: unknown, camX: number, camY: number, t: number, reduced: boolean) {
+        events.push(`au.drawBackdrop(${camX},${camY},${t},${reduced})`);
+      },
+      drawDynamicTiles(_r: unknown, _area: unknown, camX: number, camY: number, t: number, reduced: boolean, bars: unknown, tg: unknown, gates: unknown) {
+        events.push(`au.drawDynamicTiles(${camX},${camY},${t},${reduced},${bars === state.auBarricades},${tg === state.auTimedGate},${gates === gatesMap})`);
+      },
+      drawAmbientLife(_r: unknown, camX: number, camY: number, t: number, reduced: boolean) {
+        events.push(`au.drawAmbientLife(${camX},${camY},${t},${reduced})`);
+      },
+      drawCombatFx(_r: unknown, camX: number, camY: number, t: number, p: unknown, b: unknown, ru: unknown, sl: unknown, bk: unknown) {
+        events.push(`au.drawCombatFx(${camX},${camY},${t},${p === state.auProjectiles},${b === state.auBeams},${ru === state.auRunes},${sl === state.auSlashes},${bk === state.auBarks})`);
+      },
+    }) as unknown as AurelheimBundle;
+
+  return {
+    view,
+    feel,
+    body,
+    mainCtx,
+    events,
+    draws,
+    lightCalls,
+    createdCanvases,
+    r: rState,
+    pcState,
+    combatState,
+    get bladeHeadFn() {
+      return bladeHeadFn;
+    },
+    set bladeHeadFn(fn) {
+      bladeHeadFn = fn;
+    },
+    state,
+    makeAuBundle,
+    clearLogs() {
+      events.length = 0;
+      draws.length = 0;
+      lightCalls.length = 0;
+      pcState.drawCalls.length = 0;
+    },
+  };
+}
+
+function makeFakeFoe(x: number, lightsToEmit: Light[] = [], tag = 'foe'): Foe {
+  return {
+    x,
+    y: 12 * T,
+    draw(_r: Renderer, camX: number, camY: number, t: number) {
+      // Tag drawn via ctx comment-style fillRect? No — record directly in test via closure when needed.
+      void _r; void camX; void camY; void t;
+    },
+    lights(out: Light[]) {
+      for (const l of lightsToEmit) out.push(l);
+    },
+    tag,
+  } as unknown as Foe;
+}
+
+test('render() early-returns before first area and executes every pass in exact order across all themes and isAu gating', () => {
+  const rig = makeRig();
+
+  // No area yet (resize() runs before enter()): must draw nothing.
+  rig.view.render(1);
+  assert.equal(rig.events.length, 0);
+
+  // Build one helper foe that logs into rig.events when drawn.
+  const logFoe = (x: number, name: string): Foe =>
+    ({
+      x,
+      y: 12 * T,
+      draw(_r: Renderer, camX: number, camY: number) {
+        rig.events.push(`foe.draw(${name},${camX},${camY})`);
+      },
+      lights(out: Light[]) {
+        out.push([x, 10 * T, 20, 0.5]);
+      },
+    }) as unknown as Foe;
+
+  const sampleTiles = ['..........', '..........', '##########'];
+  const backEnt = makeEnt({ kind: 'decor', x: 64, y: 12 * T, sprite: 'prop.bones', back: true });
+  const frontEnt = makeEnt({ kind: 'torch', x: 96, y: 10 * T, back: false });
+
+  // 1. Kingdom (outdoor): outdoor backdrop -> backEnt -> tileCache -> dynamic tiles -> frontEnt -> pickups -> foes -> shocks -> pc -> fx -> lantern -> ent glows -> loot glows -> fog -> prompt -> vignette -> hurt -> flash -> fade -> echo
+  rig.state.area = makeArea(sampleTiles, { id: 'kingdom', theme: 'kingdom', outdoor: true });
+  rig.view.buildCaches();
+  rig.state.ents = [backEnt, frontEnt];
+  rig.state.foes = [logFoe(100, 'dummy')];
+  rig.state.near = frontEnt;
+  rig.combatState.hurtFlash = 0.5;
+  rig.state.overwhelmFlash = 0.4;
+  rig.state.fade = { a: 0.3 };
+  rig.state.echoText = 'Wake up.';
+  rig.state.echoAlpha = 0.7;
+  rig.clearLogs();
+  rig.view.render(1);
+
+  const idxOf = (sub: string) => {
+    const i = rig.events.findIndex((e) => e.includes(sub));
+    assert.ok(i >= 0, `expected event containing ${sub}`);
+    return i;
+  };
+  const order = [
+    idxOf('ctx.fillStyle=#0a0b11'), // 1. outdoor backdrop
+    idxOf('r.drawFeet(prop.bones.0'), // 2. back entity
+    idxOf('canvas#1('), // 3. tileCache blit
+    idxOf('grid.drawDynamicTiles'), // 4a. grid dynamic tiles
+    idxOf('traps.drawSlabs'), // 4b. slabs
+    idxOf('bossArena.drawGates'), // 4c. gates
+    idxOf('r.drawFeet(torch.'), // 5. front entity
+    idxOf('loot.drawPickups'), // 7. pickups
+    idxOf('foe.draw(dummy'), // 8. foes
+    idxOf('bossArena.drawShocks'), // 9. shocks
+    idxOf('pc.draw('), // 10. player
+    idxOf('fx.draw('), // 11. particles
+    idxOf('r.glow(glow.lantern'), // 13. lantern (no darkness in kingdom)
+    idxOf('r.glow(glow.torch'), // 14. entity glow
+    idxOf('loot.drawGlows'), // 15. loot glows
+    idxOf('drawImage(fog.png'), // 16. fog
+    idxOf('r.draw(prompt.1'), // 17. prompt
+    idxOf('canvas#2('), // 18. dark vignette
+    idxOf('canvas#3('), // 19. hurt vignette
+    idxOf('ctx.fillStyle=#FFF5D4'), // 21. overwhelm flash
+    idxOf('ctx.fillStyle=#050609'), // 22. fade
+    idxOf('ctx.fillText(Wake up.'), // 23. echo text
+  ];
+  for (let i = 1; i < order.length; i++) {
+    assert.ok(order[i] > order[i - 1], `pass ${i} (${order[i]}) must follow pass ${i - 1} (${order[i - 1]})`);
+  }
+  assert.equal(rig.lightCalls.length, 0, 'kingdom does not run crypt darkness');
+
+  // 2. Crypt: crypt backdrop (moon/backCache) + darkness BEFORE lantern glow, no fog.
+  rig.state.area = makeArea(sampleTiles, { id: 'crypt', theme: 'crypt', outdoor: false, dark: 0.66 });
+  rig.view.buildCaches();
+  rig.state.overwhelmFlash = 0;
+  rig.state.fade = { a: 0 };
+  rig.state.echoText = '';
+  rig.combatState.hurtFlash = 0;
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.ok(idxOf('ctx.fillStyle=#08090d') < idxOf('r.drawFeet(prop.bones.0'));
+  assert.ok(idxOf('L.begin(') < idxOf('L.end'));
+  assert.ok(idxOf('L.end') < idxOf('r.glow(glow.lantern'));
+  assert.ok(!rig.events.some((e) => e.includes('fog.png')), 'crypt draws no outdoor fog');
+
+  // 3. Interior: interior backdrop (#0d0e14 + bricks + pillars + ceilGrad), no darkness, no fog.
+  rig.state.area = makeArea(sampleTiles, { id: 'hall', theme: 'interior', outdoor: false });
+  rig.view.buildCaches();
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.ok(idxOf('ctx.fillStyle=#0d0e14') < idxOf('r.drawFeet(prop.bones.0'));
+  assert.equal(rig.lightCalls.length, 0);
+
+  // 4. Aurelheim with au === null: isAu is FALSE (falls back to outdoor backdrop, dynamic tiles, lantern, fog, dark vignette).
+  rig.state.area = makeArea(sampleTiles, { id: 'aurelheim', theme: 'aurelheim', outdoor: true });
+  rig.state.au = null;
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.ok(rig.events.some((e) => e.includes('ctx.fillStyle=#0a0b11')), 'aurelheim without bundle falls back to outdoor backdrop');
+  assert.ok(rig.events.some((e) => e.includes('r.glow(glow.lantern')), 'lantern drawn when au bundle not loaded');
+
+  // 5. Aurelheim with au loaded: isAu is TRUE (calls all 4 bundle hooks in exact order, skips lantern, fog and dark vignette).
+  rig.state.au = rig.makeAuBundle();
+  rig.state.near = null;
+  rig.view.buildCaches();
+  rig.clearLogs();
+  rig.view.render(1);
+  const auOrder = [
+    idxOf('au.drawBackdrop('),
+    idxOf('r.drawFeet(prop.bones.0'),
+    idxOf('au.drawDynamicTiles('),
+    idxOf('r.drawFeet(torch.'),
+    idxOf('au.drawAmbientLife('),
+    idxOf('loot.drawPickups('),
+    idxOf('foe.draw(dummy'),
+    idxOf('bossArena.drawShocks('),
+    idxOf('au.drawCombatFx('),
+    idxOf('pc.draw('),
+    idxOf('fx.draw('),
+  ];
+  for (let i = 1; i < auOrder.length; i++) {
+    assert.ok(auOrder[i] > auOrder[i - 1], `au pass ${i} out of order`);
+  }
+  assert.ok(!rig.events.some((e) => e.includes('grid.drawDynamicTiles')), 'au uses bundle dynamic tiles');
+  assert.ok(!rig.events.some((e) => e.includes('r.glow(glow.lantern')), 'no lantern in Aurelheim');
+  assert.ok(!rig.events.some((e) => e.includes('fog.png')), 'no Feilheim fog in Aurelheim');
+});
+
+test('camera interpolation clamps alpha to [0, 1], honours both rounding modes and applies feel shake offset', () => {
+  const rig = makeRig();
+  rig.state.area = makeArea(['....', '####'], { id: 'kingdom', theme: 'kingdom', outdoor: true });
+  rig.state.prev = { x: 100.2, y: 150.4, cam: 40.3 };
+  rig.body.x = 110.8;
+  rig.body.y = 160.9;
+  rig.state.cam = { x: 50.9, y: 24.6 };
+
+  // alpha < 0 clamps to 0; alpha > 1 clamps to 1.
+  rig.state.camFollows = false;
+  rig.clearLogs();
+  rig.view.render(-0.5);
+  assert.deepEqual(rig.pcState.drawCalls[0], [Math.round(40.3), Math.round(24.6), 100.2, 150.4, false, false]);
+
+  rig.clearLogs();
+  rig.view.render(1.8);
+  assert.deepEqual(rig.pcState.drawCalls[0], [Math.round(50.9), Math.round(24.6), 110.8, 160.9, false, false]);
+
+  // Pick values where camFollows=true (round(px) - round(px - camF)) differs from camFollows=false (round(camF)):
+  // px = 100.4, camF = 49.6 -> round(camF) = 50, whereas round(100.4) - round(50.8) = 100 - 51 = 49!
+  rig.state.prev = { x: 100.4, y: 150, cam: 49.6 };
+  rig.body.x = 100.4;
+  rig.body.y = 150;
+  rig.state.cam = { x: 49.6, y: 24.4 };
+
+  rig.state.camFollows = false;
+  rig.clearLogs();
+  rig.view.render(0.5);
+  assert.equal(rig.pcState.drawCalls[0][0], 50, 'camFollows=false rounds camF directly');
+
+  rig.state.camFollows = true;
+  rig.clearLogs();
+  rig.view.render(0.5);
+  assert.equal(rig.pcState.drawCalls[0][0], 49, 'camFollows=true keeps whole-pixel offset from rounded px');
+
+  // Shake offset added to both camX and camY.
+  rig.feel.shake(1.0);
+  let t = 0.1;
+  while (rig.feel.offset(t)[0] === 0 || rig.feel.offset(t)[1] === 0) t += 0.01;
+  const [sx, sy] = rig.feel.offset(t);
+  rig.state.time = t;
+  rig.clearLogs();
+  rig.view.render(0.5);
+  assert.equal(rig.pcState.drawCalls[0][0], 49 + sx);
+  assert.equal(rig.pcState.drawCalls[0][1], Math.round(24.4) + sy);
+});
+
+test('gating covers prompt, wound sting sources, defeat haze/Aldric eyes, flash cap, fade, echo threshold and blink', () => {
+  const rig = makeRig();
+  rig.state.area = makeArea(['....', '####'], { id: 'kingdom', theme: 'kingdom', outdoor: true });
+
+  // Prompt: door uses y - 42, non-door uses y - h - 6; bob = round(sin(t * 5) * 1.5); touch picks prompt.0; uiBusy hides it.
+  const door = makeEnt({ kind: 'door', x: 100, y: 192, h: 30 });
+  const sign = makeEnt({ kind: 'sign', x: 100, y: 192, h: 20 });
+  rig.state.cam = { x: 10, y: 20 };
+  rig.state.prev = { x: 80, y: 170, cam: 10 };
+  rig.state.time = 0.18; // sin(0.9) * 1.5 = 1.175 -> round = 1
+  const bob = Math.round(Math.sin(0.18 * 5) * 1.5);
+  assert.equal(bob, 1);
+
+  rig.state.near = door;
+  rig.state.isTouch = false;
+  rig.state.uiBusy = false;
+  rig.clearLogs();
+  rig.view.render(1);
+  const doorPrompt = rig.draws.find((d) => d.key === 'prompt.1');
+  assert.deepEqual(doorPrompt?.args.slice(0, 2), [100 - 4 - 10, 192 - 42 - 9 + bob - 20]);
+
+  rig.state.near = sign;
+  rig.state.isTouch = true;
+  rig.clearLogs();
+  rig.view.render(1);
+  const signPrompt = rig.draws.find((d) => d.key === 'prompt.0');
+  assert.deepEqual(signPrompt?.args.slice(0, 2), [100 - 4 - 10, 192 - 20 - 6 - 9 + bob - 20]);
+
+  rig.state.uiBusy = true;
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.equal(rig.draws.some((d) => d.key.startsWith('prompt.')), false, 'uiBusy suppresses prompt');
+  rig.state.uiBusy = false;
+  rig.state.near = null;
+
+  // Low-health pulse: NO pulse in kingdom or interior; pulses in crypt and Aurelheim only.
+  rig.combatState.hp = 1;
+  rig.state.time = 0.3;
+  rig.clearLogs();
+  rig.view.render(1);
+  const canvasesAfterKingdom = rig.createdCanvases.length; // dark vignette created, NOT hurtVignette
+  assert.equal(canvasesAfterKingdom, 1, 'kingdom hp=1 must not create/draw hurtVignette');
+
+  // Crypt hp=1 -> creates hurtVignette with alpha = 0.18 + sin(t * 4) * 0.08.
+  rig.state.area = makeArea(['....', '####'], { id: 'crypt', theme: 'crypt', outdoor: false });
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.equal(rig.createdCanvases.length, 2, 'crypt hp=1 creates hurtVignette');
+  const expectedLow = 0.18 + Math.sin(0.3 * 4) * 0.08;
+  assert.ok(rig.events.includes(`ctx.alpha=${expectedLow}`), 'crypt low-health sting alpha matches formula');
+
+  // Aurelheim hp=1 -> pulses too, and hurtFlash / dying cap at 0.85 and min(1, sting).
+  rig.state.area = makeArea(['....', '####'], { id: 'aurelheim', theme: 'aurelheim', outdoor: true });
+  rig.state.au = rig.makeAuBundle();
+  rig.combatState.hurtFlash = 1.5;
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.ok(rig.events.includes('ctx.alpha=1'), 'sting clamped at min(1, sting)');
+  rig.combatState.hurtFlash = 0;
+  rig.combatState.hp = 5;
+  rig.combatState.dying = { t: 2.0 };
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.ok(rig.events.includes('ctx.alpha=0.85'), 'dying sting capped at 0.85');
+  rig.combatState.dying = null;
+
+  // Defeat haze stages + Aldric eyes (facing +1 and -1, and aldric=null).
+  const aldric = { x: 160, y: 192, facing: -1 } as unknown as KingAldric;
+  rig.state.aldric = aldric;
+  rig.state.defeatSeq = { stage: 'fall', t: 0.5, skilled: true, spoke: false, skippable: false };
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.ok(rig.events.includes('ctx.fillStyle=rgba(14, 12, 18, 0.19)'));
+  const exLeft = 160 + -1 * 2 - 10;
+  const ey = 192 - 42 - 20;
+  assert.deepEqual(rig.draws.find((d) => d.key === 'glow.crimson')?.args, [exLeft, ey, 0.85]);
+  assert.ok(rig.events.includes(`ctx.fillRect(${Math.round(exLeft - 2)},${Math.round(ey)},2,1)`));
+  assert.ok(rig.events.includes(`ctx.fillRect(${Math.round(exLeft + 1)},${Math.round(ey)},2,1)`));
+
+  // Fall above 0.45 cap -> 0.45; later stage -> 0.48 (with facing +1 too); overwhelm -> no haze.
+  rig.state.defeatSeq = { stage: 'fall', t: 2.0, skilled: true, spoke: false, skippable: false };
+  (aldric as unknown as { facing: number }).facing = 1;
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.ok(rig.events.includes('ctx.fillStyle=rgba(14, 12, 18, 0.45)'));
+  const exRight = 160 + 1 * 2 - 10;
+  assert.deepEqual(rig.draws.find((d) => d.key === 'glow.crimson')?.args, [exRight, ey, 0.85]);
+
+  rig.state.defeatSeq = { stage: 'approach', t: 1.0, skilled: true, spoke: false, skippable: true };
+  rig.state.aldric = null;
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.ok(rig.events.includes('ctx.fillStyle=rgba(14, 12, 18, 0.48)'));
+  assert.equal(rig.draws.some((d) => d.key === 'glow.crimson'), false, 'no eyes when aldric is null');
+
+  rig.state.defeatSeq = { stage: 'overwhelm', t: 0.3, skilled: true, spoke: false, skippable: false };
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.equal(rig.events.some((e) => e.includes('rgba(14, 12, 18,')), false, 'no haze during overwhelm stage');
+  rig.state.defeatSeq = null;
+
+  // Overwhelm flash capped at 0.92, fade after flash, echo threshold <= 0.02 vs active vs > 1.
+  rig.state.overwhelmFlash = 1.3;
+  rig.state.fade = { a: 0.4 };
+  rig.state.fadeColor = '#F5DDA0';
+  rig.state.echoText = 'Wake up.';
+  rig.state.echoAlpha = 0.02; // strict > 0.02 -> not drawn!
+  rig.clearLogs();
+  rig.view.render(1);
+  const flashIdx = rig.events.indexOf('ctx.fillStyle=#FFF5D4');
+  const fadeIdx = rig.events.indexOf('ctx.fillStyle=#F5DDA0');
+  assert.ok(flashIdx >= 0 && fadeIdx > flashIdx, 'flash before fade');
+  assert.ok(rig.events.includes('ctx.alpha=0.92'), 'overwhelm flash capped at 0.92');
+  assert.equal(rig.events.some((e) => e.startsWith('ctx.fillText(')), false, 'echoAlpha <= 0.02 skipped');
+
+  rig.state.overwhelmFlash = 0;
+  rig.state.fade = { a: 0 };
+  rig.state.echoAlpha = 1.4;
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.ok(rig.events.includes('ctx.alpha=1'), 'echoAlpha clamped at 1');
+  assert.ok(rig.events.includes('ctx.font=italic 11px Georgia, serif'));
+  assert.ok(rig.events.includes('ctx.align=center'));
+  assert.ok(rig.events.includes('ctx.fillStyle=#E8E3D1'));
+  assert.ok(rig.events.includes(`ctx.fillText(Wake up.,${Math.round(rig.r.w / 2)},${Math.round(rig.r.h / 2)})`));
+  rig.state.echoText = '';
+
+  // Blink and hurtT > 0.12 passed to pc.draw().
+  rig.combatState.inv = 0.3; // floor(4.2) = 4 (even -> blink=true)
+  rig.combatState.hurtT = 0.13; // > 0.12 -> hurt=true
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.equal(rig.pcState.drawCalls[0][4], true);
+  assert.equal(rig.pcState.drawCalls[0][5], true);
+
+  rig.combatState.inv = 0.37; // floor(5.18) = 5 (odd -> blink=false)
+  rig.combatState.hurtT = 0.12; // === 0.12 -> hurt=false
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.equal(rig.pcState.drawCalls[0][4], false);
+  assert.equal(rig.pcState.drawCalls[0][5], false);
+
+  rig.combatState.inv = 0.3;
+  rig.combatState.dying = { t: 0.1 }; // dying suppresses blink
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.equal(rig.pcState.drawCalls[0][4], false);
+});
+
+test('culling enforces exact boundaries: foes 60 px, glows 80 px, darkness lights 90 px, entities 120 px', () => {
+  const rig = makeRig({ w: 200, h: 200 });
+  rig.state.area = makeArea(['....', '####'], { id: 'crypt', theme: 'crypt', outdoor: false });
+  rig.state.cam = { x: 200, y: 0 };
+  rig.state.prev = { x: 250, y: 100, cam: 200 };
+  const camX = 200;
+  const w = 200; // view [200, 400]
+
+  const drawnFoes: string[] = [];
+  const litFoes: string[] = [];
+  const makeProbeFoe = (x: number, label: string): Foe =>
+    ({
+      x,
+      y: 100,
+      draw() {
+        drawnFoes.push(label);
+      },
+      lights(out: Light[]) {
+        litFoes.push(label);
+        out.push([x, 100, 12, 0.5]);
+      },
+    }) as unknown as Foe;
+
+  // Foes: strict camX - 60 < x < camX + w + 60 -> (140, 460)
+  rig.state.foes = [
+    makeProbeFoe(camX - 60, 'left-out'),
+    makeProbeFoe(camX - 59, 'left-in'),
+    makeProbeFoe(camX + w + 59, 'right-in'),
+    makeProbeFoe(camX + w + 60, 'right-out'),
+  ];
+
+  // Entities: torch emits drawEnt (<= 120), darkness light (<= 90), glow (<= 80).
+  // Remember condition in drawEnt/glow/darkness is `if (e.x < camX - M || e.x > camX + w + M) continue`, so exact boundary IS included and ±1 outside is excluded.
+  rig.state.ents = [
+    makeEnt({ kind: 'torch', x: camX - 121, y: 80 }),
+    makeEnt({ kind: 'torch', x: camX - 120, y: 80 }),
+    makeEnt({ kind: 'torch', x: camX - 91, y: 80 }),
+    makeEnt({ kind: 'torch', x: camX - 90, y: 80 }),
+    makeEnt({ kind: 'torch', x: camX - 81, y: 80 }),
+    makeEnt({ kind: 'torch', x: camX - 80, y: 80 }),
+    makeEnt({ kind: 'torch', x: camX + w + 80, y: 80 }),
+    makeEnt({ kind: 'torch', x: camX + w + 81, y: 80 }),
+    makeEnt({ kind: 'torch', x: camX + w + 90, y: 80 }),
+    makeEnt({ kind: 'torch', x: camX + w + 91, y: 80 }),
+    makeEnt({ kind: 'torch', x: camX + w + 120, y: 80 }),
+    makeEnt({ kind: 'torch', x: camX + w + 121, y: 80 }),
+  ];
+
+  rig.clearLogs();
+  rig.view.render(1);
+
+  assert.deepEqual(drawnFoes, ['left-in', 'right-in'], 'foes culled strictly at 60 px');
+  assert.deepEqual(litFoes, ['left-in', 'right-in'], 'foe darkness lights culled strictly at 60 px');
+
+  const torchDraws = rig.draws.filter((d) => d.kind === 'drawFeet' && d.key.startsWith('torch.'));
+  assert.deepEqual(
+    torchDraws.map((d) => Number(d.args[0]) + camX),
+    [camX - 120, camX - 91, camX - 90, camX - 81, camX - 80, camX + w + 80, camX + w + 81, camX + w + 90, camX + w + 91, camX + w + 120],
+    'drawEnt culls strictly beyond 120 px',
+  );
+
+  const torchGlows = rig.draws.filter((d) => d.kind === 'glow' && d.key === 'glow.torch');
+  assert.deepEqual(
+    torchGlows.map((d) => Number(d.args[0]) + camX),
+    [camX - 80, camX + w + 80],
+    'entity glows cull strictly beyond 80 px',
+  );
+
+  // Torch darkness lights have strength 0.95 (player light has 1, foe lights have 0.5).
+  const torchLights = rig.lightCalls.filter((s) => s.startsWith('L.light(') && s.endsWith(',0.95)'));
+  assert.deepEqual(
+    torchLights.map((s) => Number(s.slice('L.light('.length).split(',')[0]) + camX),
+    [camX - 90, camX - 81, camX - 80, camX + w + 80, camX + w + 81, camX + w + 90],
+    'darkness entity lights cull strictly beyond 90 px',
+  );
+});
+
+test('frameKey() and drawEnt() cover every entity kind, offsets, flip, alpha, reduced-motion rules and pendulum transform', () => {
+  const has = (k: string) => k === 'prop.valid.2' || k === 'prop.valid.0' || k === 'prop.single.0';
+  assert.equal(frameKey({ kind: 'bonfire' }, 9, has), 'fire.1');
+  assert.equal(frameKey({ kind: 'torch' }, 6, has), 'torch.2');
+  assert.equal(frameKey({ kind: 'lamp' }, 3, has), 'prop.lamppost.0');
+  assert.equal(frameKey({ kind: 'chest' }, 2, has), 'chest.2');
+  assert.equal(frameKey({ kind: 'chest', sprite: 'au.chest' }, 1, has), 'au.chest.1');
+  assert.equal(frameKey({ kind: 'portal' }, 5, has), 'prop.portal.1');
+  assert.equal(frameKey({ kind: 'facade', sprite: 'facade.forge' }, 0, has), 'facade.forge');
+  assert.equal(frameKey({ kind: 'decor', sprite: 'prop.valid' }, 2, has), 'prop.valid.2');
+  assert.equal(frameKey({ kind: 'decor', sprite: 'prop.single' }, 2, has), 'prop.single.0', 'default falls back to .0');
+  assert.equal(frameKey({ kind: 'decor' }, 0, has), '');
+
+  const rig = makeRig();
+  rig.body.x = 98; // body centre = 103
+  rig.state.portalAppearT = 0.6;
+  const t = 1.4;
+
+  // Trigger and plate draw nothing.
+  rig.clearLogs();
+  rig.view.drawEnt(makeEnt({ kind: 'trigger', x: 50, y: 100 }), 0, 0, t);
+  rig.view.drawEnt(makeEnt({ kind: 'plate', x: 50, y: 100 }), 0, 0, t);
+  assert.equal(rig.events.length, 0);
+
+  // NPC faces live body centre (103): npc at x=100 has 103 < 100 false (not flipped), whereas body.x=98 < 100 would flip!
+  rig.clearLogs();
+  rig.view.drawEnt(makeEnt({ kind: 'npc', x: 100, y: 192, sprite: 'npc.elder' }), 0, 0, t);
+  assert.equal(rig.draws[0].args[2], false, 'npc compares against live body centre, not left edge');
+  rig.clearLogs();
+  rig.view.drawEnt(makeEnt({ kind: 'npc', x: 105, y: 192, sprite: 'npc.elder' }), 0, 0, t);
+  assert.equal(rig.draws[0].args[2], true);
+
+  // Crow never flips even when e.flip is true.
+  rig.clearLogs();
+  rig.view.drawEnt(makeEnt({ kind: 'crow', x: 50, y: 100, sprite: 'prop.crow', flip: true }), 0, 0, t);
+  assert.equal(rig.draws[0].args[2], false);
+
+  // Chest closed -> opening -> opened; lamp draws post + torch at y-30; portal alpha + shimmer; urn done skipped; chain repeats every 16 px.
+  rig.clearLogs();
+  rig.view.drawEnt(makeEnt({ kind: 'chest', x: 50, y: 100, opened: false }), 0, 0, t);
+  rig.view.drawEnt(makeEnt({ kind: 'chest', x: 50, y: 100, opened: true, openT: 0.25 }), 0, 0, t);
+  rig.view.drawEnt(makeEnt({ kind: 'chest', x: 50, y: 100, opened: true, openT: 0.8, sprite: 'au.chest' }), 0, 0, t);
+  assert.deepEqual(
+    rig.draws.map((d) => d.key),
+    ['chest.0', 'chest.1', 'au.chest.2'],
+  );
+
+  rig.clearLogs();
+  rig.view.drawEnt(makeEnt({ kind: 'lamp', x: 50, y: 100 }), 0, 0, t);
+  assert.equal(rig.draws[0].key, 'prop.lamppost.0');
+  assert.equal(rig.draws[1].args[1], 70);
+
+  rig.clearLogs();
+  rig.view.drawEnt(makeEnt({ kind: 'portal', x: 100, y: 192 }), 0, 0, t);
+  assert.equal(rig.draws[0].args[3], Math.min(1, 0.6 * 1.25));
+  assert.ok(rig.events.includes('ctx.gco=lighter') && rig.events.includes(`ctx.alpha=${0.22 * 0.6}`));
+
+  rig.clearLogs();
+  rig.view.drawEnt(makeEnt({ kind: 'urn', x: 50, y: 100, done: false }), 0, 0, t);
+  rig.view.drawEnt(makeEnt({ kind: 'urn', x: 50, y: 100, done: true }), 0, 0, t);
+  assert.equal(rig.draws.length, 1);
+
+  rig.clearLogs();
+  rig.view.drawEnt(makeEnt({ kind: 'chain', x: 50, y: 20, len: 40 }), 0, 0, t);
+  assert.deepEqual(
+    rig.draws.map((d) => [d.key, d.args[0], d.args[1]]),
+    [
+      ['prop.chain.0', 47, 20],
+      ['prop.chain.0', 47, 36],
+      ['prop.chain.0', 47, 52],
+    ],
+  );
+
+  // Shrine lit/unlit, milestone read/unread, pedestal, wisp, lectern, door with & without sprite.
+  rig.clearLogs();
+  rig.view.drawEnt(makeEnt({ kind: 'shrine', x: 50, y: 100, lit: false }), 0, 0, t);
+  rig.view.drawEnt(makeEnt({ kind: 'shrine', x: 50, y: 100, lit: true, sprite: 'au.shrine' }), 0, 0, t);
+  rig.view.drawEnt(makeEnt({ kind: 'milestone', x: 50, y: 100, read: false }), 0, 0, t);
+  rig.view.drawEnt(makeEnt({ kind: 'milestone', x: 50, y: 100, read: true }), 0, 0, t);
+  rig.view.drawEnt(makeEnt({ kind: 'pedestal', x: 50, y: 100, sprite: 'prop.trophy' }), 0, 0, t);
+  rig.view.drawEnt(makeEnt({ kind: 'wisp', x: 50, y: 100, sprite: 'prop.wisp' }), 0, 0, t);
+  rig.view.drawEnt(makeEnt({ kind: 'lectern', x: 50, y: 100 }), 0, 0, t);
+  rig.view.drawEnt(makeEnt({ kind: 'door', x: 50, y: 100 }), 0, 0, t);
+  rig.view.drawEnt(makeEnt({ kind: 'door', x: 50, y: 100, sprite: 'prop.door' }), 0, 0, t);
+  assert.deepEqual(
+    rig.draws.map((d) => d.key),
+    [
+      'prop.shrine.0',
+      `au.shrine.${1 + (Math.floor(t * 8) % 2)}`,
+      'prop.milestone.0',
+      'prop.milestone.1',
+      'prop.pedestal.0',
+      'prop.trophy.0',
+      `prop.wisp.${Math.floor(t * 6) % 3}`,
+      `prop.lectern.${Math.floor(t * 2) % 2}`,
+      'prop.door.0',
+    ],
+  );
+
+  // Pendulum ('blade'): chain links + translate(hx-camX, hy-camY) + rotate(-ang) + FRAMES['prop.blade.0'] drawImage.
+  rig.bladeHeadFn = () => [120.4, 110.6, 0.55];
+  rig.clearLogs();
+  rig.view.drawEnt(makeEnt({ kind: 'blade', x: 100, y: 30, len: 9 }), 10, 5, t);
+  const fBlade = FRAMES['prop.blade.0'];
+  assert.ok(fBlade);
+  assert.ok(rig.events.includes('ctx.translate(110,106)'));
+  assert.ok(rig.events.includes('ctx.rotate(-0.55)'));
+  assert.ok(
+    rig.events.includes(
+      `ctx.drawImage(atlas.png,${fBlade[0]},${fBlade[1]},${fBlade[2]},${fBlade[3]},${-Math.floor(fBlade[2] / 2)},-12,${fBlade[2]},${fBlade[3]})`,
+    ),
+  );
+  // 3 chain links for len=9 (k=0, 3, 6) with alternating #6a6976 / #3c3d4c colours.
+  assert.equal(rig.events.filter((e) => e.startsWith('ctx.fillRect(')).length, 3);
+
+  // Reduced motion freezes Aurelheim decor (fountain/banner/cherry/oak/wheat) but NOT ANIMATED (prop.mushroom/etc.).
+  const tAnim = 1.0; // floor(1.0 * 1.5) % 2 === 1; sin(1.4) = 0.985 > 0.35 -> 1; floor(1.0 * 6) % 3 = 0 -> use t=0.9 for fountain=2, banner=2
+  rig.state.reduced = false;
+  rig.clearLogs();
+  rig.view.drawEnt(makeEnt({ kind: 'decor', x: 50, y: 100, sprite: 'au.fountain' }), 0, 0, 0.9);
+  rig.view.drawEnt(makeEnt({ kind: 'decor', x: 50, y: 100, sprite: 'au.cherry' }), 0, 0, tAnim);
+  rig.view.drawEnt(makeEnt({ kind: 'decor', x: 50, y: 100, sprite: 'prop.mushroom' }), 0, 0, tAnim);
+  assert.deepEqual(
+    rig.draws.map((d) => d.key),
+    ['au.fountain.2', 'au.cherry.1', 'prop.mushroom.1'],
+  );
+
+  rig.state.reduced = true;
+  rig.clearLogs();
+  rig.view.drawEnt(makeEnt({ kind: 'decor', x: 50, y: 100, sprite: 'au.fountain' }), 0, 0, 0.9);
+  rig.view.drawEnt(makeEnt({ kind: 'decor', x: 50, y: 100, sprite: 'au.cherry' }), 0, 0, tAnim);
+  rig.view.drawEnt(makeEnt({ kind: 'decor', x: 50, y: 100, sprite: 'prop.mushroom' }), 0, 0, tAnim);
+  assert.deepEqual(
+    rig.draws.map((d) => d.key),
+    ['au.fountain.0', 'au.cherry.0', 'prop.mushroom.1'],
+    'reduced motion freezes Aurelheim decor but keeps ANIMATED decor animating',
+  );
+});
+
+test('drawDarkness() emits sky shafts, player/entity/foe/loot/shock/swing/wall lights and rims with 0.55 in exact order', () => {
+  const rig = makeRig({ w: 300, h: 200 });
+  rig.state.area = makeArea(['....', '####'], { id: 'crypt', theme: 'crypt', sky: [4, 6] }); // dark omitted -> defaults to 0.8
+  rig.state.portalAppearT = 0.5;
+  rig.pcState.facing = -1;
+  rig.pcState.atk = { t: BLADE.activeStart, dir: 1, hit: new Set(), struck: false };
+  rig.state.ents = [
+    makeEnt({ kind: 'torch', x: 40, y: 100 }),
+    makeEnt({ kind: 'portal', x: 60, y: 120 }),
+    makeEnt({ kind: 'shrine', x: 80, y: 120, lit: false }),
+    makeEnt({ kind: 'shrine', x: 90, y: 120, lit: true }),
+    makeEnt({ kind: 'decor', x: 100, y: 120, glow: [18, 0.7] }),
+    makeEnt({ kind: 'tablet', x: 110, y: 120 }),
+    makeEnt({ kind: 'chest', x: 120, y: 120, opened: false }),
+    makeEnt({ kind: 'chest', x: 130, y: 120, opened: true }), // opened chest must NOT emit light
+  ];
+  rig.state.foes = [makeFakeFoe(140, [[140, 110, 22, 0.8]])];
+
+  const flick = 0.05;
+  rig.clearLogs();
+  rig.view.drawDarkness(10, 5, 50, 90, flick);
+
+  assert.deepEqual(rig.lightCalls, [
+    'L.begin(300,200,0.8)',
+    `L.shaft(${4 * T - 10 - 24},${7 * T - 10 + 24},0.25)`,
+    `L.shaft(${4 * T - 10},${7 * T - 10},0.6)`,
+    `L.light(${50 + rig.body.w / 2 - 4 - 10},${90 + 10 - 5},${94 + flick * 30},1)`,
+    `L.light(${40 - 10},${100 - 14 - 5},${68 + flick * 40},0.95)`,
+    `L.light(${60 - 10},${120 - 24 - 5},${20 + 88 * 0.5 + flick * 24},1)`,
+    `L.light(${80 + 6 - 10},${120 - 24 - 5},26,0.5)`,
+    `L.light(${90 + 6 - 10},${120 - 24 - 5},70,1)`,
+    `L.light(${100 - 10},${120 - 6 - 5},18,0.7)`,
+    `L.light(${110 - 10},${120 - 10 - 5},18,0.45)`,
+    `L.light(${120 - 10},${120 - 10 - 5},18,0.45)`,
+    `L.light(${140 - 10},${110 - 5},22,0.8)`,
+    'loot.addLights(10,5)',
+    'bossArena.addShockLights(10,5)',
+    `L.light(${50 + rig.body.w / 2 + 16 - 10},${90 + 10 - 5},40,0.6)`,
+    'grid.addWallLight(10,5)',
+    'grid.drawRims(10,5,300,0.55)',
+    'traps.drawRims(10,5,300,0.55)',
+    'L.end',
+  ]);
+
+  // Swing light skipped right at BLADE.activeEnd and before BLADE.activeStart.
+  for (const tAtk of [BLADE.activeStart - 0.001, BLADE.activeEnd]) {
+    rig.pcState.atk = { t: tAtk, dir: 1, hit: new Set(), struck: false };
+    rig.clearLogs();
+    rig.view.drawDarkness(10, 5, 50, 90, 0);
+    assert.equal(rig.lightCalls.some((s) => s.includes(',40,0.6)')), false, `swing light must skip at t=${tAtk}`);
+  }
+});
+
+test('buildCaches() and tileHash() cover skipped tiles, every theme, tufts, edges/drips, Aurelheim posts/shading and crypt backCache', () => {
+  // Pin tileHash() for a few cells.
+  assert.equal(tileHash(0, 0), 0);
+  assert.equal(tileHash(1, 0), 2182377942);
+  assert.equal(tileHash(3, 5), 407618539);
+  assert.equal(tileHash(12, 11), 3016153280);
+
+  const rig = makeRig();
+
+  // Kingdom: skipped dynamic/air tiles, tufts with above === '.' && (c*13+r)%4 !== 0, backCache null.
+  rig.state.area = makeArea(
+    [
+      '.CXGtIWKT',
+      '.........',
+      '....####.',
+      '....####B',
+      '....=....',
+    ],
+    { id: 'kingdom', theme: 'kingdom', outdoor: true },
+  );
+  rig.view.buildCaches();
+  assert.ok(rig.view.tileCache);
+  assert.equal(rig.view.backCache, null);
+  const kCtx = rig.createdCanvases[0].ctx;
+  assert.equal(kCtx.imageSmoothingEnabled, false);
+  // Row 0 has only skipped chars -> zero draws at y=0.
+  assert.equal(kCtx.log.some((s) => s.includes(',0,16,16)')), false, 'skipped tiles draw nothing');
+  // Row 2 has '#' at cols 4..7 under '.': (c*13 + 2) % 4 !== 0 -> c=4 (54%4=2), c=5 (67%4=3), c=7 (93%4=1) draw; c=6 (80%4=0) skips!
+  const tuftDraws = kCtx.log.filter((s) => s.startsWith('drawImage(atlas.png,') && s.includes(',25,'));
+  assert.equal(tuftDraws.length, 3, 'kingdom tufts obey above === "." && (c * 13 + r) % 4 !== 0');
+
+  // Interior: 'F' floor + 'B' block + '=' plank, backCache null.
+  rig.state.area = makeArea(['....', 'F#B=', 'F...'], { id: 'hall', theme: 'interior' });
+  rig.view.buildCaches();
+  assert.equal(rig.view.backCache, null);
+  const iCtx = rig.createdCanvases[1].ctx;
+  const fFloor = FRAMES['tile.floor'];
+  assert.ok(iCtx.log.some((s) => s.includes(`drawImage(atlas.png,${fFloor[0]},${fFloor[1]},${fFloor[2]},${fFloor[3]},0,16,`)));
+
+  // Aurelheim: skips 'F', draws posts under '=' ledges (and skips over >6-row drop), and applies source-atop 0.07*depth shading.
+  rig.state.au = rig.makeAuBundle();
+  rig.state.area = makeArea(
+    [
+      '........',
+      '.===..=.', // ledge 1..3 (3 cols -> 2 posts) over floor at r=4 (drop 3 <= 6); ledge col 6 over air to bottom (skipped)
+      '.F......', // 'F' skipped in Aurelheim
+      '........',
+      '####P.R.',
+      '####M...',
+      '####B...',
+    ],
+    { id: 'aurelheim', theme: 'aurelheim', outdoor: true },
+  );
+  rig.view.buildCaches();
+  assert.equal(rig.view.backCache, null);
+  const auCtx = rig.createdCanvases[2].ctx;
+  assert.ok(auCtx.log.some((s) => s.includes('drawImage(au-atlas.png,')), 'uses Aurelheim atlas');
+  assert.ok(auCtx.log.includes('fillStyle=#C6BFA9'), 'draws ivory ledge posts');
+  assert.ok(auCtx.log.includes('gco=source-atop'), 'applies depth shading');
+  assert.ok(auCtx.log.includes('fillStyle=rgba(52, 40, 46, 0.070)'));
+  assert.ok(auCtx.log.includes('fillStyle=rgba(52, 40, 46, 0.140)'));
+
+  // Real Hollow Crypt: tileCache has hard #08090d edges + crypt-under overhangs, and backCache has moon lip, pillars, niches, vault gradient.
+  rig.state.area = crypt();
+  rig.view.buildCaches();
+  assert.ok(rig.view.tileCache && rig.view.backCache);
+  const cryptFore = rig.createdCanvases[3].ctx;
+  const cryptBack = rig.createdCanvases[4].ctx;
+  const fUnder = FRAMES['tile.crypt-under'];
+  assert.ok(cryptFore.log.includes('fillStyle=#08090d'));
+  assert.ok(cryptFore.log.some((s) => s.includes(`${fUnder[0]},${fUnder[1]},${fUnder[2]},${fUnder[3]}`)), 'crypt draws overhang drips');
+  assert.ok(cryptBack.log.includes('fillStyle=#2e2f3c') && cryptBack.log.includes('fillStyle=#14151d'), 'crypt back wall draws moon lip');
+  const fPillar = FRAMES['prop.pillar-cap.0'];
+  assert.ok(cryptBack.log.some((s) => s.includes(`${fPillar[0]},${fPillar[1]},${fPillar[2]},${fPillar[3]}`)), 'crypt back wall draws pillars');
+  assert.equal(cryptBack.gradients.length, 1);
+  assert.deepEqual(cryptBack.gradients[0].args, [0, 0, 0, 8 * T]);
+
+  rig.view.dropCaches();
+  assert.equal(rig.view.tileCache, null);
+  assert.equal(rig.view.backCache, null);
+});
+
+test('backdrops and vignettes cover parallax factors, moon clip, interior beams/ceilGrad caching, and lazy vignette resize resets', () => {
+  const rig = makeRig({ w: 320, h: 200 });
+
+  // Outdoor backdrop: SKY_TOP + sky(0.04), far(0.12), lights(0.12, flicker), mid(0.32, 0.9).
+  rig.state.time = 0.5;
+  rig.clearLogs();
+  rig.view.drawOutdoorBackdrop(100, 20);
+  const top = 12 * T - 20 - 228;
+  assert.ok(rig.events.includes('ctx.fillStyle=#0a0b11'));
+  assert.ok(rig.events.includes(`ctx.drawImage(sky.png,${Math.round(-(100 * 0.04))},${top})`));
+  assert.ok(rig.events.includes(`ctx.drawImage(far.png,${Math.round(-(100 * 0.12))},${top})`));
+  assert.ok(rig.events.includes(`ctx.drawImage(far-lights.png,${Math.round(-(100 * 0.12))},${top})`));
+  assert.ok(rig.events.includes('ctx.alpha=0.9') && rig.events.includes(`ctx.drawImage(mid.png,${Math.round(-(100 * 0.32))},${top})`));
+
+  // Crypt backdrop: moon clipped to [max(0, x0), min(w, x1)], no mid layer, then backCache blitted AFTER moon.
+  rig.state.area = makeArea(['..........', '##########'], { id: 'crypt', theme: 'crypt', sky: [2, 5] });
+  rig.view.buildCaches();
+  rig.clearLogs();
+  rig.view.drawCryptBackdrop(10, 0);
+  const x0 = 2 * T - 10;
+  const x1 = 6 * T - 10;
+  const clipIdx = rig.events.indexOf(`ctx.rect(${x0},0,${x1 - x0},200)`);
+  const clipCallIdx = rig.events.indexOf('ctx.clip');
+  const restoreIdx = rig.events.indexOf('ctx.restore');
+  const backBlitIdx = rig.events.findIndex((e) => e.includes(`canvas#${(rig.view.backCache as unknown as FakeCanvas).id}(`));
+  assert.ok(clipIdx >= 0 && clipCallIdx > clipIdx && restoreIdx > clipCallIdx && backBlitIdx > restoreIdx);
+  assert.equal(rig.events.some((e) => e.includes('mid.png')), false, 'crypt sky omits mid layer');
+
+  // Interior backdrop: pillars every 8 cols, window beams culled at [camX-120, camX+w+60], ceilGrad cached per camY & dropped by reset.
+  rig.state.area = makeArea(Array.from({ length: 15 }, () => '.'.repeat(30)), { id: 'hall', theme: 'interior' });
+  rig.state.ents = [
+    makeEnt({ kind: 'decor', x: 100 - 121, y: 150, sprite: 'prop.window' }), // culled left
+    makeEnt({ kind: 'decor', x: 100 - 120, y: 150, sprite: 'prop.window' }), // included left
+    makeEnt({ kind: 'decor', x: 100 + 320 + 60, y: 150, sprite: 'prop.window' }), // included right
+    makeEnt({ kind: 'decor', x: 100 + 320 + 61, y: 150, sprite: 'prop.window' }), // culled right
+  ];
+  rig.clearLogs();
+  rig.view.drawInteriorBackdrop(100, 12);
+  assert.equal(rig.events.filter((e) => e === 'ctx.fill').length, 2, 'exactly 2 window beams pass culling');
+  assert.equal(rig.mainCtx.gradients.length, 1, 'ceilGrad created on first call');
+  assert.deepEqual(rig.mainCtx.gradients[0].args, [0, 2 * T - 12, 0, 9 * T - 12]);
+  assert.deepEqual(rig.mainCtx.gradients[0].stops, [
+    [0, 'rgba(5,6,9,0.75)'],
+    [1, 'rgba(5,6,9,0)'],
+  ]);
+
+  // Same camY -> reuses cached gradient (no new createLinearGradient).
+  rig.view.drawInteriorBackdrop(100, 12);
+  assert.equal(rig.mainCtx.gradients.length, 1);
+
+  // Different camY -> rebuilds gradient.
+  rig.view.drawInteriorBackdrop(100, 15);
+  assert.equal(rig.mainCtx.gradients.length, 2);
+
+  // dropCeilingGradient() forces rebuild even at the same camY.
+  rig.view.dropCeilingGradient();
+  rig.view.drawInteriorBackdrop(100, 15);
+  assert.equal(rig.mainCtx.gradients.length, 3);
+
+  // Vignettes: lazy radial gradients with exact geometry & stops, reused across frames, dropped by dropVignettes().
+  const vRig = makeRig({ w: 300, h: 200 });
+  vRig.state.area = makeArea(['....', '####'], { id: 'kingdom', theme: 'kingdom', outdoor: true });
+  vRig.combatState.hurtFlash = 0.5;
+  vRig.view.render(1);
+  assert.equal(vRig.createdCanvases.length, 2);
+  const darkVig = vRig.createdCanvases[0].ctx.gradients[0];
+  const hurtVig = vRig.createdCanvases[1].ctx.gradients[0];
+  assert.deepEqual(darkVig.args, [150, 200 * 0.55, 200 * 0.35, 150, 200 * 0.55, 300 * 0.75]);
+  assert.deepEqual(darkVig.stops, [
+    [0, 'rgba(5,6,9,0)'],
+    [1, 'rgba(5,6,9,0.55)'],
+  ]);
+  assert.deepEqual(hurtVig.args, [150, 200 * 0.55, 200 * 0.35, 150, 200 * 0.55, 300 * 0.75]);
+  assert.deepEqual(hurtVig.stops, [
+    [0, 'rgba(98,36,39,0)'],
+    [1, 'rgba(98,36,39,0.85)'],
+  ]);
+
+  // Second frame reuses both vignettes without creating new canvases.
+  vRig.view.render(1);
+  assert.equal(vRig.createdCanvases.length, 2);
+
+  // dropVignettes() + resize rebuilds both at the new size.
+  vRig.r.w = 240;
+  vRig.r.h = 180;
+  vRig.view.dropVignettes();
+  vRig.view.render(1);
+  assert.equal(vRig.createdCanvases.length, 4);
+  assert.equal(vRig.createdCanvases[2].width, 240);
+  assert.equal(vRig.createdCanvases[3].height, 180);
+});
+
+test('full buildCaches() + render() draws zero Math.random() calls in every theme', () => {
+  const origRandom = Math.random;
+  Math.random = () => {
+    throw new Error('WorldRenderer must never call Math.random()');
+  };
+  try {
+    const rig = makeRig();
+    const tiles = ['........', '........', '########'];
+    const cases: Array<{ id: AreaDef['id']; theme: AreaDef['theme']; outdoor: boolean; au: boolean }> = [
+      { id: 'kingdom', theme: 'kingdom', outdoor: true, au: false },
+      { id: 'hall', theme: 'interior', outdoor: false, au: false },
+      { id: 'crypt', theme: 'crypt', outdoor: false, au: false },
+      { id: 'aurelheim', theme: 'aurelheim', outdoor: true, au: true },
+    ];
+    for (const c of cases) {
+      rig.state.area = makeArea(tiles, { id: c.id, theme: c.theme, outdoor: c.outdoor, sky: c.theme === 'crypt' ? [1, 3] : undefined });
+      rig.state.au = c.au ? rig.makeAuBundle() : null;
+      rig.state.ents = [
+        makeEnt({ kind: 'torch', x: 40, y: 100 }),
+        makeEnt({ kind: 'shrine', x: 80, y: 120, lit: true }),
+        makeEnt({ kind: 'blade', x: 60, y: 20 }),
+      ];
+      rig.state.foes = [makeFakeFoe(90, [[90, 100, 16, 0.5]])];
+      rig.view.buildCaches();
+      rig.view.render(0.5);
+    }
+  } finally {
+    Math.random = origRandom;
+  }
+});
