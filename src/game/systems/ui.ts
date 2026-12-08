@@ -281,6 +281,9 @@ export class GameUI {
   // ── Panels ───────────────────────────────────────────────────────────
   openPanel(html: string, onClose: () => void, wire?: (body: HTMLElement) => void): void {
     this.lastFocus = document.activeElement as HTMLElement | null;
+    for (const b of this.touch.querySelectorAll('.g-tbtn.is-down')) {
+      b.dispatchEvent(new PointerEvent('pointercancel'));
+    }
     this.panelBody.innerHTML = html;
     const foot = this.panelBody.querySelector<HTMLElement>(':scope > .g-actions:last-child');
     if (foot) {
