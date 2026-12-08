@@ -40,11 +40,14 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
   - `updateGuardian()` locking in strictly on left-edge `p.x > trigger` while `idle`, `!boss.dead` and `playerActive()`,
     closing entrance only, waking `Guardian`, showing the title, and refreshing the boss bar every frame while `fight`
     and `!combat.dying`;
-  - `blockByBoss()` pushing out left and right, zeroing `vx` only when moving in, honouring the `6 px` top allowance,
-    and skipping dash, charge, dormant, rising, dead, `!playerActive()` and solid wall probes;
-  - shockwaves travelling at `GUARDIAN.shockwave.speed`, stopping at walls (`t = 99`), expiring at
-    `GUARDIAN.shockwave.duration`, knocking back on both sides (`x − dir × 10`), and drawing one `Math.random()` per
-    shock per frame (emitting particles strictly below `sdt × 30`);
+  - `blockByBoss()` pushing out left and right (decided by player centre, not left edge), zeroing `vx` only when moving
+    in, honouring the `6 px` top allowance, and skipping dash, charge, dormant, rising, dead, `!playerActive()` and
+    solid wall probes;
+  - shockwaves travelling at `GUARDIAN.shockwave.speed`, pinning the hit box's top, left and right edges to the pixel,
+    stopping at walls (`t = 99`) and expiring at `GUARDIAN.shockwave.duration` without hurting an overlapping player,
+    knocking back along travel even at `9.5 px` past player centre in both directions (pinning the knockback offset
+    above `9.5 px`, the maximum an overlapping hit can distinguish), and drawing one `Math.random()` per shock per
+    frame (emitting particles strictly below `sdt × 30`);
   - `winBoss()` executing all 10 effects in exact order (including opening entrance before exit, relic at
     `(boss.x, boss.y − 30)`, `1400 ms` `hideBoss` and `1200 ms` `spawnCryptPortal(true)` callbacks), wired via
     `attachGuardian()` to `Guardian.onDefeat`.
