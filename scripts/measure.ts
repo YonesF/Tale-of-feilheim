@@ -1652,7 +1652,638 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     })()`);
 
     assertNoErrors('player trace');
-    return { ...result, spawns, trace };
+
+    // 9. Seeded combat trace on a fresh page (runs after all existing
+    //    measurements and player trace so no earlier value can shift).
+    await cdp.evaluate<void>(`try { localStorage.removeItem('yf:adventure'); } catch {}`);
+    await cdp.send('Page.navigate', { url: baseUrl });
+    await waitFor(
+      `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
+      'fresh title ready for combat trace',
+    );
+    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await waitFor(
+      `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
+      'fresh game mounted for combat trace',
+    );
+
+    const combatTrace = await cdp.evaluate<Record<string, string[]>>(`(async () => {
+      const DT = 1 / 60;
+      const g = window.__game;
+      const pc = g.pc;
+      const cb = g;
+      g.loop.stop();
+
+      const makeSeeded = (seed) => {
+        let s = seed >>> 0;
+        return () => {
+          s = (s + 0x6d2b79f5) >>> 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      };
+
+      const origRandom = Math.random;
+      let rngCalls = 0;
+      let seededFn = makeSeeded(0xc0ba7001);
+      Math.random = () => {
+        rngCalls++;
+        return seededFn();
+      };
+
+      const origDrawFeet = g.r.drawFeet.bind(g.r);
+      const origDraw = g.r.draw.bind(g.r);
+      let drawLog = [];
+      let inDrawFeet = false;
+      const fmtDraw = (tag, key, x, y, flip, alpha, tint) =>
+        tag + ':' + key + '@' + x + ',' + y + ',' + (flip ? 1 : 0) + ',' + (alpha === undefined ? 1 : alpha) + ',' + (tint ?? '');
+
+      g.r.drawFeet = (key, x, y, flip = false, alpha = 1, tint) => {
+        if (key.startsWith('hero.') || key.startsWith('fx.slash.')) {
+          drawLog.push(fmtDraw('F', key, x, y, flip, alpha, tint));
+        }
+        inDrawFeet = true;
+        try {
+          return origDrawFeet(key, x, y, flip, alpha, tint);
+        } finally {
+          inDrawFeet = false;
+        }
+      };
+      g.r.draw = (key, x, y, flip = false, alpha = 1, tint) => {
+        if (!inDrawFeet && (key.startsWith('hero.') || key.startsWith('fx.slash.'))) {
+          drawLog.push(fmtDraw('D', key, x, y, flip, alpha, tint));
+        }
+        return origDraw(key, x, y, flip, alpha, tint);
+      };
+
+      const placePlayer = (x, yOpt) => {
+        const groundY = g.groundBelow(x);
+        g.player.x = x;
+        g.player.y = yOpt !== undefined ? yOpt : groundY - g.player.h;
+        g.player.vx = 0;
+        g.player.vy = 0;
+        g.player.grounded = yOpt === undefined;
+        g.look = pc.facing * 24;
+        g.cam.x = g.clampCam(g.player.x - g.r.w / 2);
+        g.prev = { x: g.player.x, y: g.player.y, cam: g.cam.x };
+      };
+
+      const resetCombatSeg = (seed, opts = {}) => {
+        seededFn = makeSeeded(seed);
+        if (g.ui.panelOpen) {
+          g.ui.closePanel();
+          g.loop.stop();
+        }
+        if (g.ui.busy) g.ui.endDialogue();
+        g.save.character.relics = [...(opts.relics ?? [])];
+        g.save.progress.flags.guardian = Boolean(opts.guardianDefeated);
+        g.save.progress.flags.ossuary = false;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.transitioning = false;
+        g.defeatSeq = null;
+        if (opts.area && opts.area !== 'aurelheim') {
+          g.enter(opts.area, opts.spawn ?? 'entry', false);
+        }
+        g.blessing = opts.blessing ?? null;
+        cb.ward = opts.ward !== undefined ? opts.ward : g.blessing === 'ward' ? 1 : 0;
+        cb.hp = opts.hp ?? g.maxHp;
+        cb.inv = 0;
+        cb.hurtT = 0;
+        cb.shoveT = 0;
+        cb.hurtFlash = 0;
+        cb.dying = null;
+        g.returning = false;
+        g.sitting = false;
+        g.resting = 0;
+        g.awakeningT = 0;
+        g.transitioning = false;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.time = opts.time ?? 0;
+        g.feel.reset();
+        g.input.uiCapture = false;
+        g.input.clear();
+        g.pickups = [];
+        g.shocks = [];
+        g.auProjectiles = [];
+        g.auBeams = [];
+        g.auRunes = [];
+        g.tip = null;
+        pc.atk = null;
+        pc.atkBuffer = 0;
+        pc.dash = null;
+        pc.dashBuffer = 0;
+        pc.dashCd = 0;
+        pc.dashShield = 0;
+        pc.airDash = true;
+        pc.facing = opts.facing ?? 1;
+        pc.anim = { name: 'idle', frame: 0, t: 0 };
+        pc.ghosts = [];
+        pc.ghostT = 0;
+        pc.coyote = opts.coyote ?? 0.1;
+        pc.buffer = 0;
+        if (opts.x !== undefined) {
+          placePlayer(opts.x, opts.y);
+          if (opts.vx !== undefined) g.player.vx = opts.vx;
+          if (opts.vy !== undefined) g.player.vy = opts.vy;
+          if (opts.grounded !== undefined) g.player.grounded = opts.grounded;
+        }
+      };
+
+      const stepCombatFrame = (out, trackedFoes = [], breakablesFn = null) => {
+        rngCalls = 0;
+        drawLog = [];
+        g.update(DT);
+        g.render(1);
+        const p = g.player;
+        const foePart = trackedFoes.map((f) => String(f.hp)).join(',');
+        const brkPart = breakablesFn ? breakablesFn() : '';
+        const dyingT = cb.dying ? cb.dying.t : -1;
+        out.push(
+          p.x + ',' + p.y + ',' + p.vx + ',' + p.vy + ',' + (p.grounded ? 1 : 0) +
+          '|' + cb.hp + ',' + cb.ward + ',' + cb.inv + ',' + cb.hurtT + ',' + cb.shoveT + ',' + cb.hurtFlash + ',' + dyingT + ',' + g.cam.x +
+          '|' + foePart +
+          '|' + brkPart +
+          '|' + g.pickups.length +
+          '|' + rngCalls +
+          '|' + drawLog.join(';'),
+        );
+      };
+
+      try {
+        // ── Segment 1: liveHitAndShove ──────────────────────────────────────
+        // - non-lethal hit during a swing from a live Skeleton's attack
+        // - live in-frame shove during a swing from Guardian's phase-2 roar
+        // - f.hit() refusal during Guardian's roar (not added to atk.hit, so same swing hits once roar ends)
+        // - shove refused during a dash, and shove during post-dash dashShield tail (shield kept)
+        const liveHitAndShove = [];
+
+        // 1a. Live Skeleton hits player mid-swing
+        resetCombatSeg(0xc101, { area: 'crypt', spawn: 'entry' });
+        const skel = g.foes.find((f) => f.kind === 'skeleton');
+        if (!skel) throw new Error('combatTrace: no skeleton in crypt');
+        g.foes = [skel];
+        placePlayer(skel.x - 24);
+        // Step naturally until skeleton winds up and is 2 frames from lunging into player.
+        let skelReady = false;
+        for (let i = 0; i < 180; i++) {
+          g.update(DT);
+          if (skel.state === 'windup' && skel.t >= 0.45) {
+            skelReady = true;
+            break;
+          }
+        }
+        if (!skelReady) throw new Error('combatTrace: skeleton did not reach windup (state=' + skel.state + ')');
+        g.input.pressed.add('attack');
+        let hitDuringSwing = false;
+        for (let i = 0; i < 24; i++) {
+          const hadAtk = Boolean(pc.atk);
+          const prevHp = cb.hp;
+          stepCombatFrame(liveHitAndShove, [skel]);
+          if (hadAtk && cb.hp < prevHp) hitDuringSwing = true;
+        }
+        if (!hitDuringSwing) throw new Error('combatTrace: skeleton did not hit player mid-swing');
+
+        // 1b. Guardian phase-2 roar shove in-frame during active swing + refused hit during roar
+        resetCombatSeg(0xc102, { area: 'crypt', spawn: 'shrine2', guardianDefeated: false });
+        const boss = g.boss;
+        if (!boss) throw new Error('combatTrace: no guardian in crypt');
+        // Enter chamber so boss wakes and arena locks cleanly.
+        placePlayer(boss.x - 28);
+        for (let i = 0; i < 130; i++) {
+          g.update(DT);
+          if (boss.state === 'idle') break;
+        }
+        if (boss.state !== 'idle') throw new Error('combatTrace: guardian did not wake (state=' + boss.state + ')');
+        boss.hp = 13; // 1 hit above maxHp/2 (12) -> next hit triggers phase2 roar + in-frame w.shove()
+        cb.hp = g.maxHp;
+        cb.inv = 0;
+        cb.hurtT = 0;
+        cb.shoveT = 0;
+        g.feel.reset();
+        placePlayer(boss.x - 28);
+        g.input.pressed.add('attack');
+        for (let i = 0; i < 24; i++) stepCombatFrame(liveHitAndShove, [boss]);
+        if (!boss.phase2 || boss.state !== 'roar') {
+          throw new Error('combatTrace: guardian did not enter phase2 roar (phase2=' + boss.phase2 + ', state=' + boss.state + ')');
+        }
+        // Advance roar until just 3 frames remain before returning to idle, then swing so the
+        // swing's active window overlaps 2 roar-refused frames and then lands once roar ends!
+        while (boss.state === 'roar' && boss.t < 1.0) g.update(DT);
+        cb.shoveT = 0;
+        g.feel.reset();
+        placePlayer(boss.x - 28);
+        const hpBeforeRoarSwing = boss.hp;
+        g.input.pressed.add('attack');
+        for (let i = 0; i < 16; i++) stepCombatFrame(liveHitAndShove, [boss]);
+        if (boss.hp !== hpBeforeRoarSwing - 1) {
+          throw new Error('combatTrace: roar-straddling swing did not hit after roar ended (hp=' + boss.hp + ')');
+        }
+
+        // 1c. Shove refused during a dash, and shove during post-dash dashShield tail (shield stays active)
+        resetCombatSeg(0xc103, { area: 'kingdom', spawn: 'start', x: 140, relics: ['phantom-sigil'] });
+        g.foes = [];
+        g.input.pressed.add('dash');
+        for (let i = 1; i <= 22; i++) {
+          if (i === 4) {
+            // Mid-dash: shove must be refused (dash continues untouched).
+            cb.shove(g.player.x + g.player.w / 2 + 20, 220);
+          }
+          if (i === 12) {
+            // Dash ended on frame 10, dashShield still active (0.28s): shove applies without clearing shield,
+            // and a shockwave on the next frame is still blocked by dashShield.
+            cb.shove(g.player.x + g.player.w / 2 + 20, 220);
+            g.shocks.push({ x: g.player.x + g.player.w / 2 + 6, y: g.player.y + g.player.h, dir: -1, t: 0 });
+          }
+          stepCombatFrame(liveHitAndShove);
+        }
+
+        // ── Segment 2: playerEdges ──────────────────────────────────────────
+        // - turning and swinging on the same frame
+        // - dash pressed on the exact landing frame after an air dash
+        // - jump released while a panel is open mid-jump, then panel closed
+        // - area change through a door AND on respawn with dashCd, dashShield, buffers and hurtFlash running
+        const playerEdges = [];
+
+        // 2a. Turn left + attack on the exact same frame (facing starts +1)
+        resetCombatSeg(0xc201, { area: 'kingdom', spawn: 'start', x: 160, facing: 1 });
+        g.foes = [];
+        g.input.down.add('left');
+        g.input.pressed.add('attack');
+        for (let i = 0; i < 14; i++) stepCombatFrame(playerEdges);
+        g.input.down.clear();
+
+        // 2b. Dash pressed on the exact landing frame after an air dash
+        resetCombatSeg(0xc202, { area: 'kingdom', spawn: 'start', x: 120, y: 20, grounded: false, coyote: 0 });
+        g.foes = [];
+        g.input.pressed.add('dash');
+        let airDashed = false;
+        let landedDashTriggered = false;
+        for (let i = 1; i <= 90; i++) {
+          if (pc.dash && !g.player.grounded) airDashed = true;
+          // Once airDash is spent and dashCd is clear, press dash on the exact frame feet are about to land.
+          if (airDashed && !pc.airDash && !pc.dash && pc.dashCd <= 0 && !g.player.grounded) {
+            const nextY = g.player.y + g.player.h + Math.min(360, g.player.vy + 900 * 1.55 * DT) * DT;
+            if (nextY >= 192 && !landedDashTriggered) {
+              g.input.pressed.add('dash');
+              landedDashTriggered = true;
+            }
+          }
+          stepCombatFrame(playerEdges);
+          if (landedDashTriggered && !pc.dash && i > 60) break;
+        }
+        if (!landedDashTriggered) throw new Error('combatTrace: exact landing-frame dash after air dash did not trigger');
+
+        // 2c. Jump released while panel is open mid-jump, then panel closed
+        resetCombatSeg(0xc203, { area: 'kingdom', spawn: 'start', x: 120 });
+        g.foes = [];
+        g.input.down.add('right');
+        g.input.down.add('jump');
+        g.input.pressed.add('jump');
+        for (let i = 0; i < 5; i++) stepCombatFrame(playerEdges);
+        g.openMap();
+        g.input.down.delete('jump'); // player releases jump while panel is open
+        for (let i = 0; i < 2; i++) stepCombatFrame(playerEdges);
+        g.ui.closePanel();
+        g.loop.stop();
+        for (let i = 0; i < 22; i++) stepCombatFrame(playerEdges);
+        g.input.down.clear();
+
+        // 2d. Area change through a real door (kingdom -> crypt) while dashCd, dashShield, buffers and hurtFlash are running
+        resetCombatSeg(0xc204, { area: 'kingdom', spawn: 'start', relics: ['phantom-sigil'] });
+        g.foes = [];
+        const door = g.ents.find((e) => e.kind === 'door' && e.to?.area === 'crypt');
+        if (!door) throw new Error('combatTrace: crypt door not found in kingdom');
+        placePlayer(door.x - g.player.w / 2);
+        // Step 1 frame so g.near picks up the door, then press interact to begin fade-out.
+        stepCombatFrame(playerEdges);
+        g.input.pressed.add('interact');
+        let doorSeeded = false;
+        for (let i = 0; i < 28; i++) {
+          // Right before fade reaches 1 and enter() runs, ensure all 6 timers are active so every carry-over is checked.
+          if (!doorSeeded && g.fade.dir > 0 && g.fade.a + DT * 4 >= 1) {
+            pc.dashCd = 0.35;
+            pc.dashShield = 0.15;
+            pc.atkBuffer = 0.14;
+            pc.dashBuffer = 0.1;
+            pc.buffer = 0.1;
+            cb.hurtFlash = 0.35;
+            doorSeeded = true;
+          }
+          stepCombatFrame(playerEdges);
+        }
+        if (!doorSeeded || g.area.id !== 'crypt') {
+          throw new Error('combatTrace: door area change did not complete (area=' + g.area.id + ')');
+        }
+        // Verify hurtFlash carried across door enter() and keep stepping through respawn too.
+        // 2e. Area change on respawn while dashCd, dashShield, buffers and hurtFlash are running
+        g.foes = [];
+        g.checkpoint = { area: 'crypt', spawn: 'shrine1' };
+        cb.hp = 1;
+        cb.inv = 0;
+        cb.ward = 0;
+        g.shocks.push({ x: g.player.x + g.player.w / 2 + 10, y: g.player.y + g.player.h, dir: -1, t: 0 });
+        // Step first 16 frames (records hurtFlash decaying during die()'s slowmo as well!).
+        for (let i = 0; i < 16; i++) stepCombatFrame(playerEdges);
+        // Advance dying.t close to respawnDelay (2.3s) without inflating the trace.
+        while (cb.dying && cb.dying.t < 2.25) g.update(DT);
+        let respawnSeeded = false;
+        for (let i = 0; i < 30; i++) {
+          if (!respawnSeeded && g.fade.dir > 0 && g.fade.a + DT * 4 >= 1) {
+            pc.dashCd = 0.35;
+            pc.dashShield = 0.15;
+            pc.atkBuffer = 0.14;
+            pc.dashBuffer = 0.1;
+            pc.buffer = 0.1;
+            cb.hurtFlash = 0.35;
+            respawnSeeded = true;
+          }
+          stepCombatFrame(playerEdges);
+        }
+        if (!respawnSeeded || cb.dying !== null) {
+          throw new Error('combatTrace: respawn area change did not complete');
+        }
+
+        // ── Segment 3: wardAndInvuln ────────────────────────────────────────
+        // - Blessing of Embers ward absorbing a live 2-damage Guardian slam in-frame
+        // - second in-frame hit during invulnerability ignored
+        // - after invulnerability expires: TWO overlapping shockwaves on the SAME frame (proves vulnerable is live, not cached)
+        // - after invulnerability expires again: hit during a dash ignored
+        const wardAndInvuln = [];
+        resetCombatSeg(0xc301, { area: 'crypt', spawn: 'shrine2', guardianDefeated: false, blessing: 'ward' });
+        const bossW = g.boss;
+        if (!bossW) throw new Error('combatTrace: no guardian for wardAndInvuln');
+        // Wake Guardian and position at slam range (52 px: > sweepRange 44, < slamRange 70).
+        placePlayer(bossW.x - 52);
+        let slamReady = false;
+        for (let i = 0; i < 240; i++) {
+          g.update(DT);
+          if (bossW.state === 'slamWind' && bossW.t >= 0.7) {
+            slamReady = true;
+            break;
+          }
+        }
+        if (!slamReady) throw new Error('combatTrace: guardian did not reach slamWind (state=' + bossW.state + ')');
+        // Move within slam box (33 px left of boss) right before active slam frames!
+        placePlayer(bossW.x - 26);
+        cb.ward = 1;
+        cb.hp = g.maxHp;
+        cb.inv = 0;
+        let wardAbsorbed = false;
+        for (let i = 0; i < 20; i++) {
+          const prevWard = cb.ward;
+          stepCombatFrame(wardAndInvuln, [bossW]);
+          if (prevWard === 1 && cb.ward === 0) wardAbsorbed = true;
+        }
+        if (!wardAbsorbed || cb.hp !== g.maxHp) {
+          throw new Error('combatTrace: ward did not absorb 2-damage Guardian slam (ward=' + cb.ward + ', hp=' + cb.hp + ')');
+        }
+
+        // Remove boss for clean deterministic shockwave tests:
+        // (a) hit during invulnerability -> ignored
+        g.foes = [];
+        g.shocks = [];
+        g.shocks.push({ x: g.player.x + g.player.w / 2 + 8, y: g.player.y + g.player.h, dir: -1, t: 0 });
+        for (let i = 0; i < 8; i++) stepCombatFrame(wardAndInvuln);
+        if (cb.hp !== g.maxHp) throw new Error('combatTrace: hit during invulnerability dealt damage');
+
+        // (b) step until inv expires, then push TWO overlapping shockwaves on the exact same frame
+        while (cb.inv > 0) g.update(DT);
+        g.shocks = [];
+        g.feel.reset();
+        const cxSame = g.player.x + g.player.w / 2;
+        const fySame = g.player.y + g.player.h;
+        g.shocks.push({ x: cxSame + 6, y: fySame, dir: -1, t: 0 });
+        g.shocks.push({ x: cxSame - 6, y: fySame, dir: 1, t: 0 });
+        for (let i = 0; i < 12; i++) stepCombatFrame(wardAndInvuln);
+        if (cb.hp !== g.maxHp - 1) {
+          throw new Error('combatTrace: same-frame double hit should deal exactly 1 damage (hp=' + cb.hp + ')');
+        }
+
+        // (c) step until inv expires, then dash through a shockwave -> ignored
+        while (cb.inv > 0) g.update(DT);
+        g.shocks = [];
+        g.feel.reset();
+        pc.dashCd = 0;
+        g.input.pressed.add('dash');
+        g.shocks.push({ x: g.player.x + g.player.w / 2 + 10, y: g.player.y + g.player.h, dir: -1, t: 0 });
+        const hpBeforeDashHit = cb.hp;
+        for (let i = 0; i < 14; i++) stepCombatFrame(wardAndInvuln);
+        if (cb.hp !== hpBeforeDashHit || cb.inv !== 0) {
+          throw new Error('combatTrace: hit during dash was not ignored');
+        }
+
+        // ── Segment 4: bladeAndBreakables ───────────────────────────────────
+        // - blade vs live Skeleton (base and Bloodstone) through kill and drop, overlapping for multiple active frames
+        // - blade vs training dummy (impact weight 0.3)
+        // - blade vs urn, hollow wall (3 hits -> broken), and Aurelheim barricade (2 hits -> broken)
+        const bladeAndBreakables = [];
+
+        const runSkeletonKill = (seed, relics) => {
+          resetCombatSeg(seed, { area: 'crypt', spawn: 'entry', relics });
+          const f = g.foes.find((x) => x.kind === 'skeleton');
+          if (!f) throw new Error('combatTrace: no skeleton for kill');
+          g.foes = [f];
+          placePlayer(f.x - 20);
+          // Let skeleton rise past hittable threshold naturally.
+          for (let i = 0; i < 40; i++) {
+            g.update(DT);
+            if (f.hurtbox()) break;
+          }
+          if (!f.hurtbox()) throw new Error('combatTrace: skeleton did not become hittable');
+          cb.inv = 0;
+          cb.hurtT = 0;
+          g.feel.reset();
+          for (let swingIdx = 0; swingIdx < 4 && !f.dead; swingIdx++) {
+            // Re-position cleanly in front of skeleton (it gets knocked back on each hit) and swing.
+            placePlayer(f.x - 18);
+            pc.facing = 1;
+            g.input.pressed.add('attack');
+            for (let i = 0; i < 18; i++) stepCombatFrame(bladeAndBreakables, [f]);
+          }
+          if (!f.dead) throw new Error('combatTrace: skeleton did not die (relics=' + relics.join(',') + ', hp=' + f.hp + ')');
+        };
+        runSkeletonKill(0xc401, []);
+        runSkeletonKill(0xc402, ['bloodstone']);
+
+        // 4c. Blade vs training dummy in kingdom
+        resetCombatSeg(0xc403, { area: 'kingdom', spawn: 'start' });
+        const dummy = g.foes.find((f) => f.kind === 'dummy');
+        if (!dummy) throw new Error('combatTrace: dummy not found in kingdom');
+        placePlayer(dummy.x - 22);
+        pc.facing = 1;
+        g.input.pressed.add('attack');
+        for (let i = 0; i < 16; i++) stepCombatFrame(bladeAndBreakables, [dummy]);
+
+        // 4d. Blade vs urn and hollow wall in crypt
+        resetCombatSeg(0xc404, { area: 'crypt', spawn: 'entry' });
+        g.foes = [];
+        const urn = g.ents.find((e) => e.kind === 'urn' && !e.done);
+        if (!urn) throw new Error('combatTrace: urn not found in crypt');
+        placePlayer(urn.x - 18);
+        pc.facing = 1;
+        g.input.pressed.add('attack');
+        for (let i = 0; i < 12; i++) stepCombatFrame(bladeAndBreakables, [], () => 'u:' + (urn.done ? 1 : 0));
+        if (!urn.done) throw new Error('combatTrace: urn did not break');
+
+        // Hollow wall at col 103, rows 3..5; stand on ledge col 101..102 row 6 (y = 6 * 16 - h = 74)
+        placePlayer(102 * 16 - 4, 6 * 16 - g.player.h);
+        g.player.grounded = true;
+        pc.facing = 1;
+        for (let s = 0; s < 3; s++) {
+          g.input.pressed.add('attack');
+          for (let i = 0; i < 18; i++) {
+            stepCombatFrame(bladeAndBreakables, [], () => 'w:' + g.cracked.hits + '/' + (g.cracked.broken ? 1 : 0));
+          }
+        }
+        if (!g.cracked.broken) throw new Error('combatTrace: hollow wall did not break (hits=' + g.cracked.hits + ')');
+
+        // ── Segment 5: cryptHazards ─────────────────────────────────────────
+        // - timed spike (damage + upward bounce vy = -230)
+        // - pit spike at full health (damage + pitReturn), then again while invulnerable (0 damage + pitReturn)
+        // - pendulum hit
+        const cryptHazards = [];
+        resetCombatSeg(0xc501, { area: 'crypt', spawn: 'cloister', time: 1.6 });
+        g.foes = [];
+        // 5a. Timed spike at col 73, row 11 (bared at time=1.6 since (1.6 + 73*0.04)%2.4 = 2.12 in [1.5, 2.3))
+        placePlayer(73 * 16 + 2);
+        for (let i = 0; i < 14; i++) stepCombatFrame(cryptHazards);
+        if (cb.hp !== g.maxHp - 1) throw new Error('combatTrace: timed spike did not hurt player');
+
+        // 5b. Pit spike at full health, then again while invulnerable
+        resetCombatSeg(0xc502, { area: 'crypt', spawn: 'entry' });
+        g.foes = [];
+        // Stand on solid col 47 (row 12) for 2 frames so g.safe records solid footing.
+        placePlayer(47 * 16 - 4);
+        stepCombatFrame(cryptHazards);
+        stepCombatFrame(cryptHazards);
+        const safeX = g.safe.x;
+        // Fall onto pit spike at col 48, row 13 (spike box y=216..224) while airborne so g.safe stays on col 47.
+        placePlayer(48 * 16 + 2, 13 * 16 + 10 - g.player.h);
+        g.player.grounded = false;
+        g.player.vy = 80;
+        for (let i = 0; i < 24; i++) stepCombatFrame(cryptHazards);
+        if (cb.hp !== g.maxHp - 1 || Math.abs(g.player.x - safeX) > 2 || cb.inv <= 0) {
+          throw new Error('combatTrace: first pit spike did not damage & return with inv remaining (hp=' + cb.hp + ', inv=' + cb.inv + ', x=' + g.player.x + ')');
+        }
+        // While still invulnerable, fall onto the pit spike again: 0 damage, STILL triggers pitReturn!
+        const hpBeforeSecondPit = cb.hp;
+        placePlayer(48 * 16 + 2, 13 * 16 + 10 - g.player.h);
+        g.player.grounded = false;
+        g.player.vy = 80;
+        for (let i = 0; i < 24; i++) stepCombatFrame(cryptHazards);
+        if (cb.hp !== hpBeforeSecondPit || Math.abs(g.player.x - safeX) > 2) {
+          throw new Error('combatTrace: invulnerable pit spike did not return safely (hp=' + cb.hp + ', x=' + g.player.x + ')');
+        }
+
+        // 5c. Pendulum blade at { x: 960, y: 30, len: 92, amp: 0.85, period: 2.2, offset: 0 }
+        // At time = 0, blade head is directly at (960, 130).
+        resetCombatSeg(0xc503, { area: 'crypt', spawn: 'entry', time: 0 });
+        g.foes = [];
+        placePlayer(955, 118);
+        g.player.grounded = false;
+        for (let i = 0; i < 12; i++) stepCombatFrame(cryptHazards);
+        if (cb.hp !== g.maxHp - 1) throw new Error('combatTrace: pendulum did not hurt player');
+
+        // ── Segment 6: aurelheimCombat ──────────────────────────────────────
+        // - Aurelheim barricade broken (2 hits -> broken)
+        // - projectile while vulnerable (consumed + damage) and while invulnerable (flies on, 0 damage)
+        // - Royal Judgment beam and Sacred Dominion floor rune
+        // - lethal hit in Aldric fight -> startAldricDefeat(false) instead of die() (plus hurtFlash ticking on dt during slowmo!)
+        const aurelheimCombat = [];
+        await g.preloadAurelheim();
+        g.save.progress.flags.guardian = true;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.transitioning = false;
+        g.enterAurelheim();
+        for (let i = 0; i < 60 && g.area.id !== 'aurelheim'; i++) g.update(DT);
+        if (g.area.id !== 'aurelheim') throw new Error('combatTrace: failed to enter aurelheim');
+
+        // 6a. Aurelheim barricade at col 83 (rows 10..11, floor at row 12 -> y = 192)
+        resetCombatSeg(0xc601, { x: 83 * 16 - 20, facing: 1 });
+        const bar = g.auBarricades.find((b) => b.col === 83);
+        if (!bar) throw new Error('combatTrace: garden barricade not found');
+        const savedFoes = g.foes;
+        g.foes = [];
+        for (let s = 0; s < 2; s++) {
+          g.input.pressed.add('attack');
+          for (let i = 0; i < 18; i++) {
+            stepCombatFrame(aurelheimCombat, [], () => 'b:' + bar.hits + '/' + (bar.broken ? 1 : 0));
+          }
+        }
+        if (!bar.broken) throw new Error('combatTrace: aurelheim barricade did not break (hits=' + bar.hits + ')');
+
+        // 6b. Projectile while vulnerable (consumed), then projectile while invulnerable (passes through unconsumed)
+        resetCombatSeg(0xc602, { x: 160, facing: 1 });
+        g.foes = [];
+        g.api.spawnProjectile({ kind: 'arrow', x: g.player.x + g.player.w / 2 + 12, y: g.player.y + 10, vx: -180, vy: 0, damage: 1 });
+        for (let i = 0; i < 10; i++) {
+          stepCombatFrame(aurelheimCombat, [], () => 'p:' + g.auProjectiles.length);
+        }
+        if (cb.hp !== g.maxHp - 1 || g.auProjectiles.length !== 0) {
+          throw new Error('combatTrace: vulnerable projectile did not hit and vanish');
+        }
+        // Now while still invulnerable, shoot an arrow straight through the player: must NOT vanish!
+        g.api.spawnProjectile({ kind: 'arrow', x: g.player.x + g.player.w / 2 + 10, y: g.player.y + 10, vx: -180, vy: 0, damage: 1 });
+        for (let i = 0; i < 8; i++) {
+          stepCombatFrame(aurelheimCombat, [], () => 'p:' + g.auProjectiles.length);
+        }
+        if (cb.hp !== g.maxHp - 1 || g.auProjectiles.length !== 1) {
+          throw new Error('combatTrace: invulnerable projectile was wrongly consumed or dealt damage (len=' + g.auProjectiles.length + ')');
+        }
+
+        // 6c. Royal Judgment beam and Sacred Dominion floor rune
+        resetCombatSeg(0xc603, { x: 160, facing: 1 });
+        g.foes = [];
+        g.api.spawnBeam(g.player.x + g.player.w / 2, g.player.y + g.player.h, 0.05, false);
+        for (let i = 0; i < 14; i++) stepCombatFrame(aurelheimCombat, [], () => 'bm:' + g.auBeams.length);
+        if (cb.hp !== g.maxHp - 1) throw new Error('combatTrace: beam did not hurt player');
+
+        resetCombatSeg(0xc604, { x: 160, facing: 1 });
+        g.foes = [];
+        g.api.spawnRune(g.player.x + g.player.w / 2, g.player.y + g.player.h, 0.05, false);
+        for (let i = 0; i < 14; i++) stepCombatFrame(aurelheimCombat, [], () => 'rn:' + g.auRunes.length);
+        if (cb.hp !== g.maxHp - 1) throw new Error('combatTrace: rune did not hurt player');
+
+        // 6d. Lethal hit in King Aldric fight -> defeat sequence instead of die(), plus hurtFlash ticking on dt during slowmo!
+        g.foes = savedFoes;
+        resetCombatSeg(0xc605, { x: 258 * 16, facing: 1 });
+        const king = g.aldric;
+        if (!king) throw new Error('combatTrace: King Aldric not found');
+        // Step in Sunlit Court past arena trigger (col 257) so arena enters 'intro', then finish intro dialogue -> 'fight'.
+        g.update(DT);
+        if (g.ui.busy) g.ui.endDialogue();
+        g.update(DT);
+        if (g.arena !== 'fight') throw new Error('combatTrace: Aldric arena did not enter fight (arena=' + g.arena + ')');
+        cb.hp = 1;
+        cb.inv = 0;
+        cb.ward = 0;
+        g.feel.reset();
+        g.api.spawnBeam(g.player.x + g.player.w / 2, g.player.y + g.player.h, 0.03, true);
+        for (let i = 0; i < 20; i++) {
+          stepCombatFrame(aurelheimCombat, [king], () => 'df:' + (g.defeatSeq ? g.defeatSeq.stage : 'none'));
+        }
+        if (!g.defeatSeq || cb.dying !== null || cb.hp !== 0) {
+          throw new Error('combatTrace: Aldric lethal hit did not start defeatSeq (defeatSeq=' + Boolean(g.defeatSeq) + ', dying=' + Boolean(cb.dying) + ', hp=' + cb.hp + ')');
+        }
+
+        return {
+          liveHitAndShove,
+          playerEdges,
+          wardAndInvuln,
+          bladeAndBreakables,
+          cryptHazards,
+          aurelheimCombat,
+        };
+      } finally {
+        Math.random = origRandom;
+        g.r.drawFeet = origDrawFeet;
+        g.r.draw = origDraw;
+      }
+    })()`);
+
+    assertNoErrors('combat trace');
+    return { ...result, spawns, trace, combatTrace };
   });
 }
 
@@ -1687,11 +2318,65 @@ function diffTraceFrame(path: string, expected: string, actual: string, out: str
   }
 }
 
+function diffCombatTraceFrame(path: string, expected: string, actual: string, out: string[]): void {
+  const parse = (s: string) => {
+    const [
+      bodyPart = '',
+      statePart = '',
+      foePart = '',
+      brkPart = '',
+      pickupsPart = '',
+      rngPart = '',
+      drawsPart = '',
+    ] = s.split('|');
+    const [x = '', y = '', vx = '', vy = '', grounded = ''] = bodyPart.split(',');
+    const [hp = '', ward = '', inv = '', hurtT = '', shoveT = '', hurtFlash = '', dyingT = '', camX = ''] = statePart.split(',');
+    return {
+      'player.x': x,
+      'player.y': y,
+      'player.vx': vx,
+      'player.vy': vy,
+      'player.grounded': grounded,
+      hp,
+      ward,
+      inv,
+      hurtT,
+      shoveT,
+      hurtFlash,
+      dyingT,
+      'cam.x': camX,
+      foeHps: foePart,
+      breakables: brkPart,
+      pickups: pickupsPart,
+      rngCalls: rngPart,
+      draws: drawsPart,
+    };
+  };
+  const exp = parse(expected);
+  const act = parse(actual);
+  let reported = false;
+  for (const field of Object.keys(exp) as Array<keyof typeof exp>) {
+    if (exp[field] !== act[field]) {
+      out.push(`${path}.${field}: expected ${JSON.stringify(exp[field])}, got ${JSON.stringify(act[field])}`);
+      reported = true;
+    }
+  }
+  if (!reported) {
+    out.push(`${path}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
+}
+
 function diffValues(expected: unknown, actual: unknown, path = '', out: string[] = []): string[] {
   if (Object.is(expected, actual)) return out;
-  if (typeof expected === 'string' && typeof actual === 'string' && path.startsWith('browser.trace.')) {
-    diffTraceFrame(path, expected, actual, out);
-    return out;
+  if (typeof expected === 'string' && typeof actual === 'string') {
+    if (path.startsWith('browser.trace.')) {
+      diffTraceFrame(path, expected, actual, out);
+      return out;
+    }
+    if (path.startsWith('browser.combatTrace.')) {
+      diffCombatTraceFrame(path, expected, actual, out);
+      return out;
+    }
   }
   if (Array.isArray(expected) && Array.isArray(actual)) {
     if (expected.length !== actual.length) {
