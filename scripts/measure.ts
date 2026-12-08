@@ -820,7 +820,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
-      const tp = g;
+      const tp = g.traps;
       g.loop.stop();
 
       const reset = (opts = {}) => {
@@ -1346,7 +1346,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
-      const tp = g;
+      const tp = g.traps;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -1677,7 +1677,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
-      const tp = g;
+      const tp = g.traps;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -2310,7 +2310,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
-      const tp = g;
+      const tp = g.traps;
       g.loop.stop();
 
       // Preload Aurelheim BEFORE any segment opens a chest or defeats the Guardian so no
@@ -2861,7 +2861,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
-      const tp = g;
+      const tp = g.traps;
       g.loop.stop();
 
       // Preload Aurelheim BEFORE any crypt segment enters so no async load resolves mid-trace.

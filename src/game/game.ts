@@ -19,6 +19,7 @@ import { renderPanel, renderMap, renderHelp, itemDetail } from './systems/panels
 import { PlayerController, type PlayerAttack } from './systems/player.ts';
 import { PlayerCombat } from './systems/combat.ts';
 import { Loot } from './systems/pickups.ts';
+import { Traps } from './systems/traps.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
 import { unlock } from '../scripts/achievements.ts';
 import { createLocalStorageSaveStore, SaveManager, type SaveV1 } from './systems/save.ts';
@@ -64,14 +65,6 @@ interface Shock {
   x: number;
   y: number;
   dir: number;
-  t: number;
-}
-
-interface Crumble {
-  c: number;
-  r: number;
-  /** 0 whole, 1 cracking under you, 2 fallen. */
-  state: 0 | 1 | 2;
   t: number;
 }
 
@@ -131,11 +124,10 @@ export class Game {
   private boss: Guardian | null = null;
   private aldric: KingAldric | null = null;
   private loot: Loot;
+  private traps: Traps;
   private shocks: Shock[] = [];
-  private crumbles: Crumble[] = [];
   /** Dynamic tiles drawn every frame: illusory wall, cracked wall, timed spikes. */
   private dyn: Array<{ c: number; r: number; ch: string }> = [];
-  private spikes: Array<{ c: number; r: number; timed: boolean }> = [];
   private gates = new Map<number, { closed: boolean; k: number }>();
   private arena: 'idle' | 'intro' | 'fight' | 'won' = 'idle';
   private cracked = { hits: 0, broken: false, shake: 0 };
@@ -194,8 +186,6 @@ export class Game {
   private combat: PlayerCombat;
   private blessing: BlessingId | null = null;
   private checkpoint: { area: AreaId; spawn: string } = { area: 'kingdom', spawn: 'start' };
-  private safe = { x: 0, y: 0 };
-  private returning = false;
   private lights: Light[] = [];
   /** Top edges of everything you can stand on in the crypt: x, y, width (px). */
   private rims: Array<[number, number, number]> = [];
@@ -247,7 +237,7 @@ export class Game {
       showDeathTitle: (title, subtitle) => this.ui.showTitle(title, subtitle),
       playerActive: () => this.playerActive(),
       get returning() {
-        return game.returning;
+        return game.traps.returning;
       },
       hasRelic: (id) => this.has(id),
       tryAldricDefeat: () => {
@@ -276,6 +266,21 @@ export class Game {
       },
       hasRelic: (id) => this.has(id),
       writeSave: () => this.writeSave(),
+    });
+    this.traps = new Traps(this.player, this.combat, T, {
+      sfx: (name) => sfx(name),
+      stoneBurst: (x, y, n, speed, kind, life) => this.burst(x, y, n, STONE, speed, kind, life),
+      get time() {
+        return game.time;
+      },
+      playerActive: () => this.playerActive(),
+      startPitFade: (onBlack) => {
+        this.fade = { a: 0, dir: 1, then: onBlack };
+      },
+      snapPrev: (x, y) => {
+        this.prev.x = x;
+        this.prev.y = y;
+      },
     });
     this.loop = new Loop((dt) => this.update(dt), (alpha) => this.render(alpha));
     this.input.onAction = (a) => this.onAction(a);
@@ -555,7 +560,7 @@ export class Game {
       this.combat.clearOnEnter();
       this.defeatSeq = null;
       this.pc.clearActionsOnEnter();
-      this.returning = false;
+      this.traps.clearReturningOnEnter();
       this.feel.reset();
       const x = this.area.spawns[spawn] ?? this.area.spawns.start ?? this.area.spawns.entry ?? 48;
       const p = this.player;
@@ -563,7 +568,7 @@ export class Game {
       p.y = this.groundBelow(x) - p.h;
       p.vx = 0;
       p.vy = 0;
-      this.safe = { x: p.x, y: p.y };
+      this.traps.setSafeOnEnter(p.x, p.y);
       this.sitting = false;
       this.resting = 0;
       this.cam.x = this.clampCam(p.x - this.r.w / 2);
@@ -593,8 +598,7 @@ export class Game {
     this.cells = new Uint8Array(cols * a.rows);
     this.gates.clear();
     this.dyn = [];
-    this.spikes = [];
-    this.crumbles = [];
+    this.traps.clearForArea();
     this.cracked = { hits: 0, broken: this.save.progress.flags.ossuary, shake: 0 };
     this.auProjectiles = [];
     this.auBeams = [];
@@ -641,14 +645,14 @@ export class Game {
         else if (ch === 'K' || ch === 'T') cell = Cell.Solid;
         else if (ch === 'C') {
           cell = Cell.OneWay;
-          this.crumbles.push({ c, r, state: 0, t: 0 });
+          this.traps.addCrumble(c, r);
         } else if (ch === 'X') {
           cell = this.cracked.broken ? Cell.Air : Cell.Solid;
           if (!this.cracked.broken) this.dyn.push({ c, r, ch });
         } else if (ch === 'G') cell = this.gates.get(c)?.closed ? Cell.Solid : Cell.Air;
-        else if (ch === '^') this.spikes.push({ c, r, timed: false });
+        else if (ch === '^') this.traps.addSpike(c, r, false);
         else if (ch === 't') {
-          this.spikes.push({ c, r, timed: true });
+          this.traps.addSpike(c, r, true);
           this.dyn.push({ c, r, ch });
         } else if (ch === 'I') this.dyn.push({ c, r, ch });
         this.cells[r * cols + c] = cell;
@@ -1524,7 +1528,7 @@ export class Game {
     const box = this.combat.hurtBox();
     const cols = this.map.cols;
     // Crumbling slabs: crack under your weight, fall, return.
-    for (const s of this.crumbles) {
+    for (const s of this.traps.crumbles) {
       s.t += dt;
       const onIt = p.grounded && Math.abs(p.y + p.h - s.r * T) < 1.5 && p.x + p.w > s.c * T && p.x < s.c * T + T;
       if (s.state === 0 && onIt) {
@@ -1532,7 +1536,7 @@ export class Game {
         s.t = 0;
         sfx('crumble');
         // Both halves of a two-tile slab go together.
-        for (const o of this.crumbles) if (o !== s && o.r === s.r && Math.abs(o.c - s.c) === 1 && o.state === 0) {
+        for (const o of this.traps.crumbles) if (o !== s && o.r === s.r && Math.abs(o.c - s.c) === 1 && o.state === 0) {
           o.state = 1;
           o.t = 0;
         }
@@ -1552,9 +1556,9 @@ export class Game {
     }
     if (this.cracked.shake > 0) this.cracked.shake -= dt;
 
-    if (!this.playerActive() || this.returning) return;
+    if (!this.playerActive() || this.traps.returning) return;
     // Spikes: pits send you back to solid ground; timed spikes bounce you off.
-    for (const s of this.spikes) {
+    for (const s of this.traps.spikes) {
       if (s.timed && this.spikePhase(s.c) !== 2) continue;
       if (!overlap(box, { x: s.c * T + 2, y: s.r * T + 8, w: T - 4, h: 8 })) continue;
       if (s.timed) {
@@ -1593,19 +1597,19 @@ export class Game {
   }
 
   private pitReturn(): void {
-    this.returning = true;
+    this.traps.returning = true;
     this.fade = {
       a: 0,
       dir: 1,
       then: () => {
         const p = this.player;
-        p.x = this.safe.x;
-        p.y = this.safe.y;
+        p.x = this.traps.safe.x;
+        p.y = this.traps.safe.y;
         p.vx = 0;
         p.vy = 0;
         this.prev.x = p.x;
         this.prev.y = p.y;
-        this.returning = false;
+        this.traps.returning = false;
       },
     };
   }
@@ -1632,7 +1636,7 @@ export class Game {
 
     // Fade transitions
     if (this.fade.dir !== 0) {
-      this.fade.a += this.fade.dir * dt * (this.returning ? 5 : 4);
+      this.fade.a += this.fade.dir * dt * (this.traps.returning ? 5 : 4);
       if (this.fade.dir > 0 && this.fade.a >= 1) {
         this.fade.a = 1;
         this.fade.then?.();
@@ -1722,14 +1726,14 @@ export class Game {
     }
     this.pc.stepMovement(sdt, this.map, inp, move, Boolean(this.near), locked, stunned, Boolean(this.combat.dying));
     // Remember the last solid footing (for pits).
-    if (p.grounded && !this.returning && !this.combat.dying) {
+    if (p.grounded && !this.traps.returning && !this.combat.dying) {
       const row = Math.floor((p.y + p.h + 1) / T);
       const l = Math.floor((p.x + 1) / T);
       const rr = Math.floor((p.x + p.w - 1) / T);
       const cols = this.map.cols;
       if (row < this.map.rows && this.cells[row * cols + l] === Cell.Solid && this.cells[row * cols + rr] === Cell.Solid) {
-        this.safe.x = p.x;
-        this.safe.y = p.y;
+        this.traps.safe.x = p.x;
+        this.traps.safe.y = p.y;
       }
     }
 
@@ -2273,7 +2277,7 @@ export class Game {
       for (const d of this.dyn) if (d.ch === 'X' && d.r === 4) L.light(d.c * T + 8 - camX, d.r * T + 8 - camY, 14, 0.35);
     // Ledges, slabs and floors keep a faint lit lip, so the way stays readable beyond your lantern.
     for (const [x, y, len] of this.rims) if (x + len > camX && x < camX + w) L.edge(x - camX, y - camY, len, RIM);
-    for (const s of this.crumbles)
+    for (const s of this.traps.crumbles)
       if (s.state < 2 && s.c * T + T > camX && s.c * T < camX + w) L.edge(s.c * T + 1 - camX, s.r * T - camY, T - 2, RIM);
     L.end(ctx);
     void h;
@@ -2297,7 +2301,7 @@ export class Game {
         this.r.draw(`tile.spikes-${phase}`, x + rattle, y + T - 12);
       }
     }
-    for (const s of this.crumbles) {
+    for (const s of this.traps.crumbles) {
       if (!inView(s.c)) continue;
       const x = s.c * T - camX;
       const y = s.r * T - camY;
