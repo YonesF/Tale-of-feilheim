@@ -287,7 +287,7 @@ The places stay; the portfolio panels go.
   - Holds the shared `Body` (`g.player`), `PlayerCombat`, `Feel` and readonly `SaveV1` directly, and reads relic names
     and texts straight from `RELICS` in `src/game/data/relics.ts`.
   - Side effects and live game-state checks pass through `LootHost` (`sfx`, `burst`, `emitParticle`, `showTitle`,
-    `unlockRelics`, `groundAt`, `time`, `hasSoulsBlessing`, `maxHp`, `hasRelic`, `writeSave`), reaching
+    `unlockRelicsAchievement`, `groundAt`, `time`, `hasSoulsBlessing`, `maxHp`, `hasRelic`, `writeSave`), reaching
     `this.saves.markDirty()` and `this.fx.emit` dynamically at call time (never holding bound copies).
   - Moved members keep the names used by the harness (`pickups`, `drop()`, `relicFrom()`), and `World.drop()` keeps its
     signature and delegates to `this.loot.drop()`.
