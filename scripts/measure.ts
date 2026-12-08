@@ -4415,7 +4415,775 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     })()`);
 
     assertNoErrors('area trace');
-    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace, arenaTrace, areaTrace };
+
+    // 14. Seeded render trace on a fresh page (runs after areaTrace so no earlier value can shift).
+    await cdp.evaluate<void>(`try { localStorage.removeItem('yf:adventure'); localStorage.removeItem('yf:ach'); } catch {}`);
+    await cdp.send('Page.navigate', { url: baseUrl });
+    await waitFor(
+      `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
+      'fresh title ready for render trace',
+    );
+    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await waitFor(
+      `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
+      'fresh game mounted for render trace',
+    );
+
+    const renderTrace = await cdp.evaluate<{
+      builds: Record<string, string>;
+      backdrops: string[];
+      alphaAndShake: string[];
+      entitiesAndCulling: string[];
+      darknessAndGlows: string[];
+      promptAndVignettes: string[];
+      overlaysAndBlink: string[];
+      pixels: Record<string, string>;
+    }>(`(async () => {
+      const DT = 1 / 60;
+      const T = 16;
+      const g = window.__game;
+      const pc = g.pc;
+      const cb = g.combat;
+      const lt = g.loot;
+      const tp = g.traps;
+      const ar = g.bossArena;
+      const gr = g.grid;
+      const vw = g;
+      g.loop.stop();
+      // Disconnect ResizeObserver so async viewport resize notifications never race with our
+      // deterministic frames or drop vignettes unexpectedly. Recording is also gated by a flag
+      // enabled only around our own synchronous g.render() calls.
+      g.resizeObs.disconnect();
+
+      await g.preloadAurelheim();
+
+      const makeSeeded = (seed) => {
+        let s = seed >>> 0;
+        return () => {
+          s = (s + 0x6d2b79f5) >>> 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      };
+
+      const hashList = (items) => {
+        let h1 = 0x811c9dc5 >>> 0;
+        let h2 = 0x9e3779b9 >>> 0;
+        for (let i = 0; i < items.length; i++) {
+          const str = items[i];
+          for (let j = 0; j < str.length; j++) {
+            const c = str.charCodeAt(j);
+            h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+            h2 = Math.imul((h2 + c + ((h2 << 6) >>> 0) + (h2 >>> 2)) >>> 0, 0x85ebca6b) >>> 0;
+          }
+          h1 = Math.imul(h1 ^ 0xff, 0x01000193) >>> 0;
+          h2 = Math.imul(h2 ^ 0xa5, 0xc2b2ae35) >>> 0;
+        }
+        return items.length + '#' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+      };
+
+      const hashCanvasPixels = (canvas) => {
+        const c2d = canvas.getContext('2d');
+        const data = c2d.getImageData(0, 0, canvas.width, canvas.height).data;
+        let h1 = 0x811c9dc5 >>> 0;
+        let h2 = 0x9e3779b9 >>> 0;
+        for (let i = 0; i < data.length; i++) {
+          const b = data[i];
+          h1 = Math.imul(h1 ^ b, 0x01000193) >>> 0;
+          h2 = Math.imul((h2 + b + ((h2 << 5) >>> 0) + (h2 >>> 3)) >>> 0, 0x85ebca6b) >>> 0;
+        }
+        return canvas.width + ',' + canvas.height + '#' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+      };
+
+      const origRandom = Math.random;
+      let rngCalls = 0;
+      let seededFn = makeSeeded(0x52450001);
+      Math.random = () => {
+        rngCalls++;
+        return seededFn();
+      };
+
+      // Display-list + lighting instrumentation, active only while recording === true.
+      let recording = false;
+      let ops = [];
+      let lightOps = [];
+      let seenCanvases = new Map();
+      let nextCanvasId = 1;
+      let gradIds = new WeakMap();
+      let nextGradId = 1;
+
+      const resetRecordTrackers = () => {
+        seenCanvases = new Map();
+        nextCanvasId = 1;
+        gradIds = new WeakMap();
+        nextGradId = 1;
+      };
+
+      const nameSource = (src) => {
+        if (!src) return 'null';
+        if (src instanceof HTMLImageElement) {
+          const clean = (src.getAttribute('src') || src.src || '').split('?')[0].split('#')[0];
+          return 'img:' + (clean.split('/').pop() || 'unknown');
+        }
+        if (src instanceof HTMLCanvasElement) {
+          if (src === g.lighting.canvas) return 'canvas:lighting';
+          if (src === vw.tileCache) return 'canvas:tileCache:' + src.width + 'x' + src.height;
+          if (src === vw.backCache) return 'canvas:backCache:' + src.width + 'x' + src.height;
+          let info = seenCanvases.get(src);
+          if (!info) {
+            const id = 'c#' + (nextCanvasId++) + ':' + src.width + 'x' + src.height;
+            info = { id };
+            seenCanvases.set(src, info);
+            ops.push('canvasPx:' + id + ':' + hashCanvasPixels(src));
+          }
+          return 'canvas:' + info.id;
+        }
+        return 'src:other';
+      };
+
+      const ctx = g.r.ctx;
+      const origCtx = {};
+      const wrappedMethods = [
+        'drawImage', 'fillRect', 'fillText', 'measureText',
+        'beginPath', 'moveTo', 'lineTo', 'closePath', 'fill',
+        'rect', 'clip', 'save', 'restore', 'translate', 'rotate', 'scale',
+      ];
+      for (const m of wrappedMethods) {
+        origCtx[m] = ctx[m].bind(ctx);
+        ctx[m] = (...args) => {
+          if (recording) {
+            if (m === 'drawImage') {
+              ops.push('drawImage:' + nameSource(args[0]) + ':' + args.slice(1).join(','));
+            } else {
+              ops.push(m + (args.length ? ':' + args.join(',') : ''));
+            }
+          }
+          return origCtx[m](...args);
+        };
+      }
+      const origCreateLinGrad = ctx.createLinearGradient.bind(ctx);
+      ctx.createLinearGradient = (x0, y0, x1, y1) => {
+        const grad = origCreateLinGrad(x0, y0, x1, y1);
+        const id = 'grad#' + (nextGradId++);
+        gradIds.set(grad, id);
+        if (recording) ops.push('createLinearGradient:' + id + ':' + x0 + ',' + y0 + ',' + x1 + ',' + y1);
+        const origStop = grad.addColorStop.bind(grad);
+        grad.addColorStop = (off, col) => {
+          if (recording) ops.push('addColorStop:' + id + ':' + off + ',' + col);
+          return origStop(off, col);
+        };
+        return grad;
+      };
+
+      const wrappedProps = ['globalAlpha', 'fillStyle', 'globalCompositeOperation', 'font', 'textAlign'];
+      const proto = CanvasRenderingContext2D.prototype;
+      for (const prop of wrappedProps) {
+        const desc = Object.getOwnPropertyDescriptor(proto, prop);
+        if (!desc) continue;
+        Object.defineProperty(ctx, prop, {
+          configurable: true,
+          get() {
+            return desc.get.call(this);
+          },
+          set(v) {
+            if (recording) {
+              const sv = prop === 'fillStyle' && typeof v === 'object' && v !== null
+                ? (gradIds.get(v) || 'grad#external')
+                : String(v);
+              ops.push('set:' + prop + '=' + sv);
+            }
+            desc.set.call(this, v);
+          },
+        });
+      }
+
+      const origLightBegin = g.lighting.begin.bind(g.lighting);
+      const origLightLight = g.lighting.light.bind(g.lighting);
+      const origLightEdge = g.lighting.edge.bind(g.lighting);
+      const origLightShaft = g.lighting.shaft.bind(g.lighting);
+      const origLightEnd = g.lighting.end.bind(g.lighting);
+      g.lighting.begin = (w, h, a) => {
+        if (recording) lightOps.push('begin:' + w + ',' + h + ',' + a);
+        return origLightBegin(w, h, a);
+      };
+      g.lighting.light = (x, y, r, s = 1) => {
+        if (recording) lightOps.push('light:' + x + ',' + y + ',' + r + ',' + s);
+        return origLightLight(x, y, r, s);
+      };
+      g.lighting.edge = (x, y, w, s) => {
+        if (recording) lightOps.push('edge:' + x + ',' + y + ',' + w + ',' + s);
+        return origLightEdge(x, y, w, s);
+      };
+      g.lighting.shaft = (x0, x1, s) => {
+        if (recording) lightOps.push('shaft:' + x0 + ',' + x1 + ',' + s);
+        return origLightShaft(x0, x1, s);
+      };
+      g.lighting.end = (c) => {
+        if (recording) lightOps.push('end');
+        return origLightEnd(c);
+      };
+
+      const recordRender = (out, alpha = 1) => {
+        ops = [];
+        lightOps = [];
+        rngCalls = 0;
+        recording = true;
+        try {
+          g.render(alpha);
+        } finally {
+          recording = false;
+        }
+        out.push(hashList(ops) + '|' + hashList(lightOps) + '|' + rngCalls + '|' + g.r.w + 'x' + g.r.h);
+      };
+
+      const placeCamAndPlayer = (px, pyOpt, camXOpt, camFollowsOpt = false) => {
+        const groundY = gr.groundBelow(px);
+        g.player.x = px;
+        g.player.y = pyOpt !== undefined ? pyOpt : groundY - g.player.h;
+        g.player.vx = 0;
+        g.player.vy = 0;
+        g.player.grounded = pyOpt === undefined;
+        g.look = pc.facing * 24;
+        g.cam.x = camXOpt !== undefined ? camXOpt : g.clampCam(g.player.x - g.r.w / 2);
+        g.cam.y = g.camY();
+        g.camFollows = camFollowsOpt;
+        g.prev = { x: g.player.x, y: g.player.y, cam: g.cam.x };
+      };
+
+      const resetRenderSeg = (seed, opts = {}) => {
+        seededFn = makeSeeded(seed);
+        resetRecordTrackers();
+        if (g.ui.panelOpen) {
+          g.ui.closePanel();
+          g.loop.stop();
+        }
+        if (g.ui.busy) g.ui.endDialogue();
+        g.reduced = Boolean(opts.reduced);
+        g.save.character.relics = [];
+        g.save.progress.chests = [];
+        g.save.progress.read = [];
+        g.save.progress.flags.guardian = Boolean(opts.guardianDefeated);
+        g.save.progress.flags.ossuary = Boolean(opts.ossuary);
+        g.fade = { a: 0, dir: 0, then: null };
+        g.fadeColor = '#050609';
+        g.transitioning = false;
+        g.defeatSeq = null;
+        g.overwhelmFlash = 0;
+        g.echoText = '';
+        g.echoAlpha = 0;
+        g.player.grounded = true;
+        if (opts.area && opts.area !== 'aurelheim') {
+          g.enter(opts.area, opts.spawn ?? 'entry', false);
+        }
+        g.fade = { a: 0, dir: 0, then: null };
+        g.transitioning = false;
+        g.blessing = null;
+        cb.ward = 0;
+        cb.hp = opts.hp ?? g.maxHp;
+        cb.inv = 0;
+        cb.hurtT = 0;
+        cb.shoveT = 0;
+        cb.hurtFlash = 0;
+        cb.dying = null;
+        tp.returning = false;
+        g.sitting = false;
+        g.resting = 0;
+        g.awakeningT = 0;
+        g.time = opts.time ?? 1.25;
+        g.feel.reset();
+        g.input.uiCapture = false;
+        g.input.clear();
+        lt.pickups = [];
+        ar.shocks = [];
+        g.tip = null;
+        g.near = null;
+        pc.atk = null;
+        pc.atkBuffer = 0;
+        pc.dash = null;
+        pc.dashBuffer = 0;
+        pc.dashCd = 0;
+        pc.dashShield = 0;
+        pc.airDash = true;
+        pc.facing = opts.facing ?? 1;
+        pc.anim = { name: 'idle', frame: 0, t: 0 };
+        pc.ghosts = [];
+        pc.ghostT = 0;
+        g.fx.alive = 0;
+      };
+
+      const enterAurelheimNow = () => {
+        g.save.progress.flags.guardian = true;
+        g.enter('crypt', 'portal', false);
+        g.portalAppearT = 1;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.transitioning = false;
+        g.player.grounded = true;
+        g.enterAurelheim();
+        for (let i = 0; i < 60 && g.area.id !== 'aurelheim'; i++) g.update(DT);
+        if (g.area.id !== 'aurelheim') throw new Error('renderTrace: failed to enter aurelheim');
+        g.fade = { a: 0, dir: 0, then: null };
+        g.transitioning = false;
+      };
+
+      const pixels = {};
+
+      try {
+        // ── Segment 1: builds (pixel hashes of tileCache & backCache across all 7 builds) ──
+        const builds = {};
+        const runBuildCache = (key, seed, setupFn) => {
+          seededFn = makeSeeded(seed);
+          g.time = 0;
+          g.feel.reset();
+          g.input.clear();
+          g.fade = { a: 0, dir: 0, then: null };
+          g.transitioning = false;
+          g.defeatSeq = null;
+          // Pin grounded before setupFn() just as areaTrace does.
+          g.player.grounded = true;
+          setupFn();
+          const tileStr = vw.tileCache ? hashCanvasPixels(vw.tileCache) : 'null';
+          const backStr = vw.backCache ? hashCanvasPixels(vw.backCache) : 'null';
+          builds[key] = g.area.id + ',' + gr.map.cols + ',' + gr.map.rows + '|' + tileStr + '|' + backStr;
+        };
+
+        runBuildCache('kingdom', 0x5201, () => {
+          g.save.progress.flags.guardian = false;
+          g.save.progress.flags.ossuary = false;
+          g.enter('kingdom', 'start', false);
+        });
+        runBuildCache('hall', 0x5202, () => g.enter('hall', 'entry', false));
+        runBuildCache('library', 0x5203, () => g.enter('library', 'entry', false));
+        runBuildCache('guild', 0x5204, () => g.enter('guild', 'entry', false));
+        runBuildCache('cryptUnbeaten', 0x5205, () => {
+          g.save.progress.flags.guardian = false;
+          g.save.progress.flags.ossuary = false;
+          g.enter('crypt', 'entry', false);
+        });
+        runBuildCache('cryptBeaten', 0x5206, () => {
+          g.save.progress.flags.guardian = true;
+          g.save.progress.flags.ossuary = true;
+          g.enter('crypt', 'entry', false);
+        });
+        runBuildCache('aurelheim', 0x5207, () => {
+          g.save.progress.flags.guardian = true;
+          g.save.progress.flags.ossuary = false;
+          g.enterAurelheim();
+          for (let i = 0; i < 60 && g.area.id !== 'aurelheim'; i++) g.update(DT);
+          if (g.area.id !== 'aurelheim') throw new Error('renderTrace: failed to build aurelheim');
+        });
+
+        // ── Segment 2: backdrops ─────────────────────────────────────────────
+        const backdrops = [];
+        // Kingdom against left bound (camFollows=false) and following in town (camFollows=true)
+        resetRenderSeg(0x5210, { area: 'kingdom', spawn: 'start', time: 1.4 });
+        placeCamAndPlayer(6 * T, undefined, 0, false);
+        recordRender(backdrops, 1);
+        placeCamAndPlayer(62 * T, undefined, 50 * T + 3.4, true);
+        g.time = 2.6;
+        recordRender(backdrops, 1);
+        pixels.kingdomTown = hashCanvasPixels(g.r.canvas);
+        // Move camera further along the town to confirm parallax & fog offsets advance
+        g.prev = { x: g.player.x, y: g.player.y, cam: g.cam.x };
+        g.player.x += 27.6;
+        g.cam.x += 27.6;
+        g.time = 3.2;
+        recordRender(backdrops, 1);
+
+        // Interior (hall) with window beams in view, shake changing camY (ceilGrad remade),
+        // then enter library at same camY (enter() drops ceilGrad -> remade again).
+        resetRenderSeg(0x5211, { area: 'hall', spawn: 'entry', time: 1.0 });
+        placeCamAndPlayer(12 * T, undefined, 2 * T, false);
+        recordRender(backdrops, 1); // creates ceilGrad #1
+        pixels.hall = hashCanvasPixels(g.r.canvas);
+        // Find a time where feel.offset(t) has non-zero sy so camY changes
+        g.feel.shake(1.0);
+        let shakeT = 1.0;
+        while (g.feel.offset(shakeT)[1] === 0) shakeT += 0.01;
+        g.time = shakeT;
+        recordRender(backdrops, 1); // camY changed -> remakes ceilGrad #2
+        g.feel.reset();
+        g.time = 1.0;
+        recordRender(backdrops, 1); // camY returned -> remakes ceilGrad #3
+        // Now enter library at the exact same camY: enter() must have dropped ceilGrad -> remakes #4
+        g.enter('library', 'entry', false);
+        g.fade = { a: 0, dir: 0, then: null };
+        placeCamAndPlayer(10 * T, undefined, 2 * T, false);
+        g.time = 1.0;
+        recordRender(backdrops, 1);
+
+        // Crypt: Broken Cloister (moon + clip) and Bone Corridor (pillars + niches)
+        resetRenderSeg(0x5212, { area: 'crypt', spawn: 'cloister', time: 2.1 });
+        placeCamAndPlayer(85 * T, undefined, 75 * T, false);
+        recordRender(backdrops, 1);
+        pixels.cryptCloister = hashCanvasPixels(g.r.canvas);
+        placeCamAndPlayer(26 * T, undefined, 18 * T, false);
+        g.time = 2.7;
+        recordRender(backdrops, 1);
+
+        // Aurelheim: Crossing & Crown's Approach (where Royal Palace rises at camX > 2300)
+        resetRenderSeg(0x5213, { guardianDefeated: true, time: 1.8 });
+        enterAurelheimNow();
+        g.time = 1.8;
+        placeCamAndPlayer(20 * T, undefined, 12 * T, false);
+        recordRender(backdrops, 1);
+        placeCamAndPlayer(205 * T, undefined, 195 * T, false); // camX = 3120 > 2300 -> palace visible
+        g.time = 2.4;
+        recordRender(backdrops, 1);
+        pixels.aurelheimApproach = hashCanvasPixels(g.r.canvas);
+
+        // ── Segment 3: alphaAndShake ─────────────────────────────────────────
+        const alphaAndShake = [];
+        resetRenderSeg(0x5220, { area: 'kingdom', spawn: 'start', time: 1.5 });
+        placeCamAndPlayer(60 * T + 5.7, undefined, 48 * T + 2.3, true);
+        g.prev = { x: g.player.x - 9.4, y: g.player.y - 6.2, cam: g.cam.x - 7.8 };
+        for (const alpha of [0, 0.37, 1, -0.5, 1.7]) {
+          recordRender(alphaAndShake, alpha);
+        }
+        // Same fractional alpha with camFollows = false (simple rounding mode)
+        g.camFollows = false;
+        recordRender(alphaAndShake, 0.37);
+        // With non-zero feel shake offset
+        g.camFollows = true;
+        g.feel.shake(0.9);
+        let st2 = 1.5;
+        while (g.feel.offset(st2)[0] === 0 || g.feel.offset(st2)[1] === 0) st2 += 0.01;
+        g.time = st2;
+        recordRender(alphaAndShake, 0.5);
+
+        // ── Segment 4: entitiesAndCulling ────────────────────────────────────
+        const entitiesAndCulling = [];
+        // Kingdom: Awakening Grounds (secret chest closed -> opening -> opened, crow, npc facing centre vs left edge, sign, lamp, decor)
+        resetRenderSeg(0x5230, { area: 'kingdom', spawn: 'start', time: 1.3 });
+        const secretChest = g.ents.find((e) => e.id === 'secret');
+        const elder = g.ents.find((e) => e.sprite === 'npc.elder');
+        if (!secretChest || !elder) throw new Error('renderTrace: missing secret chest or elder');
+        // Frame 0: chest closed, npc facing right because elder.x lies between player.x and player.x + player.w/2
+        // (player.x = elder.x - 2 => player.x < elder.x, but player.x + 5 > elder.x => faceLeft = false!)
+        placeCamAndPlayer(elder.x - 2, undefined, 0, false);
+        recordRender(entitiesAndCulling, 1);
+        // Frame 1: chest opening (opened=true, openT=0.25), player centre strictly left of elder.x (faceLeft=true)
+        secretChest.opened = true;
+        secretChest.openT = 0.25;
+        placeCamAndPlayer(elder.x - 8, undefined, 0, false);
+        g.time = 1.9;
+        recordRender(entitiesAndCulling, 1);
+        // Frame 2: chest fully opened (openT=1)
+        secretChest.openT = 1;
+        g.time = 2.4;
+        recordRender(entitiesAndCulling, 1);
+
+        // Kingdom: town, forge, road milestones (unread & read), runestone, bonfire, triggers
+        placeCamAndPlayer(84 * T, undefined, 72 * T, false); // guild, forge, smith, anvil, rack, barrel, lamp
+        recordRender(entitiesAndCulling, 1);
+        const firstMilestone = g.ents.find((e) => e.kind === 'milestone');
+        const secondMilestone = g.ents.filter((e) => e.kind === 'milestone')[1];
+        if (secondMilestone) secondMilestone.read = true;
+        placeCamAndPlayer(112 * T, undefined, 100 * T, false); // trigger, unread + read milestones, deadtree, statue, lamp
+        recordRender(entitiesAndCulling, 1);
+        placeCamAndPlayer(182 * T, undefined, 170 * T, false); // trigger, bush, bonfire, signpost, cross
+        recordRender(entitiesAndCulling, 1);
+        // Also frame with runestone, mushroom, fern, grave, cross
+        placeCamAndPlayer(135 * T, undefined, 124 * T, false);
+        recordRender(entitiesAndCulling, 1);
+
+        // Hall (door with sprite, torch, window, banner, wisp, portrait, pedestals)
+        resetRenderSeg(0x5231, { area: 'hall', spawn: 'entry', time: 1.7 });
+        placeCamAndPlayer(14 * T, undefined, 0, false);
+        recordRender(entitiesAndCulling, 1);
+        // Library (archivist, bookshelf, lectern, candles)
+        g.enter('library', 'entry', false);
+        g.fade = { a: 0, dir: 0, then: null };
+        placeCamAndPlayer(14 * T, undefined, 2 * T, false);
+        g.time = 2.2;
+        recordRender(entitiesAndCulling, 1);
+        // Guild (guildmaster, questboard, pedestals, racks, barrel)
+        g.enter('guild', 'entry', false);
+        g.fade = { a: 0, dir: 0, then: null };
+        placeCamAndPlayer(13 * T, undefined, 0, false);
+        g.time = 2.5;
+        recordRender(entitiesAndCulling, 1);
+
+        // Crypt: pendulum mid-swing, urn whole & broken, rising portal, chain, tablet, shrine
+        resetRenderSeg(0x5232, { area: 'crypt', spawn: 'entry', guardianDefeated: true, time: 0.55 });
+        // Pendulum at x=960 (col 60): time=0.55 gives non-zero sin(ang)
+        placeCamAndPlayer(58 * T, undefined, 50 * T, false);
+        recordRender(entitiesAndCulling, 1);
+        // Urn whole then broken
+        const urn = g.ents.find((e) => e.kind === 'urn');
+        if (!urn) throw new Error('renderTrace: missing crypt urn');
+        placeCamAndPlayer(urn.x - 24, undefined, g.clampCam(urn.x - g.r.w / 2), false);
+        recordRender(entitiesAndCulling, 1);
+        urn.done = true;
+        recordRender(entitiesAndCulling, 1);
+        // Rising portal (portalAppearT < 1)
+        g.portalAppearT = 0.55;
+        placeCamAndPlayer(139 * T, undefined, 130 * T, false);
+        recordRender(entitiesAndCulling, 1);
+
+        // Aurelheim decor with reduced motion OFF then ON (fountain, banner, cherry, oak, wheat, houses, plate, shrine, portrait)
+        resetRenderSeg(0x5233, { guardianDefeated: true, reduced: false, time: 1.35 });
+        enterAurelheimNow();
+        g.time = 1.35;
+        placeCamAndPlayer(14 * T, undefined, 2 * T, false); // Crossing: ruin-arch, wheat, shrine, oak, cherry, balustrade
+        recordRender(entitiesAndCulling, 1);
+        placeCamAndPlayer(70 * T, undefined, 58 * T, false); // Gardens: cherry, banner, fountain, chest, barricade
+        recordRender(entitiesAndCulling, 1);
+        placeCamAndPlayer(154 * T, undefined, 144 * T, false); // Silent Kingdom: houses, stall, portrait, fountain, note
+        recordRender(entitiesAndCulling, 1);
+        g.reduced = true;
+        placeCamAndPlayer(14 * T, undefined, 2 * T, false);
+        recordRender(entitiesAndCulling, 1);
+        placeCamAndPlayer(70 * T, undefined, 58 * T, false);
+        recordRender(entitiesAndCulling, 1);
+
+        // Explicit culling edge probes in crypt:
+        // Foe at camX+w+50 (inside 60, outside 40!), camX+w+59 (inside 60), camX+w+61 (outside 60)
+        // Entity (torch with light/glow) just inside & outside 80 px glow, 90 px light, 120 px drawEnt
+        resetRenderSeg(0x5234, { area: 'crypt', spawn: 'entry', time: 1.6 });
+        placeCamAndPlayer(25 * T, undefined, 20 * T, false);
+        const cx = g.cam.x;
+        const w = g.r.w;
+        const origEnts = g.ents;
+        const origFoes = g.foes;
+        const probeFoe = origFoes.find((f) => f.kind === 'skeleton') || origFoes[0];
+        if (!probeFoe) throw new Error('renderTrace: missing crypt foe for cull probe');
+        const makeTorchEnt = (x) => ({
+          kind: 'torch', x, y: 8 * T, w: 8, h: 16, phase: 0,
+          opened: false, read: false, seen: false, openT: 0, done: false, lit: false,
+        });
+        try {
+          g.foes = [probeFoe];
+          probeFoe.x = cx + w + 50; // inside 60, would be missed at 40
+          g.ents = [makeTorchEnt(cx + w + 79), makeTorchEnt(cx + w + 81)]; // glow 80 px boundary
+          recordRender(entitiesAndCulling, 1);
+
+          probeFoe.x = cx + w + 59; // just inside 60
+          g.ents = [makeTorchEnt(cx + w + 89), makeTorchEnt(cx + w + 91)]; // darkness light 90 px boundary
+          recordRender(entitiesAndCulling, 1);
+
+          probeFoe.x = cx + w + 61; // just outside 60
+          g.ents = [makeTorchEnt(cx + w + 119), makeTorchEnt(cx + w + 121)]; // drawEnt 120 px boundary
+          recordRender(entitiesAndCulling, 1);
+        } finally {
+          g.ents = origEnts;
+          g.foes = origFoes;
+        }
+
+        // ── Segment 5: darknessAndGlows ──────────────────────────────────────
+        const darknessAndGlows = [];
+        resetRenderSeg(0x5240, { area: 'crypt', spawn: 'entry', guardianDefeated: true, time: 1.9 });
+        // Sanctuary: unlit shrine, tablet, mushroom glow, torch, swing active vs inactive
+        placeCamAndPlayer(12 * T, undefined, 0, false);
+        pc.atk = { t: 0.08, dir: 1, hit: new Set(), struck: false }; // inside BLADE active window
+        recordRender(darknessAndGlows, 1);
+        // Light the shrine and move swing outside active window
+        const shrine1 = g.ents.find((e) => e.kind === 'shrine' && e.id === 'shrine1');
+        if (shrine1) shrine1.lit = true;
+        pc.atk = { t: 0.2, dir: 1, hit: new Set(), struck: false }; // outside BLADE active window
+        recordRender(darknessAndGlows, 1);
+        pc.atk = null;
+
+        // Reliquary + portal: unopened chest vs opened chest, portal light
+        const relChest = g.ents.find((e) => e.id === 'reliquary');
+        if (!relChest) throw new Error('renderTrace: missing reliquary chest');
+        g.portalAppearT = 0.7;
+        placeCamAndPlayer(148 * T, undefined, 134 * T, false);
+        relChest.opened = false;
+        recordRender(darknessAndGlows, 1);
+        relChest.opened = true;
+        g.portalAppearT = 1.0;
+        recordRender(darknessAndGlows, 1);
+
+        // Broken Cloister with foes (foe lights) and sky shafts
+        placeCamAndPlayer(86 * T, undefined, 76 * T, false);
+        recordRender(darknessAndGlows, 1);
+
+        // Aurelheim lit shrine (glow.sun) & tablet (no glow.soul)
+        resetRenderSeg(0x5241, { guardianDefeated: true, time: 1.5 });
+        enterAurelheimNow();
+        g.time = 1.5;
+        const auShrine = g.ents.find((e) => e.kind === 'shrine' && e.id === 'au-crossing');
+        if (auShrine) auShrine.lit = true;
+        placeCamAndPlayer(10 * T, undefined, 0, false);
+        recordRender(darknessAndGlows, 1);
+
+        // ── Segment 6: promptAndVignettes ────────────────────────────────────
+        const promptAndVignettes = [];
+        resetRenderSeg(0x5250, { area: 'kingdom', spawn: 'start', time: 0.18 });
+        // Prompt near a door vs near a signpost over times where sin(t*5)*1.5 vs *2 diverge (t=0.18 -> 1 vs 2)
+        const doorEnt = g.ents.find((e) => e.kind === 'door');
+        const signEnt = g.ents.find((e) => e.kind === 'sign');
+        if (!doorEnt || !signEnt) throw new Error('renderTrace: missing door or sign');
+        placeCamAndPlayer(doorEnt.x, undefined, 0, false);
+        g.near = doorEnt;
+        recordRender(promptAndVignettes, 1); // desktop prompt.1 over door at t=0.18
+        g.time = 0.45;
+        g.near = signEnt;
+        recordRender(promptAndVignettes, 1); // desktop prompt.1 over non-door at t=0.45
+        // Touch prompt.0 via instance override (restored after)
+        const origIsTouch = g.ui.isTouch;
+        try {
+          g.ui.isTouch = true;
+          g.time = 0.18;
+          recordRender(promptAndVignettes, 1);
+        } finally {
+          g.ui.isTouch = origIsTouch;
+        }
+        // Prompt hidden while ui.busy === true
+        g.ui.say('Old Wanderer', ['Hold still.'], () => undefined);
+        recordRender(promptAndVignettes, 1);
+        g.ui.endDialogue();
+
+        // Low health in kingdom (NO pulse) vs hurtFlash vs dying
+        g.near = null;
+        cb.hp = 1;
+        g.time = 0.4;
+        recordRender(promptAndVignettes, 1); // kingdom hp=1 -> no hurt vignette!
+        cb.hurtFlash = 0.7;
+        recordRender(promptAndVignettes, 1); // hurtFlash -> creates hurtVignette
+        cb.hurtFlash = 0;
+        cb.dying = { t: 0.5 };
+        recordRender(promptAndVignettes, 1); // dying below 0.85 cap
+        cb.dying = { t: 2.0 };
+        recordRender(promptAndVignettes, 1); // dying above 0.85 cap
+        cb.dying = null;
+
+        // Low health in crypt (pulses!)
+        resetRenderSeg(0x5251, { area: 'crypt', spawn: 'entry', hp: 1, time: 0.4 });
+        placeCamAndPlayer(12 * T, undefined, 0, false);
+        recordRender(promptAndVignettes, 1);
+
+        // Low health in Aurelheim (pulses, no normal dark vignette!)
+        resetRenderSeg(0x5252, { guardianDefeated: true, hp: 1, time: 0.4 });
+        enterAurelheimNow();
+        cb.hp = 1;
+        g.time = 0.4;
+        placeCamAndPlayer(12 * T, undefined, 0, false);
+        recordRender(promptAndVignettes, 1);
+
+        // Viewport resize -> g.resize() must drop & remake both vignette and hurtVignette at new size
+        resetRenderSeg(0x5253, { area: 'kingdom', spawn: 'start', time: 1.0 });
+        placeCamAndPlayer(12 * T, undefined, 0, false);
+        cb.hurtFlash = 0.6;
+        recordRender(promptAndVignettes, 1); // old size vignettes
+        const vp = g.ui.viewport;
+        const origWStyle = vp.style.width;
+        const origHStyle = vp.style.height;
+        try {
+          vp.style.width = '760px';
+          vp.style.height = '430px';
+          g.resize();
+          cb.hurtFlash = 0.6;
+          recordRender(promptAndVignettes, 1); // new size vignettes
+        } finally {
+          vp.style.width = origWStyle;
+          vp.style.height = origHStyle;
+          g.resize();
+        }
+
+        // ── Segment 7: overlaysAndBlink ──────────────────────────────────────
+        const overlaysAndBlink = [];
+        resetRenderSeg(0x5260, { guardianDefeated: true, time: 2.0 });
+        enterAurelheimNow();
+        g.time = 2.0;
+        placeCamAndPlayer(262 * T, undefined, 254 * T, false);
+
+        // Blink on (floor(inv*14) even), blink off (odd), hurt tint (> 0.12), no blink while dying
+        cb.inv = 0.3; // floor(4.2) = 4 (even -> blink hides hero)
+        cb.hurtT = 0.2; // > 0.12
+        recordRender(overlaysAndBlink, 1);
+        cb.inv = 0.37; // floor(5.18) = 5 (odd -> hero visible with hurt tint)
+        recordRender(overlaysAndBlink, 1);
+        cb.hurtT = 0.08; // <= 0.12 (no hurt tint)
+        recordRender(overlaysAndBlink, 1);
+        cb.inv = 0.3;
+        cb.dying = { t: 0.2 }; // dying suppresses blink
+        recordRender(overlaysAndBlink, 1);
+        cb.inv = 0;
+        cb.hurtT = 0;
+        cb.dying = null;
+
+        // Defeat haze: fall below cap (t=0.5 -> 0.19), fall above cap (t=2.0 -> 0.45),
+        // later stage 'kneel' (0.48) with aldric facing -1, facing +1, and aldric = null,
+        // and 'overwhelm' stage (no haze)
+        const savedAldric = g.aldric;
+        if (!savedAldric) throw new Error('renderTrace: missing aldric in aurelheim');
+        g.defeatSeq = { stage: 'fall', t: 0.5, totalT: 0.5, skippable: false, earned: true };
+        recordRender(overlaysAndBlink, 1);
+        g.defeatSeq = { stage: 'fall', t: 2.0, totalT: 2.0, skippable: false, earned: true };
+        recordRender(overlaysAndBlink, 1);
+        g.defeatSeq = { stage: 'kneel', t: 0.8, totalT: 2.8, skippable: true, earned: true };
+        savedAldric.facing = -1;
+        recordRender(overlaysAndBlink, 1);
+        pixels.defeatHaze = hashCanvasPixels(g.r.canvas);
+        savedAldric.facing = 1;
+        recordRender(overlaysAndBlink, 1);
+        g.aldric = null;
+        recordRender(overlaysAndBlink, 1);
+        g.aldric = savedAldric;
+        g.defeatSeq = { stage: 'overwhelm', t: 0.3, totalT: 0.3, skippable: false, earned: true };
+        recordRender(overlaysAndBlink, 1);
+        g.defeatSeq = null;
+
+        // Overwhelm flash below and above 0.92, fade in both colours, flash + fade on same frame
+        g.overwhelmFlash = 0.5;
+        recordRender(overlaysAndBlink, 1);
+        g.overwhelmFlash = 1.4;
+        recordRender(overlaysAndBlink, 1);
+        g.overwhelmFlash = 0.5;
+        g.fadeColor = '#F5DDA0';
+        g.fade = { a: 0.6, dir: 0, then: null };
+        recordRender(overlaysAndBlink, 1); // flash BEFORE fade
+        g.overwhelmFlash = 0;
+        g.fadeColor = '#050609';
+        g.fade = { a: 0.8, dir: 0, then: null };
+        recordRender(overlaysAndBlink, 1);
+
+        // Echo text: below 0.02 (hidden), between 0.02 and 1 (0.65), and above 1 (1.4 -> clamped 1)
+        g.echoText = 'Wake up.';
+        g.echoAlpha = 0.015;
+        recordRender(overlaysAndBlink, 1);
+        g.echoAlpha = 0.65;
+        recordRender(overlaysAndBlink, 1);
+        g.echoAlpha = 1.4;
+        recordRender(overlaysAndBlink, 1);
+
+        // Restore hand-set state cleanly
+        g.echoText = '';
+        g.echoAlpha = 0;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.fadeColor = '#050609';
+        g.overwhelmFlash = 0;
+        g.defeatSeq = null;
+
+        return {
+          builds,
+          backdrops,
+          alphaAndShake,
+          entitiesAndCulling,
+          darknessAndGlows,
+          promptAndVignettes,
+          overlaysAndBlink,
+          pixels,
+        };
+      } finally {
+        recording = false;
+        Math.random = origRandom;
+        for (const m of wrappedMethods) ctx[m] = origCtx[m];
+        ctx.createLinearGradient = origCreateLinGrad;
+        for (const prop of wrappedProps) delete ctx[prop];
+        g.lighting.begin = origLightBegin;
+        g.lighting.light = origLightLight;
+        g.lighting.edge = origLightEdge;
+        g.lighting.shaft = origLightShaft;
+        g.lighting.end = origLightEnd;
+        g.reduced = false;
+      }
+    })()`);
+
+    assertNoErrors('render trace');
+    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace, arenaTrace, areaTrace, renderTrace };
   });
 }
 
@@ -4796,6 +5564,45 @@ function diffAreaTraceFrame(path: string, expected: string, actual: string, out:
   }
 }
 
+function diffRenderBuild(path: string, expected: string, actual: string, out: string[]): void {
+  const parse = (s: string) => {
+    const [areaPart = '', tileCache = '', backCache = ''] = s.split('|');
+    const [areaId = '', cols = '', rows = ''] = areaPart.split(',');
+    return { areaId, cols, rows, tileCache, backCache };
+  };
+  const exp = parse(expected);
+  const act = parse(actual);
+  let reported = false;
+  for (const field of Object.keys(exp) as Array<keyof typeof exp>) {
+    if (exp[field] !== act[field]) {
+      out.push(`${path}.${field}: expected ${JSON.stringify(exp[field])}, got ${JSON.stringify(act[field])}`);
+      reported = true;
+    }
+  }
+  if (!reported) {
+    out.push(`${path}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
+}
+
+function diffRenderTraceFrame(path: string, expected: string, actual: string, out: string[]): void {
+  const parse = (s: string) => {
+    const [ops = '', lighting = '', rngCalls = '', canvasSize = ''] = s.split('|');
+    return { ops, lighting, rngCalls, canvasSize };
+  };
+  const exp = parse(expected);
+  const act = parse(actual);
+  let reported = false;
+  for (const field of Object.keys(exp) as Array<keyof typeof exp>) {
+    if (exp[field] !== act[field]) {
+      out.push(`${path}.${field}: expected ${JSON.stringify(exp[field])}, got ${JSON.stringify(act[field])}`);
+      reported = true;
+    }
+  }
+  if (!reported) {
+    out.push(`${path}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
+}
+
 function diffValues(expected: unknown, actual: unknown, path = '', out: string[] = []): string[] {
   if (Object.is(expected, actual)) return out;
   if (typeof expected === 'string' && typeof actual === 'string') {
@@ -4825,6 +5632,14 @@ function diffValues(expected: unknown, actual: unknown, path = '', out: string[]
     }
     if (path.startsWith('browser.areaTrace.')) {
       diffAreaTraceFrame(path, expected, actual, out);
+      return out;
+    }
+    if (path.startsWith('browser.renderTrace.builds.')) {
+      diffRenderBuild(path, expected, actual, out);
+      return out;
+    }
+    if (path.startsWith('browser.renderTrace.') && !path.startsWith('browser.renderTrace.pixels.')) {
+      diffRenderTraceFrame(path, expected, actual, out);
       return out;
     }
   }
