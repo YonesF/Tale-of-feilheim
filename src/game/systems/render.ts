@@ -165,6 +165,8 @@ export class WorldRenderer {
   backCache: HTMLCanvasElement | null = null;
   private ceilGrad: CanvasGradient | null = null;
   private ceilGradY = Number.NaN;
+  private vignette: HTMLCanvasElement | null = null;
+  private hurtVignette: HTMLCanvasElement | null = null;
   private lights: Light[] = [];
   private readonly hasFrame = (k: string): boolean => this.r.has(k);
 
@@ -194,6 +196,12 @@ export class WorldRenderer {
   /** Drops the cached interior ceiling gradient on area entry. */
   dropCeilingGradient(): void {
     this.ceilGrad = null;
+  }
+
+  /** Drops both cached vignettes on viewport resize so they rebuild at the new view size. */
+  dropVignettes(): void {
+    this.vignette = null;
+    this.hurtVignette = null;
   }
 
   /** Paints every static tile (and the crypt's back wall) once per area visit. */
@@ -667,5 +675,176 @@ export class WorldRenderer {
     this.grid.drawDynamicTiles(this.r, area, camX, camY, this.host.time, reduced);
     this.traps.drawSlabs(this.r, camX, camY, reduced);
     this.bossArena.drawGates(this.r, area.arena, camX, camY);
+  }
+
+  /** Renders one interpolated frame of the world, entities, lights and overlays. */
+  render(alpha = 1): void {
+    const area = this.host.area;
+    if (!area) return;
+    const { ctx, w, h } = this.r;
+    const a = Math.min(1, Math.max(0, alpha));
+    const p = this.body;
+    const prev = this.host.prev;
+    const cam = this.host.cam;
+    const t = this.host.time;
+    const px = prev.x + (p.x - prev.x) * a;
+    const py = prev.y + (p.y - prev.y) * a;
+    const [sx, sy] = this.feel.offset(t);
+    const camF = prev.cam + (cam.x - prev.cam) * a;
+    // While following, the camera keeps a whole-pixel offset from the wanderer's rounded
+    // position; rounded separately the two drift apart and the sprite shivers a pixel
+    // every other frame. Against a bound it simply rounds.
+    const camX = (this.host.camFollows ? Math.round(px) - Math.round(px - camF) : Math.round(camF)) + sx;
+    const camY = Math.round(cam.y) + sy;
+    const crypt = area.theme === 'crypt';
+    const au = this.host.au;
+    const isAu = area.theme === 'aurelheim' && Boolean(au);
+    const reduced = this.host.reduced;
+
+    if (isAu) au!.drawBackdrop(this.r, au!.images, camX, camY, t, reduced);
+    else if (area.outdoor) this.drawOutdoorBackdrop(camX, camY);
+    else if (crypt) this.drawCryptBackdrop(camX, camY);
+    else this.drawInteriorBackdrop(camX, camY);
+
+    const ents = this.host.ents;
+    // Back entities (facades, shelves, windows, Aurelheim houses/trees/pillars…)
+    for (const e of ents) if (e.back) this.drawEnt(e, camX, camY, t);
+    if (this.tileCache) this.blitCache(this.tileCache, camX, camY);
+    if (isAu) au!.drawDynamicTiles(this.r, area, camX, camY, t, reduced, this.host.auBarricades, this.host.auTimedGate, this.bossArena.gates);
+    else this.drawDynamicTiles(camX, camY);
+    for (const e of ents) if (!e.back) this.drawEnt(e, camX, camY, t);
+    if (isAu) au!.drawAmbientLife(this.r, camX, camY, t, reduced);
+    this.loot.drawPickups(this.r, camX, camY, t);
+
+    for (const f of this.host.foes) if (f.x > camX - 60 && f.x < camX + w + 60) f.draw(this.r, camX, camY, t);
+    this.bossArena.drawShocks(this.r, camX, camY);
+    if (isAu) {
+      au!.drawCombatFx(
+        this.r,
+        camX,
+        camY,
+        t,
+        this.host.auProjectiles,
+        this.host.auBeams,
+        this.host.auRunes,
+        this.host.auSlashes,
+        this.host.auBarks,
+      );
+    }
+
+    const defeatSeq = this.host.defeatSeq;
+    // Player: afterimages, the wanderer (blinking while untouchable), the slash.
+    const blink = this.combat.inv > 0 && !this.combat.dying && !defeatSeq && Math.floor(this.combat.inv * 14) % 2 === 0;
+    this.pc.draw(this.r, camX, camY, px, py, blink, this.combat.hurtT > 0.12);
+
+    this.fx.draw(ctx, camX, camY, t);
+
+    // Light
+    const flick = Math.sin(t * 9) * 0.04 + Math.sin(t * 23) * 0.03;
+    if (crypt) this.drawDarkness(camX, camY, px, py, flick);
+    if (!isAu) this.r.glow('glow.lantern', px + p.w / 2 + this.pc.facing * 7 - camX, py + 16 - camY, 0.55 + flick);
+    const portalAppearT = this.host.portalAppearT;
+    for (const e of ents) {
+      if (e.x < camX - 80 || e.x > camX + w + 80) continue;
+      if (e.kind === 'bonfire') this.r.glow('glow.fire', e.x - camX, e.y - 14 - camY, 0.85 + flick * 2);
+      else if (e.kind === 'torch') this.r.glow('glow.torch', e.x - camX, e.y - 14 - camY, 0.7 + flick);
+      else if (e.kind === 'lamp') this.r.glow('glow.torch', e.x - camX, e.y - 40 - camY, 0.6 + flick);
+      else if (e.kind === 'portal') this.r.glow('glow.portal', e.x - camX, e.y - 24 - camY, (0.68 + Math.sin(t * 3.5) * 0.14) * portalAppearT);
+      else if (e.kind === 'wisp' || e.kind === 'lectern') this.r.glow('glow.mystic', e.x - camX, e.y - (e.kind === 'wisp' ? 6 : 20) - camY, 0.55 + Math.sin(t * 2 + e.phase) * 0.12);
+      else if (e.kind === 'milestone' && e.read) this.r.glow('glow.mystic', e.x - camX, e.y - 10 - camY, 0.35);
+      else if (e.kind === 'facade' && e.sprite === 'facade.forge') this.r.glow('glow.fire', e.x - camX, e.y - 16 - camY, 0.4 + flick);
+      else if (e.kind === 'shrine' && e.lit) this.r.glow(isAu ? 'glow.sun' : 'glow.fire', e.x + (isAu ? 0 : 6) - camX, e.y - 24 - camY, (isAu ? 0.42 : 0.55) + flick * 2);
+      else if (!isAu && (e.glow || e.kind === 'tablet')) this.r.glow('glow.soul', e.x - camX, e.y - 6 - camY, 0.35 + Math.sin(t * 2 + e.phase) * 0.1);
+    }
+    this.loot.drawGlows(this.r, camX, camY, t);
+
+    // Fog drifting along the ground outdoors (Feilheim only; Aurelheim is bright sunlit air)
+    if (area.outdoor && !isAu) {
+      const fog = this.img.fog;
+      const fy = this.groundScreenY(camY) - 64;
+      const off = ((camX * 1.2 + t * 6) % fog.width + fog.width) % fog.width;
+      ctx.globalAlpha = 0.6;
+      for (let x = -off; x < w; x += fog.width) ctx.drawImage(fog, Math.round(x), fy);
+      ctx.globalAlpha = 1;
+    }
+
+    // Prompt over the nearest interactable
+    const near = this.host.near;
+    if (near && !this.host.uiBusy) {
+      const bob = Math.round(Math.sin(t * 5) * 1.5);
+      const top = near.kind === 'door' ? near.y - 42 : near.y - near.h - 6;
+      this.r.draw(this.host.isTouch ? 'prompt.0' : 'prompt.1', near.x - 4 - camX, top - 9 + bob - camY);
+    }
+
+    // Vignette (Feilheim only; subtle sunlit softness in Aurelheim), wound sting, defeat dimming & fades.
+    if (!isAu) {
+      if (!this.vignette) this.vignette = this.makeVignette(w, h, 'rgba(5,6,9,0)', 'rgba(5,6,9,0.55)');
+      ctx.drawImage(this.vignette, 0, 0);
+    }
+    const low = this.combat.hp === 1 && !this.combat.dying && !defeatSeq && (crypt || isAu) ? 0.18 + Math.sin(t * 4) * 0.08 : 0;
+    const sting = Math.max(low, this.combat.hurtFlash, this.combat.dying ? Math.min(0.85, this.combat.dying.t * 0.6) : 0);
+    if (sting > 0) {
+      if (!this.hurtVignette) this.hurtVignette = this.makeVignette(w, h, 'rgba(98,36,39,0)', 'rgba(98,36,39,0.85)');
+      ctx.globalAlpha = Math.min(1, sting);
+      ctx.drawImage(this.hurtVignette, 0, 0);
+      ctx.globalAlpha = 1;
+    }
+
+    // Cinematic Defeat Sequence atmospheric haze: courtyard loses clarity while King Aldric's crimson eyes stay dominant!
+    if (defeatSeq && defeatSeq.stage !== 'overwhelm') {
+      const veil = defeatSeq.stage === 'fall' ? Math.min(0.45, defeatSeq.t * 0.38) : 0.48;
+      ctx.fillStyle = `rgba(14, 12, 18, ${veil.toFixed(2)})`;
+      ctx.fillRect(0, 0, w, h);
+      const aldric = this.host.aldric;
+      if (aldric) {
+        // Re-emphasize King Aldric's unmistakable crimson gaze above the dimming haze
+        const ex = aldric.x + aldric.facing * 2 - camX;
+        const ey = aldric.y - 42 - camY;
+        this.r.glow('glow.crimson', ex, ey, 0.85);
+        ctx.fillStyle = '#FF5C6E';
+        ctx.fillRect(Math.round(ex - 2), Math.round(ey), 2, 1);
+        ctx.fillRect(Math.round(ex + 1), Math.round(ey), 2, 1);
+      }
+    }
+
+    const overwhelmFlash = this.host.overwhelmFlash;
+    if (overwhelmFlash > 0) {
+      ctx.globalAlpha = Math.min(0.92, overwhelmFlash);
+      ctx.fillStyle = '#FFF5D4';
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1;
+    }
+
+    const fade = this.host.fade;
+    if (fade.a > 0) {
+      ctx.globalAlpha = fade.a;
+      ctx.fillStyle = this.host.fadeColor;
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1;
+    }
+
+    // Distant echo ("Wake up.") over darkness before awakening in Feilheim
+    const echoText = this.host.echoText;
+    const echoAlpha = this.host.echoAlpha;
+    if (echoText && echoAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, echoAlpha);
+      ctx.font = 'italic 11px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#E8E3D1';
+      ctx.fillText(echoText, Math.round(w / 2), Math.round(h / 2));
+      ctx.restore();
+    }
+  }
+
+  private makeVignette(w: number, h: number, inner: string, outer: string): HTMLCanvasElement {
+    const c = this.host.createCanvas(w, h);
+    const g = c.getContext('2d')!;
+    const grad = g.createRadialGradient(w / 2, h * 0.55, Math.min(w, h) * 0.35, w / 2, h * 0.55, Math.max(w, h) * 0.75);
+    grad.addColorStop(0, inner);
+    grad.addColorStop(1, outer);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+    return c;
   }
 }
