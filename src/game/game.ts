@@ -17,6 +17,7 @@ import { GameUI } from './systems/ui.ts';
 import { Hud, RELIC_NAMES } from './systems/hud.ts';
 import { renderPanel, renderMap, renderHelp, itemDetail } from './systems/panels.ts';
 import { PlayerController } from './systems/player.ts';
+import { PlayerCombat } from './systems/combat.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
 import { unlock } from '../scripts/achievements.ts';
 import { createLocalStorageSaveStore, SaveManager, type SaveV1 } from './systems/save.ts';
@@ -116,7 +117,6 @@ function tileHash(c: number, r: number): number {
 }
 
 const SPARK = ['#f6f1e6', '#e3c891', '#fde3a0'] as const;
-const BLOOD = ['#c45a47', '#a6443c', '#873838'] as const;
 const STONE = ['#50515f', '#3c3d4c', '#6a6976', '#2e2f3c'] as const;
 const CLAY = ['#5d4331', '#7a5a40', '#443024'] as const;
 const SOUL = ['#b39cd0', '#8a71a8', '#f6f1e6'] as const;
@@ -204,16 +204,8 @@ export class Game {
   private api: World;
 
   // ── The wanderer in combat ──
-  private hp: number = PLAYER_HEALTH.baseMaxHearts;
-  /** Extra hearts from the Blessing of Embers, lost first. */
-  private ward = 0;
+  private combat: PlayerCombat;
   private blessing: BlessingId | null = null;
-  private inv = 0;
-  private hurtT = 0;
-  /** Thrown back without harm (the Guardian's roar). */
-  private shoveT = 0;
-  private hurtFlash = 0;
-  private dying: { t: number } | null = null;
   private checkpoint: { area: AreaId; spawn: string } = { area: 'kingdom', spawn: 'start' };
   private safe = { x: 0, y: 0 };
   private returning = false;
@@ -260,11 +252,30 @@ export class Game {
     this.fx = new Particles(lowEnd ? 140 : 320);
     this.saves = new SaveManager(createLocalStorageSaveStore());
     this.save = this.saves.save;
-    this.hp = this.maxHp;
+    const game = this;
+    this.combat = new PlayerCombat(this.player, this.pc, this.feel, {
+      sfx: (name) => sfx(name),
+      burst: (x, y, n, colors, speed, kind, life) => this.burst(x, y, n, colors, speed, kind, life),
+      flinchHud: () => this.hud.flinch(),
+      hideBossBar: () => this.hud.hideBoss(),
+      showDeathTitle: (title, subtitle) => this.ui.showTitle(title, subtitle),
+      playerActive: () => this.playerActive(),
+      get returning() {
+        return game.returning;
+      },
+      hasRelic: (id) => this.has(id),
+      tryAldricDefeat: () => {
+        if (this.area.id === 'aurelheim' && this.aldric && this.arena === 'fight') {
+          this.startAldricDefeat(false);
+          return true;
+        }
+        return false;
+      },
+    });
+    this.combat.hp = this.maxHp;
     this.loop = new Loop((dt) => this.update(dt), (alpha) => this.render(alpha));
     this.input.onAction = (a) => this.onAction(a);
 
-    const game = this;
     this.api = {
       get time() {
         return game.time;
@@ -281,8 +292,8 @@ export class Game {
       },
       solidAt: (x, y) => this.solidAt(x, y),
       groundAt: (x, y) => this.groundAt(x, y),
-      hurtPlayer: (dmg, fromX) => this.hurtPlayer(dmg, fromX),
-      shove: (fromX, force) => this.shove(fromX, force),
+      hurtPlayer: (dmg, fromX) => this.combat.hurtPlayer(dmg, fromX),
+      shove: (fromX, force) => this.combat.shove(fromX, force),
       burst: (x, y, n, colors, speed, kind, life) => this.burst(x, y, n, colors, speed, kind, life),
       shake: (a) => this.feel.shake(a),
       stop: (s) => this.feel.stop(s),
@@ -511,8 +522,8 @@ export class Game {
       if (id === 'crypt' && from !== 'crypt') {
         // A new descent: full health, a fresh blessing waits at the first shrine.
         this.blessing = null;
-        this.ward = 0;
-        this.hp = this.maxHp;
+        this.combat.ward = 0;
+        this.combat.hp = this.maxHp;
         this.checkpoint = { area: 'crypt', spawn };
         if (!this.tried.crypt && !this.ui.isTouch) {
           // The first time down, a reminder of the two fighting keys.
@@ -521,27 +532,24 @@ export class Game {
         }
       } else if (id === 'aurelheim') {
         this.blessing = null;
-        this.ward = 0;
-        this.hp = this.maxHp;
+        this.combat.ward = 0;
+        this.combat.hp = this.maxHp;
         if (!respawn) this.checkpoint = { area: 'aurelheim', spawn: 'au-crossing' };
         const initialShrine = this.ents.find((e) => e.kind === 'shrine' && e.id === (respawn ? spawn : 'au-crossing'));
         if (initialShrine) initialShrine.lit = true;
       } else if (id !== 'crypt') {
         this.blessing = null;
-        this.ward = 0;
-        this.hp = this.maxHp;
+        this.combat.ward = 0;
+        this.combat.hp = this.maxHp;
       }
       if (respawn) {
-        this.hp = this.maxHp;
-        this.ward = this.blessing === 'ward' ? BLESSINGS.ward.wardHearts : 0;
+        this.combat.hp = this.maxHp;
+        this.combat.ward = this.blessing === 'ward' ? BLESSINGS.ward.wardHearts : 0;
         const shrine = this.ents.find((e) => e.kind === 'shrine' && e.id === spawn);
         if (shrine) shrine.lit = true;
       }
-      this.dying = null;
+      this.combat.clearOnEnter();
       this.defeatSeq = null;
-      this.inv = 0;
-      this.hurtT = 0;
-      this.shoveT = 0;
       this.pc.clearActionsOnEnter();
       this.returning = false;
       this.feel.reset();
@@ -874,7 +882,7 @@ export class Game {
             this.drop(e.x, e.y - 10, DROPS.keepsakeChest.souls, DROPS.keepsakeChest.flaskChance);
             const where = this.area.id;
             this.later(() => {
-              if (this.area.id === where && !this.ui.busy && !this.dying && !this.defeatSeq) {
+              if (this.area.id === where && !this.ui.busy && !this.combat.dying && !this.defeatSeq) {
                 this.ui.say(e.name ?? 'Forgotten Keepsake', e.lines!, () => undefined);
               }
             }, 380);
@@ -882,7 +890,7 @@ export class Game {
           }
           const where = this.area.id;
           this.later(() => {
-            if (e.panel && this.area.id === where && !this.ui.busy && !this.dying) this.openContent(e.panel);
+            if (e.panel && this.area.id === where && !this.ui.busy && !this.combat.dying) this.openContent(e.panel);
           }, 420);
         } else if (e.lines?.length) {
           this.ui.say(e.name ?? 'Forgotten Keepsake', e.lines, () => undefined);
@@ -891,7 +899,7 @@ export class Game {
       case 'bonfire':
         this.sitting = true;
         this.pc.facing = this.player.x + this.player.w / 2 < e.x ? 1 : -1;
-        this.hp = this.maxHp;
+        this.combat.hp = this.maxHp;
         sfx('fire');
         unlock('kindled');
         if (e.panel) this.openContent(e.panel, () => (this.sitting = false));
@@ -938,7 +946,7 @@ export class Game {
     e.lit = true;
     this.resting = PLAYER_HEALTH.shrineRestDuration;
     this.pc.facing = this.player.x + this.player.w / 2 < e.x ? 1 : -1;
-    this.hp = this.maxHp;
+    this.combat.hp = this.maxHp;
     if (e.id) this.checkpoint = { area: this.area.id, spawn: e.id };
     sfx('shrine');
     for (let i = 0; i < 16; i++)
@@ -946,11 +954,11 @@ export class Game {
     if (!this.blessing && e.id === 'shrine1') {
       const b = BLESSING_LIST[Math.floor(Math.random() * BLESSING_LIST.length)];
       this.blessing = b.id;
-      if (b.id === 'ward') this.ward = BLESSINGS.ward.wardHearts;
+      if (b.id === 'ward') this.combat.ward = BLESSINGS.ward.wardHearts;
       this.ui.showTitle(b.name, b.text);
       this.later(() => sfx('relic'), 350);
     } else {
-      if (this.blessing === 'ward') this.ward = BLESSINGS.ward.wardHearts;
+      if (this.blessing === 'ward') this.combat.ward = BLESSINGS.ward.wardHearts;
       if (first) this.ui.showTitle('Shrine kindled', 'Your wounds close. You will return here if you fall.');
     }
   }
@@ -1058,7 +1066,7 @@ export class Game {
   // ── Combat: the player ───────────────────────────────────────────────
   private playerActive(): boolean {
     return (
-      !this.dying &&
+      !this.combat.dying &&
       !this.defeatSeq &&
       !this.transitioning &&
       this.awakeningT <= 0 &&
@@ -1068,68 +1076,6 @@ export class Game {
       !this.sitting &&
       this.resting <= 0
     );
-  }
-
-  private get vulnerable(): boolean {
-    return this.inv <= 0 && this.pc.dashShield <= 0 && this.playerActive() && !this.returning;
-  }
-
-  private hurtBox(): Box {
-    const p = this.player;
-    return {
-      x: p.x + PLAYER_BODY.hurtInsetX,
-      y: p.y + PLAYER_BODY.hurtInsetTop,
-      w: p.w - PLAYER_BODY.hurtInsetX * 2,
-      h: p.h - PLAYER_BODY.hurtInsetTop,
-    };
-  }
-
-  private hurtPlayer(dmg: number, fromX: number): void {
-    if (!this.vulnerable) return;
-    const p = this.player;
-    if (this.ward > 0) this.ward--;
-    else this.hp = Math.max(0, this.hp - dmg);
-    this.inv = PLAYER_HEALTH.invulnerableDuration;
-    this.hurtT = PLAYER_HEALTH.hurtStunDuration;
-    this.pc.clearActionsOnHurt();
-    const dir = Math.sign(p.x + p.w / 2 - fromX) || -this.pc.facing;
-    p.vx = dir * PLAYER_HEALTH.knockbackVx;
-    p.vy = -PLAYER_HEALTH.knockbackVy;
-    this.feel.stop(0.09);
-    this.feel.shake(0.42);
-    this.hurtFlash = 0.45;
-    this.hud.flinch();
-    sfx('hurt');
-    this.burst(p.x + p.w / 2, p.y + 8, 8, BLOOD, 90, 3, 0.5);
-    if (this.hp <= 0) {
-      if (this.area.id === 'aurelheim' && this.aldric && this.arena === 'fight') {
-        this.startAldricDefeat(false);
-      } else {
-        this.die();
-      }
-    }
-  }
-
-  private shove(fromX: number, force: number): void {
-    const p = this.player;
-    if (!this.playerActive() || this.pc.dash || Math.abs(p.x + p.w / 2 - fromX) > PLAYER_HEALTH.shoveRange) return;
-    const dir = Math.sign(p.x + p.w / 2 - fromX) || -this.pc.facing;
-    p.vx = dir * force;
-    p.vy = Math.min(p.vy, -force * PLAYER_HEALTH.shoveUpFactor);
-    this.shoveT = PLAYER_HEALTH.shoveStunDuration;
-    this.pc.clearAttack();
-  }
-
-  private die(): void {
-    if (this.dying) return;
-    this.dying = { t: 0 };
-    // A swing or dash in flight ends with you: no blade striking from beyond the grave.
-    this.pc.clearActionsOnDeath();
-    this.player.vx = 0;
-    this.feel.slowmo(0.7, 0.35);
-    this.hud.hideBoss();
-    sfx('die');
-    this.ui.showTitle('The ember gutters…', 'and is rekindled where you last rested');
   }
 
   /** Resolves the blade against everything it can touch, once per swing per target. */
@@ -1255,7 +1201,7 @@ export class Game {
     if (this.has(id)) return;
     this.save.character.relics.push(id);
     this.writeSave();
-    if (id === 'emberheart') this.hp = Math.min(this.maxHp, this.hp + RELICS.emberheart.extraHearts);
+    if (id === 'emberheart') this.combat.hp = Math.min(this.maxHp, this.combat.hp + RELICS.emberheart.extraHearts);
     sfx('relic');
     this.feel.stop(0.06);
     const relicText = id in RELICS ? RELICS[id as RelicId].text : '';
@@ -1272,7 +1218,7 @@ export class Game {
     const p = this.player;
     const pcx = p.x + p.w / 2;
     const pcy = p.y + p.h / 2;
-    const box = this.hurtBox();
+    const box = this.combat.hurtBox();
     for (const k of this.pickups) {
       if (k.taken) continue;
       k.t += dt;
@@ -1293,7 +1239,7 @@ export class Game {
       const dx = pcx - k.x;
       const dy = pcy - k.y;
       const d = Math.hypot(dx, dy) || 1;
-      const pulled = k.kind === 'soul' && k.t > pk.soulMagnetDelay && d < pk.soulMagnetRadius && !this.dying;
+      const pulled = k.kind === 'soul' && k.t > pk.soulMagnetDelay && d < pk.soulMagnetRadius && !this.combat.dying;
       if (pulled) {
         const s = pk.soulMagnetAccelMax * (1 - d / pk.soulMagnetRadius) + pk.soulMagnetAccelBase;
         k.vx += (dx / d) * s * dt;
@@ -1320,11 +1266,11 @@ export class Game {
       } else if (
         k.kind === 'flask' &&
         k.t > pk.collectDelay &&
-        this.hp < this.maxHp &&
+        this.combat.hp < this.maxHp &&
         overlap(box, { x: k.x - pk.flaskBox.halfWidth, y: k.y - pk.flaskBox.height, w: pk.flaskBox.width, h: pk.flaskBox.height })
       ) {
         k.taken = true;
-        this.hp = Math.min(this.maxHp, this.hp + PLAYER_HEALTH.flaskHeal);
+        this.combat.hp = Math.min(this.maxHp, this.combat.hp + PLAYER_HEALTH.flaskHeal);
         sfx('heal');
         for (let i = 0; i < 14; i++) this.fx.emit(pcx + (Math.random() - 0.5) * 10, p.y + p.h - Math.random() * 20, 0, -20 - Math.random() * 30, 0.9, i % 2 ? '#f6b462' : '#fde3a0', 1, 0);
       }
@@ -1381,7 +1327,7 @@ export class Game {
           },
         );
       }
-      if (this.arena === 'fight' && !this.defeatSeq && !this.dying) {
+      if (this.arena === 'fight' && !this.defeatSeq && !this.combat.dying) {
         this.hud.showBoss('King Aldric · The Radiant Sovereign', king.hp / king.maxHp, king.phase >= 2 ? 'aldric2' : 'aldric1');
       }
       return;
@@ -1396,7 +1342,7 @@ export class Game {
       boss.wake();
       this.ui.showTitle('The Forgotten Guardian', 'Last of the Ember Order');
     }
-    if (this.arena === 'fight' && !this.dying) this.hud.showBoss('The Forgotten Guardian', boss.hp / boss.maxHp);
+    if (this.arena === 'fight' && !this.combat.dying) this.hud.showBoss('The Forgotten Guardian', boss.hp / boss.maxHp);
   }
 
   private onAldricPhase2(): void {
@@ -1427,15 +1373,15 @@ export class Game {
       skippable: Boolean(this.save.progress.flags.aurelheimCompleted),
     };
     this.pc.clearActionsOnDeath();
-    this.inv = 0;
-    this.dying = null;
+    this.combat.inv = 0;
+    this.combat.dying = null;
     this.auProjectiles = [];
     this.auBeams = [];
     this.auRunes = [];
     this.player.vx = 0;
     this.hud.hideBoss();
     if (!skilled) {
-      this.hp = 0;
+      this.combat.hp = 0;
       this.auAudio?.setMood('defeat');
       this.feel.slowmo(0.55, 0.45);
       sfx('die');
@@ -1454,7 +1400,7 @@ export class Game {
       case 'overwhelm':
         // Skilled player path: Aldric gathers overwhelming golden-crimson radiance, then unleashes it!
         if (seq.t > 1.25) {
-          this.hp = 0;
+          this.combat.hp = 0;
           this.overwhelmFlash = 1;
           this.feel.shake(0.7);
           this.feel.stop(0.12);
@@ -1536,7 +1482,7 @@ export class Game {
     this.leaveAurelheim();
     this.fadeColor = '#050609';
     this.enter('kingdom', 'start', false);
-    this.hp = this.maxHp;
+    this.combat.hp = this.maxHp;
     this.awakeningT = 1.25;
     this.pc.facing = 1;
     this.fade = { a: 1, dir: -1, then: null };
@@ -1546,7 +1492,7 @@ export class Game {
   private updateAurelheimSystems(dt: number): void {
     if (this.area.theme !== 'aurelheim') return;
     const p = this.player;
-    const pBox = this.hurtBox();
+    const pBox = this.combat.hurtBox();
     const pcx = p.x + p.w / 2;
 
     // Barricade hitshake decay
@@ -1608,9 +1554,9 @@ export class Game {
       }
       const pb = pr.kind === 'arrow' ? projCfg.arrowBox : projCfg.orbBox;
       const hb: Box = { x: pr.x - pb.halfWidth, y: pr.y - pb.halfHeight, w: pb.width, h: pb.height };
-      if (this.vulnerable && overlap(hb, pBox)) {
+      if (this.combat.vulnerable && overlap(hb, pBox)) {
         pr.gone = true;
-        this.hurtPlayer(pr.damage, pr.x - Math.sign(pr.vx) * 12);
+        this.combat.hurtPlayer(pr.damage, pr.x - Math.sign(pr.vx) * 12);
       }
     }
     if (this.auProjectiles.length) this.auProjectiles = this.auProjectiles.filter((pr) => !pr.gone);
@@ -1626,8 +1572,8 @@ export class Game {
         this.burst(b.x, b.y - 4, 10, b.crimson ? ['#FFF5D4', '#D4AF58', '#A51F32'] : ['#FFF5D4', '#F5DDA0', '#D4AF58'], 110, 3, 0.55);
       }
       if (b.fired && b.t < b.delay + b.activeDur) {
-        if (this.vulnerable && overlap({ x: b.x - beamCfg.halfWidth, y: 0, w: beamCfg.width, h: b.y }, pBox)) {
-          this.hurtPlayer(beamCfg.damage, b.x);
+        if (this.combat.vulnerable && overlap({ x: b.x - beamCfg.halfWidth, y: 0, w: beamCfg.width, h: b.y }, pBox)) {
+          this.combat.hurtPlayer(beamCfg.damage, b.x);
         }
       }
       if (b.t >= b.delay + b.activeDur) b.done = true;
@@ -1645,8 +1591,8 @@ export class Game {
         this.burst(z.x, z.y - 6, 8, z.crimson ? ['#D43248', '#F5DDA0'] : ['#FFF5D4', '#D4AF58'], 85, 3, 0.45);
       }
       if (z.fired && z.t < z.delay + z.activeDur) {
-        if (this.vulnerable && overlap({ x: z.x - runeCfg.halfWidth, y: z.y - runeCfg.height, w: runeCfg.width, h: runeCfg.height }, pBox)) {
-          this.hurtPlayer(runeCfg.damage, z.x);
+        if (this.combat.vulnerable && overlap({ x: z.x - runeCfg.halfWidth, y: z.y - runeCfg.height, w: runeCfg.width, h: runeCfg.height }, pBox)) {
+          this.combat.hurtPlayer(runeCfg.damage, z.x);
         }
       }
       if (z.t >= z.delay + z.activeDur) z.done = true;
@@ -1707,7 +1653,7 @@ export class Game {
 
   private updateTraps(dt: number): void {
     const p = this.player;
-    const box = this.hurtBox();
+    const box = this.combat.hurtBox();
     const cols = this.map.cols;
     // Crumbling slabs: crack under your weight, fall, return.
     for (const s of this.crumbles) {
@@ -1744,15 +1690,15 @@ export class Game {
       if (s.timed && this.spikePhase(s.c) !== 2) continue;
       if (!overlap(box, { x: s.c * T + 2, y: s.r * T + 8, w: T - 4, h: 8 })) continue;
       if (s.timed) {
-        if (this.vulnerable) {
-          this.hurtPlayer(PLAYER_HEALTH.hazards.spikeDamage, s.c * T + 8);
+        if (this.combat.vulnerable) {
+          this.combat.hurtPlayer(PLAYER_HEALTH.hazards.spikeDamage, s.c * T + 8);
           p.vy = -PLAYER_HEALTH.hazards.timedSpikeBounceVy;
         }
       } else {
-        const wasAlive = this.hp > 0;
-        if (this.vulnerable || this.inv > 0) {
-          if (this.vulnerable) this.hurtPlayer(PLAYER_HEALTH.hazards.spikeDamage, s.c * T + 8);
-          if (wasAlive && this.hp > 0) this.pitReturn();
+        const wasAlive = this.combat.hp > 0;
+        if (this.combat.vulnerable || this.combat.inv > 0) {
+          if (this.combat.vulnerable) this.combat.hurtPlayer(PLAYER_HEALTH.hazards.spikeDamage, s.c * T + 8);
+          if (wasAlive && this.combat.hp > 0) this.pitReturn();
         }
       }
       break;
@@ -1763,10 +1709,10 @@ export class Game {
       const [hx, hy] = this.bladeHead(e);
       const nx = Math.max(box.x, Math.min(hx, box.x + box.w));
       const ny = Math.max(box.y, Math.min(hy, box.y + box.h));
-      if (Math.hypot(hx - nx, hy - ny) < PLAYER_HEALTH.hazards.pendulumHitRadius && this.vulnerable) {
+      if (Math.hypot(hx - nx, hy - ny) < PLAYER_HEALTH.hazards.pendulumHitRadius && this.combat.vulnerable) {
         // Knocked along with the swing.
         const moving = Math.sign(Math.cos((this.time / (e.period ?? 2) + (e.offset ?? 0)) * Math.PI * 2)) || 1;
-        this.hurtPlayer(PLAYER_HEALTH.hazards.pendulumDamage, hx - moving * 20);
+        this.combat.hurtPlayer(PLAYER_HEALTH.hazards.pendulumDamage, hx - moving * 20);
       }
     }
   }
@@ -1837,15 +1783,12 @@ export class Game {
 
     if (this.defeatSeq) this.updateDefeatSequence(dt);
 
-    if (this.dying) {
-      this.dying.t += dt;
-      if (this.dying.t > PLAYER_HEALTH.respawnDelay && this.fade.dir === 0) this.enter(this.checkpoint.area, this.checkpoint.spawn, true, true);
+    if (this.combat.dying) {
+      this.combat.dying.t += dt;
+      if (this.combat.dying.t > PLAYER_HEALTH.respawnDelay && this.fade.dir === 0) this.enter(this.checkpoint.area, this.checkpoint.spawn, true, true);
     }
     if (this.resting > 0) this.resting -= sdt;
-    this.inv = Math.max(0, this.inv - sdt);
-    this.hurtT = Math.max(0, this.hurtT - sdt);
-    this.shoveT = Math.max(0, this.shoveT - sdt);
-    this.hurtFlash = Math.max(0, this.hurtFlash - dt);
+    this.combat.tickTimers(sdt, dt);
     this.pc.tickTimers(sdt);
 
     const locked =
@@ -1856,8 +1799,8 @@ export class Game {
       this.awakeningT > 0 ||
       this.transitioning ||
       Boolean(this.defeatSeq) ||
-      Boolean(this.dying);
-    const stunned = this.hurtT > 0 || this.shoveT > 0;
+      Boolean(this.combat.dying);
+    const stunned = this.combat.hurtT > 0 || this.combat.shoveT > 0;
     // Find the nearest interactable before handling input.
     this.near = null;
     if (!locked && !this.pc.atk && !this.pc.dash) {
@@ -1909,9 +1852,9 @@ export class Game {
         move = 0;
       }
     }
-    this.pc.stepMovement(sdt, this.map, inp, move, Boolean(this.near), locked, stunned, Boolean(this.dying));
+    this.pc.stepMovement(sdt, this.map, inp, move, Boolean(this.near), locked, stunned, Boolean(this.combat.dying));
     // Remember the last solid footing (for pits).
-    if (p.grounded && !this.returning && !this.dying) {
+    if (p.grounded && !this.returning && !this.combat.dying) {
       const row = Math.floor((p.y + p.h + 1) / T);
       const l = Math.floor((p.x + 1) / T);
       const rr = Math.floor((p.x + p.w - 1) / T);
@@ -1963,7 +1906,7 @@ export class Game {
       if (this.defeatSeq && f === this.aldric && this.defeatSeq.stage !== 'overwhelm') continue;
       f.update(sdt, this.api);
       const hit = f.attackBox();
-      if (hit && overlap(hit, this.hurtBox())) this.hurtPlayer(f.damage, f.x);
+      if (hit && overlap(hit, this.combat.hurtBox())) this.combat.hurtPlayer(f.damage, f.x);
     }
     if (this.foes.some((f) => f.gone)) this.foes = this.foes.filter((f) => !f.gone);
     this.blockByBoss();
@@ -1972,8 +1915,8 @@ export class Game {
       s.t += sdt;
       s.x += s.dir * sw.speed * sdt;
       if (this.solidAt(s.x + s.dir * sw.box.halfWidth, s.y - 4)) s.t = 99;
-      if (s.t < sw.duration && overlap({ x: s.x - sw.box.halfWidth, y: s.y - sw.box.height, w: sw.box.width, h: sw.box.height }, this.hurtBox()))
-        this.hurtPlayer(sw.damage, s.x - s.dir * 10);
+      if (s.t < sw.duration && overlap({ x: s.x - sw.box.halfWidth, y: s.y - sw.box.height, w: sw.box.width, h: sw.box.height }, this.combat.hurtBox()))
+        this.combat.hurtPlayer(sw.damage, s.x - s.dir * 10);
       if (Math.random() < sdt * 30) this.fx.emit(s.x, s.y - 2, -s.dir * 20, -20, 0.4, '#f6b462', 1, 0);
     }
     if (this.shocks.length) this.shocks = this.shocks.filter((s) => s.t < GUARDIAN.shockwave.duration);
@@ -1982,8 +1925,8 @@ export class Game {
 
     // Animation
     const fallenInCourt = Boolean(this.defeatSeq && this.defeatSeq.stage !== 'overwhelm');
-    const deathT = this.dying ? this.dying.t : this.defeatSeq ? this.defeatSeq.t + (this.defeatSeq.stage === 'fall' ? 0 : 1) : 1;
-    this.pc.updateAnimation(sdt, stunned, Boolean(this.dying) || fallenInCourt, deathT, this.sitting || this.resting > 0 || this.awakeningT > 0.35);
+    const deathT = this.combat.dying ? this.combat.dying.t : this.defeatSeq ? this.defeatSeq.t + (this.defeatSeq.stage === 'fall' ? 0 : 1) : 1;
+    this.pc.updateAnimation(sdt, stunned, Boolean(this.combat.dying) || fallenInCourt, deathT, this.sitting || this.resting > 0 || this.awakeningT > 0.35);
 
     for (const e of this.ents) if (e.opened && e.openT < 1) e.openT += sdt * 5;
 
@@ -2000,9 +1943,9 @@ export class Game {
     this.hud.update({
       visible: combatArea || this.save.character.souls > 0 || this.save.character.relics.length > 0,
       hearts: combatArea,
-      hp: this.hp,
+      hp: this.combat.hp,
       maxHp: this.maxHp,
-      ward: this.ward,
+      ward: this.combat.ward,
       souls: this.save.character.souls,
       relics: this.save.character.relics,
     });
@@ -2331,8 +2274,8 @@ export class Game {
     if (isAu) this.au!.drawCombatFx(this.r, camX, camY, t, this.auProjectiles, this.auBeams, this.auRunes, this.auSlashes, this.auBarks);
 
     // Player: afterimages, the wanderer (blinking while untouchable), the slash.
-    const blink = this.inv > 0 && !this.dying && !this.defeatSeq && Math.floor(this.inv * 14) % 2 === 0;
-    this.pc.draw(this.r, camX, camY, px, py, blink, this.hurtT > 0.12);
+    const blink = this.combat.inv > 0 && !this.combat.dying && !this.defeatSeq && Math.floor(this.combat.inv * 14) % 2 === 0;
+    this.pc.draw(this.r, camX, camY, px, py, blink, this.combat.hurtT > 0.12);
 
     this.fx.draw(ctx, camX, camY, t);
 
@@ -2380,8 +2323,8 @@ export class Game {
       if (!this.vignette) this.vignette = this.makeVignette(w, h, 'rgba(5,6,9,0)', 'rgba(5,6,9,0.55)');
       ctx.drawImage(this.vignette, 0, 0);
     }
-    const low = this.hp === 1 && !this.dying && !this.defeatSeq && (crypt || isAu) ? 0.18 + Math.sin(t * 4) * 0.08 : 0;
-    const sting = Math.max(low, this.hurtFlash, this.dying ? Math.min(0.85, this.dying.t * 0.6) : 0);
+    const low = this.combat.hp === 1 && !this.combat.dying && !this.defeatSeq && (crypt || isAu) ? 0.18 + Math.sin(t * 4) * 0.08 : 0;
+    const sting = Math.max(low, this.combat.hurtFlash, this.combat.dying ? Math.min(0.85, this.combat.dying.t * 0.6) : 0);
     if (sting > 0) {
       if (!this.hurtVignette) this.hurtVignette = this.makeVignette(w, h, 'rgba(98,36,39,0)', 'rgba(98,36,39,0.85)');
       ctx.globalAlpha = Math.min(1, sting);

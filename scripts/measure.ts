@@ -818,7 +818,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const DT = 1 / 60;
       const g = window.__game;
       const pc = g.pc;
-      const cb = g;
+      const cb = g.combat;
       g.loop.stop();
 
       const reset = (opts = {}) => {
@@ -1342,7 +1342,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const DT = 1 / 60;
       const g = window.__game;
       const pc = g.pc;
-      const cb = g;
+      const cb = g.combat;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -1671,7 +1671,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const DT = 1 / 60;
       const g = window.__game;
       const pc = g.pc;
-      const cb = g;
+      const cb = g.combat;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
