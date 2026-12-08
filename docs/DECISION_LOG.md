@@ -324,8 +324,8 @@ The places stay; the portfolio panels go.
   - Side effects and live game-state checks pass through `TrapsHost` (`sfx`, `stoneBurst` supplying `STONE` through
     `Game.burst()` without duplicating `STONE`, `time`, `playerActive`, `startPitFade` replacing `Game.fade`,
     `snapPrev`), and `RIM` is passed into `drawRims()` without duplication.
-  - Moved members keep the names used by the harness (`safe`, `returning`, `crumbles`, `spikes`), and
-    `PlayerCombat`'s `returning` getter reads `game.traps.returning` live.
+  - Moved members keep the names used by the harness (`safe`, `returning`, `crumbles`, `spikes`), and the `CombatHost`
+    passed by `Game` to `PlayerCombat` reads `this.traps.returning` live through its `returning` getter.
 - **What stays in `Game`:** `fade` (including the `returning ? 5 : 4` speed check), `prev`, `time`, `cells`, `map`,
   `ents`, `reduced`, `playerActive()`, `STONE` and `RIM`; `dyn` and its `drawDynamicTiles()` loop (timed spikes calling
   `this.traps.spikePhase()`); `drawEnt()`'s pendulum drawing (calling `this.traps.bladeHead()`); the hollow wall
