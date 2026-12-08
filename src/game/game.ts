@@ -16,6 +16,7 @@ import { overlap, type Box, type Light, type World } from './combat/types.ts';
 import { GameUI } from './systems/ui.ts';
 import { Hud, RELIC_NAMES } from './systems/hud.ts';
 import { renderPanel, renderMap, renderHelp, itemDetail } from './systems/panels.ts';
+import { PlayerController } from './systems/player.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
 import { unlock } from '../scripts/achievements.ts';
 import { createLocalStorageSaveStore, SaveManager, type SaveV1 } from './systems/save.ts';
@@ -81,14 +82,6 @@ interface Crumble {
   /** 0 whole, 1 cracking under you, 2 fallen. */
   state: 0 | 1 | 2;
   t: number;
-}
-
-interface Ghost {
-  key: string;
-  x: number;
-  y: number;
-  flip: boolean;
-  life: number;
 }
 
 const INTERACTIVE = new Set([
@@ -181,15 +174,12 @@ export class Game {
   private echoText = '';
   private echoAlpha = 0;
   private player: Body = { x: 0, y: 0, w: PLAYER_BODY.width, h: PLAYER_BODY.height, vx: 0, vy: 0, grounded: false };
-  private facing = 1;
+  private pc: PlayerController;
   /** State at the previous physics step, for render interpolation. */
   private prev = { x: 0, y: 0, cam: 0 };
   private look = 24;
   private ceilGrad: CanvasGradient | null = null;
   private ceilGradY = Number.NaN;
-  private anim = { name: 'idle', frame: 0, t: 0 };
-  private coyote = 0;
-  private buffer = 0;
   private sitting = false;
   private resting = 0;
   private cam = { x: 0, y: 0 };
@@ -223,15 +213,6 @@ export class Game {
   /** Thrown back without harm (the Guardian's roar). */
   private shoveT = 0;
   private hurtFlash = 0;
-  private atk: { t: number; dir: number; hit: Set<object>; struck: boolean } | null = null;
-  private atkBuffer = 0;
-  private dash: { t: number; dir: number } | null = null;
-  private dashBuffer = 0;
-  private dashCd = 0;
-  private dashShield = 0;
-  private airDash = true;
-  private ghosts: Ghost[] = [];
-  private ghostT = 0;
   private dying: { t: number } | null = null;
   private checkpoint: { area: AreaId; spawn: string } = { area: 'kingdom', spawn: 'start' };
   private safe = { x: 0, y: 0 };
@@ -250,6 +231,22 @@ export class Game {
     this.opts = opts;
     const signal = this.ac.signal;
     this.input = new Input(signal);
+    this.pc = new PlayerController(this.player, {
+      sfx: (name) => sfx(name),
+      landingDust: (x, y) => {
+        for (let i = 0; i < 5; i++)
+          this.fx.emit(x + (Math.random() - 0.5) * 8, y, (Math.random() - 0.5) * 40, -20 - Math.random() * 20, 0.35, '#50515f', 1, 1);
+      },
+      dashBurst: (x, y) => this.burst(x, y, 5, STONE, 40, 1, 0.4),
+      onTriedStrike: () => {
+        this.tried.strike = true;
+      },
+      onTriedDash: () => {
+        this.tried.dash = true;
+      },
+      hasRelic: (id) => this.has(id),
+      hasWindBlessing: () => this.blessing === 'wind',
+    });
     this.ui = new GameUI(stage, this.input, signal, {
       exit: () => this.exit(),
       map: () => this.openMap(),
@@ -545,8 +542,7 @@ export class Game {
       this.inv = 0;
       this.hurtT = 0;
       this.shoveT = 0;
-      this.atk = null;
-      this.dash = null;
+      this.pc.clearActionsOnEnter();
       this.returning = false;
       this.feel.reset();
       const x = this.area.spawns[spawn] ?? this.area.spawns.start ?? this.area.spawns.entry ?? 48;
@@ -561,7 +557,7 @@ export class Game {
       this.cam.x = this.clampCam(p.x - this.r.w / 2);
       this.cam.y = this.camY();
       this.prev = { x: p.x, y: p.y, cam: this.cam.x };
-      this.look = this.facing * 24;
+      this.look = this.pc.facing * 24;
       this.ceilGrad = null;
       this.ui.setArea(this.area.name);
       this.ui.setMinimap(this.area.outdoor, this.area.landmarks, this.area.cols * T);
@@ -680,7 +676,7 @@ export class Game {
     this.boss = null;
     this.pickups = [];
     this.shocks = [];
-    this.ghosts = [];
+    this.pc.clearGhosts();
     this.ents = [];
     for (const d of defs) {
       if (d.kind === 'foe') {
@@ -894,7 +890,7 @@ export class Game {
         return;
       case 'bonfire':
         this.sitting = true;
-        this.facing = this.player.x + this.player.w / 2 < e.x ? 1 : -1;
+        this.pc.facing = this.player.x + this.player.w / 2 < e.x ? 1 : -1;
         this.hp = this.maxHp;
         sfx('fire');
         unlock('kindled');
@@ -923,7 +919,7 @@ export class Game {
         if (e.panel) this.openContent(e.panel);
         return;
       default:
-        if (e.kind === 'npc') this.facing = this.player.x < e.x ? 1 : -1;
+        if (e.kind === 'npc') this.pc.facing = this.player.x < e.x ? 1 : -1;
         if (e.lines?.length) {
           sfx('blip');
           this.ui.say(e.name ?? '', e.lines, () => {
@@ -941,7 +937,7 @@ export class Game {
     const first = !e.lit;
     e.lit = true;
     this.resting = PLAYER_HEALTH.shrineRestDuration;
-    this.facing = this.player.x + this.player.w / 2 < e.x ? 1 : -1;
+    this.pc.facing = this.player.x + this.player.w / 2 < e.x ? 1 : -1;
     this.hp = this.maxHp;
     if (e.id) this.checkpoint = { area: this.area.id, spawn: e.id };
     sfx('shrine');
@@ -1075,7 +1071,7 @@ export class Game {
   }
 
   private get vulnerable(): boolean {
-    return this.inv <= 0 && this.dashShield <= 0 && this.playerActive() && !this.returning;
+    return this.inv <= 0 && this.pc.dashShield <= 0 && this.playerActive() && !this.returning;
   }
 
   private hurtBox(): Box {
@@ -1088,18 +1084,6 @@ export class Game {
     };
   }
 
-  /** The blade's reach: exactly the drawn crescent (fx.slash spans 1-31px from the spine). */
-  private bladeBox(dir: number): Box {
-    const p = this.player;
-    const cx = p.x + p.w / 2;
-    return {
-      x: dir > 0 ? cx + BLADE.box.offsetX : cx - BLADE.box.leftOffsetX,
-      y: p.y + BLADE.box.offsetY,
-      w: BLADE.box.width,
-      h: BLADE.box.height,
-    };
-  }
-
   private hurtPlayer(dmg: number, fromX: number): void {
     if (!this.vulnerable) return;
     const p = this.player;
@@ -1107,9 +1091,8 @@ export class Game {
     else this.hp = Math.max(0, this.hp - dmg);
     this.inv = PLAYER_HEALTH.invulnerableDuration;
     this.hurtT = PLAYER_HEALTH.hurtStunDuration;
-    this.atk = null;
-    this.dash = null;
-    const dir = Math.sign(p.x + p.w / 2 - fromX) || -this.facing;
+    this.pc.clearActionsOnHurt();
+    const dir = Math.sign(p.x + p.w / 2 - fromX) || -this.pc.facing;
     p.vx = dir * PLAYER_HEALTH.knockbackVx;
     p.vy = -PLAYER_HEALTH.knockbackVy;
     this.feel.stop(0.09);
@@ -1129,21 +1112,19 @@ export class Game {
 
   private shove(fromX: number, force: number): void {
     const p = this.player;
-    if (!this.playerActive() || this.dash || Math.abs(p.x + p.w / 2 - fromX) > PLAYER_HEALTH.shoveRange) return;
-    const dir = Math.sign(p.x + p.w / 2 - fromX) || -this.facing;
+    if (!this.playerActive() || this.pc.dash || Math.abs(p.x + p.w / 2 - fromX) > PLAYER_HEALTH.shoveRange) return;
+    const dir = Math.sign(p.x + p.w / 2 - fromX) || -this.pc.facing;
     p.vx = dir * force;
     p.vy = Math.min(p.vy, -force * PLAYER_HEALTH.shoveUpFactor);
     this.shoveT = PLAYER_HEALTH.shoveStunDuration;
-    this.atk = null;
+    this.pc.clearAttack();
   }
 
   private die(): void {
     if (this.dying) return;
     this.dying = { t: 0 };
     // A swing or dash in flight ends with you: no blade striking from beyond the grave.
-    this.atk = null;
-    this.dash = null;
-    this.dashShield = 0;
+    this.pc.clearActionsOnDeath();
     this.player.vx = 0;
     this.feel.slowmo(0.7, 0.35);
     this.hud.hideBoss();
@@ -1152,31 +1133,31 @@ export class Game {
   }
 
   private startAttack(): void {
-    this.atk = { t: 0, dir: this.facing, hit: new Set(), struck: false };
-    this.atkBuffer = 0;
+    this.pc.atk = { t: 0, dir: this.pc.facing, hit: new Set(), struck: false };
+    this.pc.atkBuffer = 0;
     this.tried.strike = true;
     sfx('swing');
   }
 
   private startDash(dir: number): void {
     const p = this.player;
-    this.dash = { t: 0, dir };
-    this.facing = dir;
-    this.dashBuffer = 0;
+    this.pc.dash = { t: 0, dir };
+    this.pc.facing = dir;
+    this.pc.dashBuffer = 0;
     this.tried.dash = true;
-    this.atk = null;
-    if (!p.grounded) this.airDash = false;
-    this.dashShield = DASH.duration + (this.has('phantom-sigil') ? RELICS['phantom-sigil'].dashShieldExtra : DASH.shieldExtra);
-    this.ghostT = 0;
+    this.pc.atk = null;
+    if (!p.grounded) this.pc.airDash = false;
+    this.pc.dashShield = DASH.duration + (this.has('phantom-sigil') ? RELICS['phantom-sigil'].dashShieldExtra : DASH.shieldExtra);
+    this.pc.ghostT = 0;
     sfx('dash');
     if (p.grounded) this.burst(p.x + p.w / 2 - dir * 6, p.y + p.h - 1, 5, STONE, 40, 1, 0.4);
   }
 
   /** Resolves the blade against everything it can touch, once per swing per target. */
   private resolveBlade(): void {
-    const a = this.atk;
+    const a = this.pc.atk;
     if (!a || a.t < BLADE.activeStart || a.t >= BLADE.activeEnd) return;
-    const box = this.bladeBox(a.dir);
+    const box = this.pc.bladeBox(a.dir);
     const dmg = this.has('bloodstone') ? RELICS.bloodstone.bladeDamage : BLADE.damage;
     const viewL = this.cam.x - 40;
     const viewR = this.cam.x + this.r.w + 40;
@@ -1402,7 +1383,7 @@ export class Game {
         this.setGate(a.gates[0], true);
         this.setGate(a.gates[1], true);
         p.vx = 0;
-        this.facing = 1;
+        this.pc.facing = 1;
         this.ui.say(
           'King Aldric',
           [
@@ -1466,9 +1447,7 @@ export class Game {
       spoke: false,
       skippable: Boolean(this.save.progress.flags.aurelheimCompleted),
     };
-    this.atk = null;
-    this.dash = null;
-    this.dashShield = 0;
+    this.pc.clearActionsOnDeath();
     this.inv = 0;
     this.dying = null;
     this.auProjectiles = [];
@@ -1580,7 +1559,7 @@ export class Game {
     this.enter('kingdom', 'start', false);
     this.hp = this.maxHp;
     this.awakeningT = 1.25;
-    this.facing = 1;
+    this.pc.facing = 1;
     this.fade = { a: 1, dir: -1, then: null };
     this.ui.showTitle('The memory fades.', 'But the darkness remains.');
   }
@@ -1708,7 +1687,7 @@ export class Game {
    */
   private blockByBoss(): void {
     const boss = this.boss;
-    if (!boss || boss.dead || !boss.awake || boss.state === 'charge' || this.dash || !this.playerActive()) return;
+    if (!boss || boss.dead || !boss.awake || boss.state === 'charge' || this.pc.dash || !this.playerActive()) return;
     const hb = boss.hurtbox();
     if (!hb) return;
     const p = this.player;
@@ -1888,10 +1867,10 @@ export class Game {
     this.hurtT = Math.max(0, this.hurtT - sdt);
     this.shoveT = Math.max(0, this.shoveT - sdt);
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
-    this.dashCd = Math.max(0, this.dashCd - sdt);
-    this.dashShield = Math.max(0, this.dashShield - sdt);
-    this.atkBuffer = Math.max(0, this.atkBuffer - sdt);
-    this.dashBuffer = Math.max(0, this.dashBuffer - sdt);
+    this.pc.dashCd = Math.max(0, this.pc.dashCd - sdt);
+    this.pc.dashShield = Math.max(0, this.pc.dashShield - sdt);
+    this.pc.atkBuffer = Math.max(0, this.pc.atkBuffer - sdt);
+    this.pc.dashBuffer = Math.max(0, this.pc.dashBuffer - sdt);
 
     const locked =
       this.ui.busy ||
@@ -1905,7 +1884,7 @@ export class Game {
     const stunned = this.hurtT > 0 || this.shoveT > 0;
     // Find the nearest interactable before handling input.
     this.near = null;
-    if (!locked && !this.atk && !this.dash) {
+    if (!locked && !this.pc.atk && !this.pc.dash) {
       let best = 9999;
       const cx = p.x + p.w / 2;
       for (const e of this.ents) {
@@ -1953,33 +1932,33 @@ export class Game {
         this.interact(this.near);
         move = 0;
       }
-      if (inp.wasPressed('jump') || (inp.wasPressed('up') && !this.near)) this.buffer = PHYS.buffer;
-      if (inp.wasPressed('attack')) this.atkBuffer = BLADE.buffer;
-      if (inp.wasPressed('dash')) this.dashBuffer = DASH.buffer;
+      if (inp.wasPressed('jump') || (inp.wasPressed('up') && !this.near)) this.pc.buffer = PHYS.buffer;
+      if (inp.wasPressed('attack')) this.pc.atkBuffer = BLADE.buffer;
+      if (inp.wasPressed('dash')) this.pc.dashBuffer = DASH.buffer;
     }
-    if (p.grounded) this.airDash = true;
+    if (p.grounded) this.pc.airDash = true;
     const canAct = !locked && !stunned;
-    if (canAct && this.dashBuffer > 0 && !this.dash && this.dashCd <= 0 && (p.grounded || this.airDash)) this.startDash(move || this.facing);
-    else if (canAct && this.atkBuffer > 0 && !this.dash && (!this.atk || this.atk.t >= BLADE.chainAt)) {
-      if (move) this.facing = move;
+    if (canAct && this.pc.dashBuffer > 0 && !this.pc.dash && this.pc.dashCd <= 0 && (p.grounded || this.pc.airDash)) this.startDash(move || this.pc.facing);
+    else if (canAct && this.pc.atkBuffer > 0 && !this.pc.dash && (!this.pc.atk || this.pc.atk.t >= BLADE.chainAt)) {
+      if (move) this.pc.facing = move;
       this.startAttack();
     }
 
     const run = PHYS.run * (this.has('wanderers-grace') ? RELICS['wanderers-grace'].runMultiplier : 1);
-    if (this.dash) {
-      const d = this.dash;
+    if (this.pc.dash) {
+      const d = this.pc.dash;
       d.t += sdt;
       p.vx = d.dir * DASH.speed;
       p.vy = 0;
-      this.ghostT -= sdt;
-      if (this.ghostT <= 0) {
-        this.ghostT = 0.028;
-        this.ghosts.push({ key: `hero.dash.${Math.floor(d.t * 20) % 2}`, x: p.x + p.w / 2, y: p.y + p.h + 1, flip: d.dir < 0, life: 0.22 });
+      this.pc.ghostT -= sdt;
+      if (this.pc.ghostT <= 0) {
+        this.pc.ghostT = 0.028;
+        this.pc.ghosts.push({ key: `hero.dash.${Math.floor(d.t * 20) % 2}`, x: p.x + p.w / 2, y: p.y + p.h + 1, flip: d.dir < 0, life: 0.22 });
       }
       if (d.t >= DASH.duration) {
-        this.dash = null;
+        this.pc.dash = null;
         p.vx = d.dir * run;
-        this.dashCd =
+        this.pc.dashCd =
           (this.has('phantom-sigil') ? RELICS['phantom-sigil'].dashCooldown : DASH.cooldown) *
           (this.blessing === 'wind' ? BLESSINGS.wind.dashCooldownMultiplier : 1);
       }
@@ -1989,11 +1968,11 @@ export class Game {
     } else {
       const control = p.grounded ? 1 : PHYS.airControl;
       // Planting your feet to swing slows you down.
-      const cap = this.atk && p.grounded && this.atk.t < BLADE.doneAt ? run * PLAYER_MOVEMENT.attackSlowFactor : run;
+      const cap = this.pc.atk && p.grounded && this.pc.atk.t < BLADE.doneAt ? run * PLAYER_MOVEMENT.attackSlowFactor : run;
       if (move !== 0) {
         p.vx += move * PHYS.accel * control * sdt;
         p.vx = Math.max(-cap, Math.min(cap, p.vx));
-        if (!this.atk) this.facing = move;
+        if (!this.pc.atk) this.pc.facing = move;
       } else {
         const d = PHYS.decel * sdt * (p.grounded ? 1 : PLAYER_MOVEMENT.airDecelFactor);
         p.vx = Math.abs(p.vx) <= d ? 0 : p.vx - Math.sign(p.vx) * d;
@@ -2001,15 +1980,15 @@ export class Game {
       if (Math.abs(p.vx) > cap) p.vx = Math.sign(p.vx) * Math.max(cap, Math.abs(p.vx) - PHYS.decel * sdt);
     }
 
-    if (!this.dash) {
-      this.coyote = p.grounded ? PHYS.coyote : Math.max(0, this.coyote - sdt);
-      this.buffer = Math.max(0, this.buffer - sdt);
-      if (this.buffer > 0 && this.coyote > 0 && !locked && !stunned) {
+    if (!this.pc.dash) {
+      this.pc.coyote = p.grounded ? PHYS.coyote : Math.max(0, this.pc.coyote - sdt);
+      this.pc.buffer = Math.max(0, this.pc.buffer - sdt);
+      if (this.pc.buffer > 0 && this.pc.coyote > 0 && !locked && !stunned) {
         p.vy = -PHYS.jump;
-        this.buffer = 0;
-        this.coyote = 0;
+        this.pc.buffer = 0;
+        this.pc.coyote = 0;
         // A jump cancels the tail of a swing.
-        if (this.atk && this.atk.t >= BLADE.activeEnd) this.atk = null;
+        if (this.pc.atk && this.pc.atk.t >= BLADE.activeEnd) this.pc.atk = null;
         sfx('jump');
       }
       if (p.vy < -PHYS.jumpCut && !inp.isDown('jump') && !inp.isDown('up') && !stunned) p.vy = -PHYS.jumpCut;
@@ -2025,10 +2004,10 @@ export class Game {
     }
 
     const landed = moveBody(p, sdt, this.map);
-    if (this.dash && p.vx === 0) {
+    if (this.pc.dash && p.vx === 0) {
       // Dashed into a wall.
-      this.dash = null;
-      this.dashCd = DASH.wallBounceCooldown;
+      this.pc.dash = null;
+      this.pc.dashCd = DASH.wallBounceCooldown;
     }
     if (landed) {
       sfx('land');
@@ -2047,10 +2026,10 @@ export class Game {
     }
 
     // The blade.
-    if (this.atk) {
-      this.atk.t += sdt;
+    if (this.pc.atk) {
+      this.pc.atk.t += sdt;
       this.resolveBlade();
-      if (this.atk && this.atk.t >= BLADE.doneAt) this.atk = null;
+      if (this.pc.atk && this.pc.atk.t >= BLADE.doneAt) this.pc.atk = null;
     }
 
     // Illusory wall
@@ -2103,43 +2082,43 @@ export class Game {
     }
     if (this.shocks.length) this.shocks = this.shocks.filter((s) => s.t < GUARDIAN.shockwave.duration);
     this.updatePickups(sdt);
-    for (const g of this.ghosts) g.life -= sdt;
-    if (this.ghosts.length) this.ghosts = this.ghosts.filter((g) => g.life > 0);
+    for (const g of this.pc.ghosts) g.life -= sdt;
+    if (this.pc.ghosts.length) this.pc.ghosts = this.pc.ghosts.filter((g) => g.life > 0);
 
     // Animation
-    const prevFrame = this.anim.frame;
+    const prevFrame = this.pc.anim.frame;
     const fallenInCourt = Boolean(this.defeatSeq && this.defeatSeq.stage !== 'overwhelm');
     let name: string;
     if (this.dying || fallenInCourt) name = 'death';
     else if (stunned) name = 'hurt';
-    else if (this.dash) name = 'dash';
-    else if (this.atk) name = 'attack';
+    else if (this.pc.dash) name = 'dash';
+    else if (this.pc.atk) name = 'attack';
     else if (this.sitting || this.resting > 0 || this.awakeningT > 0.35) name = 'sit';
     else name = !p.grounded ? (p.vy < 0 ? 'jump' : 'fall') : Math.abs(p.vx) > 8 ? 'walk' : 'idle';
-    if (name !== this.anim.name) this.anim = { name, frame: 0, t: 0 };
+    if (name !== this.pc.anim.name) this.pc.anim = { name, frame: 0, t: 0 };
     // The walk cycle advances with distance covered (its cadence is tuned to the base run
     // speed), so feet never skate while speeding up, slowing down or under Wanderer's Grace.
-    this.anim.t += name === 'walk' ? (sdt * Math.abs(p.vx)) / PHYS.run : sdt;
-    if (name === 'attack') this.anim.frame = this.atk!.t < BLADE.activeStart ? 0 : this.atk!.t < BLADE.activeEnd + 0.03 ? 1 : 2;
-    else if (name === 'dash') this.anim.frame = Math.floor(this.dash!.t * 20) % 2;
+    this.pc.anim.t += name === 'walk' ? (sdt * Math.abs(p.vx)) / PHYS.run : sdt;
+    if (name === 'attack') this.pc.anim.frame = this.pc.atk!.t < BLADE.activeStart ? 0 : this.pc.atk!.t < BLADE.activeEnd + 0.03 ? 1 : 2;
+    else if (name === 'dash') this.pc.anim.frame = Math.floor(this.pc.dash!.t * 20) % 2;
     else if (name === 'death') {
       const dtDeath = this.dying ? this.dying.t : this.defeatSeq ? this.defeatSeq.t + (this.defeatSeq.stage === 'fall' ? 0 : 1) : 1;
-      this.anim.frame = dtDeath < 0.25 ? 0 : dtDeath < 0.5 ? 1 : 2;
-    } else if (name === 'hurt') this.anim.frame = 0;
+      this.pc.anim.frame = dtDeath < 0.25 ? 0 : dtDeath < 0.5 ? 1 : 2;
+    } else if (name === 'hurt') this.pc.anim.frame = 0;
     else {
       const rate = name === 'walk' ? 0.09 : name === 'sit' ? 0.8 : 0.42;
       const count = name === 'walk' ? 6 : name === 'idle' ? 4 : name === 'sit' ? 2 : 1;
-      if (this.anim.t > rate) {
-        this.anim.t -= rate;
-        this.anim.frame = (this.anim.frame + 1) % count;
+      if (this.pc.anim.t > rate) {
+        this.pc.anim.t -= rate;
+        this.pc.anim.frame = (this.pc.anim.frame + 1) % count;
       }
     }
-    if (name === 'walk' && prevFrame !== this.anim.frame && (this.anim.frame === 1 || this.anim.frame === 4)) sfx('step');
+    if (name === 'walk' && prevFrame !== this.pc.anim.frame && (this.pc.anim.frame === 1 || this.pc.anim.frame === 4)) sfx('step');
 
     for (const e of this.ents) if (e.opened && e.openT < 1) e.openT += sdt * 5;
 
     // Camera with a gentle look-ahead that eases when you turn around.
-    this.look += (this.facing * 24 - this.look) * Math.min(1, dt * 3);
+    this.look += (this.pc.facing * 24 - this.look) * Math.min(1, dt * 3);
     const target = p.x + p.w / 2 - this.r.w / 2 + this.look;
     const bounded = this.clampCam(target);
     this.camFollows = bounded === target;
@@ -2482,19 +2461,19 @@ export class Game {
     if (isAu) this.au!.drawCombatFx(this.r, camX, camY, t, this.auProjectiles, this.auBeams, this.auRunes, this.auSlashes, this.auBarks);
 
     // Player: afterimages, the wanderer (blinking while untouchable), the slash.
-    for (const g of this.ghosts) this.r.drawFeet(g.key, g.x - camX, g.y - camY, g.flip, Math.max(0, g.life / 0.22) * 0.55, '#8a71a8');
+    for (const g of this.pc.ghosts) this.r.drawFeet(g.key, g.x - camX, g.y - camY, g.flip, Math.max(0, g.life / 0.22) * 0.55, '#8a71a8');
     const blink = this.inv > 0 && !this.dying && !this.defeatSeq && Math.floor(this.inv * 14) % 2 === 0;
-    const key = `hero.${this.anim.name}.${this.anim.frame}`;
+    const key = `hero.${this.pc.anim.name}.${this.pc.anim.frame}`;
     const heroX = px + p.w / 2 - camX;
     const heroY = py + p.h - camY + 1;
-    this.r.drawFeet(key, heroX, heroY, this.facing < 0, blink ? 0.35 : 1);
-    if (this.hurtT > 0.12) this.r.drawFeet(key, heroX, heroY, this.facing < 0, 0.7, '#c45a47');
-    if (this.atk && this.atk.t >= BLADE.activeStart && this.atk.t < 0.21) {
+    this.r.drawFeet(key, heroX, heroY, this.pc.facing < 0, blink ? 0.35 : 1);
+    if (this.hurtT > 0.12) this.r.drawFeet(key, heroX, heroY, this.pc.facing < 0, 0.7, '#c45a47');
+    if (this.pc.atk && this.pc.atk.t >= BLADE.activeStart && this.pc.atk.t < 0.21) {
       // The full crescent holds through the impact freeze so the hit reads.
-      const at = this.atk.t;
-      const f = at >= BLADE.activeEnd ? 2 : at >= 0.067 || this.atk.hit.size > 0 ? 1 : 0;
+      const at = this.pc.atk.t;
+      const f = at >= BLADE.activeEnd ? 2 : at >= 0.067 || this.pc.atk.hit.size > 0 ? 1 : 0;
       const sy2 = py + p.h / 2 - 17 - camY;
-      if (this.atk.dir > 0) this.r.draw(`fx.slash.${f}`, px + p.w / 2 - 1 - camX, sy2);
+      if (this.pc.atk.dir > 0) this.r.draw(`fx.slash.${f}`, px + p.w / 2 - 1 - camX, sy2);
       else this.r.draw(`fx.slash.${f}`, px + p.w / 2 - 33 - camX, sy2, true);
     }
 
@@ -2503,7 +2482,7 @@ export class Game {
     // Light
     const flick = Math.sin(t * 9) * 0.04 + Math.sin(t * 23) * 0.03;
     if (crypt) this.drawDarkness(camX, camY, px, py, flick);
-    if (!isAu) this.r.glow('glow.lantern', px + p.w / 2 + this.facing * 7 - camX, py + 16 - camY, 0.55 + flick);
+    if (!isAu) this.r.glow('glow.lantern', px + p.w / 2 + this.pc.facing * 7 - camX, py + 16 - camY, 0.55 + flick);
     for (const e of this.ents) {
       if (e.x < camX - 80 || e.x > camX + w + 80) continue;
       if (e.kind === 'bonfire') this.r.glow('glow.fire', e.x - camX, e.y - 14 - camY, 0.85 + flick * 2);
@@ -2609,7 +2588,7 @@ export class Game {
         L.shaft(x0, x1, 0.6);
       }
     }
-    L.light(px + p.w / 2 + this.facing * 4 - camX, py + 10 - camY, 94 + flick * 30, 1);
+    L.light(px + p.w / 2 + this.pc.facing * 4 - camX, py + 10 - camY, 94 + flick * 30, 1);
     for (const e of this.ents) {
       if (e.x < camX - 90 || e.x > camX + w + 90) continue;
       if (e.kind === 'torch') L.light(e.x - camX, e.y - 14 - camY, 68 + flick * 40, 0.95);
@@ -2624,8 +2603,8 @@ export class Game {
     for (const [x, y, r, s] of lights) L.light(x - camX, y - camY, r, s);
     for (const k of this.pickups) if (!k.taken && k.kind !== 'flask') L.light(k.x - camX, k.y - 5 - camY, k.kind === 'relic' ? 40 : 12, 0.7);
     for (const s of this.shocks) L.light(s.x - camX, s.y - 6 - camY, 22, 0.8);
-    if (this.atk && this.atk.t >= BLADE.activeStart && this.atk.t < BLADE.activeEnd)
-      L.light(px + p.w / 2 + this.atk.dir * 16 - camX, py + 10 - camY, 40, 0.6);
+    if (this.pc.atk && this.pc.atk.t >= BLADE.activeStart && this.pc.atk.t < BLADE.activeEnd)
+      L.light(px + p.w / 2 + this.pc.atk.dir * 16 - camX, py + 10 - camY, 40, 0.6);
     if (!this.cracked.broken)
       for (const d of this.dyn) if (d.ch === 'X' && d.r === 4) L.light(d.c * T + 8 - camX, d.r * T + 8 - camY, 14, 0.35);
     // Ledges, slabs and floors keep a faint lit lip, so the way stays readable beyond your lantern.

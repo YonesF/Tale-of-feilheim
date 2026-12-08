@@ -817,7 +817,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     const result = await cdp.evaluate<Record<string, unknown>>(`(() => {
       const DT = 1 / 60;
       const g = window.__game;
-      const pc = g;
+      const pc = g.pc;
       g.loop.stop();
 
       const reset = (opts = {}) => {
@@ -1340,7 +1340,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     const trace = await cdp.evaluate<Record<string, string[]>>(`(() => {
       const DT = 1 / 60;
       const g = window.__game;
-      const pc = g;
+      const pc = g.pc;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
