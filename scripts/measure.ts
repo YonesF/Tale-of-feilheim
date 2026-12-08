@@ -821,6 +821,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const cb = g.combat;
       const lt = g.loot;
       const tp = g.traps;
+      const gr = g;
       g.loop.stop();
 
       const reset = (opts = {}) => {
@@ -852,7 +853,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.foes = [];
         pc.facing = 1;
         const x = opts.x ?? 120;
-        const groundY = g.groundBelow(x);
+        const groundY = gr.groundBelow(x);
         g.player.x = x;
         g.player.y = groundY - g.player.h;
         g.player.vx = 0;
@@ -1349,6 +1350,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const lt = g.loot;
       const tp = g.traps;
       const ar = g.bossArena;
+      const gr = g;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -1437,7 +1439,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         pc.coyote = opts.coyote ?? 0.1;
         pc.buffer = 0;
         const x = opts.x ?? 120;
-        const groundY = g.groundBelow(x);
+        const groundY = gr.groundBelow(x);
         g.player.x = x;
         g.player.y = opts.y ?? groundY - g.player.h;
         g.player.vx = opts.vx ?? 0;
@@ -1681,6 +1683,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const lt = g.loot;
       const tp = g.traps;
       const ar = g.bossArena;
+      const gr = g;
       g.loop.stop();
 
       const makeSeeded = (seed) => {
@@ -1727,7 +1730,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       };
 
       const placePlayer = (x, yOpt) => {
-        const groundY = g.groundBelow(x);
+        const groundY = gr.groundBelow(x);
         g.player.x = x;
         g.player.y = yOpt !== undefined ? yOpt : groundY - g.player.h;
         g.player.vx = 0;
@@ -2142,10 +2145,10 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         for (let s = 0; s < 3; s++) {
           g.input.pressed.add('attack');
           for (let i = 0; i < 18; i++) {
-            stepCombatFrame(bladeAndBreakables, [], () => 'w:' + g.cracked.hits + '/' + (g.cracked.broken ? 1 : 0));
+            stepCombatFrame(bladeAndBreakables, [], () => 'w:' + gr.cracked.hits + '/' + (gr.cracked.broken ? 1 : 0));
           }
         }
-        if (!g.cracked.broken) throw new Error('combatTrace: hollow wall did not break (hits=' + g.cracked.hits + ')');
+        if (!gr.cracked.broken) throw new Error('combatTrace: hollow wall did not break (hits=' + gr.cracked.hits + ')');
 
         // ── Segment 5: cryptHazards ─────────────────────────────────────────
         // - timed spike (damage + upward bounce vy = -230)
@@ -2315,6 +2318,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const lt = g.loot;
       const tp = g.traps;
       const ar = g.bossArena;
+      const gr = g;
       g.loop.stop();
 
       // Preload Aurelheim BEFORE any segment opens a chest or defeats the Guardian so no
@@ -2406,7 +2410,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       };
 
       const placePlayer = (x, yOpt) => {
-        const groundY = g.groundBelow(x);
+        const groundY = gr.groundBelow(x);
         g.player.x = x;
         g.player.y = yOpt !== undefined ? yOpt : groundY - g.player.h;
         g.player.vx = 0;
@@ -2867,6 +2871,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const lt = g.loot;
       const tp = g.traps;
       const ar = g.bossArena;
+      const gr = g;
       g.loop.stop();
 
       // Preload Aurelheim BEFORE any crypt segment enters so no async load resolves mid-trace.
@@ -2959,7 +2964,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       };
 
       const placePlayer = (x, yOpt) => {
-        const groundY = g.groundBelow(x);
+        const groundY = gr.groundBelow(x);
         g.player.x = x;
         g.player.y = yOpt !== undefined ? yOpt : groundY - g.player.h;
         g.player.vx = 0;
@@ -3037,9 +3042,9 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.update(DT);
         g.render(1);
         const p = g.player;
-        const cols = g.map.cols;
+        const cols = gr.map.cols;
         const slabStrings = tp.crumbles.map(
-          (s) => s.c + ',' + s.r + ',' + s.state + ',' + s.t + ',' + g.cells[s.r * cols + s.c],
+          (s) => s.c + ',' + s.r + ',' + s.state + ',' + s.t + ',' + gr.cells[s.r * cols + s.c],
         );
         out.push(
           p.x + ',' + p.y + ',' + p.vx + ',' + p.vy + ',' + (p.grounded ? 1 : 0) +
@@ -3069,7 +3074,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         for (let i = 0; i < 64; i++) stepTrapFrame(slabs);
         const s53 = tp.crumbles.find((s) => s.c === 53 && s.r === 10);
         const s54 = tp.crumbles.find((s) => s.c === 54 && s.r === 10);
-        if (!s53 || !s54 || s53.state !== 2 || s54.state !== 2 || g.cells[10 * g.map.cols + 53] !== 0) {
+        if (!s53 || !s54 || s53.state !== 2 || s54.state !== 2 || gr.cells[10 * gr.map.cols + 53] !== 0) {
           throw new Error('trapTrace: (53,10)-(54,10) did not fall cleanly');
         }
         // Advance quietly through empty mid-wait (t ~ 0.55 -> 2.55) keeping player safely on pillar (57,10)
@@ -3080,7 +3085,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         for (let i = 0; i < 120; i++) g.update(DT);
         // Record fade-in (t > 2.6) and return to whole (t > 3.0)
         for (let i = 0; i < 36; i++) stepTrapFrame(slabs);
-        if (s53.state !== 0 || s54.state !== 0 || g.cells[10 * g.map.cols + 53] !== 2) {
+        if (s53.state !== 0 || s54.state !== 0 || gr.cells[10 * gr.map.cols + 53] !== 2) {
           throw new Error('trapTrace: (53,10)-(54,10) did not return to OneWay after 3 s');
         }
 
@@ -3317,7 +3322,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.foes = [];
         stepTrapFrame(pendulumAndReload);
         const rebuilt53 = tp.crumbles.find((s) => s.c === 53 && s.r === 10);
-        if (!rebuilt53 || rebuilt53.state !== 0 || g.cells[10 * g.map.cols + 53] !== 2 || tp.spikes.length === 0) {
+        if (!rebuilt53 || rebuilt53.state !== 0 || gr.cells[10 * gr.map.cols + 53] !== 2 || tp.spikes.length === 0) {
           throw new Error('trapTrace: crypt reload did not restore slabs/spikes');
         }
 
@@ -3359,6 +3364,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const lt = g.loot;
       const tp = g.traps;
       const ar = g.bossArena;
+      const gr = g;
       g.loop.stop();
 
       // Preload Aurelheim BEFORE any segment runs so no async import resolves mid-trace.
@@ -3460,7 +3466,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       };
 
       const placePlayer = (x, yOpt) => {
-        const groundY = g.groundBelow(x);
+        const groundY = gr.groundBelow(x);
         g.player.x = x;
         g.player.y = yOpt !== undefined ? yOpt : groundY - g.player.h;
         g.player.vx = 0;
@@ -3543,13 +3549,13 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.render(1);
         const p = g.player;
         const aDef = g.area.arena;
-        const cols = g.map.cols;
+        const cols = gr.map.cols;
         const gateParts = [];
         for (const [col, st] of ar.gates) {
           let cellStr = '';
           if (aDef) {
             const arr = [];
-            for (let r = aDef.rows[0]; r <= aDef.rows[1]; r++) arr.push(g.cells[r * cols + col]);
+            for (let r = aDef.rows[0]; r <= aDef.rows[1]; r++) arr.push(gr.cells[r * cols + col]);
             cellStr = arr.join('');
           }
           gateParts.push(col + ':' + (st.closed ? 1 : 0) + ':' + st.k + ':' + cellStr);
