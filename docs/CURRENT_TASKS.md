@@ -21,20 +21,46 @@ These decisions shape later work. Their details and recommendations are in
 
 | # | ID | Task | Priority | Depends on |
 | ---: | --- | --- | --- | --- |
-| 1 | T-006 | Split `game.ts`, step 1: player controller | P0 | T-002 (done), T-004 (done) |
-| 2 | T-007 | Fix BUG-001 (panel overflow) | P1 | — |
-| 3 | T-008 | Fix BUG-002 (hidden toasts) | P1 | — |
-| 4 | T-009 | Pause menu, settings, UI components | P1 | T-003 (done) |
-| 5 | T-010 | Gamepad support | P1 | T-009 (focus navigation) |
+| 1 | T-023 | Split `game.ts`, step 2: combat resolution | P0 | T-006 (done); needs owner approval (rule 2) |
+| 2 | T-024 | Split `game.ts`, step 3: pickups and economy | P0 | T-006 (done), T-023; needs owner approval (rule 2) |
+| 3 | T-025 | Split `game.ts`, step 4: traps | P0 | T-006 (done), T-023; needs owner approval (rule 2) |
+| 4 | T-007 | Fix BUG-001 (panel overflow) | P1 | — |
+| 5 | T-008 | Fix BUG-002 (hidden toasts) | P1 | — |
+| 6 | T-009 | Pause menu, settings, UI components | P1 | T-003 (done) |
+| 7 | T-010 | Gamepad support | P1 | T-009 (focus navigation) |
 
-### T-006 Split `game.ts`, step 1: player controller
+### T-023 Split `game.ts`, step 2: combat resolution
 
-- Extract movement, the jump and dash state, the attack state and the player's animation selection into
-  `src/game/systems/player.ts`, behind a narrow interface.
-- No behaviour change. It is verified by the tests, the smoke test, regression checklist steps 3, 6 and 7, and
-  identical harness measurements.
-- **Done when** `game.ts` has shrunk by the extracted code and nothing else changed. The next extractions (combat
-  resolution, pickups, traps) are written up as T-0xx tasks.
+- Extract player health/damage state (`hp`, `ward`, `inv`, `hurtT`, `shoveT`, `hurtFlash`, `dying`) and combat
+  resolution (`vulnerable`, `hurtBox()`, `hurtPlayer()`, `shove()`, `die()`, `resolveBlade()`, `impact()`) out of
+  `Game` into `src/game/systems/combat.ts`, behind a narrow Node-safe host interface, with no behaviour change.
+- Keep `g.player`, `g.hp` and `g.foes` reachable as before (or route moved fields through one harness alias commit on
+  untouched code first, keeping `tests/balance-baseline.json` byte-identical).
+- Add Node unit tests covering damage, ward absorption, invulnerability, knockback, shove, Bloodstone blade damage,
+  hit-once-per-swing, urn/cracked-wall/barricade hits and lethal damage.
+- **Done when** `game.ts` has shrunk by the extracted combat code, `check`, `test`, `build`, `smoke` and `measure` pass
+  with an unchanged `tests/balance-baseline.json`, and regression checklist steps 3, 7, 8, 9 and 11 pass.
+
+### T-024 Split `game.ts`, step 3: pickups and economy
+
+- Extract pickup state (`pickups`) and logic (`drop()`, `relicFrom()`, `updatePickups()`, `drawPickups()`, including
+  the 40-soul cap, Blessing of Souls multiplier, flask healing and relic pickup collection) out of `Game` into
+  `src/game/systems/pickups.ts`, behind a narrow Node-safe host interface, preserving the `SaveManager.markDirty()`
+  debounced write path and the exact `Math.random()` call order.
+- Add Node unit tests covering soul drop cap, Blessing of Souls multiplier, flask drop chance and heal amount, urn
+  drops and relic collection (leaving BUG-005 tracked under T-019 unless separately approved).
+- **Done when** `game.ts` has shrunk by the extracted pickup code, `check`, `test`, `build`, `smoke` and `measure` pass
+  with an unchanged `tests/balance-baseline.json`, and regression checklist steps 8 and 12 pass.
+
+### T-025 Split `game.ts`, step 4: traps
+
+- Extract trap state (`spikes`, `crumbles`, `safe`, `returning`, `cracked` shake) and logic (`spikePhase()`,
+  `updateTraps()`, `bladeHead()`, `pitReturn()`, plus safe-footing capture and trap drawing) out of `Game` into
+  `src/game/systems/traps.ts`, behind a narrow Node-safe host interface, with no behaviour change.
+- Add Node unit tests covering timed-spike phases, pit-spike safe-footing return, crumbling-slab collapse and
+  regeneration (including two-tile pairs and player-blocking check) and pendulum blade head sweep and hit radius.
+- **Done when** `game.ts` has shrunk by the extracted trap code, `check`, `test`, `build`, `smoke` and `measure` pass
+  with an unchanged `tests/balance-baseline.json`, and crypt trap traversal (regression checklist steps 6–7) passes.
 
 ### T-007 Fix BUG-001 (panel overflow)
 
@@ -98,3 +124,4 @@ These decisions shape later work. Their details and recommendations are in
 | T-003 | Save v1 | 2026-12-07 | `src/game/systems/save.ts` (version 1, `migrate()`, `SaveStore`, `SaveManager`), `.g-notice` in `GameUI`/`game.css`, wired in `Game` with debounced writes (1000 ms + flush on area change, exit, `visibilitychange`, `pagehide`), v0 backup with retry on failure, timestamped corrupted backup with fresh v1 recovery (read-only only if backup fails), and newer-version read-only protection. Verified by 9 Node tests (`tests/save.test.ts`), 4 browser harness scenarios (plus `390×844`/`844×390`/`1280×720` layout checks), `check`, `test` (24/24), `build`, and `smoke`. Pays off TD-003; implements D-016 |
 | T-004 | Balance data tables | 2026-12-08 | Added `scripts/measure.ts` (`npm run measure`, reusing shared `scripts/lib/cdp.ts`) + `tests/balance-baseline.json`, then extracted all documented gameplay balance numbers unchanged into typed, deep-frozen, unit-commented tables in `src/game/data/` (`freeze.ts`, `player.ts`, `relics.ts`, `drops.ts`, `feilheim.ts`, and lazy-loaded `aurelheim.ts` via `AurelheimBundle`). Kept `PHYS` and `ALDRIC_*` re-exports so existing tests pass untouched; pinned every table in `tests/balance.test.ts`. Verified by `check`, `test` (28/28), `build` (separate `aurelheim` chunk preserved), `smoke` (5/5) and exact `measure` baseline match. Pays off TD-002; implements R-D3 ([design/DIFFICULTY_AND_BALANCE.md](design/DIFFICULTY_AND_BALANCE.md#configuration-implemented)) |
 | T-005 | Foe registry | 2026-12-08 | Extended `scripts/measure.ts` + `tests/balance-baseline.json` with deterministic area-spawn snapshots and Node attack cycles for Cursed Crow and Aurelheim knights, added stateless `FoeRegistry` in `src/game/combat/registry.ts`, `FEILHEIM_FOES` in `combat/foes.ts`, and `AURELHEIM_FOES` in `aurelheim/foes.ts` (exposed on `AurelheimBundle`, dropping the 5 unused foe classes), switched `Game.spawnFoe()` to the registry with `attachAurelheim()` and kind-keyed `wireBoss()`, widened `FoeKind` to open `string`, and added 5 Node tests in `tests/foe-registry.test.ts`. Verified by `check`, `test` (33/33), `build` (separate `aurelheim` chunk, 0 Aurelheim foe strings in main chunk), `smoke` (5/5) and exact `measure` match. Implements D-025; partially pays off TD-004 |
+| T-006 | Split `game.ts`, step 1: player controller | 2026-12-08 | Added `pc` alias and a 10-segment seeded player trace (`759` frames) to `scripts/measure.ts` + `tests/balance-baseline.json` on untouched code first, then extracted player movement, jump/coyote/buffer, dash/afterimages, swing state/`bladeBox()`, animation selection and player drawing into Node-safe `PlayerController` in `src/game/systems/player.ts` (326 lines) behind `PlayerHost`/`PlayerInput`, shrinking `src/game/game.ts` from 2,925 to 2,761 lines (−164) with the shared `g.player` `Body` intact and zero per-frame allocations. Added 8 Node tests in `tests/player.test.ts` pinned against `tests/balance-baseline.json` and wrote up T-023–T-025. Verified by `check`, `test` (41/41), `build` (separate `aurelheim` chunk preserved), `smoke` (5/5), exact `measure` match (baseline byte-identical from step 1b to HEAD) and live CDP regression steps 3, 6 and 7. Implements D-026; partially pays off TD-001 |

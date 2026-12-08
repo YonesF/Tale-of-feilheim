@@ -9,19 +9,19 @@ starting point is [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 
 | Item | State |
 | --- | --- |
-| Current phase | **Phase 1 (M1, Core foundation) in progress.** T-001, T-015, T-002, T-003, T-004 and T-005 done; T-006 is next |
-| Last change | T-005: Foe registry (`src/game/combat/registry.ts`), `FEILHEIM_FOES` and lazy-loaded `AURELHEIM_FOES`, `Game.spawnFoe()` switched from `switch` to registry with `wireBoss()`, open `FoeKind`, 5 Node tests (`tests/foe-registry.test.ts`), plus area-spawn snapshots and foe attack cycles in `scripts/measure.ts` (2026-12-08; D-025, TD-004 partial) |
-| Before that | T-004: Balance data tables (`src/game/data/`, `tests/balance.test.ts`, `scripts/measure.ts`, TD-002); T-003: Save v1 (`src/game/systems/save.ts`, D-016, TD-003); T-002: browser smoke test; T-001 & T-015: git repo, `.gitattributes`, `.editorconfig`, `LICENSE` (see CHANGELOG.md) |
+| Current phase | **Phase 1 (M1, Core foundation) in progress.** T-001, T-015, T-002, T-003, T-004, T-005 and T-006 done; T-023 (next `game.ts` split, needs approval) or T-007 is next |
+| Last change | T-006: Split `game.ts`, step 1 — extracted `PlayerController` into `src/game/systems/player.ts` (326 lines) behind Node-safe `PlayerHost`/`PlayerInput`, shrinking `src/game/game.ts` from 2,925 to 2,761 lines (−164); added 10-segment seeded player trace (`759` frames) to `scripts/measure.ts`, 8 Node tests in `tests/player.test.ts`, and tasks T-023–T-025 (2026-12-08; D-026, TD-001 partial) |
+| Before that | T-005: Foe registry (`src/game/combat/registry.ts`, D-025, TD-004 partial); T-004: Balance data tables (`src/game/data/`, `tests/balance.test.ts`, `scripts/measure.ts`, TD-002); T-003: Save v1 (`src/game/systems/save.ts`, D-016, TD-003); T-002: browser smoke test; T-001 & T-015: git repo, `.gitattributes`, `.editorconfig`, `LICENSE` (see CHANGELOG.md) |
 | Version control | **Local git repository on `main`** (D-023; no remote). `.gitattributes` enforces LF in the index and marks binary files |
-| Waiting on the owner | Q-001–Q-005, Q-007–Q-013, Q-015 in [DECISION_LOG.md](DECISION_LOG.md#open-questions) (Q-006, Q-014, D-016 and D-025 resolved). Urgent: Q-002–Q-005 before M2. In order: [READING_ROADMAP.md](READING_ROADMAP.md#stage-2-decide-what-unblocks-the-work-now-the-owner) |
-| Next task | T-006 (Split `game.ts`, step 1: player controller), then the queue in [CURRENT_TASKS.md](CURRENT_TASKS.md) |
+| Waiting on the owner | Q-001–Q-005, Q-007–Q-013, Q-015 in [DECISION_LOG.md](DECISION_LOG.md#open-questions) (Q-006, Q-014, D-016, D-025 and D-026 resolved). Urgent: Q-002–Q-005 before M2. In order: [READING_ROADMAP.md](READING_ROADMAP.md#stage-2-decide-what-unblocks-the-work-now-the-owner) |
+| Next task | T-023 (Split `game.ts`, step 2: combat resolution; needs approval) or T-007 (Fix BUG-001) in [CURRENT_TASKS.md](CURRENT_TASKS.md) |
 
 ## System status
 
 | System | Status | Changes in |
 | --- | --- | --- |
 | Engine (loop, input, renderer, physics, feel, light, particles) | `[IMPLEMENTED]` | M1: input sources, seeded RNG |
-| Player combat and movement | `[IMPLEMENTED]`, data in `src/game/data/` (T-004) | M1: player controller split (T-006); M3: abilities |
+| Player combat and movement | `[IMPLEMENTED]`, data in `src/game/data/` (T-004), `PlayerController` in `systems/player.ts` (T-006, D-026) | M1: combat resolution split (T-023); M3: abilities |
 | Enemies (6 types) and bosses (2) | `[IMPLEMENTED]`, `FoeRegistry` in `combat/registry.ts` (T-005, D-025) | M2: elites, mini-boss, realm modules (boss wiring) |
 | Areas: kingdom, 3 interiors, crypt, Aurelheim | `[IMPLEMENTED]` | M2: hub services, descent chambers |
 | Shrines, death, respawn, blessings | `[IMPLEMENTED]` | M2: D-009 rules, blessing choice |
@@ -39,14 +39,15 @@ starting point is [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 
 | Check | Result | When |
 | --- | --- | --- |
-| `npm run check` | Clean | 2026-12-08, T-005 |
-| `npm test` | 33/33 pass (includes 5 foe-registry tests, 4 balance pin tests and 9 Save v1 tests) | 2026-12-08, T-005 |
-| `npm run build` | OK (art 135.9 KiB; separate `dist/bundle/aurelheim-*.js` lazy chunk preserved; 0 Aurelheim foe strings in `index-*.js`) | 2026-12-08, T-005 |
-| `npm run smoke` | 5/5 pass (Chrome) | 2026-12-08, T-005 |
-| `npm run measure` | Exact match against `tests/balance-baseline.json` (Node foes/bosses + attack cycles; browser movement/blade/dash/health/drops + seeded area-spawn snapshots across all 6 areas) | 2026-12-08, T-005 |
+| `npm run check` | Clean | 2026-12-08, T-006 |
+| `npm test` | 41/41 pass (includes 8 `PlayerController` tests, 5 foe-registry tests, 4 balance pin tests and 9 Save v1 tests) | 2026-12-08, T-006 |
+| `npm run build` | OK (art 135.9 KiB; separate `dist/bundle/aurelheim-*.js` lazy chunk preserved; 0 Aurelheim bundle/foe/audio code in `index-*.js`) | 2026-12-08, T-006 |
+| `npm run smoke` | 5/5 pass (Chrome) | 2026-12-08, T-006 |
+| `npm run measure` | Exact match against `tests/balance-baseline.json` (Node foes/bosses + attack cycles; browser balance values, seeded area-spawn snapshots and 10-segment seeded player trace / `759` frames) | 2026-12-08, T-006 |
+| Regression checklist (steps 3, 6, 7) | Scripted over CDP against live Vite dev server (`localStorage['yf:sound'] = 'off'`): walk, short/full jump, ground/air dash, dummy hitstop + sparks, crypt title card + combat tip (shown and cleared) + first shrine blessing, invulnerability blink and death → shrine respawn (`~2.68 s` incl. slowmo/fade, full HP); 0 console/network errors | 2026-12-08, T-006 |
 | Browser harness (Save v1) | 4/4 scenarios pass: full v0 migration + backup, corrupted timestamped backup + fresh v1 recovery + `.g-notice` checked at `390×844`, `844×390`, `1280×720`, newer version untouched/read-only, soul debounce (0 writes during 15-soul burst → 1 write after 1.25 s; immediate flush on area change, `pagehide`, exit) | 2026-12-07, T-003 |
-| `git ls-files --eol` | 123 text files `i/lf` (66 `w/lf`, 57 portfolio-copied `w/crlf`); 35 binary files `i/-text w/-text` | 2026-12-07, T-001 |
-| Docs against the code | Links and anchors across `CLAUDE.md` and `docs/` checked by script; all resolve | 2026-12-08, T-005 |
+| `git ls-files --eol` | Every new and changed file `i/lf`; portfolio-copied files retain `w/crlf` on disk | 2026-12-08, T-006 |
+| Docs against the code | Links and anchors across `CLAUDE.md` and `docs/` checked by script; all resolve | 2026-12-08, T-006 |
 | Browser playtest | Title, movement, combat, panels, exits, Aurelheim chunk | 2026-12-07, extraction session ([PROJECT_AUDIT.md](PROJECT_AUDIT.md#scope-and-method)) |
 | Performance baseline | **Not measured** | T-012 |
 | Full playthrough (crypt, Guardian, Aurelheim, Aldric) in this build | **Not done** | Regression checklist / T-012 |

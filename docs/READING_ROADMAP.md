@@ -4,16 +4,16 @@ Which docs to read and follow, and in what order: now, and at each milestone. [I
 which doc owns which topic; this file is the route through them. It follows
 [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md): when the milestones change, change this route to match.
 
-**You are here (2026-12-08):** M0 is delivered, Q-006, Q-014, D-016 and D-025 are decided (D-023, D-024, D-016,
-D-025), and M1 is underway. T-001 (version control), T-015 (`.editorconfig`), T-002 (browser smoke test), T-003
-(Save v1), T-004 (balance data tables) and T-005 (foe registry) are done. **Next: T-006 (Split `game.ts`, step 1:
-player controller)** in Stage 3; Stage 2 still needs Q-002–Q-005 before M2. Update this line when a stage or a
-milestone is done.
+**You are here (2026-12-08):** M0 is delivered, Q-006, Q-014, D-016, D-025 and D-026 are decided (D-023, D-024, D-016,
+D-025, D-026), and M1 is underway. T-001 (version control), T-015 (`.editorconfig`), T-002 (browser smoke test), T-003
+(Save v1), T-004 (balance data tables), T-005 (foe registry) and T-006 (Split `game.ts`, step 1: player controller) are
+done. **Next: T-023 (combat resolution split, needs approval) or T-007 (BUG-001)** in Stage 3; Stage 2 still needs
+Q-002–Q-005 before M2. Update this line when a stage or a milestone is done.
 
 ```mermaid
 flowchart LR
   S1["1 · Get your bearings<br/>CLAUDE.md, status,<br/>vision, audit"] --> S2["2 · Decide<br/>Q-002 to Q-005<br/>before M2"]
-  S2 --> S3["3 · Build M1<br/>T-006 next, and<br/>each task's docs"]
+  S2 --> S3["3 · Build M1<br/>T-023 / T-007 next,<br/>and each task's docs"]
   S3 --> S4["4 · Design M2<br/>the whole game first,<br/>then each system"]
   S4 --> S5["5 · Later<br/>one set of docs<br/>per milestone"]
   style S2 stroke-width:3px
@@ -83,7 +83,7 @@ M1 makes the code safe to grow without changing how the game plays
 | T-003 Save v1 *(done 2026-12-07)* | [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#persistence); D-016 |
 | T-004 Balance data tables *(done 2026-12-08)* | [DIFFICULTY_AND_BALANCE.md](design/DIFFICULTY_AND_BALANCE.md#configuration-implemented), [COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md#player-kit-implemented), [ENEMY_DESIGN.md](design/ENEMY_DESIGN.md#roster-implemented) |
 | T-005 Foe registry *(done 2026-12-08)* | [ENEMY_DESIGN.md](design/ENEMY_DESIGN.md#enemy-data-and-registry-m1) |
-| T-006 Split `game.ts` | [SYSTEM_DEPENDENCIES.md](SYSTEM_DEPENDENCIES.md), [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#target-architecture-proposed), the [regression checklist](production/TESTING_AND_QA.md#regression-checklist-proposed) |
+| T-006 Split `game.ts`, step 1 *(done 2026-12-08)*; next: T-023–T-025 | [SYSTEM_DEPENDENCIES.md](SYSTEM_DEPENDENCIES.md), [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#target-architecture-proposed), the [regression checklist](production/TESTING_AND_QA.md#regression-checklist-proposed) |
 | T-007, T-008 Panel and toast bugs | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#known-problems); BUG-001 and BUG-002 in [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md#known-bugs) |
 | T-009 Pause menu and settings | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#screens-to-build-proposed), [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md#settings-to-build-proposed) |
 | T-010 Gamepad | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#principles-proposed); the input budget in [COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md#proposed-expansions-proposed) |

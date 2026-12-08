@@ -8,10 +8,10 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, Save v1 | `[IMPLEMENTED]`, 33 tests |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, Save v1 | `[IMPLEMENTED]`, 41 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, a panel, Esc to title, second Begin, no console/network errors | `[IMPLEMENTED]` T-002 |
-| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops and area-spawn snapshots against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005 |
+| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots and a 10-segment seeded player trace (`759` frames) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006 |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
 | Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
 | Release QA | Platform checklists | Desktop builds, Steam features | `[PROPOSED]` M9 |
@@ -47,11 +47,27 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 **`tests/foe-registry.test.ts`:**
 
 - verifies every foe placed in any Feilheim or Aurelheim area (`buildWorld()` via a `url.ts` shim for TD-020, plus
-  `buildAurelheim()`) has a registered entry in `FEILHEIM_FOES` / `AURELHEIM_FOES`;
+  `buildAurelheim()`) has a registered entry in `FEILHEIM_FOES` / `AURELHEIM_FOES` and checks each of the 9 known kinds
+  is placed;
 - checks each entry's `create(x, y, ctx)` produces a `Foe` matching `def.kind` and honours `ctx.tileSize` (Crow roam
   bounds) and `ctx.flags.guardian` (Guardian defeated state);
 - checks unknown/missing kinds spawn nothing (`null`), re-registering an identical entry is a no-op, conflicting
   entries throw, and a standalone fake foe registers with only its own class, data and entry.
+
+**`tests/player.test.ts`:**
+
+- drives `PlayerController` (`src/game/systems/player.ts`) on a small flat `TileMap` with a stub `PlayerHost` and
+  asserts exact equality against `tests/balance-baseline.json` where scenarios match:
+  - 1 s run distance and velocity cap (base and Wanderer's Grace);
+  - full vs short-cut jump apex and air frames;
+  - coyote jump within the 0.1 s ledge window and late refusal after the window;
+  - jump buffer before landing;
+  - one air dash per airtime with landing refill;
+  - dash distance, duration, shield and cooldown across all 4 Phantom Sigil × Blessing of Wind combinations, plus
+    solid-wall bounce cancellation (`0.3 s` cooldown);
+  - `bladeBox()` reach and swing chain/completion frames;
+  - jumping during a swing preserves the active hitbox before `BLADE.activeEnd` and cancels the swing tail from
+    `BLADE.activeEnd` onwards.
 
 **`tests/save.test.ts`:**
 
@@ -103,9 +119,15 @@ exiting non-zero on any mismatch:
   (`kingdom`, `hall`, `library`, `guild`, `crypt` with Guardian undefeated and defeated, and `aurelheim` via `Game`'s
   own bundle loader) recording each spawned foe's kind, position, HP, damage, state, facing, random phase, `isBoss`,
   Crow roam bounds, and Guardian/Aldric hook attachment.
+- **Seeded player trace (browser, fresh page after all measurements above):** drives `g.input`, `g.update(1 / 60)` and
+  `g.render(1)` across 10 deterministic segments (`759` frames total: `idle`, `walk`, `jump`, `jumpBuffer`, `coyote`,
+  `swing`, `dash`, `inFrameHit`, `panelMidJump`, `deathMidSwing`). Each frame records only observable output — `g.player`
+  (`x`, `y`, `vx`, `vy`, `grounded`), `g.hp`, `g.cam.x`, every `hero.*` and `fx.slash.*` renderer call (key, position,
+  flip, alpha, tint) and the per-frame `Math.random()` call count — stored as compact strings so mismatches name the
+  exact segment, frame and field.
 
-- `[PROPOSED]` Run `npm run measure` before and after every change to gameplay code (refactors such as T-006 should
-  keep an exact match; intentional balance changes update `tests/balance-baseline.json` via
+- `[PROPOSED]` Run `npm run measure` before and after every change to gameplay code (refactors such as T-006 and
+  T-023–T-025 should keep an exact match; intentional balance changes update `tests/balance-baseline.json` via
   `npm run measure -- --update` alongside `tests/balance.test.ts`). This is a proposal and does not change the
   Definition of Done in `CLAUDE.md`.
 
@@ -165,7 +187,9 @@ g.loop.start();                             // hand the clock back
   1. `g.enter('crypt', 'portal', false)`, then set `g.portalAppearT = 1`.
   2. Reset `g.fade = { a: 0, dir: 0, then: null }` and `g.transitioning = false`.
   3. Call `g.enterAurelheim()`.
-- **Read state** from `g.player`, `g.hp`, `g.foes`, `g.save` and `g.loop.perf`.
+- **Read state** from `g.player`, `g.hp`, `g.foes`, `g.save` and `g.loop.perf` (all stay on `g` as before). Player
+  movement, dash, swing and animation state lives on `g.pc` (`facing`, `coyote`, `buffer`, `atk`, `atkBuffer`, `dash`,
+  `dashBuffer`, `dashCd`, `dashShield`, `airDash`, `anim`, `ghosts`, `ghostT`, `bladeBox()`; T-006, D-026).
 - **Use it for** exact situations (a frame-perfect dash through an attack, a boss phase) and for measuring. It does
   not replace playing by hand.
 - In a narrow browser pane, real-size screenshots need a larger window or a headless browser.

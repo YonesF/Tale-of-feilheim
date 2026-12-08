@@ -3,6 +3,61 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-08: Player controller extraction and seeded player trace (T-006, D-026, TD-001)
+
+### Added
+
+- `src/game/systems/player.ts` (326 lines): Node-safe `PlayerController` behind `PlayerHost` and `PlayerInput`,
+  owning player movement, jump/coyote/buffer, dash and afterimages, swing timers and `bladeBox()`, animation selection
+  (with step sound), and player drawing, mutating the shared `g.player` `Body` in place with zero per-frame
+  allocations and narrow per-event clear methods (`clearGhosts`, `clearActionsOnEnter`, `clearActionsOnHurt`,
+  `clearAttack`, `clearActionsOnDeath`).
+- `tests/player.test.ts`: 8 Node unit tests driving `PlayerController` on a flat `TileMap` with a stub `PlayerHost`
+  and pinning exact values from `tests/balance-baseline.json` (run speed cap base & Wanderer's Grace, full vs short-cut
+  jump apex, coyote window & late refusal, jump buffer, one air dash per airtime + landing refill, all 4 Phantom Sigil
+  × Blessing of Wind dash combinations + wall-bounce cooldown, blade box + swing chain, and jump preserving an active
+  swing while cancelling the swing tail).
+- Seeded player trace in `scripts/measure.ts` (and recorded once into `tests/balance-baseline.json` on untouched code):
+  10 segments (`759` frames total: `idle`, `walk`, `jump`, `jumpBuffer`, `coyote`, `swing`, `dash`, `inFrameHit`,
+  `panelMidJump`, `deathMidSwing`) recording observable `g.player`, `g.hp`, `g.cam.x`, `hero.*`/`fx.slash.*` renderer
+  calls and per-frame `Math.random()` call counts, with segment/frame/field mismatch reporting.
+
+### Changed
+
+- T-005 follow-ups (before T-006):
+  - `tests/foe-registry.test.ts`: check membership for each of the 9 known placed foe kinds instead of an exact count of
+    9, so placing the next new foe does not fail it.
+  - `docs/design/ENEMY_DESIGN.md` & `docs/TECHNICAL_DEBT.md`: added step 4 on area-spawn baseline refresh when placing
+    a new foe, and recorded `TD-021` (`KingAldric.phase` shadowing `Foe.phase`).
+- `scripts/measure.ts`: routed moved player state through a single `const pc = g;` alias per `cdp.evaluate` block on
+  untouched code first, then switched only those two alias lines to `const pc = g.pc;` during extraction.
+- `src/game/game.ts`: wired `this.pc = new PlayerController(this.player, host)` and removed the extracted player state,
+  movement/jump/dash/swing timing, afterimages, animation and drawing code, shrinking `game.ts` from 2,925 to 2,761
+  lines (−164 lines).
+- Docs updated for D-026 (Implemented), TD-001 (Partial), TD-013 (updated), TD-022 (proposed pre-combat `stunned`
+  hit-frame animation quirk), T-006 (Done), and new tasks T-023 (combat resolution), T-024 (pickups and economy) and
+  T-025 (traps): `docs/DECISION_LOG.md`, `docs/TECHNICAL_DEBT.md`, `docs/design/COMBAT_SYSTEM.md`,
+  `docs/TECHNICAL_ARCHITECTURE.md`, `docs/SYSTEM_DEPENDENCIES.md`, `CLAUDE.md`, `docs/production/TESTING_AND_QA.md`,
+  `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/DEVELOPMENT_ROADMAP.md` and `docs/READING_ROADMAP.md`.
+
+### Verified
+
+- Baseline integrity: 0 pre-existing values changed when recording `browser.trace` on untouched code (`7f9237e`);
+  `tests/balance-baseline.json` remained byte-identical from `7f9237e` to `HEAD`; `git diff 7f9237e HEAD -- scripts`
+  touches only the two `const pc = g;` → `const pc = g.pc;` alias lines.
+- `npm run check`: clean.
+- `npm test`: 41/41 pass (8 new `PlayerController` tests; existing test suites untouched apart from the T-005 follow-up
+  in `tests/foe-registry.test.ts`).
+- `npm run build`: succeeded (art 135.9 KiB; separate `dist/bundle/aurelheim-*.js` 52.34 kB lazy chunk preserved; 0
+  Aurelheim bundle/foe/audio code in `dist/bundle/index-*.js`).
+- `npm run smoke`: 5/5 passed (Chrome).
+- `npm run measure`: exact match against `tests/balance-baseline.json` (including all 759 trace frames).
+- Regression checklist steps 3, 6 and 7 run scripted over CDP against a live Vite dev server (`localStorage['yf:sound']
+  = 'off'`, 0 console/network errors) with screenshots verified for hitstop sparks, crypt title card + combat tip,
+  invulnerability blink and death → shrine respawn.
+- `git ls-files --eol`: every new and changed file is `i/lf`.
+- Link and anchor check across `CLAUDE.md` and `docs/`: all local links and anchors resolve.
+
 ## 2026-12-08: Foe registry and extended spawn/cycle measurements (T-005, D-025, TD-004)
 
 ### Added

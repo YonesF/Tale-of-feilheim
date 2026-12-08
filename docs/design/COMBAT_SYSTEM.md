@@ -7,7 +7,10 @@ Single source of truth for the player's moves, timings, damage and hit rules, an
 ## Player kit `[IMPLEMENTED]`
 
 All values live in `src/game/data/player.ts` and `src/game/data/relics.ts` (moved unchanged in T-004, pinned by
-`tests/balance.test.ts` and `npm run measure`).
+`tests/balance.test.ts` and `npm run measure`). Player movement, jump/coyote/buffer, dash, swing state and
+`bladeBox()`, afterimages, animation selection and drawing live in `src/game/systems/player.ts` (`PlayerController`,
+T-006, D-026); health, damage (`hurtPlayer()`, `shove()`, `die()`) and combat resolution (`resolveBlade()`, `impact()`)
+stay in `src/game/game.ts` until T-023.
 
 ### Movement (`PHYS` in `src/game/data/player.ts`, re-exported from `src/game/engine/physics.ts`)
 

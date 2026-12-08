@@ -40,6 +40,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-023 | 2026-12-07 | Version control: local git repo on `main`, English imperative commits, one logical change per commit, no remote | Implemented |
 | D-024 | 2026-12-07 | Proprietary licence (`LICENSE`, Yones Feili, all rights reserved); CV and portrait stay committed until Q-002 | Implemented |
 | D-025 | 2026-12-08 | Foe registry: stateless `{ def: { kind }, create(x, y, ctx) }` entries per realm, open `FoeKind`, boss wiring kept in `Game` until D-015 | Implemented |
+| D-026 | 2026-12-08 | Player controller extraction: move movement, jump, dash, swing, afterimages, animation and drawing into Node-safe `PlayerController` (`src/game/systems/player.ts`) behind `PlayerHost`, with `g.pc` harness alias | Implemented |
 
 ### D-001: A standalone game project
 
@@ -203,6 +204,38 @@ The places stay; the portfolio panels go.
     one kind-keyed step (`Game.wireBoss()`) until realm modules arrive (D-015, TD-005).
 - **Consequences:** adding a new foe no longer touches `Game` or `world/types.ts` (TD-004 partially paid; entity-kind
   handlers, area registration, `AreaId` and boss wiring remain open). D-014 and D-015 stay Proposed.
+
+### D-026: Player controller extraction (T-006)
+
+- **Approval:** approved by the owner on 2026-12-08 through the T-006 prompt.
+- **What moved:** into `src/game/systems/player.ts` (`PlayerController`, 326 lines):
+  - State: `facing`, `coyote`, `buffer`, `atkBuffer`, `atk`, `dash`, `dashBuffer`, `dashCd`, `dashShield`, `airDash`,
+    `anim`, `ghosts`, `ghostT`.
+  - Logic: jump/attack/dash buffering (after `Game` handles interaction), `startAttack()`, `startDash()`, run/dash/stun
+    velocity step, coyote/jump/jump-cut/apex gravity, `moveBody()` with dash wall bounce and landing dust, swing timing
+    and `bladeBox()`, afterimage ageing, animation state machine with step sound, and player drawing (afterimages, hero
+    with blink alpha, hurt tint, slash).
+- **The interface:**
+  - Node-safe: no `window`, `document` or `import.meta.env` at import time; no per-frame hot-path allocations.
+  - Shares the exact same `Body` object exposed as `g.player` (never reassigned), so the `World` API and playtest
+    harness stay unchanged.
+  - Side effects and relic/blessing checks pass through `PlayerHost` (`sfx`, `landingDust`, `dashBurst`,
+    `onTriedStrike`, `onTriedDash`, `hasRelic`, `hasWindBlessing`), and read-only input through `PlayerInput` (`isDown`,
+    `wasPressed`), so `tests/player.test.ts` drives the controller in Node on a flat `TileMap`.
+  - Narrow per-event clears (`clearGhosts`, `clearActionsOnEnter`, `clearActionsOnHurt`, `clearAttack`,
+    `clearActionsOnDeath`) preserve the exact reset semantics of `buildArea()`, `enter()`, `hurtPlayer()`, `shove()`,
+    `die()` and `startAldricDefeat()` — no blanket `reset()`.
+- **What stays in `Game` (for later tasks):** health and damage (`hp`, `ward`, `inv`, `hurtT`, `shoveT`, `hurtFlash`,
+  `hurtPlayer()`, `shove()`, `die()`, `vulnerable`, `hurtBox()`), combat resolution (`resolveBlade()`, `impact()` —
+  T-023), pickups (`drop()`, `relicFrom()`, `updatePickups()` — T-024), traps and pit safe-footing (`spikes`,
+  `crumbles`, `updateTraps()`, `bladeHead()`, `pitReturn()` — T-025), interaction/tips, camera, HUD, arenas, Aurelheim
+  and the defeat sequence.
+- **Harness alias:** `scripts/measure.ts` routes moved player state through one `const pc = g.pc;` alias per
+  `cdp.evaluate` block (introduced on untouched code as `const pc = g;` before extraction) and records a 10-segment
+  seeded player trace (`759` frames) verified against an unchanged `tests/balance-baseline.json`.
+- **Consequences:** `src/game/game.ts` shrinks from 2,925 to 2,761 lines (−164 lines; TD-001 partially paid), player
+  movement/dash/jump/swing mechanics are directly unit-tested in Node (`tests/player.test.ts`), and D-014 and D-015 stay
+  Proposed.
 
 ## Open questions
 
