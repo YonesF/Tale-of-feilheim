@@ -21,28 +21,24 @@ These decisions shape later work. Their details and recommendations are in
 
 | # | ID | Task | Priority | Depends on |
 | ---: | --- | --- | --- | --- |
-| 1 | T-025 | Split `game.ts`, step 4: traps | P0 | T-006, T-023, T-024 (done); needs owner approval (rule 2) |
+| 1 | T-026 | Split `game.ts`, step 5: arena and boss flow | P0 | T-006, T-023, T-024, T-025 (done); needs owner approval (rule 2) |
 | 2 | T-007 | Fix BUG-001 (panel overflow) | P1 | — |
 | 3 | T-008 | Fix BUG-002 (hidden toasts) | P1 | — |
 | 4 | T-009 | Pause menu, settings, UI components | P1 | T-003 (done) |
 | 5 | T-010 | Gamepad support | P1 | T-009 (focus navigation) |
 
-### T-025 Split `game.ts`, step 4: traps
+### T-026 Split `game.ts`, step 5: arena and boss flow `[PROPOSED]`
 
-- Extract trap state (`spikes`, `crumbles`, `safe`, `returning`, `cracked` shake) and logic (`spikePhase()`,
-  `updateTraps()`, `bladeHead()`, `pitReturn()`, plus safe-footing capture and trap drawing) out of `Game` into
-  `src/game/systems/traps.ts`, behind a narrow Node-safe host interface calling `PlayerCombat` (`vulnerable`,
-  `hurtBox()`, `hurtPlayer()`, `hp`, `inv`), with no behaviour change.
-- **Breakables proposal (TD-023):** urns have already moved into `Loot.strikeUrns()` (T-024, D-028). `cracked` /
-  `hitWall()` (hollow wall dynamic tiles, `save.progress.flags.ossuary` and `ossuary` unlock) sits next to
-  `cracked.shake` in `updateTraps()` and can either move with dynamic area tiles here / in the area-loader extraction,
-  while Aurelheim barricades move into `RealmModule` (T-022, D-015), all reached from `PlayerCombat.resolveBlade()` via
-  `CombatHost.strikeBreakables()`.
-- Add Node unit tests covering timed-spike phases, pit-spike safe-footing return (including while invulnerable),
-  crumbling-slab collapse and regeneration (including two-tile pairs and player-blocking check) and pendulum blade head
-  sweep and hit radius.
-- **Done when** `game.ts` has shrunk by the extracted trap code, `check`, `test`, `build`, `smoke` and `measure` pass
-  with an unchanged `tests/balance-baseline.json`, and crypt trap traversal (regression checklist steps 6–7) passes.
+- Extract the arena and boss-flow state (`arena`, `gates`, `boss`, `shocks`) and logic (`setGate()`, `updateArena()`
+  for gate animation and boss lock-in, `blockByBoss()`, `winBoss()`, shockwave update/rendering, portcullis gate
+  drawing, and Guardian boss-hook wiring — keeping Aurelheim's `aldric`, `defeatSeq` and `au*` state ready for
+  `RealmModule` in T-022 / D-015, or behind narrow hooks as agreed on approval) out of `Game` into
+  `src/game/systems/arena.ts` behind a narrow Node-safe host interface, with no behaviour change.
+- Follow the established extraction pattern (T-006, T-023–T-025): harness alias and seeded trace proved against
+  intentional breaks on untouched code first, small behaviour-preserving commits, and Node unit tests in
+  `tests/arena.test.ts`.
+- **Done when** `game.ts` has shrunk by the extracted arena/boss-flow code, `check`, `test`, `build`, `smoke` and
+  `measure` pass with an unchanged `tests/balance-baseline.json`, and regression checklist steps 9 and 11 pass.
 
 ### T-007 Fix BUG-001 (panel overflow)
 
@@ -109,3 +105,4 @@ These decisions shape later work. Their details and recommendations are in
 | T-006 | Split `game.ts`, step 1: player controller | 2026-12-08 | Added `pc` alias and a 10-segment seeded player trace (`759` frames) to `scripts/measure.ts` + `tests/balance-baseline.json` on untouched code first, then extracted player movement, jump/coyote/buffer, dash/afterimages, swing state/`bladeBox()`, animation selection and player drawing into Node-safe `PlayerController` in `src/game/systems/player.ts` (326 lines) behind `PlayerHost`/`PlayerInput`, shrinking `src/game/game.ts` from 2,925 to 2,761 lines (−164) with the shared `g.player` `Body` intact and zero per-frame allocations. Added 8 Node tests in `tests/player.test.ts` pinned against `tests/balance-baseline.json` and wrote up T-023–T-025. Verified by `check`, `test` (41/41), `build` (separate `aurelheim` chunk preserved), `smoke` (5/5), exact `measure` match (baseline byte-identical from step 1b to HEAD) and live CDP regression steps 3, 6 and 7. Implements D-026; partially pays off TD-001 |
 | T-023 | Split `game.ts`, step 2: combat resolution | 2026-12-08 | Added `cb` alias and a 6-segment seeded combat trace (`669` frames) to `scripts/measure.ts` + `tests/balance-baseline.json` on untouched code first and verified all 10 intentional breaks (11 variants) failed `measure`, then extracted health/ward/inv/stun/flash/dying state, timers, `vulnerable`, `hurtBox()`, `hurtPlayer()`, `shove()`, `die()`, `resolveBlade()` (against foes) and `impact()` into Node-safe `PlayerCombat` in `src/game/systems/combat.ts` (163 lines) behind `CombatHost` (with non-foe breakables kept in `Game.strikeBreakables()`, proposed under TD-023), shrinking `src/game/game.ts` from 2,761 to 2,678 lines (−83). Added 9 Node tests in `tests/combat.test.ts` pinned against `tests/balance-baseline.json`. Verified by `check`, `test` (50/50), `build` (separate `aurelheim` chunk preserved), `smoke` (5/5), exact `measure` match (baseline byte-identical from step 1b `3389084` to HEAD) and live CDP regression steps 3, 7, 8, 9 and 11. Implements D-027; partially pays off TD-001 |
 | T-024 | Split `game.ts`, step 3: pickups and economy | 2026-12-08 | Added `lt` alias and a 5-segment seeded loot trace (`369` frames) to `scripts/measure.ts` + `tests/balance-baseline.json` on untouched code first and verified all 12 intentional breaks failed `measure` (after tuning the urn segment seed to `0x10a5` in `1d82156`), then extracted pickups, `soulSfxT`, `drop()`, `relicFrom()`, `grant()`, `updatePickups()`, pickup drawing/glows/crypt lights and breakable urns (`strikeUrns()`) into Node-safe `Loot` in `src/game/systems/pickups.ts` (233 lines) behind `LootHost`, shrinking `src/game/game.ts` from 2,678 to 2,555 lines (−123; −370 total since before T-006) while keeping BUG-005 intact for T-019. Added 8 Node tests in `tests/pickups.test.ts` pinned against `tests/balance-baseline.json` and logged TD-025 proposal. Verified by `check`, `test` (58/58), `build` (separate `aurelheim` chunk preserved), `smoke` (5/5), exact `measure` match (baseline byte-identical from `1d82156` to HEAD) and live CDP regression steps 8, 9 and 12 (with 7 screenshots). Implements D-028; partially pays off TD-001 and TD-023 |
+| T-025 | Split `game.ts`, step 4: traps | 2026-12-08 | Added `tp` alias and a 5-segment seeded trap trace (`533` frames) to `scripts/measure.ts` + `tests/balance-baseline.json` on untouched code first and verified all 12 intentional breaks failed `measure`, then extracted crumbling slabs, spike pits, timed spikes, pendulum helpers (`bladeHead()`), `pitReturn()`, safe-footing capture and slab/crypt-rim drawing into Node-safe `Traps` in `src/game/systems/traps.ts` (236 lines) behind `TrapsHost` (keeping the hollow wall, arena gates, Aurelheim obstacles, `STONE` and `RIM` in `Game` without duplication), shrinking `src/game/game.ts` from 2,555 to 2,444 lines (−111; −481 total since before T-006). Added 9 Node tests in `tests/traps.test.ts` against `PLAYER_HEALTH.hazards` and `tests/balance-baseline.json`, logged TD-026 proposal and proposed T-026 (arena and boss flow). Verified by `check`, `test` (67/67), `build` (separate `aurelheim` chunk preserved), `smoke` (5/5), exact `measure` match (baseline byte-identical from `a8ebef3` to HEAD) and live CDP regression steps 6–7 + Trial of Steps crossing (with 8 screenshots). Implements D-029; partially pays off TD-001 |

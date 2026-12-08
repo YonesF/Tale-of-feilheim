@@ -8,10 +8,10 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, Save v1 | `[IMPLEMENTED]`, 58 tests |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, Save v1 | `[IMPLEMENTED]`, 67 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, a panel, Esc to title, second Begin, no console/network errors | `[IMPLEMENTED]` T-002 |
-| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames) and 5-segment seeded loot trace (`369` frames) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-023, T-024 |
+| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames) and 5-segment seeded trap trace (`533` frames) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-023, T-024, T-025 |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
 | Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
 | Release QA | Platform checklists | Desktop builds, Steam features | `[PROPOSED]` M9 |
@@ -120,6 +120,26 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 - storage errors never throw, and `SaveManager` retries a failed v0 backup before any write (skipping writes while it
   still fails).
 
+**`tests/traps.test.ts`:**
+
+- drives `Traps` (`src/game/systems/traps.ts`) with a stub `TrapsHost`, real `PlayerCombat`, real `PlayerController`,
+  real `Feel` and shared `Body` on a test-owned `TileMap` + `Uint8Array` cells, asserting exact equality with
+  `PLAYER_HEALTH.hazards` and `tests/balance-baseline.json` (`browser.health`):
+  - `spikePhase()` 2.4 s cycle, exact `1.1` / `1.5` / `2.3` boundaries and `0.04 s` column stagger;
+  - timed spikes safe in phases 0 and 1, hurt + `-230 px/s` bounce in phase 2 after damage, and vulnerability gating;
+  - spike pits damaging and returning, returning without damage while invulnerable, killing without return at 1 heart,
+    and ignoring dash shield with `inv = 0`;
+  - first overlapping spike ending the loop on a small map where a timed spike sits beside a pit;
+  - hazard gate skipping spikes and pendulums while `!playerActive()` or `returning`;
+  - crumbling slabs cracking with adjacent partner (no partner sfx, 1-frame array-order offset), falling after `0.5 s`
+    (`Cell.Air` + stone burst), and returning after `3 s` (`Cell.OneWay`) unless blocked, then immediately when clear;
+  - pendulums (`bladeHead()` with/without defaults, `140 px` horizontal reach gate, exact `pendulumHitRadius` boundary,
+    vulnerability gate and knockback source in both swing directions);
+  - safe footing mutating `safe` in place only when grounded on two `Cell.Solid` cells (refusing `Cell.OneWay`, ledges,
+    airborne, `returning` and `dying`);
+  - `pitReturn()` setting `returning`, starting fade through host, reading `safe` live in the callback, zeroing
+    velocity, snapping `prev` through host and clearing `returning`.
+
 Tests load the real modules and the committed atlas (`src/generated/atlas.ts`, `public/art/*.png` through
 `scripts/lib/png-decode.ts`). After changing art, run `npm run art` before `npm test`.
 
@@ -175,9 +195,15 @@ exiting non-zero on any mismatch:
   `blessingAndCompaction`, `flasks`, `relics`, `aurelheimKeepsake`). Each frame records player/combat/camera/save
   state, `saveWrites` (wrapping `g.saves.markDirty`), `fxEmits` (wrapping `g.fx.emit`), `rngCalls`, title text, and
   compact 64-bit hashes (`<len>#<hex>`) of `pickups`, pickup `draws`, `glows` and crypt `lights`.
+- **Seeded trap trace (browser, fresh page after the loot trace):** `browser.trapTrace` drives `g.input`,
+  `g.update(1 / 60)` and `g.render(1)` across 5 deterministic segments (`533` frames total: `slabs`, `safeFooting`,
+  `timedSpikes`, `spikePits`, `pendulumAndReload`). Each frame records player/combat/camera state, `safe`/`returning`,
+  `fade` (`a`, `dir`), `prev` (`x`, `y`), `rngCalls`, `fxEmits`, drawn pendulum head/angle (wrapping
+  `g.r.ctx.translate` and `g.r.ctx.rotate`), and compact 64-bit hashes (`<len>#<hex>`) of all slabs (`c, r, state, t`,
+  cell), trap sprite `draws` (`tile.spikes-*`, `tile.crumble-*`) and crypt rim `edges` (`g.lighting.edge`).
 
-- `[PROPOSED]` Run `npm run measure` before and after every change to gameplay code (refactors such as T-006, T-023,
-  T-024 and T-025 should keep an exact match; intentional balance changes update `tests/balance-baseline.json` via
+- `[PROPOSED]` Run `npm run measure` before and after every change to gameplay code (refactors such as T-006 and
+  T-023–T-026 should keep an exact match; intentional balance changes update `tests/balance-baseline.json` via
   `npm run measure -- --update` alongside `tests/balance.test.ts`). This is a proposal and does not change the
   Definition of Done in `CLAUDE.md`.
 
@@ -205,7 +231,10 @@ Run it before marking a gameplay or UI task done; skip the parts the change cann
 6. Descend into the crypt:
    - the title card appears;
    - resting at the first shrine grants a blessing;
-   - the hint and tip appear once.
+   - the hint and tip appear once;
+   - cross the Trial of Steps (columns 47–74): crumbling slabs crack, fall and return; the pendulum swings and hits
+     fairly; jump-dash across the gap; timed spikes cycle and bounce when bared; falling onto pit spikes returns you
+     to the last solid footing.
 7. Take damage: invulnerability blinks; die on purpose; respawn at the shrine after about 2.3 s with full health.
 8. Break an urn; collect souls; pick up a flask when hurt.
 9. Guardian (with a save where it is not beaten): the gates close; phase two roars; victory opens the gates; a relic
@@ -237,12 +266,13 @@ g.loop.start();                             // hand the clock back
   1. `g.enter('crypt', 'portal', false)`, then set `g.portalAppearT = 1`.
   2. Reset `g.fade = { a: 0, dir: 0, then: null }` and `g.transitioning = false`.
   3. Call `g.enterAurelheim()`.
-- **Read state** from `g.player`, `g.foes`, `g.ents`, `g.maxHp`, `g.save` and `g.loop.perf` (all stay on `g`). Player
-  movement, dash, swing and animation state lives on `g.pc` (`facing`, `coyote`, `buffer`, `atk`, `atkBuffer`, `dash`,
-  `dashBuffer`, `dashCd`, `dashShield`, `airDash`, `anim`, `ghosts`, `ghostT`, `bladeBox()`; T-006, D-026). Player
-  health, damage and combat resolution state lives on `g.combat` (`hp`, `ward`, `inv`, `hurtT`, `shoveT`, `hurtFlash`,
-  `dying`, `vulnerable`, `hurtBox()`, `hurtPlayer()`, `shove()`; T-023, D-027). Pickups, drops and relic spawning live
-  on `g.loot` (`pickups`, `drop()`, `relicFrom()`; T-024, D-028).
+- **Read state** from `g.player`, `g.foes`, `g.ents`, `g.fade`, `g.time`, `g.cracked`, `g.maxHp`, `g.save` and
+  `g.loop.perf` (all stay on `g`). Player movement, dash, swing and animation state lives on `g.pc` (`facing`,
+  `coyote`, `buffer`, `atk`, `atkBuffer`, `dash`, `dashBuffer`, `dashCd`, `dashShield`, `airDash`, `anim`, `ghosts`,
+  `ghostT`, `bladeBox()`; T-006, D-026). Player health, damage and combat resolution state lives on `g.combat` (`hp`,
+  `ward`, `inv`, `hurtT`, `shoveT`, `hurtFlash`, `dying`, `vulnerable`, `hurtBox()`, `hurtPlayer()`, `shove()`; T-023,
+  D-027). Pickups, drops and relic spawning live on `g.loot` (`pickups`, `drop()`, `relicFrom()`; T-024, D-028).
+  Level traps, pit return and safe footing live on `g.traps` (`safe`, `returning`, `crumbles`, `spikes`; T-025, D-029).
 - **Use it for** exact situations (a frame-perfect dash through an attack, a boss phase) and for measuring. It does
   not replace playing by hand.
 - In a narrow browser pane, real-size screenshots need a larger window or a headless browser.

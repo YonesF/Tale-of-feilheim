@@ -19,6 +19,7 @@ src/main.ts
  │       ├─ systems/player.ts ── engine/physics.ts, data/player.ts, data/relics.ts, engine/core.ts (types), combat/types.ts (types), scripts/sound.ts (types) (PlayerController, PlayerHost; no browser globals)
  │       ├─ systems/combat.ts ── data/player.ts, data/relics.ts, combat/types.ts, engine/physics.ts (types), engine/feel.ts (types), combat/foes.ts (types), systems/player.ts (types), scripts/sound.ts (types) (PlayerCombat, CombatHost; no browser globals)
  │       ├─ systems/pickups.ts ── data/player.ts, data/relics.ts, data/drops.ts, combat/types.ts, engine/physics.ts (types), engine/core.ts (types), engine/feel.ts (types), engine/light.ts (types), systems/player.ts (types), systems/combat.ts (types), systems/save.ts (types), scripts/sound.ts (types) (Loot, LootHost; no browser globals)
+ │       ├─ systems/traps.ts ── engine/physics.ts, data/player.ts, combat/types.ts, engine/core.ts (types), engine/light.ts (types), systems/combat.ts (types), scripts/sound.ts (types) (Traps, TrapsHost; no browser globals)
  │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types)
  │       ├─ systems/hud.ts ── data/relics.ts, generated/atlas.ts
  │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts
@@ -32,7 +33,7 @@ src/main.ts
  └─ scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
 scripts/build-art.ts ── scripts/art/*, scripts/lib/*  →  writes public/art/*, src/generated/*, public/favicon.svg
 scripts/smoke.ts, scripts/measure.ts ── scripts/lib/cdp.ts (headless Chromium/Edge over CDP)
-tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/save.ts, generated/atlas.ts, scripts/lib/png-decode.ts
+tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/traps.ts, systems/save.ts, generated/atlas.ts, scripts/lib/png-decode.ts
 ```
 
 **Boundaries that hold today:**
@@ -50,6 +51,10 @@ tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, 
   `data/aurelheim.ts` or `world/areas.ts` (`tileSize` is passed via constructor), shares `Game.player`,
   `PlayerCombat`, `Feel` and readonly `SaveV1`, and reaches `Game` (including dynamic save writes and particle emits)
   only through `LootHost`.
+- `systems/traps.ts` (`Traps`, D-029) has no browser globals at import time, imports nothing from `aurelheim/`,
+  `data/aurelheim.ts` or `world/areas.ts` (`tileSize` is passed via constructor), never caches `map`, `cells` or `ents`
+  across areas, shares `Game.player` and `PlayerCombat`, and reaches `Game` only through `TrapsHost` (without
+  duplicating `STONE` or `RIM`).
 - Aurelheim reaches `Game` only through its bundle object and the same `World` API.
 - Area files are pure data builders.
 

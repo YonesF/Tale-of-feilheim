@@ -43,6 +43,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-026 | 2026-12-08 | Player controller extraction: move movement, jump, dash, swing, afterimages, animation and drawing into Node-safe `PlayerController` (`src/game/systems/player.ts`) behind `PlayerHost`, with `g.pc` harness alias | Implemented |
 | D-027 | 2026-12-08 | Combat resolution extraction: move player health, damage, shove, die, `resolveBlade()` (foes) and `impact()` into Node-safe `PlayerCombat` (`src/game/systems/combat.ts`) behind `CombatHost`, with `g.combat` harness alias | Implemented |
 | D-028 | 2026-12-08 | Pickups, drops and urns extraction: move pickups, soul magnet, flask/relic collection, drops, relic grants, pickup rendering/lights and breakable urns into Node-safe `Loot` (`src/game/systems/pickups.ts`) behind `LootHost`, with `g.loot` harness alias | Implemented |
+| D-029 | 2026-12-08 | Traps extraction: move crumbling slabs, spike pits, timed spikes, pendulum helpers, pit return, safe-footing capture and slab/rim drawing into Node-safe `Traps` (`src/game/systems/traps.ts`) behind `TrapsHost`, with `g.traps` harness alias | Implemented |
 
 ### D-001: A standalone game project
 
@@ -304,6 +305,41 @@ The places stay; the portfolio panels go.
 - **Consequences:** `src/game/game.ts` shrinks from 2,678 to 2,555 lines (−123 lines; −370 lines total since before
   T-006; TD-001 and TD-023 partially paid), pickup/drop/urn rules are unit-tested in Node (`tests/pickups.test.ts`, 8
   tests), BUG-005, TD-021 and TD-022 stay unchanged, and D-014 and D-015 stay Proposed.
+
+### D-029: Traps extraction (T-025)
+
+- **Approval:** approved by the owner on 2026-12-08 through the T-025 prompt. The next split (T-026, arena and boss
+  flow) needs its own approval.
+- **What moved:** into `src/game/systems/traps.ts` (`Traps`, 236 lines):
+  - State & types: `crumbles` (`Crumble`), `spikes` (`SpikeTile`), `safe`, `returning` and `PendulumTarget`.
+  - Setup & resets: `clearForArea()`, `addCrumble()`, `addSpike()`, `clearReturningOnEnter()`, `setSafeOnEnter()`.
+  - Logic & drawing: `spikePhase()`, `bladeHead()`, `recordSafeFooting()`, `updateSlabs()`, `updateHazards()`,
+    `pitReturn()`, `drawSlabs()` and `drawRims()`.
+- **The interface:**
+  - Node-safe: no `window`, `document` or `import.meta.env` at import time; nothing imported from `src/game/aurelheim/`,
+    `src/game/data/aurelheim.ts`, or `src/game/world/areas.ts` (`tileSize` is passed to the constructor so TD-020 stays
+    isolated); no new per-frame allocations (`bladeHead()` still returns a fresh tuple).
+  - Holds the shared `Body` (`g.player`) and `PlayerCombat` directly; `map`, `cells` and `ents` are passed per call so
+    `Traps` never holds area arrays across transitions.
+  - Side effects and live game-state checks pass through `TrapsHost` (`sfx`, `stoneBurst` supplying `STONE` through
+    `Game.burst()` without duplicating `STONE`, `time`, `playerActive`, `startPitFade` replacing `Game.fade`,
+    `snapPrev`), and `RIM` is passed into `drawRims()` without duplication.
+  - Moved members keep the names used by the harness (`safe`, `returning`, `crumbles`, `spikes`), and
+    `PlayerCombat`'s `returning` getter reads `game.traps.returning` live.
+- **What stays in `Game`:** `fade` (including the `returning ? 5 : 4` speed check), `prev`, `time`, `cells`, `map`,
+  `ents`, `reduced`, `playerActive()`, `STONE` and `RIM`; `dyn` and its `drawDynamicTiles()` loop (timed spikes calling
+  `this.traps.spikePhase()`); `drawEnt()`'s pendulum drawing (calling `this.traps.bladeHead()`); the hollow wall
+  (`cracked`, `hitWall()`, with `cracked.shake` ticking in `Game.update()` between `traps.updateSlabs()` and
+  `traps.updateHazards()`, waiting for the area-loader extraction under TD-023); arena gates (T-026); and Aurelheim's
+  barricades and pressure-plate gate (T-022, D-015).
+- **Harness alias and trap trace:** `scripts/measure.ts` routes moved trap state through one `const tp = g.traps;`
+  alias per `cdp.evaluate` block (introduced on untouched code as `const tp = g;`) and adds a 5-segment (`533`-frame)
+  seeded trap trace (`browser.trapTrace`, recording drawn pendulum heads via `ctx.translate`/`ctx.rotate` wrappers)
+  proved against all 12 intentional breaks before extraction, with `tests/balance-baseline.json` byte-identical from
+  commit `a8ebef3` to `HEAD`.
+- **Consequences:** `src/game/game.ts` shrinks from 2,555 to 2,444 lines (−111 lines; −481 lines total since before
+  T-006; TD-001 partially paid), trap rules are unit-tested in Node (`tests/traps.test.ts`, 9 tests), inline trap
+  timings are proposed under TD-026, BUG-005 / TD-021 / TD-022 stay unchanged, and D-014 and D-015 stay Proposed.
 
 ## Open questions
 

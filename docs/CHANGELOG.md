@@ -3,6 +3,64 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-08: Traps extraction and seeded trap trace (T-025, D-029, TD-001)
+
+### Added
+
+- `src/game/systems/traps.ts` (236 lines): Node-safe `Traps` behind `TrapsHost` (no browser globals, zero Aurelheim
+  imports, no `world/areas.ts` import), owning `crumbles` (`Crumble`), `spikes` (`SpikeTile`), `safe`, `returning`,
+  `PendulumTarget`, `clearForArea()`, `addCrumble()`, `addSpike()`, `clearReturningOnEnter()`, `setSafeOnEnter()`,
+  `spikePhase()`, `bladeHead()`, `recordSafeFooting()`, `updateSlabs()`, `updateHazards()`, `pitReturn()`, `drawSlabs()`
+  and `drawRims()`.
+- `tests/traps.test.ts`: 9 Node unit tests driving `Traps` with a stub `TrapsHost`, real `PlayerCombat`, real
+  `PlayerController`, real `Feel` and shared `Body` on a test-owned `TileMap` + cell grid, asserting exact equality
+  against `PLAYER_HEALTH.hazards` and `tests/balance-baseline.json` (`browser.health`).
+- Seeded trap trace (`browser.trapTrace`) in `scripts/measure.ts` (recorded once on untouched code, commit `a8ebef3`):
+  5 segments (`533` frames total: `slabs`, `safeFooting`, `timedSpikes`, `spikePits`, `pendulumAndReload`) hashing
+  slabs, trap sprites and crypt rim edges, recording drawn pendulum heads via `ctx.translate`/`ctx.rotate` wrappers,
+  and proved against all 12 intentional breaks before extraction.
+
+### Changed
+
+- T-024 follow-ups (`369cc59`, `9fde68b`): fixed D-028's `unlockRelicsAchievement` host name in `docs/DECISION_LOG.md`,
+  updated hitstop/shake locations in `docs/design/DIFFICULTY_AND_BALANCE.md`, and strengthened the pre-move soul radius
+  and rising-relic boundary assertions in `tests/pickups.test.ts`.
+- `scripts/measure.ts`: routed moved trap state (`returning`, `safe`) through `const tp = g;` per `cdp.evaluate` block
+  on untouched code first (`4b0e42a`), then switched only those five alias lines to `const tp = g.traps;` during
+  extraction (`5de9bd5`).
+- `src/game/game.ts`: wired `this.traps = new Traps(this.player, this.combat, T, host)`, pointed `PlayerCombat`'s
+  `returning` getter and the fade speed check at `this.traps.returning`, split trap updates around `this.cracked.shake`
+  (keeping the hollow wall, arena gates, Aurelheim obstacles, `STONE` and `RIM` in `Game` without duplication), and
+  delegated slab/rim drawing and `spikePhase()`/`bladeHead()` calls to `this.traps`, shrinking `game.ts` from 2,555 to
+  2,444 lines (−111 lines; −481 total since before T-006).
+- Docs updated for D-029 (Implemented), TD-001 (Partial), TD-013 (67 tests + trap trace), TD-023 (reworded remaining
+  hollow wall plan), new proposal TD-026 (inline trap timings and geometry), T-025 (Done), new proposal T-026 (arena
+  and boss flow), and Trial of Steps sub-bullet under regression step 6: `docs/DECISION_LOG.md`,
+  `docs/TECHNICAL_DEBT.md`, `docs/design/DIFFICULTY_AND_BALANCE.md`, `docs/TECHNICAL_ARCHITECTURE.md`,
+  `docs/SYSTEM_DEPENDENCIES.md`, `CLAUDE.md`, `docs/production/TESTING_AND_QA.md`, `docs/CURRENT_TASKS.md`,
+  `docs/DEVELOPMENT_STATUS.md`, `docs/DEVELOPMENT_ROADMAP.md` and `docs/READING_ROADMAP.md`.
+
+### Verified
+
+- Baseline integrity: 0 pre-existing values changed when recording `browser.trapTrace` on untouched code (`a8ebef3`);
+  all 12 intentional breaks caught on first run before extraction; `tests/balance-baseline.json` remained
+  byte-identical from `a8ebef3` to `HEAD`; `git diff a8ebef3 HEAD -- scripts` touches only the five `const tp = g;` →
+  `const tp = g.traps;` alias lines.
+- `npm run check`: clean.
+- `npm test`: 67/67 pass (9 new `Traps` tests; existing tests untouched apart from the two step-0 additions in
+  `tests/pickups.test.ts`).
+- `npm run build`: succeeded (separate `dist/bundle/aurelheim-*.js` lazy chunk preserved; 0 Aurelheim
+  bundle/foe/render/audio code in `dist/bundle/index-*.js`).
+- `npm run smoke`: 5/5 passed (Chrome).
+- `npm run measure`: exact match against `tests/balance-baseline.json` (including all 759 player-trace, 669
+  combat-trace, 369 loot-trace and 533 trap-trace frames).
+- Regression checklist steps 6 and 7 plus a crossing of the Trial of Steps (columns 47–74) run scripted over CDP
+  against a live Vite dev server (`localStorage['yf:sound'] = 'off'`, 0 console/network errors) with 8 screenshots
+  verified (slab pair cracking, fallen and back; bared timed spikes with hurt bounce; pit return mid-fade and back on
+  safe footing; pendulum hit; shrine respawn at full health).
+- `git ls-files --eol`: every new and changed file is `i/lf` with no `w/mixed`.
+- Link and anchor check across `CLAUDE.md` and `docs/`: all local links and anchors resolve.
+
 ## 2026-12-08: Pickups, drops and urns extraction and seeded loot trace (T-024, D-028, TD-001, TD-023)
 
 ### Added
