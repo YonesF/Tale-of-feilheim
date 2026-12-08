@@ -56,6 +56,7 @@ function flatMap(): TileMap {
 }
 
 interface ProbeWorld extends World {
+  time: number;
   drops: Array<{ souls: number; flaskChance: number }>;
   projectiles: Array<{ kind: string; vx: number; vy: number; damage?: number }>;
 }
@@ -210,6 +211,57 @@ function measureNode(): Record<string, unknown> {
     return { telegraphFrames, diveSpeed };
   });
 
+  const crowCycle = withRandom(0, () => {
+    const w = makeWorld(320);
+    const f = new Crow(320, 120, 200, 440);
+    const step = () => {
+      w.time += DT;
+      f.update(DT, w);
+    };
+    step(); // perch -> takeoff
+    let takeoffFrames = 0;
+    while (f.state === 'takeoff' && takeoffFrames < 200) {
+      step();
+      takeoffFrames++;
+    }
+    let hoverFrames = 0;
+    while (f.state === 'hover' && hoverFrames < 300) {
+      step();
+      hoverFrames++;
+    }
+    let cycleTelegraphFrames = 0;
+    while (f.state === 'telegraph' && cycleTelegraphFrames < 200) {
+      step();
+      cycleTelegraphFrames++;
+    }
+    let diveFrames = 0;
+    let diveActiveFrames = 0;
+    while (f.state === 'dive' && diveFrames < 200) {
+      if (f.attackBox() !== null) diveActiveFrames++;
+      step();
+      diveFrames++;
+    }
+    let recoverFrames = 0;
+    while (f.state === 'recover' && recoverFrames < 200) {
+      step();
+      recoverFrames++;
+    }
+    let postRecoverHoverFrames = 0;
+    while (f.state === 'hover' && postRecoverHoverFrames < 300) {
+      step();
+      postRecoverHoverFrames++;
+    }
+    return {
+      takeoffFrames,
+      hoverFrames,
+      cycleTelegraphFrames,
+      diveFrames,
+      diveActiveFrames,
+      recoverFrames,
+      postRecoverHoverFrames,
+    };
+  });
+
   // ── Forgotten Guardian ──
   const killGuardian = (dmg: number) =>
     withRandom(0, () => {
@@ -316,6 +368,46 @@ function measureNode(): Record<string, unknown> {
     });
   const rswordBase = killRsword(1);
   const rswordBlood = killRsword(2);
+  const rswordCycle = withRandom(0, () => {
+    const fPatrol = new RoyalSwordsman(320, floorY);
+    const wFar = makeWorld(800);
+    const pStartX = fPatrol.x;
+    fPatrol.update(DT, wFar);
+    const patrolSpeed = Math.abs(fPatrol.x - pStartX) / DT;
+
+    const fApproach = new RoyalSwordsman(320, floorY);
+    const wMid = makeWorld(400);
+    fApproach.update(DT, wMid); // patrol -> approach
+    const aStartX = fApproach.x;
+    fApproach.update(DT, wMid);
+    const approachSpeed = Math.abs(fApproach.x - aStartX) / DT;
+
+    const f = new RoyalSwordsman(320, floorY);
+    const wNear = makeWorld(340);
+    f.update(DT, wNear); // patrol -> approach
+    f.update(DT, wNear); // approach -> windup
+    let windupFrames = 0;
+    while (f.state === 'windup' && windupFrames < 200) {
+      f.update(DT, wNear);
+      windupFrames++;
+    }
+    let strikeActiveFrames = 0;
+    let strikeTotalFrames = 0;
+    let lungeVx = 0;
+    while (f.state === 'strike' && strikeTotalFrames < 200) {
+      const before = f.x;
+      if (f.attackBox() !== null) strikeActiveFrames++;
+      f.update(DT, wNear);
+      if (strikeTotalFrames === 0) lungeVx = Math.abs(f.x - before) / DT;
+      strikeTotalFrames++;
+    }
+    let recoverFrames = 0;
+    while (f.state === 'recover' && recoverFrames < 200) {
+      f.update(DT, wNear);
+      recoverFrames++;
+    }
+    return { patrolSpeed, approachSpeed, windupFrames, strikeActiveFrames, strikeTotalFrames, lungeVx, recoverFrames };
+  });
 
   // ── Aurelheim: Royal Sentinel ──
   const killRsent = (dmg: number) =>
@@ -333,6 +425,46 @@ function measureNode(): Record<string, unknown> {
     });
   const rsentBase = killRsent(1);
   const rsentBlood = killRsent(2);
+  const rsentCycle = withRandom(0, () => {
+    const fPatrol = new RoyalSentinel(320, floorY);
+    const wFar = makeWorld(800);
+    const pStartX = fPatrol.x;
+    fPatrol.update(DT, wFar);
+    const patrolSpeed = Math.abs(fPatrol.x - pStartX) / DT;
+
+    const fMarch = new RoyalSentinel(320, floorY);
+    const wMid = makeWorld(400);
+    fMarch.update(DT, wMid); // patrol -> march
+    const mStartX = fMarch.x;
+    fMarch.update(DT, wMid);
+    const marchSpeed = Math.abs(fMarch.x - mStartX) / DT;
+
+    const f = new RoyalSentinel(320, floorY);
+    const wNear = makeWorld(344);
+    f.update(DT, wNear); // patrol -> march
+    f.update(DT, wNear); // march -> windup
+    let windupFrames = 0;
+    while (f.state === 'windup' && windupFrames < 200) {
+      f.update(DT, wNear);
+      windupFrames++;
+    }
+    let bashActiveFrames = 0;
+    let bashTotalFrames = 0;
+    let lungeVx = 0;
+    while (f.state === 'bash' && bashTotalFrames < 200) {
+      const before = f.x;
+      if (f.attackBox() !== null) bashActiveFrames++;
+      f.update(DT, wNear);
+      if (bashTotalFrames === 0) lungeVx = Math.abs(f.x - before) / DT;
+      bashTotalFrames++;
+    }
+    let recoverFrames = 0;
+    while (f.state === 'recover' && recoverFrames < 200) {
+      f.update(DT, wNear);
+      recoverFrames++;
+    }
+    return { patrolSpeed, marchSpeed, windupFrames, bashActiveFrames, bashTotalFrames, lungeVx, recoverFrames };
+  });
 
   // ── Aurelheim: Dawn Archer ──
   const killRarch = (dmg: number) =>
@@ -364,6 +496,50 @@ function measureNode(): Record<string, unknown> {
       arrowDamage: proj.damage ?? 1,
     };
   });
+  const rarchCycle = withRandom(0, () => {
+    const w = makeWorld(460);
+    const f = new DawnArcher(320, floorY);
+    let initialCooldownFrames = 0;
+    while (f.state === 'watch' && initialCooldownFrames < 200) {
+      f.update(DT, w);
+      initialCooldownFrames++;
+    }
+    let cycleDrawFrames = 0;
+    while (f.state === 'draw' && cycleDrawFrames < 200) {
+      f.update(DT, w);
+      cycleDrawFrames++;
+    }
+    let recoverFrames = 0;
+    while (f.state === 'recover' && recoverFrames < 200) {
+      f.update(DT, w);
+      recoverFrames++;
+    }
+    let postShotCooldownFrames = 0;
+    while (f.state === 'watch' && postShotCooldownFrames < 200) {
+      f.update(DT, w);
+      postShotCooldownFrames++;
+    }
+
+    const wClose = makeWorld(350);
+    const fStep = new DawnArcher(320, floorY);
+    fStep.update(DT, wClose); // watch -> backstep
+    let backstepFrames = 0;
+    let backstepSpeed = 0;
+    while (fStep.state === 'backstep' && backstepFrames < 200) {
+      const before = fStep.x;
+      fStep.update(DT, wClose);
+      if (backstepFrames === 0) backstepSpeed = Math.abs(fStep.x - before) / DT;
+      backstepFrames++;
+    }
+    return {
+      initialCooldownFrames,
+      cycleDrawFrames,
+      recoverFrames,
+      postShotCooldownFrames,
+      backstepFrames,
+      backstepSpeed,
+    };
+  });
 
   // ── Aurelheim: Gilded Champion ──
   const killRchamp = (dmg: number) =>
@@ -378,6 +554,73 @@ function measureNode(): Record<string, unknown> {
     });
   const rchampBase = killRchamp(1);
   const rchampBlood = killRchamp(2);
+  const rchampCycle = withRandom(0, () => {
+    const fPatrol = new GildedChampion(320, floorY);
+    const wFar = makeWorld(800);
+    const pStartX = fPatrol.x;
+    fPatrol.update(DT, wFar);
+    const patrolSpeed = Math.abs(fPatrol.x - pStartX) / DT;
+
+    const fEngage = new GildedChampion(320, floorY);
+    const wMid = makeWorld(400);
+    fEngage.update(DT, wMid); // patrol -> engage
+    const eStartX = fEngage.x;
+    fEngage.update(DT, wMid);
+    const engageSpeed = Math.abs(fEngage.x - eStartX) / DT;
+
+    const f = new GildedChampion(320, floorY);
+    const wNear = makeWorld(350);
+    f.update(DT, wNear); // patrol -> engage
+    f.update(DT, wNear); // engage -> windup
+    let windupFrames = 0;
+    while (f.state === 'windup' && windupFrames < 200) {
+      f.update(DT, wNear);
+      windupFrames++;
+    }
+    let slash1ActiveFrames = 0;
+    let slash1TotalFrames = 0;
+    let slash1LungeVx = 0;
+    while (f.state === 'slash1' && slash1TotalFrames < 200) {
+      const before = f.x;
+      if (f.attackBox() !== null) slash1ActiveFrames++;
+      f.update(DT, wNear);
+      if (slash1TotalFrames === 0) slash1LungeVx = Math.abs(f.x - before) / DT;
+      slash1TotalFrames++;
+    }
+    let comboPauseFrames = 0;
+    while (f.state === 'comboPause' && comboPauseFrames < 200) {
+      f.update(DT, wNear);
+      comboPauseFrames++;
+    }
+    let slash2ActiveFrames = 0;
+    let slash2TotalFrames = 0;
+    let slash2LungeVx = 0;
+    while (f.state === 'slash2' && slash2TotalFrames < 200) {
+      const before = f.x;
+      if (f.attackBox() !== null) slash2ActiveFrames++;
+      f.update(DT, wNear);
+      if (slash2TotalFrames === 0) slash2LungeVx = Math.abs(f.x - before) / DT;
+      slash2TotalFrames++;
+    }
+    let recoverFrames = 0;
+    while (f.state === 'recover' && recoverFrames < 200) {
+      f.update(DT, wNear);
+      recoverFrames++;
+    }
+    return {
+      patrolSpeed,
+      engageSpeed,
+      windupFrames,
+      slash1ActiveFrames,
+      slash1TotalFrames,
+      slash1LungeVx,
+      comboPauseFrames,
+      slash2ActiveFrames,
+      slash2TotalFrames,
+      slash2LungeVx,
+      recoverFrames,
+    };
+  });
 
   // ── Aurelheim: King Aldric ──
   const measureAldricHits = (dmg: number) =>
@@ -489,6 +732,7 @@ function measureNode(): Record<string, unknown> {
       soulsMax: crowBaseMax.drop.souls,
       flaskChance: crowBaseMin.drop.flaskChance,
       ...crowTimings,
+      ...crowCycle,
     },
     guardian: {
       maxHp: guardBase.maxHp,
@@ -513,6 +757,7 @@ function measureNode(): Record<string, unknown> {
       soulsMin: rswordBase.drop.souls,
       soulsMax: rswordBase.drop.souls,
       flaskChance: rswordBase.drop.flaskChance,
+      ...rswordCycle,
     },
     rsent: {
       maxHp: rsentBase.maxHp,
@@ -523,6 +768,7 @@ function measureNode(): Record<string, unknown> {
       soulsMin: rsentBase.drop.souls,
       soulsMax: rsentBase.drop.souls,
       flaskChance: rsentBase.drop.flaskChance,
+      ...rsentCycle,
     },
     rarch: {
       maxHp: rarchBase.maxHp,
@@ -533,6 +779,7 @@ function measureNode(): Record<string, unknown> {
       soulsMax: rarchBase.drop.souls,
       flaskChance: rarchBase.drop.flaskChance,
       ...rarchShot,
+      ...rarchCycle,
     },
     rchamp: {
       maxHp: rchampBase.maxHp,
@@ -542,6 +789,7 @@ function measureNode(): Record<string, unknown> {
       soulsMin: rchampBase.drop.souls,
       soulsMax: rchampBase.drop.souls,
       flaskChance: rchampBase.drop.flaskChance,
+      ...rchampCycle,
     },
     aldric: {
       ...aldricTimings,
@@ -976,13 +1224,118 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       return { run, jump, blade, dash, health, drops };
     })()`);
 
+    // 7. Area spawn snapshots through Game's own enter() / enterAurelheim()
+    //    with a deterministic seeded Math.random() sequence. Runs after all
+    //    existing measurements so none of the earlier values can shift.
+    const spawns = await cdp.evaluate<Record<string, unknown>>(`(async () => {
+      const DT = 1 / 60;
+      const g = window.__game;
+      g.loop.stop();
+
+      const makeSeeded = (seed) => {
+        let s = seed >>> 0;
+        return () => {
+          s = (s + 0x6d2b79f5) >>> 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      };
+
+      const snapshotFoes = () =>
+        g.foes.map((f) => {
+          const rec = {
+            kind: f.kind,
+            x: f.x,
+            y: f.y,
+            hp: f.hp,
+            maxHp: f.maxHp,
+            damage: f.damage,
+            state: f.state,
+            facing: f.facing,
+            phase: f.phase,
+            isBoss: f.isBoss,
+          };
+          if (f.kind === 'crow') {
+            rec.roamX0 = f.x0;
+            rec.roamX1 = f.x1;
+          }
+          if (f.kind === 'guardian') {
+            rec.isGameBoss = g.boss === f;
+            rec.hasOnDefeat = typeof f.onDefeat === 'function';
+          }
+          if (f.kind === 'aldric') {
+            rec.isGameAldric = g.aldric === f;
+            rec.hasOnPhase2 = typeof f.onPhase2 === 'function';
+            rec.hasOnFinalOverwhelm = typeof f.onFinalOverwhelm === 'function';
+          }
+          return rec;
+        });
+
+      const origRandom = Math.random;
+      Math.random = makeSeeded(0x5eedf0e5);
+      try {
+        g.time = 0;
+        g.feel.reset();
+        g.fade = { a: 0, dir: 0, then: null };
+        g.transitioning = false;
+
+        g.save.progress.flags.guardian = false;
+        g.enter('kingdom', 'start', false);
+        const kingdom = snapshotFoes();
+
+        g.enter('hall', 'entry', false);
+        const hall = snapshotFoes();
+
+        g.enter('library', 'entry', false);
+        const library = snapshotFoes();
+
+        g.enter('guild', 'entry', false);
+        const guild = snapshotFoes();
+
+        g.save.progress.flags.guardian = false;
+        g.enter('crypt', 'entry', false);
+        const cryptUndefeated = snapshotFoes();
+
+        g.save.progress.flags.guardian = true;
+        g.enter('crypt', 'entry', false);
+        const cryptDefeated = snapshotFoes();
+
+        // Wait for Game's own preloadAurelheim() started by enter('crypt'), then
+        // transition through Game's own enterAurelheim() without touching foes or registry.
+        await g.preloadAurelheim();
+        g.fade = { a: 0, dir: 0, then: null };
+        g.transitioning = false;
+        g.enterAurelheim();
+        for (let i = 0; i < 60 && g.area.id !== 'aurelheim'; i++) g.update(DT);
+        if (g.area.id !== 'aurelheim') {
+          throw new Error('Failed to enter aurelheim via Game.enterAurelheim() (area=' + g.area.id + ')');
+        }
+        const aurelheim = snapshotFoes();
+
+        return { kingdom, hall, library, guild, cryptUndefeated, cryptDefeated, aurelheim };
+      } finally {
+        Math.random = origRandom;
+      }
+    })()`);
+
     assertNoErrors('balance measurement');
-    return result;
+    return { ...result, spawns };
   });
 }
 
 function diffValues(expected: unknown, actual: unknown, path = '', out: string[] = []): string[] {
   if (Object.is(expected, actual)) return out;
+  if (Array.isArray(expected) && Array.isArray(actual)) {
+    if (expected.length !== actual.length) {
+      out.push(`${path}: expected array length ${expected.length}, got ${actual.length}`);
+    }
+    const len = Math.min(expected.length, actual.length);
+    for (let i = 0; i < len; i++) {
+      diffValues(expected[i], actual[i], `${path}[${i}]`, out);
+    }
+    return out;
+  }
   if (
     typeof expected === 'object' &&
     expected !== null &&
