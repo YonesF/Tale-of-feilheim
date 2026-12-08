@@ -1183,8 +1183,16 @@ test('frameKey() and drawEnt() cover every entity kind, offsets, flip, alpha, re
       `ctx.drawImage(atlas.png,${fBlade[0]},${fBlade[1]},${fBlade[2]},${fBlade[3]},${-Math.floor(fBlade[2] / 2)},-12,${fBlade[2]},${fBlade[3]})`,
     ),
   );
-  // 3 chain links for len=9 (k=0, 3, 6) with alternating #6a6976 / #3c3d4c colours.
-  assert.equal(rig.events.filter((e) => e.startsWith('ctx.fillRect(')).length, 3);
+  // Exact 3 chain links for len=9 (k=0, 3, 6) in order: positions and alternating #6a6976 / #3c3d4c colours.
+  const chainEvents = rig.events.slice(0, rig.events.indexOf('ctx.save'));
+  assert.deepEqual(chainEvents, [
+    'ctx.fillStyle=#6a6976',
+    'ctx.fillRect(89,24,2,2)',
+    'ctx.fillStyle=#3c3d4c',
+    'ctx.fillRect(91,27,2,2)',
+    'ctx.fillStyle=#6a6976',
+    'ctx.fillRect(92,29,2,2)',
+  ]);
 
   // Reduced motion freezes Aurelheim decor (fountain/banner/cherry/oak/wheat) but NOT ANIMATED (prop.mushroom/etc.).
   const tAnim = 1.0; // floor(1.0 * 1.5) % 2 === 1; sin(1.4) = 0.985 > 0.35 -> 1; floor(1.0 * 6) % 3 = 0 -> use t=0.9 for fountain=2, banner=2
@@ -1550,6 +1558,25 @@ test('drawSky() window-light flicker applies normal alpha outside dip and drops 
   const lightsInIdx = rig.events.findIndex((e) => e.startsWith('ctx.drawImage(far-lights.png,'));
   assert.ok(lightsInIdx > 0);
   assert.equal(rig.events[lightsInIdx - 1], `ctx.alpha=${expectedIn}`);
+
+  // Tight bounds around > 0.97: t=0.6 (sin=0.952, no dip; >0.9 would dip) and t=0.65 (sin=0.979, dip; >0.99 wouldn't)
+  rig.state.time = 0.6;
+  assert.ok(Math.sin(0.6 * 2.1) > 0.95 && Math.sin(0.6 * 2.1) <= 0.97);
+  const expectedNearOut = 0.85 + Math.sin(0.6 * 7) * 0.05;
+  rig.clearLogs();
+  rig.view.drawOutdoorBackdrop(100, 20);
+  const lightsNearOutIdx = rig.events.findIndex((e) => e.startsWith('ctx.drawImage(far-lights.png,'));
+  assert.ok(lightsNearOutIdx > 0);
+  assert.equal(rig.events[lightsNearOutIdx - 1], `ctx.alpha=${expectedNearOut}`);
+
+  rig.state.time = 0.65;
+  assert.ok(Math.sin(0.65 * 2.1) > 0.97 && Math.sin(0.65 * 2.1) < 0.99);
+  const expectedNearIn = 0.85 - 0.3 + Math.sin(0.65 * 7) * 0.05;
+  rig.clearLogs();
+  rig.view.drawOutdoorBackdrop(100, 20);
+  const lightsNearInIdx = rig.events.findIndex((e) => e.startsWith('ctx.drawImage(far-lights.png,'));
+  assert.ok(lightsNearInIdx > 0);
+  assert.equal(rig.events[lightsNearInIdx - 1], `ctx.alpha=${expectedNearIn}`);
 });
 
 test('Aurelheim cherry, oak and wheat sway across the 0.35 sine threshold (0 at 0.33, 1 above 0.35)', () => {
