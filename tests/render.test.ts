@@ -1467,3 +1467,137 @@ test('full buildCaches() + render() draws zero Math.random() calls in every them
     Math.random = origRandom;
   }
 });
+
+test('low-health pulse stays off at hp 2 in the crypt and at hp 1 during Aurelheim overwhelm', () => {
+  // Crypt at hp 2: dark vignette only, no hurtVignette.
+  const cryptRig = makeRig();
+  cryptRig.state.area = makeArea(['....', '####'], { id: 'crypt', theme: 'crypt', outdoor: false });
+  cryptRig.combatState.hp = 2;
+  cryptRig.combatState.hurtFlash = 0;
+  cryptRig.combatState.dying = null;
+  cryptRig.state.defeatSeq = null;
+  cryptRig.state.time = 0.3;
+  cryptRig.clearLogs();
+  cryptRig.view.render(1);
+  assert.equal(cryptRig.createdCanvases.length, 1, 'crypt hp=2 creates only the dark vignette, not hurtVignette');
+
+  // Aurelheim at hp 1 while defeatSeq is in overwhelm: neither dark vignette nor hurtVignette is drawn.
+  const auRig = makeRig();
+  auRig.state.area = makeArea(['....', '####'], { id: 'aurelheim', theme: 'aurelheim', outdoor: true });
+  auRig.state.au = auRig.makeAuBundle();
+  auRig.combatState.hp = 1;
+  auRig.combatState.hurtFlash = 0;
+  auRig.combatState.dying = null;
+  auRig.state.defeatSeq = { stage: 'overwhelm', t: 0.5, skilled: true, spoke: false, skippable: false };
+  auRig.state.time = 0.3;
+  auRig.clearLogs();
+  auRig.view.render(1);
+  assert.equal(auRig.createdCanvases.length, 0, 'Aurelheim hp=1 during overwhelm must not create/draw hurtVignette');
+});
+
+test('echo text draws just above its 0.02 threshold (echoAlpha 0.025)', () => {
+  const rig = makeRig();
+  rig.state.area = makeArea(['....', '####'], { id: 'kingdom', theme: 'kingdom', outdoor: true });
+  rig.state.echoText = 'Wake up.';
+  rig.state.echoAlpha = 0.025;
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.ok(rig.events.includes('ctx.alpha=0.025'), 'echo draws with alpha 0.025');
+  assert.ok(
+    rig.events.includes(`ctx.fillText(Wake up.,${Math.round(rig.r.w / 2)},${Math.round(rig.r.h / 2)})`),
+    'echo text drawn at echoAlpha 0.025',
+  );
+});
+
+test('prompt bob uses sin(t * 5) * 1.5 (rounds to 0 at t 0.6 where t * 4 would give 1)', () => {
+  const rig = makeRig();
+  rig.state.area = makeArea(['....', '####'], { id: 'kingdom', theme: 'kingdom', outdoor: true });
+  const sign = makeEnt({ kind: 'sign', x: 100, y: 192, h: 20 });
+  rig.state.cam = { x: 10, y: 20 };
+  rig.state.prev = { x: 80, y: 170, cam: 10 };
+  rig.state.near = sign;
+  rig.state.isTouch = false;
+  rig.state.uiBusy = false;
+  rig.state.time = 0.6;
+  assert.equal(Math.round(Math.sin(0.6 * 5) * 1.5), 0);
+  assert.equal(Math.round(Math.sin(0.6 * 4) * 1.5), 1);
+
+  rig.clearLogs();
+  rig.view.render(1);
+  const prompt = rig.draws.find((d) => d.key === 'prompt.1');
+  assert.deepEqual(prompt?.args.slice(0, 2), [100 - 4 - 10, 192 - 20 - 6 - 9 + 0 - 20]);
+});
+
+test('drawSky() window-light flicker applies normal alpha outside dip and drops by 0.3 when sin(t * 2.1) > 0.97', () => {
+  const rig = makeRig({ w: 320, h: 200 });
+
+  // Outside dip: sin(0.5 * 2.1) = 0.8674 <= 0.97
+  rig.state.time = 0.5;
+  assert.ok(Math.sin(0.5 * 2.1) <= 0.97);
+  const expectedOut = 0.85 + Math.sin(0.5 * 7) * 0.05;
+  rig.clearLogs();
+  rig.view.drawOutdoorBackdrop(100, 20);
+  const lightsOutIdx = rig.events.findIndex((e) => e.startsWith('ctx.drawImage(far-lights.png,'));
+  assert.ok(lightsOutIdx > 0);
+  assert.equal(rig.events[lightsOutIdx - 1], `ctx.alpha=${expectedOut}`);
+
+  // Inside dip: sin(0.75 * 2.1) = 0.99999 > 0.97 -> 0.3 dimmer
+  rig.state.time = 0.75;
+  assert.ok(Math.sin(0.75 * 2.1) > 0.97);
+  const expectedIn = 0.85 - 0.3 + Math.sin(0.75 * 7) * 0.05;
+  rig.clearLogs();
+  rig.view.drawOutdoorBackdrop(100, 20);
+  const lightsInIdx = rig.events.findIndex((e) => e.startsWith('ctx.drawImage(far-lights.png,'));
+  assert.ok(lightsInIdx > 0);
+  assert.equal(rig.events[lightsInIdx - 1], `ctx.alpha=${expectedIn}`);
+});
+
+test('Aurelheim cherry, oak and wheat sway across the 0.35 sine threshold (0 at 0.33, 1 above 0.35)', () => {
+  const rig = makeRig();
+  rig.state.reduced = false;
+  const t = 0.2;
+  const phaseBelow = Math.asin(0.33) - t * 1.4;
+  const phaseAbove = Math.asin(0.36) - t * 1.4;
+  assert.ok(Math.abs(Math.sin(t * 1.4 + phaseBelow) - 0.33) < 1e-12);
+  assert.ok(Math.sin(t * 1.4 + phaseAbove) > 0.35);
+
+  for (const sprite of ['au.cherry', 'au.oak', 'au.wheat'] as const) {
+    rig.clearLogs();
+    rig.view.drawEnt(makeEnt({ kind: 'decor', x: 50, y: 100, sprite, phase: phaseBelow }), 0, 0, t);
+    assert.equal(rig.draws[0]?.key, `${sprite}.0`, `${sprite} uses frame 0 at sin=0.33`);
+
+    rig.clearLogs();
+    rig.view.drawEnt(makeEnt({ kind: 'decor', x: 50, y: 100, sprite, phase: phaseAbove }), 0, 0, t);
+    assert.equal(rig.draws[0]?.key, `${sprite}.1`, `${sprite} uses frame 1 at sin=0.36`);
+  }
+});
+
+test('Aurelheim low-health pulse draws hurtVignette on its own at hp 1 with hurtFlash 0 and no dying', () => {
+  const rig = makeRig();
+  rig.state.area = makeArea(['....', '####'], { id: 'aurelheim', theme: 'aurelheim', outdoor: true });
+  rig.state.au = rig.makeAuBundle();
+  rig.combatState.hp = 1;
+  rig.combatState.hurtFlash = 0;
+  rig.combatState.dying = null;
+  rig.state.defeatSeq = null;
+  rig.state.time = 0.3;
+
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.equal(rig.createdCanvases.length, 1, 'creates hurtVignette only (no dark vignette in Aurelheim)');
+  const expected = 0.18 + Math.sin(0.3 * 4) * 0.08;
+  assert.ok(rig.events.includes(`ctx.alpha=${expected}`), 'Aurelheim standalone pulse alpha matches formula');
+});
+
+test('wound sting dying source scales below its 0.85 cap (dying.t 0.5 gives 0.3)', () => {
+  const rig = makeRig();
+  rig.state.area = makeArea(['....', '####'], { id: 'kingdom', theme: 'kingdom', outdoor: true });
+  rig.combatState.hp = 5;
+  rig.combatState.hurtFlash = 0;
+  rig.combatState.dying = { t: 0.5 };
+
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.equal(rig.createdCanvases.length, 2, 'creates dark vignette and hurtVignette');
+  assert.ok(rig.events.includes('ctx.alpha=0.3'), 'dying.t 0.5 yields sting alpha 0.3');
+});
