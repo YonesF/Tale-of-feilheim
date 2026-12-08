@@ -4,7 +4,9 @@
  * behind a narrow, Node-safe interface.
  * No browser globals at import time; nothing imported from Aurelheim or world/areas.ts.
  */
-import type { Body } from '../engine/physics.ts';
+import { Cell, type Body, type TileMap } from '../engine/physics.ts';
+import { PLAYER_HEALTH } from '../data/player.ts';
+import { overlap } from '../combat/types.ts';
 import type { PlayerCombat } from './combat.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 
@@ -89,5 +91,121 @@ export class Traps {
   /** Resets safe footing to a fresh object at the spawn position during enter(). */
   setSafeOnEnter(x: number, y: number): void {
     this.safe = { x, y };
+  }
+
+  /** Timed spikes: 0 sheathed, 1 rising (warning) or retracting, 2 bared. */
+  spikePhase(c: number): 0 | 1 | 2 {
+    const t = (this.host.time + c * 0.04) % 2.4;
+    return t < 1.1 ? 0 : t < 1.5 ? 1 : t < 2.3 ? 2 : 1;
+  }
+
+  /** Pendulum blade head (cutting edge centre) and its angle. */
+  bladeHead(e: Pick<PendulumTarget, 'x' | 'y' | 'amp' | 'period' | 'offset' | 'len'>): [number, number, number] {
+    const a = (e.amp ?? 0.8) * Math.sin((this.host.time / (e.period ?? 2) + (e.offset ?? 0)) * Math.PI * 2);
+    const len = (e.len ?? 80) + 8;
+    return [e.x + Math.sin(a) * len, e.y + Math.cos(a) * len, a];
+  }
+
+  /** Records the player's position in place when grounded on two Solid cells (not returning/dying). */
+  recordSafeFooting(map: TileMap, cells: Uint8Array): void {
+    const p = this.body;
+    if (p.grounded && !this.returning && !this.combat.dying) {
+      const T = this.tileSize;
+      const row = Math.floor((p.y + p.h + 1) / T);
+      const l = Math.floor((p.x + 1) / T);
+      const rr = Math.floor((p.x + p.w - 1) / T);
+      const cols = map.cols;
+      if (row < map.rows && cells[row * cols + l] === Cell.Solid && cells[row * cols + rr] === Cell.Solid) {
+        this.safe.x = p.x;
+        this.safe.y = p.y;
+      }
+    }
+  }
+
+  /** Advances crumbling slabs (crack, fall, return) on scaled dt in tile order. */
+  updateSlabs(dt: number, map: TileMap, cells: Uint8Array): void {
+    const p = this.body;
+    const T = this.tileSize;
+    const cols = map.cols;
+    // Crumbling slabs: crack under your weight, fall, return.
+    for (const s of this.crumbles) {
+      s.t += dt;
+      const onIt = p.grounded && Math.abs(p.y + p.h - s.r * T) < 1.5 && p.x + p.w > s.c * T && p.x < s.c * T + T;
+      if (s.state === 0 && onIt) {
+        s.state = 1;
+        s.t = 0;
+        this.host.sfx('crumble');
+        // Both halves of a two-tile slab go together.
+        for (const o of this.crumbles)
+          if (o !== s && o.r === s.r && Math.abs(o.c - s.c) === 1 && o.state === 0) {
+            o.state = 1;
+            o.t = 0;
+          }
+      } else if (s.state === 1 && s.t > 0.5) {
+        s.state = 2;
+        s.t = 0;
+        cells[s.r * cols + s.c] = Cell.Air;
+        this.host.stoneBurst(s.c * T + 8, s.r * T + 4, 6, 50, 4, 0.8);
+      } else if (s.state === 2 && s.t > 3) {
+        const blocked = p.x + p.w > s.c * T && p.x < s.c * T + T && p.y < s.r * T + 8 && p.y + p.h > s.r * T;
+        if (!blocked) {
+          s.state = 0;
+          s.t = 0;
+          cells[s.r * cols + s.c] = Cell.OneWay;
+        }
+      }
+    }
+  }
+
+  /** Resolves spike pits, timed spikes and pendulums when the player is active and not returning. */
+  updateHazards(ents: readonly PendulumTarget[]): void {
+    if (!this.host.playerActive() || this.returning) return;
+    const p = this.body;
+    const T = this.tileSize;
+    const box = this.combat.hurtBox();
+    // Spikes: pits send you back to solid ground; timed spikes bounce you off.
+    for (const s of this.spikes) {
+      if (s.timed && this.spikePhase(s.c) !== 2) continue;
+      if (!overlap(box, { x: s.c * T + 2, y: s.r * T + 8, w: T - 4, h: 8 })) continue;
+      if (s.timed) {
+        if (this.combat.vulnerable) {
+          this.combat.hurtPlayer(PLAYER_HEALTH.hazards.spikeDamage, s.c * T + 8);
+          p.vy = -PLAYER_HEALTH.hazards.timedSpikeBounceVy;
+        }
+      } else {
+        const wasAlive = this.combat.hp > 0;
+        if (this.combat.vulnerable || this.combat.inv > 0) {
+          if (this.combat.vulnerable) this.combat.hurtPlayer(PLAYER_HEALTH.hazards.spikeDamage, s.c * T + 8);
+          if (wasAlive && this.combat.hp > 0) this.pitReturn();
+        }
+      }
+      break;
+    }
+    // Pendulums.
+    for (const e of ents) {
+      if (e.kind !== 'blade' || Math.abs(e.x - p.x) > 140) continue;
+      const [hx, hy] = this.bladeHead(e);
+      const nx = Math.max(box.x, Math.min(hx, box.x + box.w));
+      const ny = Math.max(box.y, Math.min(hy, box.y + box.h));
+      if (Math.hypot(hx - nx, hy - ny) < PLAYER_HEALTH.hazards.pendulumHitRadius && this.combat.vulnerable) {
+        // Knocked along with the swing.
+        const moving = Math.sign(Math.cos((this.host.time / (e.period ?? 2) + (e.offset ?? 0)) * Math.PI * 2)) || 1;
+        this.combat.hurtPlayer(PLAYER_HEALTH.hazards.pendulumDamage, hx - moving * 20);
+      }
+    }
+  }
+
+  /** Starts a fast fade that returns the player to the last recorded solid footing. */
+  pitReturn(): void {
+    this.returning = true;
+    this.host.startPitFade(() => {
+      const p = this.body;
+      p.x = this.safe.x;
+      p.y = this.safe.y;
+      p.vx = 0;
+      p.vy = 0;
+      this.host.snapPrev(p.x, p.y);
+      this.returning = false;
+    });
   }
 }

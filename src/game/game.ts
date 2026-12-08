@@ -1516,104 +1516,6 @@ export class Game {
     this.later(() => this.spawnCryptPortal(true), 1200);
   }
 
-  // ── Traps ────────────────────────────────────────────────────────────
-  /** Timed spikes: 0 sheathed, 1 rising (warning) or retracting, 2 bared. */
-  private spikePhase(c: number): 0 | 1 | 2 {
-    const t = (this.time + c * 0.04) % 2.4;
-    return t < 1.1 ? 0 : t < 1.5 ? 1 : t < 2.3 ? 2 : 1;
-  }
-
-  private updateTraps(dt: number): void {
-    const p = this.player;
-    const box = this.combat.hurtBox();
-    const cols = this.map.cols;
-    // Crumbling slabs: crack under your weight, fall, return.
-    for (const s of this.traps.crumbles) {
-      s.t += dt;
-      const onIt = p.grounded && Math.abs(p.y + p.h - s.r * T) < 1.5 && p.x + p.w > s.c * T && p.x < s.c * T + T;
-      if (s.state === 0 && onIt) {
-        s.state = 1;
-        s.t = 0;
-        sfx('crumble');
-        // Both halves of a two-tile slab go together.
-        for (const o of this.traps.crumbles) if (o !== s && o.r === s.r && Math.abs(o.c - s.c) === 1 && o.state === 0) {
-          o.state = 1;
-          o.t = 0;
-        }
-      } else if (s.state === 1 && s.t > 0.5) {
-        s.state = 2;
-        s.t = 0;
-        this.cells[s.r * cols + s.c] = Cell.Air;
-        this.burst(s.c * T + 8, s.r * T + 4, 6, STONE, 50, 4, 0.8);
-      } else if (s.state === 2 && s.t > 3) {
-        const blocked = p.x + p.w > s.c * T && p.x < s.c * T + T && p.y < s.r * T + 8 && p.y + p.h > s.r * T;
-        if (!blocked) {
-          s.state = 0;
-          s.t = 0;
-          this.cells[s.r * cols + s.c] = Cell.OneWay;
-        }
-      }
-    }
-    if (this.cracked.shake > 0) this.cracked.shake -= dt;
-
-    if (!this.playerActive() || this.traps.returning) return;
-    // Spikes: pits send you back to solid ground; timed spikes bounce you off.
-    for (const s of this.traps.spikes) {
-      if (s.timed && this.spikePhase(s.c) !== 2) continue;
-      if (!overlap(box, { x: s.c * T + 2, y: s.r * T + 8, w: T - 4, h: 8 })) continue;
-      if (s.timed) {
-        if (this.combat.vulnerable) {
-          this.combat.hurtPlayer(PLAYER_HEALTH.hazards.spikeDamage, s.c * T + 8);
-          p.vy = -PLAYER_HEALTH.hazards.timedSpikeBounceVy;
-        }
-      } else {
-        const wasAlive = this.combat.hp > 0;
-        if (this.combat.vulnerable || this.combat.inv > 0) {
-          if (this.combat.vulnerable) this.combat.hurtPlayer(PLAYER_HEALTH.hazards.spikeDamage, s.c * T + 8);
-          if (wasAlive && this.combat.hp > 0) this.pitReturn();
-        }
-      }
-      break;
-    }
-    // Pendulums.
-    for (const e of this.ents) {
-      if (e.kind !== 'blade' || Math.abs(e.x - p.x) > 140) continue;
-      const [hx, hy] = this.bladeHead(e);
-      const nx = Math.max(box.x, Math.min(hx, box.x + box.w));
-      const ny = Math.max(box.y, Math.min(hy, box.y + box.h));
-      if (Math.hypot(hx - nx, hy - ny) < PLAYER_HEALTH.hazards.pendulumHitRadius && this.combat.vulnerable) {
-        // Knocked along with the swing.
-        const moving = Math.sign(Math.cos((this.time / (e.period ?? 2) + (e.offset ?? 0)) * Math.PI * 2)) || 1;
-        this.combat.hurtPlayer(PLAYER_HEALTH.hazards.pendulumDamage, hx - moving * 20);
-      }
-    }
-  }
-
-  /** Pendulum blade head (cutting edge centre) and its angle. */
-  private bladeHead(e: EntityDef): [number, number, number] {
-    const a = (e.amp ?? 0.8) * Math.sin((this.time / (e.period ?? 2) + (e.offset ?? 0)) * Math.PI * 2);
-    const len = (e.len ?? 80) + 8;
-    return [e.x + Math.sin(a) * len, e.y + Math.cos(a) * len, a];
-  }
-
-  private pitReturn(): void {
-    this.traps.returning = true;
-    this.fade = {
-      a: 0,
-      dir: 1,
-      then: () => {
-        const p = this.player;
-        p.x = this.traps.safe.x;
-        p.y = this.traps.safe.y;
-        p.vx = 0;
-        p.vy = 0;
-        this.prev.x = p.x;
-        this.prev.y = p.y;
-        this.traps.returning = false;
-      },
-    };
-  }
-
   // ── Simulation ───────────────────────────────────────────────────────
   private update(dt: number): void {
     const p = this.player;
@@ -1725,17 +1627,7 @@ export class Game {
       }
     }
     this.pc.stepMovement(sdt, this.map, inp, move, Boolean(this.near), locked, stunned, Boolean(this.combat.dying));
-    // Remember the last solid footing (for pits).
-    if (p.grounded && !this.traps.returning && !this.combat.dying) {
-      const row = Math.floor((p.y + p.h + 1) / T);
-      const l = Math.floor((p.x + 1) / T);
-      const rr = Math.floor((p.x + p.w - 1) / T);
-      const cols = this.map.cols;
-      if (row < this.map.rows && this.cells[row * cols + l] === Cell.Solid && this.cells[row * cols + rr] === Cell.Solid) {
-        this.traps.safe.x = p.x;
-        this.traps.safe.y = p.y;
-      }
-    }
+    this.traps.recordSafeFooting(this.map, this.cells);
 
     // The blade.
     if (this.pc.advanceSwing(sdt)) {
@@ -1768,7 +1660,9 @@ export class Game {
 
     // The world reacts.
     this.updateArena(sdt);
-    this.updateTraps(sdt);
+    this.traps.updateSlabs(sdt, this.map, this.cells);
+    if (this.cracked.shake > 0) this.cracked.shake -= sdt;
+    this.traps.updateHazards(this.ents);
     this.updateAurelheimSystems(sdt);
     const awakeL = this.cam.x - 200;
     const awakeR = this.cam.x + this.r.w + 200;
@@ -2296,7 +2190,7 @@ export class Game {
         const jitter = this.cracked.shake > 0 && !this.reduced ? Math.round(Math.sin(this.time * 80)) : 0;
         this.r.draw(`tile.crypt-cracked-${this.cracked.hits > 0 ? 1 : 0}`, x + jitter, y);
       } else if (d.ch === 't') {
-        const phase = this.spikePhase(d.c);
+        const phase = this.traps.spikePhase(d.c);
         const rattle = phase === 1 && !this.reduced ? Math.round(Math.sin(this.time * 70)) : 0;
         this.r.draw(`tile.spikes-${phase}`, x + rattle, y + T - 12);
       }
@@ -2507,7 +2401,7 @@ export class Game {
         for (let k = 0; k < (e.len ?? 32); k += 16) this.r.draw('prop.chain.0', x - 3, y + k);
         return;
       case 'blade': {
-        const [hx, hy, ang] = this.bladeHead(e);
+        const [hx, hy, ang] = this.traps.bladeHead(e);
         const ctx = this.r.ctx;
         // The chain: alternating links from the pivot to the head.
         const len = e.len ?? 80;
