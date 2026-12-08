@@ -3,6 +3,68 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-08: Arena and boss flow extraction and seeded arena trace (T-026, D-030, TD-001, TD-004, TD-005)
+
+### Added
+
+- `src/game/systems/arena.ts` (261 lines): Node-safe `BossArena` behind `ArenaHost` (no browser globals, zero Aurelheim
+  imports, no `world/areas.ts` import), owning `arena` (`ArenaPhase`), `gates` (`Map<number, GateState>`), `boss`
+  (`Guardian | null`), `shocks` (`Shock[]`), `ArenaDef`, `clearGates()`, `setupArea()`, `clearBossAndShocks()`,
+  `attachGuardian()`, `spawnShock()`, `setGate()`, `updateGates()`, `updateGuardian()`, `blockByBoss()`,
+  `updateShocks()`, `winBoss()`, `drawGates()`, `drawShocks()` and `addShockLights()`.
+- `tests/arena.test.ts`: 7 Node unit tests driving `BossArena` with a stub `ArenaHost`, real `Guardian`, real
+  `PlayerController`, real `PlayerCombat`, real `Feel`, real `SaveV1` and shared `Body` on a test-owned `TileMap` +
+  cell grid, asserting exact equality with `GUARDIAN` and `tests/balance-baseline.json` (`node.guardian`,
+  `browser.health`).
+- Seeded arena trace (`browser.arenaTrace`) in `scripts/measure.ts` (recorded once on untouched code, commit `dda10ba`):
+  4 segments (`280` frames total: `guardianLockIn`, `guardianFight`, `guardianVictoryAndReload`, `aldricCourt`) hashing
+  shockwaves, gate/shock sprites, portcullis clips (`g.r.ctx.rect`) and crypt lights, tracking `guardian` achievement
+  on a clean `localStorage['yf:ach']` page, waiting deterministically (`1550 ms`) past `winBoss()`'s `1200`/`1400 ms`
+  `later()` timers, and proved against all 13 intentional breaks before extraction.
+
+### Changed
+
+- T-025 follow-ups (`c192256`, `bf95bfc`): corrected TD-026's falling-slab drop wording (`t² × 400 px`, `800 px/s²`)
+  in `docs/TECHNICAL_DEBT.md`, clarified in D-029 (`docs/DECISION_LOG.md`) that the `returning` getter belongs to the
+  `CombatHost` passed by `Game`, and strengthened `tests/traps.test.ts` to pin all four spike-box edges to the pixel,
+  exercise both halves of `updateHazards()`'s gate with `inv > 0`, and check an unblocked fallen slab at exact `t = 3`.
+- `scripts/measure.ts`: routed moved arena state (`arena`, `boss`, `shocks`) through `const ar = g;` per `cdp.evaluate`
+  block on untouched code first (`8c6d73a`), then switched only those six alias lines to `const ar = g.bossArena;`
+  during extraction (`ec8cb0c`).
+- `src/game/game.ts`: wired `this.bossArena = new BossArena(this.player, this.pc, this.combat, this.feel, this.save, T, host)`,
+  routed all live `arena` and `gates` readers (`playerActive()`, foe loop, `clampCam()`, `tryAldricDefeat()`, Aurelheim
+  music check, `au.drawDynamicTiles()`, and King Aldric's half of `updateArena()`) plus `World.shock()` and
+  `wireBoss()`'s Guardian branch through `this.bossArena`, removed `Game`'s direct `data/feilheim.ts` import (keeping
+  King Aldric, the defeat sequence, `spawnCryptPortal()`, `portalAppearT`, `STONE` and the hollow wall in `Game`), and
+  shrunk `game.ts` from 2,444 to 2,355 lines (−89 lines; −570 total since before T-006).
+- Docs updated for D-030 (Implemented), TD-001/TD-004/TD-005 (Partial), TD-013 (74 tests + arena trace), new proposal
+  TD-027 (inline arena/boss-flow constants), T-026 (Done) and new proposal T-027 (area loader): `docs/DECISION_LOG.md`,
+  `docs/TECHNICAL_DEBT.md`, `docs/design/DIFFICULTY_AND_BALANCE.md`, `docs/design/ITEMIZATION_AND_LOOT.md`,
+  `docs/TECHNICAL_ARCHITECTURE.md`, `docs/SYSTEM_DEPENDENCIES.md`, `CLAUDE.md`, `docs/production/TESTING_AND_QA.md`,
+  `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/DEVELOPMENT_ROADMAP.md` and `docs/READING_ROADMAP.md`.
+
+### Verified
+
+- Baseline integrity: 0 pre-existing values changed when recording `browser.arenaTrace` on untouched code (`dda10ba`);
+  all 13 intentional breaks caught on first run before extraction; `tests/balance-baseline.json` remained
+  byte-identical from `dda10ba` to `HEAD`; `git diff dda10ba HEAD -- scripts` touches only the six `const ar = g;` →
+  `const ar = g.bossArena;` alias lines.
+- `npm run check`: clean.
+- `npm test`: 74/74 pass (7 new `BossArena` tests; existing tests untouched apart from the step-0 additions in
+  `tests/traps.test.ts`).
+- `npm run build`: succeeded (separate `dist/bundle/aurelheim-*.js` lazy chunk preserved; 0 Aurelheim
+  bundle/foe/render/audio code in `dist/bundle/index-*.js`).
+- `npm run smoke`: 5/5 passed (Chrome).
+- `npm run measure`: exact match against `tests/balance-baseline.json` (including all 759 player-trace, 669
+  combat-trace, 369 loot-trace, 533 trap-trace and 280 arena-trace frames).
+- Regression checklist steps 9, 11 and 12 run scripted over CDP against a live Vite dev server
+  (`localStorage['yf:sound'] = 'off'`, 0 console/network errors) with 6 screenshots visually inspected (entrance gate
+  down at lock-in with Guardian rising; Phase-2 slam shockwaves travelling; victory with both gates up and relic;
+  golden portal after beat; Aldric's court closed during intro; waking in Feilheim with `"The memory fades."`), plus
+  persistence verified after reload.
+- `git ls-files --eol`: every new and changed file is `i/lf` with no `w/mixed`.
+- Link and anchor check across `CLAUDE.md` and `docs/`: all local links and anchors resolve.
+
 ## 2026-12-08: Traps extraction and seeded trap trace (T-025, D-029, TD-001)
 
 ### Added

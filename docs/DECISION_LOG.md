@@ -44,6 +44,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-027 | 2026-12-08 | Combat resolution extraction: move player health, damage, shove, die, `resolveBlade()` (foes) and `impact()` into Node-safe `PlayerCombat` (`src/game/systems/combat.ts`) behind `CombatHost`, with `g.combat` harness alias | Implemented |
 | D-028 | 2026-12-08 | Pickups, drops and urns extraction: move pickups, soul magnet, flask/relic collection, drops, relic grants, pickup rendering/lights and breakable urns into Node-safe `Loot` (`src/game/systems/pickups.ts`) behind `LootHost`, with `g.loot` harness alias | Implemented |
 | D-029 | 2026-12-08 | Traps extraction: move crumbling slabs, spike pits, timed spikes, pendulum helpers, pit return, safe-footing capture and slab/rim drawing into Node-safe `Traps` (`src/game/systems/traps.ts`) behind `TrapsHost`, with `g.traps` harness alias | Implemented |
+| D-030 | 2026-12-08 | Arena and boss flow extraction: move shared arena phase/gates and Forgotten Guardian boss flow (lock-in, boss bar, `blockByBoss()`, shockwaves, `winBoss()`, portcullis/shock drawing and lights) into Node-safe `BossArena` (`src/game/systems/arena.ts`) behind `ArenaHost`, with `g.bossArena` harness alias | Implemented |
 
 ### D-001: A standalone game project
 
@@ -340,6 +341,49 @@ The places stay; the portfolio panels go.
 - **Consequences:** `src/game/game.ts` shrinks from 2,555 to 2,444 lines (−111 lines; −481 lines total since before
   T-006; TD-001 partially paid), trap rules are unit-tested in Node (`tests/traps.test.ts`, 9 tests), inline trap
   timings are proposed under TD-026, BUG-005 / TD-021 / TD-022 stay unchanged, and D-014 and D-015 stay Proposed.
+
+### D-030: Arena and boss flow extraction (T-026)
+
+- **Approval:** approved by the owner on 2026-12-08 through the T-026 prompt. The next split (T-027, area loader)
+  needs its own approval.
+- **What moved:** into `src/game/systems/arena.ts` (`BossArena`, 261 lines):
+  - State & types: `arena` (`ArenaPhase`: `'idle' | 'intro' | 'fight' | 'won'`), `gates` (`Map<number, GateState>`),
+    `boss` (`Guardian | null`), `shocks` (`Shock[]`) and `ArenaDef`.
+  - Setup & hooks: `clearGates()`, `setupArea()`, `clearBossAndShocks()`, `attachGuardian()` (wiring `onDefeat` to
+    `winBoss()`) and `spawnShock()` (called by `World.shock()`).
+  - Logic & drawing: `setGate()`, `updateGates()`, `updateGuardian()`, `blockByBoss()`, `updateShocks()`, `winBoss()`,
+    `drawGates()`, `drawShocks()` and `addShockLights()`.
+- **The interface:**
+  - Node-safe: no `window`, `document` or `import.meta.env` at import time; nothing imported from `src/game/aurelheim/`,
+    `src/game/data/aurelheim.ts`, or `src/game/world/areas.ts` (`tileSize` is passed to the constructor so TD-020 stays
+    isolated); `GUARDIAN` (`data/feilheim.ts`) and type-only `Guardian` (`combat/foes.ts`) are Node-safe; no new
+    per-frame allocations (the `shocks` filter keeps its existing behaviour when shocks exist).
+  - Holds the shared `Body` (`g.player`), `PlayerController`, `PlayerCombat`, `Feel` and `SaveV1` directly. Never holds
+    `area.arena`, `map` or `cells` across areas: `updateGates()`, `updateGuardian()` and `drawGates()` receive them per
+    call, while `setGate()` and `winBoss()` read them live from `ArenaHost` at call time.
+  - Side effects and live game-state checks pass through `ArenaHost` (`sfx`, `stoneBurst` supplying `STONE` through
+    `Game.burst()` without duplicating `STONE`, `emitParticle`, `showTitle`, `showBoss`, `hideBoss`, `writeSave`,
+    `unlockGuardian`, `relicFrom`, `later`, `spawnCryptPortal`, `solidAt`, `playerActive`, `currentArena`,
+    `currentMap`, `currentCells`), reading `g.fx.emit` and `g.saves.markDirty` dynamically at call time.
+  - Moved members keep the names used by the harness (`arena`, `gates`, `boss`, `shocks`), held on `Game.bossArena`.
+- **What stays in `Game`:** King Aldric's half of `updateArena()`, `onAldricPhase2()`, `startAldricDefeat()`,
+  `updateDefeatSequence()`, `awakenInFeilheim()`, `aldric`, `defeatSeq`, `au*` state and Aurelheim's timed gate (waiting
+  for `RealmModule` in T-022 / D-015; reading/writing `this.bossArena.arena` and calling `this.bossArena.setGate()`);
+  all live readers of `this.bossArena.arena` (`playerActive()`, foe loop off-screen boss wake, `clampCam()`,
+  `CombatHost.tryAldricDefeat()`, Aurelheim music mood check) and `au.drawDynamicTiles()` reading
+  `this.bossArena.gates`; `wireBoss()`'s kind-keyed dispatch (TD-004, D-025); `spawnCryptPortal()`, `portalAppearT`,
+  `later()`, `enter()`'s `hideBoss()`, `STONE`, the hollow wall and Aurelheim barricades (TD-023).
+- **Harness alias and arena trace:** `scripts/measure.ts` routes moved arena state through one `const ar = g.bossArena;`
+  alias per `cdp.evaluate` block (introduced on untouched code as `const ar = g;` in `8c6d73a`) and adds a 4-segment
+  (`280`-frame) seeded arena trace (`browser.arenaTrace`, recording portcullis clips via `g.r.ctx.rect`, `guardian`
+  achievement via `localStorage['yf:ach']` on a clean page, and deterministic `1550 ms` pause past `winBoss()`'s
+  `1200`/`1400 ms` `later()` timers) proved against all 13 intentional breaks before extraction, with
+  `tests/balance-baseline.json` byte-identical from commit `dda10ba` to `HEAD`.
+- **Consequences:** `src/game/game.ts` shrinks from 2,444 to 2,355 lines (−89 lines; −570 lines total since before
+  T-006; TD-001, TD-004 and TD-005 partially paid), arena and Guardian flow rules are unit-tested in Node
+  (`tests/arena.test.ts`, 7 tests), inline arena/boss-flow constants are proposed under TD-027, `game.ts` drops its
+  direct `data/feilheim.ts` import, BUG-003 / BUG-005 / TD-021 / TD-022 stay unchanged, and D-014 and D-015 stay
+  Proposed.
 
 ## Open questions
 

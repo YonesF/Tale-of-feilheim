@@ -12,7 +12,7 @@ urns (`strikeUrns()`) live in `src/game/systems/pickups.ts` (`Loot`, T-024, D-02
 | --- | --- | --- |
 | Restless Skeleton | 3–5 souls; ember flask 25% | `SKELETON.drops` (`data/feilheim.ts`), `Skeleton` |
 | Cursed Crow | 1–2 souls; flask 10% | `CROW.drops` (`data/feilheim.ts`), `Crow` |
-| Forgotten Guardian | 30 souls; flask 100%; plus a relic on its defeat | `GUARDIAN.drops` (`data/feilheim.ts`), `Guardian`, `Game.winBoss()` → `Loot.relicFrom()` |
+| Forgotten Guardian | 30 souls; flask 100%; plus a relic on its defeat | `GUARDIAN.drops` (`data/feilheim.ts`), `Guardian`, `BossArena.winBoss()` (`systems/arena.ts`) → `Loot.relicFrom()` |
 | Royal Swordsman | 3 souls; flask 28% | `ROYAL_SWORDSMAN.drops` (`data/aurelheim.ts`), `aurelheim/foes.ts` |
 | Royal Sentinel | 5 souls; flask 35% | `ROYAL_SENTINEL.drops` (`data/aurelheim.ts`), " |
 | Dawn Archer | 4 souls; flask 30% | `DAWN_ARCHER.drops` (`data/aurelheim.ts`), " |

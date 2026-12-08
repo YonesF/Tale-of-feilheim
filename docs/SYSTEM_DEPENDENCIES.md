@@ -10,7 +10,7 @@ before changing a system, so the change does not break something downstream. Mod
 src/main.ts
  ├─ src/game/index.ts ── game.css, generated/atlas.ts, generated/art.ts, engine/core.ts (loadImage)
  │   └─ src/game/game.ts
- │       ├─ data/player.ts, data/relics.ts, data/drops.ts, data/feilheim.ts (── data/freeze.ts; no browser globals)
+ │       ├─ data/player.ts, data/relics.ts, data/drops.ts (── data/freeze.ts; no browser globals)
  │       ├─ engine/core.ts, engine/physics.ts (re-exports PHYS from data/player.ts), engine/feel.ts, engine/light.ts
  │       ├─ world/areas.ts ── world/crypt.ts, generated/atlas.ts,
  │       │                    content/journey.ts, content/skills.ts ── lib/url.ts (import.meta.env)
@@ -20,6 +20,7 @@ src/main.ts
  │       ├─ systems/combat.ts ── data/player.ts, data/relics.ts, combat/types.ts, engine/physics.ts (types), engine/feel.ts (types), combat/foes.ts (types), systems/player.ts (types), scripts/sound.ts (types) (PlayerCombat, CombatHost; no browser globals)
  │       ├─ systems/pickups.ts ── data/player.ts, data/relics.ts, data/drops.ts, combat/types.ts, engine/physics.ts (types), engine/core.ts (types), engine/feel.ts (types), engine/light.ts (types), systems/player.ts (types), systems/combat.ts (types), systems/save.ts (types), scripts/sound.ts (types) (Loot, LootHost; no browser globals)
  │       ├─ systems/traps.ts ── engine/physics.ts, data/player.ts, combat/types.ts, engine/core.ts (types), engine/light.ts (types), systems/combat.ts (types), scripts/sound.ts (types) (Traps, TrapsHost; no browser globals)
+ │       ├─ systems/arena.ts ── engine/physics.ts, data/feilheim.ts, combat/types.ts, engine/core.ts (types), engine/feel.ts (types), engine/light.ts (types), combat/foes.ts (types), systems/player.ts (types), systems/combat.ts (types), systems/save.ts (types), scripts/sound.ts (types) (BossArena, ArenaHost; no browser globals)
  │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types)
  │       ├─ systems/hud.ts ── data/relics.ts, generated/atlas.ts
  │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts
@@ -33,7 +34,7 @@ src/main.ts
  └─ scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
 scripts/build-art.ts ── scripts/art/*, scripts/lib/*  →  writes public/art/*, src/generated/*, public/favicon.svg
 scripts/smoke.ts, scripts/measure.ts ── scripts/lib/cdp.ts (headless Chromium/Edge over CDP)
-tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/traps.ts, systems/save.ts, generated/atlas.ts, scripts/lib/png-decode.ts
+tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/traps.ts, systems/arena.ts, systems/save.ts, generated/atlas.ts, scripts/lib/png-decode.ts
 ```
 
 **Boundaries that hold today:**
@@ -55,6 +56,10 @@ tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, 
   `data/aurelheim.ts` or `world/areas.ts` (`tileSize` is passed via constructor), never caches `map`, `cells` or `ents`
   across areas, shares `Game.player` and `PlayerCombat`, and reaches `Game` only through `TrapsHost` (without
   duplicating `STONE` or `RIM`).
+- `systems/arena.ts` (`BossArena`, D-030) has no browser globals at import time, imports nothing from `aurelheim/`,
+  `data/aurelheim.ts` or `world/areas.ts` (`tileSize` is passed via constructor), never caches `area.arena`, `map` or
+  `cells` across areas (passed per call or read live via `ArenaHost`), shares `Game.player`, `PlayerController`,
+  `PlayerCombat`, `Feel` and `SaveV1`, and reaches `Game` only through `ArenaHost` (without duplicating `STONE`).
 - Aurelheim reaches `Game` only through its bundle object and the same `World` API.
 - Area files are pure data builders.
 

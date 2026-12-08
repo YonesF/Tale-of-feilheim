@@ -21,24 +21,25 @@ These decisions shape later work. Their details and recommendations are in
 
 | # | ID | Task | Priority | Depends on |
 | ---: | --- | --- | --- | --- |
-| 1 | T-026 | Split `game.ts`, step 5: arena and boss flow | P0 | T-006, T-023, T-024, T-025 (done); needs owner approval (rule 2) |
+| 1 | T-027 | Split `game.ts`, step 6: area loader | P0 | T-006, T-023–T-026 (done); needs owner approval (rule 2) |
 | 2 | T-007 | Fix BUG-001 (panel overflow) | P1 | — |
 | 3 | T-008 | Fix BUG-002 (hidden toasts) | P1 | — |
 | 4 | T-009 | Pause menu, settings, UI components | P1 | T-003 (done) |
 | 5 | T-010 | Gamepad support | P1 | T-009 (focus navigation) |
 
-### T-026 Split `game.ts`, step 5: arena and boss flow `[PROPOSED]`
+### T-027 Split `game.ts`, step 6: area loader `[PROPOSED]`
 
-- Extract the arena and boss-flow state (`arena`, `gates`, `boss`, `shocks`) and logic (`setGate()`, `updateArena()`
-  for gate animation and boss lock-in, `blockByBoss()`, `winBoss()`, shockwave update/rendering, portcullis gate
-  drawing, and Guardian boss-hook wiring — keeping Aurelheim's `aldric`, `defeatSeq` and `au*` state ready for
-  `RealmModule` in T-022 / D-015, or behind narrow hooks as agreed on approval) out of `Game` into
-  `src/game/systems/arena.ts` behind a narrow Node-safe host interface, with no behaviour change.
-- Follow the established extraction pattern (T-006, T-023–T-025): harness alias and seeded trace proved against
-  intentional breaks on untouched code first, small behaviour-preserving commits, and Node unit tests in
-  `tests/arena.test.ts`.
-- **Done when** `game.ts` has shrunk by the extracted arena/boss-flow code, `check`, `test`, `build`, `smoke` and
-  `measure` pass with an unchanged `tests/balance-baseline.json`, and regression checklist steps 9 and 11 pass.
+- Extract area loading, tile-grid rasterisation, entity/group instantiation, rim computation, tile/backdrop canvas
+  caching and the hollow wall (`buildArea()`, `dyn`, `cracked`, `hitWall()`, `illusoryFound`, `rims`, `tileCache`,
+  `backCache`, `buildCaches()`, `groundBelow()`, `solidAt()`, `groundAt()`, and `spawnCryptPortal()` / `portalAppearT`
+  as agreed on approval — moving the hollow wall into area dynamic tiles per TD-023 while keeping `RealmModule` /
+  Aurelheim barricades and `au*` state ready for T-022 / D-015) out of `Game` into a dedicated module under
+  `src/game/systems/` behind a narrow host interface, with no behaviour change.
+- Follow the established extraction pattern (T-006, T-023–T-026): harness alias and seeded trace proved against
+  intentional breaks on untouched code first, small behaviour-preserving commits, and Node unit tests for the pure
+  area-building and hollow-wall logic.
+- **Done when** `game.ts` has shrunk by the extracted area-loader code, `check`, `test`, `build`, `smoke` and
+  `measure` pass with an unchanged `tests/balance-baseline.json`, and the relevant regression checklist steps pass.
 
 ### T-007 Fix BUG-001 (panel overflow)
 
@@ -106,3 +107,4 @@ These decisions shape later work. Their details and recommendations are in
 | T-023 | Split `game.ts`, step 2: combat resolution | 2026-12-08 | Added `cb` alias and a 6-segment seeded combat trace (`669` frames) to `scripts/measure.ts` + `tests/balance-baseline.json` on untouched code first and verified all 10 intentional breaks (11 variants) failed `measure`, then extracted health/ward/inv/stun/flash/dying state, timers, `vulnerable`, `hurtBox()`, `hurtPlayer()`, `shove()`, `die()`, `resolveBlade()` (against foes) and `impact()` into Node-safe `PlayerCombat` in `src/game/systems/combat.ts` (163 lines) behind `CombatHost` (with non-foe breakables kept in `Game.strikeBreakables()`, proposed under TD-023), shrinking `src/game/game.ts` from 2,761 to 2,678 lines (−83). Added 9 Node tests in `tests/combat.test.ts` pinned against `tests/balance-baseline.json`. Verified by `check`, `test` (50/50), `build` (separate `aurelheim` chunk preserved), `smoke` (5/5), exact `measure` match (baseline byte-identical from step 1b `3389084` to HEAD) and live CDP regression steps 3, 7, 8, 9 and 11. Implements D-027; partially pays off TD-001 |
 | T-024 | Split `game.ts`, step 3: pickups and economy | 2026-12-08 | Added `lt` alias and a 5-segment seeded loot trace (`369` frames) to `scripts/measure.ts` + `tests/balance-baseline.json` on untouched code first and verified all 12 intentional breaks failed `measure` (after tuning the urn segment seed to `0x10a5` in `1d82156`), then extracted pickups, `soulSfxT`, `drop()`, `relicFrom()`, `grant()`, `updatePickups()`, pickup drawing/glows/crypt lights and breakable urns (`strikeUrns()`) into Node-safe `Loot` in `src/game/systems/pickups.ts` (233 lines) behind `LootHost`, shrinking `src/game/game.ts` from 2,678 to 2,555 lines (−123; −370 total since before T-006) while keeping BUG-005 intact for T-019. Added 8 Node tests in `tests/pickups.test.ts` pinned against `tests/balance-baseline.json` and logged TD-025 proposal. Verified by `check`, `test` (58/58), `build` (separate `aurelheim` chunk preserved), `smoke` (5/5), exact `measure` match (baseline byte-identical from `1d82156` to HEAD) and live CDP regression steps 8, 9 and 12 (with 7 screenshots). Implements D-028; partially pays off TD-001 and TD-023 |
 | T-025 | Split `game.ts`, step 4: traps | 2026-12-08 | Added `tp` alias and a 5-segment seeded trap trace (`533` frames) to `scripts/measure.ts` + `tests/balance-baseline.json` on untouched code first and verified all 12 intentional breaks failed `measure`, then extracted crumbling slabs, spike pits, timed spikes, pendulum helpers (`bladeHead()`), `pitReturn()`, safe-footing capture and slab/crypt-rim drawing into Node-safe `Traps` in `src/game/systems/traps.ts` (236 lines) behind `TrapsHost` (keeping the hollow wall, arena gates, Aurelheim obstacles, `STONE` and `RIM` in `Game` without duplication), shrinking `src/game/game.ts` from 2,555 to 2,444 lines (−111; −481 total since before T-006). Added 9 Node tests in `tests/traps.test.ts` against `PLAYER_HEALTH.hazards` and `tests/balance-baseline.json`, logged TD-026 proposal and proposed T-026 (arena and boss flow). Verified by `check`, `test` (67/67), `build` (separate `aurelheim` chunk preserved), `smoke` (5/5), exact `measure` match (baseline byte-identical from `a8ebef3` to HEAD) and live CDP regression steps 6–7 + Trial of Steps crossing (with 8 screenshots). Implements D-029; partially pays off TD-001 |
+| T-026 | Split `game.ts`, step 5: arena and boss flow | 2026-12-08 | Completed T-025 follow-ups (TD-026 slab drop wording, D-029 `CombatHost` owner, and tightened spike-box edge, hazard-gate `inv > 0` and unblocked `t = 3` slab tests in `tests/traps.test.ts`), added `ar` alias and a 4-segment seeded arena trace (`280` frames) to `scripts/measure.ts` + `tests/balance-baseline.json` on untouched code first (`dda10ba`) and proved all 13 intentional breaks failed `measure`, then extracted shared arena phase/gates (`arena`, `gates`, `setGate()`, `updateGates()`, `drawGates()`) and the Forgotten Guardian boss flow (`boss`, `shocks`, `attachGuardian()`, `spawnShock()`, `updateGuardian()`, `blockByBoss()`, `updateShocks()`, `winBoss()`, `drawShocks()`, `addShockLights()`) into Node-safe `BossArena` in `src/game/systems/arena.ts` (261 lines) behind `ArenaHost` (keeping King Aldric's court half, defeat sequence, `wireBoss()` dispatch, `spawnCryptPortal()`, `clampCam()`, `STONE` and hollow wall in `Game`), shrinking `src/game/game.ts` from 2,444 to 2,355 lines (−89; −570 total since before T-006). Added 7 Node tests in `tests/arena.test.ts`, logged TD-027 proposal and proposed T-027 (area loader). Verified by `check`, `test` (74/74), `build` (separate `aurelheim` chunk preserved), `smoke` (5/5), exact `measure` match (baseline byte-identical from `dda10ba` to HEAD) and live CDP regression steps 9, 11 and 12 (with 6 screenshots). Implements D-030; partially pays off TD-001, TD-004 and TD-005 |
