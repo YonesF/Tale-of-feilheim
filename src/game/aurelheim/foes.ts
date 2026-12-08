@@ -12,7 +12,9 @@ import type { Renderer } from '../engine/core.ts';
 import { type Body } from '../engine/physics.ts';
 import { Foe, walk } from '../combat/foes.ts';
 import type { Box, World } from '../combat/types.ts';
+import type { FoeRegistryEntry } from '../combat/registry.ts';
 import { DAWN_ARCHER, GILDED_CHAMPION, ROYAL_SENTINEL, ROYAL_SWORDSMAN } from '../data/aurelheim.ts';
+import { KingAldric } from './aldric.ts';
 
 const GOLD_SPARK = ['#fff5d4', '#ebd07e', '#d4af58'] as const;
 const STEEL_SPARK = ['#ecf2f6', '#cbd5dd', '#a7b3bd'] as const;
@@ -825,3 +827,27 @@ export class GildedChampion extends Foe {
     this.sprite(r, key, camX, camY, alpha);
   }
 }
+
+/** Stateless registry entries for Realm II (Aurelheim; stays inside the lazy chunk). */
+export const AURELHEIM_FOES: readonly FoeRegistryEntry[] = Object.freeze([
+  Object.freeze<FoeRegistryEntry>({
+    def: Object.freeze({ kind: 'rsword' }),
+    create: (x, y) => new RoyalSwordsman(x, y),
+  }),
+  Object.freeze<FoeRegistryEntry>({
+    def: Object.freeze({ kind: 'rsent' }),
+    create: (x, y) => new RoyalSentinel(x, y),
+  }),
+  Object.freeze<FoeRegistryEntry>({
+    def: Object.freeze({ kind: 'rarch' }),
+    create: (x, y) => new DawnArcher(x, y),
+  }),
+  Object.freeze<FoeRegistryEntry>({
+    def: Object.freeze({ kind: 'rchamp' }),
+    create: (x, y) => new GildedChampion(x, y),
+  }),
+  Object.freeze<FoeRegistryEntry>({
+    def: Object.freeze({ kind: 'aldric' }),
+    create: (x, y) => new KingAldric(x, y),
+  }),
+]);

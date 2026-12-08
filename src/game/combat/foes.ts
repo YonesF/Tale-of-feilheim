@@ -7,6 +7,7 @@ import type { Renderer } from '../engine/core.ts';
 import { moveBody, PHYS, type Body } from '../engine/physics.ts';
 import { CROW, DUMMY, GUARDIAN, SKELETON } from '../data/feilheim.ts';
 import type { Box, Light, World } from './types.ts';
+import type { FoeRegistryEntry } from './registry.ts';
 
 export const FLASH = '#f6f1e6';
 const BONE = ['#e7dfce', '#bdb39f', '#8f8676'] as const;
@@ -774,3 +775,26 @@ export class Dummy extends Foe {
     if (this.flash > 0) r.drawFeet(`prop.dummy.${f}`, this.x - camX, this.y - camY + 1, false, Math.min(1, this.flash * 9), FLASH);
   }
 }
+
+/** Stateless registry entries for Realm I (Feilheim and the Hollow Crypt). */
+export const FEILHEIM_FOES: readonly FoeRegistryEntry[] = Object.freeze([
+  Object.freeze<FoeRegistryEntry>({
+    def: Object.freeze({ kind: 'skeleton' }),
+    create: (x, y) => new Skeleton(x, y),
+  }),
+  Object.freeze<FoeRegistryEntry>({
+    def: Object.freeze({ kind: 'crow' }),
+    create: (x, y, ctx) => {
+      const range = CROW.roamTiles * ctx.tileSize;
+      return new Crow(x, y, x - range, x + range);
+    },
+  }),
+  Object.freeze<FoeRegistryEntry>({
+    def: Object.freeze({ kind: 'guardian' }),
+    create: (x, y, ctx) => new Guardian(x, y, Boolean(ctx.flags.guardian)),
+  }),
+  Object.freeze<FoeRegistryEntry>({
+    def: Object.freeze({ kind: 'dummy' }),
+    create: (x, y) => new Dummy(x, y),
+  }),
+]);

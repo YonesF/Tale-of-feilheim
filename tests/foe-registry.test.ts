@@ -1,0 +1,156 @@
+/**
+ * Tests for the foe registry and both realms' entry lists (T-005, D-025).
+ * Runs in Node against the real area builders (`buildWorld()` via a narrow
+ * url.ts shim for TD-020, and `buildAurelheim()` directly).
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { deepFreeze } from '../src/game/data/freeze.ts';
+import { CROW } from '../src/game/data/feilheim.ts';
+import { FEILHEIM_FOES, Foe } from '../src/game/combat/foes.ts';
+import { FoeRegistry, type FoeRegistryEntry, type FoeSpawnContext } from '../src/game/combat/registry.ts';
+import type { Box, World } from '../src/game/combat/types.ts';
+import type { Renderer } from '../src/game/engine/core.ts';
+import { AURELHEIM_FOES } from '../src/game/aurelheim/foes.ts';
+import { buildAurelheim } from '../src/game/aurelheim/world.ts';
+import type { AreaDef, FoeKind } from '../src/game/world/types.ts';
+
+const T = 16;
+const DEFAULT_CTX: FoeSpawnContext = Object.freeze({ tileSize: T, flags: Object.freeze({}) });
+
+/**
+ * Loads `buildWorld()` in Node by shimming `src/lib/url.ts`, which reads
+ * Vite's `import.meta.env.BASE_URL` (TD-020).
+ */
+async function loadAllAreas(): Promise<AreaDef[]> {
+  const hook = registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith('/src/lib/url.ts')) {
+        return {
+          format: 'module',
+          shortCircuit: true,
+          source: "export const BASE_PREFIX = ''; export const PORTFOLIO_URL = ''; export const withBase = (p) => p;",
+        };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  try {
+    const { buildWorld } = await import('../src/game/world/areas.ts');
+    return [...Object.values(buildWorld()), buildAurelheim()];
+  } finally {
+    hook.deregister();
+  }
+}
+
+test('every foe placed in any Feilheim or Aurelheim area has a registry entry', async () => {
+  const registry = new FoeRegistry(FEILHEIM_FOES);
+  registry.registerAll(AURELHEIM_FOES);
+
+  const areas = await loadAllAreas();
+  assert.ok(areas.length >= 6, 'expected all Feilheim areas plus Aurelheim');
+
+  const placedKinds = new Set<string>();
+  for (const area of areas) {
+    for (const ent of area.entities) {
+      if (ent.kind !== 'foe') continue;
+      assert.ok(ent.foe, `foe entity in ${area.id} at (${ent.x}, ${ent.y}) must declare a foe kind`);
+      assert.ok(registry.has(ent.foe), `missing registry entry for foe kind "${ent.foe}" in area "${area.id}"`);
+      placedKinds.add(ent.foe);
+    }
+  }
+  assert.equal(placedKinds.size, 9, 'all 9 existing foe kinds should be placed across the world');
+});
+
+test('every realm entry creates a foe whose kind matches its def and honours spawn context', () => {
+  const registry = new FoeRegistry(FEILHEIM_FOES);
+  registry.registerAll(AURELHEIM_FOES);
+
+  for (const entry of [...FEILHEIM_FOES, ...AURELHEIM_FOES]) {
+    assert.deepEqual(Object.keys(entry.def), ['kind'], `entry def for "${entry.def.kind}" holds only kind`);
+    const foe = registry.spawn(entry.def.kind, 320, 192, DEFAULT_CTX);
+    assert.ok(foe instanceof Foe, `entry "${entry.def.kind}" must create a Foe`);
+    assert.equal(foe.kind, entry.def.kind);
+    assert.equal(foe.x, 320);
+    assert.equal(foe.y, 192);
+  }
+
+  // Crow roam bounds derive from CROW.roamTiles * ctx.tileSize.
+  const crow = registry.spawn('crow', 500, 144, { tileSize: 20, flags: {} }) as unknown as { x0: number; x1: number };
+  assert.equal(crow.x0, 500 - CROW.roamTiles * 20);
+  assert.equal(crow.x1, 500 + CROW.roamTiles * 20);
+
+  // Guardian respects ctx.flags.guardian (undefeated vs defeated).
+  const undefeated = registry.spawn('guardian', 400, 192, { tileSize: T, flags: { guardian: false } });
+  const defeated = registry.spawn('guardian', 400, 192, { tileSize: T, flags: { guardian: true } });
+  assert.ok(undefeated && defeated);
+  assert.equal(undefeated.state, 'dormant');
+  assert.equal(undefeated.dead, false);
+  assert.equal(undefeated.hp, undefeated.maxHp);
+  assert.equal(defeated.state, 'defeated');
+  assert.equal(defeated.dead, true);
+  assert.equal(defeated.hp, 0);
+});
+
+test('an unregistered or missing foe kind spawns nothing', () => {
+  const registry = new FoeRegistry(FEILHEIM_FOES);
+  assert.equal(registry.spawn(undefined, 100, 192, DEFAULT_CTX), null);
+  // Aurelheim kinds are absent before Aurelheim registers its entries.
+  assert.equal(registry.spawn('rsword', 100, 192, DEFAULT_CTX), null);
+  assert.equal(registry.spawn('nonexistent-foe' as FoeKind, 100, 192, DEFAULT_CTX), null);
+});
+
+test('adding the same entry twice is harmless and a conflicting entry throws', () => {
+  const registry = new FoeRegistry(FEILHEIM_FOES);
+  // Re-registering identical entries (individual or whole realm list) is a no-op.
+  assert.doesNotThrow(() => {
+    registry.register(FEILHEIM_FOES[0]);
+    registry.registerAll(FEILHEIM_FOES);
+  });
+
+  // A different entry object for an already-taken kind throws.
+  const duplicate: FoeRegistryEntry = {
+    def: { kind: 'skeleton' },
+    create: FEILHEIM_FOES[0].create,
+  };
+  assert.throws(() => registry.register(duplicate), /already registered/);
+});
+
+test('a new foe registers with only its own class, data and entry', () => {
+  const SHADE_DATA = deepFreeze({ hp: 6, damage: 2 });
+  const SHADE_KIND = 'test-shade' as FoeKind;
+
+  class TestShade extends Foe {
+    readonly kind = SHADE_KIND;
+    constructor(x: number, y: number) {
+      super(x, y, SHADE_DATA.hp, 'idle');
+      this.damage = SHADE_DATA.damage;
+    }
+    hurtbox(): Box | null {
+      return this.dead ? null : { x: this.x - 5, y: this.y - 20, w: 10, h: 20 };
+    }
+    update(_dt: number, _w: World): void {}
+    draw(_r: Renderer, _camX: number, _camY: number, _time: number): void {}
+    hit(dmg: number, _dir: number, _w: World): boolean {
+      this.hp -= dmg;
+      if (this.hp <= 0) this.dead = true;
+      return true;
+    }
+  }
+
+  const entry: FoeRegistryEntry = Object.freeze<FoeRegistryEntry>({
+    def: Object.freeze({ kind: SHADE_KIND }),
+    create: (x, y) => new TestShade(x, y),
+  });
+
+  const registry = new FoeRegistry(FEILHEIM_FOES);
+  registry.register(entry);
+  assert.equal(registry.has(SHADE_KIND), true);
+
+  const spawned = registry.spawn(SHADE_KIND, 240, 192, DEFAULT_CTX);
+  assert.ok(spawned instanceof TestShade);
+  assert.equal(spawned.kind, SHADE_KIND);
+  assert.equal(spawned.hp, SHADE_DATA.hp);
+  assert.equal(spawned.damage, SHADE_DATA.damage);
+});
