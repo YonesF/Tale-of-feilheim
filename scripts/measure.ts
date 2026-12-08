@@ -3335,7 +3335,541 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     })()`);
 
     assertNoErrors('trap trace');
-    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace };
+
+    // Fresh page for the seeded arena trace (T-026) with clean storage so the
+    // guardian achievement starts locked when achievements.ts initialises.
+    await cdp.evaluate<void>(`try { localStorage.removeItem('yf:adventure'); localStorage.removeItem('yf:ach'); } catch {}`);
+    await cdp.send('Page.navigate', { url: baseUrl });
+    await waitFor(
+      `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
+      'title screen ready for arena trace',
+    );
+    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await waitFor(
+      `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
+      'fresh game mounted for arena trace',
+    );
+
+    const arenaTrace = await cdp.evaluate<Record<string, string[]>>(`(async () => {
+      const DT = 1 / 60;
+      const T = 16;
+      const g = window.__game;
+      const pc = g.pc;
+      const cb = g.combat;
+      const lt = g.loot;
+      const tp = g.traps;
+      const ar = g;
+      g.loop.stop();
+
+      // Preload Aurelheim BEFORE any segment runs so no async import resolves mid-trace.
+      await g.preloadAurelheim();
+
+      const makeSeeded = (seed) => {
+        let s = seed >>> 0;
+        return () => {
+          s = (s + 0x6d2b79f5) >>> 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      };
+
+      const hashList = (items) => {
+        let h1 = 0x811c9dc5 >>> 0;
+        let h2 = 0x9e3779b9 >>> 0;
+        for (let i = 0; i < items.length; i++) {
+          const str = items[i];
+          for (let j = 0; j < str.length; j++) {
+            const c = str.charCodeAt(j);
+            h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+            h2 = Math.imul((h2 + c + ((h2 << 6) >>> 0) + (h2 >>> 2)) >>> 0, 0x85ebca6b) >>> 0;
+          }
+          h1 = Math.imul(h1 ^ 0xff, 0x01000193) >>> 0;
+          h2 = Math.imul(h2 ^ 0xa5, 0xc2b2ae35) >>> 0;
+        }
+        return items.length + '#' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+      };
+
+      const origRandom = Math.random;
+      let rngCalls = 0;
+      let seededFn = makeSeeded(0xaa000001);
+      Math.random = () => {
+        rngCalls++;
+        return seededFn();
+      };
+
+      const origMarkDirty = g.saves.markDirty.bind(g.saves);
+      let saveWrites = 0;
+      g.saves.markDirty = () => {
+        saveWrites++;
+        return origMarkDirty();
+      };
+
+      const origFxEmit = g.fx.emit.bind(g.fx);
+      let fxEmits = 0;
+      g.fx.emit = (...args) => {
+        fxEmits++;
+        return origFxEmit(...args);
+      };
+
+      const origDrawFeet = g.r.drawFeet.bind(g.r);
+      const origDraw = g.r.draw.bind(g.r);
+      const origRect = g.r.ctx.rect.bind(g.r.ctx);
+      const origLight = g.lighting.light.bind(g.lighting);
+
+      let drawLog = [];
+      let clipLog = [];
+      let lightLog = [];
+      let inDrawFeet = false;
+
+      const isArenaSprite = (key) => key.startsWith('tile.gate') || key.startsWith('fx.shock.');
+      const fmtDraw = (tag, key, x, y, flip, alpha, tint) =>
+        tag + ':' + key + '@' + x + ',' + y + ',' + (flip ? 1 : 0) + ',' + (alpha === undefined ? 1 : alpha) + ',' + (tint ?? '');
+
+      g.r.drawFeet = (key, x, y, flip = false, alpha = 1, tint) => {
+        if (isArenaSprite(key)) drawLog.push(fmtDraw('F', key, x, y, flip, alpha, tint));
+        inDrawFeet = true;
+        try {
+          return origDrawFeet(key, x, y, flip, alpha, tint);
+        } finally {
+          inDrawFeet = false;
+        }
+      };
+      g.r.draw = (key, x, y, flip = false, alpha = 1, tint) => {
+        if (!inDrawFeet && isArenaSprite(key)) drawLog.push(fmtDraw('D', key, x, y, flip, alpha, tint));
+        return origDraw(key, x, y, flip, alpha, tint);
+      };
+      g.r.ctx.rect = (x, y, w, h) => {
+        clipLog.push(x + ',' + y + ',' + w + ',' + h);
+        return origRect(x, y, w, h);
+      };
+      g.lighting.light = (x, y, radius, strength = 1) => {
+        lightLog.push(x + ',' + y + ',' + radius + ',' + strength);
+        return origLight(x, y, radius, strength);
+      };
+
+      const hasGuardianAch = () => {
+        try {
+          const raw = localStorage.getItem('yf:ach');
+          if (!raw) return 0;
+          const list = JSON.parse(raw);
+          return Array.isArray(list) && list.includes('guardian') ? 1 : 0;
+        } catch {
+          return 0;
+        }
+      };
+
+      const placePlayer = (x, yOpt) => {
+        const groundY = g.groundBelow(x);
+        g.player.x = x;
+        g.player.y = yOpt !== undefined ? yOpt : groundY - g.player.h;
+        g.player.vx = 0;
+        g.player.vy = 0;
+        g.player.grounded = yOpt === undefined;
+        g.look = pc.facing * 24;
+        g.cam.x = g.clampCam(g.player.x - g.r.w / 2);
+        g.prev = { x: g.player.x, y: g.player.y, cam: g.cam.x };
+      };
+
+      const resetArenaSeg = (seed, opts = {}) => {
+        seededFn = makeSeeded(seed);
+        if (g.ui.panelOpen) {
+          g.ui.closePanel();
+          g.loop.stop();
+        }
+        if (g.ui.busy) g.ui.endDialogue();
+        g.reduced = Boolean(opts.reduced);
+        g.save.character.relics = [...(opts.relics ?? [])];
+        g.save.progress.flags.guardian = Boolean(opts.guardianDefeated);
+        g.save.progress.flags.ossuary = false;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.transitioning = false;
+        g.defeatSeq = null;
+        if (opts.area && opts.area !== 'aurelheim') {
+          g.enter(opts.area, opts.spawn ?? 'shrine2', false);
+        }
+        g.blessing = null;
+        cb.ward = 0;
+        cb.hp = opts.hp ?? g.maxHp;
+        cb.inv = 0;
+        cb.hurtT = 0;
+        cb.shoveT = 0;
+        cb.hurtFlash = 0;
+        cb.dying = null;
+        tp.returning = false;
+        g.sitting = false;
+        g.resting = 0;
+        g.awakeningT = 0;
+        g.transitioning = false;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.time = opts.time ?? 0;
+        g.feel.reset();
+        g.input.uiCapture = false;
+        g.input.clear();
+        lt.pickups = [];
+        ar.shocks = [];
+        g.auProjectiles = [];
+        g.auBeams = [];
+        g.auRunes = [];
+        g.tip = null;
+        g.ui.title.textContent = '';
+        pc.atk = null;
+        pc.atkBuffer = 0;
+        pc.dash = null;
+        pc.dashBuffer = 0;
+        pc.dashCd = 0;
+        pc.dashShield = 0;
+        pc.airDash = true;
+        pc.facing = opts.facing ?? 1;
+        pc.anim = { name: 'idle', frame: 0, t: 0 };
+        pc.ghosts = [];
+        pc.ghostT = 0;
+        pc.coyote = 0.1;
+        pc.buffer = 0;
+        if (opts.x !== undefined) {
+          placePlayer(opts.x, opts.y);
+          if (opts.grounded !== undefined) g.player.grounded = opts.grounded;
+        }
+      };
+
+      const stepArenaFrame = (out) => {
+        rngCalls = 0;
+        saveWrites = 0;
+        fxEmits = 0;
+        drawLog = [];
+        clipLog = [];
+        lightLog = [];
+        g.update(DT);
+        g.render(1);
+        const p = g.player;
+        const aDef = g.area.arena;
+        const cols = g.map.cols;
+        const gateParts = [];
+        for (const [col, st] of ar.gates) {
+          let cellStr = '';
+          if (aDef) {
+            const arr = [];
+            for (let r = aDef.rows[0]; r <= aDef.rows[1]; r++) arr.push(g.cells[r * cols + col]);
+            cellStr = arr.join('');
+          }
+          gateParts.push(col + ':' + (st.closed ? 1 : 0) + ':' + st.k + ':' + cellStr);
+        }
+        let bossPart = '';
+        if (g.area.id === 'aurelheim' && g.aldric) {
+          const k = g.aldric;
+          bossPart = 'A,' + k.x + ',' + k.hp + ',' + k.phase + ',' + k.state;
+        } else if (ar.boss) {
+          const b = ar.boss;
+          bossPart = 'G,' + b.x + ',' + b.y + ',' + b.hp + ',' + b.state + ',' + (b.dead ? 1 : 0) + ',' + (b.gone ? 1 : 0) + ',' + (b.phase2 ? 1 : 0);
+        }
+        const shockStrings = ar.shocks.map((s) => s.x + ',' + s.y + ',' + s.dir + ',' + s.t);
+        const bossEl = g.hud.boss;
+        const hudBoss =
+          (bossEl.hidden ? 1 : 0) + ',' +
+          (g.hud.bossName.textContent ?? '').replace(/[|,]/g, '/') + ',' +
+          (g.hud.bossFill.style.width ?? '') + ',' +
+          (bossEl.classList.contains('is-aldric') ? 1 : 0) + ',' +
+          (bossEl.classList.contains('is-crimson') ? 1 : 0);
+        const titleText = (g.ui.title.textContent ?? '').replace(/\\|/g, '/');
+        const hasPortal = g.ents.some((e) => e.kind === 'portal') ? 1 : 0;
+        out.push(
+          p.x + ',' + p.y + ',' + p.vx + ',' + p.vy + ',' + (p.grounded ? 1 : 0) +
+          '|' + cb.hp + ',' + cb.inv + ',' + g.cam.x +
+          '|' + ar.arena +
+          '|' + gateParts.join(';') +
+          '|' + bossPart +
+          '|' + hashList(shockStrings) +
+          '|' + hudBoss +
+          '|' + titleText +
+          '|' + g.feel.timeScale + ',' + saveWrites + ',' + (g.save.progress.flags.guardian ? 1 : 0) + ',' + hasGuardianAch() + ',' + hasPortal + ',' + g.portalAppearT +
+          '|' + rngCalls + ',' + fxEmits +
+          '|' + hashList(drawLog) +
+          '|' + hashList(clipLog) +
+          '|' + hashList(lightLog),
+        );
+      };
+
+      try {
+        // ── Segment 1: guardianLockIn ───────────────────────────────────────
+        // - Guardian unbeaten: exit gate (col 145) already down (k=1, Solid), entrance (118) open (k=0, Air)
+        // - crossing trigger (1944) while playerActive() is false (g.resting > 0) does nothing
+        // - standing with p.x <= 1944 while player centre (p.x + 5) > 1944 does nothing
+        // - walking across p.x > 1944 starts fight on exact first frame: entrance turns Solid immediately,
+        //   k falls at 3/s, landing burst fires once when k hits 1, Guardian rises, title & bar update, cam frames chamber
+        const guardianLockIn = [];
+        resetArenaSeg(0xaa01, { area: 'crypt', spawn: 'shrine2', guardianDefeated: false });
+        if (hasGuardianAch() !== 0) {
+          throw new Error('arenaTrace: guardian achievement should start locked');
+        }
+        // 1a. Past trigger while playerActive() is false (shrine rest timer g.resting = 0.06)
+        placePlayer(1950);
+        g.resting = 0.06;
+        for (let i = 0; i < 3; i++) stepArenaFrame(guardianLockIn);
+        if (ar.arena !== 'idle') {
+          throw new Error('arenaTrace: lock-in fired while playerActive() was false (arena=' + ar.arena + ')');
+        }
+        // 1b. Active, standing at p.x = 1941 (left edge <= 1944, centre 1946 > 1944) -> must stay idle
+        g.resting = 0;
+        placePlayer(1941);
+        for (let i = 0; i < 3; i++) stepArenaFrame(guardianLockIn);
+        if (ar.arena !== 'idle') {
+          throw new Error('arenaTrace: lock-in triggered on player centre instead of p.x (arena=' + ar.arena + ')');
+        }
+        // 1c. Walk right across trigger: lock-in, gate drop at 3/s, single landing burst at k=1, Guardian rise, cam framing
+        g.input.down.add('right');
+        for (let i = 0; i < 8; i++) stepArenaFrame(guardianLockIn);
+        g.input.down.clear();
+        for (let i = 0; i < 24; i++) stepArenaFrame(guardianLockIn);
+        if (ar.arena !== 'fight' || !ar.boss || ar.boss.state !== 'rise') {
+          throw new Error('arenaTrace: lock-in did not enter fight with rising Guardian (arena=' + ar.arena + ', state=' + ar.boss?.state + ')');
+        }
+        const entGate = ar.gates.get(118);
+        if (!entGate || !entGate.closed || entGate.k !== 1) {
+          throw new Error('arenaTrace: entrance gate did not finish closing (k=' + entGate?.k + ')');
+        }
+
+        // ── Segment 2: guardianFight ────────────────────────────────────────
+        // - Phase-2 slam shockwaves emitted live via World.shock()
+        // - harnessed shocks: knockback both directions (dir -1 and +1), wall stop at closed gate, expiry at 1.6 s, particle roll
+        // - blockByBoss(): pushed out left & right, vx zeroed only when moving in, dash passing through, no block during charge
+        // - death in fight: boss bar stops refreshing while dying, respawn rebuilds crypt with gates reset & Guardian dormant
+        const guardianFight = [];
+
+        // 2a. Live Phase-2 Guardian slam producing real shockwaves through World.shock()
+        resetArenaSeg(0xaa02, { area: 'crypt', spawn: 'shrine2', guardianDefeated: false });
+        const boss2a = ar.boss;
+        if (!boss2a) throw new Error('arenaTrace: no Guardian for guardianFight 2a');
+        placePlayer(boss2a.x - 52);
+        for (let i = 0; i < 120 && boss2a.state !== 'idle'; i++) g.update(DT);
+        boss2a.phase2 = true;
+        boss2a.hp = 10;
+        let p2SlamReady = false;
+        for (let i = 0; i < 300; i++) {
+          cb.inv = 1;
+          if (boss2a.state === 'idle') placePlayer(boss2a.x - 52);
+          g.update(DT);
+          if (boss2a.state === 'slamWind' && boss2a.t >= 0.56) {
+            p2SlamReady = true;
+            break;
+          }
+        }
+        if (!p2SlamReady) throw new Error('arenaTrace: phase-2 Guardian did not reach slamWind (state=' + boss2a.state + ')');
+        placePlayer(boss2a.x - 80); // safe from sword box, lets both shockwaves travel cleanly
+        cb.hp = g.maxHp; cb.inv = 0; g.feel.reset();
+        let sawLiveShock = false;
+        for (let i = 0; i < 16; i++) {
+          stepArenaFrame(guardianFight);
+          if (ar.shocks.length > 0) sawLiveShock = true;
+        }
+        if (!sawLiveShock) throw new Error('arenaTrace: phase-2 Guardian slam did not spawn shockwaves');
+
+        // 2b. Harnessed shockwaves: knockback from right (dir=-1), knockback from left (dir=+1), wall stop, expiry at 1.6 s
+        resetArenaSeg(0xaa03, { area: 'crypt', spawn: 'shrine2', guardianDefeated: false });
+        g.foes = []; // isolate shockwave behaviour without Guardian interference
+        placePlayer(2100);
+        // Right-side shock moving left (x = pCenter + 4, dir = -1): correct fromX = pCenter + 14 -> knocks LEFT (vx < 0)
+        ar.shocks.push({ x: g.player.x + g.player.w / 2 + 4, y: g.player.y + g.player.h, dir: -1, t: 0 });
+        for (let i = 0; i < 4; i++) stepArenaFrame(guardianFight);
+        if (cb.hp !== g.maxHp - 1 || g.player.vx >= 0) {
+          throw new Error('arenaTrace: dir=-1 shockwave expected vx < 0 (hp=' + cb.hp + ', vx=' + g.player.vx + ')');
+        }
+        // Left-side shock moving right (x = pCenter - 4, dir = +1): correct fromX = pCenter - 14 -> knocks RIGHT (vx > 0)
+        cb.inv = 0; cb.hurtT = 0; g.feel.reset(); ar.shocks = [];
+        placePlayer(2100);
+        ar.shocks.push({ x: g.player.x + g.player.w / 2 - 4, y: g.player.y + g.player.h, dir: 1, t: 0 });
+        for (let i = 0; i < 4; i++) stepArenaFrame(guardianFight);
+        if (g.player.vx <= 0) {
+          throw new Error('arenaTrace: dir=+1 shockwave expected vx > 0 (vx=' + g.player.vx + ')');
+        }
+        // Wall stop against closed exit gate at col 145 (x = 2320) + expiry at 1.6 s in open chamber
+        cb.inv = 0; cb.hurtT = 0; g.feel.reset(); ar.shocks = [];
+        placePlayer(2100);
+        ar.shocks.push({ x: 2306, y: 12 * T, dir: 1, t: 0 });
+        ar.shocks.push({ x: 2020, y: 12 * T, dir: 1, t: 1.52 });
+        for (let i = 0; i < 8; i++) stepArenaFrame(guardianFight);
+        if (ar.shocks.length !== 0) {
+          throw new Error('arenaTrace: wall-stopped and expired shockwaves did not clear (len=' + ar.shocks.length + ')');
+        }
+
+        // 2c. blockByBoss(): left & right push, vx zeroed only when moving in, dash passing through, no block during charge
+        resetArenaSeg(0xaa04, { area: 'crypt', spawn: 'shrine2', guardianDefeated: false });
+        const boss2c = ar.boss;
+        if (!boss2c) throw new Error('arenaTrace: no Guardian for blockByBoss');
+        placePlayer(boss2c.x - 40);
+        for (let i = 0; i < 120 && boss2c.state !== 'idle'; i++) g.update(DT);
+        // Push out on left side: walk in (vx zeroed), then walk away (vx preserved)
+        boss2c.t = 0;
+        placePlayer(boss2c.x - 10);
+        g.input.down.add('right');
+        for (let i = 0; i < 3; i++) stepArenaFrame(guardianFight);
+        g.input.down.delete('right');
+        g.input.down.add('left');
+        for (let i = 0; i < 3; i++) stepArenaFrame(guardianFight);
+        g.input.down.clear();
+        // Push out on right side: walk in (vx zeroed), then walk away (vx preserved)
+        boss2c.t = 0;
+        placePlayer(boss2c.x + 2);
+        g.input.down.add('left');
+        for (let i = 0; i < 3; i++) stepArenaFrame(guardianFight);
+        g.input.down.delete('left');
+        g.input.down.add('right');
+        for (let i = 0; i < 3; i++) stepArenaFrame(guardianFight);
+        g.input.down.clear();
+        // Dash right through Guardian (pc.dash bypasses blockByBoss)
+        boss2c.t = 0;
+        placePlayer(boss2c.x - 22);
+        pc.facing = 1;
+        pc.dashCd = 0;
+        g.input.pressed.add('dash');
+        for (let i = 0; i < 12; i++) stepArenaFrame(guardianFight);
+        if (g.player.x <= boss2c.x) {
+          throw new Error('arenaTrace: dash did not pass through Guardian (px=' + g.player.x + ', bossX=' + boss2c.x + ')');
+        }
+        // No block during Guardian charge: trigger a real charge from range (> 140 px)
+        let sawCharge = false;
+        for (let i = 0; i < 360; i++) {
+          cb.inv = 1;
+          if (boss2c.state === 'idle') placePlayer(boss2c.x > 2110 ? 1930 : 2290);
+          g.update(DT);
+          if (boss2c.state === 'charge') {
+            sawCharge = true;
+            break;
+          }
+        }
+        if (!sawCharge) throw new Error('arenaTrace: Guardian did not enter charge state');
+        cb.inv = 1.0;
+        placePlayer(boss2c.x - 6);
+        for (let i = 0; i < 5; i++) stepArenaFrame(guardianFight);
+
+        // 2d. Death in the fight: boss bar stops refreshing while dying, then respawn resets crypt/gates/Guardian
+        resetArenaSeg(0xaa05, { area: 'crypt', spawn: 'shrine2', guardianDefeated: false, hp: 1 });
+        g.checkpoint = { area: 'crypt', spawn: 'shrine2' };
+        placePlayer(1960);
+        for (let i = 0; i < 4; i++) stepArenaFrame(guardianFight);
+        if (ar.arena !== 'fight' || g.hud.boss.hidden) {
+          throw new Error('arenaTrace: death sub-case did not enter fight with visible boss bar');
+        }
+        ar.shocks.push({ x: g.player.x + g.player.w / 2 + 6, y: g.player.y + g.player.h, dir: -1, t: 0 });
+        for (let i = 0; i < 10; i++) stepArenaFrame(guardianFight);
+        if (!cb.dying || !g.hud.boss.hidden) {
+          throw new Error('arenaTrace: boss bar must stay hidden while dying (dying=' + Boolean(cb.dying) + ', hidden=' + g.hud.boss.hidden + ')');
+        }
+        while (cb.dying && cb.dying.t < 2.25) g.update(DT);
+        for (let i = 0; i < 24; i++) stepArenaFrame(guardianFight);
+        if (cb.dying !== null || ar.arena !== 'idle' || !ar.boss || ar.boss.state !== 'dormant') {
+          throw new Error('arenaTrace: respawn did not reset arena/Guardian (arena=' + ar.arena + ', state=' + ar.boss?.state + ')');
+        }
+
+        // ── Segment 3: guardianVictoryAndReload ─────────────────────────────
+        // - Guardian at 1 hp struck -> dying animation -> winBoss() inside foe loop
+        // - won, flag, 1 save write, guardian achievement, slowmo, title, both gates lifting at 1.6/s -> Air at k < 0.5, relic
+        // - deterministic 1550 ms pause -> both later() timers (1200 ms portal, 1400 ms hideBoss) fire before stepping on
+        // - leave crypt to kingdom and return -> won, both gates open (k=0, Air), Guardian defeated, trigger stays won, portal at 1
+        const guardianVictoryAndReload = [];
+        resetArenaSeg(0xaa06, { area: 'crypt', spawn: 'shrine2', guardianDefeated: false });
+        const bossV = ar.boss;
+        if (!bossV) throw new Error('arenaTrace: no Guardian for victory');
+        placePlayer(bossV.x - 28);
+        for (let i = 0; i < 120 && bossV.state !== 'idle'; i++) g.update(DT);
+        bossV.hp = 1;
+        cb.hp = g.maxHp; cb.inv = 0; cb.hurtT = 0; cb.shoveT = 0; g.feel.reset();
+        placePlayer(bossV.x - 28);
+        pc.facing = 1;
+        g.input.pressed.add('attack');
+        for (let i = 0; i < 10; i++) stepArenaFrame(guardianVictoryAndReload);
+        if (!bossV.dead || bossV.state !== 'dying') {
+          throw new Error('arenaTrace: Guardian did not enter dying state');
+        }
+        // Advance to just before GUARDIAN.dyingDuration (1.7 s)
+        while (bossV.state === 'dying' && bossV.t < 1.62) g.update(DT);
+        // Step 80 frames: captures winBoss() inside foe loop, slowmo, both gates dropping past k < 0.5 to Air and reaching 0, relic rising
+        for (let i = 0; i < 80; i++) stepArenaFrame(guardianVictoryAndReload);
+        if (
+          ar.arena !== 'won' ||
+          !g.save.progress.flags.guardian ||
+          hasGuardianAch() !== 1 ||
+          ar.gates.get(118)?.k !== 0 ||
+          ar.gates.get(145)?.k !== 0 ||
+          !lt.pickups.some((k) => k.kind === 'relic')
+        ) {
+          throw new Error('arenaTrace: victory state mismatch (arena=' + ar.arena + ', flag=' + g.save.progress.flags.guardian + ', ach=' + hasGuardianAch() + ')');
+        }
+        // Wait past both later() timers (1200 ms portal, 1400 ms hideBoss) in one fixed pause, then step 10 frames.
+        await new Promise((resolve) => setTimeout(resolve, 1550));
+        for (let i = 0; i < 10; i++) stepArenaFrame(guardianVictoryAndReload);
+        if (!g.hud.boss.hidden || !g.ents.some((e) => e.kind === 'portal') || g.portalAppearT <= 0) {
+          throw new Error('arenaTrace: delayed victory timers did not fire (hidden=' + g.hud.boss.hidden + ', portalT=' + g.portalAppearT + ')');
+        }
+        // Leave crypt to kingdom, then return to crypt with Guardian beaten
+        g.enter('kingdom', 'crypt', false);
+        g.fade = { a: 0, dir: 0, then: null };
+        stepArenaFrame(guardianVictoryAndReload);
+        g.enter('crypt', 'shrine2', false);
+        g.fade = { a: 0, dir: 0, then: null };
+        if (ar.arena !== 'won' || ar.gates.get(118)?.k !== 0 || ar.gates.get(145)?.k !== 0 || g.portalAppearT !== 1) {
+          throw new Error('arenaTrace: crypt reload state mismatch (arena=' + ar.arena + ', portalT=' + g.portalAppearT + ')');
+        }
+        placePlayer(1940);
+        g.input.down.add('right');
+        for (let i = 0; i < 10; i++) stepArenaFrame(guardianVictoryAndReload);
+        g.input.down.clear();
+        if (ar.arena !== 'won') {
+          throw new Error('arenaTrace: crossing trigger after reload changed arena (arena=' + ar.arena + ')');
+        }
+
+        // ── Segment 4: aldricCourt ──────────────────────────────────────────
+        // - Aurelheim court: gates 254 & 279 start open; crossing trigger 4120 enters intro, closes both gates,
+        //   zeroes vx, sets facing=1, frames court in clampCam(), ignores player inputs (!playerActive())
+        // - g.ui.endDialogue() enters fight, shows title, Aldric boss bar style, gates land with burst
+        const aldricCourt = [];
+        g.save.progress.flags.guardian = true;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.transitioning = false;
+        g.enterAurelheim();
+        for (let i = 0; i < 60 && g.area.id !== 'aurelheim'; i++) g.update(DT);
+        if (g.area.id !== 'aurelheim') throw new Error('arenaTrace: failed to enter aurelheim');
+        resetArenaSeg(0xaa07, { x: 4117, facing: 1, guardianDefeated: true });
+        // Walk right across trigger 4120 -> intro
+        g.input.down.add('right');
+        for (let i = 0; i < 6; i++) stepArenaFrame(aldricCourt);
+        g.input.down.clear();
+        if (ar.arena !== 'intro' || !g.ui.busy) {
+          throw new Error('arenaTrace: Aldric court did not enter intro (arena=' + ar.arena + ', busy=' + g.ui.busy + ')');
+        }
+        // Try moving/jumping/attacking during intro: playerActive() is false so inputs are ignored while cam frames court
+        g.input.down.add('left');
+        g.input.pressed.add('jump');
+        g.input.pressed.add('attack');
+        for (let i = 0; i < 6; i++) stepArenaFrame(aldricCourt);
+        g.input.down.clear();
+        // End intro dialogue -> fight, title, Aldric boss bar, gates finish closing with landing burst
+        g.ui.endDialogue();
+        for (let i = 0; i < 20; i++) stepArenaFrame(aldricCourt);
+        if (
+          ar.arena !== 'fight' ||
+          g.hud.boss.hidden ||
+          !g.hud.boss.classList.contains('is-aldric') ||
+          ar.gates.get(254)?.k !== 1 ||
+          ar.gates.get(279)?.k !== 1
+        ) {
+          throw new Error('arenaTrace: Aldric fight start mismatch (arena=' + ar.arena + ', k254=' + ar.gates.get(254)?.k + ')');
+        }
+
+        return { guardianLockIn, guardianFight, guardianVictoryAndReload, aldricCourt };
+      } finally {
+        Math.random = origRandom;
+        g.saves.markDirty = origMarkDirty;
+        g.fx.emit = origFxEmit;
+        g.r.drawFeet = origDrawFeet;
+        g.r.draw = origDraw;
+        g.r.ctx.rect = origRect;
+        g.lighting.light = origLight;
+        g.reduced = false;
+      }
+    })()`);
+
+    assertNoErrors('arena trace');
+    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace, arenaTrace };
   });
 }
 
@@ -3529,6 +4063,75 @@ function diffTrapTraceFrame(path: string, expected: string, actual: string, out:
   }
 }
 
+function diffArenaTraceFrame(path: string, expected: string, actual: string, out: string[]): void {
+  const parse = (s: string) => {
+    const [
+      bodyPart = '',
+      combatCamPart = '',
+      arenaPart = '',
+      gatesPart = '',
+      bossPart = '',
+      shocksPart = '',
+      hudBossPart = '',
+      titlePart = '',
+      metaPart = '',
+      countsPart = '',
+      drawsPart = '',
+      clipsPart = '',
+      lightsPart = '',
+    ] = s.split('|');
+    const [x = '', y = '', vx = '', vy = '', grounded = ''] = bodyPart.split(',');
+    const [hp = '', inv = '', camX = ''] = combatCamPart.split(',');
+    const [bossHidden = '', bossName = '', bossFill = '', bossAldric = '', bossCrimson = ''] = hudBossPart.split(',');
+    const [timeScale = '', saveWrites = '', guardianFlag = '', guardianAch = '', hasPortal = '', portalAppearT = ''] =
+      metaPart.split(',');
+    const [rngCalls = '', fxEmits = ''] = countsPart.split(',');
+    return {
+      'player.x': x,
+      'player.y': y,
+      'player.vx': vx,
+      'player.vy': vy,
+      'player.grounded': grounded,
+      hp,
+      inv,
+      'cam.x': camX,
+      arena: arenaPart,
+      gates: gatesPart,
+      boss: bossPart,
+      shocks: shocksPart,
+      'hud.boss.hidden': bossHidden,
+      'hud.bossName': bossName,
+      'hud.bossFill': bossFill,
+      'hud.isAldric': bossAldric,
+      'hud.isCrimson': bossCrimson,
+      title: titlePart,
+      timeScale,
+      saveWrites,
+      'flags.guardian': guardianFlag,
+      'ach.guardian': guardianAch,
+      hasPortal,
+      portalAppearT,
+      rngCalls,
+      fxEmits,
+      draws: drawsPart,
+      clips: clipsPart,
+      lights: lightsPart,
+    };
+  };
+  const exp = parse(expected);
+  const act = parse(actual);
+  let reported = false;
+  for (const field of Object.keys(exp) as Array<keyof typeof exp>) {
+    if (exp[field] !== act[field]) {
+      out.push(`${path}.${field}: expected ${JSON.stringify(exp[field])}, got ${JSON.stringify(act[field])}`);
+      reported = true;
+    }
+  }
+  if (!reported) {
+    out.push(`${path}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
+}
+
 function diffValues(expected: unknown, actual: unknown, path = '', out: string[] = []): string[] {
   if (Object.is(expected, actual)) return out;
   if (typeof expected === 'string' && typeof actual === 'string') {
@@ -3546,6 +4149,10 @@ function diffValues(expected: unknown, actual: unknown, path = '', out: string[]
     }
     if (path.startsWith('browser.trapTrace.')) {
       diffTrapTraceFrame(path, expected, actual, out);
+      return out;
+    }
+    if (path.startsWith('browser.arenaTrace.')) {
+      diffArenaTraceFrame(path, expected, actual, out);
       return out;
     }
   }
