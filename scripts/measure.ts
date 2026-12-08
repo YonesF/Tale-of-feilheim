@@ -5021,14 +5021,14 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.time = 0.45;
         g.near = signEnt;
         recordRender(promptAndVignettes, 1); // desktop prompt.1 over non-door at t=0.45
-        // Touch prompt.0 via instance override (restored after)
-        const origIsTouch = g.ui.isTouch;
+        // Touch prompt.0 via instance override (GameUI.isTouch is a getter with no setter)
         try {
-          g.ui.isTouch = true;
+          Object.defineProperty(g.ui, 'isTouch', { configurable: true, get: () => true });
+          if (g.ui.isTouch !== true) throw new Error('renderTrace: failed to override g.ui.isTouch');
           g.time = 0.18;
           recordRender(promptAndVignettes, 1);
         } finally {
-          g.ui.isTouch = origIsTouch;
+          delete g.ui.isTouch;
         }
         // Prompt hidden while ui.busy === true
         g.ui.say('Old Wanderer', ['Hold still.'], () => undefined);
