@@ -6,11 +6,13 @@
  * world/areas.ts; offscreen canvases are created via host.createCanvas().
  */
 import { FRAMES } from '../../generated/atlas.ts';
+import { BLADE } from '../data/player.ts';
 import type { Particles, Renderer } from '../engine/core.ts';
 import type { Body } from '../engine/physics.ts';
 import type { Feel } from '../engine/feel.ts';
 import type { Lighting } from '../engine/light.ts';
 import type { Foe } from '../combat/foes.ts';
+import type { Light } from '../combat/types.ts';
 import type { AreaDef, EntityDef } from '../world/types.ts';
 import type { PlayerController } from './player.ts';
 import type { PlayerCombat } from './combat.ts';
@@ -106,6 +108,8 @@ export interface WorldRendererHost {
 const SKY_TOP = '#0a0b11';
 /** Decor whose extra frames are an animation rather than variants. */
 const ANIMATED = new Set(['prop.mushroom', 'prop.runestone', 'prop.candles', 'prop.tablet']);
+/** How much of the crypt's darkness lifts along the edges you can stand on. */
+const RIM = 0.55;
 
 /** Cheap integer hash so tile variants do not repeat in visible stripes. */
 export function tileHash(c: number, r: number): number {
@@ -161,6 +165,7 @@ export class WorldRenderer {
   backCache: HTMLCanvasElement | null = null;
   private ceilGrad: CanvasGradient | null = null;
   private ceilGradY = Number.NaN;
+  private lights: Light[] = [];
   private readonly hasFrame = (k: string): boolean => this.r.has(k);
 
   constructor(deps: WorldRendererDeps, host: WorldRendererHost) {
@@ -610,5 +615,57 @@ export class WorldRenderer {
         if (key) this.r.drawFeet(key, x, y, Boolean(e.flip));
       }
     }
+  }
+
+  /** The crypt's darkness with every light cut out of it. */
+  drawDarkness(camX: number, camY: number, px: number, py: number, flick: number): void {
+    const area = this.host.area;
+    if (!area) return;
+    const T = this.tileSize;
+    const { ctx, w, h } = this.r;
+    const L = this.lighting;
+    const p = this.body;
+    L.begin(w, h, area.dark ?? 0.8);
+    if (area.sky) {
+      const x0 = area.sky[0] * T - camX;
+      const x1 = (area.sky[1] + 1) * T - camX;
+      if (x1 > 0 && x0 < w) {
+        L.shaft(x0 - 24, x1 + 24, 0.25);
+        L.shaft(x0, x1, 0.6);
+      }
+    }
+    L.light(px + p.w / 2 + this.pc.facing * 4 - camX, py + 10 - camY, 94 + flick * 30, 1);
+    const portalAppearT = this.host.portalAppearT;
+    for (const e of this.host.ents) {
+      if (e.x < camX - 90 || e.x > camX + w + 90) continue;
+      if (e.kind === 'torch') L.light(e.x - camX, e.y - 14 - camY, 68 + flick * 40, 0.95);
+      else if (e.kind === 'portal') L.light(e.x - camX, e.y - 24 - camY, 20 + 88 * portalAppearT + flick * 24, 1);
+      else if (e.kind === 'shrine') L.light(e.x + 6 - camX, e.y - 24 - camY, e.lit ? 70 : 26, e.lit ? 1 : 0.5);
+      else if (e.glow) L.light(e.x - camX, e.y - 6 - camY, e.glow[0], e.glow[1]);
+      else if (e.kind === 'tablet' || (e.kind === 'chest' && !e.opened)) L.light(e.x - camX, e.y - 10 - camY, 18, 0.45);
+    }
+    const lights = this.lights;
+    lights.length = 0;
+    for (const f of this.host.foes) if (f.x > camX - 60 && f.x < camX + w + 60) f.lights(lights);
+    for (const [x, y, r, s] of lights) L.light(x - camX, y - camY, r, s);
+    this.loot.addLights(L, camX, camY);
+    this.bossArena.addShockLights(L, camX, camY);
+    if (this.pc.atk && this.pc.atk.t >= BLADE.activeStart && this.pc.atk.t < BLADE.activeEnd)
+      L.light(px + p.w / 2 + this.pc.atk.dir * 16 - camX, py + 10 - camY, 40, 0.6);
+    this.grid.addWallLight(L, camX, camY);
+    // Ledges, slabs and floors keep a faint lit lip, so the way stays readable beyond your lantern.
+    this.grid.drawRims(L, camX, camY, w, RIM);
+    this.traps.drawRims(L, camX, camY, w, RIM);
+    L.end(ctx);
+    void h;
+  }
+
+  drawDynamicTiles(camX: number, camY: number): void {
+    const area = this.host.area;
+    if (!area) return;
+    const reduced = this.host.reduced;
+    this.grid.drawDynamicTiles(this.r, area, camX, camY, this.host.time, reduced);
+    this.traps.drawSlabs(this.r, camX, camY, reduced);
+    this.bossArena.drawGates(this.r, area.arena, camX, camY);
   }
 }

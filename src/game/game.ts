@@ -1,7 +1,7 @@
 /** Adventure Mode: world simulation, rendering and interaction. */
 import { Loop, Input, Renderer, Particles, type Action } from './engine/core.ts';
 import { Cell, type Body } from './engine/physics.ts';
-import { BLADE, PLAYER_BODY, PLAYER_HEALTH } from './data/player.ts';
+import { PLAYER_BODY, PLAYER_HEALTH } from './data/player.ts';
 import { BLESSINGS, BLESSING_LIST, RELICS, type BlessingId } from './data/relics.ts';
 import { DROPS } from './data/drops.ts';
 import { Feel } from './engine/feel.ts';
@@ -11,7 +11,7 @@ import { CRYPT_REGIONS } from './world/crypt.ts';
 import type { AreaDef, AreaId, EntityDef, PanelRequest } from './world/types.ts';
 import { FEILHEIM_FOES, type Foe, type Guardian } from './combat/foes.ts';
 import { FoeRegistry } from './combat/registry.ts';
-import { overlap, type Box, type Light, type World } from './combat/types.ts';
+import { overlap, type Box, type World } from './combat/types.ts';
 import { GameUI } from './systems/ui.ts';
 import { Hud } from './systems/hud.ts';
 import { renderPanel, renderMap, renderHelp, itemDetail } from './systems/panels.ts';
@@ -71,9 +71,6 @@ const INTERACTIVE = new Set([
   'tablet',
   'portal',
 ]);
-
-/** How much of the crypt's darkness lifts along the edges you can stand on. */
-const RIM = 0.55;
 
 const STONE = ['#50515f', '#3c3d4c', '#6a6976', '#2e2f3c'] as const;
 
@@ -151,7 +148,6 @@ export class Game {
   private combat: PlayerCombat;
   private blessing: BlessingId | null = null;
   private checkpoint: { area: AreaId; spawn: string } = { area: 'kingdom', spawn: 'start' };
-  private lights: Light[] = [];
   /** A one-off control tip for the hint bar (keyboard players only; touch buttons are labelled). */
   private tip: { text: string; t: number; done: () => boolean } | null = null;
   /** What the visitor has tried so far this session, so tips stop once they are learned. */
@@ -1700,7 +1696,7 @@ export class Game {
     for (const e of this.ents) if (e.back) this.view.drawEnt(e, camX, camY, t);
     if (this.view.tileCache) this.view.blitCache(this.view.tileCache, camX, camY);
     if (isAu) this.au!.drawDynamicTiles(this.r, this.area, camX, camY, t, this.reduced, this.auBarricades, this.auTimedGate, this.bossArena.gates);
-    else this.drawDynamicTiles(camX, camY);
+    else this.view.drawDynamicTiles(camX, camY);
     for (const e of this.ents) if (!e.back) this.view.drawEnt(e, camX, camY, t);
     if (isAu) this.au!.drawAmbientLife(this.r, camX, camY, t, this.reduced);
     this.loot.drawPickups(this.r, camX, camY, t);
@@ -1717,7 +1713,7 @@ export class Game {
 
     // Light
     const flick = Math.sin(t * 9) * 0.04 + Math.sin(t * 23) * 0.03;
-    if (crypt) this.drawDarkness(camX, camY, px, py, flick);
+    if (crypt) this.view.drawDarkness(camX, camY, px, py, flick);
     if (!isAu) this.r.glow('glow.lantern', px + p.w / 2 + this.pc.facing * 7 - camX, py + 16 - camY, 0.55 + flick);
     for (const e of this.ents) {
       if (e.x < camX - 80 || e.x > camX + w + 80) continue;
@@ -1804,51 +1800,6 @@ export class Game {
       ctx.fillText(this.echoText, Math.round(w / 2), Math.round(h / 2));
       ctx.restore();
     }
-  }
-
-  /** The crypt's darkness with every light cut out of it. */
-  private drawDarkness(camX: number, camY: number, px: number, py: number, flick: number): void {
-    const { ctx, w, h } = this.r;
-    const L = this.lighting;
-    const p = this.player;
-    L.begin(w, h, this.area.dark ?? 0.8);
-    if (this.area.sky) {
-      const x0 = this.area.sky[0] * T - camX;
-      const x1 = (this.area.sky[1] + 1) * T - camX;
-      if (x1 > 0 && x0 < w) {
-        L.shaft(x0 - 24, x1 + 24, 0.25);
-        L.shaft(x0, x1, 0.6);
-      }
-    }
-    L.light(px + p.w / 2 + this.pc.facing * 4 - camX, py + 10 - camY, 94 + flick * 30, 1);
-    for (const e of this.ents) {
-      if (e.x < camX - 90 || e.x > camX + w + 90) continue;
-      if (e.kind === 'torch') L.light(e.x - camX, e.y - 14 - camY, 68 + flick * 40, 0.95);
-      else if (e.kind === 'portal') L.light(e.x - camX, e.y - 24 - camY, 20 + 88 * this.portalAppearT + flick * 24, 1);
-      else if (e.kind === 'shrine') L.light(e.x + 6 - camX, e.y - 24 - camY, e.lit ? 70 : 26, e.lit ? 1 : 0.5);
-      else if (e.glow) L.light(e.x - camX, e.y - 6 - camY, e.glow[0], e.glow[1]);
-      else if (e.kind === 'tablet' || (e.kind === 'chest' && !e.opened)) L.light(e.x - camX, e.y - 10 - camY, 18, 0.45);
-    }
-    const lights = this.lights;
-    lights.length = 0;
-    for (const f of this.foes) if (f.x > camX - 60 && f.x < camX + w + 60) f.lights(lights);
-    for (const [x, y, r, s] of lights) L.light(x - camX, y - camY, r, s);
-    this.loot.addLights(L, camX, camY);
-    this.bossArena.addShockLights(L, camX, camY);
-    if (this.pc.atk && this.pc.atk.t >= BLADE.activeStart && this.pc.atk.t < BLADE.activeEnd)
-      L.light(px + p.w / 2 + this.pc.atk.dir * 16 - camX, py + 10 - camY, 40, 0.6);
-    this.grid.addWallLight(L, camX, camY);
-    // Ledges, slabs and floors keep a faint lit lip, so the way stays readable beyond your lantern.
-    this.grid.drawRims(L, camX, camY, w, RIM);
-    this.traps.drawRims(L, camX, camY, w, RIM);
-    L.end(ctx);
-    void h;
-  }
-
-  private drawDynamicTiles(camX: number, camY: number): void {
-    this.grid.drawDynamicTiles(this.r, this.area, camX, camY, this.time, this.reduced);
-    this.traps.drawSlabs(this.r, camX, camY, this.reduced);
-    this.bossArena.drawGates(this.r, this.area.arena, camX, camY);
   }
 
   private makeVignette(w: number, h: number, inner: string, outer: string): HTMLCanvasElement {
