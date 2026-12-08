@@ -88,6 +88,10 @@ interface FoeRegistryEntry { readonly def: FoeDef; create(x: number, y: number, 
   2. Implement the `Foe` subclass in the realm's `foes.ts` (talking only through the `World` API).
   3. Add one stateless `{ def: { kind }, create(x, y, ctx) }` entry to `FEILHEIM_FOES` or `AURELHEIM_FOES`. No edits to
      `Game` or `world/types.ts` are needed.
+  4. When placing the foe in an area, that area's spawn snapshot (and the seeded random `phase` values of foes spawned
+     after it) changes, so `npm run measure` will fail until you run `npm run measure -- --update`. Verify that only
+     `browser.spawns.<area>` changed in `tests/balance-baseline.json`, then commit the refreshed baseline together with
+     the placement.
 
 **`[PROPOSED]` (M2+):**
 
