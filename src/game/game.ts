@@ -1,6 +1,6 @@
 /** Adventure Mode: world simulation, rendering and interaction. */
 import { Loop, Input, Renderer, Particles, type Action } from './engine/core.ts';
-import { Cell, PHYS, type Body, type TileMap } from './engine/physics.ts';
+import { Cell, type Body, type TileMap } from './engine/physics.ts';
 import { BLADE, PLAYER_BODY, PLAYER_HEALTH } from './data/player.ts';
 import { BLESSINGS, BLESSING_LIST, RELICS, RELIC_IDS, type BlessingId, type RelicId } from './data/relics.ts';
 import { DROPS } from './data/drops.ts';
@@ -1978,38 +1978,12 @@ export class Game {
     }
     if (this.shocks.length) this.shocks = this.shocks.filter((s) => s.t < GUARDIAN.shockwave.duration);
     this.updatePickups(sdt);
-    for (const g of this.pc.ghosts) g.life -= sdt;
-    if (this.pc.ghosts.length) this.pc.ghosts = this.pc.ghosts.filter((g) => g.life > 0);
+    this.pc.ageGhosts(sdt);
 
     // Animation
-    const prevFrame = this.pc.anim.frame;
     const fallenInCourt = Boolean(this.defeatSeq && this.defeatSeq.stage !== 'overwhelm');
-    let name: string;
-    if (this.dying || fallenInCourt) name = 'death';
-    else if (stunned) name = 'hurt';
-    else if (this.pc.dash) name = 'dash';
-    else if (this.pc.atk) name = 'attack';
-    else if (this.sitting || this.resting > 0 || this.awakeningT > 0.35) name = 'sit';
-    else name = !p.grounded ? (p.vy < 0 ? 'jump' : 'fall') : Math.abs(p.vx) > 8 ? 'walk' : 'idle';
-    if (name !== this.pc.anim.name) this.pc.anim = { name, frame: 0, t: 0 };
-    // The walk cycle advances with distance covered (its cadence is tuned to the base run
-    // speed), so feet never skate while speeding up, slowing down or under Wanderer's Grace.
-    this.pc.anim.t += name === 'walk' ? (sdt * Math.abs(p.vx)) / PHYS.run : sdt;
-    if (name === 'attack') this.pc.anim.frame = this.pc.atk!.t < BLADE.activeStart ? 0 : this.pc.atk!.t < BLADE.activeEnd + 0.03 ? 1 : 2;
-    else if (name === 'dash') this.pc.anim.frame = Math.floor(this.pc.dash!.t * 20) % 2;
-    else if (name === 'death') {
-      const dtDeath = this.dying ? this.dying.t : this.defeatSeq ? this.defeatSeq.t + (this.defeatSeq.stage === 'fall' ? 0 : 1) : 1;
-      this.pc.anim.frame = dtDeath < 0.25 ? 0 : dtDeath < 0.5 ? 1 : 2;
-    } else if (name === 'hurt') this.pc.anim.frame = 0;
-    else {
-      const rate = name === 'walk' ? 0.09 : name === 'sit' ? 0.8 : 0.42;
-      const count = name === 'walk' ? 6 : name === 'idle' ? 4 : name === 'sit' ? 2 : 1;
-      if (this.pc.anim.t > rate) {
-        this.pc.anim.t -= rate;
-        this.pc.anim.frame = (this.pc.anim.frame + 1) % count;
-      }
-    }
-    if (name === 'walk' && prevFrame !== this.pc.anim.frame && (this.pc.anim.frame === 1 || this.pc.anim.frame === 4)) sfx('step');
+    const deathT = this.dying ? this.dying.t : this.defeatSeq ? this.defeatSeq.t + (this.defeatSeq.stage === 'fall' ? 0 : 1) : 1;
+    this.pc.updateAnimation(sdt, stunned, Boolean(this.dying) || fallenInCourt, deathT, this.sitting || this.resting > 0 || this.awakeningT > 0.35);
 
     for (const e of this.ents) if (e.opened && e.openT < 1) e.openT += sdt * 5;
 
@@ -2357,21 +2331,8 @@ export class Game {
     if (isAu) this.au!.drawCombatFx(this.r, camX, camY, t, this.auProjectiles, this.auBeams, this.auRunes, this.auSlashes, this.auBarks);
 
     // Player: afterimages, the wanderer (blinking while untouchable), the slash.
-    for (const g of this.pc.ghosts) this.r.drawFeet(g.key, g.x - camX, g.y - camY, g.flip, Math.max(0, g.life / 0.22) * 0.55, '#8a71a8');
     const blink = this.inv > 0 && !this.dying && !this.defeatSeq && Math.floor(this.inv * 14) % 2 === 0;
-    const key = `hero.${this.pc.anim.name}.${this.pc.anim.frame}`;
-    const heroX = px + p.w / 2 - camX;
-    const heroY = py + p.h - camY + 1;
-    this.r.drawFeet(key, heroX, heroY, this.pc.facing < 0, blink ? 0.35 : 1);
-    if (this.hurtT > 0.12) this.r.drawFeet(key, heroX, heroY, this.pc.facing < 0, 0.7, '#c45a47');
-    if (this.pc.atk && this.pc.atk.t >= BLADE.activeStart && this.pc.atk.t < 0.21) {
-      // The full crescent holds through the impact freeze so the hit reads.
-      const at = this.pc.atk.t;
-      const f = at >= BLADE.activeEnd ? 2 : at >= 0.067 || this.pc.atk.hit.size > 0 ? 1 : 0;
-      const sy2 = py + p.h / 2 - 17 - camY;
-      if (this.pc.atk.dir > 0) this.r.draw(`fx.slash.${f}`, px + p.w / 2 - 1 - camX, sy2);
-      else this.r.draw(`fx.slash.${f}`, px + p.w / 2 - 33 - camX, sy2, true);
-    }
+    this.pc.draw(this.r, camX, camY, px, py, blink, this.hurtT > 0.12);
 
     this.fx.draw(ctx, camX, camY, t);
 

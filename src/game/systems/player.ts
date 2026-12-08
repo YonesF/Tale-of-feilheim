@@ -258,6 +258,69 @@ export class PlayerController {
   finishSwingIfDone(): void {
     if (this.atk && this.atk.t >= BLADE.doneAt) this.atk = null;
   }
-}
 
-export type { Renderer };
+  /** Ages dash afterimages and compacts expired entries in place. */
+  ageGhosts(sdt: number): void {
+    const ghosts = this.ghosts;
+    let write = 0;
+    for (let i = 0; i < ghosts.length; i++) {
+      const g = ghosts[i];
+      g.life -= sdt;
+      if (g.life > 0) ghosts[write++] = g;
+    }
+    ghosts.length = write;
+  }
+
+  /** Selects the hero animation frame (after foes, traps and pickups) and plays footstep audio. */
+  updateAnimation(sdt: number, stunned: boolean, deadOrFallen: boolean, deathT: number, sitting: boolean): void {
+    const p = this.body;
+    const prevFrame = this.anim.frame;
+    let name: string;
+    if (deadOrFallen) name = 'death';
+    else if (stunned) name = 'hurt';
+    else if (this.dash) name = 'dash';
+    else if (this.atk) name = 'attack';
+    else if (sitting) name = 'sit';
+    else name = !p.grounded ? (p.vy < 0 ? 'jump' : 'fall') : Math.abs(p.vx) > 8 ? 'walk' : 'idle';
+    if (name !== this.anim.name) {
+      this.anim.name = name;
+      this.anim.frame = 0;
+      this.anim.t = 0;
+    }
+    // The walk cycle advances with distance covered (its cadence is tuned to the base run
+    // speed), so feet never skate while speeding up, slowing down or under Wanderer's Grace.
+    this.anim.t += name === 'walk' ? (sdt * Math.abs(p.vx)) / PHYS.run : sdt;
+    if (name === 'attack') this.anim.frame = this.atk!.t < BLADE.activeStart ? 0 : this.atk!.t < BLADE.activeEnd + 0.03 ? 1 : 2;
+    else if (name === 'dash') this.anim.frame = Math.floor(this.dash!.t * 20) % 2;
+    else if (name === 'death') this.anim.frame = deathT < 0.25 ? 0 : deathT < 0.5 ? 1 : 2;
+    else if (name === 'hurt') this.anim.frame = 0;
+    else {
+      const rate = name === 'walk' ? 0.09 : name === 'sit' ? 0.8 : 0.42;
+      const count = name === 'walk' ? 6 : name === 'idle' ? 4 : name === 'sit' ? 2 : 1;
+      if (this.anim.t > rate) {
+        this.anim.t -= rate;
+        this.anim.frame = (this.anim.frame + 1) % count;
+      }
+    }
+    if (name === 'walk' && prevFrame !== this.anim.frame && (this.anim.frame === 1 || this.anim.frame === 4)) this.host.sfx('step');
+  }
+
+  /** Draws afterimages, the wanderer (blinking while untouchable, hurt tint) and the slash crescent. */
+  draw(r: Renderer, camX: number, camY: number, px: number, py: number, blink: boolean, hurtTint: boolean): void {
+    const p = this.body;
+    for (const g of this.ghosts) r.drawFeet(g.key, g.x - camX, g.y - camY, g.flip, Math.max(0, g.life / 0.22) * 0.55, '#8a71a8');
+    const key = `hero.${this.anim.name}.${this.anim.frame}`;
+    const heroX = px + p.w / 2 - camX;
+    const heroY = py + p.h - camY + 1;
+    r.drawFeet(key, heroX, heroY, this.facing < 0, blink ? 0.35 : 1);
+    if (hurtTint) r.drawFeet(key, heroX, heroY, this.facing < 0, 0.7, '#c45a47');
+    if (this.atk && this.atk.t >= BLADE.activeStart && this.atk.t < 0.21) {
+      // The full crescent holds through the impact freeze so the hit reads.
+      const at = this.atk.t;
+      const f = at >= BLADE.activeEnd ? 2 : at >= 0.067 || this.atk.hit.size > 0 ? 1 : 0;
+      const sy2 = py + p.h / 2 - 17 - camY;
+      if (this.atk.dir > 0) r.draw(`fx.slash.${f}`, px + p.w / 2 - 1 - camX, sy2);
+      else r.draw(`fx.slash.${f}`, px + p.w / 2 - 33 - camX, sy2, true);
+    }
+  }
+}
