@@ -2171,8 +2171,7 @@ export class Game {
       for (const d of this.dyn) if (d.ch === 'X' && d.r === 4) L.light(d.c * T + 8 - camX, d.r * T + 8 - camY, 14, 0.35);
     // Ledges, slabs and floors keep a faint lit lip, so the way stays readable beyond your lantern.
     for (const [x, y, len] of this.rims) if (x + len > camX && x < camX + w) L.edge(x - camX, y - camY, len, RIM);
-    for (const s of this.traps.crumbles)
-      if (s.state < 2 && s.c * T + T > camX && s.c * T < camX + w) L.edge(s.c * T + 1 - camX, s.r * T - camY, T - 2, RIM);
+    this.traps.drawRims(L, camX, camY, w, RIM);
     L.end(ctx);
     void h;
   }
@@ -2195,15 +2194,7 @@ export class Game {
         this.r.draw(`tile.spikes-${phase}`, x + rattle, y + T - 12);
       }
     }
-    for (const s of this.traps.crumbles) {
-      if (!inView(s.c)) continue;
-      const x = s.c * T - camX;
-      const y = s.r * T - camY;
-      if (s.state === 0) this.r.draw('tile.crumble-0', x, y);
-      else if (s.state === 1) this.r.draw(s.t > 0.25 ? 'tile.crumble-2' : 'tile.crumble-1', x + (this.reduced ? 0 : Math.round(Math.sin(this.time * 60 + s.c))), y);
-      else if (s.t < 0.5) this.r.draw('tile.crumble-2', x, y + s.t * s.t * 400, false, 1 - s.t * 2);
-      else if (s.t > 2.6) this.r.draw('tile.crumble-0', x, y, false, Math.min(1, (s.t - 2.6) / 0.4) * 0.5);
-    }
+    this.traps.drawSlabs(this.r, camX, camY, this.reduced);
     const a = this.area.arena;
     if (a)
       for (const [col, g] of this.gates) {

@@ -5,6 +5,8 @@
  * No browser globals at import time; nothing imported from Aurelheim or world/areas.ts.
  */
 import { Cell, type Body, type TileMap } from '../engine/physics.ts';
+import type { Renderer } from '../engine/core.ts';
+import type { Lighting } from '../engine/light.ts';
 import { PLAYER_HEALTH } from '../data/player.ts';
 import { overlap } from '../combat/types.ts';
 import type { PlayerCombat } from './combat.ts';
@@ -207,5 +209,28 @@ export class Traps {
       this.host.snapPrev(p.x, p.y);
       this.returning = false;
     });
+  }
+
+  /** Draws crumbling slabs (whole, cracking wobble, falling drop, fading return) culled to view. */
+  drawSlabs(r: Renderer, camX: number, camY: number, reduced: boolean): void {
+    const T = this.tileSize;
+    const w = r.w;
+    const time = this.host.time;
+    for (const s of this.crumbles) {
+      if (!(s.c * T > camX - T && s.c * T < camX + w + T)) continue;
+      const x = s.c * T - camX;
+      const y = s.r * T - camY;
+      if (s.state === 0) r.draw('tile.crumble-0', x, y);
+      else if (s.state === 1) r.draw(s.t > 0.25 ? 'tile.crumble-2' : 'tile.crumble-1', x + (reduced ? 0 : Math.round(Math.sin(time * 60 + s.c))), y);
+      else if (s.t < 0.5) r.draw('tile.crumble-2', x, y + s.t * s.t * 400, false, 1 - s.t * 2);
+      else if (s.t > 2.6) r.draw('tile.crumble-0', x, y, false, Math.min(1, (s.t - 2.6) / 0.4) * 0.5);
+    }
+  }
+
+  /** Adds lit top-edge rims in the crypt darkness pass for non-fallen slabs in view. */
+  drawRims(L: Lighting, camX: number, camY: number, viewW: number, rim: number): void {
+    const T = this.tileSize;
+    for (const s of this.crumbles)
+      if (s.state < 2 && s.c * T + T > camX && s.c * T < camX + viewW) L.edge(s.c * T + 1 - camX, s.r * T - camY, T - 2, rim);
   }
 }
