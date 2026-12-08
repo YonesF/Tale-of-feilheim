@@ -107,7 +107,6 @@ function tileHash(c: number, r: number): number {
 }
 
 const STONE = ['#50515f', '#3c3d4c', '#6a6976', '#2e2f3c'] as const;
-const CLAY = ['#5d4331', '#7a5a40', '#443024'] as const;
 
 export interface GameOptions {
   onExit: () => void;
@@ -1085,17 +1084,7 @@ export class Game {
 
   /** Strikes non-foe breakables (urns, hollow wall, Aurelheim barricades) after foes. */
   private strikeBreakables(box: Box, a: PlayerAttack): void {
-    // Urns shatter.
-    for (const e of this.ents) {
-      if (e.kind !== 'urn' || e.done || a.hit.has(e)) continue;
-      if (!overlap(box, { x: e.x - DROPS.urn.box.halfWidth, y: e.y - DROPS.urn.box.height, w: DROPS.urn.box.width, h: DROPS.urn.box.height })) continue;
-      a.hit.add(e);
-      e.done = true;
-      sfx('break');
-      this.burst(e.x, e.y - 6, 10, CLAY, 90, 4, 0.8);
-      this.loot.drop(e.x, e.y - 8, DROPS.urn.soulsMin + Math.floor(Math.random() * DROPS.urn.soulsSpan), DROPS.urn.flaskChance);
-      this.feel.stop(0.03);
-    }
+    this.loot.strikeUrns(box, a, this.ents);
     // The hollow wall.
     if (!this.cracked.broken && !a.hit.has(this.cracked)) {
       for (const d of this.dyn) {

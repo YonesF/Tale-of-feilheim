@@ -10,12 +10,21 @@ import type { Lighting } from '../engine/light.ts';
 import { PLAYER_HEALTH } from '../data/player.ts';
 import { BLESSINGS, RELICS, RELIC_IDS, type RelicId } from '../data/relics.ts';
 import { DROPS } from '../data/drops.ts';
-import { overlap } from '../combat/types.ts';
+import { overlap, type Box } from '../combat/types.ts';
+import type { PlayerAttack } from './player.ts';
 import type { PlayerCombat } from './combat.ts';
 import type { SaveV1 } from './save.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 
+const CLAY = ['#5d4331', '#7a5a40', '#443024'] as const;
 const SOUL = ['#b39cd0', '#8a71a8', '#f6f1e6'] as const;
+
+export interface UrnTarget {
+  kind: string;
+  x: number;
+  y: number;
+  done: boolean;
+}
 
 export interface Pickup {
   kind: 'soul' | 'flask' | 'relic';
@@ -206,5 +215,19 @@ export class Loot {
   /** Adds crypt darkness cutout lights for every untaken soul and relic (unculled). */
   addLights(L: Lighting, camX: number, camY: number): void {
     for (const k of this.pickups) if (!k.taken && k.kind !== 'flask') L.light(k.x - camX, k.y - 5 - camY, k.kind === 'relic' ? 40 : 12, 0.7);
+  }
+
+  /** Shatters breakable urns overlapping the blade box, once per swing (called before wall/barricades). */
+  strikeUrns(box: Box, a: PlayerAttack, ents: readonly UrnTarget[]): void {
+    for (const e of ents) {
+      if (e.kind !== 'urn' || e.done || a.hit.has(e)) continue;
+      if (!overlap(box, { x: e.x - DROPS.urn.box.halfWidth, y: e.y - DROPS.urn.box.height, w: DROPS.urn.box.width, h: DROPS.urn.box.height })) continue;
+      a.hit.add(e);
+      e.done = true;
+      this.host.sfx('break');
+      this.host.burst(e.x, e.y - 6, 10, CLAY, 90, 4, 0.8);
+      this.drop(e.x, e.y - 8, DROPS.urn.soulsMin + Math.floor(Math.random() * DROPS.urn.soulsSpan), DROPS.urn.flaskChance);
+      this.feel.stop(0.03);
+    }
   }
 }
