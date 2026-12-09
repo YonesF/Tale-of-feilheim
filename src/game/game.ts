@@ -23,6 +23,7 @@ import { BossArena } from './systems/arena.ts';
 import { AreaGrid } from './systems/area.ts';
 import { WorldRenderer, frameKey, type Images } from './systems/render.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
+import { reducedMotion, shakeAllowed } from '../scripts/settings.ts';
 import { unlock } from '../scripts/achievements.ts';
 import { createLocalStorageSaveStore, SaveManager, type SaveV1 } from './systems/save.ts';
 import { FRAMES } from '../generated/atlas.ts';
@@ -133,7 +134,15 @@ export class Game {
   private saves: SaveManager;
   private save: SaveV1;
   private readBranches = new Set<string>();
-  private reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** Set by test harnesses (`g.reduced = true` in measure.ts); null follows Settings. */
+  private reducedPin: boolean | null = null;
+  /** Reduced motion, read live: the Settings override or the system setting (T-009). */
+  private get reduced(): boolean {
+    return this.reducedPin ?? reducedMotion();
+  }
+  private set reduced(on: boolean) {
+    this.reducedPin = on;
+  }
   private ac = new AbortController();
   /** Which panel is open, so M and H can close their own panel again. */
   private panelKind: 'map' | 'help' | 'content' | null = null;
@@ -178,7 +187,7 @@ export class Game {
     this.hud = new Hud(this.ui.root);
     this.r = new Renderer(this.ui.viewport, img.atlas, FRAMES);
     this.r.prepareTints(['#f6f1e6', '#8a71a8', '#c45a47']);
-    this.feel = new Feel(this.reduced);
+    this.feel = new Feel(() => !shakeAllowed());
     const lowEnd = (navigator.hardwareConcurrency ?? 8) <= 4 || this.reduced;
     this.fx = new Particles(lowEnd ? 140 : 320);
     this.saves = new SaveManager(createLocalStorageSaveStore());
@@ -386,7 +395,9 @@ export class Game {
       get player() {
         return game.player;
       },
-      reduced: this.reduced,
+      get reduced() {
+        return game.reduced;
+      },
       get playerActive() {
         return game.playerActive();
       },

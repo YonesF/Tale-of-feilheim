@@ -1,8 +1,8 @@
 /**
  * Game feel: hitstop (a few frozen frames on impact), trauma-based screen
- * shake and brief slow motion. Shake is skipped entirely when the visitor
- * prefers reduced motion; hitstop and slow motion stay because they do not
- * move the picture.
+ * shake and brief slow motion. Shake is skipped while the player has turned
+ * it off or motion is reduced (checked on every frame, so Settings apply at
+ * once); hitstop and slow motion stay because they do not move the picture.
  */
 export class Feel {
   /** Seconds of frozen simulation left. */
@@ -10,10 +10,11 @@ export class Feel {
   private trauma = 0;
   private slowT = 0;
   private slowScale = 1;
-  private readonly reduced: boolean;
+  private readonly noShake: () => boolean;
 
-  constructor(reduced: boolean) {
-    this.reduced = reduced;
+  /** `noShake`: true, or a check made on every shake and frame (T-009 settings). */
+  constructor(noShake: boolean | (() => boolean)) {
+    this.noShake = typeof noShake === 'function' ? noShake : () => noShake;
   }
 
   stop(seconds: number): void {
@@ -21,7 +22,7 @@ export class Feel {
   }
 
   shake(amount: number): void {
-    if (!this.reduced) this.trauma = Math.min(1, this.trauma + amount);
+    if (!this.noShake()) this.trauma = Math.min(1, this.trauma + amount);
   }
 
   slowmo(seconds: number, scale: number): void {
@@ -41,7 +42,7 @@ export class Feel {
 
   /** Whole-pixel camera offset for this frame. */
   offset(t: number): [number, number] {
-    if (this.trauma <= 0) return [0, 0];
+    if (this.trauma <= 0 || this.noShake()) return [0, 0];
     const s = this.trauma * this.trauma * 4;
     return [Math.round(Math.sin(t * 71.3) * s), Math.round(Math.cos(t * 53.9) * s * 0.75)];
   }

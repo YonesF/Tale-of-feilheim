@@ -11,6 +11,7 @@ import { art } from './generated/art.ts';
 import { uiIconSprite } from './generated/ui-icons.ts';
 import { unlock } from './scripts/achievements.ts';
 import { sfx } from './scripts/sound.ts';
+import { applyMotionAttribute, onSettingsChange } from './scripts/settings.ts';
 import { startAdventure } from './game/index.ts';
 
 // Art URLs as CSS custom properties, e.g. var(--art-bonfire). Made absolute so
@@ -18,6 +19,10 @@ import { startAdventure } from './game/index.ts';
 for (const [name, a] of Object.entries(art)) {
   document.documentElement.style.setProperty(`--art-${name}`, `url("${new URL(a.url, document.baseURI).href}")`);
 }
+
+// The reduced motion override from Settings (html[data-motion]); CSS falls back to the system setting.
+applyMotionAttribute();
+onSettingsChange(() => applyMotionAttribute());
 
 // The pixel icons that the game's buttons and panels <use>.
 document.body.insertAdjacentHTML(

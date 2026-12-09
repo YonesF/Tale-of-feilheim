@@ -908,10 +908,16 @@ dl.g-stats dd {
   background: linear-gradient(#f5dda0, #d4af58 35%, #a51f32 82%, #5c0d19);
 }
 @media (prefers-reduced-motion: reduce) {
-  .g-hearts.is-hurt {
+  :root:not([data-motion='full']) .g-hearts.is-hurt {
     animation: none;
   }
-  .g-boss-chip {
+  :root:not([data-motion='full']) .g-boss-chip {
     transition: none;
   }
+}
+:root[data-motion='reduce'] .g-hearts.is-hurt {
+  animation: none;
+}
+:root[data-motion='reduce'] .g-boss-chip {
+  transition: none;
 }
