@@ -108,9 +108,15 @@ export class Input {
         const target = e.target instanceof Element ? e.target : null;
         const typing = target?.closest('input, textarea, [contenteditable="true"]');
         if (typing && a !== 'back') return;
+        // Held Esc, M or H must not open and close their menu over and over.
+        if (e.repeat && (a === 'back' || a === 'map' || a === 'help')) {
+          e.preventDefault();
+          return;
+        }
         if (this.uiCapture) {
-          // Panels handle their own keys; we only forward the meta actions.
-          if (a === 'back' || a === 'map' || a === 'help' || ((a === 'interact' || a === 'jump') && !target?.closest('button, a'))) {
+          // Panels and menus handle their own keys (Space scrolls, Enter and Space press buttons
+          // and toggle <summary>); only the meta actions are forwarded (TD-031).
+          if (a === 'back' || a === 'map' || a === 'help') {
             e.preventDefault();
             this.onAction?.(a);
           }
