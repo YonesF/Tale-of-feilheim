@@ -656,11 +656,12 @@ async function run(): Promise<void> {
         ArrowDown: [40, ''],
         ArrowLeft: [37, ''],
         ArrowRight: [39, ''],
+        KeyM: [77, 'm'],
       };
       // A real key press; Enter and Space carry text, so they press the focused button.
       const press = async (code: string, opts: { repeat?: boolean } = {}) => {
         const [vk, text] = KEYS[code];
-        const base = { key: code === 'Space' ? ' ' : code, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk };
+        const base = { key: code === 'Space' ? ' ' : code === 'KeyM' ? 'm' : code, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk };
         await cdp.send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', ...base, ...(text ? { text } : {}), autoRepeat: Boolean(opts.repeat) });
         if (!opts.repeat) await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
         await frames();
@@ -763,6 +764,20 @@ async function run(): Promise<void> {
         }
       }
       for (const ch of ['master', 'music', 'effects', 'ambience']) expect(tabbed.has(`volume.${ch}`), `Tab never reached the ${ch} slider`);
+      // The arrows also change the Display tab's switch and radio group (stepControl(), which T-010's d-pad will drive).
+      await cdp.evaluate<void>(`document.querySelector('[data-tab="sound"]').focus()`);
+      await press('ArrowRight');
+      await press('ArrowDown');
+      expect((await focused()) === 'screenShake', `ArrowDown from the Display tab reached ${await focused()}`);
+      await press('ArrowLeft');
+      expect((await stored())?.screenShake === false, 'ArrowLeft did not turn Screen shake off');
+      await press('ArrowRight');
+      expect((await stored())?.screenShake === true, 'ArrowRight did not turn Screen shake back on');
+      await press('ArrowDown');
+      await press('ArrowRight');
+      expect((await stored())?.motion === 'reduce', `ArrowRight from System stored motion ${(await stored())?.motion}`);
+      await press('ArrowLeft');
+      expect((await stored())?.motion === 'system', `ArrowLeft back to System stored motion ${(await stored())?.motion}`);
       await press('Escape');
       s = await pauseState();
       expect(s.kind === 'pause' && s.view === 'main' && (await focused()) === 'settings', `Esc in Settings gave view ${s.view}, focus ${await focused()}`);
@@ -857,7 +872,11 @@ async function run(): Promise<void> {
           && document.querySelector('[data-setting="motion"] [aria-checked="true"]')?.dataset.value === 'reduce'`),
         'the Display tab does not show the stored settings after reload',
       );
-      await press('Escape');
+      // M opens the map from a focused slider too, as from any other control.
+      await click('[data-tab="sound"]');
+      await cdp.evaluate<void>(`document.querySelector('[data-setting="volume.music"]').focus()`);
+      await press('KeyM');
+      expect((await pauseState()).kind === 'map', `M with a slider focused left panel ${(await pauseState()).kind}`);
       await press('Escape');
       await cdp.evaluate<void>(`localStorage.removeItem('yf:settings')`);
 
