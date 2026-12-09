@@ -10,7 +10,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
 | Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1 | `[IMPLEMENTED]`, 99 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
-| Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, a panel, Esc to title, second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, and 4 real-touch Act tap-through cases), no console/network errors | `[IMPLEMENTED]` T-002, T-007 |
+| Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, a panel, Esc to title, second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008 |
 | Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames) and seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-023–T-028 |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
 | Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
@@ -243,8 +243,8 @@ Tests load the real modules and the committed atlas (`src/generated/atlas.ts`, `
 via `localStorage['yf:sound'] = 'off'` (plus `--mute-audio`), and drives the page over the Chrome DevTools Protocol
 using Node 24's built-in `WebSocket` and `fetch`.
 
-It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies six steps in order
-(budget: under 60 s; runs in ~4.5 s locally, up from ~2.8 s before the T-007 follow-up and ~1.2 s for five steps):
+It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies seven steps in order
+(budget: under 60 s; runs in ~9.4 s locally, up from ~4.5 s for six steps because step 7 waits for toasts to leave):
 
 1. The title screen loads cleanly with "Tale of Feiliheim" and the Begin button.
 2. Begin mounts the game, hides the "Lighting the torches…" spinner, and renders a non-zero canvas.
@@ -261,6 +261,11 @@ It fails on any `console.error`, uncaught exception, or failed HTTP/network load
    pass also sends real `Input.dispatchTouchEvent` taps on the Act pad at four entities (`bonfire` at `390×844`,
    `kartverket` milestone at `390×844`, `tangen` milestone at `360×640`, and `data` lectern at `640×360`), verifying
    the opened panel stays open after lift and no capture-phase click reaches `.g-panel`.
+7. Achievement toasts (with `yf:ach` cleared, touch emulated at `360×640`, and `prefers-reduced-motion: reduce`):
+   pressing Begin unlocks `The Awakening` and a real Act tap on the CV chest unlocks `Treasure Hunter`; every toast is
+   checked both over the open loot panel and over the touch pads (inside viewport, opacity `1`, non-focusable, on top
+   under a temporary hit-test override, taking no input and blocking no underlying pad or panel control, with focus
+   never inside `.toasts`), and all toasts leave on their own within 6 s.
 
 ## Balance measurement `[IMPLEMENTED]`
 

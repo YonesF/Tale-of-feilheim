@@ -257,7 +257,7 @@ interface SaveV1 {                     // src/game/systems/save.ts
 - **Corrupted and newer-version saves:** an unreadable or structurally invalid save is copied untouched to a
   timestamped key (`yf:adventure:backup:corrupted:<ISO>`) so later corruptions never overwrite earlier copies. Once
   that backup succeeds, a fresh `SaveV1` is written right away and saving continues normally, with a short
-  non-blocking notice inside the game (`.g-notice` in `GameUI`, not the hidden achievement toasts); the session stays
+  non-blocking notice inside the game (`.g-notice` in `GameUI`, not an achievement toast); the session stays
   `readOnly = true` only if the backup itself fails. A save with `version > 1` is left completely untouched
   (`readOnly = true`) with a notice stating progress in this session will not be saved.
 - **Debounced writes:** `SaveManager` coalesces `markDirty()` writes to at most once per `SAVE_DEBOUNCE_MS` (1000 ms),

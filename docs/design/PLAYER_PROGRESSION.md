@@ -45,8 +45,8 @@ experience points, levels, attributes, skills or equipment.
 | `radiant-defiance` | Defier of the Crown | Push King Aldric to his final threshold yourself |
 | `cartographer`, `eclipse`, `old-words` | — | **Not reachable:** their triggers lived on the portfolio website (BUG-004, Q-013) |
 
-- `[LIMITATION]` The toasts render behind the game (BUG-002), and there is no list view. Several titles and hints
-  describe portfolio actions ("Enter Adventure Mode", "Open a case study").
+- `[LIMITATION]` There is no list view. Several titles and hints describe portfolio actions ("Enter Adventure Mode",
+  "Open a case study").
 - Steam achievements mirror this list in M9 ([../production/STEAM_RELEASE_CHECKLIST.md](../production/STEAM_RELEASE_CHECKLIST.md)).
   A Steam achievement must never be impossible to earn.
 

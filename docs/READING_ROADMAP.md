@@ -9,15 +9,15 @@ D-025–D-033), and M1 is underway. T-001 (version control), T-015 (`.editorconf
 (Save v1), T-004 (balance data tables), T-005 (foe registry), T-006 (Split `game.ts`, step 1: player controller),
 T-023 (Split `game.ts`, step 2: combat resolution), T-024 (Split `game.ts`, step 3: pickups and economy), T-025
 (Split `game.ts`, step 4: traps), T-026 (Split `game.ts`, step 5: arena and boss flow), T-027 (Split `game.ts`,
-step 6: area grid and dynamic tiles), T-028 (Split `game.ts`, step 7: world renderer; TD-001 paid) and T-007
-(BUG-001 panel overflow fix, D-033) are done.
-**Next: T-008 (BUG-002)** in Stage 3; Stage 2 still needs Q-002–Q-005 before M2.
+step 6: area grid and dynamic tiles), T-028 (Split `game.ts`, step 7: world renderer; TD-001 paid), T-007 (BUG-001
+panel overflow fix, D-033) and T-008 (BUG-002 hidden toasts) are done.
+**Next: T-009 (pause menu, settings, UI components)** in Stage 3; Stage 2 still needs Q-002–Q-005 before M2.
 Update this line when a stage or a milestone is done.
 
 ```mermaid
 flowchart LR
   S1["1 · Get your bearings<br/>CLAUDE.md, status,<br/>vision, audit"] --> S2["2 · Decide<br/>Q-002 to Q-005<br/>before M2"]
-  S2 --> S3["3 · Build M1<br/>T-008 next,<br/>and each task's docs"]
+  S2 --> S3["3 · Build M1<br/>T-009 next,<br/>and each task's docs"]
   S3 --> S4["4 · Design M2<br/>the whole game first,<br/>then each system"]
   S4 --> S5["5 · Later<br/>one set of docs<br/>per milestone"]
   style S2 stroke-width:3px
@@ -89,8 +89,8 @@ M1 makes the code safe to grow without changing how the game plays
 | T-005 Foe registry *(done 2026-12-08)* | [ENEMY_DESIGN.md](design/ENEMY_DESIGN.md#enemy-data-and-registry-m1) |
 | T-006, T-023–T-028 Split `game.ts`, steps 1–7 *(done 2026-12-08; TD-001 paid)* | [SYSTEM_DEPENDENCIES.md](SYSTEM_DEPENDENCIES.md), [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#target-architecture-proposed), the [regression checklist](production/TESTING_AND_QA.md#regression-checklist-proposed) |
 | T-007 Panel overflow *(done 2026-12-09; BUG-001 fixed, D-033)* | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#known-problems); BUG-001 in [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md#known-bugs) |
-| T-008 Hidden toasts *(next)* | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#known-problems); BUG-002 in [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md#known-bugs) |
-| T-009 Pause menu and settings | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#screens-to-build-proposed), [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md#settings-to-build-proposed) |
+| T-008 Hidden toasts *(done 2026-12-09; BUG-002 fixed)* | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#known-problems); BUG-002 in [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md#known-bugs) |
+| T-009 Pause menu and settings *(next)* | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#screens-to-build-proposed), [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md#settings-to-build-proposed) |
 | T-010 Gamepad | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#principles-proposed); the input budget in [COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md#proposed-expansions-proposed) |
 | T-011 Seeded RNG | [CODING_STANDARDS.md](CODING_STANDARDS.md#randomness-proposed-d-014), [ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md#seeds-d-014) |
 | T-012 Performance baseline | [PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md#how-to-measure) |

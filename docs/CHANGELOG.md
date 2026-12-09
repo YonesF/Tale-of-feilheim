@@ -3,6 +3,42 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-09: Fix hidden achievement toasts (T-008, BUG-002)
+
+### Added
+
+- `scripts/smoke.ts` (`aa797b9`): added step 7 (updating step counter to `7/7`) checking achievement toasts (`The Awakening`
+  on Begin and `Treasure Hunter` via a real Act tap on the CV chest at `360×640` with touch) over both the open loot
+  panel and the touch pads: inside viewport, opacity `1`, on top (via temporary hit-test style override), pass-through
+  input across every underlying pad/panel control, non-focusable, and gone within 6 s. Proved against pre-fix CSS and
+  breaks B1–B6 before reverting.
+
+### Changed
+
+- `src/styles/tokens.css` and `src/styles/base.css` (`0b4bc79`, keeping `tokens.css` `w/crlf` on disk): raised
+  `--z-toast` from `90` to `150` (above `--z-adventure: 100`, below `--z-loader: 200`) and deleted
+  `pointer-events: auto` from `.toast` so clicks and touch taps pass through to controls underneath.
+- Docs updated for BUG-002 fixed, TD-032/TD-033 proposed and T-008 done (T-009 next):
+  `docs/DEVELOPMENT_STATUS.md`, `docs/CURRENT_TASKS.md`, `docs/production/UI_UX_GUIDELINES.md`,
+  `docs/production/TESTING_AND_QA.md`, `docs/design/PLAYER_PROGRESSION.md`, `docs/TECHNICAL_ARCHITECTURE.md`,
+  `docs/READING_ROADMAP.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/TECHNICAL_DEBT.md` and `CLAUDE.md`.
+
+### Verified
+
+- `npm run check`: clean.
+- `npm test`: 99/99 pass.
+- `npm run build`: clean (separate `dist/bundle/aurelheim-*.js` lazy chunk preserved).
+- `npm run smoke`: 7/7 pass in ~9.4 s (Chrome; up from ~4.5 s for 6 steps; step 7 waits for toasts to dismiss).
+- `npm run measure`: exact match against `tests/balance-baseline.json` (baseline untouched by T-008).
+- Live real-motion check over CDP (`localStorage['yf:sound'] = 'off'`, normal motion): unlocked `The Awakening` and
+  `Treasure Hunter` at `1280×720` (over loot panel; slide-ins settled in `909 ms` / `451 ms`, gone at `4.5 s`) and
+  `390×844` with touch (over pads; settled in `456 ms` / `464 ms`, gone at `4.5 s`); 2 screenshots visually inspected;
+  0 console/network errors.
+- `git diff 353150f HEAD -- src/ index.html` touches only `--z-toast` in `src/styles/tokens.css` and `pointer-events` in
+  `src/styles/base.css`; `git ls-files --eol` shows `i/lf` for every changed file (`src/styles/tokens.css` preserved as
+  `w/crlf`) and 0 `w/mixed`.
+- Link and anchor check across `CLAUDE.md` and `docs/`: all local links and anchors resolve.
+
 ## 2026-12-09: Fix panel overflow, fixed footer and hidden touch pads (T-007, BUG-001, D-033)
 
 ### Added

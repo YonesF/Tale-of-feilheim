@@ -18,7 +18,7 @@ Visual rules for the world: [ART_DIRECTION.md](ART_DIRECTION.md).
 | Dialogue box | Bottom, framed | Speaker, line, a "next" marker |
 | Panel | Centre, gold frame | Content, map, help; content scrolls inside the frame while the last top-level action row stays visible as a fixed footer (D-033); pauses the game |
 | Touch controls | Bottom corners, on coarse pointers | Left and right; interact, dash, strike, jump |
-| Toasts | Corner (`[data-toasts]` in `index.html`) | "Achievement unlocked" |
+| Toasts | Corner (`[data-toasts]` in `index.html`) | "Achievement unlocked"; renders above the game (`--z-toast: 150`) with pass-through clicks/taps (`pointer-events: none`) |
 
 ### Typography
 
@@ -62,7 +62,9 @@ and others).
 
 - **BUG-001** *(fixed 2026-12-09, T-007, D-033)*: panels now scroll inside the gold frame with a fixed footer,
   `[data-quest]` links scroll `.g-panel-body` without scrolling `.g-root`, and touch pads hide while a panel is open.
-- **BUG-002:** achievement toasts (z-index 90) render under the game overlay (z-index 100).
+- **BUG-002** *(fixed 2026-12-09, T-008)*: achievement toasts now render above the game overlay (`--z-toast: 150`) and
+  let clicks and taps pass through. `[LIMITATION]` On touch, toasts visually cover the bottom touch pads for a few
+  seconds per unlock (taps still pass through; tracked in TD-032).
 - **Portfolio leftovers:** the "Adventure Mode" kicker, and panel buttons linking to the website (TD-008).
 - **Missing:** controller navigation, input glyphs other than keyboard, a pause menu, settings, a main menu, save
   slots, text scaling.
