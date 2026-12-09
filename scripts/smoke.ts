@@ -29,7 +29,7 @@ async function run(): Promise<void> {
       const detail = await fn();
       assertNoErrors(label);
       const suffix = detail ? ` (${detail})` : '';
-      console.log(`  [${index}/7] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
+      console.log(`  [${index}/8] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
     };
 
     console.log(`smoke: ${baseUrl} (${browserPath})`);
@@ -226,6 +226,10 @@ async function run(): Promise<void> {
             expr: 'const prev = g.save.progress.flags.guardian; g.save.progress.flags.guardian = true; g.openMap(); g.save.progress.flags.guardian = prev;',
           });
           reqs.push({ label: 'help', expr: 'g.openHelp()' });
+          reqs.push({ label: 'pause', expr: 'g.openPause()' });
+          reqs.push({ label: 'pause:settings', expr: "g.openPause(); g.showPause('settings')" });
+          reqs.push({ label: 'pause:settings:display', expr: "g.openPause(); g.showPause('settings'); document.querySelector('[data-tab=display]').click()" });
+          reqs.push({ label: 'pause:controls', expr: "g.openPause(); g.showPause('controls')" });
           return reqs;
         })()`);
 
@@ -311,7 +315,8 @@ async function run(): Promise<void> {
               }
 
               for (const ctrl of panel.querySelectorAll('a, button')) {
-                if (!isInsideClosedDetails(ctrl) && ctrl.getClientRects().length === 0) {
+                // Controls in a closed <details> or a hidden tab panel are meant to be unrendered.
+                if (!isInsideClosedDetails(ctrl) && !ctrl.closest('[hidden]') && ctrl.getClientRects().length === 0) {
                   reasons.push(
                     'unrendered control: ' +
                       (ctrl.textContent?.trim().replace(/\\s+/g, ' ') || ctrl.getAttribute('aria-label') || ctrl.tagName),
@@ -635,11 +640,236 @@ async function run(): Promise<void> {
       return `${shown} toasts over the loot panel and the touch pads; all gone ${((Date.now() - shownAt) / 1000).toFixed(1)} s after Treasure Hunter appeared`;
     });
 
+    // 8. The pause menu and Settings work by keyboard, mouse and touch, and Settings persist (T-009).
+    await step(8, 'Pause menu and settings work by keyboard, mouse and touch, and persist', async () => {
+      const issues: string[] = [];
+      const expect = (ok: boolean, what: string) => {
+        if (!ok) issues.push(what);
+      };
+      const frames = () => cdp.evaluate<void>(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+      const KEYS: Record<string, [number, string]> = {
+        Escape: [27, ''],
+        Enter: [13, '\r'],
+        Space: [32, ' '],
+        Tab: [9, ''],
+        ArrowUp: [38, ''],
+        ArrowDown: [40, ''],
+        ArrowLeft: [37, ''],
+        ArrowRight: [39, ''],
+      };
+      // A real key press; Enter and Space carry text, so they press the focused button.
+      const press = async (code: string, opts: { repeat?: boolean } = {}) => {
+        const [vk, text] = KEYS[code];
+        const base = { key: code === 'Space' ? ' ' : code, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk };
+        await cdp.send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', ...base, ...(text ? { text } : {}), autoRepeat: Boolean(opts.repeat) });
+        if (!opts.repeat) await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+        await frames();
+      };
+      const centre = async (sel: string) =>
+        cdp.evaluate<{ x: number; y: number } | null>(`(() => {
+          const el = document.querySelector(${JSON.stringify(sel)});
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        })()`);
+      const click = async (sel: string) => {
+        const p = await centre(sel);
+        if (!p) return issues.push(`nothing to click: ${sel}`);
+        for (const type of ['mousePressed', 'mouseReleased']) {
+          await cdp.send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 });
+        }
+        await frames();
+      };
+      const tap = async (sel: string) => {
+        const p = await centre(sel);
+        if (!p) return issues.push(`nothing to tap: ${sel}`);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y, id: 1 }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await frames();
+      };
+      const focused = () =>
+        cdp.evaluate<string>(`(() => {
+          const a = document.activeElement;
+          return a?.dataset?.pause || a?.dataset?.tab || a?.dataset?.setting || a?.getAttribute?.('aria-label') || a?.tagName || 'none';
+        })()`);
+      const stored = () => cdp.evaluate<{ volume: Record<string, number>; screenShake: boolean; motion: string } | null>(`JSON.parse(localStorage.getItem('yf:settings') ?? 'null')`);
+      const pauseState = () => cdp.evaluate<{ kind: string | null; view: string; running: boolean }>(`({ kind: window.__game.panelKind, view: window.__game.pauseView, running: window.__game.loop.isRunning })`);
+      const begin = async (label: string) => {
+        await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, `title (${label})`);
+        await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+        await waitFor(`Boolean(window.__game?.loop?.isRunning) && !(window.__game.awakeningT > 0)`, `game running (${label})`, 8000);
+      };
+      const frameAnimation = () => cdp.evaluate<string>(`getComputedStyle(document.querySelector('.g-panel-frame')).animationDuration`);
+      // Trauma 0.8 then one camera offset; the decay afterwards leaves no shake behind for the next check.
+      const shakeOffset = () => cdp.evaluate<number[]>(`(() => { const f = window.__game.feel; f.shake(0.8); const o = f.offset(1.234); f.update(10); return o; })()`);
+
+      // Touch: the Menu button is the way into the pause menu.
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 1, mobile: true });
+      await cdp.evaluate<void>(`localStorage.removeItem('yf:settings')`);
+      await cdp.send('Page.navigate', { url: baseUrl });
+      await begin('touch');
+      // The silenced profile (yf:sound = 'off', rule 11) becomes master 0 and the old key goes.
+      const first = await stored();
+      expect(first?.volume?.master === 0 && (await cdp.evaluate<string | null>(`localStorage.getItem('yf:sound')`)) === null, `yf:sound 'off' did not become master 0 (${JSON.stringify(first)})`);
+      expect(await cdp.evaluate<boolean>(`!document.querySelector('[data-g="sound"]') && !document.querySelector('[data-g="exit"]')`), 'the HUD still has a sound or exit button');
+      await tap('[data-g="menu"]');
+      let s = await pauseState();
+      expect(s.kind === 'pause' && !s.running, `tapping Menu did not pause (${JSON.stringify(s)})`);
+      await tap('[data-pause="resume"]');
+      s = await pauseState();
+      expect(s.kind === null && s.running, `tapping Resume did not resume (${JSON.stringify(s)})`);
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+      await cdp.send('Emulation.clearDeviceMetricsOverride');
+
+      // Keyboard, desktop.
+      await cdp.send('Page.navigate', { url: baseUrl });
+      await begin('keyboard');
+      await press('Escape');
+      s = await pauseState();
+      expect(s.kind === 'pause' && s.view === 'main' && !s.running, `Esc did not pause (${JSON.stringify(s)})`);
+      expect((await focused()) === 'resume', `focus did not start on Resume (${await focused()})`);
+      const walk: string[] = [];
+      for (let i = 0; i < 4; i++) {
+        await press('ArrowDown');
+        walk.push(await focused());
+      }
+      expect(walk.join() === 'settings,controls,title,resume', `ArrowDown walked ${walk.join()}`);
+      await press('ArrowUp');
+      expect((await focused()) === 'title', `ArrowUp from Resume reached ${await focused()}`);
+      await press('ArrowUp');
+      await press('ArrowUp');
+      await press('Enter');
+      s = await pauseState();
+      expect(s.view === 'settings' && (await focused()) === 'sound', `Enter on Settings gave view ${s.view}, focus ${await focused()}`);
+      await press('ArrowRight');
+      expect((await focused()) === 'display' && (await cdp.evaluate<string | null>(`document.querySelector('[data-tab="display"]')?.getAttribute('aria-selected') ?? null`)) === 'true', 'ArrowRight did not select Display');
+      await press('ArrowLeft');
+      await press('ArrowDown');
+      await press('ArrowDown');
+      expect((await focused()) === 'volume.music', `ArrowDown x2 from the tabs reached ${await focused()}`);
+      for (let i = 0; i < 4; i++) await press('ArrowLeft');
+      expect((await stored())?.volume?.music === 80, `ArrowLeft x4 on Music stored ${JSON.stringify((await stored())?.volume)}`);
+      expect((await cdp.evaluate<string | null>(`document.querySelector('[data-setting="volume.music"]')?.parentElement?.querySelector('output')?.textContent ?? null`)) === '80%', 'the Music value does not read 80%');
+      // Tab never leaves the panel, and reaches every slider on the way.
+      const tabbed = new Set<string>();
+      for (let i = 0; i < 10; i++) {
+        await press('Tab');
+        tabbed.add(await focused());
+        if (!(await cdp.evaluate<boolean>(`document.querySelector('.g-panel').contains(document.activeElement)`))) {
+          issues.push(`Tab left the panel (focus on ${await focused()})`);
+          break;
+        }
+      }
+      for (const ch of ['master', 'music', 'effects', 'ambience']) expect(tabbed.has(`volume.${ch}`), `Tab never reached the ${ch} slider`);
+      await press('Escape');
+      s = await pauseState();
+      expect(s.kind === 'pause' && s.view === 'main' && (await focused()) === 'settings', `Esc in Settings gave view ${s.view}, focus ${await focused()}`);
+      await press('Escape');
+      s = await pauseState();
+      expect(s.kind === null && s.running, `Esc on the list did not resume (${JSON.stringify(s)})`);
+      // A held Esc opens the menu once and leaves it open.
+      await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+      await frames();
+      for (let i = 0; i < 3; i++) {
+        await press('Escape', { repeat: true });
+        if ((await pauseState()).kind !== 'pause') {
+          issues.push(`held Esc closed the pause menu at repeat ${i + 1}`);
+          break;
+        }
+      }
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+      await press('Escape');
+
+      // Text panels keep their keys (TD-031): Space scrolls, Enter opens a quest's details.
+      await cdp.evaluate<void>(`window.__game.openContent({ kind: 'quests' })`);
+      await frames();
+      const scroll = await cdp.evaluate<{ can: boolean; top: number }>(`(() => {
+        const b = document.querySelector('.g-panel-body');
+        b.focus();
+        return { can: b.scrollHeight > b.clientHeight + 4, top: b.scrollTop };
+      })()`);
+      await press('Space');
+      await cdp.evaluate<void>(`new Promise((r) => setTimeout(r, 250))`);
+      const top = await cdp.evaluate<number>(`document.querySelector('.g-panel-body')?.scrollTop ?? -1`);
+      expect(!scroll.can || top > scroll.top, `Space did not scroll the quest panel (${scroll.top} -> ${top})`);
+      const wasOpen = await cdp.evaluate<boolean | null>(`(() => {
+        const s = document.querySelector('.g-panel summary');
+        if (!s) return null;
+        s.focus();
+        return s.parentElement.open;
+      })()`);
+      if (wasOpen === null) issues.push('the quest panel has no <summary> to test');
+      else {
+        await press('Enter');
+        expect((await cdp.evaluate<boolean | null>(`document.querySelector('.g-panel summary')?.parentElement?.open ?? null`)) === !wasOpen, 'Enter did not toggle a quest <summary>');
+      }
+      await press('Escape');
+
+      // Mouse: Display settings, applied at once.
+      await click('[data-g="menu"]');
+      await click('[data-pause="settings"]');
+      await click('[data-tab="display"]');
+      // The system asks for reduced motion here (emulated). Reduced motion Off overrides it: the panel animates and the camera shakes.
+      await click('[data-setting="motion"] [data-value="full"]');
+      expect((await stored())?.motion === 'full' && (await cdp.evaluate<string>(`document.documentElement.dataset.motion ?? ''`)) === 'full', 'Reduced motion Off was not stored or applied');
+      expect(!(await cdp.evaluate<boolean>(`window.__game.reduced`)) && (await frameAnimation()) === '0.2s', `motion Off: game reduced or panel animation ${await frameAnimation()}`);
+      const moved = await shakeOffset();
+      expect(moved[0] !== 0 || moved[1] !== 0, 'the camera did not shake with Screen shake on and motion Off');
+      // Screen shake off stops the shake on its own.
+      await click('[data-setting="screenShake"]');
+      expect((await stored())?.screenShake === false, 'clicking Screen shake did not store false');
+      const still = await shakeOffset();
+      expect(still[0] === 0 && still[1] === 0, `the camera shook with Screen shake off (${still})`);
+      // System follows the device again, and reduced motion stops the shake even with Screen shake on (R-V4).
+      await click('[data-setting="screenShake"]');
+      await click('[data-setting="motion"] [data-value="system"]');
+      expect((await cdp.evaluate<boolean>(`window.__game.reduced && !('motion' in document.documentElement.dataset)`)) && (await frameAnimation()) === '1e-05s', 'motion System did not follow the emulated system setting');
+      const calm = await shakeOffset();
+      expect(calm[0] === 0 && calm[1] === 0, `the camera shook under reduced motion (${calm})`);
+      // Reduced motion On works without the system setting.
+      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+      await click('[data-setting="motion"] [data-value="reduce"]');
+      expect((await cdp.evaluate<boolean>(`window.__game.reduced`)) && (await frameAnimation()) === '1e-05s', 'motion On did not reduce motion without the system setting');
+      await click('[data-setting="screenShake"]');
+      await click('[data-pause="back"]');
+      expect((await pauseState()).view === 'main' && (await focused()) === 'settings', 'Back did not return to the list on Settings');
+      await click('[data-pause="controls"]');
+      expect((await cdp.evaluate<boolean>(`Boolean(document.querySelector('[data-pause-view="controls"] .g-keys'))`)) && (await focused()) === 'back', 'Controls did not show the key list with Back focused');
+      await click('[data-pause="back"]');
+      await click('[data-pause="resume"]');
+      expect((await pauseState()).kind === null, 'clicking Resume did not resume');
+
+      // A reload keeps everything, and the motion override applies before Begin.
+      await cdp.send('Page.navigate', { url: baseUrl });
+      await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'title after reload');
+      expect((await cdp.evaluate<string>(`document.documentElement.dataset.motion ?? ''`)) === 'reduce', 'the stored motion override is not applied on the title screen');
+      await begin('after reload');
+      const kept = await stored();
+      expect(kept?.volume?.music === 80 && kept?.volume?.master === 0 && kept?.screenShake === false && kept?.motion === 'reduce', `settings after reload: ${JSON.stringify(kept)}`);
+      await press('Escape');
+      await click('[data-pause="settings"]');
+      expect((await cdp.evaluate<string | null>(`document.querySelector('[data-setting="volume.music"]')?.value ?? null`)) === '80', 'the Music slider does not show 80 after reload');
+      await click('[data-tab="display"]');
+      expect(
+        await cdp.evaluate<boolean>(`document.querySelector('[data-setting="screenShake"]')?.getAttribute('aria-checked') === 'false'
+          && document.querySelector('[data-setting="motion"] [aria-checked="true"]')?.dataset.value === 'reduce'`),
+        'the Display tab does not show the stored settings after reload',
+      );
+      await press('Escape');
+      await press('Escape');
+      await cdp.evaluate<void>(`localStorage.removeItem('yf:settings')`);
+
+      if (issues.length > 0) throw new Error(`Pause menu failures (${issues.length}):\n  ${issues.join('\n  ')}`);
+      return 'touch, keyboard, mouse, text-panel keys, motion override and a reload';
+    });
+
     const elapsed = Date.now() - startedAt;
     if (elapsed > TOTAL_BUDGET_MS) {
       throw new Error(`Smoke test exceeded ${TOTAL_BUDGET_MS} ms budget (${elapsed} ms).`);
     }
-    console.log(`smoke: 7/7 passed in ${(elapsed / 1000).toFixed(2)} s`);
+    console.log(`smoke: 8/8 passed in ${(elapsed / 1000).toFixed(2)} s`);
   });
 }
 
