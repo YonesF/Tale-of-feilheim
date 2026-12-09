@@ -7,10 +7,14 @@ What changed, newest first. Every session that changes the project adds an entry
 
 ### Added
 
-- `scripts/smoke.ts` (`030c6a5`): added step 6 verifying every panel from the area definitions plus map, map-with-portal,
-  help and the tome `[data-quest]` flow at `1280×600` and `360×640` in both desktop and touch modes (emulating
-  `prefers-reduced-motion: reduce` for speed). Proved on unfixed code first (51 failures caught across cut-off buttons,
-  touch-pad coverage and `.g-root` scroll).
+- `scripts/smoke.ts` (`030c6a5`; follow-up `cda3a7f`, `1edadbc`, `11d03ab`): added step 6 verifying every panel from
+  the area definitions plus map, map-with-portal, help and the tome `[data-quest]` flow at `1280×600` and `360×640` in
+  both desktop and touch modes (emulating `prefers-reduced-motion: reduce` for speed; proved on unfixed code with 51
+  failures), then hardened it with four real-touch `Input.dispatchTouchEvent` Act tap-through cases (`bonfire` at
+  `390×844`, `kartverket` milestone at `390×844`, `tangen` milestone at `360×640`, `data` lectern at `640×360`), an
+  unrendered-control check (`getClientRects().length > 0` for every open-panel `a`/`button` outside a closed
+  `<details>`), and an explicit `.g-touch` `display: none` assertion while a panel is open (each proved against its
+  break before reverting).
 
 ### Changed
 
@@ -18,7 +22,8 @@ What changed, newest first. Every session that changes the project adds an entry
   window-light flicker tightly around `> 0.97` (`t = 0.6` and `t = 0.65`) and assert the pendulum chain's exact link
   positions and alternating `#6a6976`/`#3c3d4c` colours (proving all 4 breaks before reverting); updated
   `docs/production/TESTING_AND_QA.md`.
-- `src/game/systems/ui.ts` and `src/game/game.css` (`1e5084d`, `28818fe`, keeping `w/crlf` on disk):
+- `src/game/systems/ui.ts` and `src/game/game.css` (`1e5084d`, `28818fe`; follow-up `f1f5b45`, keeping `w/crlf` on
+  disk):
   - `.g-panel-frame` now uses `grid-template-rows: minmax(0, 1fr) auto` so `.g-panel-body` shrinks and scrolls inside
     the frame on short and narrow viewports;
   - added `<div class="g-panel-foot" hidden></div>` outside `.g-panel-body`; `GameUI.openPanel()` moves the body's last
@@ -29,8 +34,10 @@ What changed, newest first. Every session that changes the project adds an entry
     `core.ts`);
   - added `overflow: hidden` to `.g-viewport` so a taller canvas during viewport shrinks cannot inflate
     `.g-root.scrollHeight` and cause `[data-quest]`'s `scrollIntoView()` to scroll `.g-root`;
-  - hid `.g-touch` while a panel is open (`.g-panel:not([hidden]) ~ .g-touch { display: none; }`) and dispatched
-    `pointercancel` on any held `.g-tbtn.is-down` in `GameUI.openPanel()` so pressed touch pads clear immediately.
+  - hid `.g-touch` while a panel is open (`.g-panel:not([hidden]) ~ .g-touch { display: none; }`), dispatched
+    `pointercancel` on any held `.g-tbtn.is-down` in `GameUI.openPanel()` so pressed touch pads clear immediately, and
+    added a non-passive `touchend` `preventDefault()` listener on `.g-touch` (`f1f5b45`) so a tap on a touch pad cannot
+    synthesize a click onto the panel or backdrop that opens under the finger.
 - Docs updated for D-033, BUG-001 fixed, TD-031 proposed and T-007 done (T-008 next):
   `docs/production/UI_UX_GUIDELINES.md`, `docs/DECISION_LOG.md`, `docs/DEVELOPMENT_STATUS.md`,
   `docs/CURRENT_TASKS.md`, `docs/production/TESTING_AND_QA.md`, `docs/TECHNICAL_DEBT.md`,
@@ -41,7 +48,8 @@ What changed, newest first. Every session that changes the project adds an entry
 - `npm run check`: clean.
 - `npm test`: 99/99 pass.
 - `npm run build`: clean (separate `dist/bundle/aurelheim-*.js` lazy chunk preserved).
-- `npm run smoke`: 6/6 pass in ~2.8 s (Chrome; verified across 5 consecutive runs; up from ~1.2 s for 5 steps).
+- `npm run smoke`: 6/6 pass in ~4.5 s (Chrome; 60 desktop + 64 touch panel/tap checks; up from ~2.8 s before the
+  T-007 follow-up and ~1.2 s for 5 steps).
 - `npm run measure`: exact match against `tests/balance-baseline.json` (baseline untouched by T-007).
 - Live CDP audit across 7 sizes (`1920×1080`, `1366×768`, `1280×700`, `1280×600`, and with touch `390×844`, `360×640`,
   `844×390`): all 30 panels + `[data-quest]` flow had 0 cut/covered buttons and 0 `.g-root` scrolls; all behaviour

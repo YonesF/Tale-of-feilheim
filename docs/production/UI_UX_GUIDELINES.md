@@ -46,8 +46,10 @@ and others).
 
 - Panels, the map and help **pause the game**. Esc, the close button or clicking the backdrop closes them; M and H
   toggle their own panel.
-- Touch pads (`.g-touch`) hide while a panel is open (`.g-panel:not([hidden]) ~ .g-touch { display: none; }`), and
-  `GameUI.openPanel()` cancels any held touch pad (`pointercancel`) so pressed states clear immediately (D-033).
+- Touch pads (`.g-touch`) hide while a panel is open (`.g-panel:not([hidden]) ~ .g-touch { display: none; }`),
+  `GameUI.openPanel()` cancels any held touch pad (`pointercancel`) so pressed states clear immediately, and a
+  `touchend` listener on `.g-touch` prevents a touch that starts on a pad from clicking the panel that opens under the
+  finger (D-033).
 - Focus is trapped inside the game (`trapFocus()`). `.g-panel-body` carries `tabindex="0"` so keyboard users can Tab
   into it (showing a `:focus-visible` ring, without a ring on mouse click) and scroll with `ArrowUp`/`ArrowDown`,
   `PageUp`/`PageDown`, `Home` and `End`. `[LIMITATION]` Space does not scroll `.g-panel-body`, because `Input` in

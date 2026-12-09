@@ -47,7 +47,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-030 | 2026-12-08 | Arena and boss flow extraction: move shared arena phase/gates and Forgotten Guardian boss flow (lock-in, boss bar, `blockByBoss()`, shockwaves, `winBoss()`, portcullis/shock drawing and lights) into Node-safe `BossArena` (`src/game/systems/arena.ts`) behind `ArenaHost`, with `g.bossArena` harness alias | Implemented |
 | D-031 | 2026-12-08 | Area grid and dynamic tiles extraction: move `cells`, `map`, `dyn`, `cracked`, `rims`, `illusoryFound`, pure `cellOfTile()` legend, tile scan, crypt rims, random groups, ground queries, hollow wall, illusory wall and dynamic-tile/rim drawing into Node-safe `AreaGrid` (`src/game/systems/area.ts`) behind `AreaHost`, with `g.grid` harness alias | Implemented |
 | D-032 | 2026-12-08 | World renderer extraction: move tile/back-wall caches, backdrops, ceiling gradient, entity drawing, `frameKey()`, `tileHash()`, crypt darkness/glows, dynamic-tile dispatch, vignettes and ending overlays into Node-safe `WorldRenderer` (`src/game/systems/render.ts`) behind `WorldRendererHost` + `WorldRendererDeps`, with `g.view` harness alias | Implemented |
-| D-033 | 2026-12-09 | Panel layout convention: `.g-panel-body` scrolls inside `.g-panel-frame` (`minmax(0, 1fr) auto`, keyboard-scrollable via `tabindex="0"`), the last top-level `.g-actions` row moves into a fixed `.g-panel-foot`, `.g-viewport` clips the canvas, and touch pads hide (clearing held pads) while a panel is open | Implemented |
+| D-033 | 2026-12-09 | Panel layout convention: `.g-panel-body` scrolls inside `.g-panel-frame` (`minmax(0, 1fr) auto`, keyboard-scrollable via `tabindex="0"`), the last top-level `.g-actions` row moves into a fixed `.g-panel-foot`, `.g-viewport` clips the canvas, and touch pads hide (cancelling held pads and suppressing `touchend` tap-through clicks) while a panel is open | Implemented |
 
 ### D-001: A standalone game project
 
@@ -511,12 +511,21 @@ The places stay; the portfolio panels go.
     (`core.ts` left untouched).
   - `.g-viewport` adds `overflow: hidden` so an oversized canvas during a window shrink can never inflate
     `.g-root.scrollHeight` and cause `[data-quest]`'s `scrollIntoView()` to scroll `.g-root`.
-  - `.g-panel:not([hidden]) ~ .g-touch { display: none; }` hides touch pads while a panel is open, and `openPanel()`
+  - `.g-panel:not([hidden]) ~ .g-touch { display: none; }` hides touch pads while a panel is open, `openPanel()`
     dispatches `pointercancel` on any `.g-tbtn.is-down` so held touch pads release immediately (since `display: none`
-    on a connected element does not fire `lostpointercapture` in Chromium).
+    on a connected element does not fire `lostpointercapture` in Chromium), and `GameUI`'s constructor adds
+    `this.touch.addEventListener('touchend', (e) => e.preventDefault(), { passive: false, signal })` so a touch that
+    starts on a pad (such as tapping Act to open a panel) cannot synthesize a click onto the panel or backdrop that
+    appears under the finger.
 - **Consequences:** BUG-001 is fixed across all 30 panels at desktop (`1920×1080`, `1366×768`, `1280×700`, `1280×600`)
-  and touch (`390×844`, `360×640`, `844×390`) viewports, guarded permanently by step 6 of `scripts/smoke.ts`. Later
-  menus (T-009 onwards) follow the same scrolling-body + fixed-footer pattern.
+  and touch (`390×844`, `360×640`, `844×390`) viewports. Step 6 of `scripts/smoke.ts` permanently guards: the
+  scrolling-frame layout and rendered/reachable footer and body controls (failing if any `a`/`button` outside a closed
+  `<details>` has empty `getClientRects()`), `.g-root` staying at `scrollTop === 0` (including across the tome
+  `[data-quest]` flow), `.g-touch` computing to `display: none` while every panel is open in touch mode, and the
+  `touchend` tap-through listener (four real-touch Act taps). No automated check covers `.g-viewport`'s
+  `overflow: hidden` (`npm run smoke` passes 6/6 without that line because step 6 waits two frames after resize), nor
+  keyboard focus/scroll of `.g-panel-body` or `openPanel()`'s held-pad `pointercancel`. Later menus (T-009 onwards)
+  follow the same scrolling-body + fixed-footer pattern.
 
 ## Open questions
 
