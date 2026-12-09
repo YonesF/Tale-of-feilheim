@@ -3,6 +3,38 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-09: T-009 follow-up — Old Wanderer Esc line, slider M/H, smoke gaps and doc corrections (T-009 follow-up)
+
+### Changed
+
+- `src/game/world/areas.ts` and `index.html` (`d61fb27`, keeping `areas.ts` `w/crlf` on disk): updated the Old
+  Wanderer's third line so it states that `M` shows the map and `Esc` pauses (settings, controls and the way back to
+  the title screen), and updated the title-screen HTML comment to match.
+- `src/game/engine/core.ts` (`d6b4da6`, keeping `w/crlf` on disk): excluded range sliders from text-entry detection
+  (`input:not([type="range"])`) so `M` and `H` still switch panels while a slider has focus.
+- `scripts/smoke.ts` (`839c485`): extended step 8 to check `ArrowLeft`/`ArrowRight` on the Display tab's Screen shake
+  switch and Reduced motion radio group (`stepControl()`) and pressing `M` from a focused Music slider. Proved breaks
+  `G1`–`G3` before reverting.
+- Corrected T-009 docs across `CLAUDE.md`, `docs/production/AUDIO_DIRECTION.md`, `docs/TECHNICAL_ARCHITECTURE.md`,
+  `docs/DECISION_LOG.md` (D-034), `docs/production/UI_UX_GUIDELINES.md`, `docs/TECHNICAL_DEBT.md` (TD-033),
+  `docs/production/TESTING_AND_QA.md`, `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md` and `docs/CHANGELOG.md`:
+  narrowed `yf:sound = 'off'` wording to "stops new sounds at once" (already-playing wind ends at the next area
+  change), fixed the `sound.ts` bus signal direction description, removed `Home`/`End` from `widgets.ts` claims
+  (noting sliders accept them natively), marked M1 Settings `[IMPLEMENTED]` with text size under M8, dropped the stale
+  T-009 reference from TD-033, and updated smoke step 8 and status rows.
+
+### Verified
+
+- `npm run check`: clean.
+- `npm test`: 110/110 pass.
+- `npm run build`: clean.
+- `npm run smoke`: 8/8 pass in ~12.5 s (Chrome).
+- `npm run measure`: exact match against `tests/balance-baseline.json` (unchanged).
+- Breaks `G1`–`G3` all failed smoke as expected and were reverted cleanly.
+- `git diff a69d593 --stat -- src scripts tests index.html` touches only `src/game/world/areas.ts`,
+  `src/game/engine/core.ts`, `scripts/smoke.ts` and `index.html`; `areas.ts` and `core.ts` remain `w/crlf`, 0 `w/mixed`;
+  stale Esc-exit and live-silence phrases removed across the repo; all local doc links and anchors resolve.
+
 ## 2026-12-09: Pause menu, settings, volume buses and menu components (T-009, D-034)
 
 ### Added

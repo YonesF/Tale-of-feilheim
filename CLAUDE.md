@@ -60,8 +60,9 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
    packaging spike to M3). See [docs/production/STEAM_RELEASE_CHECKLIST.md](docs/production/STEAM_RELEASE_CHECKLIST.md).
 10. **Commit and push only when the owner asks.**
 11. **Silence in shared previews.** Before playtesting in a browser pane the owner can hear, set
-    `localStorage['yf:sound'] = 'off'`. It silences a running page at once (`soundEnabled()`) and turns into master
-    volume `0` in `yf:settings` on the next load (D-034).
+    `localStorage['yf:sound'] = 'off'`. It stops new sounds at once (`soundEnabled()`), but wind that is already
+    playing goes on until the next area change, so set it before Begin. On the next load it becomes master volume `0`
+    in `yf:settings` (D-034).
 
 ## Status tags (used in every doc)
 

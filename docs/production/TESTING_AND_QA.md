@@ -259,7 +259,7 @@ via `localStorage['yf:sound'] = 'off'` (plus `--mute-audio`), and drives the pag
 using Node 24's built-in `WebSocket` and `fetch`.
 
 It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies eight steps in order
-(budget: under 60 s; runs in ~12.4 s locally, up from ~9.4 s for seven steps):
+(budget: under 60 s; runs in ~12.5 s locally, up from ~9.4 s for seven steps):
 
 1. The title screen loads cleanly with "Tale of Feiliheim" and the Begin button.
 2. Begin mounts the game, hides the "Lighting the torches…" spinner, and renders a non-zero canvas.
@@ -284,12 +284,12 @@ It fails on any `console.error`, uncaught exception, or failed HTTP/network load
    never inside `.toasts`), and all toasts leave on their own within 6 s.
 8. Pause menu, settings and input (T-009, D-034): checks `yf:sound = 'off'` migration to `master: 0` on load; verifies
    panel keys stay in panels (`Space` scrolls the quest board, `Enter` toggles a quest `<summary>`); walks the pause
-   menu with `ArrowDown`/`ArrowUp`, switches tabs and moves sliders/switch/radios with `ArrowLeft`/`ArrowRight`, checks
-   `Esc` stepping back from Settings and Controls and resuming from `main`, and verifies held `Esc` (`e.repeat`) does
-   not flicker or close; confirms settings persist across reload (including `data-motion` on the title screen); checks
-   live reduced-motion override (`System`, `On`, `Off`) against both `g.reduced` and CSS modal animation duration, and
-   verifies camera shake stops when either `Screen shake` is off or motion is reduced; and taps the phone HUD Menu
-   button and `Resume` via real touch events at `360×640`.
+   menu with `ArrowDown`/`ArrowUp`, switches tabs and moves sliders/switch/radios with `ArrowLeft`/`ArrowRight`, opens
+   the map with `M` from a focused slider, checks `Esc` stepping back from Settings and Controls and resuming from
+   `main`, and verifies held `Esc` (`e.repeat`) does not flicker or close; confirms settings persist across reload
+   (including `data-motion` on the title screen); checks live reduced-motion override (`System`, `On`, `Off`) against
+   both `g.reduced` and CSS modal animation duration, and verifies camera shake stops when either `Screen shake` is off
+   or motion is reduced; and taps the phone HUD Menu button and `Resume` via real touch events at `360×640`.
 
 ## Balance measurement `[IMPLEMENTED]`
 

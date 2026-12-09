@@ -64,7 +64,8 @@ and others).
   into it (showing a `:focus-visible` ring, without a ring on mouse click) and scroll with `Space`,
   `ArrowUp`/`ArrowDown`, `PageUp`/`PageDown`, `Home` and `End`; `Enter` and `Space` toggle a quest's `<summary>` from
   the keyboard (TD-031 paid in T-009). In menu views (`widgets.ts`), `ArrowUp`/`ArrowDown` walk controls and
-  `ArrowLeft`/`ArrowRight` (plus `Home`/`End`) change sliders, switches, radio choices and tabs. Every button has an
+  `ArrowLeft`/`ArrowRight` change sliders, switches, radio choices and tabs; sliders also take `Home`, `End`, `PageUp`
+  and `PageDown`. Every button has an
   `aria-label`, sliders expose `aria-valuetext`, switches use `role="switch"` / `aria-checked`, choices use
   `role="radiogroup"` / `role="radio"`, and tabs use `role="tablist"` / `role="tab"`.
 - Tips appear once per session and hide when the move has been used (R-X3).
@@ -103,7 +104,7 @@ and others).
 | Screen | Milestone | Notes |
 | --- | --- | --- |
 | Pause menu | M1 (T-009) `[IMPLEMENTED]` | Resume · Settings · Controls · Return to title (D-034) |
-| Settings | M1 basic `[PARTIAL]` (T-009), M8 full | Four audio volumes, screen shake on/off and reduced motion override (`System` / `On` / `Off`) implemented (D-034); text size still to come. Later: display, resolution, fullscreen (desktop), key rebinding |
+| Settings | M1 basic `[IMPLEMENTED]` (T-009), M8 full | M1: four audio volumes, screen shake on/off and the reduced motion override (`System` / `On` / `Off`) (D-034). Later (M8): text size, display, resolution, fullscreen (desktop), key rebinding |
 | Main menu | M2 | Continue · New game · Save slots · Settings · Credits. It replaces the single Begin button |
 | Inventory and equipment | M2 | [../design/INVENTORY_SYSTEM.md](../design/INVENTORY_SYSTEM.md) |
 | Shop, Blacksmith | M2 | Buy, sell, upgrade, compare |

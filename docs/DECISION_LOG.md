@@ -545,7 +545,7 @@ The places stay; the portfolio panels go.
   - **Settings (`src/scripts/settings.ts`):** `SettingsV1` (`version: 1`, four volumes in whole percent 0–100,
     `screenShake`, `motion: 'system' | 'reduce' | 'full'`) stored under `yf:settings`; field-by-field parsing/clamping;
     newer versions (`version > 1`) stay untouched for the visit. `yf:sound = 'off'` stays a mute request (turns into
-    master 0 at load and removes the old key; silences a running page at once in `soundEnabled()`, preserving rule 11
+    master 0 at load and removes the old key; stops new sounds at once in `soundEnabled()`, preserving rule 11
     and `cdp.ts`).
   - **Sound buses (`src/scripts/sound.ts`):** `music` (Aurelheim `audioGraph()`), `effects` (all `sfx()`, UI included)
     and `ambience` (wind) feed `master` with quadratic gain `(percent / 100)²` (`× 0.6` headroom on master so 100 %
@@ -559,8 +559,10 @@ The places stay; the portfolio panels go.
   - **Menu components (`src/game/systems/widgets.ts`):** HTML-string menu list, slider (with `--p` ember fill and gold
     thumb), switch, choice (radio group), tabs, `focusables()`, `moveFocus()`, `stepControl()`, `stepTabs()` and one
     delegated `wireWidgets()` listener set (announcing `g-change`, shared with T-010's gamepad).
-  - **`Input` (`src/game/engine/core.ts`):** ignores key-repeat on `back`/`map`/`help` and forwards only those three
-    meta actions under `uiCapture`, letting panels keep Space scroll and Enter/Space on `<summary>`.
+  - **`Input` (`src/game/engine/core.ts`):** ignores key-repeat on `back`/`map`/`help`, forwards only those three
+    meta actions under `uiCapture` (letting panels keep Space scroll and Enter/Space on `<summary>`), and excludes
+    range sliders from text-entry detection (`input:not([type="range"])`) so `M` and `H` work from a focused slider
+    (T-009 follow-up).
   - **HUD (`src/game/systems/ui.ts`, `scripts/art/icons.ts`):** drops the sound toggle and exit button, adds Menu with a
     new `pause` icon (label hidden under 760 px); `openPanel()` / `replacePanel()` focus `[data-autofocus]` or `×`;
     `trapFocus()` delegates to `focusables()`.

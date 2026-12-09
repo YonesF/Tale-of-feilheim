@@ -5,9 +5,9 @@ Single source of truth for sound effects, music, ambience and audio settings.
 ## Today `[IMPLEMENTED]`
 
 - **Everything is synthesised at runtime** with WebAudio; there are no audio files.
-  - `src/scripts/sound.ts` owns one `AudioContext`, created on first use, with a master headroom gain of 0.6 feeding a
-    `master` bus and three sub-buses (`music`, `effects`, `ambience`) scaled on a quadratic curve `(percent / 100)²`
-    with a 20 ms glide, plus a shared noise buffer.
+  - `src/scripts/sound.ts` owns one `AudioContext`, created on first use. Three buses (`music`, `effects`, `ambience`)
+    feed one `master` gain. Each gain is `(percent / 100)²`, and master's is also × 0.6, so 100 % keeps the old level.
+    Changes glide over 20 ms. There's also a shared noise buffer.
   - `sfx(name)` plays one of 42 named effects:
 
   | Group | Effects |
@@ -23,8 +23,9 @@ Single source of truth for sound effects, music, ambience and audio settings.
   near the knights, two boss phases, the defeat. Feilheim and the crypt have **no music**.
 - **Settings:** four volume sliders (`master`, `music`, `effects`, `ambience`, default 100%) in the pause menu's
   Settings → Sound tab, persisted in `yf:settings` through the storage adapter (`src/scripts/settings.ts`, D-034).
-  Master `0` is mute. `yf:sound` is now only a legacy mute request: `'off'` silences a running page at once and turns
-  into `master: 0` on the next load (then removes the legacy key).
+  Master `0` is mute. `yf:sound` is now only a legacy mute request: `'off'` stops new sounds at once (wind that is
+  already playing ends at the next area change) and turns into `master: 0` on the next load (then removes the legacy
+  key).
 - **Audio as telegraph:** wind-ups carry sounds (the Guardian roars before slams and charges; the crow caws), which
   supports R-C1.
 
@@ -59,4 +60,5 @@ Automated test browsers run muted, so the owner checks live audio by ear:
 ## Working rule
 
 Before playtesting in a browser pane the owner can hear, set `localStorage['yf:sound'] = 'off'` (CLAUDE.md rule 11); it
-silences a running page at once and becomes master volume `0` on the next load.
+stops new sounds at once (wind that is already playing ends at the next area change) and becomes master volume `0` on
+the next load.

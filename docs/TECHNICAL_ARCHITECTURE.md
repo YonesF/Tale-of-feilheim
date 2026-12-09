@@ -213,7 +213,7 @@ update code and its defeat sequence still live in `Game` (TD-005).
     original loudness; live changes glide over 20 ms via `setTargetAtTime`.
   - Four volume percentages (0–100, master 0 = mute), `screenShake` and `motion` (`'system' | 'reduce' | 'full'`) live
     in `SettingsV1` (`src/scripts/settings.ts`, stored under `yf:settings`). `yf:sound = 'off'` remains a mute request
-    (silences a running page at once and becomes master 0 on load).
+    (stops new sounds at once and becomes master 0 on load).
 - `src/game/aurelheim/audio.ts` `AurelheimAudio` plays procedural music in six moods (`peaceful`, `tension`, `boss1`,
   `boss2`, `defeat`, `silent`) through the `music` bus from `audioGraph()`.
 
@@ -240,7 +240,7 @@ update code and its defeat sequence still live in `Game` (TD-005).
 | `yf:adventure:backup:corrupted:<ISO>` | `SaveStore` (`src/game/systems/save.ts`) | Timestamped untouched copy of each unreadable save |
 | `yf:ach` | `scripts/achievements.ts` | A JSON array of unlocked achievement ids |
 | `yf:settings` | `scripts/settings.ts` | Player settings JSON (`SettingsV1`: four volumes, `screenShake`, `motion`) |
-| `yf:sound` | `scripts/settings.ts`, `scripts/sound.ts` | Legacy: `'off'` is a mute request, turned into master 0 at load and removed (silences a running page at once) |
+| `yf:sound` | `scripts/settings.ts`, `scripts/sound.ts` | Legacy: `'off'` is a mute request, turned into master 0 at load and removed (stops new sounds at once) |
 
 All storage access never throws: `SaveStore` (`src/game/systems/save.ts`) wraps `localStorage` for the adventure save
 and `store` (`src/scripts/storage.ts`) wraps it for achievements, settings and the legacy sound key. Unavailable or full
