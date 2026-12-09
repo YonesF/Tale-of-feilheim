@@ -123,10 +123,18 @@ async function run(): Promise<void> {
       return panelHeading;
     });
 
-    // 5. Esc returns to the title, and Begin works a second time.
-    await step(5, 'Esc returns to title and Begin works again', async () => {
+    // 5. Esc opens the pause menu, its Return to title leaves the game, and Begin works a second time.
+    await step(5, 'Esc pauses, Return to title works, and Begin works again', async () => {
       await cdp.evaluate<void>(`window.__smokeFirstGame = window.__game`);
       await cdp.pressKey('Escape', 'Escape', 27);
+      await waitFor(
+        `window.__game.panelKind === 'pause'
+          && Boolean(document.querySelector('.g-panel:not([hidden]) [data-pause-view="main"]'))
+          && !window.__game.loop.isRunning
+          && document.activeElement?.dataset.pause === 'resume'`,
+        'pause menu open, game stopped, Resume focused',
+      );
+      await cdp.evaluate<void>(`document.querySelector('[data-pause="title"]').click()`);
       await waitFor(
         `!document.querySelector('[data-title]')?.hidden
           && Boolean(document.querySelector('#adventure')?.hidden)

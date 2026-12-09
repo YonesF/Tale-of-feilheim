@@ -220,6 +220,7 @@ export function renderHelp(touch: boolean): string {
         ['Strike', 'Swing your blade'],
         ['Dash', 'Dash, also in mid-air — attacks pass through you while dashing'],
         ['Act', 'Talk, read, open, enter, rest'],
+        ['Menu', 'Pause: settings, controls and the title screen'],
       ]
     : [
         ['A / D or ← / →', 'Walk'],
@@ -229,7 +230,7 @@ export function renderHelp(touch: boolean): string {
         ['E, Enter or ↑', 'Talk, read, open, enter, rest'],
         ['M', 'Map and fast travel'],
         ['H', 'This help'],
-        ['Esc', 'Close a panel, or return to the title screen'],
+        ['Esc', 'Close a panel, or pause: settings, controls and the title screen'],
       ];
   return `${head('How to play', 'Controls', 'g-panel-h')}
   <dl class="g-keys">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>

@@ -1,6 +1,7 @@
 /** DOM layer of Adventure Mode: HUD, dialogue box, panels, touch controls. */
-import { soundEnabled, setSound, onSoundChange, sfx } from '../../scripts/sound.ts';
+import { sfx } from '../../scripts/sound.ts';
 import type { Input } from '../engine/core.ts';
+import { focusables, wireWidgets } from './widgets.ts';
 
 const icon = (name: string) => `<svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#px-${name}"></use></svg>`;
 
@@ -27,7 +28,7 @@ export class GameUI {
   private panelClose: (() => void) | null = null;
   private hintText = '';
 
-  constructor(stage: HTMLElement, input: Input, signal: AbortSignal, handlers: { exit: () => void; map: () => void; help: () => void }) {
+  constructor(stage: HTMLElement, input: Input, signal: AbortSignal, handlers: { menu: () => void; map: () => void; help: () => void }) {
     const root = document.createElement('div');
     root.className = 'g-root';
     root.innerHTML = `
@@ -38,9 +39,8 @@ export class GameUI {
         <div class="g-minimap" aria-hidden="true"><div class="g-mm-track"><i class="g-mm-player"></i></div></div>
         <div class="g-buttons">
           <button type="button" class="btn btn--sm btn--icon" data-g="map" aria-label="Map and fast travel (M)" title="Map (M)">${icon('map')}</button>
-          <button type="button" class="btn btn--sm btn--icon" data-g="sound" aria-pressed="false" aria-label="Sound: off" title="Sound">${icon('sound-off')}</button>
           <button type="button" class="btn btn--sm btn--icon" data-g="help" aria-label="Controls (H)" title="Controls (H)"><span aria-hidden="true" class="g-q">?</span></button>
-          <button type="button" class="btn btn--sm btn--primary" data-g="exit">${icon('close')}<span class="g-exit-label">Return to title</span></button>
+          <button type="button" class="btn btn--sm btn--primary" data-g="menu" aria-label="Pause menu (Esc)" title="Menu (Esc)">${icon('pause')}<span class="g-menu-label">Menu</span></button>
         </div>
       </header>
       <div class="g-title" aria-live="polite"></div>
@@ -102,27 +102,23 @@ export class GameUI {
         const b = (e.target as HTMLElement).closest<HTMLElement>('[data-g]');
         if (!b) return;
         const what = b.dataset.g;
-        if (what === 'exit') handlers.exit();
+        if (what === 'menu') handlers.menu();
         else if (what === 'map') handlers.map();
         else if (what === 'help') handlers.help();
         else if (what === 'close') this.closePanel();
         else if (what === 'notice-close') this.hideNotice();
-        else if (what === 'sound') {
-          setSound(!soundEnabled());
-          if (soundEnabled()) sfx('select');
-        }
       },
       { signal },
     );
-    const soundBtn = q<HTMLButtonElement>('[data-g="sound"]');
-    const paintSound = (on: boolean) => {
-      soundBtn.setAttribute('aria-pressed', String(on));
-      soundBtn.setAttribute('aria-label', `Sound: ${on ? 'on' : 'off'}`);
-      soundBtn.innerHTML = icon(on ? 'sound-on' : 'sound-off');
-    };
-    paintSound(soundEnabled());
-    const off = onSoundChange(paintSound);
-    signal.addEventListener('abort', off);
+
+    // Menu controls (widgets.ts). The arrows walk the controls only in menu views (data-nav="menu");
+    // in text panels they keep scrolling. The close button and the scroll area are left to Tab.
+    wireWidgets(
+      this.panel,
+      signal,
+      () => (this.panelBody.querySelector(':scope > [data-nav="menu"]') ? this.panel.querySelector<HTMLElement>('.g-panel-frame') : null),
+      '.g-panel-close, .g-panel-body',
+    );
 
     // Clicking the panel backdrop closes it.
     this.panel.addEventListener('click', (e) => {
@@ -286,6 +282,23 @@ export class GameUI {
     for (const b of this.touch.querySelectorAll('.g-tbtn.is-down')) {
       b.dispatchEvent(new PointerEvent('pointercancel'));
     }
+    this.fillPanel(html);
+    this.panel.hidden = false;
+    this.panelClose = onClose;
+    wire?.(this.panelBody);
+    sfx('open');
+    this.focusPanelSoon();
+  }
+
+  /** Swaps what an open panel shows (a menu moving between its views), keeping its close callback. */
+  replacePanel(html: string): void {
+    if (this.panel.hidden) return;
+    this.fillPanel(html);
+    sfx('select');
+    this.focusPanelSoon();
+  }
+
+  private fillPanel(html: string): void {
     this.panelBody.innerHTML = html;
     const foot = this.panelBody.querySelector<HTMLElement>(':scope > .g-actions:last-child');
     if (foot) {
@@ -295,12 +308,14 @@ export class GameUI {
       this.panelFoot.innerHTML = '';
       this.panelFoot.hidden = true;
     }
-    this.panel.hidden = false;
-    this.panelClose = onClose;
     this.panelBody.scrollTop = 0;
-    wire?.(this.panelBody);
-    sfx('open');
-    requestAnimationFrame(() => this.panel.querySelector<HTMLElement>('.g-panel-close')?.focus({ preventScroll: true }));
+  }
+
+  /** Focus goes to the panel's [data-autofocus] control, else to its close button. */
+  private focusPanelSoon(): void {
+    requestAnimationFrame(() =>
+      (this.panel.querySelector<HTMLElement>('[data-autofocus]') ?? this.panel.querySelector<HTMLElement>('.g-panel-close'))?.focus({ preventScroll: true }),
+    );
   }
 
   get panelOpen(): boolean {
@@ -323,9 +338,7 @@ export class GameUI {
   /** Keeps Tab inside the open panel. */
   trapFocus(e: KeyboardEvent): void {
     if (e.key !== 'Tab' || this.panel.hidden) return;
-    const items = [...this.panel.querySelectorAll<HTMLElement>('button, a[href], summary, [tabindex]:not([tabindex="-1"])')].filter(
-      (el) => el.offsetParent !== null,
-    );
+    const items = focusables(this.panel);
     if (!items.length) return;
     const first = items[0];
     const last = items[items.length - 1];

@@ -117,13 +117,13 @@
   .g-minimap {
     display: none;
   }
-  .g-exit-label {
+  .g-menu-label {
     display: none;
   }
   .g-hud {
     grid-template-columns: 1fr auto;
   }
-  .g-buttons [data-g='exit'] {
+  .g-buttons [data-g='menu'] {
     width: 44px;
     padding: 0;
   }
@@ -640,6 +640,144 @@ dl.g-stats dd {
 .g-keys dt {
   font: 600 0.9rem var(--font-pixel);
   color: var(--gold);
+}
+
+/* Pause menu and its controls (T-009, systems/pause.ts and systems/widgets.ts) */
+.g-panel-frame:has(> .g-panel-body > .g-pause) {
+  width: min(560px, 100%);
+}
+.g-pause {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.g-menu {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.g-menu-item {
+  width: 100%;
+}
+.g-tablist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--stone-4);
+}
+/* The chosen tab, option and a switch that is on wear the gold of .btn--primary. */
+.g-tab[aria-selected='true'],
+.g-choice [aria-checked='true'],
+.g-switch[aria-checked='true'] {
+  --btn-bg: var(--gold);
+  --btn-top: #d8bb84;
+  --btn-hi: #f5e2b5;
+  --btn-lip: #8e6e3c;
+  --btn-outline: #2b2113;
+  --btn-fg: var(--abyss);
+  --btn-text-shadow: 0 2px 0 rgba(255, 244, 214, 0.45);
+}
+.g-tabpanel {
+  padding-top: 12px;
+}
+.g-tabpanel[hidden] {
+  display: none;
+}
+.g-fields {
+  display: grid;
+  gap: 16px;
+}
+.g-field {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.g-field-label {
+  font: 600 var(--fs-label) / 1.2 var(--font-pixel);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.g-field-note {
+  margin: 0;
+}
+.g-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.g-switch {
+  min-width: 96px;
+}
+.g-slider {
+  grid-template-columns: minmax(0, 1fr) 4.5ch;
+  align-items: center;
+  justify-items: stretch;
+  column-gap: 12px;
+}
+.g-slider .g-field-label {
+  grid-column: 1 / -1;
+}
+.g-slider-value {
+  font: 600 var(--fs-label) var(--font-pixel);
+  color: var(--parchment);
+  text-align: right;
+}
+/* A pixel track and a gold thumb in place of the browser's slider. */
+.g-slider input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.g-slider input[type='range']:focus {
+  outline: none;
+}
+.g-slider input[type='range']:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* --p (0–1, set by widgets.ts) fills the track up to the thumb. */
+.g-slider input[type='range']::-webkit-slider-runnable-track {
+  height: 10px;
+  background:
+    linear-gradient(var(--ember-deep), var(--ember-deep)) 2px 2px / calc((100% - 4px) * var(--p, 0)) 6px no-repeat,
+    var(--stone-0);
+  box-shadow: inset 0 0 0 2px var(--stone-5);
+}
+.g-slider input[type='range']::-moz-range-track {
+  height: 10px;
+  background: var(--stone-0);
+  box-shadow: inset 0 0 0 2px var(--stone-5);
+}
+.g-slider input[type='range']::-moz-range-progress {
+  height: 10px;
+  background: var(--ember-deep);
+}
+.g-slider input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 26px;
+  margin-top: -8px;
+  border: 0;
+  border-radius: 0;
+  background: var(--gold);
+  box-shadow: inset 0 0 0 2px var(--gold-deep), 0 2px 0 var(--stone-0);
+}
+.g-slider input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 26px;
+  border: 0;
+  border-radius: 0;
+  background: var(--gold);
+  box-shadow: inset 0 0 0 2px var(--gold-deep), 0 2px 0 var(--stone-0);
 }
 
 /* Touch controls */

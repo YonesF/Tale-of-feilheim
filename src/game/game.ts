@@ -23,7 +23,9 @@ import { BossArena } from './systems/arena.ts';
 import { AreaGrid } from './systems/area.ts';
 import { WorldRenderer, frameKey, type Images } from './systems/render.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
-import { reducedMotion, shakeAllowed } from '../scripts/settings.ts';
+import { getSettings, reducedMotion, shakeAllowed } from '../scripts/settings.ts';
+import { applySettingChange, renderControls, renderPause, renderSettings, type PauseView } from './systems/pause.ts';
+import type { WidgetChange } from './systems/widgets.ts';
 import { unlock } from '../scripts/achievements.ts';
 import { createLocalStorageSaveStore, SaveManager, type SaveV1 } from './systems/save.ts';
 import { FRAMES } from '../generated/atlas.ts';
@@ -145,7 +147,8 @@ export class Game {
   }
   private ac = new AbortController();
   /** Which panel is open, so M and H can close their own panel again. */
-  private panelKind: 'map' | 'help' | 'content' | null = null;
+  private panelKind: 'map' | 'help' | 'content' | 'pause' | null = null;
+  private pauseView: PauseView = 'main';
   private opts: GameOptions;
   private resizeObs: ResizeObserver;
   private api: World;
@@ -180,7 +183,7 @@ export class Game {
       hasWindBlessing: () => this.blessing === 'wind',
     });
     this.ui = new GameUI(stage, this.input, signal, {
-      exit: () => this.exit(),
+      menu: () => this.openPause(),
       map: () => this.openMap(),
       help: () => this.openHelp(),
     });
@@ -452,6 +455,7 @@ export class Game {
     );
     window.addEventListener('pagehide', () => this.saves.flush(), { signal });
     this.ui.root.addEventListener('click', (e) => this.onPanelClick(e), { signal });
+    this.ui.root.addEventListener('g-change', (e) => applySettingChange((e as CustomEvent<WidgetChange>).detail), { signal });
   }
 
   start(): void {
@@ -827,7 +831,9 @@ export class Game {
   // ── Input & interaction ──────────────────────────────────────────────
   private onAction(a: Action): void {
     if (this.ui.panelOpen) {
-      if (a === 'back') this.ui.closePanel();
+      // In Settings and Controls, Esc goes back to the pause list; elsewhere it closes the panel.
+      if (a === 'back' && this.panelKind === 'pause' && this.pauseView !== 'main') this.showPause('main', this.pauseView);
+      else if (a === 'back') this.ui.closePanel();
       else if (a === 'map') this.openMap();
       else if (a === 'help') this.openHelp();
       return;
@@ -845,7 +851,7 @@ export class Game {
       return;
     }
     if (this.transitioning || this.defeatSeq) return;
-    if (a === 'back') this.exit();
+    if (a === 'back') this.openPause();
     else if (a === 'map') this.openMap();
     else if (a === 'help') this.openHelp();
   }
@@ -986,6 +992,24 @@ export class Game {
     if (!document.hidden) this.loop.start();
   }
 
+  /** Esc and the Menu button (T-009). Not over another panel, during the portal transition or during the defeat sequence. */
+  private openPause(): void {
+    if (this.ui.panelOpen || this.transitioning || this.defeatSeq) return;
+    this.loop.stop();
+    this.input.uiCapture = true;
+    this.input.clear();
+    this.pauseView = 'main';
+    this.ui.openPanel(renderPause(), () => this.resume());
+    this.panelKind = 'pause';
+  }
+
+  /** Moves the open pause menu to `view`; going back to the list selects the item you came from. */
+  private showPause(view: PauseView, from?: PauseView): void {
+    if (this.panelKind !== 'pause') return;
+    this.pauseView = view;
+    this.ui.replacePanel(view === 'settings' ? renderSettings(getSettings()) : view === 'controls' ? renderControls(this.ui.isTouch) : renderPause(from ?? 'resume'));
+  }
+
   private openMap(): void {
     // M (or the map button) again folds the map away.
     if (this.panelKind === 'map') {
@@ -1039,6 +1063,15 @@ export class Game {
     }
     if (t.closest('[data-exit]')) {
       this.exit();
+      return;
+    }
+    const pause = t.closest<HTMLElement>('[data-pause]');
+    if (pause && this.panelKind === 'pause') {
+      const what = pause.dataset.pause;
+      if (what === 'resume') this.ui.closePanel();
+      else if (what === 'settings' || what === 'controls') this.showPause(what);
+      else if (what === 'back') this.showPause('main', this.pauseView);
+      else if (what === 'title') this.exit();
       return;
     }
     const quest = t.closest<HTMLElement>('[data-quest]');
