@@ -467,7 +467,6 @@ button {
   align-items: center;
   padding: 6px 10px;
   animation: toast-in 320ms var(--ease-out) both;
-  pointer-events: auto;
 }
 .toast.is-leaving {
   animation: toast-out 260ms ease-in both;
