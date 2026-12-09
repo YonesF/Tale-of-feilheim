@@ -294,6 +294,14 @@ async function run(): Promise<void> {
               const title = document.querySelector('#g-panel-h')?.textContent?.trim() ?? '';
               const reasons = [];
 
+              if (${JSON.stringify(touch)}) {
+                const touchEl = document.querySelector('.g-touch');
+                const disp = touchEl ? getComputedStyle(touchEl).display : 'missing';
+                if (disp !== 'none') {
+                  reasons.push('.g-touch visible while panel open (display=' + disp + ')');
+                }
+              }
+
               for (const ctrl of panel.querySelectorAll('a, button')) {
                 if (!isInsideClosedDetails(ctrl) && ctrl.getClientRects().length === 0) {
                   reasons.push(
