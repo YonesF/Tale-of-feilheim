@@ -29,7 +29,7 @@ async function run(): Promise<void> {
       const detail = await fn();
       assertNoErrors(label);
       const suffix = detail ? ` (${detail})` : '';
-      console.log(`  [${index}/6] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
+      console.log(`  [${index}/7] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
     };
 
     console.log(`smoke: ${baseUrl} (${browserPath})`);
@@ -543,11 +543,95 @@ async function run(): Promise<void> {
       return `${desktop.checked} desktop + ${touch.checked} touch panel/tap checks`;
     });
 
+    // 7. Achievement toasts show over the game, take no input and leave on their own (BUG-002).
+    await step(7, 'Achievement toasts show over the game without taking input', async () => {
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 1, mobile: true });
+      // Forget earlier unlocks, so Begin shows "The Awakening" and the chest shows "Treasure Hunter".
+      await cdp.evaluate<void>(`localStorage.removeItem('yf:ach')`);
+      await cdp.send('Page.navigate', { url: baseUrl });
+      await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'title for the toast check');
+      await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+      await waitFor(`Boolean(window.__game?.loop?.isRunning) && window.__game.ui.isTouch`, 'touch game for the toast check');
+      // The CV chest sits on a ledge, so stand on it rather than below it.
+      await cdp.evaluate<void>(`(() => {
+        const g = window.__game;
+        g.enter('kingdom', 'start', false);
+        const e = g.ents.find((x) => x.kind === 'chest' && x.panel?.id === 'cv');
+        g.player.x = e.x - g.player.w / 2;
+        g.player.y = e.y - g.player.h;
+        g.player.vx = 0;
+        g.player.vy = 0;
+      })()`);
+      await waitFor(`window.__game.near?.kind === 'chest'`, 'CV chest in reach', 3000);
+      const act = await cdp.evaluate<{ x: number; y: number }>(`(() => {
+        const r = document.querySelector('[data-t="interact"]').getBoundingClientRect();
+        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+      })()`);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: act.x, y: act.y, id: 1 }] });
+      await waitFor(`window.__game.ui.panelOpen`, 'loot panel open', 1000);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await waitFor(`[...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('Treasure Hunter'))`, 'Treasure Hunter toast', 2000);
+      const shownAt = Date.now();
+      // Every toast on screen: inside the viewport, opaque, on top, and it takes no input or focus from what is under it.
+      const inspect = (when: string) => `(() => {
+        const toasts = [...document.querySelectorAll('.toast')];
+        const issues = [];
+        if (!toasts.some((t) => t.textContent.includes('Treasure Hunter'))) issues.push('Treasure Hunter toast gone too early');
+        const name = (el) => (el ? String(el.getAttribute?.('aria-label') || el.className || el.tagName).slice(0, 40) : 'nothing');
+        const hitOverride = document.createElement('style');
+        hitOverride.textContent = '.toast { pointer-events: auto !important; }';
+        for (const t of toasts) {
+          const label = t.querySelector('span')?.textContent?.trim() || 'toast';
+          const r = t.getBoundingClientRect();
+          if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) issues.push(label + ' leaves the viewport');
+          const opacity = getComputedStyle(t).opacity;
+          if (opacity !== '1') issues.push(label + ' has opacity ' + opacity);
+          const focusable = 'a, button, input, select, textarea, [tabindex]';
+          if (t.matches(focusable) || t.querySelector(focusable)) issues.push(label + ' is focusable');
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          // On top: hit-test with a test-only override, because the toast itself must not take input.
+          document.head.append(hitOverride);
+          const top = document.elementFromPoint(cx, cy);
+          hitOverride.remove();
+          if (!top || !t.contains(top)) issues.push(label + ' is not on top (' + name(top) + ' is)');
+          if (document.elementFromPoint(cx, cy)?.closest('.toasts')) issues.push(label + ' takes input');
+          for (const el of document.querySelectorAll('.g-tbtn, .g-panel:not([hidden]) a, .g-panel:not([hidden]) button')) {
+            const b = el.getBoundingClientRect();
+            if (!b.width || !b.height || b.left >= r.right || b.right <= r.left || b.top >= r.bottom || b.bottom <= r.top) continue;
+            const px = (Math.max(b.left, r.left) + Math.min(b.right, r.right)) / 2;
+            const py = (Math.max(b.top, r.top) + Math.min(b.bottom, r.bottom)) / 2;
+            const hit = document.elementFromPoint(px, py);
+            if (!hit || !el.contains(hit)) issues.push(label + ' blocks ' + name(el));
+          }
+        }
+        if (document.activeElement?.closest?.('.toasts')) issues.push('a toast took focus');
+        return issues.map((i) => '${when}: ' + i);
+      })()`;
+      const issues = await cdp.evaluate<string[]>(inspect('over the loot panel'));
+      const shown = await cdp.evaluate<number>(`document.querySelectorAll('.toast').length`);
+      await cdp.evaluate<void>(`window.__game.ui.closePanel()`);
+      await cdp.evaluate<void>(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+      issues.push(...(await cdp.evaluate<string[]>(inspect('over the touch pads'))));
+      try {
+        await waitFor(`!document.querySelector('.toast')`, 'toasts leave on their own', 6000);
+      } catch {
+        issues.push('a toast was still shown 6 s after Treasure Hunter appeared');
+      }
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+      await cdp.send('Emulation.clearDeviceMetricsOverride');
+      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+      if (issues.length > 0) throw new Error(`Toast failures (${issues.length}):\n  ${issues.join('\n  ')}`);
+      return `${shown} toasts over the loot panel and the touch pads; all gone ${((Date.now() - shownAt) / 1000).toFixed(1)} s after Treasure Hunter appeared`;
+    });
+
     const elapsed = Date.now() - startedAt;
     if (elapsed > TOTAL_BUDGET_MS) {
       throw new Error(`Smoke test exceeded ${TOTAL_BUDGET_MS} ms budget (${elapsed} ms).`);
     }
-    console.log(`smoke: 6/6 passed in ${(elapsed / 1000).toFixed(2)} s`);
+    console.log(`smoke: 7/7 passed in ${(elapsed / 1000).toFixed(2)} s`);
   });
 }
 
