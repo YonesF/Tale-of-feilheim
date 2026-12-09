@@ -16,9 +16,9 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
   data tables, TD-002), T-005 (foe registry, D-025), T-006 (player controller extraction, D-026), T-023 (combat
   resolution extraction, D-027), T-024 (pickups, drops and urns extraction, D-028), T-025 (traps extraction, D-029),
   T-026 (arena and boss flow extraction, D-030), T-027 (area grid and dynamic tiles extraction, D-031), T-028
-  (world renderer extraction, D-032; TD-001 paid), T-007 (BUG-001 panel overflow fix, D-033) and T-008 (BUG-002 hidden
-  toasts) are done; remaining open questions in [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's
-  answers.
+  (world renderer extraction, D-032; TD-001 paid), T-007 (BUG-001 panel overflow fix, D-033), T-008 (BUG-002 hidden
+  toasts) and T-009 (pause menu, settings, volume buses and menu components, D-034; TD-031 paid) are done; remaining
+  open questions in [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
   in the index and marking binary files. Follow [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md#commits-implemented-d-023)
@@ -60,7 +60,8 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
    packaging spike to M3). See [docs/production/STEAM_RELEASE_CHECKLIST.md](docs/production/STEAM_RELEASE_CHECKLIST.md).
 10. **Commit and push only when the owner asks.**
 11. **Silence in shared previews.** Before playtesting in a browser pane the owner can hear, set
-    `localStorage['yf:sound'] = 'off'`.
+    `localStorage['yf:sound'] = 'off'`. It silences a running page at once (`soundEnabled()`) and turns into master
+    volume `0` in `yf:settings` on the next load (D-034).
 
 ## Status tags (used in every doc)
 
@@ -86,17 +87,17 @@ and the sound is synthesised with WebAudio. Full picture: [docs/TECHNICAL_ARCHIT
 | --- | --- |
 | `index.html`, `src/main.ts` | Title screen, the stage the game mounts into, achievement toasts |
 | `src/game/index.ts` | `startAdventure()`: loads the art, creates the `Game`, returns its teardown |
-| `src/game/game.ts` | `Game`: loop, simulation orchestration, camera, `buildArea()`/`enter()`, Aldric/Aurelheim glue, UI glue (1,672 lines; TD-001 paid) |
+| `src/game/game.ts` | `Game`: loop, simulation orchestration, camera, `buildArea()`/`enter()`, Aldric/Aurelheim glue, UI glue (1,716 lines; TD-001 paid) |
 | `src/game/engine/` | Fixed-step loop, input, renderer, particles (`core.ts`); tile physics (`physics.ts`); hitstop and shake (`feel.ts`); lighting (`light.ts`) |
 | `src/game/data/` | Typed, deep-frozen balance tables: `player.ts`, `relics.ts`, `drops.ts`, `feilheim.ts`, `aurelheim.ts` (lazy-loaded), `freeze.ts` |
 | `src/game/world/` | Areas as data: `areas.ts` (kingdom and interiors), `crypt.ts` (the Hollow Crypt), `types.ts` |
 | `src/game/combat/` | `FoeRegistry` (`registry.ts`), the `Foe` base class, Feilheim foes and `FEILHEIM_FOES` (`foes.ts`), hit boxes and the `World` API (`types.ts`) |
 | `src/game/aurelheim/` | Realm II, loaded lazily: world, foes (`+ AURELHEIM_FOES`), King Aldric, render, music |
-| `src/game/systems/` | Player controller (`player.ts`), combat resolution (`combat.ts`), pickups, drops and urns (`pickups.ts`), level traps (`traps.ts`), arena and Guardian boss flow (`arena.ts`), area grid and dynamic tiles (`area.ts`), world renderer (`render.ts`), DOM UI (`ui.ts`), HUD (`hud.ts`), panels, map and help (`panels.ts`), Save v1 (`save.ts`) |
-| `src/scripts/` | Sound effects (`sound.ts`), achievements, the `yf:` storage wrapper |
+| `src/game/systems/` | Player controller (`player.ts`), combat resolution (`combat.ts`), pickups, drops and urns (`pickups.ts`), level traps (`traps.ts`), arena and Guardian boss flow (`arena.ts`), area grid and dynamic tiles (`area.ts`), world renderer (`render.ts`), DOM UI (`ui.ts`), HUD (`hud.ts`), panels, map and help (`panels.ts`), menu components (`widgets.ts`), pause menu and settings views (`pause.ts`), Save v1 (`save.ts`) |
+| `src/scripts/` | Player settings (`settings.ts`), sound effects and volume buses (`sound.ts`), achievements, the `yf:` storage wrapper |
 | `src/content/` | Text the town's panels show (portfolio content, see Q-002) |
 | `scripts/` | Art painters (`art/`), PNG & CDP helpers (`lib/`), `build-art.ts`, `smoke.ts`, `measure.ts` |
-| `tests/` | Node test runner tests for combat fairness, physics, geometry, balance tables (`balance.test.ts` + `balance-baseline.json`), foe registry (`foe-registry.test.ts`), player controller (`player.test.ts`), combat resolution (`combat.test.ts`), pickups/loot (`pickups.test.ts`), traps (`traps.test.ts`), arena/boss flow (`arena.test.ts`), area grid (`area.test.ts`), world renderer (`render.test.ts`) and Save v1 |
+| `tests/` | Node test runner tests for combat fairness, physics, geometry, balance tables (`balance.test.ts` + `balance-baseline.json`), foe registry (`foe-registry.test.ts`), player controller (`player.test.ts`), combat resolution (`combat.test.ts`), pickups/loot (`pickups.test.ts`), traps (`traps.test.ts`), arena/boss flow (`arena.test.ts`), area grid (`area.test.ts`), world renderer (`render.test.ts`), player settings (`settings.test.ts`) and Save v1 |
 
 ## Commands
 

@@ -23,20 +23,23 @@ src/main.ts
  │       ├─ systems/arena.ts ── engine/physics.ts, data/feilheim.ts, combat/types.ts, engine/core.ts (types), engine/feel.ts (types), engine/light.ts (types), combat/foes.ts (types), systems/player.ts (types), systems/combat.ts (types), systems/save.ts (types), scripts/sound.ts (types) (BossArena, ArenaHost; no browser globals)
  │       ├─ systems/area.ts ── engine/physics.ts, data/player.ts, combat/types.ts, engine/core.ts (types), engine/feel.ts (types), engine/light.ts (types), world/types.ts (types), systems/player.ts (types), systems/save.ts (types), scripts/sound.ts (types) (AreaGrid, cellOfTile, AreaHost; no browser globals)
  │       ├─ systems/render.ts ── generated/atlas.ts, data/player.ts, engine/core.ts (types), engine/physics.ts (types), engine/feel.ts (types), engine/light.ts (types), combat/foes.ts (types), combat/types.ts (types), world/types.ts (types), systems/player.ts (types), systems/combat.ts (types), systems/pickups.ts (types), systems/traps.ts (types), systems/arena.ts (types), systems/area.ts (types), aurelheim/index.ts (types) (WorldRenderer, frameKey, tileHash, WorldRendererHost; no browser globals)
- │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types)
+ │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types), systems/widgets.ts
  │       ├─ systems/hud.ts ── data/relics.ts, generated/atlas.ts
  │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts
+ │       ├─ systems/widgets.ts (menu list, slider, switch, choice, tabs, focus navigation)
+ │       ├─ systems/pause.ts ── scripts/settings.ts, systems/panels.ts, systems/widgets.ts
  │       ├─ systems/save.ts (Save v1, SaveStore, SaveManager; no top-level browser globals)
- │       ├─ scripts/sound.ts, scripts/achievements.ts (── scripts/storage.ts)
+ │       ├─ scripts/settings.ts ── scripts/storage.ts
+ │       ├─ scripts/sound.ts (── scripts/settings.ts, scripts/storage.ts), scripts/achievements.ts (── scripts/storage.ts)
  │       └─ aurelheim/index.ts   (type-only import; code loaded by dynamic import())
  │           ├─ data/aurelheim.ts (── data/freeze.ts; stays inside lazy chunk, exposed via AurelheimBundle.combat)
  │           ├─ aurelheim/world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts ── data/aurelheim.ts, combat/foes.ts (Foe, walk), combat/registry.ts (types), combat/types.ts
  │           ├─ aurelheim/render.ts, audio.ts (── scripts/sound.ts audioGraph)
  │           └─ generated/aurelheim-atlas.ts
- └─ scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
+ └─ scripts/settings.ts, scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
 scripts/build-art.ts ── scripts/art/*, scripts/lib/*  →  writes public/art/*, src/generated/*, public/favicon.svg
 scripts/smoke.ts, scripts/measure.ts ── scripts/lib/cdp.ts (headless Chromium/Edge over CDP)
-tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/traps.ts, systems/arena.ts, systems/area.ts, systems/render.ts, systems/save.ts, generated/atlas.ts, scripts/lib/png-decode.ts
+tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/traps.ts, systems/arena.ts, systems/area.ts, systems/render.ts, systems/save.ts, scripts/settings.ts, scripts/sound.ts, generated/atlas.ts, scripts/lib/png-decode.ts
 ```
 
 **Boundaries that hold today:**

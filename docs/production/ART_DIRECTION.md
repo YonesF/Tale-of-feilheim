@@ -76,7 +76,7 @@ King Aldric much taller. A new enemy fits this scale.
   - the dash leaves violet afterimages;
   - hits flash white (`#F6F1E6`) with sparks;
   - deaths burst into bone, feathers or embers.
-- **Reduced motion:** effects stay, screen shake and wind-up shudder go (R-V4).
+- **Reduced motion:** effects stay, screen shake and wind-up shudder go (R-V4); Screen shake can also be turned off on its own in Settings (T-009).
 
 ## Light and atmosphere `[IMPLEMENTED]`
 

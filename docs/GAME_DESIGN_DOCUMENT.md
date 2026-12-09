@@ -112,11 +112,11 @@ The order to build them in, with reasons: [SYSTEM_DEPENDENCIES.md](SYSTEM_DEPEND
 
 - **Today** `[IMPLEMENTED]`:
   - The title screen, then Begin, then the game.
-  - In the game: the HUD, the minimap, dialogue, title cards, content panels, the map (M) and help (H).
-  - Esc closes a panel or returns to the title. There is a single save and no menu for it.
+  - In the game: the HUD, the minimap, dialogue, title cards, content panels, the map (M), help (H) and the pause menu.
+  - Esc closes a panel or opens the pause menu (Resume, Settings, Controls, Return to title). There is a single save
+    and no menu for it.
 - **Target** `[PROPOSED]`:
   - A main menu: continue, new game, save slots, settings, credits.
-  - A pause menu: resume, settings, controls, return to the title.
   - Inventory and character screens, and shop screens, all usable with a controller.
   - Details: [production/UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md).
 

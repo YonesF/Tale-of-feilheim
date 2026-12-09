@@ -48,6 +48,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-031 | 2026-12-08 | Area grid and dynamic tiles extraction: move `cells`, `map`, `dyn`, `cracked`, `rims`, `illusoryFound`, pure `cellOfTile()` legend, tile scan, crypt rims, random groups, ground queries, hollow wall, illusory wall and dynamic-tile/rim drawing into Node-safe `AreaGrid` (`src/game/systems/area.ts`) behind `AreaHost`, with `g.grid` harness alias | Implemented |
 | D-032 | 2026-12-08 | World renderer extraction: move tile/back-wall caches, backdrops, ceiling gradient, entity drawing, `frameKey()`, `tileHash()`, crypt darkness/glows, dynamic-tile dispatch, vignettes and ending overlays into Node-safe `WorldRenderer` (`src/game/systems/render.ts`) behind `WorldRendererHost` + `WorldRendererDeps`, with `g.view` harness alias | Implemented |
 | D-033 | 2026-12-09 | Panel layout convention: `.g-panel-body` scrolls inside `.g-panel-frame` (`minmax(0, 1fr) auto`, keyboard-scrollable via `tabindex="0"`), the last top-level `.g-actions` row moves into a fixed `.g-panel-foot`, `.g-viewport` clips the canvas, and touch pads hide (cancelling held pads and suppressing `touchend` tap-through clicks) while a panel is open | Implemented |
+| D-034 | 2026-12-09 | Pause menu, settings and menu components: HUD Menu button replaces Return to title and sound toggle; four volume sliders (`music`/`effects`/`ambience` buses into `master`, quadratic gain) + screen shake + reduced motion override stored in `yf:settings` (`yf:sound = 'off'` kept as mute request); reusable `widgets.ts` components and `pause.ts` three-view menu | Implemented |
 
 ### D-001: A standalone game project
 
@@ -62,7 +63,8 @@ owner answers; the linked `Q-###` asks the question.
 - **Approval:** made by Claude during the extraction, reported to the owner, not reviewed separately.
 - **D-002:** the game needs no site framework, and Vite was already Astro's bundler. The cost: base-URL handling
   moved to `import.meta.env` (TD-020).
-- **D-003:** a title screen with Begin. "Return to title" and Esc lead back to it.
+- **D-003:** a title screen with Begin. "Return to title" and Esc lead back to it *(updated in D-034: Esc now opens the
+  pause menu, and Return to title lives inside the pause menu and the map)*.
 - **D-004:** panel buttons link to `https://yonesf.github.io/Portfolio/` in a new tab, instead of scrolling a page
   that no longer exists. Revisit with Q-002 (TD-008).
 - **D-005:** no `sharp`, no website art. The game's PNGs are byte-identical to the portfolio's.
@@ -526,6 +528,51 @@ The places stay; the portfolio panels go.
   `overflow: hidden` (`npm run smoke` passes 6/6 without that line because step 6 waits two frames after resize), nor
   keyboard focus/scroll of `.g-panel-body` or `openPanel()`'s held-pad `pointercancel`. Later menus (T-009 onwards)
   follow the same scrolling-body + fixed-footer pattern.
+
+### D-034: Pause menu, settings and menu components (T-009)
+
+- **Approval:** the owner approved three choices on 2026-12-09: (1) the HUD's "Return to title" button becomes a Menu
+  button with a pause icon (desktop and touch) and Return to title moves into the pause menu; (2) the HUD's sound toggle
+  is removed and replaced by the four volume sliders, with master volume 0 as mute; (3) settings are stored under their
+  own key `yf:settings` through `store` (`src/scripts/storage.ts`), leaving `SaveV1` unchanged (rule 5 not involved).
+  Everything else follows T-009 and the documented rules.
+- **What:**
+  - **Pause menu (`src/game/systems/pause.ts`):** one panel (`min(560px, 100%)` wide) with three views swapped through
+    `GameUI.replacePanel()`: main list (`Resume`, `Settings`, `Controls`, `Return to title` with no confirmation because
+    `SaveManager.dispose()` flushes on exit), `Settings` (Sound and Display tabs), and `Controls` (`renderHelp()` with a
+    Back button). Esc and the HUD Menu button open it (not over another panel, during `transitioning`, or during
+    `defeatSeq`); Esc steps back from Settings and Controls to the item you came from, and resumes from the list.
+  - **Settings (`src/scripts/settings.ts`):** `SettingsV1` (`version: 1`, four volumes in whole percent 0–100,
+    `screenShake`, `motion: 'system' | 'reduce' | 'full'`) stored under `yf:settings`; field-by-field parsing/clamping;
+    newer versions (`version > 1`) stay untouched for the visit. `yf:sound = 'off'` stays a mute request (turns into
+    master 0 at load and removes the old key; silences a running page at once in `soundEnabled()`, preserving rule 11
+    and `cdp.ts`).
+  - **Sound buses (`src/scripts/sound.ts`):** `music` (Aurelheim `audioGraph()`), `effects` (all `sfx()`, UI included)
+    and `ambience` (wind) feed `master` with quadratic gain `(percent / 100)²` (`× 0.6` headroom on master so 100 %
+    matches the previous loudness), gliding over 20 ms via `setTargetAtTime`. Master crossing 0 suspends/resumes the
+    `AudioContext` and notifies `onSoundChange()` listeners.
+  - **Reduced motion & screen shake (`src/game/engine/feel.ts`, `src/game/game.ts`, `src/main.ts`, `base.css`, `game.css`):**
+    `reducedMotion()` follows the override or system preference live (`Game.reduced` keeps a setter + `reducedPin` so
+    `scripts/measure.ts` can pin it); `Feel` checks `shakeAllowed()` (`screenShake && !reducedMotion()`, R-V4) on every
+    `shake()` and `offset()`; `<html data-motion="reduce|full">` drives CSS rules so Off overrides system reduced motion
+    and On reduces motion without the system setting.
+  - **Menu components (`src/game/systems/widgets.ts`):** HTML-string menu list, slider (with `--p` ember fill and gold
+    thumb), switch, choice (radio group), tabs, `focusables()`, `moveFocus()`, `stepControl()`, `stepTabs()` and one
+    delegated `wireWidgets()` listener set (announcing `g-change`, shared with T-010's gamepad).
+  - **`Input` (`src/game/engine/core.ts`):** ignores key-repeat on `back`/`map`/`help` and forwards only those three
+    meta actions under `uiCapture`, letting panels keep Space scroll and Enter/Space on `<summary>`.
+  - **HUD (`src/game/systems/ui.ts`, `scripts/art/icons.ts`):** drops the sound toggle and exit button, adds Menu with a
+    new `pause` icon (label hidden under 760 px); `openPanel()` / `replacePanel()` focus `[data-autofocus]` or `×`;
+    `trapFocus()` delegates to `focusables()`.
+- **Consequences:**
+  - **TD-031** is paid, and **TD-010** is partly paid (a grid component waits for M2's inventory).
+  - Step 8 of `scripts/smoke.ts` (plus the four pause views in step 6 and the updated step 5) guards the pause menu,
+    settings, widgets, motion override, shake gating and persistence (`P1`–`P16` caught by smoke, `P17` by `measure`,
+    `U1`–`U3` by `tests/settings.test.ts`).
+  - No automated check covers: actual audio levels (`[VALIDATE]` by ear — headless browsers are muted), slider visuals,
+    Firefox `-moz-*` slider styling (smoke runs Chrome), or screen readers (TD-033 stays open).
+  - `[LIMITATION]` The particle pool size (`lowEnd`) is still chosen once at Begin, and there is no text size setting
+    yet.
 
 ## Open questions
 

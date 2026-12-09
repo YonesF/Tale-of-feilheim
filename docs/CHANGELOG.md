@@ -3,6 +3,71 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-09: Pause menu, settings, volume buses and menu components (T-009, D-034)
+
+### Added
+
+- `src/scripts/settings.ts` and `tests/settings.test.ts` (`e307826`): `SettingsV1` persisted in `yf:settings` via
+  `store` (`master`, `music`, `effects`, `ambience` at 0–100%, `screenShake`, `motion: 'system' | 'reduce' | 'full'`),
+  one-shot legacy `yf:sound = 'off'` migration into `master: 0` with key removal, newer-version read-only protection,
+  `reducedMotion()`, `shakeAllowed()`, `applyMotionAttribute()`, and 11 Node tests (`tests/settings.test.ts`, bringing
+  the suite from 99 to 110 tests).
+- `src/game/systems/widgets.ts` (`0f2b926`): reusable menu DOM components (vertical list, range slider with ember fill
+  and `aria-valuetext`, `role="switch"`, `role="radiogroup"`/`"radio"`, `role="tablist"`/`"tab"`, and keyboard/gamepad
+  focus helpers `moveFocus()`, `stepControl()`, `stepTabs()`), paying off TD-010 except the M2 inventory grid.
+- `src/game/systems/pause.ts` (`2bc8fd6`): pause menu views — main list (`Resume`, `Settings`, `Controls`, `Return to
+  title`), `Settings` (`Sound` and `Display` tabs), and `Controls` — rendered inside `GameUI`'s panel via
+  `replacePanel()`.
+- `scripts/smoke.ts` (`a64672e`): added the 4 pause views (`main`, `settings` Sound, `settings` Display, `controls`) to
+  step 6 (`68 desktop + 72 touch` checks) and added step 8 (`8/8` total) covering `yf:sound = 'off'` migration, panel
+  `Space`/`Enter` key capture, pause menu arrow/Tab/Enter/Esc-back/Esc-resume/held-Esc navigation, settings persistence
+  across reload, live reduced-motion and screen-shake suppression, and phone HUD Menu touch pause/resume at `360×640`.
+
+### Changed
+
+- `docs/TECHNICAL_DEBT.md` (`b6f106c`, T-008 follow-up): corrected `TD-032`'s second stacked toast coverage sizes to all
+  three touch viewports (`390×844`, `844×390` and `360×640`).
+- `src/scripts/storage.ts` and `src/scripts/sound.ts` (`e307826`): added `store.remove()`; added `master` (under `0.6`
+  headroom) and `music`/`effects`/`ambience` WebAudio gain buses with quadratic `(percent / 100)²` gain curve and 20 ms
+  glide; `soundEnabled()` also checks live `yf:sound !== 'off'` for rule 11.
+- `src/game/engine/feel.ts`, `src/game/game.ts`, `src/main.ts`, `src/styles/base.css` and `src/game/game.css`
+  (`3563a19`): `Feel` now evaluates `() => !shakeAllowed()` live every frame; `Game.reduced` reads `reducedMotion()`
+  with a writable harness pin (`reducedPin`) so `measure` stays exact; `main.ts` applies `data-motion` on boot;
+  `base.css` and `game.css` respect `:root[data-motion='reduce']` and `:root:not([data-motion='full'])`.
+- `src/game/engine/core.ts` (`6ad9890`): limited `Input.uiCapture` forwarding to meta actions (`back`, `map`, `help`) so
+  panel keys (`Space`, `Enter`) stay in panels (paying TD-031) and ignored held `e.repeat` on `back`, `map` and `help`.
+- `src/game/game.ts`, `src/game/systems/ui.ts`, `src/game/systems/panels.ts`, `src/game/game.css`,
+  `scripts/art/icons.ts`, `src/generated/ui-icons.ts` and `scripts/smoke.ts` step 5 (`2bc8fd6`): replaced the HUD sound
+  and exit buttons with the `pause`-icon Menu button (`src/game/game.ts` is now 1,716 lines; `public/art/*.png`
+  byte-identical); `Esc` now opens the pause menu (blocked during portal transition and Aldric's defeat sequence), steps
+  back from sub-views and resumes from `main`; `Return to title` moved into the pause menu (alongside the map's button).
+- Docs updated for D-034, TD-031 paid, TD-010 partial and T-009 done (T-010 next): `docs/DECISION_LOG.md`,
+  `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`, `CLAUDE.md`, `docs/TECHNICAL_ARCHITECTURE.md`,
+  `docs/SYSTEM_DEPENDENCIES.md`, `docs/production/UI_UX_GUIDELINES.md`, `docs/production/AUDIO_DIRECTION.md`,
+  `docs/production/TESTING_AND_QA.md`, `docs/TECHNICAL_DEBT.md`, `docs/CORE_DESIGN_RULES.md`,
+  `docs/production/ART_DIRECTION.md`, `docs/production/PERFORMANCE_STANDARDS.md`, `docs/GAME_DESIGN_DOCUMENT.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `docs/production/STEAM_RELEASE_CHECKLIST.md`, `README.md`
+  and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean.
+- `npm test`: 110/110 pass (up from 99).
+- `npm run build`: clean (separate `dist/bundle/aurelheim-*.js` lazy chunk preserved).
+- `npm run smoke`: 8/8 pass in ~12.4 s (Chrome; up from 7/7 in ~9.9 s before T-009).
+- `npm run measure`: exact match against `tests/balance-baseline.json` (baseline untouched by T-009).
+- All 20 intentional breaks (`U1`–`U3` in `tests/settings.test.ts`, `P1`–`P16` in `npm run smoke`, `P17` in
+  `npm run measure`) reproduced their expected failures and were reverted cleanly.
+- Visual check with normal motion (`localStorage['yf:sound'] = 'off'`): 5 screenshots inspected (`1280×720` HUD, pause
+  list, Settings → Sound focused slider; `360×640` touch Settings → Display and Controls); `modal-in` settled in ~200 ms,
+  no overflow.
+- Regression checklist steps 1–4, 7, 10–15 plus edge cases (pausing over dialogue, while dying, during door fade, and
+  resizing while paused) verified with 0 console/network errors; steps 5, 6, 8 and 9 skipped as untouched by T-009.
+- `[VALIDATE]` Live audio listening (volume sliders by ear), Firefox `-moz-*` slider styling and Safari/VoiceOver
+  (TD-033) remain unverified in automated Chromium headless checks.
+- `public/art/*.png` byte-identical to `daa2ce8`; CRLF preserved on the 9 existing CRLF files, LF on new files and docs,
+  0 `w/mixed`; every local link and anchor in touched docs resolves.
+
 ## 2026-12-09: Fix hidden achievement toasts (T-008, BUG-002)
 
 ### Added

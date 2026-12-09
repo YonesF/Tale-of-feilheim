@@ -8,9 +8,9 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1 | `[IMPLEMENTED]`, 99 tests |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1, player settings | `[IMPLEMENTED]`, 110 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
-| Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, a panel, Esc to title, second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008 |
+| Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, Map/Esc panel, Esc pause menu → Return to title → second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + 4 pause views + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), pause menu / settings / persistence / live reduced-motion & screen-shake / panel-key & held-Esc checks, no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008, T-009 |
 | Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames) and seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-023–T-028 |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
 | Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
@@ -213,6 +213,21 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 - storage errors never throw, and `SaveManager` retries a failed v0 backup before any write (skipping writes while it
   still fails).
 
+**`tests/settings.test.ts`:**
+
+- exercises `SettingsV1` (`src/scripts/settings.ts`) and audio-bus helpers (`src/scripts/sound.ts`) in Node with an
+  in-memory `KeyValueStore` (11 tests):
+  - `defaultSettings()` values (`100` on all four volumes, `screenShake: true`, `motion: 'system'`);
+  - `parseSettings()` fallback on `null`, broken JSON and non-objects, plus field-by-field clamping/rounding of volumes
+    and validation of `screenShake` and `motion` (`'system'` / `'reduce'` / `'full'`);
+  - newer-version (`version: 2`) settings returning defaults with `writable: false`;
+  - `loadSettings()` one-shot legacy `yf:sound = 'off'` migration into `master: 0` with key removal (both on fresh and
+    existing settings), removal of other `yf:sound` values (`'on'`), zero writes when nothing migrates, and preserving
+    both newer-build settings and the legacy key when `writable` is `false`;
+  - `volumeGain()` quadratic curve (`(percent / 100)²`, with `master` scaled by `0.6` headroom: `100 → 0.6`,
+    `50 → 0.15`, `music` `50 → 0.25`);
+  - `soundEnabled()` honouring a live `localStorage['yf:sound'] = 'off'` write on a running page (rule 11).
+
 **`tests/traps.test.ts`:**
 
 - drives `Traps` (`src/game/systems/traps.ts`) with a stub `TrapsHost`, real `PlayerCombat`, real `PlayerController`,
@@ -243,29 +258,38 @@ Tests load the real modules and the committed atlas (`src/generated/atlas.ts`, `
 via `localStorage['yf:sound'] = 'off'` (plus `--mute-audio`), and drives the page over the Chrome DevTools Protocol
 using Node 24's built-in `WebSocket` and `fetch`.
 
-It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies seven steps in order
-(budget: under 60 s; runs in ~9.4 s locally, up from ~4.5 s for six steps because step 7 waits for toasts to leave):
+It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies eight steps in order
+(budget: under 60 s; runs in ~12.4 s locally, up from ~9.4 s for seven steps):
 
 1. The title screen loads cleanly with "Tale of Feiliheim" and the Begin button.
 2. Begin mounts the game, hides the "Lighting the torches…" spinner, and renders a non-zero canvas.
 3. Holding `right` for 60 fixed steps via `window.__game` moves the player at least 40 px and resumes the loop.
 4. Pressing `M` opens the Map panel (`#g-panel-h`, pausing the loop) and pressing `Esc` closes it and resumes play.
-5. Pressing `Esc` returns to the title screen (stopping the first game's loop), and clicking Begin a second time mounts
-   a fresh `Game` instance.
+5. Pressing `Esc` opens the pause menu (stopping the first game's loop and focusing `Resume`), choosing Return to title
+   exits to the title screen, and clicking Begin a second time mounts a fresh `Game` instance.
 6. Every panel (all 27 `panel` requests in the area definitions, `{ kind: 'quests' }` if absent, Map with and without
-   its portal row, and Help) plus a tome's `[data-quest]` link flow is checked at `1280×600` and `360×640` in both
-   desktop and touch modes (emulating `prefers-reduced-motion: reduce` so the modal-in animation is instant): every
-   frame fits the viewport, `.g-root` never scrolls, every `a`/`button` in the open panel outside a closed `<details>`
-   is rendered (`getClientRects().length > 0`), the close button and every visible action control remain inside the
-   frame and uncovered, and in touch mode `.g-touch` computes to `display: none` while each panel is open. The touch
-   pass also sends real `Input.dispatchTouchEvent` taps on the Act pad at four entities (`bonfire` at `390×844`,
-   `kartverket` milestone at `390×844`, `tangen` milestone at `360×640`, and `data` lectern at `640×360`), verifying
-   the opened panel stays open after lift and no capture-phase click reaches `.g-panel`.
+   its portal row, Help, and all 4 pause menu views — `main`, `settings` Sound, `settings` Display, and `controls`)
+   plus a tome's `[data-quest]` link flow is checked at `1280×600` and `360×640` in both desktop and touch modes
+   (emulating `prefers-reduced-motion: reduce` so the modal-in animation is instant; `68` desktop + `72` touch checks):
+   every frame fits the viewport, `.g-root` never scrolls, every `a`/`button` in the open panel outside a closed
+   `<details>` or `[hidden]` tab panel is rendered (`getClientRects().length > 0`), the close button and every visible
+   action control remain inside the frame and uncovered, and in touch mode `.g-touch` computes to `display: none` while
+   each panel is open. The touch pass also sends real `Input.dispatchTouchEvent` taps on the Act pad at four entities
+   (`bonfire` at `390×844`, `kartverket` milestone at `390×844`, `tangen` milestone at `360×640`, and `data` lectern at
+   `640×360`), verifying the opened panel stays open after lift and no capture-phase click reaches `.g-panel`.
 7. Achievement toasts (with `yf:ach` cleared, touch emulated at `360×640`, and `prefers-reduced-motion: reduce`):
    pressing Begin unlocks `The Awakening` and a real Act tap on the CV chest unlocks `Treasure Hunter`; every toast is
    checked both over the open loot panel and over the touch pads (inside viewport, opacity `1`, non-focusable, on top
    under a temporary hit-test override, taking no input and blocking no underlying pad or panel control, with focus
    never inside `.toasts`), and all toasts leave on their own within 6 s.
+8. Pause menu, settings and input (T-009, D-034): checks `yf:sound = 'off'` migration to `master: 0` on load; verifies
+   panel keys stay in panels (`Space` scrolls the quest board, `Enter` toggles a quest `<summary>`); walks the pause
+   menu with `ArrowDown`/`ArrowUp`, switches tabs and moves sliders/switch/radios with `ArrowLeft`/`ArrowRight`, checks
+   `Esc` stepping back from Settings and Controls and resuming from `main`, and verifies held `Esc` (`e.repeat`) does
+   not flicker or close; confirms settings persist across reload (including `data-motion` on the title screen); checks
+   live reduced-motion override (`System`, `On`, `Off`) against both `g.reduced` and CSS modal animation duration, and
+   verifies camera shake stops when either `Screen shake` is off or motion is reduced; and taps the phone HUD Menu
+   button and `Resume` via real touch events at `360×640`.
 
 ## Balance measurement `[IMPLEMENTED]`
 
@@ -385,9 +409,18 @@ Run it before marking a gameplay or UI task done; skip the parts the change cann
     the pressure plate opens its gate.
 11. Aldric: Phase II dialogue, then the defeat sequence; wake in Feilheim with "The memory fades."
 12. Reload the page: progress (souls, relics, chests, guardian) persists.
-13. Exit to the title (HUD button, map, Esc) and press Begin again: it works twice in a row.
-14. Resize the browser window during play: the canvas rescales cleanly, the camera re-frames and both vignettes rebuild
-    at the new viewport size without errors or distortion.
+13. Exit to the title through Return to title in the pause menu and through the map's button, and press Begin again:
+    both work twice in a row.
+14. Resize the browser window during play and while the pause menu is open: the canvas rescales cleanly, the camera
+    re-frames, both vignettes rebuild and the pause frame stays inside the viewport without errors or distortion.
+15. Pause menu and settings (T-009):
+    - Esc and the Menu button open the pause menu, but not over another panel, during the portal transition or during
+      the defeat sequence;
+    - the arrows, Tab, Enter, the mouse and touch all work in it;
+    - settings apply at once and survive a reload;
+    - Esc steps back from Settings and Controls, and resumes from the list;
+    - holding Esc does not make it flicker;
+    - over a dialogue, the dialogue carries on after Resume.
 
 ## Playtest harness
 
@@ -395,7 +428,7 @@ In dev builds only, `window.__game` is the running `Game`. Its fields are TypeSc
 so the game can be driven frame by frame from the browser console or an automation script:
 
 ```js
-localStorage['yf:sound'] = 'off';          // silence first, if the owner can hear the pane
+localStorage['yf:sound'] = 'off';          // silences effects at once (becomes master 0 on next load), if the owner can hear the pane
 const g = window.__game;
 g.loop.stop();                              // take over the clock
 g.input.down.add('right');                  // hold a direction ('left', 'right', 'up', 'down', 'jump', 'attack', 'dash', …)
@@ -412,7 +445,9 @@ g.loop.start();                             // hand the clock back
   3. Call `g.enterAurelheim()`.
 - **Read state** from `g.player`, `g.area`, `g.foes`, `g.ents`, `g.enter()`, `g.r`, `g.fx`, `g.lighting`, `g.render()`,
   `g.cam`, `g.prev`, `g.look`, `g.near`, `g.fade`, `g.time`, `g.maxHp`, `g.save`, `g.aldric`, `g.defeatSeq`,
-  `g.portalAppearT`, `g.clampCam()` and `g.loop.perf` (all stay on `g`). Player movement,
+  `g.portalAppearT`, `g.clampCam()`, `g.panelKind`, `g.pauseView`, `g.openPause()`, `g.showPause(view)`, `g.reduced`
+  (assigning `g.reduced` pins reduced motion for the session; otherwise it follows Settings), and `g.loop.perf` (all
+  stay on `g`). Player movement,
   dash, swing and animation state lives on `g.pc` (`facing`, `coyote`, `buffer`, `atk`, `atkBuffer`, `dash`,
   `dashBuffer`, `dashCd`, `dashShield`, `airDash`, `anim`, `ghosts`, `ghostT`, `bladeBox()`; T-006, D-026). Player
   health, damage and combat resolution state lives on `g.combat` (`hp`, `ward`, `inv`, `hurtT`, `shoveT`, `hurtFlash`,

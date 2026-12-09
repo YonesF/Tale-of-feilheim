@@ -10,13 +10,13 @@ Visual rules for the world: [ART_DIRECTION.md](ART_DIRECTION.md).
 | Element | Where | Content |
 | --- | --- | --- |
 | Area name | Top left | Kicker ("Adventure Mode", portfolio heritage) and the area name |
-| Buttons | Top right | Map (M), sound toggle, help (H), "Return to title" |
+| Buttons | Top right | Map (M), help (H), Menu (Esc; label hidden on narrow screens `≤ 760 px`) |
 | HUD | Top left, under the area name | Hearts (a ward heart in pale gold), soul count, relic icons, boss bar |
 | Minimap | Top, outdoor areas only | A track with landmarks and the player marker |
 | Title card | Centre | Area and region names, story beats, relic names |
 | Hint bar | Bottom | The interaction prompt ("Talk", "Open", "Rest"), one-time control tips |
 | Dialogue box | Bottom, framed | Speaker, line, a "next" marker |
-| Panel | Centre, gold frame | Content, map, help; content scrolls inside the frame while the last top-level action row stays visible as a fixed footer (D-033); pauses the game |
+| Panel | Centre, gold frame | Content, map, help, pause menu (Resume, Settings, Controls, Return to title); content scrolls inside the frame while the last top-level action row stays visible as a fixed footer (D-033); pauses the game |
 | Touch controls | Bottom corners, on coarse pointers | Left and right; interact, dash, strike, jump |
 | Toasts | Corner (`[data-toasts]` in `index.html`) | "Achievement unlocked"; renders above the game (`--z-toast: 150`) with pass-through clicks/taps (`pointer-events: none`) |
 
@@ -39,24 +39,38 @@ and others).
   (`:scope > .g-actions:last-child`) out of `.g-panel-body` into `.g-panel-foot`, keeping it visible outside the scroll
   area (`grid-template-rows: minmax(0, 1fr) auto`). Nested `.g-actions` rows (such as inside a quest's `<details>`) and
   earlier top-level `.g-actions` rows (such as Contact's first button row) remain inside the scrolling body.
+- **Menu components (`src/game/systems/widgets.ts`):** reusable DOM helpers built in T-009 (D-034) — vertical list,
+  range slider, switch, radio choice group, tabs, and keyboard focus navigation (`moveFocus()`, `stepControl()`,
+  `stepTabs()`). Ready for T-010's gamepad bindings; a grid component waits for M2's inventory (TD-010).
+- **Pause menu (`src/game/systems/pause.ts`):** three views — main list (`Resume`, `Settings`, `Controls`, `Return to
+  title`), `Settings` (`Sound` and `Display` tabs), and `Controls` — rendered inside `GameUI`'s panel via
+  `replacePanel()`.
 - **Buttons:** `btn`, with the modifiers `btn--sm`, `btn--icon`, `btn--primary`, `btn--ghost` and `btn--ember`.
 - **Icons:** the UI icon sprite (`src/generated/ui-icons.ts`, injected by `src/main.ts`).
 
 ### Behaviour
 
-- Panels, the map and help **pause the game**. Esc, the close button or clicking the backdrop closes them; M and H
-  toggle their own panel.
+- Panels, the map, help and the pause menu **pause the game**. Esc closes a content, map or help panel, or opens the
+  pause menu when no panel is open (except during the portal transition or King Aldric's defeat sequence); the Menu
+  button opens the pause menu even over a dialogue (resuming returns to the same dialogue). Inside the pause menu, Esc
+  steps back from Settings and Controls, and resumes from the main list. The close button or clicking the backdrop
+  closes panels; M and H toggle their own panel. Held Esc, M and H keys (`e.repeat`) are ignored so panels and the pause
+  menu do not flicker.
 - Touch pads (`.g-touch`) hide while a panel is open (`.g-panel:not([hidden]) ~ .g-touch { display: none; }`),
   `GameUI.openPanel()` cancels any held touch pad (`pointercancel`) so pressed states clear immediately, and a
   `touchend` listener on `.g-touch` prevents a touch that starts on a pad from clicking the panel that opens under the
   finger (D-033).
 - Focus is trapped inside the game (`trapFocus()`). `.g-panel-body` carries `tabindex="0"` so keyboard users can Tab
-  into it (showing a `:focus-visible` ring, without a ring on mouse click) and scroll with `ArrowUp`/`ArrowDown`,
-  `PageUp`/`PageDown`, `Home` and `End`. `[LIMITATION]` Space does not scroll `.g-panel-body`, because `Input` in
-  `src/game/engine/core.ts` forwards Space as `jump` whenever focus is not on a button or link. Every button has an
-  `aria-label`, and the sound toggle exposes `aria-pressed`.
+  into it (showing a `:focus-visible` ring, without a ring on mouse click) and scroll with `Space`,
+  `ArrowUp`/`ArrowDown`, `PageUp`/`PageDown`, `Home` and `End`; `Enter` and `Space` toggle a quest's `<summary>` from
+  the keyboard (TD-031 paid in T-009). In menu views (`widgets.ts`), `ArrowUp`/`ArrowDown` walk controls and
+  `ArrowLeft`/`ArrowRight` (plus `Home`/`End`) change sliders, switches, radio choices and tabs. Every button has an
+  `aria-label`, sliders expose `aria-valuetext`, switches use `role="switch"` / `aria-checked`, choices use
+  `role="radiogroup"` / `role="radio"`, and tabs use `role="tablist"` / `role="tab"`.
 - Tips appear once per session and hide when the move has been used (R-X3).
-- Reduced motion: no screen shake; the UI respects `prefers-reduced-motion`.
+- Reduced motion: respects `prefers-reduced-motion` by default and can be overridden live in Settings (`System`, `On`,
+  `Off`, via `data-motion` on `<html>`). Screen shake is suppressed whenever Screen shake is off or motion is reduced,
+  checked live every frame (R-V4); hitstop and slow motion stay.
 
 ### Known problems
 
@@ -66,8 +80,7 @@ and others).
   let clicks and taps pass through. `[LIMITATION]` On touch, toasts visually cover the bottom touch pads for a few
   seconds per unlock (taps still pass through; tracked in TD-032).
 - **Portfolio leftovers:** the "Adventure Mode" kicker, and panel buttons linking to the website (TD-008).
-- **Missing:** controller navigation, input glyphs other than keyboard, a pause menu, settings, a main menu, save
-  slots, text scaling.
+- **Missing:** controller navigation, input glyphs other than keyboard, a main menu, save slots, text scaling.
 
 ## Principles `[PROPOSED]`
 
@@ -89,8 +102,8 @@ and others).
 
 | Screen | Milestone | Notes |
 | --- | --- | --- |
-| Pause menu | M1 (T-009) | Resume · Settings · Controls · Return to title |
-| Settings | M1 basic, M8 full | Audio volumes; screen shake on/off; reduced motion override; text size. Later: display, resolution, fullscreen (desktop), key rebinding |
+| Pause menu | M1 (T-009) `[IMPLEMENTED]` | Resume · Settings · Controls · Return to title (D-034) |
+| Settings | M1 basic `[PARTIAL]` (T-009), M8 full | Four audio volumes, screen shake on/off and reduced motion override (`System` / `On` / `Off`) implemented (D-034); text size still to come. Later: display, resolution, fullscreen (desktop), key rebinding |
 | Main menu | M2 | Continue · New game · Save slots · Settings · Credits. It replaces the single Begin button |
 | Inventory and equipment | M2 | [../design/INVENTORY_SYSTEM.md](../design/INVENTORY_SYSTEM.md) |
 | Shop, Blacksmith | M2 | Buy, sell, upgrade, compare |
@@ -99,5 +112,6 @@ and others).
 | Achievements list | M8 | Reuse the dialog pattern in `scripts/achievements.ts` (unused today, TD-014) |
 | Credits | M8 | Including font and asset licences |
 
-**Implementation:** small DOM components (list, grid, tabs, a slider, focus navigation) built once with the pause
-menu, then reused (TD-010). Keep the panel HTML escaping rule (`esc()`).
+**Implementation:** `src/game/systems/widgets.ts` provides list, slider, switch, choice, tabs and focus navigation
+(`moveFocus()`, `stepControl()`, `stepTabs()`), built with the pause menu and ready to reuse; a grid component is still
+to come for M2's inventory (TD-010). Keep the panel HTML escaping rule (`esc()`).

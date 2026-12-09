@@ -10,7 +10,8 @@ habits: [../CODING_STANDARDS.md](../CODING_STANDARDS.md#performance-habits-imple
 - **Built-in counters:** `Loop.perf` keeps moving averages of frame, update and render time in ms, plus the worst
   frame. In dev builds, read them as `__game.loop.perf`.
 - **Habits already in place:**
-  - pooled particles: 140 on devices with 4 or fewer cores or with reduced motion, otherwise 320;
+  - pooled particles: 140 on devices with 4 or fewer cores or with reduced motion, otherwise 320 (decided at Begin, so
+    a changed reduced motion setting applies from the next Begin);
   - static tiles and backdrops cached to offscreen canvases;
   - foes and lights culled to the view;
   - pickups compacted occasionally;

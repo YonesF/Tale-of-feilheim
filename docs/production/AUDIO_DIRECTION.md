@@ -5,8 +5,9 @@ Single source of truth for sound effects, music, ambience and audio settings.
 ## Today `[IMPLEMENTED]`
 
 - **Everything is synthesised at runtime** with WebAudio; there are no audio files.
-  - `src/scripts/sound.ts` owns one `AudioContext`, created on first use, with a master gain of 0.6 and a shared
-    noise buffer.
+  - `src/scripts/sound.ts` owns one `AudioContext`, created on first use, with a master headroom gain of 0.6 feeding a
+    `master` bus and three sub-buses (`music`, `effects`, `ambience`) scaled on a quadratic curve `(percent / 100)²`
+    with a 20 ms glide, plus a shared noise buffer.
   - `sfx(name)` plays one of 42 named effects:
 
   | Group | Effects |
@@ -20,8 +21,10 @@ Single source of truth for sound effects, music, ambience and audio settings.
 - **Music:** only in Aurelheim. `AurelheimAudio` (`src/game/aurelheim/audio.ts`) plays procedural music in six moods
   (`peaceful`, `tension`, `boss1`, `boss2`, `defeat`, `silent`) that follow the story beats: calm crossing, tension
   near the knights, two boss phases, the defeat. Feilheim and the crypt have **no music**.
-- **Settings:** one on/off toggle in the HUD, stored as `yf:sound`. Sound is **on by default**. There are no volume
-  controls.
+- **Settings:** four volume sliders (`master`, `music`, `effects`, `ambience`, default 100%) in the pause menu's
+  Settings → Sound tab, persisted in `yf:settings` through the storage adapter (`src/scripts/settings.ts`, D-034).
+  Master `0` is mute. `yf:sound` is now only a legacy mute request: `'off'` silences a running page at once and turns
+  into `master: 0` on the next load (then removes the legacy key).
 - **Audio as telegraph:** wind-ups carry sounds (the Guardian roars before slams and charges; the crow caws), which
   supports R-C1.
 
@@ -33,16 +36,27 @@ Single source of truth for sound effects, music, ambience and audio settings.
 | Music per realm | Every realm has its own procedural set of moods: explore, tension, combat, boss phases, sanctuary. The first new one is **Feilheim and the crypt** (M2) |
 | Silence | Sanctuaries and shrines are quiet: the music drops to near silence and the fire crackles. Silence is a reward |
 | Telegraphs | Every enemy attack has a wind-up sound distinct within its family (R-C1). Visual cues are never audio-only (accessibility) |
-| Mixing | Groups: master, music, effects, ambience, UI. Combat effects duck the music slightly. The player's hurt sound is always audible |
+| Mixing | Groups: master, music, effects, ambience, UI (the UI group shares the `effects` bus for now). Combat effects duck the music slightly. The player's hurt sound is always audible |
 | Files | Procedural synthesis stays the default (small, no licensing). Recorded or licensed audio needs a provenance entry ([ASSET_MANAGEMENT.md](ASSET_MANAGEMENT.md)) and an owner decision (Q-012 covers the art and audio production method) |
 
-## Settings to build `[PROPOSED]`
+## Settings to build
 
-- **M1 (T-009):** sliders for master, music, effects and ambience, stored through the storage adapter. They replace
-  the single toggle; "off" stays available as master 0.
-- **M8:** mono output; caption-style cues for important off-screen sounds (an archer drawing off-screen) `[VALIDATE]`
-  that this is needed after playtests.
+- **M1 (T-009) `[IMPLEMENTED]`:** sliders for master, music, effects and ambience in the pause menu, stored in
+  `yf:settings` through the storage adapter (D-034). They replace the single HUD toggle; "off" stays available as
+  master 0.
+- **M8 `[PROPOSED]`:** mono output; caption-style cues for important off-screen sounds (an archer drawing off-screen)
+  `[VALIDATE]` that this is needed after playtests.
+
+### Listening check `[VALIDATE]`
+
+Automated test browsers run muted, so the owner checks live audio by ear:
+
+- at 100% everything sounds as before;
+- `Music` changes only Aurelheim's music, and `Ambience` only the wind outdoors in Feilheim;
+- `Effects` changes everything else, UI sounds included;
+- `Master` `0` silences everything, and raising it brings the wind back.
 
 ## Working rule
 
-Before playtesting in a browser pane the owner can hear, set `localStorage['yf:sound'] = 'off'` (CLAUDE.md rule 11).
+Before playtesting in a browser pane the owner can hear, set `localStorage['yf:sound'] = 'off'` (CLAUDE.md rule 11); it
+silences a running page at once and becomes master volume `0` on the next load.

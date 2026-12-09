@@ -31,9 +31,9 @@ src/game/
   data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables)
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
-  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), save.ts (Save v1)
+  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v1)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
-src/scripts/             sound.ts, achievements.ts, storage.ts
+src/scripts/             settings.ts (SettingsV1), sound.ts (volume buses), achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
 src/lib/url.ts           base-URL helpers, PORTFOLIO_URL
 src/styles/              tokens.css, fonts.css (+ fonts/*.woff2), base.css
@@ -41,7 +41,7 @@ src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas
 scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, art/* (painters, palettes), lib/* (pixmap, PNG, CDP)
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
-tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, combat.test.ts, foe-registry.test.ts, pickups.test.ts, player.test.ts, render.test.ts, save.test.ts, traps.test.ts, balance-baseline.json
+tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, combat.test.ts, foe-registry.test.ts, pickups.test.ts, player.test.ts, render.test.ts, save.test.ts, settings.test.ts, traps.test.ts, balance-baseline.json
 ```
 
 ## Runtime flow
@@ -72,9 +72,11 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
      frame, with the frame time clamped to 0.1 s;
    - `render(alpha)` interpolates between steps;
    - `loop.perf` keeps moving averages of frame, update and render time and the worst frame.
-6. **Panels** stop the loop and set `input.uiCapture`. Closing a panel resumes the game.
-7. **Exit** (Esc on the title, the HUD's exit button, the map): `opts.onExit()` calls `quit()` in `main.ts`, which
-   destroys the game and shows the title again.
+6. **Panels and the pause menu** stop the loop and set `input.uiCapture`. Esc during play or the HUD Menu button opens
+   the pause menu (`Resume`, `Settings`, `Controls`, `Return to title`); Esc steps back from Settings and Controls, and
+   closing any panel resumes the game.
+7. **Exit** (`Return to title` inside the pause menu, or the map's exit button): `opts.onExit()` calls `quit()` in
+   `main.ts`, which flushes the save, destroys the game and shows the title again.
 
 ## Engine (`src/game/engine/`)
 
@@ -85,7 +87,7 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
 | `core.ts` `Renderer` | Integer-scaled canvas: the logical height targets 216 px (230 in portrait), the width is at most 560 px, and the height at most 270 px (300 in portrait). Draws atlas frames by key (`draw`, `drawFeet`), pre-tints frames, and draws glows |
 | `core.ts` `Particles` | A fixed-size pool (140 or 320) of typed particles |
 | `physics.ts` | `PHYS` (re-exported from `data/player.ts`), `moveBody()` (axis-separated tile collision with one-way platforms), `Cell` types, the `TileMap` interface |
-| `feel.ts` `Feel` | Hitstop, trauma-based screen shake (skipped under reduced motion) and slow motion |
+| `feel.ts` `Feel` | Hitstop, trauma-based screen shake (skipped while Screen shake is off or motion is reduced, checked every frame via `shakeAllowed()`) and slow motion |
 | `light.ts` `Lighting` | The dithered darkness overlay with point lights and lit edges, used in the crypt |
 
 ## World data model (`src/game/world/types.ts`)
@@ -190,22 +192,30 @@ update code and its defeat sequence still live in `Game` (TD-005).
 ## UI layer (`src/game/systems/`)
 
 - **`GameUI`**:
-  - builds the DOM over the canvas: top bar (area name, map, help, sound, exit), HUD host, minimap, hint bar,
-    dialogue box, title card, panel frame, touch controls;
-  - `say()` runs a dialogue; `openPanel()` and `closePanel()` manage panels; `trapFocus()` keeps keyboard focus in
-    the game.
+  - builds the DOM over the canvas: top bar (area name, map, help, menu), HUD host, minimap, hint bar, dialogue box,
+    title card, panel frame (with fixed `.g-panel-foot`), touch controls;
+  - `say()` runs a dialogue; `openPanel()`, `replacePanel()` (swapping pause-menu views while keeping the close
+    callback) and `closePanel()` manage panels; `trapFocus()` uses `focusables()` from `widgets.ts` to keep keyboard
+    focus in the open panel.
 - **`Hud`** paints hearts, souls and relic icons from atlas frames, and runs the boss bar.
-- **`panels.ts`** builds the panel, map and help HTML as strings, escaping every value with `esc()`. This fits
-  read-only panels. Stateful screens such as inventory and shops will need components (TD-010).
+- **`panels.ts`** builds the read-only content, map and help HTML as strings, escaping every value with `esc()`.
+- **`widgets.ts`** (T-009, D-034) provides reusable menu components (list, slider, switch, choice/radio group, tabs),
+  delegated listeners (`wireWidgets()`), and focus navigation (`focusables()`, `moveFocus()`, `stepControl()`,
+  `stepTabs()`). A grid component waits for M2's inventory (TD-010).
+- **`pause.ts`** (T-009, D-034) renders the three pause views (`renderPause()`, `renderSettings()`, `renderControls()`)
+  and applies `g-change` setting updates (`applySettingChange()`).
 
 ## Audio
 
-- `src/scripts/sound.ts` owns one lazily created `AudioContext` with a master gain of 0.6.
-  - `sfx(name)` synthesises 42 named effects from oscillators and a noise buffer.
-  - `wantAmbient()` runs the wind.
-  - The on/off setting is stored as `yf:sound`; sound is on unless that key is `off`.
+- `src/scripts/sound.ts` owns one lazily created `AudioContext` with three buses — `music` (`audioGraph()`),
+  `effects` (every `sfx()`, UI included) and `ambience` (`wantAmbient()` wind) — feeding `master`.
+  - Channel gains follow a quadratic curve `(percent / 100)²`, with `× 0.6` headroom on `master` so 100 % keeps the
+    original loudness; live changes glide over 20 ms via `setTargetAtTime`.
+  - Four volume percentages (0–100, master 0 = mute), `screenShake` and `motion` (`'system' | 'reduce' | 'full'`) live
+    in `SettingsV1` (`src/scripts/settings.ts`, stored under `yf:settings`). `yf:sound = 'off'` remains a mute request
+    (silences a running page at once and becomes master 0 on load).
 - `src/game/aurelheim/audio.ts` `AurelheimAudio` plays procedural music in six moods (`peaceful`, `tension`, `boss1`,
-  `boss2`, `defeat`, `silent`) through the shared graph from `audioGraph()`.
+  `boss2`, `defeat`, `silent`) through the `music` bus from `audioGraph()`.
 
 ## Rendering order (`WorldRenderer.render()`, delegated from `Game.render()`)
 
@@ -229,11 +239,12 @@ update code and its defeat sequence still live in `Game` (TD-005).
 | `yf:adventure:backup:v0` | `SaveStore` (`src/game/systems/save.ts`) | Untouched copy of the legacy v0 save, kept on first v0 → v1 migration |
 | `yf:adventure:backup:corrupted:<ISO>` | `SaveStore` (`src/game/systems/save.ts`) | Timestamped untouched copy of each unreadable save |
 | `yf:ach` | `scripts/achievements.ts` | A JSON array of unlocked achievement ids |
-| `yf:sound` | `scripts/sound.ts` | `'off'` or unset |
+| `yf:settings` | `scripts/settings.ts` | Player settings JSON (`SettingsV1`: four volumes, `screenShake`, `motion`) |
+| `yf:sound` | `scripts/settings.ts`, `scripts/sound.ts` | Legacy: `'off'` is a mute request, turned into master 0 at load and removed (silences a running page at once) |
 
 All storage access never throws: `SaveStore` (`src/game/systems/save.ts`) wraps `localStorage` for the adventure save
-and `store` (`src/scripts/storage.ts`) wraps it for achievements and sound. Unavailable or full storage simply means
-progress stays in memory for this visit.
+and `store` (`src/scripts/storage.ts`) wraps it for achievements, settings and the legacy sound key. Unavailable or full
+storage simply means progress stays in memory for this visit.
 
 ### Save v1 `[IMPLEMENTED]` (D-016, T-003)
 
@@ -291,12 +302,12 @@ approval where rule 2 of CLAUDE.md applies.
 | --- | --- | --- |
 | `src/game/data/` balance and content tables (player, blade, dash, relics, blessings, foes, drops, bosses) | Tuning without code changes (R-D3) | `[IMPLEMENTED]` T-004 (`src/game/data/*.ts`, `tests/balance.test.ts`, `npm run measure`) |
 | Registries: `FoeKind` → factory, entity kind → handler | New content without editing the core (TD-004) | `[PARTIAL]` Foe registry & open `FoeKind` `[IMPLEMENTED]` in T-005 (D-025); entity-kind handlers, area registration, `AreaId` and boss wiring remain open |
-| Systems split out of `Game`: player controller, combat resolution, pickups and economy, traps, arena and boss flow, area grid and dynamic tiles, world renderer | Smaller files with clear owners (TD-001) | `[IMPLEMENTED]` All seven splits done (TD-001 paid, `game.ts` at 1,672 lines): player controller (`src/game/systems/player.ts`, T-006, D-026), combat resolution (`src/game/systems/combat.ts`, T-023, D-027), pickups, drops and urns (`src/game/systems/pickups.ts`, T-024, D-028), traps (`src/game/systems/traps.ts`, T-025, D-029), arena and boss flow (`src/game/systems/arena.ts`, T-026, D-030), area grid and dynamic tiles (`src/game/systems/area.ts`, T-027, D-031) and world renderer (`src/game/systems/render.ts`, T-028, D-032) |
+| Systems split out of `Game`: player controller, combat resolution, pickups and economy, traps, arena and boss flow, area grid and dynamic tiles, world renderer | Smaller files with clear owners (TD-001) | `[IMPLEMENTED]` All seven splits done (TD-001 paid; `game.ts` is 1,716 lines after T-009): player controller (`src/game/systems/player.ts`, T-006, D-026), combat resolution (`src/game/systems/combat.ts`, T-023, D-027), pickups, drops and urns (`src/game/systems/pickups.ts`, T-024, D-028), traps (`src/game/systems/traps.ts`, T-025, D-029), arena and boss flow (`src/game/systems/arena.ts`, T-026, D-030), area grid and dynamic tiles (`src/game/systems/area.ts`, T-027, D-031) and world renderer (`src/game/systems/render.ts`, T-028, D-032) |
 | `RealmModule` interface: `load()`, `onEnter()`, `update()`, `render()`, `onLeave()`, plus its own state | Realm III and later plug in without touching `Game` (D-015) | Move Aurelheim's arrays and systems behind it |
 | Seeded RNG (`createRng(seed)`), passed down instead of calling `Math.random()` | Reproducible descents and deterministic tests (D-014) | Wrap and inject; keep `Math.random()` only for cosmetic particles |
 | Save v1 and the storage adapter | Safety for saves; Steam Cloud later (D-016) | `[IMPLEMENTED]` T-003 (`src/game/systems/save.ts`) |
 | Input sources (keyboard, gamepad, touch) feeding one action map, with rebinding | Controller support and configurable controls | T-010: gamepad |
-| Small DOM UI components (list, grid, tabs, focus navigation) | Inventory, shop and settings screens usable with a controller | With the pause menu, T-009 |
+| Small DOM UI components (list, slider, switch, choice, tabs, focus navigation; grid later) | Inventory, shop and settings screens usable with a controller | `[IMPLEMENTED]` T-009 (`src/game/systems/widgets.ts`, D-034) except the grid (M2 inventory) |
 | String tables (`src/game/i18n/en.ts`) | Localisation-ready (TD-007) | New text first, then a migration pass |
 | A desktop wrapper (Electron is the candidate) with a Steamworks bridge | Steam release (D-013) | The M3 packaging spike; integration in M9 |
 

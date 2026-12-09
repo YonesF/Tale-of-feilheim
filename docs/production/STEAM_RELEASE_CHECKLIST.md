@@ -11,19 +11,19 @@ the integration itself happens in M9.
 | Steam achievements | 15 browser achievements, 12 reachable (`yf:ach`) | M1: an achievements adapter interface | M9 | Q-013 (the list must contain no impossible achievement); desktop wrapper and Steamworks bridge (D-013) |
 | Steam Cloud saves | One localStorage save | M1: save v1 and the `SaveStore` adapter (T-003) | M9 | A file-based store in the wrapper |
 | Controller support | None | M1: gamepad through the Gamepad API (T-010) | M8: Steam Input glyphs, Steam Deck verification | Input sources (TD-010) |
-| Keyboard and mouse | Keyboard play; the mouse works in panels | — | M8: full mouse support in menus | UI components |
+| Keyboard and mouse | Keyboard play; menus and panels work with both keyboard and mouse (T-009) | — | M8: full mouse support in menus | UI components |
 | Configurable controls | Fixed key map | M1: an action map with rebinding in the data model | M8: a rebinding screen | Settings |
-| Graphics settings | None (automatic integer scaling) | — | M8: scale mode, screen shake, effects density (low-end particle pool exists) | Settings |
-| Audio settings | One on/off toggle | M1: volume sliders (T-009) | M8: full mix | `sound.ts` buses |
+| Graphics settings | Screen shake switch in Settings (T-009); automatic integer scaling | — | M8: scale mode, screen shake, effects density (low-end particle pool exists) | Settings |
+| Audio settings | Four volume sliders (`master`, `music`, `effects`, `ambience`) in Settings (T-009) | M1: volume sliders (done, T-009) | M8: full mix | `sound.ts` buses |
 | Resolution, fullscreen, windowed | Browser window | M3: the desktop spike validates them | M9 | Desktop wrapper |
 | Reliable save and load | Unversioned, written every soul (TD-003) | M1: T-003 | M8: stress tests | — |
 | Save versioning and migration | None | M1: T-003 | Every later milestone keeps migrations | — |
-| Accessibility options | Reduced motion respected; labelled controls | M1: screen shake toggle | M8: text size, assists (Q-015), colour-blind review of telegraphs | Settings |
+| Accessibility options | Reduced motion override (`System`/`On`/`Off`) and screen shake switch in Settings (T-009); labelled controls | M1: screen shake toggle and reduced motion override (done, T-009) | M8: text size, assists (Q-015), colour-blind review of telegraphs | Settings |
 | Localisation-ready | Inline strings (TD-007) | M2: new text in string tables | M8: all text migrated; M9: languages (Q-009) | — |
 | Performance | Counters exist; no baseline | M1: baseline (T-012) | M8: budgets met on the Steam Deck | — |
 | Error handling, crash prevention | A load failure shows a message and a way back | M1: no silent save loss | M8: an error boundary around the loop; crash logs in the desktop build | Desktop wrapper |
 | Onboarding, tutorials | A safe start, one-time tips, diegetic hints | M2: the vertical slice's first hour | M8 | — |
-| Pause menu | None (panels pause) | M1: T-009 | — | UI components |
+| Pause menu | Built in T-009 (`Resume`, `Settings`, `Controls`, `Return to title`; D-034) | M1: T-009 (done) | — | UI components |
 | Professional main menu | A title screen with Begin | M2: continue, new game, slots, settings | M8: polish | Save slots |
 | Credits | None | — | M8 | Asset provenance |
 | Asset licensing | Fonts unrecorded; third-party logos and personal data present | M1/M2: Q-002 and the provenance table | M8: audit | [ASSET_MANAGEMENT.md](ASSET_MANAGEMENT.md) |

@@ -78,7 +78,7 @@ The tag says where each rule comes from:
 | R-V1 | Pixel-perfect integer scaling. No smoothing, no sub-pixel art | `[IMPLEMENTED]` `Renderer` |
 | R-V2 | One controlled palette per realm. New colours go through the palette files | `[IMPLEMENTED]` `scripts/art/palette.ts`, `scripts/art/aurelheim-palette.ts` |
 | R-V3 | UI uses the stone and gold frames, pixel fonts for labels, Alegreya Sans for reading text | `[IMPLEMENTED]` |
-| R-V4 | Reduced motion is respected: no screen shake; hitstop and slow motion stay because they carry no motion | `[IMPLEMENTED]` `engine/feel.ts` |
+| R-V4 | Reduced motion (from the device setting or the Settings override) is respected: no screen shake, and Screen shake can also be turned off on its own; hitstop and slow motion stay because they carry no motion | `[IMPLEMENTED]` `scripts/settings.ts` (`shakeAllowed()`), `engine/feel.ts` |
 | R-V5 | Every action works from the keyboard. Touch buttons are labelled. Controller support follows in M1 | `[IMPLEMENTED]` / `[APPROVED]` |
 
 ## 8. Respect the player
