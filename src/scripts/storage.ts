@@ -16,6 +16,13 @@ export const store = {
       /* storage unavailable: settings last for this visit only */
     }
   },
+  remove(key: string): void {
+    try {
+      localStorage.removeItem(PREFIX + key);
+    } catch {
+      /* storage unavailable */
+    }
+  },
   json<T>(key: string, fallback: T): T {
     const raw = store.get(key);
     if (!raw) return fallback;

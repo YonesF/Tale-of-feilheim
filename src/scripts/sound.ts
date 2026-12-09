@@ -1,8 +1,9 @@
 /**
  * Procedural sound. No audio files: every effect is synthesised with
- * WebAudio on first use. On by default; muting persists in localStorage
- * and is shared with Adventure Mode.
+ * WebAudio on first use. Volumes come from the player settings (T-009):
+ * master → music, effects and ambience buses. Master 0 is mute.
  */
+import { getSettings, LEGACY_SOUND_KEY, onSettingsChange, updateSettings, type VolumeChannel } from './settings.ts';
 import { store } from './storage.ts';
 
 export type Sfx =
@@ -53,13 +54,29 @@ export type Sfx =
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+/** music (Aurelheim), effects (every sfx) and ambience (the wind), all into master. */
+let buses: Record<Exclude<VolumeChannel, 'master'>, GainNode> | null = null;
+/** Master gain at 100 %: the level the game always had. */
+const HEADROOM = 0.6;
+/**
+ * The gain for a channel at `percent` (0–100): the square of the slider, so its lower half is not
+ * nearly all quiet; master at 100 % keeps the level the game always had.
+ */
+export function volumeGain(ch: VolumeChannel, percent: number): number {
+  return (percent / 100) ** 2 * (ch === 'master' ? HEADROOM : 1);
+}
+const gainOf = (ch: VolumeChannel): number => volumeGain(ch, getSettings().volume[ch]);
 let noiseBuf: AudioBuffer | null = null;
 let ambient: { stop: () => void } | null = null;
 let ambientWanted = false;
 const listeners = new Set<(on: boolean) => void>();
 
+/**
+ * Sound is on unless master is 0. A yf:sound = 'off' set on a page that is already running
+ * (CLAUDE.md rule 11) silences it at once, as before T-009; the next load turns it into master 0.
+ */
 export function soundEnabled(): boolean {
-  return store.get('sound') !== 'off';
+  return getSettings().volume.master > 0 && store.get(LEGACY_SOUND_KEY) !== 'off';
 }
 
 function ensure(): AudioContext | null {
@@ -68,8 +85,15 @@ function ensure(): AudioContext | null {
   if (!AC) return null;
   ctx = new AC();
   master = ctx.createGain();
-  master.gain.value = 0.6;
+  master.gain.value = gainOf('master');
   master.connect(ctx.destination);
+  const bus = (ch: VolumeChannel) => {
+    const g = ctx!.createGain();
+    g.gain.value = gainOf(ch);
+    g.connect(master!);
+    return g;
+  };
+  buses = { music: bus('music'), effects: bus('effects'), ambience: bus('ambience') };
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -79,11 +103,31 @@ function ensure(): AudioContext | null {
 /** The shared audio graph for music (created on first use). */
 export function audioGraph(): { ctx: AudioContext; output: AudioNode } | null {
   const c = ensure();
-  return c && master ? { ctx: c, output: master } : null;
+  return c && buses ? { ctx: c, output: buses.music } : null;
 }
 
+let lastAudibleMaster = 100;
+
+/** Off sets master to 0; on brings back the last audible master level (kept for TD-014's toggles). */
 export function setSound(on: boolean): void {
-  store.set('sound', on ? 'on' : 'off');
+  updateSettings((s) => {
+    if (!on && s.volume.master > 0) lastAudibleMaster = s.volume.master;
+    s.volume.master = on ? (s.volume.master > 0 ? s.volume.master : lastAudibleMaster) : 0;
+  });
+}
+
+// Volumes follow the settings live; master crossing 0 mutes or unmutes everything.
+onSettingsChange((next, prev) => {
+  if (ctx && master && buses) {
+    const t = ctx.currentTime;
+    master.gain.setTargetAtTime(gainOf('master'), t, 0.02);
+    for (const ch of ['music', 'effects', 'ambience'] as const) buses[ch].gain.setTargetAtTime(gainOf(ch), t, 0.02);
+  }
+  const on = next.volume.master > 0;
+  if (on !== prev.volume.master > 0) applyEnabled(on);
+});
+
+function applyEnabled(on: boolean): void {
   if (on) {
     ensure();
     void ctx?.resume();
@@ -110,7 +154,7 @@ export function onSoundChange(fn: (on: boolean) => void): () => void {
 }
 
 function tone(freq: number, dur: number, type: OscillatorType, vol: number, when = 0, slideTo?: number): void {
-  if (!ctx || !master) return;
+  if (!ctx || !buses) return;
   const t = ctx.currentTime + when;
   const osc = ctx.createOscillator();
   const g = ctx.createGain();
@@ -120,13 +164,13 @@ function tone(freq: number, dur: number, type: OscillatorType, vol: number, when
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  osc.connect(g).connect(master);
+  osc.connect(g).connect(buses.effects);
   osc.start(t);
   osc.stop(t + dur + 0.02);
 }
 
 function noise(dur: number, vol: number, filter: BiquadFilterType, freq: number, when = 0, freqTo?: number): void {
-  if (!ctx || !master || !noiseBuf) return;
+  if (!ctx || !buses || !noiseBuf) return;
   const t = ctx.currentTime + when;
   const src = ctx.createBufferSource();
   src.buffer = noiseBuf;
@@ -138,7 +182,7 @@ function noise(dur: number, vol: number, filter: BiquadFilterType, freq: number,
   const g = ctx.createGain();
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(f).connect(g).connect(master);
+  src.connect(f).connect(g).connect(buses.effects);
   src.start(t, Math.random() * 0.5);
   src.stop(t + dur + 0.02);
 }
@@ -332,7 +376,7 @@ export function wantAmbient(on: boolean): void {
 }
 
 function startAmbient(): void {
-  if (ambient || !ensure() || !ctx || !master || !noiseBuf) return;
+  if (ambient || !ensure() || !ctx || !buses || !noiseBuf) return;
   const src = ctx.createBufferSource();
   src.buffer = noiseBuf;
   src.loop = true;
@@ -347,7 +391,7 @@ function startAmbient(): void {
   lfo.frequency.value = 0.08;
   lfoGain.gain.value = 160;
   lfo.connect(lfoGain).connect(f.frequency);
-  src.connect(f).connect(g).connect(master);
+  src.connect(f).connect(g).connect(buses.ambience);
   src.start();
   lfo.start();
   const c = ctx;
