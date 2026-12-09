@@ -91,6 +91,8 @@ export class GameUI {
     this.minimap = q('.g-minimap');
     this.mmPlayer = q('.g-mm-player');
     this.touch = q('.g-touch');
+    // A touch that starts on a pad must not become a click on a panel that opened under the finger.
+    this.touch.addEventListener('touchend', (e) => e.preventDefault(), { passive: false, signal });
     this.actBtn = q('[data-t="interact"]');
 
     // HUD buttons
