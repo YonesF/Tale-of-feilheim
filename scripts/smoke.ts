@@ -366,6 +366,135 @@ async function run(): Promise<void> {
           if (questFlowIssue) failures.push(questFlowIssue);
         }
 
+        if (touch) {
+          const tapCases: ReadonlyArray<{
+            label: string;
+            w: number;
+            h: number;
+            area: string;
+            spawn: string;
+            matchExpr: string;
+          }> = [
+            { label: 'bonfire', w: 390, h: 844, area: 'kingdom', spawn: 'bonfire', matchExpr: `e.kind === 'bonfire'` },
+            {
+              label: 'kartverket milestone',
+              w: 390,
+              h: 844,
+              area: 'kingdom',
+              spawn: 'road',
+              matchExpr: `e.kind === 'milestone' && e.id === 'kartverket'`,
+            },
+            {
+              label: 'tangen milestone',
+              w: 360,
+              h: 640,
+              area: 'kingdom',
+              spawn: 'road',
+              matchExpr: `e.kind === 'milestone' && e.id === 'tangen'`,
+            },
+            {
+              label: 'data lectern',
+              w: 640,
+              h: 360,
+              area: 'library',
+              spawn: 'entry',
+              matchExpr: `e.kind === 'lectern' && e.id === 'data'`,
+            },
+          ];
+
+          for (const tc of tapCases) {
+            await session.cdp.send('Emulation.setDeviceMetricsOverride', {
+              width: tc.w,
+              height: tc.h,
+              deviceScaleFactor: 1,
+              mobile: true,
+            });
+            await session.cdp.evaluate<void>(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+            await session.cdp.evaluate<void>(`(() => {
+              const g = window.__game;
+              if (g.ui.panelOpen) g.ui.closePanel();
+              g.enter(${JSON.stringify(tc.area)}, ${JSON.stringify(tc.spawn)}, false);
+              const e = g.ents.find((e) => ${tc.matchExpr});
+              if (!e) throw new Error('Tap-through entity not found: ' + ${JSON.stringify(tc.label)});
+              g.player.x = e.x - g.player.w / 2;
+              g.player.y = g.grid.groundBelow(e.x) - g.player.h;
+              g.player.vx = 0;
+              g.player.vy = 0;
+            })()`);
+            await session.waitFor(
+              `document.querySelector('[data-t="interact"]')?.classList.contains('is-ready')`,
+              `Act pad ready for ${tc.label}`,
+              2000,
+            );
+            const pt = await session.cdp.evaluate<{ x: number; y: number }>(`(() => {
+              const r = document.querySelector('[data-t="interact"]').getBoundingClientRect();
+              return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+            })()`);
+            await session.cdp.evaluate<void>(`(() => {
+              window.__smokeTapClicks = [];
+              window.__smokeTapListener = (ev) => {
+                const t = ev.target instanceof Element ? ev.target : null;
+                if (t?.closest('a')) ev.preventDefault();
+                if (t?.closest('.g-panel')) {
+                  const tag = t.tagName.toLowerCase();
+                  const cls = typeof t.className === 'string' && t.className.trim()
+                    ? '.' + t.className.trim().split(/\\s+/).join('.')
+                    : '';
+                  const txt = (t.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
+                  window.__smokeTapClicks.push(tag + cls + (txt ? ' "' + txt + '"' : ''));
+                }
+              };
+              document.addEventListener('click', window.__smokeTapListener, true);
+            })()`);
+            try {
+              await session.cdp.send('Input.dispatchTouchEvent', {
+                type: 'touchStart',
+                touchPoints: [{ x: pt.x, y: pt.y, id: 1 }],
+              });
+              let opened = true;
+              try {
+                await session.waitFor(`window.__game.ui.panelOpen`, `panel open on ${tc.label} Act tap`, 1000);
+              } catch {
+                opened = false;
+              }
+              await session.cdp.send('Input.dispatchTouchEvent', {
+                type: 'touchEnd',
+                touchPoints: [],
+              });
+              if (!opened) {
+                failures.push(`touch ${tc.w}x${tc.h} Act tap (${tc.label}): panel did not open within 1 s`);
+              } else {
+                await sleep(300);
+                const result = await session.cdp.evaluate<{ open: boolean; clicks: string[]; heading: string }>(`(() => ({
+                  open: window.__game.ui.panelOpen,
+                  clicks: window.__smokeTapClicks ?? [],
+                  heading: document.querySelector('#g-panel-h')?.textContent?.trim() ?? '',
+                }))()`);
+                const reasons: string[] = [];
+                if (!result.open) reasons.push('panel closed after lift');
+                if (result.clicks.length > 0) {
+                  reasons.push(`click reached .g-panel (${result.clicks.join(', ')})`);
+                }
+                if (reasons.length > 0) {
+                  failures.push(
+                    `touch ${tc.w}x${tc.h} Act tap (${tc.label}, heading "${result.heading}"): ${reasons.join('; ')}`,
+                  );
+                }
+              }
+            } finally {
+              await session.cdp.evaluate<void>(`(() => {
+                if (window.__smokeTapListener) {
+                  document.removeEventListener('click', window.__smokeTapListener, true);
+                  delete window.__smokeTapListener;
+                }
+                delete window.__smokeTapClicks;
+                if (window.__game.ui.panelOpen) window.__game.ui.closePanel();
+              })()`);
+            }
+            checked += 1;
+          }
+        }
+
         return { checked, failures };
       };
 
@@ -381,7 +510,7 @@ async function run(): Promise<void> {
       if (allFailures.length > 0) {
         throw new Error(`Panel overflow/coverage failures (${allFailures.length}):\n  ${allFailures.join('\n  ')}`);
       }
-      return `${desktop.checked} desktop + ${touch.checked} touch panel checks`;
+      return `${desktop.checked} desktop + ${touch.checked} touch panel/tap checks`;
     });
 
     const elapsed = Date.now() - startedAt;
