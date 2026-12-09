@@ -106,7 +106,8 @@ export class Input {
         // The site's loading curtain owns the keyboard until it is gone (Esc skips it).
         if (document.getElementById('duel-loader')) return;
         const target = e.target instanceof Element ? e.target : null;
-        const typing = target?.closest('input, textarea, [contenteditable="true"]');
+        // Text fields keep their keys; a range slider is not one, so M and H still switch panels from it.
+        const typing = target?.closest('input:not([type="range"]), textarea, [contenteditable="true"]');
         if (typing && a !== 'back') return;
         // Held Esc, M or H must not open and close their menu over and over.
         if (e.repeat && (a === 'back' || a === 'map' || a === 'help')) {
