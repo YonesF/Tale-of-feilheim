@@ -270,16 +270,38 @@ async function run(): Promise<void> {
               return r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5 && r.left >= c.left - 0.5 && r.right <= c.right + 0.5;
             };
 
+            const isInsideClosedDetails = (el) => {
+              let cur = el.parentElement;
+              while (cur) {
+                if (cur.tagName === 'DETAILS' && !cur.open) {
+                  const summary = el.closest('summary');
+                  if (!summary || summary.parentElement !== cur) return true;
+                }
+                cur = cur.parentElement;
+              }
+              return false;
+            };
+
             for (const p of panels) {
               if (g.ui.panelOpen) g.ui.closePanel();
               new Function('g', p.expr)(g);
               const root = document.querySelector('.g-root');
+              const panel = document.querySelector('.g-panel');
               const frame = document.querySelector('.g-panel-frame');
               const body = document.querySelector('.g-panel-body');
               const foot = document.querySelector('.g-panel-foot');
               const close = document.querySelector('.g-panel-close');
               const title = document.querySelector('#g-panel-h')?.textContent?.trim() ?? '';
               const reasons = [];
+
+              for (const ctrl of panel.querySelectorAll('a, button')) {
+                if (!isInsideClosedDetails(ctrl) && ctrl.getClientRects().length === 0) {
+                  reasons.push(
+                    'unrendered control: ' +
+                      (ctrl.textContent?.trim().replace(/\\s+/g, ' ') || ctrl.getAttribute('aria-label') || ctrl.tagName),
+                  );
+                }
+              }
 
               const fr = frame.getBoundingClientRect();
               if (fr.top < -0.5 || fr.left < -0.5 || fr.bottom > vh + 0.5 || fr.right > vw + 0.5) {
