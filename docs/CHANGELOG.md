@@ -3,6 +3,40 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-10: A trace for Aurelheim's obstacles (T-032)
+
+### Added
+
+- `scripts/measure.ts` (`e6d5bd3`): the seeded `browser.obstacleTrace`, on a fresh page after the render trace,
+  closing TD-013's gap for Aurelheim projectiles hitting walls and barricades and the timed gate clearing its cells.
+  Its 6 segments and 372 frames cover:
+  - the timed gilded gate: standing on the plate opens it, and its four cells turn to air as it passes half-open
+    (`gateOpens`); off the plate it stays open until its 6.2 s timer runs out, then falls, and the cells turn solid
+    again (`gateCloses`); once the player is past it, it stays open for good (`latchedOpen`);
+  - projectiles: an arrow stops at the closed gate and flies through the open one until its lifetime ends
+    (`arrowAndGate`); an orb falls through the one-way balcony and stops on the floor (`orbAndFloor`); an arrow
+    stops at the unbroken garden barricade without harming it, and once two blade hits break it, the next arrow flies
+    through and hits the player (`barricade`).
+- `tests/balance-baseline.json`: `npm run measure -- --update` added only `browser.obstacleTrace`; every earlier
+  value is unchanged.
+
+### Changed
+
+- Docs updated for T-032 done and TD-013's narrower gap list: `docs/TECHNICAL_DEBT.md`,
+  `docs/production/TESTING_AND_QA.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/CURRENT_TASKS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and `docs/CHANGELOG.md`. No game code
+  changed.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 147/147 pass. `npm run build`: clean. `npm run smoke`: 9/9 pass.
+  `npm run measure`: an exact match with the new baseline, three runs in a row.
+- Breaks `V1`–`V8` in `src/game/game.ts`: the gate's cells staying solid or staying air, changing at a quarter-open,
+  the plate staying pressed, no latch, projectiles ignoring walls, projectiles never expiring, and a broken barricade
+  keeping its cells. Before this trace, `npm run measure` passed all eight; now each one fails it. `game.ts` was
+  restored byte for byte after each.
+- `git ls-files --eol`: every changed file `i/lf` and `w/lf`; all local doc links and anchors resolve.
+
 ## 2026-12-10: King Aldric's fight phase gets its own name (T-031)
 
 ### Changed

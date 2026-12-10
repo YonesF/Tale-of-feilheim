@@ -13,9 +13,10 @@ step 6: area grid and dynamic tiles), T-028 (Split `game.ts`, step 7: world rend
 panel overflow fix, D-033), T-008 (BUG-002 hidden toasts), T-009 (pause menu, settings, UI components; D-034), T-010
 (gamepad support; D-035), T-011 (seeded gameplay randomness; D-014, TD-018 paid), T-012 (performance baseline), T-016
 (shared tile legend in the tests; TD-006 paid), T-019 (BUG-005, a relic lost in flight), T-020 (font licences), T-013
-(BUG-003), T-018 (the echo's font), T-029 (the knight barks' font; TD-036 paid), T-030 (one-way platform tests) and
-T-031 (King Aldric's `bossPhase`; TD-021 paid) are done, so M1's acceptance criteria are met and its P2 clean-ups
-are finished. **Next: Stage 2 (Q-002–Q-005) before M2**; T-014 and T-017 in Stage 3 wait on Q-013 and TD-014.
+(BUG-003), T-018 (the echo's font), T-029 (the knight barks' font; TD-036 paid), T-030 (one-way platform tests),
+T-031 (King Aldric's `bossPhase`; TD-021 paid) and T-032 (the Aurelheim obstacle trace) are done, so M1's
+acceptance criteria are met and its P2 clean-ups are finished. **Next: Stage 2 (Q-002–Q-005) before M2**;
+T-014 and T-017 in Stage 3 wait on Q-013 and TD-014.
 Update this line when a stage or a milestone is done.
 
 ```mermaid
