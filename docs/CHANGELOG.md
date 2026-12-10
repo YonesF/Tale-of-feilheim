@@ -3,6 +3,35 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-10: King Aldric's fight phase gets its own name (T-031)
+
+### Changed
+
+- TD-021 (`fda8b9f`): `KingAldric.phase`, his fight's phase (1–3), redeclared `Foe.phase`, the idle animation offset
+  every foe rolls as it spawns. It is now `KingAldric.bossPhase`, so `phase` means one thing on every foe. Renamed
+  in `src/game/aurelheim/aldric.ts` (9 uses and the field), `src/game/game.ts` (the boss bar's art),
+  `tests/aurelheim.test.ts`, `scripts/measure.ts` and `scripts/perf.ts`. The three CRLF files kept their line
+  endings.
+- `tests/foe-registry.test.ts` now expects King Aldric's rolled phase like every other foe's, and checks that his
+  `bossPhase` starts at 1.
+- `tests/balance-baseline.json`: `npm run measure -- --update` re-recorded the one value TD-021 named,
+  `browser.spawns.aurelheim[12].phase`, from 1 (his fight phase) to 5.260499047581106 (his rolled offset).
+- Docs updated for T-031 done and TD-021 paid: `docs/TECHNICAL_DEBT.md`, `docs/production/TESTING_AND_QA.md`,
+  `docs/DEVELOPMENT_STATUS.md`, `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`,
+  `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 147/147 pass. `npm run build`: clean. `npm run smoke`: 9/9 pass.
+  `npm run measure`: exact match with the new baseline. `npm run perf -- --scene aldric`: Aldric reaches Phase II
+  and the scene is within budget at 1× and 4×.
+- Breaks `R1`–`R5`: a stale `king.phase` in `game.ts` fails `npm run check`; one in `measure.ts`'s arena
+  trace fails `npm run measure`; one in `perf.ts` fails `npm run perf -- --scene aldric` (that browser code isn't
+  type-checked); the shadowing field coming back fails the foe-registry test and measure; and a fight starting in
+  Phase II fails the Aldric and foe-registry tests and measure. All were reverted byte for byte.
+- `git ls-files --eol`: every changed file `i/lf`; `aldric.ts`, `game.ts` and `tests/aurelheim.test.ts` stay
+  `w/crlf` on disk, the rest `w/lf`; all local doc links and anchors resolve.
+
 ## 2026-12-10: Tests for one-way platforms (T-030)
 
 ### Added

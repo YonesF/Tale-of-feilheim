@@ -149,7 +149,8 @@ The knight barks' only cover: no `npm run measure` trace draws a bark (TD-036, T
 - checks unknown/missing kinds spawn nothing (`null`), re-registering an identical entry is a no-op, conflicting
   entries throw, and a standalone fake foe registers with only its own class, data and entry;
 - verifies every registered foe kind rolls its spawn start from `ctx.rng` in order (phase first, then skeleton facing
-  or crow initial wait) and never from `Math.random()` (T-011).
+  or crow initial wait) and never from `Math.random()` (T-011), and that King Aldric keeps his rolled phase too, his
+  fight's phase being `bossPhase` and starting at `1` (TD-021, T-031).
 
 **`tests/gamepad.test.ts`:**
 
