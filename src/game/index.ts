@@ -16,10 +16,10 @@ export async function startAdventure(stage: HTMLElement, opts: GameOptions): Pro
     style.textContent = gameCss;
     document.head.append(style);
   }
-  const [atlas, sky, far, lights, mid, fog] = await Promise.all(
-    [ATLAS_URL, art.sky.url, art.far.url, art['far-lights'].url, art.mid.url, art.fog.url].map(loadImage),
+  const [atlas, sky, far, lights, mid, fog, padPrompt] = await Promise.all(
+    [ATLAS_URL, art.sky.url, art.far.url, art['far-lights'].url, art.mid.url, art.fog.url, art['pad-prompt'].url].map(loadImage),
   );
-  const game = new Game(stage, { atlas, sky, far, lights, mid, fog }, opts);
+  const game = new Game(stage, { atlas, sky, far, lights, mid, fog, padPrompt }, opts);
   game.start();
   // Dev-only handle for debugging from the console; stripped from production builds.
   if (import.meta.env.DEV) (window as unknown as { __game?: Game }).__game = game;

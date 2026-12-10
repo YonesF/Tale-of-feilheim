@@ -45,6 +45,11 @@ export const art = {
     "w": 24,
     "h": 24
   },
+  "pad-prompt": {
+    "url": "./art/pad-prompt.png?v=b0522611",
+    "w": 9,
+    "h": 9
+  },
   "atlas": {
     "url": "./art/atlas.png?v=2abbb7c2",
     "w": 512,

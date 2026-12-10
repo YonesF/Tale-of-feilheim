@@ -652,6 +652,30 @@ export function promptFrames(): Pixmap[] {
   });
 }
 
+/**
+ * The gamepad's prompt (T-010): a round button with Y, in the keycaps' palette. It is saved as its own
+ * image rather than in the atlas, so no atlas frame moves.
+ */
+export function padPromptFrame(): Pixmap {
+  const pal: Record<string, Color> = { o: P.abyss, b: P.st3, B: P.st5, G: P.gold4 };
+  const img = new Pixmap(9, 9);
+  img.ascii(
+    [
+      '..ooooo..',
+      '.oBBBBBo.',
+      'oBBGBGBBo',
+      'oBBGBGBBo',
+      'oBBBGBBBo',
+      'oBBBGBBBo',
+      'oBBBGBBBo',
+      '.obbbbbo.',
+      '..ooooo..',
+    ],
+    pal,
+  );
+  return img;
+}
+
 /** Dithered soft-light blob used for lantern/torch glows (additive in-game). */
 export function glow(radius: number, color: Color): Pixmap {
   const s = radius * 2;

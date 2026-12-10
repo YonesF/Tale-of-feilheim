@@ -310,6 +310,7 @@ interface RenderRig {
     near: RenderEntity | null;
     uiBusy: boolean;
     isTouch: boolean;
+    usingPad: boolean;
     cam: { x: number; y: number };
     prev: { x: number; y: number; cam: number };
     camFollows: boolean;
@@ -491,6 +492,7 @@ function makeRig(opts?: { w?: number; h?: number; reduced?: boolean }): RenderRi
     lights: makeImg('far-lights.png', 200, 128),
     mid: makeImg('mid.png', 200, 128),
     fog: makeImg('fog.png', 160, 64),
+    padPrompt: makeImg('pad-prompt.png', 9, 9),
   };
 
   const feel = new Feel(Boolean(opts?.reduced));
@@ -513,6 +515,7 @@ function makeRig(opts?: { w?: number; h?: number; reduced?: boolean }): RenderRi
     near: null,
     uiBusy: false,
     isTouch: false,
+    usingPad: false,
     cam: { x: 0, y: 24 },
     prev: { x: 80, y: 12 * T - PLAYER_BODY.height, cam: 0 },
     camFollows: false,
@@ -560,6 +563,7 @@ function makeRig(opts?: { w?: number; h?: number; reduced?: boolean }): RenderRi
     get near() { return state.near; },
     get uiBusy() { return state.uiBusy; },
     get isTouch() { return state.isTouch; },
+    get usingPad() { return state.usingPad; },
     get cam() { return state.cam; },
     get prev() { return state.prev; },
     get camFollows() { return state.camFollows; },
@@ -1534,6 +1538,33 @@ test('prompt bob uses sin(t * 5) * 1.5 (rounds to 0 at t 0.6 where t * 4 would g
   rig.view.render(1);
   const prompt = rig.draws.find((d) => d.key === 'prompt.1');
   assert.deepEqual(prompt?.args.slice(0, 2), [100 - 4 - 10, 192 - 20 - 6 - 9 + 0 - 20]);
+});
+
+test('a gamepad used last shows its Y button where the keycap would be, also over touch (T-010)', () => {
+  const rig = makeRig();
+  rig.state.area = makeArea(['....', '####'], { id: 'kingdom', theme: 'kingdom', outdoor: true });
+  rig.state.cam = { x: 10, y: 20 };
+  rig.state.prev = { x: 80, y: 170, cam: 10 };
+  rig.state.near = makeEnt({ kind: 'sign', x: 100, y: 192, h: 20 });
+  rig.state.time = 0.6; // bob 0
+  rig.state.isTouch = true;
+  rig.state.usingPad = true;
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.ok(rig.events.includes(`ctx.drawImage(pad-prompt.png,${100 - 4 - 10},${192 - 20 - 6 - 9 + 0 - 20})`), 'the Y button at the keycap position');
+  assert.equal(rig.draws.some((d) => d.key.startsWith('prompt.')), false, 'no keycap from the atlas');
+
+  rig.state.uiBusy = true;
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.equal(rig.events.some((e) => e.includes('pad-prompt.png')), false, 'uiBusy hides it too');
+
+  rig.state.uiBusy = false;
+  rig.state.usingPad = false;
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.ok(rig.draws.some((d) => d.key === 'prompt.0'), 'the touch keycap again');
+  assert.equal(rig.events.some((e) => e.includes('pad-prompt.png')), false);
 });
 
 test('drawSky() window-light flicker applies normal alpha outside dip and drops by 0.3 when sin(t * 2.1) > 0.97', () => {

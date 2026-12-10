@@ -40,6 +40,8 @@ export interface Images {
   lights: HTMLImageElement;
   mid: HTMLImageElement;
   fog: HTMLImageElement;
+  /** The gamepad's Y button, shown over what is in reach when a gamepad was used last (T-010). */
+  padPrompt: HTMLImageElement;
 }
 
 /** Structural entity shape read by rendering (Game's Ent satisfies this directly). */
@@ -83,6 +85,8 @@ export interface WorldRendererHost {
   readonly near: RenderEntity | null;
   readonly uiBusy: boolean;
   readonly isTouch: boolean;
+  /** A gamepad was used last: the prompt shows its Y button (D-035). */
+  readonly usingPad: boolean;
   readonly cam: { readonly x: number; readonly y: number };
   readonly prev: { readonly x: number; readonly y: number; readonly cam: number };
   readonly camFollows: boolean;
@@ -773,7 +777,8 @@ export class WorldRenderer {
     if (near && !this.host.uiBusy) {
       const bob = Math.round(Math.sin(t * 5) * 1.5);
       const top = near.kind === 'door' ? near.y - 42 : near.y - near.h - 6;
-      this.r.draw(this.host.isTouch ? 'prompt.0' : 'prompt.1', near.x - 4 - camX, top - 9 + bob - camY);
+      if (this.host.usingPad) ctx.drawImage(this.img.padPrompt, Math.round(near.x - 4 - camX), Math.round(top - 9 + bob - camY));
+      else this.r.draw(this.host.isTouch ? 'prompt.0' : 'prompt.1', near.x - 4 - camX, top - 9 + bob - camY);
     }
 
     // Vignette (Feilheim only; subtle sunlit softness in Aurelheim), wound sting, defeat dimming & fades.

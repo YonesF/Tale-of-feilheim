@@ -16,7 +16,7 @@ import { Pixmap } from './lib/pixmap.ts';
 import { encodePNG } from './lib/png.ts';
 import { P } from './art/palette.ts';
 import { paintSky, paintFar, paintMid, paintFog } from './art/scenes.ts';
-import { heroFrames, heroCombatFrames, slashFrames, npcFrames, bonfireFrames, chestFrames, torchFrames, promptFrames, glow } from './art/sprites.ts';
+import { heroFrames, heroCombatFrames, slashFrames, npcFrames, bonfireFrames, chestFrames, torchFrames, promptFrames, padPromptFrame, glow } from './art/sprites.ts';
 import { tiles, facades, props } from './art/world.ts';
 import { skeletonFrames, crowFrames, guardianFrames, shockFrames, cryptTiles, adventureProps, relicIcons } from './art/adventure.ts';
 import { A } from './art/aurelheim-palette.ts';
@@ -90,6 +90,9 @@ const iconIndex = Object.fromEntries(iconList.map((i, n) => [i.key, n]));
 // 9-slice frames (panels and toasts)
 save('frame-stone.png', frameImage('stone'));
 save('frame-gold.png', frameImage('gold'));
+
+// The gamepad's Y button over what is in reach (T-010), outside the atlas so no frame moves.
+save('pad-prompt.png', padPromptFrame());
 
 // ── Game atlas (shelf-packed) ─────────────────────────────────────────────
 const sprites: Array<{ name: string; img: Pixmap }> = [];

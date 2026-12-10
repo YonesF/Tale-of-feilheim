@@ -325,6 +325,9 @@ export class Game {
         get isTouch() {
           return game.ui.isTouch;
         },
+        get usingPad() {
+          return game.input.usingPad;
+        },
         get cam() {
           return game.cam;
         },
