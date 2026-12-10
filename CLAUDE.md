@@ -19,8 +19,8 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
   (world renderer extraction, D-032; TD-001 paid), T-007 (BUG-001 panel overflow fix, D-033), T-008 (BUG-002 hidden
   toasts), T-009 (pause menu, settings, volume buses and menu components, D-034; TD-031 paid), T-010 (gamepad support,
   D-035), T-011 (seeded gameplay randomness, D-014; TD-018 paid), T-012 (performance baseline, `npm run perf`), T-016
-  (shared tile legend in the tests, TD-006 paid) and T-019 (BUG-005 fixed: a relic is saved as it appears) are done;
-  remaining open questions in
+  (shared tile legend in the tests, TD-006 paid), T-019 (BUG-005 fixed: a relic is saved as it appears) and T-020 (font
+  licences in `public/licenses/`) are done; remaining open questions in
   [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
@@ -101,7 +101,7 @@ and the sound is synthesised with WebAudio. Full picture: [docs/TECHNICAL_ARCHIT
 | `src/scripts/` | Player settings (`settings.ts`), sound effects and volume buses (`sound.ts`), achievements, the `yf:` storage wrapper |
 | `src/content/` | Text the town's panels show (portfolio content, see Q-002) |
 | `scripts/` | Art painters (`art/`), PNG & CDP helpers (`lib/`), `build-art.ts`, `smoke.ts`, `measure.ts`, `perf.ts` |
-| `tests/` | Node test runner tests for combat fairness, physics, geometry, balance tables (`balance.test.ts` + `balance-baseline.json`), foe registry (`foe-registry.test.ts`), player controller (`player.test.ts`), combat resolution (`combat.test.ts`), pickups/loot (`pickups.test.ts`), traps (`traps.test.ts`), arena/boss flow (`arena.test.ts`), area grid (`area.test.ts`), world renderer (`render.test.ts`), player settings (`settings.test.ts`), gamepad input (`gamepad.test.ts`), control prompts (`prompts.test.ts`), seeded RNG (`rng.test.ts`) and Save v1 |
+| `tests/` | Node test runner tests for combat fairness, physics, geometry, balance tables (`balance.test.ts` + `balance-baseline.json`), foe registry (`foe-registry.test.ts`), player controller (`player.test.ts`), combat resolution (`combat.test.ts`), pickups/loot (`pickups.test.ts`), traps (`traps.test.ts`), arena/boss flow (`arena.test.ts`), area grid (`area.test.ts`), world renderer (`render.test.ts`), player settings (`settings.test.ts`), gamepad input (`gamepad.test.ts`), control prompts (`prompts.test.ts`), seeded RNG (`rng.test.ts`), font licences (`licenses.test.ts`) and Save v1 |
 
 ## Commands
 

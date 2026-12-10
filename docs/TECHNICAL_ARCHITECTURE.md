@@ -41,7 +41,8 @@ src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas
 scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, perf.ts, art/* (painters, palettes), lib/* (pixmap, PNG, CDP)
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
-tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, combat.test.ts, foe-registry.test.ts, gamepad.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, traps.test.ts, balance-baseline.json
+public/licenses/         the fonts' licence texts and README.txt, copied into every build
+tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, combat.test.ts, foe-registry.test.ts, gamepad.test.ts, licenses.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, traps.test.ts, balance-baseline.json
 ```
 
 ## Runtime flow

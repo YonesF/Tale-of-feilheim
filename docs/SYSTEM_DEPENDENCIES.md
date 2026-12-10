@@ -165,4 +165,4 @@ flowchart LR
 | Canvas 2D, WebAudio, `localStorage`, `ResizeObserver`, `matchMedia`, Pointer Events | The game at runtime | `[IMPLEMENTED]`. Browsers other than Chromium are untested (`[VALIDATE]`) |
 | Gamepad API | Controller support | `[IMPLEMENTED]` T-010 (D-035; real controller `[VALIDATE]`) |
 | Electron (candidate) and steamworks.js (candidate) | Desktop build, achievements, Steam Cloud | `[PROPOSED]` (D-013). Spike in M3, integration in M9 |
-| Fonts: Jersey 10, Pixel Operator, Alegreya Sans | UI and text | `[IMPLEMENTED]` self-hosted woff2. Licences still to be bundled (`[VALIDATE]`, [production/ASSET_MANAGEMENT.md](production/ASSET_MANAGEMENT.md)) |
+| Fonts: Jersey 10, Pixel Operator, Alegreya Sans | UI and text | `[IMPLEMENTED]` self-hosted woff2. Licences recorded and shipped in `public/licenses/` (T-020, [production/ASSET_MANAGEMENT.md](production/ASSET_MANAGEMENT.md#licences-and-provenance)) |

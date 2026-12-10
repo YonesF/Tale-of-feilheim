@@ -12,6 +12,7 @@ The visual rules are in [ART_DIRECTION.md](ART_DIRECTION.md).
 | `public/favicon.svg` | Favicon | `npm run art` | No |
 | `scripts/art/` | **The art sources:** painters and palettes | People | Yes |
 | `src/styles/fonts/` (6 woff2) | Jersey 10; Pixel Operator 400 and 700; Alegreya Sans 400, 400 italic and 700 | Third parties | No |
+| `public/licenses/` (4 text files) | `README.txt` (each font's files, version, copyright, licence and source) and the licence texts: `ofl-alegreya-sans.txt`, `ofl-jersey-10.txt`, `cc0-pixel-operator.txt`. Vite copies the folder into every build as `dist/licenses/` | Third parties' texts; `README.txt` by people | Only with the fonts (`tests/licenses.test.ts`) |
 | `public/assets/` (19 files) | **Portfolio heritage:** the developer's portrait (`yones.webp`) and CV (`Yones-Feili-CV.pdf`), 7 company and university logos (`logos/`), 10 project screenshots | The owner and third parties | — |
 
 There are no audio files: all sound is synthesised ([AUDIO_DIRECTION.md](AUDIO_DIRECTION.md)).
@@ -38,9 +39,9 @@ There are no audio files: all sound is synthesised ([AUDIO_DIRECTION.md](AUDIO_D
 | Asset | Licence or right | Status | Action |
 | --- | --- | --- | --- |
 | Code-painted art and sounds | Made in this project | `[IMPLEMENTED]` | The project's proprietary `LICENSE` applies (D-024) |
-| Jersey 10 | Commonly distributed under the SIL Open Font License 1.1 | `[VALIDATE]` | Confirm the source and licence; ship the licence text with builds and list it in the credits |
-| Alegreya Sans | Commonly distributed under the SIL Open Font License 1.1 | `[VALIDATE]` | Same |
-| Pixel Operator | Licence not recorded in this repository | `[VALIDATE]` | Find the original source and licence before any release |
+| Jersey 10 1.001 (`jersey-10-400.woff2`) | SIL Open Font License 1.1, no Reserved Font Name. Copyright 2023 The Soft Type Project Authors (`github.com/scfried/soft-type-jersey`). Source: the Latin subset in `@fontsource/jersey-10` 5.3.0, unchanged (2026-12-10) | `[IMPLEMENTED]` (T-020) | `public/licenses/ofl-jersey-10.txt` ships with builds; list it in the credits (M8) |
+| Alegreya Sans 2.004 (`alegreya-sans-400.woff2`, `-400-italic`, `-700`) | SIL Open Font License 1.1, no Reserved Font Name. Copyright 2013 The Alegreya Sans Project Authors (`github.com/huertatipografica/Alegreya-Sans`). Source: the Latin subsets in `@fontsource/alegreya-sans` 5.3.0, unchanged (2026-12-10) | `[IMPLEMENTED]` (T-020) | `public/licenses/ofl-alegreya-sans.txt` ships with builds; list it in the credits (M8) |
+| Pixel Operator 2018.10.04-1 (`pixel-operator-400.woff2`, `-700`) | Creative Commons Zero 1.0 (public domain dedication; no attribution required), by Jayvee Enaguas (HarvettFox96), `notabug.org/HarvettFox96/ttf-pixeloperator`. Source: Latin subsets of that release; who made the subsets is not recorded (2026-12-10) | `[IMPLEMENTED]` (T-020) | `public/licenses/cc0-pixel-operator.txt` ships with builds; credit the author anyway (M8) |
 | Logos (Google, Microsoft, Shell, Kartverket, UiA, Pizzabakeren, Tangen) | Third-party trademarks | **Blocks release** | Remove from the commercial build (Q-002) |
 | Portrait, CV | The owner's personal data | **Owner's decision** | Q-002. The recommendation is to keep them out of the commercial build |
 | Project screenshots | Owner or client work `[VALIDATE]` | **Owner's decision** | Q-002 |
@@ -50,7 +51,9 @@ There are no audio files: all sound is synthesised ([AUDIO_DIRECTION.md](AUDIO_D
 
 - **No asset without provenance.** Every third-party asset gets a row in the table above (source, licence, date,
   where it is used) before it is committed. Generated and hand-made assets of this project need no row.
-- **Licence texts ship with the game,** in a `licenses/` folder in builds and on the credits screen (M8).
+- **Licence texts ship with the game,** in `public/licenses/` (copied into every build as `licenses/`, T-020) and on
+  the credits screen (M8). A new or changed font needs its row above, its block in `public/licenses/README.txt` and
+  its licence text; `tests/licenses.test.ts` reads each font's embedded licence and fails until all three match.
 - **No third-party trademarks or personal data** in commercial builds.
 - **Generated outputs stay committed** (as today), so builds and tests do not depend on running the painters first,
   and so art diffs can be reviewed.

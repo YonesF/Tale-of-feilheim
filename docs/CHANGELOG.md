@@ -3,6 +3,33 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-10: Font licences shipped with the game (T-020)
+
+### Added
+
+- `public/licenses/` (`ea68c46`): `README.txt` lists each font's files, version, copyright, licence and source, next
+  to `ofl-alegreya-sans.txt` and `ofl-jersey-10.txt` (the OFL 1.1 as Google Fonts ships each family, byte for byte)
+  and `cc0-pixel-operator.txt` (the CC0 1.0 legal code). Vite copies `public/`, so every build carries
+  `licenses/`. The sources come from the fonts themselves: Jersey 10 1.001 and Alegreya Sans 2.004 are OFL 1.1 with
+  no Reserved Font Name, and are byte-identical to the Latin subsets in `@fontsource/jersey-10` and
+  `@fontsource/alegreya-sans` 5.3.0; Pixel Operator 2018.10.04-1 is CC0 1.0 by Jayvee Enaguas (HarvettFox96).
+- `tests/licenses.test.ts` (2 tests): reads each woff2's name table and fails if a font is unlisted, listed under
+  another family or with another licence, or if its licence text is missing or wrong; and if the folder holds an
+  unlisted text or `README.txt` lists a font that does not exist.
+- Docs updated for T-020 done (M1's P2 clean-ups finished; nothing queued): `docs/production/ASSET_MANAGEMENT.md`,
+  `docs/SYSTEM_DEPENDENCIES.md`, `docs/TECHNICAL_ARCHITECTURE.md`, `docs/production/TESTING_AND_QA.md` (its Node
+  count, left at 132 by T-019, now reads 135), `docs/DEVELOPMENT_STATUS.md`, `docs/CURRENT_TASKS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 135/135 pass. `npm run build`: clean, and `dist/licenses/` equals
+  `public/licenses/` byte for byte. `npm run smoke`: 9/9 pass. `npm run measure`: exact match (baseline unchanged).
+- Breaks `L1`–`L8` (an unlisted font, a missing text, a wrong copyright line, a Reserved Font Name, a wrong CC0
+  text, a wrong family, a listed font that does not exist, an unlisted text) all fail `tests/licenses.test.ts`. All
+  were reverted.
+- `git ls-files --eol`: every changed file `i/lf` and `w/lf`; all local doc links and anchors resolve.
+
 ## 2026-12-10: A relic is saved as it appears (T-019, BUG-005)
 
 ### Fixed
