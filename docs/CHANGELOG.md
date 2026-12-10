@@ -36,7 +36,7 @@ What changed, newest first. Every session that changes the project adds an entry
   `--btn-outline: var(--focus)` on focused chosen tabs, radio options and switched-on toggles for both keyboard and
   gamepad.
 - `src/main.ts` and `src/game/game.ts` (`f19bebd`): enabled `A`/`Menu` Begin on the title screen (passing
-  `GameOptions.usingPad`) and `A` retry on load errors.
+  `GameOptions.usingPad`) and `A` on a load error's Back to the title button.
 - `src/game/game.ts`, `src/game/systems/panels.ts`, `src/game/systems/pause.ts`, `src/game/world/areas.ts` and
   `src/game/world/crypt.ts` (`0b488fb`): switched hints, one-time tips, Controls/Help and the three control-teaching
   lines (Old Wanderer and crypt Warning tablet) to `prompts.ts`.
@@ -53,7 +53,7 @@ What changed, newest first. Every session that changes the project adds an entry
 - `npm test`: 124/124 pass (up from 110).
 - `npm run build`: clean (`art: 11 images, 136.1 KiB`; all other `public/art/*.png` byte-identical to `b79caaf`;
   separate `dist/bundle/aurelheim-*.js` lazy chunk preserved).
-- `npm run smoke`: 9/9 pass in ~19.3 s (Chrome; up from 8/8 in ~12.6 s).
+- `npm run smoke`: 9/9 pass in ~18 s (Chrome; up from 8/8 in ~12.6 s).
 - `npm run measure`: exact match against `tests/balance-baseline.json` (unchanged by T-010).
 - All 33 intentional breaks (`N1`–`N14` in Node tests, `S1`–`S19` in smoke) failed as expected and were reverted
   cleanly.

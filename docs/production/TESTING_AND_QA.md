@@ -286,7 +286,7 @@ via `localStorage['yf:sound'] = 'off'` (plus `--mute-audio`), and drives the pag
 using Node 24's built-in `WebSocket` and `fetch`.
 
 It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies nine steps in order
-(budget: under 60 s; runs in ~19.3 s locally, up from ~12.5 s for eight steps):
+(budget: under 60 s; runs in ~18 s locally, up from ~12.5 s for eight steps):
 
 1. The title screen loads cleanly with "Tale of Feiliheim" and the Begin button.
 2. Begin mounts the game, hides the "Lighting the torches…" spinner, and renders a non-zero canvas.
