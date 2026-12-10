@@ -80,6 +80,8 @@ const STONE = ['#50515f', '#3c3d4c', '#6a6976', '#2e2f3c'] as const;
 
 export interface GameOptions {
   onExit: () => void;
+  /** Begin was pressed on a gamepad, so prompts start with its buttons (T-010). */
+  usingPad?: boolean;
 }
 
 export class Game {
@@ -167,6 +169,7 @@ export class Game {
     this.opts = opts;
     const signal = this.ac.signal;
     this.input = new Input(signal);
+    this.input.usingPad = Boolean(opts.usingPad);
     this.pc = new PlayerController(this.player, {
       sfx: (name) => sfx(name),
       landingDust: (x, y) => {

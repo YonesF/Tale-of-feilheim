@@ -13,6 +13,7 @@ import { unlock } from './scripts/achievements.ts';
 import { sfx } from './scripts/sound.ts';
 import { applyMotionAttribute, onSettingsChange } from './scripts/settings.ts';
 import { startAdventure } from './game/index.ts';
+import { usePads } from './game/engine/gamepad.ts';
 
 // Art URLs as CSS custom properties, e.g. var(--art-bonfire). Made absolute so
 // they resolve the same from every stylesheet that uses them.
@@ -40,7 +41,8 @@ const spinnerHtml = spinner.innerHTML;
 let stop: (() => void) | null = null;
 let loading = false;
 
-async function start(): Promise<void> {
+/** `viaPad`: Begin was pressed on a gamepad, so the game's prompts start with its buttons. */
+async function start(viaPad = false): Promise<void> {
   if (stop || loading) return;
   loading = true;
   title.hidden = true;
@@ -49,7 +51,7 @@ async function start(): Promise<void> {
   spinner.hidden = false;
   sfx('open');
   try {
-    stop = await startAdventure(stage, { onExit: quit });
+    stop = await startAdventure(stage, { onExit: quit, usingPad: viaPad });
     spinner.hidden = true;
     unlock('awakened');
   } catch (err) {
@@ -73,3 +75,11 @@ function quit(): void {
 }
 
 startButton.addEventListener('click', () => void start());
+
+// A gamepad: A or Menu begins, and A leaves the load error (T-010, D-035). While the game runs it
+// hears the pads itself, since only the newest listener does.
+usePads(new AbortController().signal, (f) => {
+  if (!f.pressed.has('a') && !f.pressed.has('menu')) return;
+  if (!title.hidden) void start(true);
+  else spinner.querySelector<HTMLButtonElement>('[data-adv-fail]')?.click();
+});
