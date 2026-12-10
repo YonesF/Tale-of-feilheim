@@ -240,6 +240,35 @@ export function drawAurelheimAmbientLife(r: Renderer, camX: number, camY: number
   }
 }
 
+/**
+ * The knight barks' font: the game's pixel font (`--font-pixel`, src/styles/tokens.css) at 14px, which its 114%
+ * size-adjust (src/styles/fonts.css) makes its 16px design size, like the echo's `ECHO_FONT` (TD-036).
+ */
+export const BARK_FONT = '14px "Pixel Operator", ui-monospace, monospace';
+/** At `BARK_FONT` capitals rise 9 px above the baseline and descenders drop 2 px; the pill clears both by 2 px. */
+export const BARK_PILL_TOP = 11;
+export const BARK_PILL_H = 15;
+/** Baseline to baseline when a bark wraps onto more lines. */
+export const BARK_LINE = 13;
+
+/**
+ * Splits a bark into lines no wider than `maxW`, breaking only between words, so a long bark still fits a narrow
+ * portrait view (the canvas can be 184 art pixels wide). A word wider than `maxW` gets a line of its own.
+ */
+export function wrapBark(text: string, maxW: number, width: (s: string) => number): string[] {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(' ')) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && width(next) > maxW) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  lines.push(line);
+  return lines;
+}
+
 export function drawAurelheimCombatFx(
   r: Renderer,
   camX: number,
@@ -330,22 +359,23 @@ export function drawAurelheimCombatFx(
   // Subtle floating knight whispers clamped cleanly inside the viewport with crisp pill backing
   if (barks.length) {
     ctx.save();
-    ctx.font = 'bold 7px monospace';
+    ctx.font = BARK_FONT;
     ctx.textAlign = 'center';
+    const pad = 4;
     for (const bk of barks) {
       if (bk.x < camX - 80 || bk.x > camX + w + 80) continue;
       const alpha = Math.min(1, bk.t * 4) * Math.min(1, (bk.maxT - bk.t) * 2.5);
       if (alpha <= 0.02) continue;
-      const tw = Math.ceil(ctx.measureText(bk.text).width);
-      const pad = 4;
+      const lines = wrapBark(bk.text, w - (pad + 4) * 2, (s) => ctx.measureText(s).width);
+      const tw = Math.ceil(Math.max(...lines.map((s) => ctx.measureText(s).width)));
       const bx = Math.round(Math.max(tw / 2 + pad + 4, Math.min(w - tw / 2 - pad - 4, bk.x - camX)));
       const by = Math.round(Math.max(36, bk.y - camY - bk.t * 5));
       ctx.globalAlpha = alpha * 0.78;
       ctx.fillStyle = '#1C1A24';
-      ctx.fillRect(Math.round(bx - tw / 2 - pad), by - 7, tw + pad * 2, 10);
+      ctx.fillRect(Math.round(bx - tw / 2 - pad), by - BARK_PILL_TOP, tw + pad * 2, BARK_PILL_H + (lines.length - 1) * BARK_LINE);
       ctx.globalAlpha = alpha;
       ctx.fillStyle = '#FFF9E8';
-      ctx.fillText(bk.text, bx, by);
+      lines.forEach((s, i) => ctx.fillText(s, bx, by + i * BARK_LINE));
     }
     ctx.restore();
   }
