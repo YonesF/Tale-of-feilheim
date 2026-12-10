@@ -18,7 +18,8 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
   T-026 (arena and boss flow extraction, D-030), T-027 (area grid and dynamic tiles extraction, D-031), T-028
   (world renderer extraction, D-032; TD-001 paid), T-007 (BUG-001 panel overflow fix, D-033), T-008 (BUG-002 hidden
   toasts), T-009 (pause menu, settings, volume buses and menu components, D-034; TD-031 paid), T-010 (gamepad support,
-  D-035) and T-011 (seeded gameplay randomness, D-014; TD-018 paid) are done; remaining open questions in
+  D-035), T-011 (seeded gameplay randomness, D-014; TD-018 paid) and T-012 (performance baseline, `npm run perf`)
+  are done; remaining open questions in
   [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
@@ -98,7 +99,7 @@ and the sound is synthesised with WebAudio. Full picture: [docs/TECHNICAL_ARCHIT
 | `src/game/systems/` | Player controller (`player.ts`), combat resolution (`combat.ts`), pickups, drops and urns (`pickups.ts`), level traps (`traps.ts`), arena and Guardian boss flow (`arena.ts`), area grid and dynamic tiles (`area.ts`), world renderer (`render.ts`), DOM UI (`ui.ts`), HUD (`hud.ts`), panels, map and help (`panels.ts`), control names in prompts (`prompts.ts`), menu components (`widgets.ts`), pause menu and settings views (`pause.ts`), Save v1 (`save.ts`) |
 | `src/scripts/` | Player settings (`settings.ts`), sound effects and volume buses (`sound.ts`), achievements, the `yf:` storage wrapper |
 | `src/content/` | Text the town's panels show (portfolio content, see Q-002) |
-| `scripts/` | Art painters (`art/`), PNG & CDP helpers (`lib/`), `build-art.ts`, `smoke.ts`, `measure.ts` |
+| `scripts/` | Art painters (`art/`), PNG & CDP helpers (`lib/`), `build-art.ts`, `smoke.ts`, `measure.ts`, `perf.ts` |
 | `tests/` | Node test runner tests for combat fairness, physics, geometry, balance tables (`balance.test.ts` + `balance-baseline.json`), foe registry (`foe-registry.test.ts`), player controller (`player.test.ts`), combat resolution (`combat.test.ts`), pickups/loot (`pickups.test.ts`), traps (`traps.test.ts`), arena/boss flow (`arena.test.ts`), area grid (`area.test.ts`), world renderer (`render.test.ts`), player settings (`settings.test.ts`), gamepad input (`gamepad.test.ts`), control prompts (`prompts.test.ts`), seeded RNG (`rng.test.ts`) and Save v1 |
 
 ## Commands
@@ -109,6 +110,7 @@ npm run check    # tsc, strict
 npm test         # node --test, needs Node 24 (native TypeScript)
 npm run smoke    # headless Chromium/Edge smoke test over CDP (needs Node 24)
 npm run measure  # verifies gameplay balance measurements against tests/balance-baseline.json
+npm run perf     # performance benchmark: the five scenes at 1× and 4× CPU (about 6 minutes)
 npm run build    # paints the art, builds dist/ with relative paths
 npm run art      # repaints public/art and src/generated only
 ```

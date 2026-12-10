@@ -3,6 +3,45 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-10: Performance baseline (T-012)
+
+### Added
+
+- `scripts/perf.ts` and `npm run perf` in `package.json` (`b748842`): plays the five benchmark scenes (the town, the
+  Broken Cloister, the Guardian's phase two, the Silent Kingdom and Aldric's Phase II) in a dev build in headless
+  Chromium/Edge at `1280×720`, 3 s of warm-up and 30 s each, at full speed and with the CPU throttled 4×, with a
+  scripted player (seed `20261212`, hearts refilled), and prints the frame rate against the browser's own frame clock,
+  the update time per step, the render time, the worst frame (`loop.perf.worst`, reset per scene), dropped frames
+  and a save write's time against the proposed budgets. It exits 1 on a broken scene, `loop.perf` disagreeing with
+  the frames' own timings, a throttle that did not take, or a page error, and reports budgets without failing.
+
+### Changed
+
+- `docs/DEVELOPMENT_STATUS.md` (`fadf4f7`): the Waiting on the owner row lists the resolved decisions in order (D-014,
+  D-016 and D-025–D-035).
+- Recorded the performance baseline in `docs/DEVELOPMENT_STATUS.md`: every scene within the proposed budgets at both
+  speeds on the development PC. The heaviest at 4× are the Broken Cloister, with 3.39 ms of render (budget 6 ms), and
+  Aldric's Phase II, whose worst frame took 9.1 ms (budget 33 ms). A save write takes 0.01 ms (0.07 ms at 4×).
+- `docs/production/PERFORMANCE_STANDARDS.md`: the reference machines are confirmed (the development PC, and the same PC
+  with the CPU throttled 4×), How to measure uses `npm run perf`, `Loop.perf`'s counters are described exactly (`update`
+  is per frame, all its steps), and frame times in the demanding scenes and the save write's time are no longer
+  `[VALIDATE]`.
+- Docs updated for T-012 done (M1's acceptance criteria met; T-016, T-019 and T-020 next):
+  `docs/production/PERFORMANCE_STANDARDS.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/production/TESTING_AND_QA.md`,
+  `CLAUDE.md`, `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`,
+  `docs/TECHNICAL_ARCHITECTURE.md`, `docs/SYSTEM_DEPENDENCIES.md`, `docs/TECHNICAL_DEBT.md`,
+  `docs/production/STEAM_RELEASE_CHECKLIST.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 132/132 pass. `npm run build`: clean. `npm run smoke`: 9/9 pass in ~18 s.
+  `npm run measure`: exact match.
+- `npm run perf`: exit 0 in ~6 min, every scene within budget (the table in `docs/DEVELOPMENT_STATUS.md`).
+- Breaks `L1`–`L4`, `S1`–`S8`, `G1`, `A1` and `A2` failed `npm run perf` as expected, `B1` was reported over
+  budget with exit 0, and all were reverted.
+- `git ls-files --eol`: LF on every new and changed file, 0 `w/mixed`, and the CRLF files the breaks touched are
+  unchanged; all local doc links and anchors resolve.
+
 ## 2026-12-10: Seeded randomness for gameplay (T-011, D-014)
 
 ### Added

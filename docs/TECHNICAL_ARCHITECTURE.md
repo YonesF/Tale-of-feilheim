@@ -38,7 +38,7 @@ src/content/             portfolio text the panels show (types.ts plus data file
 src/lib/url.ts           base-URL helpers, PORTFOLIO_URL
 src/styles/              tokens.css, fonts.css (+ fonts/*.woff2), base.css
 src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas.ts, ui-icons.ts
-scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, art/* (painters, palettes), lib/* (pixmap, PNG, CDP)
+scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, perf.ts, art/* (painters, palettes), lib/* (pixmap, PNG, CDP)
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
 tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, combat.test.ts, foe-registry.test.ts, gamepad.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, traps.test.ts, balance-baseline.json
@@ -322,7 +322,9 @@ approval where rule 2 of CLAUDE.md applies.
 
 - **Areas are one screen tall** (15 rows) and the camera never scrolls vertically (Q-008).
 - **One save,** in browser storage.
-- **Canvas 2D on the main thread,** with no workers; performance headroom on low-end hardware and the Steam Deck has
-  not been measured (`[VALIDATE]`, [production/PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md)).
+- **Canvas 2D on the main thread,** with no workers. T-012 measured every benchmark scene within budget on the
+  development PC and with its CPU throttled 4× ([DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md#performance-baseline)),
+  but not on real low-end hardware or the Steam Deck (`[VALIDATE]`,
+  [production/PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md)).
 - **The kingdom's world data imports portfolio content,** which needs Vite's `import.meta.env`, so Node tests can
   load only the crypt and Aurelheim without a shim (TD-020).

@@ -11,14 +11,15 @@ controller), T-023 (Split `game.ts`, step 2: combat resolution), T-024 (Split `g
 T-025 (Split `game.ts`, step 4: traps), T-026 (Split `game.ts`, step 5: arena and boss flow), T-027 (Split `game.ts`,
 step 6: area grid and dynamic tiles), T-028 (Split `game.ts`, step 7: world renderer; TD-001 paid), T-007 (BUG-001
 panel overflow fix, D-033), T-008 (BUG-002 hidden toasts), T-009 (pause menu, settings, UI components; D-034), T-010
-(gamepad support; D-035) and T-011 (seeded gameplay randomness; D-014, TD-018 paid) are done. **Next: T-012
-(performance baseline)** in Stage 3; Stage 2 still needs Q-002–Q-005 before M2.
+(gamepad support; D-035), T-011 (seeded gameplay randomness; D-014, TD-018 paid) and T-012 (performance baseline)
+are done, so M1's acceptance criteria are met. **Next: T-016, T-019 and T-020 (M1's P2 clean-ups)** in Stage 3;
+Stage 2 still needs Q-002–Q-005 before M2.
 Update this line when a stage or a milestone is done.
 
 ```mermaid
 flowchart LR
   S1["1 · Get your bearings<br/>CLAUDE.md, status,<br/>vision, audit"] --> S2["2 · Decide<br/>Q-002 to Q-005<br/>before M2"]
-  S2 --> S3["3 · Build M1<br/>T-012 next,<br/>and each task's docs"]
+  S2 --> S3["3 · Build M1<br/>the clean-ups next,<br/>and each task's docs"]
   S3 --> S4["4 · Design M2<br/>the whole game first,<br/>then each system"]
   S4 --> S5["5 · Later<br/>one set of docs<br/>per milestone"]
   style S2 stroke-width:3px
@@ -94,7 +95,7 @@ M1 makes the code safe to grow without changing how the game plays
 | T-009 Pause menu and settings *(done 2026-12-09; D-034)* | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#screens-to-build-proposed), [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md#settings-to-build) |
 | T-010 Gamepad *(done 2026-12-10; D-035)* | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#principles-proposed); the input budget in [COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md#proposed-expansions-proposed) |
 | T-011 Seeded RNG *(done 2026-12-10; D-014, TD-018 paid)* | [CODING_STANDARDS.md](CODING_STANDARDS.md#randomness-implemented-d-014), [ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md#seeds-d-014) |
-| T-012 Performance baseline *(next)* | [PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md#how-to-measure) |
+| T-012 Performance baseline *(done 2026-12-10)* | [PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md#how-to-measure) |
 | T-013 to T-020 Clean-ups | The doc named in each task's notes in [CURRENT_TASKS.md](CURRENT_TASKS.md#backlog-m1-after-the-ten-above) |
 
 ## Stage 4: Design M2, the vertical slice (before M2 starts)

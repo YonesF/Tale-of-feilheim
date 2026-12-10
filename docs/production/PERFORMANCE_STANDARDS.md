@@ -7,8 +7,13 @@ habits: [../CODING_STANDARDS.md](../CODING_STANDARDS.md#performance-habits-imple
 
 - **Loop:** a fixed 1/60 s step, at most 5 catch-up steps per frame, frame time clamped to 0.1 s, rendering
   interpolated for high-refresh screens.
-- **Built-in counters:** `Loop.perf` keeps moving averages of frame, update and render time in ms, plus the worst
-  frame. In dev builds, read them as `__game.loop.perf`.
+- **Built-in counters:** `Loop.perf` keeps moving averages (each new frame weighs 5%) of the frame interval, a frame's
+  update time (all its steps together) and its render time, in ms, plus the longest frame (update and render) since
+  it was last reset. In dev builds, read them as `__game.loop.perf`.
+- **Benchmark:** `npm run perf` (`scripts/perf.ts`, T-012) plays the five benchmark scenes at full speed and with the
+  CPU throttled 4×, and prints their frame, update and render times against the budgets, plus the time of a save
+  write ([How to measure](#how-to-measure)). The baseline is in
+  [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#performance-baseline).
 - **Habits already in place:**
   - pooled particles: 140 on devices with 4 or fewer cores or with reduced motion, otherwise 320 (decided at Begin, so
     a changed reduced motion setting applies from the next Begin);
@@ -28,40 +33,62 @@ habits: [../CODING_STANDARDS.md](../CODING_STANDARDS.md#performance-habits-imple
   | `dist/` total | 1.1 MB; 626 KB of it is the portfolio images and the CV PDF (`dist/assets`) |
 
 - **Not measured yet** `[VALIDATE]`:
-  - frame times in demanding scenes (the crypt's lighting, the Guardian's phase two, Aldric's Phase II with
-    projectiles, runes and beams);
   - memory use;
-  - performance on low-end PCs and the Steam Deck.
+  - the time from Begin to playing;
+  - performance on real low-end PCs (the low-end proxy slows the development PC's CPU, not its GPU) and on the Steam
+    Deck.
 
 ## Budgets `[PROPOSED]`
 
 | Metric | Budget | Notes |
 | --- | --- | --- |
-| Frame rate | Steady 60 fps on the reference machines | The step is fixed, so slow frames show as stutter, not slow motion (up to 5 steps per frame) |
-| `update` (per step) | ≤ 3 ms average | Measured with `loop.perf.update` |
+| Frame rate | Steady 60 fps on the reference machines | The step is fixed, so slow frames show as stutter, not slow motion (up to 5 steps per frame). Headless, `npm run perf` judges it against the browser's own frame clock |
+| `update` (per step) | ≤ 3 ms average | `loop.perf.update` averages a frame's steps together; `npm run perf` reports it per step |
 | `render` (per frame) | ≤ 6 ms average | `loop.perf.render` |
 | Worst frame | ≤ 33 ms during normal play | `loop.perf.worst`, reset per scene |
 | Time from Begin to playing | ≤ 2 s on desktop with a warm cache | Today it loads 6 images |
 | Realm bundle load | Hidden behind a fade or preloaded | Aurelheim already preloads on entering the crypt |
-| Save write | ≤ 2 ms, at most once a second (debounced) | Debounced at 1000 ms in `SaveManager` (T-003, TD-003 paid); write duration `[VALIDATE]` in T-012 |
+| Save write | ≤ 2 ms, at most once a second (debounced) | Debounced at 1000 ms in `SaveManager` (T-003, TD-003 paid); write duration measured by `npm run perf` (T-012) |
 | Memory | Stable over a 60-minute session: no growth across area changes | Check heap snapshots before and after 10 area round trips |
 
-**Reference machines** (to be confirmed by the owner): the owner's development PC; a low-end proxy (Chrome DevTools
-with 4× CPU throttling); and the Steam Deck in M8.
+**Reference machines** (confirmed by the owner with T-012 on 2026-12-10): the owner's development PC (Intel Core
+i5-10400, 32 GB, NVIDIA GeForce GTX 1660 Ti, Windows 11); a low-end proxy, the same PC with the CPU throttled 4×
+(Chrome DevTools' CPU throttling, which `npm run perf` applies); and the Steam Deck in M8.
 
 ## How to measure
 
-1. Use a dev build (`npm run dev`). Turn the sound off for shared panes.
-2. Play 60 s in each benchmark scene:
-   - the kingdom at the town;
-   - the crypt's Broken Cloister (lighting plus crows);
-   - the Guardian's phase two;
-   - Aurelheim's Silent Kingdom;
-   - Aldric's Phase II.
-3. Read `__game.loop.perf` at the end of each scene. Profile any frame over budget with the browser's Performance
-   panel.
-4. Record the numbers, the machine and the date in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md). Task T-012
-   establishes the baseline.
+Run `npm run perf` (about 6 minutes; Node 24 and an installed Chromium or Edge, like the smoke test). It plays the
+five benchmark scenes:
+
+- the kingdom at the town;
+- the crypt's Broken Cloister (lighting plus crows);
+- the Guardian's phase two;
+- Aurelheim's Silent Kingdom;
+- Aldric's Phase II.
+
+1. It serves a dev build and opens it headless at `1280×720` (`426×240` logical), with the sound off and a fixed
+   seed. In each scene a scripted player walks, jumps and dashes, its hearts refilled, for 3 s of warm-up and then
+   30 s: first at full speed, then with the CPU throttled 4×. `--seconds` takes 5 to 45 (Aldric's Phase II ends
+   after his 55 s of patience), and `--scene` picks scenes (`town`, `cloister`, `guardian`, `silent`, `aldric`).
+2. For each scene it prints the frame rate next to the browser's own frame clock, the update time per step, the
+   render time, the worst frame (`loop.perf.worst`, reset per scene), the dropped frames and what the scene showed
+   (crows, attacks, foes); then a table, and the time of a save write at each speed.
+3. It exits 1 if a scene is not what it should be (the wrong place, a boss out of its phase, no foes at work, a
+   stopped loop, a fallen player), if `loop.perf` disagrees with the frames' own timings, if the throttle does not
+   take, or on any page error. Numbers over budget are reported, not failed, while the budgets are proposed.
+4. Record the table, the machine and the date in
+   [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#performance-baseline).
+5. Profile any frame over budget with the browser's Performance panel. To read the counters by hand, play a dev
+   build (with the sound off for shared panes) and read `__game.loop.perf`; set `__game.loop.perf.worst = 0` as a
+   scene starts.
+
+**Reading the numbers:**
+
+- Headless frames follow the browser's own clock, not a display, and that clock drifts: on the development PC it has
+  run at 60 Hz and at 56.6 Hz. So the frame rate counts as steady when the game keeps 95% of the clock's slower
+  reading (timed with the game stopped, before and after each scene) and drops under 1% of its frames.
+- On the same PC, times at full speed differ by up to 2× from one run to the next (the CPU's clock varies). Compare
+  a change with runs before and after it, on the same machine in one session, not with the recorded baseline.
 
 ## Rules
 

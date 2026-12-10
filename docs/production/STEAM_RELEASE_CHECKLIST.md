@@ -20,7 +20,7 @@ the integration itself happens in M9.
 | Save versioning and migration | None | M1: T-003 | Every later milestone keeps migrations | — |
 | Accessibility options | Reduced motion override (`System`/`On`/`Off`) and screen shake switch in Settings (T-009); labelled controls | M1: screen shake toggle and reduced motion override (done, T-009) | M8: text size, assists (Q-015), colour-blind review of telegraphs | Settings |
 | Localisation-ready | Inline strings (TD-007) | M2: new text in string tables | M8: all text migrated; M9: languages (Q-009) | — |
-| Performance | Counters exist; no baseline | M1: baseline (T-012) | M8: budgets met on the Steam Deck | — |
+| Performance | `npm run perf` and a baseline within the proposed budgets on the development PC, also with its CPU throttled 4× (T-012) | M1: baseline (T-012, done) | M8: budgets met on the Steam Deck | — |
 | Error handling, crash prevention | A load failure shows a message and a way back | M1: no silent save loss | M8: an error boundary around the loop; crash logs in the desktop build | Desktop wrapper |
 | Onboarding, tutorials | A safe start, one-time tips, diegetic hints | M2: the vertical slice's first hour | M8 | — |
 | Pause menu | Built in T-009 (`Resume`, `Settings`, `Controls`, `Return to title`; D-034) | M1: T-009 (done) | — | UI components |

@@ -39,7 +39,7 @@ src/main.ts
  │           └─ generated/aurelheim-atlas.ts
  └─ engine/gamepad.ts, engine/rng.ts, scripts/settings.ts, scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
 scripts/build-art.ts ── scripts/art/*, scripts/lib/*  →  writes public/art/*, src/generated/*, public/favicon.svg
-scripts/smoke.ts, scripts/measure.ts ── scripts/lib/cdp.ts (headless Chromium/Edge over CDP)
+scripts/smoke.ts, scripts/measure.ts, scripts/perf.ts ── scripts/lib/cdp.ts (headless Chromium/Edge over CDP)
 tests/*.test.ts (incl. rng.test.ts) ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, engine/gamepad.ts, engine/rng.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/traps.ts, systems/arena.ts, systems/area.ts, systems/render.ts, systems/prompts.ts, systems/save.ts, scripts/settings.ts, scripts/sound.ts, generated/atlas.ts, scripts/lib/png-decode.ts
 ```
 

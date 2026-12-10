@@ -12,6 +12,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, Map/Esc panel, Esc pause menu → Return to title → second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + 4 pause views + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), pause menu / settings / persistence / live reduced-motion & screen-shake / panel-key & held-Esc checks, and full gamepad play/menus/prompts/focus-rings/disconnect, no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008, T-009, T-010 |
 | Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames), seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes) and full-descent seed replay (`browser.seedTrace`, 3 fresh pages) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-011, T-023–T-028 |
+| Performance benchmark | `npm run perf` (`scripts/perf.ts`, headless Chromium/Edge over CDP) | Frame rate, update and render times and the worst frame in the five benchmark scenes at 1× and 4× CPU, a save write's time, and `loop.perf` against the frames' own timings | `[IMPLEMENTED]` (T-012); budgets reported, not enforced |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
 | Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
 | Release QA | Platform checklists | Desktop builds, Steam features | `[PROPOSED]` M9 |
@@ -437,6 +438,40 @@ exiting non-zero on any mismatch:
   `npm run measure -- --update` alongside `tests/balance.test.ts`). This is a proposal and does not change the
   Definition of Done in `CLAUDE.md`.
 
+## Performance benchmark `[IMPLEMENTED]`
+
+`npm run perf` runs `scripts/perf.ts` (T-012), which shares `scripts/lib/cdp.ts` with the smoke test and measure. It
+plays the five benchmark scenes of [PERFORMANCE_STANDARDS.md](PERFORMANCE_STANDARDS.md#how-to-measure) in a dev
+build at `1280×720`, first at full speed and then with the CPU throttled 4×, in about 6 minutes:
+
+- **Each speed** gets a fresh page: it clears the save once the title is up, presses Begin, and wraps `g.update` and
+  `g.render` on the instance. The loop calls them through `this`, so the wrappers time exactly what `loop.perf`
+  times. Each scene reseeds `g.rng` (`20261212`) and is set up with the loop stopped:
+  - the town: the kingdom at the smith, a patrol from column 50 to 98;
+  - the Broken Cloister: the crypt at the cloister, a patrol under the crows;
+  - the Guardian: walks into the arena, then lands blows until phase two starts and the Guardian roars;
+  - the Silent Kingdom: enters Aurelheim the harness way, then patrols past its archers, swordsmen and sentinel;
+  - Aldric: walks into the court, ends his speech, triggers Phase II and ends his "Enough." line.
+- **The scripted player** walks between two columns, jumps every 100 steps and dashes every 230, and has its hearts
+  refilled every step, so it never falls.
+- **Each scene** times the browser's bare frame clock (with the loop stopped) before and after, then runs 3 s of
+  warm-up and 30 s recorded (`--seconds` 5 to 45, `--scene` to pick scenes).
+- **It fails** (exit 1) when, in a recorded frame, the player leaves the scene's bounds or area, the boss leaves its
+  phase or the fight ends, a panel or dialogue is open, the player falls, a transition starts or the loop stops; when
+  a scene misses what it should show (the camera travelling in the town, crows and their dives, the Guardian's and
+  Aldric's wind-ups, foes near the Silent Kingdom's camera, Aldric's hazards); when `loop.perf`'s averages differ
+  from the frames' own by more than 0.05 ms + 10%, or its worst frame is not the scene's; when the 4× throttle slows
+  a fixed workload less than 2.4×; or on any page error.
+- **It reports** the frame rate against the clock, the update time per step, the render time, the worst frame, the
+  dropped frames (over 1.5 clock intervals), their p99s, and a save write (`SaveManager.flush()`, 200 writes) against
+  the budgets, without failing.
+- Breaks proved in T-012: `L1`–`L4` (`loop.perf`'s four fields), `S1`–`S8` (the scenes, the scripted player, the
+  loop and the throttle), `G1` (no crows), `A1` and `A2` (arguments), and `B1` (a 7 ms wait in every render,
+  reported over budget with exit 0).
+- `[PROPOSED]` Run `npm run perf` before and after a change that could cost frame time (rendering, lighting,
+  particles, new foes or systems), on the same machine in one session. This is a proposal and does not change the
+  Definition of Done in `CLAUDE.md`.
+
 ## What needs a test `[PROPOSED]`
 
 - **Always:** a new foe or attack (R-C1–R-C3), a new checkpoint or spawn (R-C5), physics changes (R-C6), save
@@ -550,6 +585,8 @@ g.loop.start();                             // hand the clock back
 - **To drive a gamepad by hand:** replace `navigator.getGamepads` before load (as `scripts/smoke.ts` step 9 does via
   `Page.addScriptToEvaluateOnNewDocument`) so it reads `window.__pad` (`{ buttons: number[17], axes: number[4] } | null`)
   with `mapping: 'standard'`, then dispatch `new Event('gamepadconnected')` once `window.__pad` is set.
+- **To time frames** the way `loop.perf` does, wrap `g.update` and `g.render` on the instance (the loop calls them
+  through `this`), as `scripts/perf.ts` does. Set `g.loop.perf.worst = 0` when a scene starts.
 - **Use it for** exact situations (a frame-perfect dash through an attack, a boss phase) and for measuring. It does
   not replace playing by hand.
 - In a narrow browser pane, real-size screenshots need a larger window or a headless browser.
