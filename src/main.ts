@@ -14,6 +14,7 @@ import { sfx } from './scripts/sound.ts';
 import { applyMotionAttribute, onSettingsChange } from './scripts/settings.ts';
 import { startAdventure } from './game/index.ts';
 import { usePads } from './game/engine/gamepad.ts';
+import { parseSeed } from './game/engine/rng.ts';
 
 // Art URLs as CSS custom properties, e.g. var(--art-bonfire). Made absolute so
 // they resolve the same from every stylesheet that uses them.
@@ -51,7 +52,7 @@ async function start(viaPad = false): Promise<void> {
   spinner.hidden = false;
   sfx('open');
   try {
-    stop = await startAdventure(stage, { onExit: quit, usingPad: viaPad });
+    stop = await startAdventure(stage, { onExit: quit, usingPad: viaPad, seed: devSeed() });
     spinner.hidden = true;
     unlock('awakened');
   } catch (err) {
@@ -62,6 +63,12 @@ async function start(viaPad = false): Promise<void> {
   } finally {
     loading = false;
   }
+}
+
+/** Dev builds can replay a game from its seed with `?seed=123` (T-011, D-014); production builds always roll a new one. */
+function devSeed(): number | undefined {
+  if (!import.meta.env.DEV) return undefined;
+  return parseSeed(new URLSearchParams(location.search).get('seed')) ?? undefined;
 }
 
 function quit(): void {

@@ -1,6 +1,7 @@
 /** Adventure Mode: world simulation, rendering and interaction. */
 import { Loop, Input, Renderer, Particles, type Action } from './engine/core.ts';
 import { padActions, usePads, type PadFrame } from './engine/gamepad.ts';
+import { createRng, randomSeed, type Rng } from './engine/rng.ts';
 import { Cell, type Body } from './engine/physics.ts';
 import { PLAYER_BODY, PLAYER_HEALTH } from './data/player.ts';
 import { BLESSINGS, BLESSING_LIST, RELICS, type BlessingId } from './data/relics.ts';
@@ -83,9 +84,15 @@ export interface GameOptions {
   onExit: () => void;
   /** Begin was pressed on a gamepad, so prompts start with its buttons (T-010). */
   usingPad?: boolean;
+  /** The seed for gameplay randomness, a whole number from 0 to 4,294,967,295; a random one when left out (T-011). */
+  seed?: number;
 }
 
 export class Game {
+  /** The seed this game's gameplay randomness started from (D-014, T-011): `__game.seed` in dev builds. */
+  readonly seed: number;
+  /** Gameplay randomness: spawn groups, drops, relic order, the blessing and foe choices. Test harnesses may swap it. */
+  rng: Rng;
   private ui: GameUI;
   private hud: Hud;
   private input: Input;
@@ -168,6 +175,8 @@ export class Game {
 
   constructor(stage: HTMLElement, img: Images, opts: GameOptions) {
     this.opts = opts;
+    this.seed = (opts.seed ?? randomSeed()) >>> 0;
+    this.rng = createRng(this.seed);
     const signal = this.ac.signal;
     this.input = new Input(signal);
     this.input.usingPad = Boolean(opts.usingPad);

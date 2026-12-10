@@ -817,6 +817,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     const result = await cdp.evaluate<Record<string, unknown>>(`(() => {
       const DT = 1 / 60;
       const g = window.__game;
+      g.rng = { next: () => Math.random() }; // gameplay draws follow this page's Math.random stub (T-011)
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
@@ -1235,6 +1236,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     const spawns = await cdp.evaluate<Record<string, unknown>>(`(async () => {
       const DT = 1 / 60;
       const g = window.__game;
+      g.rng = { next: () => Math.random() }; // gameplay draws follow this page's Math.random stub (T-011)
       const ar = g.bossArena;
       g.loop.stop();
 
@@ -1345,6 +1347,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     const trace = await cdp.evaluate<Record<string, string[]>>(`(() => {
       const DT = 1 / 60;
       const g = window.__game;
+      g.rng = { next: () => Math.random() }; // gameplay draws follow this page's Math.random stub (T-011)
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
@@ -1678,6 +1681,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     const combatTrace = await cdp.evaluate<Record<string, string[]>>(`(async () => {
       const DT = 1 / 60;
       const g = window.__game;
+      g.rng = { next: () => Math.random() }; // gameplay draws follow this page's Math.random stub (T-011)
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
@@ -2313,6 +2317,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     const lootTrace = await cdp.evaluate<Record<string, string[]>>(`(async () => {
       const DT = 1 / 60;
       const g = window.__game;
+      g.rng = { next: () => Math.random() }; // gameplay draws follow this page's Math.random stub (T-011)
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
@@ -2866,6 +2871,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const DT = 1 / 60;
       const T = 16;
       const g = window.__game;
+      g.rng = { next: () => Math.random() }; // gameplay draws follow this page's Math.random stub (T-011)
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
@@ -3359,6 +3365,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const DT = 1 / 60;
       const T = 16;
       const g = window.__game;
+      g.rng = { next: () => Math.random() }; // gameplay draws follow this page's Math.random stub (T-011)
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
@@ -3894,6 +3901,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const DT = 1 / 60;
       const T = 16;
       const g = window.__game;
+      g.rng = { next: () => Math.random() }; // gameplay draws follow this page's Math.random stub (T-011)
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
@@ -4442,6 +4450,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const DT = 1 / 60;
       const T = 16;
       const g = window.__game;
+      g.rng = { next: () => Math.random() }; // gameplay draws follow this page's Math.random stub (T-011)
       const pc = g.pc;
       const cb = g.combat;
       const lt = g.loot;
