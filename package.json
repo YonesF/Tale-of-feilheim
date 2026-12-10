@@ -11,7 +11,8 @@
     "check": "tsc",
     "test": "node --test \"tests/**/*.test.ts\"",
     "smoke": "node scripts/smoke.ts",
-    "measure": "node scripts/measure.ts"
+    "measure": "node scripts/measure.ts",
+    "perf": "node scripts/perf.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
