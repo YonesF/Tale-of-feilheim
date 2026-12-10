@@ -1247,7 +1247,7 @@ export class Game {
         );
       }
       if (this.bossArena.arena === 'fight' && !this.defeatSeq && !this.combat.dying) {
-        this.hud.showBoss('King Aldric · The Radiant Sovereign', king.hp / king.maxHp, king.phase >= 2 ? 'aldric2' : 'aldric1');
+        this.hud.showBoss('King Aldric · The Radiant Sovereign', king.hp / king.maxHp, king.bossPhase >= 2 ? 'aldric2' : 'aldric1');
       }
       return;
     }

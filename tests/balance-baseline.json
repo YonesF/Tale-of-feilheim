@@ -614,7 +614,7 @@
           "damage": 1,
           "state": "waiting",
           "facing": -1,
-          "phase": 1,
+          "phase": 5.260499047581106,
           "isBoss": true,
           "isGameAldric": true,
           "hasOnPhase2": true,

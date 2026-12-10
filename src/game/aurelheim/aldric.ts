@@ -43,7 +43,8 @@ export const ALDRIC_PATIENCE = ALDRIC.phase2Patience;
 export class KingAldric extends Foe {
   readonly kind = 'aldric' as const;
   private b: Body;
-  phase: 1 | 2 | 3 = 1;
+  /** Which phase of the fight he is in. Named apart from `Foe.phase`, the idle animation offset every foe rolls (TD-021). */
+  bossPhase: 1 | 2 | 3 = 1;
   private stride = 0;
   private lastAttacks: string[] = [];
   private wardHits = 0;
@@ -141,7 +142,7 @@ export class KingAldric extends Foe {
     if (dist < ALDRIC.ai.slashRange) pool.push('slashWind', 'slashWind', 'dominionWind');
     else pool.push('judgmentWind', 'crownWind', 'walk');
     if (dist >= ALDRIC.ai.dominionRangeMin) pool.push('dominionWind', 'crownWind');
-    if (this.phase === 1 && this.hp < ALDRIC_MAX_HP - ALDRIC.ai.wardHpDropThreshold && this.lastAttacks[0] !== 'ward') pool.push('ward');
+    if (this.bossPhase === 1 && this.hp < ALDRIC_MAX_HP - ALDRIC.ai.wardHpDropThreshold && this.lastAttacks[0] !== 'ward') pool.push('ward');
 
     let next = pool[Math.floor(w.rng.next() * pool.length)];
     if (this.lastAttacks.length >= ALDRIC.ai.maxConsecutiveRepeats && this.lastAttacks[0] === next && this.lastAttacks[1] === next) {
@@ -163,7 +164,7 @@ export class KingAldric extends Foe {
   triggerPhase2(w: World): void {
     if (this.phase2Triggered) return;
     this.phase2Triggered = true;
-    this.phase = 2;
+    this.bossPhase = 2;
     this.wardHits = 0;
     this.set('phase2Shift');
     w.shake(0.38);
@@ -180,7 +181,7 @@ export class KingAldric extends Foe {
   triggerFinalDefeat(w: World, earned = true): void {
     if (this.finalTriggered) return;
     this.finalTriggered = true;
-    this.phase = 3;
+    this.bossPhase = 3;
     this.wardHits = 0;
     this.set('finalCast');
     w.shake(0.5);
@@ -202,8 +203,8 @@ export class KingAldric extends Foe {
     const px = p.x + p.w / 2;
     const dx = px - this.x;
     const b = this.b;
-    const tempo = this.phase >= 2 ? ALDRIC.phase2.tempoMultiplier : 1;
-    const crimson = this.phase >= 2;
+    const tempo = this.bossPhase >= 2 ? ALDRIC.phase2.tempoMultiplier : 1;
+    const crimson = this.bossPhase >= 2;
     let vx = 0;
 
     if (w.playerActive && this.state !== 'phase2Shift' && this.state !== 'finalCast') {
@@ -214,7 +215,7 @@ export class KingAldric extends Foe {
         return;
       }
       // …and in Phase II his patience runs out, so the duel always reaches its end.
-      if (this.phase === 2) {
+      if (this.bossPhase === 2) {
         this.phase2Elapsed += dt;
         if (this.phase2Elapsed > ALDRIC_PATIENCE) {
           this.triggerFinalDefeat(w, false);
@@ -341,14 +342,14 @@ export class KingAldric extends Foe {
       this.aegisFlash = 0.18;
       w.sfx('clang');
       w.shove(this.x, ALDRIC.defence.aegisShoveForce);
-      w.burst(this.x - dir * 10, this.y - 26, 7, this.phase >= 2 ? CRIMSON_FX : GOLD_FX, 95, 3, 0.32);
+      w.burst(this.x - dir * 10, this.y - 26, 7, this.bossPhase >= 2 ? CRIMSON_FX : GOLD_FX, 95, 3, 0.32);
       return false;
     }
 
     // Clamp at ALDRIC_FINAL_HP so his bar visibly drops, then triggers the deterministic historical climax!
     this.hp = Math.max(ALDRIC_FINAL_HP, this.hp - dmg);
     this.flash = 0.1;
-    w.burst(this.x, this.y - 28, 6, this.phase >= 2 ? CRIMSON_FX : GOLD_FX, 85, 3, 0.4);
+    w.burst(this.x, this.y - 28, 6, this.bossPhase >= 2 ? CRIMSON_FX : GOLD_FX, 85, 3, 0.4);
 
     if (!this.phase2Triggered && this.hp <= ALDRIC_PHASE2_HP) {
       this.triggerPhase2(w);
@@ -409,7 +410,7 @@ export class KingAldric extends Foe {
     // Subtle unmistakable crimson eye glow (intensifies in Phase II, III & StandOver!)
     const eyeX = this.x + this.facing * 2 - camX;
     const eyeY = this.y - 42 - camY;
-    const eyeAlpha = this.phase >= 2 || this.state === 'standOver' ? 0.55 + Math.sin(time * 5) * 0.15 : 0.24;
+    const eyeAlpha = this.bossPhase >= 2 || this.state === 'standOver' ? 0.55 + Math.sin(time * 5) * 0.15 : 0.24;
     r.glow('glow.crimson', eyeX, eyeY, eyeAlpha);
   }
 }

@@ -324,7 +324,7 @@ const HARNESS = String.raw`(async () => {
       king.triggerPhase2(g.api);
       if (g.ui.busy) g.ui.endDialogue();
       for (let i = 0; i < 600 && king.state === 'phase2Shift'; i++) step(1);
-      if (king.phase !== 2) throw new Error('aldric: Phase II did not start');
+      if (king.bossPhase !== 2) throw new Error('aldric: Phase II did not start');
       bot = patrol(256 * T, 277 * T);
       const attacks = windUps(king);
       watch = (seen) => {
@@ -334,7 +334,7 @@ const HARNESS = String.raw`(async () => {
         most(seen, 'beams', g.auBeams.length);
         most(seen, 'runes', g.auRunes.length);
         if (g.bossArena.arena !== 'fight') return 'the fight ended (' + g.bossArena.arena + ')';
-        if (king.phase !== 2) return 'Aldric left Phase II (phase ' + king.phase + ')';
+        if (king.bossPhase !== 2) return 'Aldric left Phase II (phase ' + king.bossPhase + ')';
         if (!inside(254 * T, 279 * T)) return 'left the court (x ' + Math.round(centre()) + ')';
         return playing();
       };

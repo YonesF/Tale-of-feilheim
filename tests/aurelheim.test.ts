@@ -233,7 +233,7 @@ test('King Aldric progresses cleanly through Phase I -> Phase II -> Phase III wi
   // Untouchable while waiting for confrontation dialogue
   assert.equal(king.hit(1, 1, w), false);
   king.beginBattle();
-  assert.equal(king.phase, 1);
+  assert.equal(king.bossPhase, 1);
 
   // Radiant Aegis: a blow while he stands composed is turned aside, no damage
   king.state = 'idle';
@@ -247,7 +247,7 @@ test('King Aldric progresses cleanly through Phase I -> Phase II -> Phase III wi
     king.state = 'castRecover';
     assert.equal(king.hit(1, 1, w), true);
   }
-  assert.equal(king.phase, 2, 'must shift to Phase II at threshold');
+  assert.equal(king.bossPhase, 2, 'must shift to Phase II at threshold');
   assert.equal(p2Count, 1, 'onPhase2 must fire exactly once');
   assert.equal(finalCount, 0);
 
@@ -256,7 +256,7 @@ test('King Aldric progresses cleanly through Phase I -> Phase II -> Phase III wi
     king.state = king.hp % 2 ? 'slashRecover' : 'judgmentWind';
     assert.equal(king.hit(1, 1, w), true);
   }
-  assert.equal(king.phase, 3, 'must shift to Phase III at final threshold');
+  assert.equal(king.bossPhase, 3, 'must shift to Phase III at final threshold');
   assert.equal(king.hp, ALDRIC_FINAL_HP);
   assert.equal(finalCount, 1, 'onFinalOverwhelm must fire exactly once');
   assert.equal(earned, true, 'forcing the threshold earns the skilled recognition');
@@ -284,11 +284,11 @@ test("King Aldric's Phase II patience ends a duel the player only evades", () =>
     king.state = 'castRecover';
     king.hit(1, 1, w);
   }
-  assert.equal(king.phase, 2);
+  assert.equal(king.bossPhase, 2);
   // From here the player only evades: no blow ever lands again.
   for (let i = 0; i < 60 * (ALDRIC_PATIENCE + 5) && earned === null; i++) king.update(DT, w);
   assert.equal(earned, false, 'his patience must end the duel, without the skilled recognition');
-  assert.equal(king.phase, 3);
+  assert.equal(king.bossPhase, 3);
   assert.ok(w.barks.length >= 1, 'he speaks as the final judgment begins');
 });
 

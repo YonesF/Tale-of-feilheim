@@ -636,7 +636,7 @@ function measureNode(): Record<string, unknown> {
       let hits = 0;
       let phase2AtHp: number | null = null;
       let finalAtHp: number | null = null;
-      while (a.phase < 3 && hits < 200) {
+      while (a.bossPhase < 3 && hits < 200) {
         if (a.state === 'phase2Shift') {
           a.update(DT, w);
           continue;
@@ -646,8 +646,8 @@ function measureNode(): Record<string, unknown> {
         a.t = 0;
         if (a.hit(dmg, 1, w)) {
           hits++;
-          if (a.phase === 2 && phase2AtHp === null) phase2AtHp = a.hp;
-          if (a.phase === 3 && finalAtHp === null) finalAtHp = a.hp;
+          if (a.bossPhase === 2 && phase2AtHp === null) phase2AtHp = a.hp;
+          if (a.bossPhase === 3 && finalAtHp === null) finalAtHp = a.hp;
         }
       }
       return { hits, phase2AtHp, finalAtHp };
@@ -660,7 +660,7 @@ function measureNode(): Record<string, unknown> {
       const w = makeWorld(300);
       const a = new KingAldric(400, floorY, MATH_RNG);
       a.beginBattle();
-      a.phase = phase;
+      a.bossPhase = phase;
       a.state = 'slashWind';
       a.t = 0;
       let slashWindFrames = 0;
@@ -670,7 +670,7 @@ function measureNode(): Record<string, unknown> {
       }
       const aOrb = new KingAldric(400, floorY, MATH_RNG);
       aOrb.beginBattle();
-      aOrb.phase = phase;
+      aOrb.bossPhase = phase;
       aOrb.state = 'crownWind';
       aOrb.t = 0;
       for (let i = 0; i < 100 && w.projectiles.length === 0; i++) aOrb.update(DT, w);
@@ -3575,7 +3575,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         let bossPart = '';
         if (g.area.id === 'aurelheim' && g.aldric) {
           const k = g.aldric;
-          bossPart = 'A,' + k.x + ',' + k.hp + ',' + k.phase + ',' + k.state;
+          bossPart = 'A,' + k.x + ',' + k.hp + ',' + k.bossPhase + ',' + k.state;
         } else if (ar.boss) {
           const b = ar.boss;
           bossPart = 'G,' + b.x + ',' + b.y + ',' + b.hp + ',' + b.state + ',' + (b.dead ? 1 : 0) + ',' + (b.gone ? 1 : 0) + ',' + (b.phase2 ? 1 : 0);

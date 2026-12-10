@@ -173,10 +173,11 @@ test("spawning rolls each foe's start from ctx.rng in order, never from Math.ran
       const rolls = [0.4, 0.3];
       let draws = 0;
       const rng: Rng = { next: () => rolls[draws++] ?? assert.fail(`${kind} rolled more than twice`) };
-      const foe = registry.spawn(kind, 320, 192, { tileSize: T, flags: {}, rng }) as unknown as { phase: number; facing: number; wait: number };
+      const foe = registry.spawn(kind, 320, 192, { tileSize: T, flags: {}, rng }) as unknown as { phase: number; facing: number; wait: number; bossPhase: number };
       assert.equal(draws, expected[kind], `${kind} rolls`);
-      // King Aldric's own phase (his fight's, starting at 1) replaces the roll, which he still makes.
-      assert.equal(foe.phase, kind === 'aldric' ? 1 : 4, `${kind} phase`);
+      // King Aldric too: his fight's phase is `bossPhase` (TD-021), so it no longer replaces his roll.
+      assert.equal(foe.phase, 4, `${kind} phase`);
+      if (kind === 'aldric') assert.equal(foe.bossPhase, 1, 'his fight starts in Phase I');
       if (kind === 'skeleton') assert.equal(foe.facing, -1, 'the second roll (0.3) faces it left');
       if (kind === 'crow') assert.equal(foe.wait, CROW.hover.waitMin + 0.3 * CROW.hover.waitSpan, 'the second roll sets its first wait');
     }
