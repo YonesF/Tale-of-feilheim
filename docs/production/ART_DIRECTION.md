@@ -94,8 +94,8 @@ King Aldric much taller. A new enemy fits this scale.
 5. One realm, one look: tiles, backdrop and ambient life change together.
 6. Canvas text uses the game's fonts. The "Wake up." echo uses the pixel font, Pixel Operator, at 14px: with its
    114% size-adjust that is its 16px design size, the size it draws sharpest at (`ECHO_FONT` in
-   `src/game/systems/render.ts`, T-018). `[LIMITATION]` Aurelheim's knight barks are still drawn in
-   `bold 7px monospace` (TD-036).
+   `src/game/systems/render.ts`, T-018). Aurelheim's knight barks use the same font and wrap between words to fit
+   a narrow view (`BARK_FONT` and `wrapBark()` in `src/game/aurelheim/render.ts`, T-029).
 
 ## Pipeline `[IMPLEMENTED]`
 

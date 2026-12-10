@@ -3,6 +3,35 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-10: The knight barks in the game's font (T-029)
+
+### Changed
+
+- TD-036 (`d13f6f9`): Aurelheim's knight barks are drawn in `BARK_FONT`, `14px "Pixel Operator", ui-monospace,
+  monospace` (exported from `src/game/aurelheim/render.ts`), not `bold 7px monospace`. It is the echo's font at the
+  same 16px design size, so the barks no longer depend on the system's monospace font.
+- At that size King Aldric's longest bark ("You fight well. Now see what you were fighting.") was wider than a
+  portrait phone's view, 195 art pixels. `wrapBark()` now breaks a bark between words to fit the view, and its pill
+  grows one `BARK_LINE` (13 px) a line. The pill clears the capitals and descenders by 2 px.
+- `src/game/aurelheim/render.ts` kept its CRLF line endings.
+- New `tests/barks.test.ts` (4 tests): the font, `wrapBark()`, and a wrapped bark inside a 195 px view. No
+  `npm run measure` trace draws a bark, so `tests/balance-baseline.json` did not change.
+- Docs updated for T-029 done and TD-036 paid: `docs/production/ART_DIRECTION.md`, `docs/TECHNICAL_DEBT.md`,
+  `docs/TECHNICAL_ARCHITECTURE.md`, `docs/production/TESTING_AND_QA.md`, `docs/DEVELOPMENT_STATUS.md`,
+  `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and
+  `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 141/141 pass. `npm run build`: clean, with no `bold 7px` left in the
+  Aurelheim chunk. `npm run smoke`: 9/9 pass. `npm run measure`: exact match with the unchanged baseline.
+- Screenshots of the barks in a dev build, at 1280×720 and on a 390×844 portrait view (3× pixel ratio): Pixel
+  Operator on one line, and Aldric's long bark wrapped onto two lines inside the narrow view.
+- Breaks `K1`–`K7` (the font, the wrapping, the line spacing and the pill) fail `tests/barks.test.ts`; all
+  were reverted.
+- `git ls-files --eol`: every changed file `i/lf`; `src/game/aurelheim/render.ts` stays `w/crlf` on disk, the
+  rest `w/lf`; all local doc links and anchors resolve.
+
 ## 2026-12-10: The Aldric header and the echo's font (T-013, T-018)
 
 ### Fixed

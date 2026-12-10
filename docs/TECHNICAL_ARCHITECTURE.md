@@ -42,7 +42,7 @@ scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, per
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
 public/licenses/         the fonts' licence texts and README.txt, copied into every build
-tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, combat.test.ts, foe-registry.test.ts, gamepad.test.ts, licenses.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, traps.test.ts, balance-baseline.json
+tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, barks.test.ts, combat.test.ts, foe-registry.test.ts, gamepad.test.ts, licenses.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, traps.test.ts, balance-baseline.json
 ```
 
 ## Runtime flow
@@ -232,7 +232,7 @@ update code and its defeat sequence still live in `Game` (TD-005).
 2. Back entities, such as façades (`drawEnt()`).
 3. The cached tile layer (`tileCache` via `blitCache()`) and the dynamic tiles (`drawDynamicTiles()` or `au.drawDynamicTiles()`).
 4. Front entities (`drawEnt()`), Aurelheim ambient life (`au.drawAmbientLife()`), pickups (`Loot.drawPickups()`) and foes (culled to 60 px outside the view).
-5. Shockwaves (`BossArena.drawShocks()`) and Aurelheim's combat effects (`au.drawCombatFx()`).
+5. Shockwaves (`BossArena.drawShocks()`) and Aurelheim's combat effects (`au.drawCombatFx()`), with the knight barks in `BARK_FONT`, wrapped to the view (T-029).
 6. The player: afterimages, the sprite, the slash (`PlayerController.draw()`).
 7. Particles (`Particles.draw()`).
 8. Crypt darkness (`drawDarkness()` with sky shafts, lights and `RIM` lit edges), glows (player lantern outside Aurelheim, entity glows within 80 px, pickup glows) and ground fog (Feilheim outdoors).
