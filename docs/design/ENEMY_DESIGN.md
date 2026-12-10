@@ -71,7 +71,7 @@ placeholder name and design.
 
 ```ts
 // src/game/combat/registry.ts (no browser globals)
-interface FoeSpawnContext { readonly tileSize: number; readonly flags: Readonly<Record<string, boolean>> }
+interface FoeSpawnContext { readonly tileSize: number; readonly flags: Readonly<Record<string, boolean>>; readonly rng: Rng }
 interface FoeDef { readonly kind: FoeKind }                         // stats stay in src/game/data/
 interface FoeRegistryEntry { readonly def: FoeDef; create(x: number, y: number, ctx: FoeSpawnContext): Foe }
 // FoeRegistry maps open string FoeKind ids → stateless entries; unknown kinds spawn nothing.
@@ -89,9 +89,10 @@ interface FoeRegistryEntry { readonly def: FoeDef; create(x: number, y: number, 
   3. Add one stateless `{ def: { kind }, create(x, y, ctx) }` entry to `FEILHEIM_FOES` or `AURELHEIM_FOES`. No edits to
      `Game` or `world/types.ts` are needed.
   4. When placing the foe in an area, that area's spawn snapshot (and the seeded random `phase` values of foes spawned
-     after it) changes, so `npm run measure` will fail until you run `npm run measure -- --update`. Verify that only
-     `browser.spawns.<area>` changed in `tests/balance-baseline.json`, then commit the refreshed baseline together with
-     the placement.
+     after it) changes, and placing a foe in the crypt also shifts every later roll in `browser.seedTrace`, so
+     `npm run measure` will fail until you run `npm run measure -- --update`. Verify that only
+     `browser.spawns.<area>` and, for the crypt, `browser.seedTrace` changed in `tests/balance-baseline.json`, then
+     commit the refreshed baseline together with the placement.
 
 **`[PROPOSED]` (M2+):**
 

@@ -52,7 +52,8 @@ choice.
 | The order relics come in | Lore, NPCs, story beats |
 | Soul amounts, flask drops, foe idle phases | Secrets and their hints |
 
-All of it uses `Math.random()`: no seed, no reproduction (TD-018).
+All of it rolls from one seeded stream per game (`src/game/engine/rng.ts`, T-011, D-014), so the same seed and the same
+play give the same game. Particles, sound and props' idle animation stay on `Math.random()`.
 
 ## Proposed design `[PROPOSED]` (D-008, D-009, D-014)
 
@@ -116,10 +117,12 @@ stay challenging (R-D2).
 
 ### Seeds (D-014)
 
-Every descent has a seed. It is shown on the end screen and can be replayed for testing and bug reports. A seed you
-can type in yourself, and daily seeds, are P4.
+`[PARTIAL]` Today every game rolls a 32-bit seed (`src/game/engine/rng.ts`, T-011): dev builds can replay one with
+`?seed=`, and `window.__game.seed` shows it. A seed per descent, shown on the end screen and recorded in bug reports,
+comes with M2's descents (TD-035). A seed you can type in yourself, and daily seeds, stay P4.
 
 ## Dependencies
 
-Seeded RNG (TD-018), registries (TD-004), the realm module interface (D-015), the item model and inventory (for
-unsecured items), and save v1 (to record descent state for resuming after a crash).
+Seeded RNG is done (T-011, D-014; a stream per descent is TD-035). Still needed: registries (TD-004), the realm module
+interface (D-015), the item model and inventory (for unsecured items), and save v1 (to record descent state for resuming
+after a crash).

@@ -88,12 +88,12 @@ which unlocks services and shortcuts, and follow the main story of memory and fa
 | Levels, attributes | `[PROPOSED]` | [PLAYER_PROGRESSION](design/PLAYER_PROGRESSION.md) | Balance config, save v1 |
 | Abilities and skill tree | `[PROPOSED]` | [SKILL_TREE](design/SKILL_TREE.md) | Combat, progression |
 | Equipment | `[PROPOSED]` | [WEAPONS_AND_ARMOR](design/WEAPONS_AND_ARMOR.md) | Items, inventory, modifiers |
-| Items and loot | `[PROPOSED]` | [ITEMIZATION_AND_LOOT](design/ITEMIZATION_AND_LOOT.md) | Item data model, seeded RNG |
+| Items and loot | `[PROPOSED]` | [ITEMIZATION_AND_LOOT](design/ITEMIZATION_AND_LOOT.md) | Item data model, seeded RNG *(done, T-011)* |
 | Inventory | `[PROPOSED]` | [INVENTORY_SYSTEM](design/INVENTORY_SYSTEM.md) | Item data model, save v1, UI components |
 | Merchants and economy | `[PROPOSED]` | [ECONOMY_AND_MERCHANTS](design/ECONOMY_AND_MERCHANTS.md) | Inventory, souls |
 | Crafting and upgrades | `[PROPOSED]` | [CRAFTING_AND_UPGRADES](design/CRAFTING_AND_UPGRADES.md) | Equipment, materials |
 | Quests | `[PROPOSED]` | [QUEST_SYSTEM](design/QUEST_SYSTEM.md) | Flags in the save, dialogue |
-| Descents (roguelite runs) | `[PARTIAL]` | [ROGUELIKE_SYSTEMS](design/ROGUELIKE_SYSTEMS.md) | Seeded RNG, chamber assembly |
+| Descents (roguelite runs) | `[PARTIAL]` | [ROGUELIKE_SYSTEMS](design/ROGUELIKE_SYSTEMS.md) | Seeded RNG *(done, T-011; per-descent stream TD-035)*, chamber assembly |
 | Difficulty and balance | `[PARTIAL]`, tuned by hand | [DIFFICULTY_AND_BALANCE](design/DIFFICULTY_AND_BALANCE.md) | Balance config |
 | Endgame | `[PROPOSED]` | [ENDGAME](design/ENDGAME.md) | Everything above |
 

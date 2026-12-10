@@ -17,9 +17,9 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
   resolution extraction, D-027), T-024 (pickups, drops and urns extraction, D-028), T-025 (traps extraction, D-029),
   T-026 (arena and boss flow extraction, D-030), T-027 (area grid and dynamic tiles extraction, D-031), T-028
   (world renderer extraction, D-032; TD-001 paid), T-007 (BUG-001 panel overflow fix, D-033), T-008 (BUG-002 hidden
-  toasts), T-009 (pause menu, settings, volume buses and menu components, D-034; TD-031 paid) and T-010 (gamepad
-  support, D-035) are done; remaining open questions in [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for
-  the owner's answers.
+  toasts), T-009 (pause menu, settings, volume buses and menu components, D-034; TD-031 paid), T-010 (gamepad support,
+  D-035) and T-011 (seeded gameplay randomness, D-014; TD-018 paid) are done; remaining open questions in
+  [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
   in the index and marking binary files. Follow [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md#commits-implemented-d-023)
@@ -89,8 +89,8 @@ and the sound is synthesised with WebAudio. Full picture: [docs/TECHNICAL_ARCHIT
 | --- | --- |
 | `index.html`, `src/main.ts` | Title screen, the stage the game mounts into, achievement toasts |
 | `src/game/index.ts` | `startAdventure()`: loads the art, creates the `Game`, returns its teardown |
-| `src/game/game.ts` | `Game`: loop, simulation orchestration, camera, `buildArea()`/`enter()`, Aldric/Aurelheim glue, UI/gamepad glue (1,770 lines; TD-001 paid) |
-| `src/game/engine/` | Fixed-step loop, input, renderer, particles (`core.ts`); gamepad reading (`gamepad.ts`); tile physics (`physics.ts`); hitstop and shake (`feel.ts`); lighting (`light.ts`) |
+| `src/game/game.ts` | `Game`: loop, simulation orchestration, camera, `buildArea()`/`enter()`, Aldric/Aurelheim glue, UI/gamepad glue (1,789 lines; TD-001 paid) |
+| `src/game/engine/` | Fixed-step loop, input, renderer, particles (`core.ts`); gamepad reading (`gamepad.ts`); seeded gameplay randomness (`rng.ts`); tile physics (`physics.ts`); hitstop and shake (`feel.ts`); lighting (`light.ts`) |
 | `src/game/data/` | Typed, deep-frozen balance tables: `player.ts`, `relics.ts`, `drops.ts`, `feilheim.ts`, `aurelheim.ts` (lazy-loaded), `freeze.ts` |
 | `src/game/world/` | Areas as data: `areas.ts` (kingdom and interiors), `crypt.ts` (the Hollow Crypt), `types.ts` |
 | `src/game/combat/` | `FoeRegistry` (`registry.ts`), the `Foe` base class, Feilheim foes and `FEILHEIM_FOES` (`foes.ts`), hit boxes and the `World` API (`types.ts`) |
@@ -99,7 +99,7 @@ and the sound is synthesised with WebAudio. Full picture: [docs/TECHNICAL_ARCHIT
 | `src/scripts/` | Player settings (`settings.ts`), sound effects and volume buses (`sound.ts`), achievements, the `yf:` storage wrapper |
 | `src/content/` | Text the town's panels show (portfolio content, see Q-002) |
 | `scripts/` | Art painters (`art/`), PNG & CDP helpers (`lib/`), `build-art.ts`, `smoke.ts`, `measure.ts` |
-| `tests/` | Node test runner tests for combat fairness, physics, geometry, balance tables (`balance.test.ts` + `balance-baseline.json`), foe registry (`foe-registry.test.ts`), player controller (`player.test.ts`), combat resolution (`combat.test.ts`), pickups/loot (`pickups.test.ts`), traps (`traps.test.ts`), arena/boss flow (`arena.test.ts`), area grid (`area.test.ts`), world renderer (`render.test.ts`), player settings (`settings.test.ts`), gamepad input (`gamepad.test.ts`), control prompts (`prompts.test.ts`) and Save v1 |
+| `tests/` | Node test runner tests for combat fairness, physics, geometry, balance tables (`balance.test.ts` + `balance-baseline.json`), foe registry (`foe-registry.test.ts`), player controller (`player.test.ts`), combat resolution (`combat.test.ts`), pickups/loot (`pickups.test.ts`), traps (`traps.test.ts`), arena/boss flow (`arena.test.ts`), area grid (`area.test.ts`), world renderer (`render.test.ts`), player settings (`settings.test.ts`), gamepad input (`gamepad.test.ts`), control prompts (`prompts.test.ts`), seeded RNG (`rng.test.ts`) and Save v1 |
 
 ## Commands
 

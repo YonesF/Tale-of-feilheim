@@ -11,17 +11,17 @@ src/main.ts
  ├─ src/game/index.ts ── game.css, generated/atlas.ts, generated/art.ts, engine/core.ts (loadImage)
  │   └─ src/game/game.ts
  │       ├─ data/player.ts, data/relics.ts, data/drops.ts (── data/freeze.ts; no browser globals)
- │       ├─ engine/core.ts, engine/gamepad.ts (── engine/core.ts (types)), engine/physics.ts (re-exports PHYS from data/player.ts), engine/feel.ts, engine/light.ts
+ │       ├─ engine/core.ts, engine/gamepad.ts (── engine/core.ts (types)), engine/rng.ts (no imports), engine/physics.ts (re-exports PHYS from data/player.ts), engine/feel.ts, engine/light.ts
  │       ├─ world/areas.ts ── world/crypt.ts, generated/atlas.ts,
  │       │                    content/journey.ts, content/skills.ts ── lib/url.ts (import.meta.env)
- │       ├─ combat/registry.ts (FoeRegistry; no browser globals)
- │       ├─ combat/foes.ts ── data/feilheim.ts, combat/registry.ts (types), engine/core.ts (types), engine/physics.ts, combat/types.ts
+ │       ├─ combat/registry.ts ── engine/rng.ts (types) (FoeRegistry; no browser globals)
+ │       ├─ combat/foes.ts ── data/feilheim.ts, combat/registry.ts (types), engine/core.ts (types), engine/physics.ts, engine/rng.ts (types), combat/types.ts (── engine/rng.ts (types))
  │       ├─ systems/player.ts ── engine/physics.ts, data/player.ts, data/relics.ts, engine/core.ts (types), combat/types.ts (types), scripts/sound.ts (types) (PlayerController, PlayerHost; no browser globals)
  │       ├─ systems/combat.ts ── data/player.ts, data/relics.ts, combat/types.ts, engine/physics.ts (types), engine/feel.ts (types), combat/foes.ts (types), systems/player.ts (types), scripts/sound.ts (types) (PlayerCombat, CombatHost; no browser globals)
- │       ├─ systems/pickups.ts ── data/player.ts, data/relics.ts, data/drops.ts, combat/types.ts, engine/physics.ts (types), engine/core.ts (types), engine/feel.ts (types), engine/light.ts (types), systems/player.ts (types), systems/combat.ts (types), systems/save.ts (types), scripts/sound.ts (types) (Loot, LootHost; no browser globals)
+ │       ├─ systems/pickups.ts ── data/player.ts, data/relics.ts, data/drops.ts, combat/types.ts, engine/physics.ts (types), engine/core.ts (types), engine/feel.ts (types), engine/light.ts (types), engine/rng.ts (types), systems/player.ts (types), systems/combat.ts (types), systems/save.ts (types), scripts/sound.ts (types) (Loot, LootHost; no browser globals)
  │       ├─ systems/traps.ts ── engine/physics.ts, data/player.ts, combat/types.ts, engine/core.ts (types), engine/light.ts (types), systems/combat.ts (types), scripts/sound.ts (types) (Traps, TrapsHost; no browser globals)
  │       ├─ systems/arena.ts ── engine/physics.ts, data/feilheim.ts, combat/types.ts, engine/core.ts (types), engine/feel.ts (types), engine/light.ts (types), combat/foes.ts (types), systems/player.ts (types), systems/combat.ts (types), systems/save.ts (types), scripts/sound.ts (types) (BossArena, ArenaHost; no browser globals)
- │       ├─ systems/area.ts ── engine/physics.ts, data/player.ts, combat/types.ts, engine/core.ts (types), engine/feel.ts (types), engine/light.ts (types), world/types.ts (types), systems/player.ts (types), systems/save.ts (types), scripts/sound.ts (types) (AreaGrid, cellOfTile, AreaHost; no browser globals)
+ │       ├─ systems/area.ts ── engine/physics.ts, data/player.ts, combat/types.ts, engine/core.ts (types), engine/feel.ts (types), engine/light.ts (types), engine/rng.ts (types), world/types.ts (types), systems/player.ts (types), systems/save.ts (types), scripts/sound.ts (types) (AreaGrid, cellOfTile, AreaHost; no browser globals)
  │       ├─ systems/render.ts ── generated/atlas.ts, data/player.ts, engine/core.ts (types), engine/physics.ts (types), engine/feel.ts (types), engine/light.ts (types), combat/foes.ts (types), combat/types.ts (types), world/types.ts (types), systems/player.ts (types), systems/combat.ts (types), systems/pickups.ts (types), systems/traps.ts (types), systems/arena.ts (types), systems/area.ts (types), aurelheim/index.ts (types) (WorldRenderer, frameKey, tileHash, WorldRendererHost; no browser globals)
  │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types), engine/gamepad.ts, systems/widgets.ts
  │       ├─ systems/hud.ts ── data/relics.ts, generated/atlas.ts
@@ -34,13 +34,13 @@ src/main.ts
  │       ├─ scripts/sound.ts (── scripts/settings.ts, scripts/storage.ts), scripts/achievements.ts (── scripts/storage.ts)
  │       └─ aurelheim/index.ts   (type-only import; code loaded by dynamic import())
  │           ├─ data/aurelheim.ts (── data/freeze.ts; stays inside lazy chunk, exposed via AurelheimBundle.combat)
- │           ├─ aurelheim/world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts ── data/aurelheim.ts, combat/foes.ts (Foe, walk), combat/registry.ts (types), combat/types.ts
+ │           ├─ aurelheim/world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts ── data/aurelheim.ts, combat/foes.ts (Foe, walk), combat/registry.ts (types), combat/types.ts, engine/rng.ts (types)
  │           ├─ aurelheim/render.ts, audio.ts (── scripts/sound.ts audioGraph)
  │           └─ generated/aurelheim-atlas.ts
- └─ engine/gamepad.ts, scripts/settings.ts, scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
+ └─ engine/gamepad.ts, engine/rng.ts, scripts/settings.ts, scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
 scripts/build-art.ts ── scripts/art/*, scripts/lib/*  →  writes public/art/*, src/generated/*, public/favicon.svg
 scripts/smoke.ts, scripts/measure.ts ── scripts/lib/cdp.ts (headless Chromium/Edge over CDP)
-tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, engine/gamepad.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/traps.ts, systems/arena.ts, systems/area.ts, systems/render.ts, systems/prompts.ts, systems/save.ts, scripts/settings.ts, scripts/sound.ts, generated/atlas.ts, scripts/lib/png-decode.ts
+tests/*.test.ts (incl. rng.test.ts) ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, engine/gamepad.ts, engine/rng.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/traps.ts, systems/arena.ts, systems/area.ts, systems/render.ts, systems/prompts.ts, systems/save.ts, scripts/settings.ts, scripts/sound.ts, generated/atlas.ts, scripts/lib/png-decode.ts
 ```
 
 **Boundaries that hold today:**
@@ -145,7 +145,7 @@ flowchart LR
 | 4 | Balance data tables | — | Items, modifiers and difficulty all read values from data. Moving them later means touching every system twice |
 | 5 | Registries (foes, entity kinds) | Balance data | New content (elites, new realms) plugs in without editing `Game` |
 | 6 | Split of `game.ts`, in steps | Smoke test, registries | Every system after this one would otherwise grow the 2930-line class |
-| 7 | Seeded RNG | — | Loot tables and descents must be reproducible for testing and fairness checks |
+| 7 | Seeded RNG *(done, T-011, D-014; per-descent stream is TD-035)* | — | Loot tables and descents must be reproducible for testing and fairness checks |
 | 8 | Input sources and gamepad, UI components *(input sources & gamepad done, T-010; UI components except grid done, T-009)* | — | Inventory, shop and pause screens must work with a controller from the start; adding it afterwards means rebuilding them |
 | 9 | Item and effect model | Balance data, save v1 | Relics, equipment, consumables and blessings become one modifier system instead of string checks in `Game` (TD-016) |
 | 10 | Inventory, equipment, merchants, upgrades | Items, UI components, souls | The vertical slice's economy: souls finally have sinks |

@@ -3,6 +3,67 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-10: Seeded randomness for gameplay (T-011, D-014)
+
+### Added
+
+- `src/game/engine/rng.ts` and `tests/rng.test.ts` (`1c7aeaa`): pure, Node-safe seeded gameplay RNG (`Rng`,
+  `createRng()` using sfc32 seeded via a splitmix32-style mixer with 12 warm-up draws, `randomSeed()` using
+  `crypto.getRandomValues()` with a `Math.random()` fallback, `parseSeed()` for `0`–`4,294,967,295`, and `MAX_SEED`),
+  covered by 5 Node tests pinning generator replay, reference draws, uniformity, `randomSeed()` and `parseSeed()`.
+- Three Node determinism/spawn-roll tests (`4bcc508`): `tests/foe-registry.test.ts` (every registered foe rolls its
+  spawn start from `ctx.rng` in order and never from `Math.random()`), `tests/adventure.test.ts` (Guardian through both
+  phases, crow dives and six skeletons replay identically under two `Math.random()` noise streams and differ under
+  another seed), and `tests/aurelheim.test.ts` (same for King Aldric's duel).
+- `scripts/measure.ts` and `tests/balance-baseline.json` (`63a6244`): section 15 (`browser.seedTrace`) opens three fresh
+  pages (`?seed=20261210` under two `Math.random()` noise streams and `?seed=20261211`), clears the save once the title
+  loads (after the previous page's `pagehide` flush), verifies every gameplay draw against `createRng(g.seed)` (zero
+  strays) across a full crypt descent (descend, first shrine blessing, skirmish, urns, trial relic chest, Guardian),
+  and adds only `browser.seedTrace` to `tests/balance-baseline.json`.
+
+### Changed
+
+- Corrected T-010's recorded smoke time (`~19.3 s` → `~18 s`) and load-error button wording (`Back to the title
+  button`) in `docs/CHANGELOG.md`, `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md` and
+  `docs/production/TESTING_AND_QA.md` (`e20c133`).
+- `src/game/game.ts`, `src/main.ts` and `scripts/measure.ts` (`eeb256d`, keeping `game.ts` `w/crlf`): added
+  `GameOptions.seed`, `readonly Game.seed` and public `Game.rng` at the top of `Game`'s constructor; added dev-only
+  `devSeed()` reading `?seed=` in `src/main.ts` (stripped from production builds, which pass `seed: void 0` and contain
+  no `location.search`); routed `measure.ts`'s nine existing browser blocks' `g.rng` through `Math.random()`.
+- `src/game/combat/types.ts`, `registry.ts`, `foes.ts`, `src/game/aurelheim/foes.ts`, `aldric.ts`, `src/game/game.ts`,
+  `scripts/measure.ts` and `tests/{foe-registry,adventure,aurelheim,combat,arena}.test.ts` (`4bcc508`, keeping CRLF
+  files `w/crlf`): added `World.rng` (live getter on `Game.api`), `FoeSpawnContext.rng` and a third `rng: Rng`
+  constructor argument on every foe class, moving `Foe.phase`, skeleton facing/souls, crow waits/side/souls, Guardian
+  choices and King Aldric choices onto the game's RNG (`MATH_RNG` in `measure.ts`'s Node half).
+- `src/game/systems/pickups.ts`, `src/game/data/drops.ts`, `src/game/game.ts` and `tests/pickups.test.ts` (`69f2ee2`):
+  added live `LootHost.rng` getter, moved `drop()`, `relicFrom()`, `strikeUrns()` and `Game.rest()`'s first-shrine
+  blessing onto the game's RNG, and scripted `pickups.test.ts` with `Math.random()` throwing.
+- `src/game/systems/area.ts`, `src/game/game.ts` (now 1,789 lines) and `tests/area.test.ts` (`9ad4ef4`): added live
+  `AreaHost.rng` getter, moved `AreaGrid.build()`'s Fisher–Yates spawn-group shuffle onto `this.host.rng`, and scripted
+  `area.test.ts` with `Math.random()` throwing. Audited every remaining `Math.random()` in `src/` (particles, bursts,
+  sound, props' idle phases and `randomSeed()`'s fallback).
+- Docs updated for D-014 Implemented, TD-018 Paid, TD-035 logged and T-011 done (T-012 next): `docs/DECISION_LOG.md`,
+  `docs/TECHNICAL_DEBT.md`, `docs/CODING_STANDARDS.md`, `docs/design/ROGUELIKE_SYSTEMS.md`,
+  `docs/design/ENEMY_DESIGN.md`, `docs/CORE_DESIGN_RULES.md`, `docs/TECHNICAL_ARCHITECTURE.md`,
+  `docs/SYSTEM_DEPENDENCIES.md`, `docs/production/TESTING_AND_QA.md`, `docs/CURRENT_TASKS.md`,
+  `docs/DEVELOPMENT_STATUS.md`, `CLAUDE.md`, `docs/GAME_DESIGN_DOCUMENT.md`, `docs/DEVELOPMENT_ROADMAP.md`,
+  `docs/READING_ROADMAP.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean.
+- `npm test`: 132/132 pass (up from 124).
+- `npm run build`: clean (`art: 11 images, 136.1 KiB`; `dist/bundle/index-*.js` contains `seed:void 0` and no
+  `location.search`; separate `dist/bundle/aurelheim-*.js` lazy chunk preserved).
+- `npm run smoke`: 9/9 pass in ~18 s (Chrome).
+- `npm run measure`: exact match against `tests/balance-baseline.json` in ~7.5 s (diff against `06f6a47` adds only
+  `browser.seedTrace`: `replay.trace` `1553#3f143d8632f7e057`, `otherSeed.trace` `1357#bdfe6f6cf5610e50`).
+- All 26 intentional breaks (`G1`–`G15`, `W1`–`W5`, `R1`–`R4`, `C1`, `M1`) failed `npm test` and/or `npm run measure`
+  as expected (plus `npm run check` on `G1` and `R4`) and were reverted cleanly.
+- `git diff 06f6a47 --stat -- src scripts tests` matches the exact 2 new + 19 changed files; `git grep -c "Math\.random"
+  -- src` matches every expected count; CRLF preserved on the 7 existing CRLF files, LF on all other/new files and docs,
+  0 `w/mixed`; all local doc links and anchors resolve.
+
 ## 2026-12-10: Gamepad support and device-aware prompts (T-010, D-035)
 
 ### Added

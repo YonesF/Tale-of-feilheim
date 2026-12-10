@@ -8,10 +8,10 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1, player settings, gamepad input, control prompts | `[IMPLEMENTED]`, 124 tests |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1, player settings, gamepad input, control prompts, seeded RNG | `[IMPLEMENTED]`, 132 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, Map/Esc panel, Esc pause menu → Return to title → second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + 4 pause views + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), pause menu / settings / persistence / live reduced-motion & screen-shake / panel-key & held-Esc checks, and full gamepad play/menus/prompts/focus-rings/disconnect, no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008, T-009, T-010 |
-| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames) and seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-023–T-028 |
+| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames), seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes) and full-descent seed replay (`browser.seedTrace`, 3 fresh pages) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-011, T-023–T-028 |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
 | Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
 | Release QA | Platform checklists | Desktop builds, Steam features | `[PROPOSED]` M9 |
@@ -25,7 +25,9 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 - a rising skeleton can be struck once its bones gather, and keeps rising;
 - a skeleton still punishes standing in reach of its lunge;
 - every crypt checkpoint is a spawn point on solid ground, clear of waking foes;
-- the physics never leaves a body inside a wall.
+- the physics never leaves a body inside a wall;
+- crypt foes (the Guardian through both phases, a crow's dives and six skeletons) roll only from the world RNG, so one
+  seed replays identically under two `Math.random()` noise streams and another seed differs (T-011).
 
 **`tests/area.test.ts`:**
 
@@ -38,9 +40,10 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
     baseline;
   - crypt rims covering `#`, `B` and `=` beneath `.`, `^` or `t`, closing runs at the right edge, skipping row `0` and
     producing none outside the `crypt` theme;
-  - random entity groups drawing `members − 1` `Math.random()` values per group in `Object.entries` order (pinned with
-    distinct per-group rolls so reversed group order fails), keeping the first `n` after Fisher-Yates shuffle, keeping
-    ungrouped entities and preserving original entity order (including on real `crypt()`);
+  - random entity groups drawing `members − 1` spawn rolls per group from `AreaHost.rng` (with `Math.random()` throwing)
+    in `Object.entries` order (pinned with distinct per-group rolls so reversed group order fails), keeping the first `n`
+    after Fisher-Yates shuffle, keeping ungrouped entities and preserving original entity order (including on real
+    `crypt()`);
   - `groundBelow()`, `solidAt()` and `groundAt()` across ceilings, `OneWay`, `Solid`, `Air`, fallthrough (`rows × T`),
     all four corners and all four out-of-bounds edges (including `x`-edge checks winning over `r < 0`);
   - hollow wall reset from `flags.ossuary`, one hit per swing via `atk.hit` holding `cracked`, all four strict
@@ -91,7 +94,9 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 - the Gilded Champion's two-hit combo leads into a fair punish window;
 - Aldric moves through Phase I → II → III without a double trigger or softlock;
 - Aldric's Phase II patience ends a duel the player only evades;
-- the physics never traps a body inside a wall.
+- the physics never traps a body inside a wall;
+- King Aldric's duel rolls only from the world RNG, replaying identically under two `Math.random()` noise streams and
+  differing under another seed (T-011).
 
 **`tests/balance.test.ts`:**
 
@@ -124,7 +129,9 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 - checks each entry's `create(x, y, ctx)` produces a `Foe` matching `def.kind` and honours `ctx.tileSize` (Crow roam
   bounds) and `ctx.flags.guardian` (Guardian defeated state);
 - checks unknown/missing kinds spawn nothing (`null`), re-registering an identical entry is a no-op, conflicting
-  entries throw, and a standalone fake foe registers with only its own class, data and entry.
+  entries throw, and a standalone fake foe registers with only its own class, data and entry;
+- verifies every registered foe kind rolls its spawn start from `ctx.rng` in order (phase first, then skeleton facing
+  or crow initial wait) and never from `Math.random()` (T-011).
 
 **`tests/gamepad.test.ts`:**
 
@@ -148,9 +155,9 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
   `PlayerController`, real `SaveV1` and shared `Body` on a flat `TileMap`, asserting exact equality against
   `tests/balance-baseline.json` (`browser.drops` and `browser.health.flaskHeal`) where scenarios match:
   - `drop()` base count, Blessing of Souls multiplier applied before the 40-soul cap, flask roll always drawn after
-    souls, and exact `Math.random()` call order;
-  - `relicFrom()` selecting only missing relics in `RELIC_IDS` order with one `Math.random()` call (even when only one
-    is missing), and the fallback drop when all relics are held;
+    souls, and exact loot-roll order from `LootHost.rng` (with `Math.random()` throwing);
+  - `relicFrom()` selecting only missing relics in `RELIC_IDS` order with one loot roll from `LootHost.rng` (even when
+    only one is missing, with `Math.random()` throwing), and the fallback drop when all relics are held;
   - motion: gravity, `maxFall`, floor bounce snap/restitution/friction/`bounceMinVy`, magnet delay/radius/accel/drag,
     and no magnet pull while dying;
   - souls: collect delay and pre-move radius, `+1` and one save write per soul, `0.05 s` sfx throttle surviving area
@@ -161,8 +168,9 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
     Emberheart's extra heart (at full health and when hurt), duplicate guard, and `'relics'` achievement only once all
     four relics are held;
   - compaction running only above 60 entries while preserving untaken order;
-  - `strikeUrns()` breaking overlapping urns once per swing via `atk.hit`, drawing the soul count after the clay burst,
-    setting hitstop `0.03 s`, and matching baseline min/max urn drops.
+  - `strikeUrns()` breaking overlapping urns once per swing via `atk.hit`, rolling the soul count from `LootHost.rng`
+    after the clay burst (with `Math.random()` throwing), setting hitstop `0.03 s`, and matching baseline min/max urn
+    drops.
 
 **`tests/player.test.ts`:**
 
@@ -228,6 +236,18 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
     gradient geometry and stops, reuse across frames, and `dropVignettes()` rebuild at a new size);
   - zero `Math.random()` draws across `buildCaches()` + `render()` in all four themes.
   *(Additional visual details covered only by `browser.renderTrace` are tracked in TD-013.)*
+
+**`tests/rng.test.ts`:**
+
+- exercises `createRng()`, `randomSeed()`, `parseSeed()` and `MAX_SEED` (`src/game/engine/rng.ts`, T-011, D-014; 5
+  tests):
+  - exact replay over 1,000 draws and independent state across generator instances;
+  - pinned first three draws for seeds `0`, `42` and `MAX_SEED`, plus 32-bit wrap (`-1` matches `MAX_SEED`);
+  - `[0, 1)` bounds and uniformity over 100,000 draws plus distinct first draws across seeds `0`–`99`;
+  - `randomSeed()` reading 32-bit values from `crypto.getRandomValues()` without touching `Math.random()`, and falling
+    back to `Math.random()` when `crypto` is absent;
+  - `parseSeed()` accepting whole numbers `0`–`4,294,967,295` (trimmed) and rejecting overflow, negatives, signs,
+    decimals, exponents, hex, non-digits and empty values.
 
 **`tests/save.test.ts`:**
 
@@ -332,13 +352,16 @@ It fails on any `console.error`, uncaught exception, or failed HTTP/network load
 `scripts/smoke.ts`) and compares live measurements against the committed baseline in `tests/balance-baseline.json`,
 exiting non-zero on any mismatch:
 
-- **In Node:** imports every Feilheim and Aurelheim foe/boss class directly (stubbing `Math.random()` for deterministic
-  drop min/max) and measures hits-to-kill (base and Bloodstone), soul drops, flask chances, attack wind-up/active/recover
-  timings, speeds and damages — including full attack cycles for Cursed Crow (takeoff, hover, telegraph, dive, recover,
-  post-recover hover), Royal Swordsman, Royal Sentinel, Dawn Archer (draw, recover, cooldown, backstep) and Gilded
-  Champion (both combo slashes and pause), plus Aldric's phase thresholds and patience timer.
-- **In the browser (`window.__game`):** silences audio, stops the loop, injects input and steps `update(1 / 60)` to
-  measure run distance/speed (base and Wanderer's Grace), full and short-cut jump height, blade swing frames/box/damage/recoil,
+- **In Node:** imports every Feilheim and Aurelheim foe/boss class directly (passing `MATH_RNG` so gameplay draws follow
+  the `Math.random()` stubs for deterministic drop min/max) and measures hits-to-kill (base and Bloodstone), soul drops,
+  flask chances, attack wind-up/active/recover timings, speeds and damages — including full attack cycles for Cursed
+  Crow (takeoff, hover, telegraph, dive, recover, post-recover hover), Royal Swordsman, Royal Sentinel, Dawn Archer
+  (draw, recover, cooldown, backstep) and Gilded Champion (both combo slashes and pause), plus Aldric's phase thresholds
+  and patience timer.
+- **In the browser (`window.__game`):** silences audio, stops the loop, injects input and steps `update(1 / 60)` (routing
+  `g.rng` through each block's `Math.random()` stub across all nine existing browser blocks so recorded traces stay
+  identical, T-011) to measure run distance/speed (base and Wanderer's Grace), full and short-cut jump height, blade
+  swing frames/box/damage/recoil,
   dash distance/duration/shield/cooldown across all 4 Phantom Sigil × Blessing of Wind combinations plus wall-bounce
   cooldown, health/Emberheart/ward/invulnerability/hurt stun/knockback/shove/flask heal, soul drops (Blessing of Souls,
   40-soul cap, urn min/max, relic chest fallback), and a deterministic seeded area-spawn snapshot across every area
@@ -399,6 +422,15 @@ exiting non-zero on any mismatch:
   hash, gradients by creation order, skipping `Lighting`'s own canvas while recording all `g.lighting` calls) plus
   per-frame `Math.random()` count (`0` in render), and `5` full main-canvas pixel hashes (`kingdomTown`, `hall`,
   `cryptCloister`, `aurelheimApproach`, `defeatHaze`).
+- **Seed replay (browser, three fresh pages after the render trace; T-011, D-014):** `browser.seedTrace` opens three
+  fresh pages via `?seed=` — seed `20261210` under two different `Math.random()` cosmetic noise streams (runs A and B),
+  then seed `20261211` (run C). Each run clears `yf:adventure` and `yf:ach` **only after** the next page's title screen
+  has loaded (lesson: leaving the previous page triggers `SaveManager`'s `pagehide` flush, which rewrites anything
+  cleared before navigation), checks that the save is fresh, verifies every gameplay draw matches `createRng(g.seed)`
+  after the kingdom training dummy's one spawn roll, and plays a full crypt descent (descend, first shrine blessing,
+  every pre-arena foe, remaining urns, trial relic chest, Guardian through both phases). Fails unless `g.seed` equals
+  `?seed=`, zero draws strayed, cosmetic `Math.random()` was exercised, runs A and B match in every field, and run C's
+  trace differs from A's; records `replay` (A) and `otherSeed` (C) in `tests/balance-baseline.json`.
 
 - `[PROPOSED]` Run `npm run measure` before and after every change to gameplay code (refactors such as T-006 and
   T-023–T-028 should keep an exact match; intentional balance changes update `tests/balance-baseline.json` via
@@ -493,6 +525,9 @@ g.input.down.clear();
 g.loop.start();                             // hand the clock back
 ```
 
+- **To replay a game from a seed (dev builds only, T-011, D-014):** read `window.__game.seed`, open the dev server with
+  `?seed=<number>` (`0`–`4,294,967,295`), and replay from the title with the same inputs. Harnesses may also swap
+  `g.rng` directly (`World`, `LootHost` and `AreaHost` read it through live getters).
 - **To jump to Aurelheim:**
   1. `g.enter('crypt', 'portal', false)`, then set `g.portalAppearT = 1`.
   2. Reset `g.fade = { a: 0, dir: 0, then: null }` and `g.transitioning = false`.
@@ -527,7 +562,8 @@ Give each bug an ID (`BUG-###`) in DEVELOPMENT_STATUS.md, with:
 - the expected and actual result;
 - the build or date;
 - the area and position;
-- the seed (once seeds exist, D-014);
+- the seed: read `window.__game.seed` in a dev build and replay it with `?seed=` (T-011, D-014); production builds do
+  not show or accept it yet (TD-035);
 - the save JSON if relevant (`localStorage['yf:adventure']`).
 
 Severity:

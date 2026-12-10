@@ -27,7 +27,7 @@ src/game/
   index.ts               startAdventure(): inject game.css, load images, new Game
   game.ts                class Game: loop, simulation orchestration, camera, buildArea()/enter(), Aldric/Aurelheim glue, UI glue
   game.css               styles for the game's DOM layer
-  engine/                core.ts (Loop, Input, Renderer, Particles, loadImage), gamepad.ts (readPads, PadReader, padActions, usePads), physics.ts, feel.ts, light.ts
+  engine/                core.ts (Loop, Input, Renderer, Particles, loadImage), gamepad.ts (readPads, PadReader, padActions, usePads), rng.ts (Rng, createRng, randomSeed, parseSeed), physics.ts, feel.ts, light.ts
   data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables)
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
@@ -41,7 +41,7 @@ src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas
 scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, art/* (painters, palettes), lib/* (pixmap, PNG, CDP)
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
-tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, combat.test.ts, foe-registry.test.ts, gamepad.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, save.test.ts, settings.test.ts, traps.test.ts, balance-baseline.json
+tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, combat.test.ts, foe-registry.test.ts, gamepad.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, traps.test.ts, balance-baseline.json
 ```
 
 ## Runtime flow
@@ -52,7 +52,7 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
    - wires the **Begin** button.
 2. **Start** (`start()` in `main.ts`):
    - hides the title and shows the stage;
-   - calls `startAdventure(stage, { onExit: quit })`;
+   - calls `startAdventure(stage, { onExit: quit, usingPad: viaPad, seed: devSeed() })` (`devSeed()` reads `?seed=` in dev builds only; production builds pass `undefined`);
    - unlocks the `awakened` achievement.
    - If anything throws, the stage shows an error and a way back.
 3. **Load** (`src/game/index.ts`):
@@ -62,9 +62,10 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
    - in dev builds, exposes `window.__game`;
    - returns `() => game.destroy()`.
 4. **Construct** (`Game` constructor):
+   - sets `readonly seed` (from `opts.seed` or `randomSeed()`) and `rng = createRng(this.seed)` first so every host built afterwards can read them (T-011, D-014);
    - builds the DOM UI, HUD, renderer, `Feel`, the particle pool and input;
    - loads the save;
-   - creates the `World` API object that foes call;
+   - wires system hosts (`LootHost`, `AreaHost`) and the `World` API object that foes call, each exposing `rng` as a live getter (`get rng() { return game.rng; }`);
    - observes resizes, pauses on a hidden tab, traps focus.
    - Every listener uses one `AbortController`, so `destroy()` tears everything down.
 5. **Loop** (`Loop` in `engine/core.ts`):
@@ -85,6 +86,7 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
 | `core.ts` `Loop` | The fixed-step loop with perf stats |
 | `core.ts` `Input` | Maps key codes to 11 `Action`s. Keeps `down`, `padDown` and `pressed` sets, takes gamepad actions via `pad()`, tracks `usingPad` (`<html data-pad>`), calls `onAction` on presses, binds touch buttons (`bindButton`), and passes keys to the UI while `uiCapture` is set |
 | `gamepad.ts` | Standard-mapping Gamepad API reader (`readPads()`, `PadReader`, `padActions()`) and shared newest-listener `requestAnimationFrame` poller (`usePads()`, D-035) |
+| `rng.ts` | Seeded gameplay RNG (`Rng`, `createRng()` sfc32 + splitmix32 with 12 warm-up draws, `randomSeed()`, `parseSeed()`, `MAX_SEED`; Node-safe, T-011, D-014) |
 | `core.ts` `Renderer` | Integer-scaled canvas: the logical height targets 216 px (230 in portrait), the width is at most 560 px, and the height at most 270 px (300 in portrait). Draws atlas frames by key (`draw`, `drawFeet`), pre-tints frames, and draws glows |
 | `core.ts` `Particles` | A fixed-size pool (140 or 320) of typed particles |
 | `physics.ts` | `PHYS` (re-exported from `data/player.ts`), `moveBody()` (axis-separated tile collision with one-way platforms), `Cell` types, the `TileMap` interface |
@@ -127,9 +129,10 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
   - fields: position (x is the centre, y the feet), `hp`/`maxHp`, `state` and `t`, `facing`, `flash`, `dead`/`gone`,
     `damage`;
   - methods: `hurtbox()`, `attackBox()`, `update(dt, world)`, `draw()`, `hit(dmg, dir, world)`, `lights()`.
-- **The `World` interface** (`combat/types.ts`) is everything a foe may ask of the game: time, map and player,
-  `solidAt`/`groundAt`, `hurtPlayer`, `shove`, particle `burst`, `shake`/`stop`, `sfx`, `drop` (souls and flasks),
-  `shock`, and for Aurelheim `spawnProjectile`, `spawnBeam`, `spawnRune`, `spawnSlash`, `bark`.
+- **The `World` interface** (`combat/types.ts`) is everything a foe may ask of the game: time, map, player, `reduced`,
+  `playerActive`, `rng` (live getter on `Game.api`, D-014), `solidAt`/`groundAt`, `hurtPlayer`, `shove`, particle
+  `burst`, `shake`/`stop`, `sfx`, `drop` (souls and flasks), `shock`, and for Aurelheim `spawnProjectile`, `spawnBeam`,
+  `spawnRune`, `spawnSlash`, `bark`.
   - Foes never touch `Game` directly. This interface is the reason foes can run in Node tests.
 - **Player control:** `PlayerController` (`src/game/systems/player.ts`, D-026, T-006) owns player movement, jump/coyote/buffer,
   dash, swing timers and `bladeBox()`, afterimages, animation selection and player drawing behind a Node-safe
@@ -173,7 +176,7 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
   - Aurelheim projectiles, beams, runes and slashes are resolved in `Game.updateAurelheimSystems()`.
 - **Spawning:** `Game` owns a `FoeRegistry` (`src/game/combat/registry.ts`, D-025) initialised with `FEILHEIM_FOES`
   and extended idempotently with `bundle.foes` (`AURELHEIM_FOES`) via `attachAurelheim()` whenever `this.au` is set.
-  `Game.spawnFoe()` spawns through the registry with `{ tileSize: T, flags: this.save.progress.flags }` (unknown kinds
+  `Game.spawnFoe()` spawns through the registry with `{ tileSize: T, flags: this.save.progress.flags, rng: this.rng }` (unknown kinds
   spawn nothing) and then runs `Game.wireBoss()` to dispatch boss hooks by kind — delegating Guardian to
   `BossArena.attachGuardian()` (T-026, D-030) while keeping Aldric wiring until realm modules arrive (TD-005, D-015).
   `FoeKind` is an open `string`, verified by `tests/foe-registry.test.ts`.
@@ -306,9 +309,9 @@ approval where rule 2 of CLAUDE.md applies.
 | --- | --- | --- |
 | `src/game/data/` balance and content tables (player, blade, dash, relics, blessings, foes, drops, bosses) | Tuning without code changes (R-D3) | `[IMPLEMENTED]` T-004 (`src/game/data/*.ts`, `tests/balance.test.ts`, `npm run measure`) |
 | Registries: `FoeKind` → factory, entity kind → handler | New content without editing the core (TD-004) | `[PARTIAL]` Foe registry & open `FoeKind` `[IMPLEMENTED]` in T-005 (D-025); entity-kind handlers, area registration, `AreaId` and boss wiring remain open |
-| Systems split out of `Game`: player controller, combat resolution, pickups and economy, traps, arena and boss flow, area grid and dynamic tiles, world renderer | Smaller files with clear owners (TD-001) | `[IMPLEMENTED]` All seven splits done (TD-001 paid; `game.ts` is 1,770 lines after T-009 and T-010): player controller (`src/game/systems/player.ts`, T-006, D-026), combat resolution (`src/game/systems/combat.ts`, T-023, D-027), pickups, drops and urns (`src/game/systems/pickups.ts`, T-024, D-028), traps (`src/game/systems/traps.ts`, T-025, D-029), arena and boss flow (`src/game/systems/arena.ts`, T-026, D-030), area grid and dynamic tiles (`src/game/systems/area.ts`, T-027, D-031) and world renderer (`src/game/systems/render.ts`, T-028, D-032) |
+| Systems split out of `Game`: player controller, combat resolution, pickups and economy, traps, arena and boss flow, area grid and dynamic tiles, world renderer | Smaller files with clear owners (TD-001) | `[IMPLEMENTED]` All seven splits done (TD-001 paid; `game.ts` is 1,789 lines after T-009, T-010 and T-011): player controller (`src/game/systems/player.ts`, T-006, D-026), combat resolution (`src/game/systems/combat.ts`, T-023, D-027), pickups, drops and urns (`src/game/systems/pickups.ts`, T-024, D-028), traps (`src/game/systems/traps.ts`, T-025, D-029), arena and boss flow (`src/game/systems/arena.ts`, T-026, D-030), area grid and dynamic tiles (`src/game/systems/area.ts`, T-027, D-031) and world renderer (`src/game/systems/render.ts`, T-028, D-032) |
 | `RealmModule` interface: `load()`, `onEnter()`, `update()`, `render()`, `onLeave()`, plus its own state | Realm III and later plug in without touching `Game` (D-015) | Move Aurelheim's arrays and systems behind it |
-| Seeded RNG (`createRng(seed)`), passed down instead of calling `Math.random()` | Reproducible descents and deterministic tests (D-014) | Wrap and inject; keep `Math.random()` only for cosmetic particles |
+| Seeded RNG (`createRng(seed)`), passed down instead of calling `Math.random()` | Reproducible descents and deterministic tests (D-014) | `[IMPLEMENTED]` T-011 (D-014: `src/game/engine/rng.ts`, one stream per game injected via live getters on `World`/`LootHost`/`AreaHost` and `FoeSpawnContext`; `Math.random()` kept only for cosmetics); a stream per descent still to come in M2 (TD-035) |
 | Save v1 and the storage adapter | Safety for saves; Steam Cloud later (D-016) | `[IMPLEMENTED]` T-003 (`src/game/systems/save.ts`) |
 | Input sources (keyboard, gamepad, touch) feeding one action map, with rebinding | Controller support and configurable controls | `[IMPLEMENTED]` T-010 (D-035: keyboard, touch and standard gamepad feed `Input`'s action map via `engine/gamepad.ts`); rebinding still to come (M8) |
 | Small DOM UI components (list, slider, switch, choice, tabs, focus navigation; grid later) | Inventory, shop and settings screens usable with a controller | `[IMPLEMENTED]` T-009 (`src/game/systems/widgets.ts`, D-034) except the grid (M2 inventory) |

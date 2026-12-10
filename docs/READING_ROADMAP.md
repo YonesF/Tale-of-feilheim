@@ -4,20 +4,21 @@ Which docs to read and follow, and in what order: now, and at each milestone. [I
 which doc owns which topic; this file is the route through them. It follows
 [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md): when the milestones change, change this route to match.
 
-**You are here (2026-12-10):** M0 is delivered, Q-006, Q-014, D-016 and D-025–D-035 are decided (D-023, D-024, D-016,
-D-025–D-035), and M1 is underway. T-001 (version control), T-015 (`.editorconfig`), T-002 (browser smoke test), T-003
-(Save v1), T-004 (balance data tables), T-005 (foe registry), T-006 (Split `game.ts`, step 1: player controller),
-T-023 (Split `game.ts`, step 2: combat resolution), T-024 (Split `game.ts`, step 3: pickups and economy), T-025
-(Split `game.ts`, step 4: traps), T-026 (Split `game.ts`, step 5: arena and boss flow), T-027 (Split `game.ts`,
+**You are here (2026-12-10):** M0 is delivered, Q-006, Q-014, D-014, D-016 and D-025–D-035 are decided (D-023, D-024,
+D-014, D-016, D-025–D-035), and M1 is underway. T-001 (version control), T-015 (`.editorconfig`), T-002 (browser smoke
+test), T-003 (Save v1), T-004 (balance data tables), T-005 (foe registry), T-006 (Split `game.ts`, step 1: player
+controller), T-023 (Split `game.ts`, step 2: combat resolution), T-024 (Split `game.ts`, step 3: pickups and economy),
+T-025 (Split `game.ts`, step 4: traps), T-026 (Split `game.ts`, step 5: arena and boss flow), T-027 (Split `game.ts`,
 step 6: area grid and dynamic tiles), T-028 (Split `game.ts`, step 7: world renderer; TD-001 paid), T-007 (BUG-001
-panel overflow fix, D-033), T-008 (BUG-002 hidden toasts), T-009 (pause menu, settings, UI components; D-034) and T-010
-(gamepad support; D-035) are done. **Next: T-011 (seeded RNG)** in Stage 3; Stage 2 still needs Q-002–Q-005 before M2.
+panel overflow fix, D-033), T-008 (BUG-002 hidden toasts), T-009 (pause menu, settings, UI components; D-034), T-010
+(gamepad support; D-035) and T-011 (seeded gameplay randomness; D-014, TD-018 paid) are done. **Next: T-012
+(performance baseline)** in Stage 3; Stage 2 still needs Q-002–Q-005 before M2.
 Update this line when a stage or a milestone is done.
 
 ```mermaid
 flowchart LR
   S1["1 · Get your bearings<br/>CLAUDE.md, status,<br/>vision, audit"] --> S2["2 · Decide<br/>Q-002 to Q-005<br/>before M2"]
-  S2 --> S3["3 · Build M1<br/>T-011 next,<br/>and each task's docs"]
+  S2 --> S3["3 · Build M1<br/>T-012 next,<br/>and each task's docs"]
   S3 --> S4["4 · Design M2<br/>the whole game first,<br/>then each system"]
   S4 --> S5["5 · Later<br/>one set of docs<br/>per milestone"]
   style S2 stroke-width:3px
@@ -59,7 +60,7 @@ recommendation; the docs beside it give the background.
 | Q-012 How art and audio are made | [ART_DIRECTION.md](production/ART_DIRECTION.md), [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md) | M2 art throughput |
 | Q-010 Keep the browser and touch builds? | [DECISION_LOG.md](DECISION_LOG.md#open-questions) | What M1's tests cover |
 | Q-001 The name, Q-009 languages, Q-007 Aurelheim's role | [STORY_AND_LORE.md](design/STORY_AND_LORE.md), [BOSS_DESIGN.md](design/BOSS_DESIGN.md) | M2 string tables; Aurelheim's keepsake |
-| The other proposals: D-007, D-011, D-014, D-015, D-018 to D-022 | [DECISION_LOG.md](DECISION_LOG.md#decisions) | T-011 (D-014); M2's scope and design |
+| The other proposals: D-007, D-011, D-015, D-018 to D-022 | [DECISION_LOG.md](DECISION_LOG.md#decisions) | M2's scope and design |
 
 **Later, each before its milestone:** Q-008 taller areas (M4), Q-011 the scope of 1.0 (after the M2 playtests),
 Q-013 the portfolio achievements (T-014), Q-015 assists (M8), D-013 the desktop wrapper (the M3 spike).
@@ -92,8 +93,8 @@ M1 makes the code safe to grow without changing how the game plays
 | T-008 Hidden toasts *(done 2026-12-09; BUG-002 fixed)* | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#known-problems); BUG-002 in [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md#known-bugs) |
 | T-009 Pause menu and settings *(done 2026-12-09; D-034)* | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#screens-to-build-proposed), [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md#settings-to-build) |
 | T-010 Gamepad *(done 2026-12-10; D-035)* | [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md#principles-proposed); the input budget in [COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md#proposed-expansions-proposed) |
-| T-011 Seeded RNG *(next)* | [CODING_STANDARDS.md](CODING_STANDARDS.md#randomness-proposed-d-014), [ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md#seeds-d-014) |
-| T-012 Performance baseline | [PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md#how-to-measure) |
+| T-011 Seeded RNG *(done 2026-12-10; D-014, TD-018 paid)* | [CODING_STANDARDS.md](CODING_STANDARDS.md#randomness-implemented-d-014), [ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md#seeds-d-014) |
+| T-012 Performance baseline *(next)* | [PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md#how-to-measure) |
 | T-013 to T-020 Clean-ups | The doc named in each task's notes in [CURRENT_TASKS.md](CURRENT_TASKS.md#backlog-m1-after-the-ten-above) |
 
 ## Stage 4: Design M2, the vertical slice (before M2 starts)

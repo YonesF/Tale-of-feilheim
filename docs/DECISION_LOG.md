@@ -28,7 +28,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-011 | 2026-12-07 | Three currencies: souls, realm materials, memory shards | Proposed |
 | D-012 | 2026-12-07 | Feilheim's buildings become game services | Proposed (needs Q-002) |
 | D-013 | 2026-12-07 | Desktop wrapper: Electron with steamworks.js as the candidate, tested by a spike in M3 | Proposed |
-| D-014 | 2026-12-07 | Seeded randomness for gameplay | Proposed |
+| D-014 | 2026-12-07 | Seeded randomness for gameplay | Implemented |
 | D-015 | 2026-12-07 | A realm module interface | Proposed |
 | D-016 | 2026-12-07 | Save v1: versioning, migrations, adapter, backups, debounced writes | Implemented |
 | D-017 | 2026-12-07 | The documentation system and its conventions | Implemented |
@@ -135,7 +135,7 @@ The places stay; the portfolio panels go.
 
 ### D-014 to D-016: Foundations
 
-- **D-014:** a seeded RNG for spawns, loot, blessings and layouts, so descents are reproducible and testable (TD-018).
+- **D-014:** seeded randomness for gameplay — see [D-014: Seeded randomness for gameplay (T-011)](#d-014-seeded-randomness-for-gameplay-t-011) (implemented 2026-12-10; TD-018 paid).
 - **D-015:** a realm module interface (TD-005).
 - **D-016:** save v1 ([TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#save-v1-implemented-d-016-t-003)).
   Approved by the owner and implemented in T-003 on 2026-12-07 (`src/game/systems/save.ts`). Old v0 saves migrate
@@ -624,6 +624,54 @@ The places stay; the portfolio panels go.
     Steam Input glyphs in M8. There is no rumble and no key/button rebinding (M8). Firefox and Safari do not treat a
     gamepad press as user activation for WebAudio, so sound there waits for a click or key. "Old Words" stays a keyboard
     sequence. Remaining touch+gamepad and HUD-label details are tracked in TD-034.
+
+### D-014: Seeded randomness for gameplay (T-011)
+
+- **Approval:** the owner chose the T-011 prompt on 2026-12-10, approving D-014 with three points: (1) one gameplay
+  stream per game from a 32-bit seed (spawn groups, foes' idle phases, facing and choices, the souls and flasks they
+  drop, relic order, urn souls and the blessing; particles, sound and the idle animation of props keep `Math.random()`);
+  (2) every game rolls a new seed, dev builds can replay one with `?seed=` while production builds ignore it, and the
+  seed is not shown to players or saved yet (a seed per descent, shown on the end screen, is M2's — TD-035); (3) nothing
+  the game rolls today changes (the same draws in the same order; `tests/balance-baseline.json` gains one key and keeps
+  every other value). Everything else stays within the documented rules.
+- **What:**
+  - **Generator (`src/game/engine/rng.ts`):** `Rng` (`next()` in `[0, 1)`), `createRng(seed)` (sfc32 seeded through a
+    splitmix32-style mixer with 12 warm-up draws), `randomSeed()` (`crypto.getRandomValues()` with a `Math.random()`
+    fallback), `parseSeed()` (whole numbers `0`–`4,294,967,295`) and `MAX_SEED` (`0xffff_ffff`). Pure and Node-safe.
+  - **One stream per game (`src/game/game.ts`):** `GameOptions.seed`, `readonly Game.seed` and public `Game.rng`
+    (harnesses may swap it), created at the start of `Game`'s constructor so every host built afterwards can read it.
+  - **Wiring to systems:** `World.rng` (`combat/types.ts`), `LootHost.rng` (`systems/pickups.ts`) and `AreaHost.rng`
+    (`systems/area.ts`) are live getters (`get rng() { return game.rng; }`) read at draw time (never copied, so harness
+    swaps take effect immediately); `FoeSpawnContext.rng` (`combat/registry.ts`) feeds every foe constructor's third
+    argument (`Foe`, `Skeleton`, `Crow`, `Guardian`, `Dummy`, `RoyalSwordsman`, `RoyalSentinel`, `DawnArcher`,
+    `GildedChampion`, `KingAldric`).
+  - **What rolls from it (same order as before):** random spawn groups (`AreaGrid.build()` Fisher–Yates shuffle); foes'
+    idle phases (`Foe`, including the crow's hover bob); the skeleton's facing and dropped souls; the crow's initial
+    wait, post-recover wait, side and dropped souls; the Guardian's and King Aldric's attack choices; drop scatter
+    velocities, flask rolls, relic order and urn souls (`Loot`); and the first-shrine blessing (`Game.rest()`).
+  - **What stays on `Math.random()`:** particles (`Game.burst()`, `emitAmbient()`, landing dust, portal/chest/shrine
+    sparks, flask heal ring), sound (`src/scripts/sound.ts`, `src/game/aurelheim/audio.ts`), props' idle animation
+    phases (`Game.buildArea()`), the hollow wall's dust (`AreaGrid`), shockwave sparks (`BossArena`), foes' and King
+    Aldric's bursts (`combat/foes.ts`, `aurelheim/aldric.ts`), and `randomSeed()`'s fallback without `crypto`.
+  - **Dev replay (`src/main.ts`):** `devSeed()` reads `?seed=` only when `import.meta.env.DEV` (production builds strip
+    it and pass `seed: void 0`); `window.__game.seed` exposes the seed in dev builds.
+  - **Measurement (`scripts/measure.ts`):** the nine existing browser blocks set `g.rng = { next: () => Math.random() }`
+    and the Node half uses `MATH_RNG`, preserving every recorded baseline value; section 15 (`browser.seedTrace`) opens
+    three fresh pages (`?seed=20261210` under two `Math.random()` noise streams and `?seed=20261211`), clears the save
+    once the title screen loads (after the previous page's `pagehide` flush), plays a crypt descent through the
+    Guardian, verifies zero stray draws and noise-invariance, and records `replay` and `otherSeed`.
+- **Consequences:**
+  - R-R4 is met for today's content, and **TD-018** is paid.
+  - Draw order is unchanged, so every earlier value in `tests/balance-baseline.json` stays identical; `browser.seedTrace`
+    is new.
+  - Any new gameplay draw, or a new foe placed in the crypt, moves every later roll of a seed, so `browser.seedTrace`
+    changes with it. Re-record it on purpose and say why.
+  - Node tests (`tests/rng.test.ts` plus the three determinism/spawn-roll tests in `foe-registry.test.ts`,
+    `adventure.test.ts` and `aurelheim.test.ts`, and scripted RNG tests in `pickups.test.ts` and `area.test.ts`) and
+    `npm run measure` guard it (all 26 breaks `G1`–`G15`, `W1`–`W5`, `R1`–`R4`, `C1`, `M1` proved).
+  - `[LIMITATION]` One stream per game: a seed replays a game only with the same play from the title. Entering an area
+    again rolls its groups again, and the kingdom's training dummy rolls each time it spawns. The seed is not shown or
+    saved, so a player cannot report it yet (TD-035).
 
 ## Open questions
 

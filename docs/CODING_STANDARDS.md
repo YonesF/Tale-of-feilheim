@@ -88,10 +88,17 @@ How code is written in this project. Most of these rules describe how the existi
 - Every value interpolated into panel HTML goes through `esc()` (`systems/panels.ts`).
 - External links use `target="_blank" rel="noopener noreferrer"`.
 
-## Randomness `[PROPOSED]` (D-014)
+## Randomness `[IMPLEMENTED]` (D-014)
 
-Gameplay randomness (spawns, loot, blessings, layouts) uses the injected seeded generator once it exists.
-`Math.random()` stays only for cosmetic effects: particles, idle animation phases.
+- Gameplay draws (T-011: spawn groups, foes' idle phases/facing/choices, loot drops, relic order, urn souls and the
+  blessing) use the `Rng` (`src/game/engine/rng.ts`) the code is given — `World.rng`, `LootHost.rng`, `AreaHost.rng`,
+  `FoeSpawnContext.rng` or `Game.rng` — read when drawing, never copied (so harness swaps work), and never
+  `Math.random()`.
+- `Math.random()` stays only for what cannot change play: particles, sound, props' idle animation (and `randomSeed()`'s
+  fallback where `crypto.getRandomValues()` is absent).
+- A new gameplay draw shifts every later roll of a seed: add it on purpose, and re-record `browser.seedTrace` in
+  `tests/balance-baseline.json`.
+- Tests seed (`createRng()`) or script the `Rng` rather than stubbing `Math.random()`.
 
 ## Dev-only code `[IMPLEMENTED]`
 

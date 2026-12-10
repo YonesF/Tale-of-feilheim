@@ -49,7 +49,7 @@ The tag says where each rule comes from:
 | R-R1 | Randomness must not break the story, fairness or meaningful progression | `[APPROVED]` |
 | R-R2 | The persistent world (towns, story areas, key items, bosses) is handcrafted and the same every time. Randomness lives in descents | `[PROPOSED]` (D-008) |
 | R-R3 | Randomness picks from handcrafted pieces (chambers, encounter groups, blessings); it never builds geometry tile by tile | `[PROPOSED]`. Extends today's random spawn `groups` |
-| R-R4 | Random content runs on a seeded generator, so any run can be replayed for testing | `[PROPOSED]` (D-014) |
+| R-R4 | Random content runs on a seeded generator, so any run can be replayed for testing | `[IMPLEMENTED]` for today's content (T-011, D-014: one seeded gameplay stream per game in `src/game/engine/rng.ts`); per-descent seeds arrive with M2's descents (TD-035) |
 | R-R5 | A run can never become unwinnable. Every random layout keeps a path to the exit and safe respawn points (R-C5) | `[PROPOSED]` |
 
 ## 5. Every realm is a destination
