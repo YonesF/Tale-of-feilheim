@@ -15,7 +15,7 @@ export const DROPS = deepFreeze({
   urn: {
     /** Minimum souls dropped by a shattered urn (souls). */
     soulsMin: 1,
-    /** Integer span added via Math.floor(Math.random() * soulsSpan) -> 1..3 (souls). */
+    /** Integer span added via Math.floor(rng.next() * soulsSpan) -> 1..3 (souls). */
     soulsSpan: 3,
     /** Probability of dropping an ember flask (0..1). */
     flaskChance: 0.18,

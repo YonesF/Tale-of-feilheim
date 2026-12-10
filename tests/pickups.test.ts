@@ -17,6 +17,7 @@ import { PlayerCombat, type CombatHost } from '../src/game/systems/combat.ts';
 import { Loot, type LootHost, type UrnTarget } from '../src/game/systems/pickups.ts';
 import { emptySave, type SaveV1 } from '../src/game/systems/save.ts';
 import type { Sfx } from '../src/scripts/sound.ts';
+import type { Rng } from '../src/game/engine/rng.ts';
 
 const T = 16;
 const DT = 1 / 60;
@@ -71,6 +72,33 @@ function withRandom<TResult>(fn: () => number, body: () => TResult): TResult {
   }
 }
 
+/** A loot RNG that hands out numbers from `source` and counts its draws (T-011). With nothing to hand out it throws. */
+function scriptedRng(source: readonly number[] | (() => number) = []): Rng & { draws: number } {
+  const rng = {
+    draws: 0,
+    next(): number {
+      const v = typeof source === 'function' ? source() : source[rng.draws];
+      if (v === undefined) throw new Error(`unexpected loot roll #${rng.draws + 1}`);
+      rng.draws++;
+      return v;
+    },
+  };
+  return rng;
+}
+
+/** Runs `body` with Math.random() throwing, so loot rolls can only come from the loot RNG (T-011). */
+function noMathRandom<TResult>(body: () => TResult): TResult {
+  const orig = Math.random;
+  Math.random = () => {
+    throw new Error('loot rolled Math.random()');
+  };
+  try {
+    return body();
+  } finally {
+    Math.random = orig;
+  }
+}
+
 interface LootRig {
   body: Body;
   pc: PlayerController;
@@ -89,7 +117,7 @@ interface LootRig {
   setSoulsBlessing(v: boolean): void;
 }
 
-function makeRig(opts?: { x?: number; y?: number; relics?: string[]; soulsBlessing?: boolean; hp?: number }): LootRig {
+function makeRig(opts?: { x?: number; y?: number; relics?: string[]; soulsBlessing?: boolean; hp?: number; rng?: Rng }): LootRig {
   const map = makeMap();
   const save = emptySave();
   for (const r of opts?.relics ?? []) save.character.relics.push(r);
@@ -177,6 +205,7 @@ function makeRig(opts?: { x?: number; y?: number; relics?: string[]; soulsBlessi
       saveWrites++;
       events.push('writeSave');
     },
+    rng: opts?.rng ?? scriptedRng(),
   };
 
   const loot = new Loot(body, combat, feel, save, T, lootHost);
@@ -210,27 +239,26 @@ function makeRig(opts?: { x?: number; y?: number; relics?: string[]; soulsBlessi
   };
 }
 
-test('drop() applies Blessing of Souls before 40-soul cap and preserves exact Math.random() order', () => {
+test('drop() applies Blessing of Souls before 40-soul cap and preserves the exact order of loot rolls', () => {
   // Baseline counts
-  const baseRig = makeRig();
-  withRandom(() => 0, () => baseRig.loot.drop(120, 160, 10, 0.5));
+  const baseRig = makeRig({ rng: scriptedRng(() => 0) });
+  noMathRandom(() => baseRig.loot.drop(120, 160, 10, 0.5));
   assert.equal(baseRig.loot.pickups.filter((k) => k.kind === 'soul').length, BASELINE.browser.drops.dropBase10);
   assert.equal(baseRig.loot.pickups.filter((k) => k.kind === 'flask').length, 1);
 
-  const blessRig = makeRig({ soulsBlessing: true });
-  withRandom(() => 0, () => blessRig.loot.drop(120, 160, 10, 0.5));
+  const blessRig = makeRig({ soulsBlessing: true, rng: scriptedRng(() => 0) });
+  noMathRandom(() => blessRig.loot.drop(120, 160, 10, 0.5));
   assert.equal(blessRig.loot.pickups.filter((k) => k.kind === 'soul').length, BASELINE.browser.drops.dropBlessingSouls10);
 
-  const capRig = makeRig({ soulsBlessing: true });
-  withRandom(() => 0, () => capRig.loot.drop(120, 160, 30, 1));
+  const capRig = makeRig({ soulsBlessing: true, rng: scriptedRng(() => 0) });
+  noMathRandom(() => capRig.loot.drop(120, 160, 30, 1));
   assert.equal(capRig.loot.pickups.filter((k) => k.kind === 'soul').length, BASELINE.browser.drops.dropBlessingSouls30Cap);
 
-  // Exact Math.random() call order: 2 souls (vx, vy each), then flask roll, then flask vx
-  const seq = [0.2, 0.4, 0.8, 0.6, 0.1, 0.75];
-  let idx = 0;
-  const orderRig = makeRig();
-  withRandom(() => seq[idx++], () => orderRig.loot.drop(100, 150, 2, 0.5));
-  assert.equal(idx, 6, '2 souls (4 calls) + flask chance (1) + flask vx (1)');
+  // Exact roll order: 2 souls (vx, vy each), then flask roll, then flask vx
+  const order = scriptedRng([0.2, 0.4, 0.8, 0.6, 0.1, 0.75]);
+  const orderRig = makeRig({ rng: order });
+  noMathRandom(() => orderRig.loot.drop(100, 150, 2, 0.5));
+  assert.equal(order.draws, 6, '2 souls (4 rolls) + flask chance (1) + flask vx (1)');
   assert.equal(orderRig.loot.pickups.length, 3);
   assert.equal(orderRig.loot.pickups[0].vx, (0.2 - 0.5) * 130);
   assert.equal(orderRig.loot.pickups[0].vy, -60 - 0.4 * 100);
@@ -241,31 +269,19 @@ test('drop() applies Blessing of Souls before 40-soul cap and preserves exact Ma
   assert.equal(orderRig.loot.pickups[2].vy, -120);
 
   // Flask roll is STILL drawn even when flaskChance is 0
-  let callsAtZero = 0;
-  const zeroRig = makeRig();
-  withRandom(
-    () => {
-      callsAtZero++;
-      return 0;
-    },
-    () => zeroRig.loot.drop(100, 150, 1, 0),
-  );
-  assert.equal(callsAtZero, 3, '2 soul draws + 1 flask chance draw even at chance 0');
+  const zero = scriptedRng(() => 0);
+  const zeroRig = makeRig({ rng: zero });
+  noMathRandom(() => zeroRig.loot.drop(100, 150, 1, 0));
+  assert.equal(zero.draws, 3, '2 soul rolls + 1 flask chance roll even at chance 0');
   assert.equal(zeroRig.loot.pickups.length, 1);
 });
 
-test('relicFrom() picks only missing relics in RELIC_IDS order with one Math.random() call, or drops fallback', () => {
+test('relicFrom() picks only missing relics in RELIC_IDS order with one loot roll, or drops fallback', () => {
   // Missing relics are ['phantom-sigil', 'wanderers-grace'] in RELIC_IDS order
-  const rig = makeRig({ relics: ['emberheart', 'bloodstone'] });
-  let calls = 0;
-  withRandom(
-    () => {
-      calls++;
-      return 0.75; // floor(0.75 * 2) = 1 -> 'wanderers-grace'
-    },
-    () => rig.loot.relicFrom(200, 140),
-  );
-  assert.equal(calls, 1);
+  const pick = scriptedRng([0.75]); // floor(0.75 * 2) = 1 -> 'wanderers-grace'
+  const rig = makeRig({ relics: ['emberheart', 'bloodstone'], rng: pick });
+  noMathRandom(() => rig.loot.relicFrom(200, 140));
+  assert.equal(pick.draws, 1);
   assert.equal(rig.loot.pickups.length, 1);
   assert.deepEqual(rig.loot.pickups[0], {
     kind: 'relic',
@@ -278,28 +294,22 @@ test('relicFrom() picks only missing relics in RELIC_IDS order with one Math.ran
     taken: false,
   });
 
-  // Still draws exactly 1 Math.random() even when only 1 relic is missing
-  const oneRig = makeRig({ relics: RELIC_IDS.slice(1) });
-  let oneCalls = 0;
-  withRandom(
-    () => {
-      oneCalls++;
-      return 0.5;
-    },
-    () => oneRig.loot.relicFrom(200, 140),
-  );
-  assert.equal(oneCalls, 1);
+  // Still exactly 1 roll even when only 1 relic is missing
+  const one = scriptedRng([0.5]);
+  const oneRig = makeRig({ relics: RELIC_IDS.slice(1), rng: one });
+  noMathRandom(() => oneRig.loot.relicFrom(200, 140));
+  assert.equal(one.draws, 1);
   assert.equal(oneRig.loot.pickups[0].id, RELIC_IDS[0]);
 
   // All 4 owned -> fallback drop matching baseline (12 souls, flask 50%, no relic roll)
-  const fb0 = makeRig({ relics: [...RELIC_IDS] });
-  withRandom(() => 0, () => fb0.loot.relicFrom(120, 160));
+  const fb0 = makeRig({ relics: [...RELIC_IDS], rng: scriptedRng(() => 0) });
+  noMathRandom(() => fb0.loot.relicFrom(120, 160));
   assert.equal(fb0.loot.pickups.filter((k) => k.kind === 'soul').length, BASELINE.browser.drops.relicFallbackSouls);
   assert.equal(fb0.loot.pickups.filter((k) => k.kind === 'flask').length, BASELINE.browser.drops.relicFallbackFlaskAt0);
   assert.equal(fb0.loot.pickups.some((k) => k.kind === 'relic'), false);
 
-  const fbHalf = makeRig({ relics: [...RELIC_IDS] });
-  withRandom(() => 0.5, () => fbHalf.loot.relicFrom(120, 160));
+  const fbHalf = makeRig({ relics: [...RELIC_IDS], rng: scriptedRng(() => 0.5) });
+  noMathRandom(() => fbHalf.loot.relicFrom(120, 160));
   assert.equal(fbHalf.loot.pickups.filter((k) => k.kind === 'flask').length, BASELINE.browser.drops.relicFallbackFlaskAtHalf);
 });
 
@@ -561,30 +571,24 @@ test('strikeUrns() breaks overlapping urns once per swing, draws soul count afte
     [0, BASELINE.browser.drops.urnSoulsMin, BASELINE.browser.drops.urnFlaskAt0],
     [0.999999, BASELINE.browser.drops.urnSoulsMax, BASELINE.browser.drops.urnFlaskAtMax],
   ] as const) {
-    const rig = makeRig({ x: 120 });
+    const roll = scriptedRng(() => randVal);
+    const rig = makeRig({ x: 120, rng: roll });
     const urn: UrnTarget = { kind: 'urn', x: 135, y: FLOOR_Y, done: false };
     const atk = makeSwing();
     const box = rig.pc.bladeBox(1);
 
-    let randomAtBurst = -1;
-    let totalRandom = 0;
+    let rollsAtBurst = -1;
     const origBurst = rig.loot.host.burst;
     rig.loot.host.burst = (...args) => {
-      randomAtBurst = totalRandom;
+      rollsAtBurst = roll.draws;
       origBurst(...args);
     };
-    withRandom(
-      () => {
-        totalRandom++;
-        return randVal;
-      },
-      () => rig.loot.strikeUrns(box, atk, [urn]),
-    );
+    noMathRandom(() => rig.loot.strikeUrns(box, atk, [urn]));
 
     assert.equal(urn.done, true);
     assert.equal(atk.hit.has(urn), true);
     assert.equal(rig.feel.hitstop, 0.03);
-    assert.equal(randomAtBurst, 0, 'urn soul count must NOT be drawn before clay burst');
+    assert.equal(rollsAtBurst, 0, 'urn soul count must NOT be rolled before clay burst');
     assert.equal(rig.loot.pickups.filter((k) => k.kind === 'soul').length, expSouls);
     assert.equal(rig.loot.pickups.filter((k) => k.kind === 'flask').length, expFlasks);
     assert.ok(rig.sfxLog.includes('break'));

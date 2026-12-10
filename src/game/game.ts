@@ -247,6 +247,9 @@ export class Game {
       },
       hasRelic: (id) => this.has(id),
       writeSave: () => this.writeSave(),
+      get rng() {
+        return game.rng;
+      },
     });
     this.traps = new Traps(this.player, this.combat, T, {
       sfx: (name) => sfx(name),
@@ -1021,7 +1024,7 @@ export class Game {
     for (let i = 0; i < 16; i++)
       this.fx.emit(e.x + 6 + (Math.random() - 0.5) * 8, e.y - 26, (Math.random() - 0.5) * 30, -30 - Math.random() * 40, 1.2, i % 2 ? '#f6b462' : '#fde3a0', 1, 0);
     if (!this.blessing && e.id === 'shrine1') {
-      const b = BLESSING_LIST[Math.floor(Math.random() * BLESSING_LIST.length)];
+      const b = BLESSING_LIST[Math.floor(this.rng.next() * BLESSING_LIST.length)];
       this.blessing = b.id;
       if (b.id === 'ward') this.combat.ward = BLESSINGS.ward.wardHearts;
       this.ui.showTitle(b.name, b.text);

@@ -15,6 +15,7 @@ import type { PlayerAttack } from './player.ts';
 import type { PlayerCombat } from './combat.ts';
 import type { SaveV1 } from './save.ts';
 import type { Sfx } from '../../scripts/sound.ts';
+import type { Rng } from '../engine/rng.ts';
 
 const CLAY = ['#5d4331', '#7a5a40', '#443024'] as const;
 const SOUL = ['#b39cd0', '#8a71a8', '#f6f1e6'] as const;
@@ -50,6 +51,8 @@ export interface LootHost {
   readonly maxHp: number;
   hasRelic(id: string): boolean;
   writeSave(): void;
+  /** Gameplay randomness (T-011): urn souls, where drops fly, flask rolls and which relic comes. */
+  readonly rng: Rng;
 }
 
 export class Loot {
@@ -87,8 +90,8 @@ export class Loot {
   drop(x: number, y: number, souls: number, flaskChance: number): void {
     const n = Math.min(DROPS.maxSoulsPerDrop, this.host.hasSoulsBlessing() ? souls * BLESSINGS.souls.soulDropMultiplier : souls);
     for (let i = 0; i < n; i++)
-      this.pickups.push({ kind: 'soul', x, y, vx: (Math.random() - 0.5) * 130, vy: -60 - Math.random() * 100, t: 0, taken: false });
-    if (Math.random() < flaskChance) this.pickups.push({ kind: 'flask', x, y, vx: (Math.random() - 0.5) * 40, vy: -120, t: 0, taken: false });
+      this.pickups.push({ kind: 'soul', x, y, vx: (this.host.rng.next() - 0.5) * 130, vy: -60 - this.host.rng.next() * 100, t: 0, taken: false });
+    if (this.host.rng.next() < flaskChance) this.pickups.push({ kind: 'flask', x, y, vx: (this.host.rng.next() - 0.5) * 40, vy: -120, t: 0, taken: false });
   }
 
   /** A relic rises from a chest (or the fallen Guardian): one you do not have yet, at random. */
@@ -98,7 +101,7 @@ export class Loot {
       this.drop(x, y, DROPS.relicChestFallback.souls, DROPS.relicChestFallback.flaskChance);
       return;
     }
-    const id = missing[Math.floor(Math.random() * missing.length)];
+    const id = missing[Math.floor(this.host.rng.next() * missing.length)];
     this.pickups.push({ kind: 'relic', id, x, y, vx: 0, vy: 0, t: 0, taken: false });
   }
 
@@ -226,7 +229,7 @@ export class Loot {
       e.done = true;
       this.host.sfx('break');
       this.host.burst(e.x, e.y - 6, 10, CLAY, 90, 4, 0.8);
-      this.drop(e.x, e.y - 8, DROPS.urn.soulsMin + Math.floor(Math.random() * DROPS.urn.soulsSpan), DROPS.urn.flaskChance);
+      this.drop(e.x, e.y - 8, DROPS.urn.soulsMin + Math.floor(this.host.rng.next() * DROPS.urn.soulsSpan), DROPS.urn.flaskChance);
       this.feel.stop(0.03);
     }
   }
