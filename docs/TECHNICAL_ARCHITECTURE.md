@@ -141,8 +141,9 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
   invulnerability, stun, flash and death state plus `vulnerable`, `hurtBox()`, `hurtPlayer()`, `shove()`, `die()`,
   `resolveBlade()` and `impact()` behind a Node-safe `CombatHost`, sharing `Game.player`, `PlayerController` and `Feel`.
 - **Pickups, drops and urns:** `Loot` (`src/game/systems/pickups.ts`, D-028, T-024) owns pickups (souls, ember flasks,
-  relics), `drop()`, `relicFrom()`, `grant()`, `updatePickups()`, pickup drawing/glows/lights and `strikeUrns()` behind
-  a Node-safe `LootHost`, sharing `Game.player`, `PlayerCombat`, `Feel` and `SaveV1`.
+  relics), `drop()`, `relicFrom()` (which saves the relic as it appears, T-019), `grant()` (`claim()` then
+  `reveal()`), `updatePickups()`, pickup drawing/glows/lights and `strikeUrns()` behind a Node-safe `LootHost`, sharing
+  `Game.player`, `PlayerCombat`, `Feel` and `SaveV1`.
 - **Level traps, pit return and safe footing:** `Traps` (`src/game/systems/traps.ts`, D-029, T-025) owns crumbling
   slabs, spike pits, timed spikes, pendulum helpers (`bladeHead()`), safe-footing capture, `pitReturn()` and
   slab/crypt-rim drawing behind a Node-safe `TrapsHost`, sharing `Game.player` and `PlayerCombat`.

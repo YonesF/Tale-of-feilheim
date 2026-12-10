@@ -3,6 +3,37 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-10: A relic is saved as it appears (T-019, BUG-005)
+
+### Fixed
+
+- BUG-005, confirmed in a dev build first: the `reliquary` chest is 4 tiles from the crypt's exit door, and walking
+  out took 0.80 s against the relic's 0.9 s rise. The chest stayed opened in the save and the relic was gone for good.
+  A reload during the rise lost it the same way, and so did a reload after the Guardian's defeat.
+- `src/game/systems/pickups.ts` (`5ff6b47`): `relicFrom()` saves the relic as it appears, in the same write as the
+  opened chest or `flags.guardian`. `grant()` is now `claim()` (the save, Emberheart's heart and the `'relics'`
+  achievement) then `reveal()` (the sound, hitstop, title card and ring); a pickup from `relicFrom()` is marked
+  `claimed` and only reveals when it reaches you. A relic held already stays a no-op. No save-shape change, and
+  `game.ts` and `arena.ts` are untouched. Leaving before the relic arrives now skips only its title card.
+- `tests/pickups.test.ts`: a new BUG-005 test, and `relicFrom()`'s test expects `claimed: true` and the saved relic.
+- `scripts/measure.ts`: the relic loops wait for the pickup's `taken` instead of the save, and segment 4e expects the
+  relic kept. `tests/balance-baseline.json` re-recorded with `npm run measure -- --update`: `browser.lootTrace.relics`
+  (22 of 61 frames), `browser.lootTrace.blessingAndCompaction` (53 of 72) and one frame of
+  `browser.arenaTrace.guardianVictoryAndReload`, where only `relics`, `saveWrites`, `hp` and `maxHp` moved.
+- Docs updated for T-019 done (BUG-005 fixed; T-020 next): `docs/DEVELOPMENT_STATUS.md`, `docs/CURRENT_TASKS.md`,
+  `docs/production/TESTING_AND_QA.md`, `docs/design/ITEMIZATION_AND_LOOT.md`, `docs/TECHNICAL_ARCHITECTURE.md`,
+  `docs/CORE_DESIGN_RULES.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and
+  `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 133/133 pass. `npm run build`: clean. `npm run smoke`: 9/9 pass in ~18 s.
+  `npm run measure`: exact match with the new baseline. `npm run perf` was not rerun: the change runs once per relic.
+- The browser probe kept the relic after the walk out, after a reload in the rise and after the Guardian's defeat.
+- Breaks `P0` (the old `pickups.ts`) and `P1`–`P6` all fail the Node tests, and all but `P5` (the achievement, which
+  measure does not record) fail measure too. All were reverted.
+- `git ls-files --eol`: every changed file `i/lf` and `w/lf`; all local doc links and anchors resolve.
+
 ## 2026-12-10: Shared tile legend in the tests (T-016, TD-006)
 
 ### Changed

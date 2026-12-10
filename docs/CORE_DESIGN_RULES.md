@@ -85,7 +85,7 @@ The tag says where each rule comes from:
 
 | ID | Rule | Source |
 | --- | --- | --- |
-| R-X1 | A player never loses progress to an update, a crash or a corrupted save | `[PARTIAL]` Save v1 (`src/game/systems/save.ts`, D-016, T-003) versions, migrates and backs up saves, but a crash can still lose up to 1 s of debounced progress and a corrupted save's contents survive only as a backup |
+| R-X1 | A player never loses progress to an update, a crash or a corrupted save | `[PARTIAL]` Save v1 (`src/game/systems/save.ts`, D-016, T-003) versions, migrates and backs up saves, but a crash can still lose up to 1 s of debounced progress and a corrupted save's contents survive only as a backup. A relic is saved with the chest or Guardian it comes from (T-019, BUG-005 fixed) |
 | R-X2 | Menus and panels pause the game, and so does a hidden tab | `[IMPLEMENTED]` |
 | R-X3 | Teach by doing: a control tip appears once and disappears when the move has been used | `[IMPLEMENTED]` the `tip` with its `done()` check in `game.ts` |
 | R-X4 | Loading and failures are visible and recoverable. A load error offers a way back | `[IMPLEMENTED]` `src/main.ts` |

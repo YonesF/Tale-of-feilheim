@@ -161,16 +161,19 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
   - `drop()` base count, Blessing of Souls multiplier applied before the 40-soul cap, flask roll always drawn after
     souls, and exact loot-roll order from `LootHost.rng` (with `Math.random()` throwing);
   - `relicFrom()` selecting only missing relics in `RELIC_IDS` order with one loot roll from `LootHost.rng` (even when
-    only one is missing, with `Math.random()` throwing), and the fallback drop when all relics are held;
+    only one is missing, with `Math.random()` throwing), saving the relic as it appears, and the fallback drop when all
+    relics are held;
+  - BUG-005 (T-019): a relic from `relicFrom()` is saved with one write, Emberheart's heart and the `'relics'`
+    achievement before it reaches you, survives `clearForArea()`, and on arrival only shows its title card and ring;
   - motion: gravity, `maxFall`, floor bounce snap/restitution/friction/`bounceMinVy`, magnet delay/radius/accel/drag,
     and no magnet pull while dying;
   - souls: collect delay and pre-move radius, `+1` and one save write per soul, `0.05 s` sfx throttle surviving area
     changes, and 2-particle burst;
   - flasks: collect delay, `placeFlask()` `t = 1` immediate availability, full-health refusal, heal capped at live
     `maxHp` (base and Emberheart), and live `hp` across two flasks on the same frame;
-  - relics & `grant()`: rise, hang, chase, zero `Math.random()` during the particle ring, save/write/title/hitstop,
-    Emberheart's extra heart (at full health and when hurt), duplicate guard, and `'relics'` achievement only once all
-    four relics are held;
+  - relics & `grant()` (`claim()` then `reveal()`): rise, hang, chase, zero `Math.random()` during the particle ring,
+    save/write/title/hitstop, Emberheart's extra heart (at full health and when hurt), duplicate guard, and `'relics'`
+    achievement only once all four relics are held;
   - compaction running only above 60 entries while preserving untaken order;
   - `strikeUrns()` breaking overlapping urns once per swing via `atk.hit`, rolling the soul count from `LootHost.rng`
     after the clay burst (with `Math.random()` throwing), setting hitstop `0.03 s`, and matching baseline min/max urn

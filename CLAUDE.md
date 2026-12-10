@@ -18,8 +18,9 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
   T-026 (arena and boss flow extraction, D-030), T-027 (area grid and dynamic tiles extraction, D-031), T-028
   (world renderer extraction, D-032; TD-001 paid), T-007 (BUG-001 panel overflow fix, D-033), T-008 (BUG-002 hidden
   toasts), T-009 (pause menu, settings, volume buses and menu components, D-034; TD-031 paid), T-010 (gamepad support,
-  D-035), T-011 (seeded gameplay randomness, D-014; TD-018 paid), T-012 (performance baseline, `npm run perf`) and
-  T-016 (shared tile legend in the tests, TD-006 paid) are done; remaining open questions in
+  D-035), T-011 (seeded gameplay randomness, D-014; TD-018 paid), T-012 (performance baseline, `npm run perf`), T-016
+  (shared tile legend in the tests, TD-006 paid) and T-019 (BUG-005 fixed: a relic is saved as it appears) are done;
+  remaining open questions in
   [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF

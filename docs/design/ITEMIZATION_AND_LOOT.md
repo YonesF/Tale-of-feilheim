@@ -5,8 +5,9 @@ Single source of truth for item categories, rarity, modifiers, drop sources and 
 ## Today `[IMPLEMENTED]`
 
 Drop values live in `src/game/data/drops.ts`, `src/game/data/feilheim.ts` and `src/game/data/aurelheim.ts` (T-004).
-Pickup state, drops (`drop()`, `relicFrom()`), relic grants (`grant()`), pickup updates/rendering/lights and breakable
-urns (`strikeUrns()`) live in `src/game/systems/pickups.ts` (`Loot`, T-024, D-028).
+Pickup state, drops (`drop()`, `relicFrom()`), relic grants (`grant()`, `claim()`, `reveal()`), pickup
+updates/rendering/lights and breakable urns (`strikeUrns()`) live in `src/game/systems/pickups.ts` (`Loot`, T-024,
+D-028).
 
 | Source | Drops | Data / code |
 | --- | --- | --- |
@@ -23,8 +24,9 @@ urns (`strikeUrns()`) live in `src/game/systems/pickups.ts` (`Loot`, T-024, D-02
 | Content chest (`secret`, `hill`) | Opens a portfolio "loot" panel (the `hill` chest holds the CV) | `Game.interact()` |
 
 - The Blessing of Souls doubles soul drops. One drop is capped at 40 souls.
-- `[VALIDATE]` A chest is saved as opened before its relic is collected. The relic flies to the player after 0.9 s,
-  so leaving the area inside that window could lose it. This is unlikely, but it would break R-X1.
+- A relic is saved as it appears, in the same write as its opened chest or the Guardian's defeat. The relic then
+  flies to the player after 0.9 s, only to show it: leaving the area or closing the game first no longer loses it
+  (BUG-005, fixed in T-019).
 
 There are no item instances, rarity, modifiers or loot tables yet.
 
