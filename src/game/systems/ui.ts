@@ -1,7 +1,8 @@
 /** DOM layer of Adventure Mode: HUD, dialogue box, panels, touch controls. */
 import { sfx } from '../../scripts/sound.ts';
 import type { Input } from '../engine/core.ts';
-import { focusables, wireWidgets } from './widgets.ts';
+import { PAD, type PadFrame } from '../engine/gamepad.ts';
+import { focusables, moveFocus, stepControl, stepTabs, wireWidgets } from './widgets.ts';
 
 const icon = (name: string) => `<svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#px-${name}"></use></svg>`;
 
@@ -333,6 +334,28 @@ export class GameUI {
     sfx('close');
     cb?.();
     this.lastFocus?.focus?.({ preventScroll: true });
+  }
+
+  /**
+   * Gamepad control of the open panel (T-010, D-035). The d-pad or left stick moves focus; in menu
+   * views ◀ ▶ change the focused control instead, as the arrow keys do. A presses the focused
+   * control, LB and RB switch tabs, and the right stick scrolls. B, View and Menu are the game's.
+   */
+  padNav(f: PadFrame): void {
+    const frame = this.panel.querySelector<HTMLElement>('.g-panel-frame');
+    if (this.panel.hidden || !frame) return;
+    const menu = Boolean(this.panelBody.querySelector(':scope > [data-nav="menu"]'));
+    const active = document.activeElement;
+    const at = active instanceof HTMLElement && frame.contains(active) && active !== this.panelBody ? active : null;
+    if (f.pressed.has('a')) at?.click();
+    else if (f.pressed.has('lb') || f.pressed.has('rb')) stepTabs(frame, f.pressed.has('rb') ? 1 : -1);
+    else if (f.nav) {
+      const dir = f.nav === 'down' || f.nav === 'right' ? 1 : -1;
+      if (menu && (f.nav === 'left' || f.nav === 'right')) {
+        if (at) stepControl(at, dir);
+      } else moveFocus(frame, dir, menu ? '.g-panel-close, .g-panel-body' : '.g-panel-body');
+    }
+    if (f.state.ry) this.panelBody.scrollTop += f.state.ry * PAD.scrollSpeed * f.dt;
   }
 
   /** Keeps Tab inside the open panel. */

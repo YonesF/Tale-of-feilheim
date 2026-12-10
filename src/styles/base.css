@@ -90,7 +90,9 @@ button {
   background: var(--blood);
   color: var(--parchment);
 }
-:focus-visible {
+/* [data-pad] (on <html> while a gamepad is in use, D-035) rings focus the way the keyboard does. */
+:focus-visible,
+:where([data-pad]) :focus {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
@@ -303,7 +305,8 @@ button {
     calc(100% - var(--u) * 2) var(--u),
     calc(100% - var(--u) * 4) var(--u);
 }
-.btn:focus-visible {
+.btn:focus-visible,
+:where([data-pad]) .btn:focus {
   --btn-outline: var(--focus);
   outline: none;
   filter: drop-shadow(0 0 0 2px var(--focus));
@@ -363,7 +366,8 @@ button {
   padding: 8px 10px;
   background-image: none;
 }
-.btn--ghost:focus-visible {
+.btn--ghost:focus-visible,
+:where([data-pad]) .btn--ghost:focus {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
   filter: none;

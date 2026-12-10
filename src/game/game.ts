@@ -1,5 +1,6 @@
 /** Adventure Mode: world simulation, rendering and interaction. */
 import { Loop, Input, Renderer, Particles, type Action } from './engine/core.ts';
+import { padActions, usePads, type PadFrame } from './engine/gamepad.ts';
 import { Cell, type Body } from './engine/physics.ts';
 import { PLAYER_BODY, PLAYER_HEALTH } from './data/player.ts';
 import { BLESSINGS, BLESSING_LIST, RELICS, type BlessingId } from './data/relics.ts';
@@ -456,6 +457,8 @@ export class Game {
     window.addEventListener('pagehide', () => this.saves.flush(), { signal });
     this.ui.root.addEventListener('click', (e) => this.onPanelClick(e), { signal });
     this.ui.root.addEventListener('g-change', (e) => applySettingChange((e as CustomEvent<WidgetChange>).detail), { signal });
+    // Gamepads last, once the game is whole: from here the game hears them instead of the title screen.
+    usePads(signal, (f) => this.onPad(f), () => this.onPadLost());
   }
 
   start(): void {
@@ -854,6 +857,40 @@ export class Game {
     if (a === 'back') this.openPause();
     else if (a === 'map') this.openMap();
     else if (a === 'help') this.openHelp();
+  }
+
+  /** One gamepad frame (T-010, D-035): the open panel's controls, or else play and dialogue. */
+  private onPad(f: PadFrame): void {
+    if (f.used) this.input.usingPad = true;
+    if (this.ui.panelOpen) {
+      this.input.pad([]);
+      // Menu closes any panel, B is Esc (back from Settings and Controls, else close) and View is M.
+      if (f.pressed.has('menu')) this.ui.closePanel();
+      else if (f.pressed.has('b')) this.onAction('back');
+      else if (f.pressed.has('view')) this.onAction('map');
+      else this.ui.padNav(f);
+      return;
+    }
+    // Menu pauses, over a dialogue too, like the HUD Menu button.
+    if (f.pressed.has('menu')) {
+      this.openPause();
+      if (this.ui.panelOpen) return;
+    }
+    // In a dialogue, B is Esc: it ends the dialogue.
+    if (this.ui.busy && f.pressed.has('b')) {
+      this.onAction('back');
+      return;
+    }
+    const { held, pressed } = padActions(f);
+    this.input.pad(held, pressed);
+  }
+
+  /** The last pad went away: its buttons let go, and the game pauses if the pad was in use (D-035). */
+  private onPadLost(): void {
+    this.input.pad([]);
+    if (!this.input.usingPad) return;
+    this.input.usingPad = false;
+    this.openPause();
   }
 
   private interact(e: Ent): void {

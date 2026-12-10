@@ -345,7 +345,8 @@
 .g-panel-body:focus {
   outline: none;
 }
-.g-panel-body:focus-visible {
+.g-panel-body:focus-visible,
+:where([data-pad]) .g-panel-body:focus {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
@@ -680,6 +681,15 @@ dl.g-stats dd {
   --btn-fg: var(--abyss);
   --btn-text-shadow: 0 2px 0 rgba(255, 244, 214, 0.45);
 }
+/* Focus still shows on them: their outline above would otherwise hide the ring of .btn:focus-visible. */
+.g-tab[aria-selected='true']:focus-visible,
+.g-choice [aria-checked='true']:focus-visible,
+.g-switch[aria-checked='true']:focus-visible,
+:where([data-pad]) .g-tab[aria-selected='true']:focus,
+:where([data-pad]) .g-choice [aria-checked='true']:focus,
+:where([data-pad]) .g-switch[aria-checked='true']:focus {
+  --btn-outline: var(--focus);
+}
 .g-tabpanel {
   padding-top: 12px;
 }
@@ -739,7 +749,8 @@ dl.g-stats dd {
 .g-slider input[type='range']:focus {
   outline: none;
 }
-.g-slider input[type='range']:focus-visible {
+.g-slider input[type='range']:focus-visible,
+:where([data-pad]) .g-slider input[type='range']:focus {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
