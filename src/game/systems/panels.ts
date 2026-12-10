@@ -7,6 +7,7 @@ import type { Project } from '../../content/index.ts';
 import { art, iconIndex } from '../../generated/art.ts';
 import { PORTFOLIO_URL } from '../../lib/url.ts';
 import type { PanelRequest } from '../world/types.ts';
+import { controlRows, type PromptDevice } from './prompts.ts';
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -212,28 +213,10 @@ export function renderMap(
   <div class="g-actions"><button type="button" class="btn btn--sm btn--ghost" data-exit>Return to the title screen</button></div>`;
 }
 
-export function renderHelp(touch: boolean): string {
-  const rows = touch
-    ? [
-        ['◀ ▶', 'Walk'],
-        ['Jump', 'Jump'],
-        ['Strike', 'Swing your blade'],
-        ['Dash', 'Dash, also in mid-air — attacks pass through you while dashing'],
-        ['Act', 'Talk, read, open, enter, rest'],
-        ['Menu', 'Pause: settings, controls and the title screen'],
-      ]
-    : [
-        ['A / D or ← / →', 'Walk'],
-        ['Space, Z or K', 'Jump (W / ↑ also jumps when nothing is nearby)'],
-        ['J or X', 'Strike with your blade'],
-        ['L, C or Shift', 'Dash, also in mid-air — attacks pass through you while dashing'],
-        ['E, Enter or ↑', 'Talk, read, open, enter, rest'],
-        ['M', 'Map and fast travel'],
-        ['H', 'This help'],
-        ['Esc', 'Close a panel, or pause: settings, controls and the title screen'],
-      ];
+/** The controls list: the keys, the touch pads or the gamepad buttons, whichever was used last (D-035). */
+export function renderHelp(device: PromptDevice): string {
   return `${head('How to play', 'Controls', 'g-panel-h')}
-  <dl class="g-keys">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+  <dl class="g-keys">${controlRows(device).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
   <p class="g-faint">Everything here is also in the regular portfolio — the game is just another way to read it.</p>
   <p class="g-faint">The Hollow Crypt beneath the mausoleum is an optional challenge with enemies, traps and relics. Nothing about Yones is hidden there, and you can leave at any time.</p>`;
 }

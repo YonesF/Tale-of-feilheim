@@ -1,0 +1,104 @@
+/**
+ * Tests for the control names in prompts (T-010, D-035): the hint bar, the one-time tips, the controls
+ * list, and the dialogue lines that name controls. The keyboard and touch wording must stay word for word.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { actName, controlRows, fillControls, skipName, TIPS, type PromptDevice } from '../src/game/systems/prompts.ts';
+import { buildAurelheim } from '../src/game/aurelheim/world.ts';
+import type { AreaDef } from '../src/game/world/types.ts';
+
+/** Loads `buildWorld()` in Node by shimming `src/lib/url.ts`, which reads Vite's `import.meta.env` (TD-020). */
+async function loadAllAreas(): Promise<AreaDef[]> {
+  const hook = registerHooks({
+    load(url, context, nextLoad) {
+      if (url.endsWith('/src/lib/url.ts')) {
+        return {
+          format: 'module',
+          shortCircuit: true,
+          source: "export const BASE_PREFIX = ''; export const PORTFOLIO_URL = ''; export const withBase = (p) => p;",
+        };
+      }
+      return nextLoad(url, context);
+    },
+  });
+  try {
+    const { buildWorld } = await import('../src/game/world/areas.ts');
+    return [...Object.values(buildWorld()), buildAurelheim()];
+  } finally {
+    hook.deregister();
+  }
+}
+
+function linesOf(areas: AreaDef[], name: string): string[] {
+  const e = areas.flatMap((a) => a.entities).find((x) => x.name === name);
+  assert.ok(e?.lines, `${name} has lines`);
+  return e.lines;
+}
+
+test('the Old Wanderer and the Warning tablet read word for word as before T-010 on a keyboard and on touch', async () => {
+  const areas = await loadAllAreas();
+  const before = {
+    walk: 'Walk with A and D or the arrow keys, jump with Space, and press E or ↑ to talk, read and open. M shows the map, and Esc pauses: settings, controls and the way back to the title screen.',
+    fight: 'Strike with J or X and dash with L, C or Shift — the straw post by the mausoleum will not mind.',
+    tablet: 'Where the gap is too wide to leap, be swift: jump, then dash (L, C or Shift) mid-air.',
+  };
+  const wanderer = linesOf(areas, 'Old Wanderer');
+  const tablet = linesOf(areas, 'Warning tablet');
+  for (const d of ['keyboard', 'touch'] as PromptDevice[]) {
+    const said = wanderer.map((l) => fillControls(l, d));
+    assert.ok(said.includes(before.walk) && said.includes(before.fight), `${d}: the Wanderer's control lines`);
+    assert.ok(tablet.map((l) => fillControls(l, d)).includes(before.tablet), `${d}: the tablet's dash hint`);
+  }
+  const onPad = wanderer.map((l) => fillControls(l, 'gamepad'));
+  assert.ok(onPad.includes('Walk with the left stick or the d-pad, jump with A, and press Y to talk, read and open. View shows the map, and Menu pauses: settings, controls and the way back to the title screen.'));
+  assert.ok(onPad.includes('Strike with X and dash with B, RB or RT — the straw post by the mausoleum will not mind.'));
+  assert.ok(tablet.map((l) => fillControls(l, 'gamepad')).includes('Where the gap is too wide to leap, be swift: jump, then dash (B, RB or RT) mid-air.'));
+});
+
+test('no line anywhere in the world is left with an unfilled control name', async () => {
+  const areas = await loadAllAreas();
+  let filled = 0;
+  for (const e of areas.flatMap((a) => a.entities)) {
+    for (const line of e.lines ?? []) {
+      if (line.includes('{')) filled++;
+      for (const d of ['keyboard', 'touch', 'gamepad'] as PromptDevice[]) assert.doesNotMatch(fillControls(line, d), /[{}]/, `${e.name ?? e.kind}: ${line}`);
+    }
+  }
+  assert.equal(filled, 3, 'the Wanderer’s two control lines and the tablet’s dash hint');
+});
+
+test('the controls list keeps its keyboard and touch rows and gives a gamepad its Xbox names', () => {
+  assert.deepEqual(controlRows('keyboard'), [
+    ['A / D or ← / →', 'Walk'],
+    ['Space, Z or K', 'Jump (W / ↑ also jumps when nothing is nearby)'],
+    ['J or X', 'Strike with your blade'],
+    ['L, C or Shift', 'Dash, also in mid-air — attacks pass through you while dashing'],
+    ['E, Enter or ↑', 'Talk, read, open, enter, rest'],
+    ['M', 'Map and fast travel'],
+    ['H', 'This help'],
+    ['Esc', 'Close a panel, or pause: settings, controls and the title screen'],
+  ]);
+  assert.deepEqual(controlRows('touch'), [
+    ['◀ ▶', 'Walk'],
+    ['Jump', 'Jump'],
+    ['Strike', 'Swing your blade'],
+    ['Dash', 'Dash, also in mid-air — attacks pass through you while dashing'],
+    ['Act', 'Talk, read, open, enter, rest'],
+    ['Menu', 'Pause: settings, controls and the title screen'],
+  ]);
+  assert.deepEqual(
+    controlRows('gamepad').map(([k]) => k),
+    ['Left stick or D-pad', 'A', 'X', 'B, RB or RT', 'Y', 'View', 'Menu', 'In menus'],
+  );
+});
+
+test('the hint bar and the tips name the device used last, and touch keeps its own words', () => {
+  assert.deepEqual((['keyboard', 'touch', 'gamepad'] as PromptDevice[]).map(actName), ['E', 'Act', 'Y']);
+  assert.deepEqual((['keyboard', 'touch', 'gamepad'] as PromptDevice[]).map(skipName), ['Space / E', 'Tap', 'A / Y']);
+  assert.equal(TIPS.move.keyboard, '← → or A D — Walk · Space — Jump · E — Talk, read, enter');
+  assert.equal(TIPS.fight.keyboard, 'J or X — Strike · Shift, L or C — Dash through attacks');
+  assert.equal(TIPS.move.gamepad, 'Left stick or D-pad — Walk · A — Jump · Y — Talk, read, enter');
+  assert.equal(TIPS.fight.gamepad, 'X — Strike · B, RB or RT — Dash through attacks');
+});

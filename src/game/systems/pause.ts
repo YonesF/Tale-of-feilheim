@@ -10,6 +10,7 @@ import {
   type VolumeChannel,
 } from '../../scripts/settings.ts';
 import { renderHelp } from './panels.ts';
+import type { PromptDevice } from './prompts.ts';
 import { choice, esc, menuList, slider, tabs, toggle, type WidgetChange } from './widgets.ts';
 
 export type PauseView = 'main' | 'settings' | 'controls';
@@ -67,8 +68,8 @@ export function renderSettings(s: Readonly<SettingsV1>, tab: 'sound' | 'display'
 }
 
 /** The controls list from Help (H), with a way back to the pause menu. */
-export function renderControls(touch: boolean): string {
-  return `<div class="g-pause" data-pause-view="controls">${renderHelp(touch)}</div>${back.replace('data-pause="back"', 'data-pause="back" data-autofocus')}`;
+export function renderControls(device: PromptDevice): string {
+  return `<div class="g-pause" data-pause-view="controls">${renderHelp(device)}</div>${back.replace('data-pause="back"', 'data-pause="back" data-autofocus')}`;
 }
 
 /** Stores a change made in Settings. Unknown names and wrong types are ignored. */

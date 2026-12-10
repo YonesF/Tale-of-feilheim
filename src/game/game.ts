@@ -16,6 +16,7 @@ import { overlap, type Box, type World } from './combat/types.ts';
 import { GameUI } from './systems/ui.ts';
 import { Hud } from './systems/hud.ts';
 import { renderPanel, renderMap, renderHelp, itemDetail } from './systems/panels.ts';
+import { actName, fillControls, skipName, TIPS, type PromptDevice, type TipId } from './systems/prompts.ts';
 import { PlayerController, type PlayerAttack } from './systems/player.ts';
 import { PlayerCombat } from './systems/combat.ts';
 import { Loot } from './systems/pickups.ts';
@@ -160,8 +161,8 @@ export class Game {
   private combat: PlayerCombat;
   private blessing: BlessingId | null = null;
   private checkpoint: { area: AreaId; spawn: string } = { area: 'kingdom', spawn: 'start' };
-  /** A one-off control tip for the hint bar (keyboard players only; touch buttons are labelled). */
-  private tip: { text: string; t: number; done: () => boolean } | null = null;
+  /** A one-off control tip for the hint bar (keyboard and gamepad players; touch buttons are labelled). */
+  private tip: { id: TipId; t: number; done: () => boolean } | null = null;
   /** What the visitor has tried so far this session, so tips stop once they are learned. */
   private tried = { interact: false, strike: false, dash: false, crypt: false };
 
@@ -472,7 +473,7 @@ export class Game {
     if (this.save.progress.flags.guardian) void this.preloadAurelheim();
     if (!this.ui.isTouch) {
       const x0 = this.player.x;
-      this.tip = { text: '← → or A D — Walk · Space — Jump · E — Talk, read, enter', t: 20, done: () => this.tried.interact || Math.abs(this.player.x - x0) > 160 };
+      this.tip = { id: 'move', t: 20, done: () => this.tried.interact || Math.abs(this.player.x - x0) > 160 };
     }
     this.loop.start();
     wantAmbient(true);
@@ -647,7 +648,7 @@ export class Game {
         if (!this.tried.crypt && !this.ui.isTouch) {
           // The first time down, a reminder of the two fighting keys.
           this.tried.crypt = true;
-          this.tip = { text: 'J or X — Strike · Shift, L or C — Dash through attacks', t: 16, done: () => this.tried.strike && this.tried.dash };
+          this.tip = { id: 'fight', t: 16, done: () => this.tried.strike && this.tried.dash };
         }
       } else if (id === 'aurelheim') {
         this.blessing = null;
@@ -896,6 +897,16 @@ export class Game {
     this.openPause();
   }
 
+  /** Whose names the prompts use: the gamepad's if it was used last, else the touch pads' or the keyboard's. */
+  private get promptDevice(): PromptDevice {
+    return this.input.usingPad ? 'gamepad' : this.ui.isTouch ? 'touch' : 'keyboard';
+  }
+
+  /** A dialogue's lines with the control names filled in for the device used last. */
+  private spoken(lines: string[]): string[] {
+    return lines.map((l) => fillControls(l, this.promptDevice));
+  }
+
   private interact(e: Ent): void {
     if (this.transitioning || this.defeatSeq) return;
     this.player.vx = 0;
@@ -925,7 +936,7 @@ export class Game {
             const where = this.area.id;
             this.later(() => {
               if (this.area.id === where && !this.ui.busy && !this.combat.dying && !this.defeatSeq) {
-                this.ui.say(e.name ?? 'Forgotten Keepsake', e.lines!, () => undefined);
+                this.ui.say(e.name ?? 'Forgotten Keepsake', this.spoken(e.lines!), () => undefined);
               }
             }, 380);
             return;
@@ -935,7 +946,7 @@ export class Game {
             if (e.panel && this.area.id === where && !this.ui.busy && !this.combat.dying) this.openContent(e.panel);
           }, 420);
         } else if (e.lines?.length) {
-          this.ui.say(e.name ?? 'Forgotten Keepsake', e.lines, () => undefined);
+          this.ui.say(e.name ?? 'Forgotten Keepsake', this.spoken(e.lines), () => undefined);
         } else if (e.panel) this.openContent(e.panel);
         return;
       case 'bonfire':
@@ -972,7 +983,7 @@ export class Game {
         if (e.kind === 'npc') this.pc.facing = this.player.x < e.x ? 1 : -1;
         if (e.lines?.length) {
           sfx('blip');
-          this.ui.say(e.name ?? '', e.lines, () => {
+          this.ui.say(e.name ?? '', this.spoken(e.lines), () => {
             if (e.panel) {
               if (e.panel.kind === 'arsenal') unlock('quartermaster');
               this.openContent(e.panel);
@@ -1047,7 +1058,7 @@ export class Game {
   private showPause(view: PauseView, from?: PauseView): void {
     if (this.panelKind !== 'pause') return;
     this.pauseView = view;
-    this.ui.replacePanel(view === 'settings' ? renderSettings(getSettings()) : view === 'controls' ? renderControls(this.ui.isTouch) : renderPause(from ?? 'resume'));
+    this.ui.replacePanel(view === 'settings' ? renderSettings(getSettings()) : view === 'controls' ? renderControls(this.promptDevice) : renderPause(from ?? 'resume'));
   }
 
   private openMap(): void {
@@ -1088,7 +1099,7 @@ export class Game {
     if (this.ui.panelOpen) this.ui.closePanel();
     this.loop.stop();
     this.input.uiCapture = true;
-    this.ui.openPanel(renderHelp(this.ui.isTouch), () => this.resume());
+    this.ui.openPanel(renderHelp(this.promptDevice), () => this.resume());
     this.panelKind = 'help';
   }
 
@@ -1565,18 +1576,18 @@ export class Game {
     let hint: string | null = null;
     if (this.near) {
       if (this.near.kind === 'portal') {
-        hint = `${this.ui.isTouch ? 'Act' : 'E'} — Enter the forgotten memory.`;
+        hint = `${actName(this.promptDevice)} — Enter the forgotten memory.`;
       } else {
-        hint = `${this.ui.isTouch ? 'Act' : 'E'} — ${this.near.verb ?? 'Interact'}${this.near.name ? ` · ${this.near.name}` : ''}`;
+        hint = `${actName(this.promptDevice)} — ${this.near.verb ?? 'Interact'}${this.near.name ? ` · ${this.near.name}` : ''}`;
       }
     } else if (this.defeatSeq?.skippable && !this.ui.busy && this.defeatSeq.stage !== 'done') {
-      hint = `${this.ui.isTouch ? 'Tap' : 'Space / E'} — Skip memory sequence`;
+      hint = `${skipName(this.promptDevice)} — Skip memory sequence`;
     }
     // A first-time control tip fills the hint bar while nothing is in reach.
     if (this.tip) {
       this.tip.t -= dt;
       if (this.tip.t <= 0 || this.tip.done()) this.tip = null;
-      else if (!hint && !locked) hint = this.tip.text;
+      else if (!hint && !locked) hint = TIPS[this.tip.id][this.promptDevice === 'gamepad' ? 'gamepad' : 'keyboard'];
     }
     this.ui.setHint(hint);
 

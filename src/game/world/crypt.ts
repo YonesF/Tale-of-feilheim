@@ -146,7 +146,7 @@ export function crypt(): AreaDef {
       verb: 'Read',
       lines: [
         'Beyond lies the Trial of Steps. The old stone remembers every weight and hates it — do not linger.',
-        'Where the gap is too wide to leap, be swift: jump, then dash (L, C or Shift) mid-air.',
+        'Where the gap is too wide to leap, be swift: jump, then dash ({dash}) mid-air.',
       ],
     },
 

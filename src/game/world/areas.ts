@@ -85,8 +85,9 @@ function kingdom(): AreaDef {
       lines: [
         'Ah — a traveller wakes. Welcome to Feilheim, the realm of Yones Feili: junior developer of maps, data and AI.',
         'Each house in town keeps a part of his story: the Hall of Memories, the Ancient Library, the Guild Hall and the Blacksmith.',
-        'Walk with A and D or the arrow keys, jump with Space, and press E or ↑ to talk, read and open. M shows the map, and Esc pauses: settings, controls and the way back to the title screen.',
-        'Strike with J or X and dash with L, C or Shift — the straw post by the mausoleum will not mind.',
+        // {walk}, {jump} and the rest name the keys or the gamepad's buttons (systems/prompts.ts, D-035).
+        'Walk with {walk}, jump with {jump}, and press {interact} to talk, read and open. {map} shows the map, and {pause} pauses: settings, controls and the way back to the title screen.',
+        'Strike with {strike} and dash with {dash} — the straw post by the mausoleum will not mind.',
         'Beneath that mausoleum lies the Hollow Crypt. The dead there are restless; go down only if you want a fight. Nothing of his story is hidden below.',
       ],
     },
