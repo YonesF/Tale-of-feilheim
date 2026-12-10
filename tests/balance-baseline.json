@@ -3627,6 +3627,78 @@
         "aurelheimApproach": "421,235#32a0b41abc53ef2f",
         "defeatHaze": "421,235#262adfeec8c40e8c"
       }
+    },
+    "seedTrace": {
+      "replay": {
+        "seed": 20261210,
+        "kept": [
+          "skeleton@392>",
+          "skeleton@472<",
+          "skeleton@712>",
+          "crow@1480<",
+          "skeleton@1528<",
+          "crow@1600<",
+          "guardian@2200<",
+          "urn@424",
+          "urn@536",
+          "urn@664",
+          "urn@1256",
+          "urn@1576"
+        ],
+        "blessing": "wind",
+        "relic": "phantom-sigil",
+        "choices": [
+          "slamWind",
+          "sweepWind",
+          "sweepWind",
+          "chargeWind"
+        ],
+        "souls": 21,
+        "draws": {
+          "descend": 25,
+          "rest": 1,
+          "skirmish": 50,
+          "urns": 22,
+          "relic": 1,
+          "guardian": 68
+        },
+        "frames": 1553,
+        "trace": "1553#3f143d8632f7e057"
+      },
+      "otherSeed": {
+        "seed": 20261211,
+        "kept": [
+          "skeleton@392>",
+          "skeleton@472>",
+          "skeleton@616>",
+          "skeleton@1384>",
+          "crow@1480<",
+          "crow@1600<",
+          "guardian@2200<",
+          "urn@344",
+          "urn@664",
+          "urn@728",
+          "urn@1416",
+          "urn@1576"
+        ],
+        "blessing": "wind",
+        "relic": "bloodstone",
+        "choices": [
+          "sweepWind",
+          "sweepWind"
+        ],
+        "souls": 24,
+        "draws": {
+          "descend": 25,
+          "rest": 1,
+          "skirmish": 58,
+          "urns": 28,
+          "relic": 1,
+          "guardian": 64
+        },
+        "frames": 1357,
+        "trace": "1357#bdfe6f6cf5610e50"
+      }
     }
   }
 }

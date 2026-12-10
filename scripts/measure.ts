@@ -5197,7 +5197,231 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     })()`);
 
     assertNoErrors('render trace');
-    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace, arenaTrace, areaTrace, renderTrace };
+
+    // 15. Seed replay (T-011, D-014): fresh pages opened with ?seed= play a crypt descent the same way
+    //     whatever Math.random() does (it only drives cosmetics now), and another seed plays it differently.
+    type SeedReplay = {
+      seed: number;
+      kept: string[];
+      blessing: string | null;
+      relic: string | null;
+      choices: string[];
+      souls: number;
+      draws: Record<string, number>;
+      frames: number;
+      trace: string;
+      strays: number;
+      noiseDraws: number;
+    };
+    const replaySeed = async (seed: number, noise: number): Promise<SeedReplay> => {
+      await cdp.send('Page.navigate', { url: `${baseUrl}?seed=${seed}` });
+      await waitFor(
+        `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
+        'fresh title ready for seed replay',
+      );
+      // Cleared only now: the page just left saved the game on pagehide, after anything cleared before navigating.
+      await cdp.evaluate<void>(`try { localStorage.removeItem('yf:adventure'); localStorage.removeItem('yf:ach'); } catch {}`);
+      await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+      await waitFor(
+        `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
+        'fresh game mounted for seed replay',
+      );
+      const run = await cdp.evaluate<SeedReplay>(`(async () => {
+        const DT = 1 / 60;
+        const g = window.__game;
+        g.loop.stop();
+        g.resizeObs.disconnect();
+        const { createRng } = await import('/src/game/engine/rng.ts');
+        if (g.save.character.souls !== 0 || g.save.character.relics.length > 0 || g.save.progress.chests.length > 0)
+          throw new Error('seed replay: the game did not start from a fresh save');
+
+        const makeSeeded = (seed) => {
+          let s = seed >>> 0;
+          return () => {
+            s = (s + 0x6d2b79f5) >>> 0;
+            let t = Math.imul(s ^ (s >>> 15), 1 | s);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+        };
+        const hashList = (items) => {
+          let h1 = 0x811c9dc5 >>> 0;
+          let h2 = 0x9e3779b9 >>> 0;
+          for (let i = 0; i < items.length; i++) {
+            const str = items[i];
+            for (let j = 0; j < str.length; j++) {
+              const c = str.charCodeAt(j);
+              h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+              h2 = Math.imul((h2 + c + ((h2 << 6) >>> 0) + (h2 >>> 2)) >>> 0, 0x85ebca6b) >>> 0;
+            }
+            h1 = Math.imul(h1 ^ 0xff, 0x01000193) >>> 0;
+            h2 = Math.imul(h2 ^ 0xa5, 0xc2b2ae35) >>> 0;
+          }
+          return items.length + '#' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+        };
+
+        // Every gameplay draw must come from createRng(g.seed), after the training dummy's spawn roll in the kingdom.
+        const ref = createRng(g.seed);
+        ref.next();
+        const inner = g.rng;
+        let draws = 0;
+        let strays = 0;
+        g.rng = {
+          next: () => {
+            const v = inner.next();
+            if (v !== ref.next()) strays++;
+            draws++;
+            return v;
+          },
+        };
+        // Cosmetic noise: particles, sound and idle animations draw from it, and gameplay must not notice.
+        const origRandom = Math.random;
+        const noise = makeSeeded(${noise});
+        let noiseDraws = 0;
+        Math.random = () => {
+          noiseDraws++;
+          return noise();
+        };
+
+        const pc = g.pc;
+        const cb = g.combat;
+        const gr = g.grid;
+        const drawsBy = {};
+        const segment = (name, body) => {
+          const before = draws;
+          body();
+          drawsBy[name] = draws - before;
+        };
+        const log = [];
+        const frame = () => {
+          cb.hp = g.maxHp; // the replay's player never falls
+          g.update(DT);
+          log.push(
+            g.player.x.toFixed(2) + ',' + g.player.y.toFixed(2) + '|' +
+              g.foes.map((f) => f.kind + ':' + f.state + ':' + f.x.toFixed(1) + ',' + f.y.toFixed(1) + ':' + f.hp).join(';') + '|' +
+              g.loot.pickups.map((k) => k.kind + ':' + k.x.toFixed(1) + ',' + k.y.toFixed(1)).join(';') + '|' +
+              g.save.character.souls,
+          );
+        };
+        const placePlayer = (x) => {
+          g.player.x = x - g.player.w / 2;
+          g.player.y = gr.groundBelow(x) - g.player.h;
+          g.player.vx = 0;
+          g.player.vy = 0;
+          g.player.grounded = true;
+          pc.facing = 1;
+          g.look = pc.facing * 24;
+          g.cam.x = g.clampCam(g.player.x - g.r.w / 2);
+          g.prev = { x: g.player.x, y: g.player.y, cam: g.cam.x };
+        };
+        // Strikes from just left of x, facing right, then plays on.
+        const strikeAt = (x, frames) => {
+          placePlayer(x - 18);
+          g.input.pressed.add('attack');
+          for (let i = 0; i < frames; i++) frame();
+        };
+
+        try {
+          g.time = 0;
+          g.feel.reset();
+          g.fade = { a: 0, dir: 0, then: null };
+          g.transitioning = false;
+
+          // Down into the crypt: its random groups pick their members and the foes roll as they spawn.
+          segment('descend', () => g.enter('crypt', 'entry', false));
+          const kept = [
+            ...g.foes.map((f) => f.kind + '@' + Math.round(f.x) + (f.facing > 0 ? '>' : '<')),
+            ...g.ents.filter((e) => e.kind === 'urn').map((e) => 'urn@' + Math.round(e.x)),
+          ];
+          // The first shrine blesses the descent.
+          const shrine = g.ents.find((e) => e.kind === 'shrine' && e.id === 'shrine1');
+          segment('rest', () => {
+            placePlayer(shrine.x - 12);
+            g.rest(shrine);
+            for (let i = 0; i < 150; i++) frame();
+          });
+          const blessing = g.blessing;
+          // Every foe before the arena, left to right: skeletons fall and crows dive, dropping souls.
+          segment('skirmish', () => {
+            for (const f of g.foes.filter((f) => f.kind !== 'guardian').sort((a, b) => a.x - b.x))
+              for (let i = 0; i < 30 && !f.dead; i++) strikeAt(f.x, 16);
+          });
+          // The urns still standing break into souls.
+          segment('urns', () => {
+            for (const u of g.ents.filter((e) => e.kind === 'urn' && !e.done)) strikeAt(u.x, 60);
+          });
+          // The trial chest holds a relic.
+          const chest = g.ents.find((e) => e.kind === 'chest' && e.id === 'trial');
+          segment('relic', () => g.interact(chest));
+          const relic = g.loot.pickups.find((k) => k.kind === 'relic')?.id ?? null;
+          // The Guardian chooses its attacks through both phases.
+          const boss = g.foes.find((f) => f.kind === 'guardian');
+          const choices = [];
+          segment('guardian', () => {
+            placePlayer(g.area.arena.trigger + 24);
+            let last = boss.state;
+            for (let i = 0; i < 60 * 60 && !boss.dead; i++) {
+              if (i % 20 === 0) {
+                placePlayer(boss.x - 30);
+                g.input.pressed.add('attack');
+              }
+              frame();
+              if (boss.state !== last) {
+                last = boss.state;
+                if (last === 'walk' || last.endsWith('Wind')) choices.push(last);
+              }
+            }
+          });
+          return {
+            seed: g.seed,
+            kept,
+            blessing,
+            relic,
+            choices,
+            souls: g.save.character.souls,
+            draws: drawsBy,
+            frames: log.length,
+            trace: hashList(log),
+            strays,
+            noiseDraws,
+          };
+        } finally {
+          Math.random = origRandom;
+          g.rng = inner;
+        }
+      })()`);
+      assertNoErrors('seed replay');
+      return run;
+    };
+    const SEED = 20261210;
+    const OTHER_SEED = 20261211;
+    const replayA = await replaySeed(SEED, 0x5eed0001);
+    const replayB = await replaySeed(SEED, 0x5eed0002);
+    const replayC = await replaySeed(OTHER_SEED, 0x5eed0001);
+    for (const [name, run, seed] of [['A', replayA, SEED], ['B', replayB, SEED], ['C', replayC, OTHER_SEED]] as const) {
+      if (run.seed !== seed) throw new Error(`seed replay ${name}: ?seed=${seed} gave the game seed ${run.seed}`);
+      if (run.strays > 0) throw new Error(`seed replay ${name}: ${run.strays} gameplay draw(s) strayed from createRng(${seed})`);
+      if (run.noiseDraws === 0) throw new Error(`seed replay ${name}: nothing drew from Math.random(), so the noise proved nothing`);
+    }
+    const replayOf = (r: SeedReplay) => ({
+      seed: r.seed,
+      kept: r.kept,
+      blessing: r.blessing,
+      relic: r.relic,
+      choices: r.choices,
+      souls: r.souls,
+      draws: r.draws,
+      frames: r.frames,
+      trace: r.trace,
+    });
+    if (JSON.stringify(replayOf(replayB)) !== JSON.stringify(replayOf(replayA)))
+      throw new Error(
+        `seed replay: seed ${SEED} played out differently under other Math.random() noise:\n${JSON.stringify(replayOf(replayA))}\n${JSON.stringify(replayOf(replayB))}`,
+      );
+    if (replayC.trace === replayA.trace) throw new Error(`seed replay: seeds ${SEED} and ${OTHER_SEED} played out the same`);
+    const seedTrace = { replay: replayOf(replayA), otherSeed: replayOf(replayC) };
+
+    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace, arenaTrace, areaTrace, renderTrace, seedTrace };
   });
 }
 
