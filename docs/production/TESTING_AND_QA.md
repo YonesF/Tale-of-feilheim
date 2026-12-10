@@ -21,6 +21,8 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 
 **`tests/adventure.test.ts`:**
 
+- builds the crypt's tile map through the game's own `cellOfTile()`, with the hollow wall unbroken and the arena's
+  gates shut (T-016);
 - attack boxes end where the drawn weapon does;
 - the Guardian's charge always ends against a wall, earning the stagger;
 - a rising skeleton can be struck once its bones gather, and keeps rising;
@@ -87,6 +89,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 
 **`tests/aurelheim.test.ts`:**
 
+- builds Aurelheim's tile map through the game's own `cellOfTile()`, with its gates shut (T-016);
 - the portal frames and Aurelheim's separate lazy assets exist and decode;
 - the world has all 5 areas, obstacles and safe checkpoints;
 - enemy and King Aldric attack boxes align with their sprites;

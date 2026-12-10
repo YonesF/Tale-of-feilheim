@@ -3,6 +3,31 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-10: Shared tile legend in the tests (T-016, TD-006)
+
+### Changed
+
+- `tests/adventure.test.ts` and `tests/aurelheim.test.ts` (`0816417`): `cryptMap()` and `auMap()` call `cellOfTile()`
+  from `src/game/systems/area.ts` instead of copying the tile-to-cell legend (`'#BFXG'`/`'=C'` and
+  `'#PMRBKTG'`/`'='`), with the gates shut and the crypt's hollow wall unbroken. A tile the game reads differently now
+  reaches these tests too. TD-006 named only the crypt test; the Aurelheim test held the same copy, so T-016 took both.
+- Docs updated for T-016 done (TD-006 paid; T-019 and T-020 next): `docs/TECHNICAL_DEBT.md`,
+  `docs/SYSTEM_DEPENDENCIES.md`, `docs/production/TESTING_AND_QA.md`, `docs/CURRENT_TASKS.md`,
+  `docs/DEVELOPMENT_STATUS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and
+  `docs/CHANGELOG.md`.
+
+### Verified
+
+- Before the change, both copies equal `cellOfTile()` (gates shut) on every tile of the real maps: 2,400 crypt and
+  4,500 Aurelheim tiles, 0 differ.
+- `npm run check`: clean. `npm test`: 132/132 pass. `npm run build`: clean. `npm run smoke`: 9/9 pass in ~18 s.
+  `npm run measure`: exact match. `npm run perf` was not rerun: no game code changed.
+- Breaks `C1`–`C7` (the legend in `area.ts`) all fail the tests, and `C3` (a shut gate left open) and `C7` (unknown
+  tiles solid) now also fail the crypt and Aurelheim tests; `T1` (the crypt test's gates left open) fails the
+  Guardian's charge test; `T2` and `T3` pass, as no test reaches those tiles. All were reverted.
+- `git ls-files --eol`: every changed file `i/lf`, 0 `w/mixed`, and both test files still `w/crlf`; all local doc
+  links and anchors resolve.
+
 ## 2026-12-10: Performance baseline (T-012)
 
 ### Added

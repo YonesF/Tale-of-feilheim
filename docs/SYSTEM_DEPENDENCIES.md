@@ -93,7 +93,7 @@ These links are not visible in the imports, but break things when changed:
 | `content/journey.ts` and `content/skills.ts` | **The kingdom's layout:** one milestone per journey entry along the Forgotten Road, one lectern per skill branch in the Library. Removing portfolio content (Q-002) reshapes these areas |
 | Area height (15 rows) | `Game.resize()` sizes the view from `kingdom.rows`, and `camY()` assumes one-screen-tall areas |
 | Atlas frame names in `scripts/art/*` | `FRAMES` lookups in `game.ts`, `systems/render.ts`, `systems/hud.ts`, `world/areas.ts`, the foes, and the tests that measure the drawn weapons |
-| Tile characters in a legend | `AreaGrid.build()` / `cellOfTile()` (`src/game/systems/area.ts`), `WorldRenderer.buildCaches()` (`src/game/systems/render.ts`), the Aurelheim tile renderer **and** the tests' own copy of the tile-to-cell mapping (TD-006) |
+| Tile characters in a legend | `AreaGrid.build()` / `cellOfTile()` (`src/game/systems/area.ts`), `WorldRenderer.buildCaches()` (`src/game/systems/render.ts`), the Aurelheim tile renderer, and the maps in `tests/adventure.test.ts` and `tests/aurelheim.test.ts`, which call `cellOfTile()` (T-016, TD-006 paid) |
 | `Foe` base class or `World` API | Every foe in both realms, King Aldric, and both test files |
 | `PHYS` (`data/player.ts`, re-exported from `engine/physics.ts`) | Player movement, every walking foe (`walk()`), level geometry the tests assume reachable (jump heights, dash gaps) |
 

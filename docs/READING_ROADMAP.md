@@ -11,9 +11,9 @@ controller), T-023 (Split `game.ts`, step 2: combat resolution), T-024 (Split `g
 T-025 (Split `game.ts`, step 4: traps), T-026 (Split `game.ts`, step 5: arena and boss flow), T-027 (Split `game.ts`,
 step 6: area grid and dynamic tiles), T-028 (Split `game.ts`, step 7: world renderer; TD-001 paid), T-007 (BUG-001
 panel overflow fix, D-033), T-008 (BUG-002 hidden toasts), T-009 (pause menu, settings, UI components; D-034), T-010
-(gamepad support; D-035), T-011 (seeded gameplay randomness; D-014, TD-018 paid) and T-012 (performance baseline)
-are done, so M1's acceptance criteria are met. **Next: T-016, T-019 and T-020 (M1's P2 clean-ups)** in Stage 3;
-Stage 2 still needs Q-002–Q-005 before M2.
+(gamepad support; D-035), T-011 (seeded gameplay randomness; D-014, TD-018 paid), T-012 (performance baseline) and
+T-016 (shared tile legend in the tests; TD-006 paid) are done, so M1's acceptance criteria are met. **Next: T-019 and
+T-020 (M1's P2 clean-ups)** in Stage 3; Stage 2 still needs Q-002–Q-005 before M2.
 Update this line when a stage or a milestone is done.
 
 ```mermaid
