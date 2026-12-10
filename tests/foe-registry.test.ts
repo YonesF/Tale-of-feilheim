@@ -12,12 +12,13 @@ import { FEILHEIM_FOES, Foe } from '../src/game/combat/foes.ts';
 import { FoeRegistry, type FoeRegistryEntry, type FoeSpawnContext } from '../src/game/combat/registry.ts';
 import type { Box, World } from '../src/game/combat/types.ts';
 import type { Renderer } from '../src/game/engine/core.ts';
+import { createRng, type Rng } from '../src/game/engine/rng.ts';
 import { AURELHEIM_FOES } from '../src/game/aurelheim/foes.ts';
 import { buildAurelheim } from '../src/game/aurelheim/world.ts';
 import type { AreaDef } from '../src/game/world/types.ts';
 
 const T = 16;
-const DEFAULT_CTX: FoeSpawnContext = Object.freeze({ tileSize: T, flags: Object.freeze({}) });
+const DEFAULT_CTX: FoeSpawnContext = Object.freeze({ tileSize: T, flags: Object.freeze({}), rng: createRng(1016) });
 
 /**
  * Loads `buildWorld()` in Node by shimming `src/lib/url.ts`, which reads
@@ -80,13 +81,13 @@ test('every realm entry creates a foe whose kind matches its def and honours spa
   }
 
   // Crow roam bounds derive from CROW.roamTiles * ctx.tileSize.
-  const crow = registry.spawn('crow', 500, 144, { tileSize: 20, flags: {} }) as unknown as { x0: number; x1: number };
+  const crow = registry.spawn('crow', 500, 144, { tileSize: 20, flags: {}, rng: createRng(1016) }) as unknown as { x0: number; x1: number };
   assert.equal(crow.x0, 500 - CROW.roamTiles * 20);
   assert.equal(crow.x1, 500 + CROW.roamTiles * 20);
 
   // Guardian respects ctx.flags.guardian (undefeated vs defeated).
-  const undefeated = registry.spawn('guardian', 400, 192, { tileSize: T, flags: { guardian: false } });
-  const defeated = registry.spawn('guardian', 400, 192, { tileSize: T, flags: { guardian: true } });
+  const undefeated = registry.spawn('guardian', 400, 192, { tileSize: T, flags: { guardian: false }, rng: createRng(1016) });
+  const defeated = registry.spawn('guardian', 400, 192, { tileSize: T, flags: { guardian: true }, rng: createRng(1016) });
   assert.ok(undefeated && defeated);
   assert.equal(undefeated.state, 'dormant');
   assert.equal(undefeated.dead, false);
@@ -126,8 +127,8 @@ test('a new foe registers with only its own class, data and entry', () => {
 
   class TestShade extends Foe {
     readonly kind = SHADE_KIND;
-    constructor(x: number, y: number) {
-      super(x, y, SHADE_DATA.hp, 'idle');
+    constructor(x: number, y: number, rng: Rng) {
+      super(x, y, rng, SHADE_DATA.hp, 'idle');
       this.damage = SHADE_DATA.damage;
     }
     hurtbox(): Box | null {
@@ -144,7 +145,7 @@ test('a new foe registers with only its own class, data and entry', () => {
 
   const entry: FoeRegistryEntry = Object.freeze<FoeRegistryEntry>({
     def: Object.freeze({ kind: SHADE_KIND }),
-    create: (x, y) => new TestShade(x, y),
+    create: (x, y, ctx) => new TestShade(x, y, ctx.rng),
   });
 
   const registry = new FoeRegistry(FEILHEIM_FOES);
@@ -156,4 +157,30 @@ test('a new foe registers with only its own class, data and entry', () => {
   assert.equal(spawned.kind, SHADE_KIND);
   assert.equal(spawned.hp, SHADE_DATA.hp);
   assert.equal(spawned.damage, SHADE_DATA.damage);
+});
+
+test("spawning rolls each foe's start from ctx.rng in order, never from Math.random()", () => {
+  const registry = new FoeRegistry([...FEILHEIM_FOES, ...AURELHEIM_FOES]);
+  // Every foe rolls its idle phase first; a skeleton then rolls its facing and a crow its first wait.
+  const expected: Record<string, number> = { skeleton: 2, crow: 2, guardian: 1, dummy: 1, rsword: 1, rsent: 1, rarch: 1, rchamp: 1, aldric: 1 };
+  assert.deepEqual(registry.kinds().sort(), Object.keys(expected).sort(), 'every registered kind is covered');
+  const origRandom = Math.random;
+  Math.random = () => {
+    throw new Error('a foe rolled Math.random() as it spawned');
+  };
+  try {
+    for (const kind of registry.kinds()) {
+      const rolls = [0.4, 0.3];
+      let draws = 0;
+      const rng: Rng = { next: () => rolls[draws++] ?? assert.fail(`${kind} rolled more than twice`) };
+      const foe = registry.spawn(kind, 320, 192, { tileSize: T, flags: {}, rng }) as unknown as { phase: number; facing: number; wait: number };
+      assert.equal(draws, expected[kind], `${kind} rolls`);
+      // King Aldric's own phase (his fight's, starting at 1) replaces the roll, which he still makes.
+      assert.equal(foe.phase, kind === 'aldric' ? 1 : 4, `${kind} phase`);
+      if (kind === 'skeleton') assert.equal(foe.facing, -1, 'the second roll (0.3) faces it left');
+      if (kind === 'crow') assert.equal(foe.wait, CROW.hover.waitMin + 0.3 * CROW.hover.waitSpan, 'the second roll sets its first wait');
+    }
+  } finally {
+    Math.random = origRandom;
+  }
 });

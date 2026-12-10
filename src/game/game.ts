@@ -421,6 +421,9 @@ export class Game {
       get playerActive() {
         return game.playerActive();
       },
+      get rng() {
+        return game.rng;
+      },
       solidAt: (x, y) => this.grid.solidAt(x, y),
       groundAt: (x, y) => this.grid.groundAt(x, y),
       hurtPlayer: (dmg, fromX) => this.combat.hurtPlayer(dmg, fromX),
@@ -829,6 +832,7 @@ export class Game {
     const foe = this.foeRegistry.spawn(d.foe, d.x, d.y, {
       tileSize: T,
       flags: this.save.progress.flags,
+      rng: this.rng,
     });
     if (!foe) return;
     this.wireBoss(foe);

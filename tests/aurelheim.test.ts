@@ -16,9 +16,11 @@ import { KingAldric, ALDRIC_MAX_HP, ALDRIC_PHASE2_HP, ALDRIC_FINAL_HP, ALDRIC_PA
 import type { Foe } from '../src/game/combat/foes.ts';
 import { Cell, moveBody, type Body, type TileMap } from '../src/game/engine/physics.ts';
 import type { World } from '../src/game/combat/types.ts';
+import { createRng } from '../src/game/engine/rng.ts';
 
 const T = 16;
 const DT = 1 / 60;
+const rng = createRng(1012);
 const area = buildAurelheim();
 const auAtlas = decodePNG(readFileSync(new URL('../public/art/aurelheim-atlas.png', import.meta.url)));
 
@@ -58,6 +60,7 @@ function makeWorld(player: Body): World & {
     player,
     reduced: false,
     playerActive: true,
+    rng,
     solidAt: (x, y) => at(x, y) === Cell.Solid,
     groundAt: (x, y) => at(x, y) !== Cell.Air,
     hurtPlayer: (dmg) => void hits.push(dmg),
@@ -154,11 +157,11 @@ test('Aurelheim outdoor world has all 5 handcrafted areas, obstacles, and safe c
 test('Aurelheim enemy and King Aldric attack hitboxes align tightly with their drawn sprites', () => {
   const SLACK = 5;
   const cases: Array<[Foe, string, string]> = [
-    [new RoyalSwordsman(400, 192), 'strike', 'rsword.strike.0'],
-    [new RoyalSentinel(400, 192), 'bash', 'rsent.bash.0'],
-    [new GildedChampion(400, 192), 'slash1', 'rchamp.slash1.0'],
-    [new GildedChampion(400, 192), 'slash2', 'rchamp.slash2.0'],
-    [new KingAldric(4400, 192), 'slash', 'aldric.slash.0'],
+    [new RoyalSwordsman(400, 192, rng), 'strike', 'rsword.strike.0'],
+    [new RoyalSentinel(400, 192, rng), 'bash', 'rsent.bash.0'],
+    [new GildedChampion(400, 192, rng), 'slash1', 'rchamp.slash1.0'],
+    [new GildedChampion(400, 192, rng), 'slash2', 'rchamp.slash2.0'],
+    [new KingAldric(4400, 192, rng), 'slash', 'aldric.slash.0'],
   ];
   for (const [foe, state, frame] of cases) {
     foe.state = state;
@@ -177,7 +180,7 @@ test('Aurelheim enemy and King Aldric attack hitboxes align tightly with their d
 });
 
 test('Royal Sentinel blocks frontal hits but takes damage when flanked or during recovery', () => {
-  const s = new RoyalSentinel(1472, 192);
+  const s = new RoyalSentinel(1472, 192, rng);
   s.facing = -1; // facing left, shield protects left front
   const w = makeWorld(playerAt(1440));
   // Player strikes from the left (blade moving right: dir = +1 = -facing) -> BLOCKED!
@@ -194,21 +197,21 @@ test('Royal Sentinel blocks frontal hits but takes damage when flanked or during
 });
 
 test('Dawn Archer telegraphs and fires visible arrows, and backsteps when approached', () => {
-  const a = new DawnArcher(2088, 144);
+  const a = new DawnArcher(2088, 144, rng);
   const w = makeWorld(playerAt(1960, 192));
   for (let i = 0; i < 120 && w.projectiles.length === 0; i++) a.update(DT, w);
   assert.equal(w.projectiles.length, 1, 'Dawn Archer must fire a telegraphed arrow');
   assert.equal(w.projectiles[0].kind, 'arrow');
 
   // Close approach triggers nimble reposition backstep
-  const a2 = new DawnArcher(3344, 160);
+  const a2 = new DawnArcher(3344, 160, rng);
   const w2 = makeWorld(playerAt(3310, 160));
   a2.update(DT, w2);
   assert.equal(a2.state, 'backstep', 'Dawn Archer should reposition when approached closely');
 });
 
 test('Gilded Champion chains its 2-hit golden combo into a fair punish window', () => {
-  const c = new GildedChampion(3632, 176);
+  const c = new GildedChampion(3632, 176, rng);
   const w = makeWorld(playerAt(3600, 176));
   const seen = new Set<string>();
   for (let i = 0; i < 240; i++) {
@@ -219,7 +222,7 @@ test('Gilded Champion chains its 2-hit golden combo into a fair punish window', 
 });
 
 test('King Aldric progresses cleanly through Phase I -> Phase II -> Phase III without double-trigger or softlock', () => {
-  const king = new KingAldric(268 * T + 8, 12 * T);
+  const king = new KingAldric(268 * T + 8, 12 * T, rng);
   const w = makeWorld(playerAt(260 * T, 12 * T));
   let p2Count = 0;
   let finalCount = 0;
@@ -275,7 +278,7 @@ test('King Aldric progresses cleanly through Phase I -> Phase II -> Phase III wi
 });
 
 test("King Aldric's Phase II patience ends a duel the player only evades", () => {
-  const king = new KingAldric(268 * T + 8, 12 * T);
+  const king = new KingAldric(268 * T + 8, 12 * T, rng);
   const w = makeWorld(playerAt(256 * T, 12 * T));
   let earned: boolean | null = null;
   king.onFinalOverwhelm = (e) => (earned = e);
@@ -328,4 +331,36 @@ test('Aurelheim physics never leaves a body trapped inside a wall', () => {
       assert.ok(!inside(b), `run ${run} frame ${i}: body inside wall at ${b.x.toFixed(1)},${b.y.toFixed(1)}`);
     }
   }
+});
+
+/** Runs `play` with Math.random() as a stream of its own: cosmetic noise that gameplay must ignore (T-011). */
+function withNoise<R>(seed: number, play: () => R): R {
+  const orig = Math.random;
+  const noise = createRng(seed);
+  Math.random = () => noise.next();
+  try {
+    return play();
+  } finally {
+    Math.random = orig;
+  }
+}
+
+test("King Aldric's choices roll only from the world RNG, so a seed replays the duel whatever Math.random() does", () => {
+  const play = (seed: number, noise: number): string =>
+    withNoise(noise, () => {
+      const player = playerAt(262 * T, 12 * T);
+      const w = { ...makeWorld(player), rng: createRng(seed) };
+      const king = new KingAldric(268 * T + 8, 12 * T, w.rng);
+      king.beginBattle();
+      const log: string[] = [];
+      for (let i = 0; i < 60 * 40; i++) {
+        player.x = 262 * T - 5 + Math.sin(i / 80) * 5 * T;
+        king.update(DT, w);
+        log.push(`${king.state}${king.x.toFixed(1)}`);
+      }
+      return log.join('|');
+    });
+  const a = play(20261210, 1);
+  assert.equal(play(20261210, 2), a, 'Math.random() must not change what King Aldric does');
+  assert.notEqual(play(20261211, 1), a, 'another seed must change it');
 });

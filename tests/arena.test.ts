@@ -13,6 +13,7 @@ import { Feel } from '../src/game/engine/feel.ts';
 import { PLAYER_BODY } from '../src/game/data/player.ts';
 import { GUARDIAN } from '../src/game/data/feilheim.ts';
 import { Guardian } from '../src/game/combat/foes.ts';
+import { createRng } from '../src/game/engine/rng.ts';
 import { emptySave, type SaveV1 } from '../src/game/systems/save.ts';
 import { PlayerController, type PlayerHost } from '../src/game/systems/player.ts';
 import { PlayerCombat, type CombatHost } from '../src/game/systems/combat.ts';
@@ -410,7 +411,7 @@ test('setupArea() configures phase and both gates for crypt unbeaten, crypt beat
 
 test('updateGuardian() locks in strictly on left-edge p.x > trigger while idle/alive/active, closes entrance only, wakes boss and refreshes bar', () => {
   const rig = makeRig({ areaId: 'crypt', guardianDefeated: false });
-  const boss = new Guardian(20 * T, FLOOR_Y, false);
+  const boss = new Guardian(20 * T, FLOOR_Y, createRng(1015), false);
   assert.equal(boss.maxHp, GUARDIAN.hp);
   assert.equal(boss.maxHp, BASELINE.node.guardian.maxHp);
 
@@ -466,7 +467,7 @@ test('updateGuardian() locks in strictly on left-edge p.x > trigger while idle/a
 
 test('blockByBoss() pushes out on each side, zeroes vx only when moving in, respects 6 px top allowance, and skips dash/charge/dormant/dead/inactive/wall', () => {
   const rig = makeRig({ areaId: 'crypt', guardianDefeated: false });
-  const boss = new Guardian(16 * T, FLOOR_Y, false);
+  const boss = new Guardian(16 * T, FLOOR_Y, createRng(1015), false);
   rig.bossArena.attachGuardian(boss);
 
   // Dormant (!awake) -> no block
@@ -655,7 +656,7 @@ test('shocks travel, stop at walls, expire at duration, knock back both ways, an
 
 test('winBoss() runs all 10 effects in exact order, schedules 1400/1200 ms callbacks, drops relic at (boss.x, boss.y - 30), and wires onDefeat', () => {
   const rig = makeRig({ areaId: 'crypt', guardianDefeated: false });
-  const boss = new Guardian(18 * T, FLOOR_Y, false);
+  const boss = new Guardian(18 * T, FLOOR_Y, createRng(1015), false);
   rig.bossArena.attachGuardian(boss);
   assert.equal(typeof boss.onDefeat, 'function');
 

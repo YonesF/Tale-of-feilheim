@@ -1,5 +1,6 @@
 /** Shared combat types: hit boxes and what actors may ask of the world. */
 import type { Body, TileMap } from '../engine/physics.ts';
+import type { Rng } from '../engine/rng.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 
 export interface Box {
@@ -24,6 +25,8 @@ export interface World {
   readonly reduced: boolean;
   /** False while the player is dying, resting or in a transition: enemies stand down. */
   readonly playerActive: boolean;
+  /** Gameplay randomness (T-011, D-014): what foes roll, such as attack choices and the souls they drop. */
+  readonly rng: Rng;
   solidAt(x: number, y: number): boolean;
   /** Something to stand on (solid or one-way) at this pixel. */
   groundAt(x: number, y: number): boolean;

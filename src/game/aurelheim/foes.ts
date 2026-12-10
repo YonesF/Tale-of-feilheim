@@ -13,6 +13,7 @@ import { type Body } from '../engine/physics.ts';
 import { Foe, walk } from '../combat/foes.ts';
 import type { Box, World } from '../combat/types.ts';
 import type { FoeRegistryEntry } from '../combat/registry.ts';
+import type { Rng } from '../engine/rng.ts';
 import { DAWN_ARCHER, GILDED_CHAMPION, ROYAL_SENTINEL, ROYAL_SWORDSMAN } from '../data/aurelheim.ts';
 import { KingAldric } from './aldric.ts';
 
@@ -45,8 +46,8 @@ export class RoyalSwordsman extends Foe {
   private poise = 0;
   private spoke = false;
 
-  constructor(x: number, y: number) {
-    super(x, y, ROYAL_SWORDSMAN.hp, 'patrol');
+  constructor(x: number, y: number, rng: Rng) {
+    super(x, y, rng, ROYAL_SWORDSMAN.hp, 'patrol');
     this.damage = ROYAL_SWORDSMAN.damage;
     this.b = {
       x: x - ROYAL_SWORDSMAN.body.width / 2,
@@ -243,8 +244,8 @@ export class RoyalSentinel extends Foe {
   private stride = 0;
   private blockFlash = 0;
 
-  constructor(x: number, y: number) {
-    super(x, y, ROYAL_SENTINEL.hp, 'patrol');
+  constructor(x: number, y: number, rng: Rng) {
+    super(x, y, rng, ROYAL_SENTINEL.hp, 'patrol');
     this.damage = ROYAL_SENTINEL.damage;
     this.b = {
       x: x - ROYAL_SENTINEL.body.width / 2,
@@ -446,8 +447,8 @@ export class DawnArcher extends Foe {
   private stepCd = 0;
   private stride = 0;
 
-  constructor(x: number, y: number) {
-    super(x, y, DAWN_ARCHER.hp, 'watch');
+  constructor(x: number, y: number, rng: Rng) {
+    super(x, y, rng, DAWN_ARCHER.hp, 'watch');
     this.damage = DAWN_ARCHER.damage;
     this.b = {
       x: x - DAWN_ARCHER.body.width / 2,
@@ -616,8 +617,8 @@ export class GildedChampion extends Foe {
   private stride = 0;
   private poise = 0;
 
-  constructor(x: number, y: number) {
-    super(x, y, GILDED_CHAMPION.hp, 'patrol');
+  constructor(x: number, y: number, rng: Rng) {
+    super(x, y, rng, GILDED_CHAMPION.hp, 'patrol');
     this.damage = GILDED_CHAMPION.damage;
     this.b = {
       x: x - GILDED_CHAMPION.body.width / 2,
@@ -832,22 +833,22 @@ export class GildedChampion extends Foe {
 export const AURELHEIM_FOES: readonly FoeRegistryEntry[] = Object.freeze([
   Object.freeze<FoeRegistryEntry>({
     def: Object.freeze({ kind: 'rsword' }),
-    create: (x, y) => new RoyalSwordsman(x, y),
+    create: (x, y, ctx) => new RoyalSwordsman(x, y, ctx.rng),
   }),
   Object.freeze<FoeRegistryEntry>({
     def: Object.freeze({ kind: 'rsent' }),
-    create: (x, y) => new RoyalSentinel(x, y),
+    create: (x, y, ctx) => new RoyalSentinel(x, y, ctx.rng),
   }),
   Object.freeze<FoeRegistryEntry>({
     def: Object.freeze({ kind: 'rarch' }),
-    create: (x, y) => new DawnArcher(x, y),
+    create: (x, y, ctx) => new DawnArcher(x, y, ctx.rng),
   }),
   Object.freeze<FoeRegistryEntry>({
     def: Object.freeze({ kind: 'rchamp' }),
-    create: (x, y) => new GildedChampion(x, y),
+    create: (x, y, ctx) => new GildedChampion(x, y, ctx.rng),
   }),
   Object.freeze<FoeRegistryEntry>({
     def: Object.freeze({ kind: 'aldric' }),
-    create: (x, y) => new KingAldric(x, y),
+    create: (x, y, ctx) => new KingAldric(x, y, ctx.rng),
   }),
 ]);

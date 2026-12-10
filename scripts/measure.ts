@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Cell, type Body, type TileMap } from '../src/game/engine/physics.ts';
 import type { World } from '../src/game/combat/types.ts';
+import type { Rng } from '../src/game/engine/rng.ts';
 import { Crow, Dummy, Guardian, Skeleton } from '../src/game/combat/foes.ts';
 import { DawnArcher, GildedChampion, RoyalSentinel, RoyalSwordsman } from '../src/game/aurelheim/foes.ts';
 import {
@@ -61,6 +62,9 @@ interface ProbeWorld extends World {
   projectiles: Array<{ kind: string; vx: number; vy: number; damage?: number }>;
 }
 
+/** Gameplay draws in these probes follow the Math.random stubs around them (T-011). */
+const MATH_RNG: Rng = { next: () => Math.random() };
+
 function makeWorld(playerX = 200): ProbeWorld {
   const map = flatMap();
   const floorY = 12 * T;
@@ -80,6 +84,7 @@ function makeWorld(playerX = 200): ProbeWorld {
     player,
     reduced: false,
     playerActive: true,
+    rng: MATH_RNG,
     solidAt: (x, y) => at(x, y) === Cell.Solid,
     groundAt: (x, y) => at(x, y) !== Cell.Air,
     hurtPlayer: () => {},
@@ -107,7 +112,7 @@ function measureNode(): Record<string, unknown> {
   const killSkeleton = (dmg: number, randVal: number) =>
     withRandom(randVal, () => {
       const w = makeWorld(400);
-      const f = new Skeleton(320, floorY, false);
+      const f = new Skeleton(320, floorY, MATH_RNG, false);
       let hits = 0;
       while (!f.dead && hits < 100) {
         if (f.hit(dmg, 1, w)) hits++;
@@ -120,7 +125,7 @@ function measureNode(): Record<string, unknown> {
 
   const skelTimings = withRandom(0, () => {
     const w = makeWorld(340);
-    const f = new Skeleton(320, floorY, true);
+    const f = new Skeleton(320, floorY, MATH_RNG, true);
     f.update(DT, w); // wakes to rise
     let riseHittableFrames = 0;
     let riseFrames = 1;
@@ -129,20 +134,20 @@ function measureNode(): Record<string, unknown> {
       f.update(DT, w);
       riseFrames++;
     }
-    const fPatrol = new Skeleton(320, floorY, false);
+    const fPatrol = new Skeleton(320, floorY, MATH_RNG, false);
     const wFar = makeWorld(800);
     const pStartX = fPatrol.x;
     fPatrol.update(DT, wFar);
     const patrolSpeed = Math.abs(fPatrol.x - pStartX) / DT;
 
-    const fChase = new Skeleton(320, floorY, false);
+    const fChase = new Skeleton(320, floorY, MATH_RNG, false);
     const wMid = makeWorld(400);
     fChase.update(DT, wMid); // patrol -> chase
     const cStartX = fChase.x;
     fChase.update(DT, wMid);
     const chaseSpeed = Math.abs(fChase.x - cStartX) / DT;
 
-    const fAtk = new Skeleton(320, floorY, false);
+    const fAtk = new Skeleton(320, floorY, MATH_RNG, false);
     const wNear = makeWorld(336);
     fAtk.update(DT, wNear); // patrol -> chase
     fAtk.update(DT, wNear); // chase -> windup
@@ -183,7 +188,7 @@ function measureNode(): Record<string, unknown> {
   const killCrow = (dmg: number, randVal: number) =>
     withRandom(randVal, () => {
       const w = makeWorld(400);
-      const f = new Crow(320, 96, 200, 440);
+      const f = new Crow(320, 96, MATH_RNG, 200, 440);
       let hits = 0;
       while (!f.dead && hits < 100) {
         if (f.hit(dmg, 1, w)) hits++;
@@ -196,7 +201,7 @@ function measureNode(): Record<string, unknown> {
 
   const crowTimings = withRandom(0, () => {
     const w = makeWorld(320);
-    const f = new Crow(320, 120, 200, 440);
+    const f = new Crow(320, 120, MATH_RNG, 200, 440);
     f.state = 'telegraph';
     f.t = 0;
     let telegraphFrames = 0;
@@ -213,7 +218,7 @@ function measureNode(): Record<string, unknown> {
 
   const crowCycle = withRandom(0, () => {
     const w = makeWorld(320);
-    const f = new Crow(320, 120, 200, 440);
+    const f = new Crow(320, 120, MATH_RNG, 200, 440);
     const step = () => {
       w.time += DT;
       f.update(DT, w);
@@ -266,7 +271,7 @@ function measureNode(): Record<string, unknown> {
   const killGuardian = (dmg: number) =>
     withRandom(0, () => {
       const w = makeWorld(300);
-      const g = new Guardian(400, floorY, false);
+      const g = new Guardian(400, floorY, MATH_RNG, false);
       g.wake();
       for (let i = 0; i < 100 && g.state === 'rise'; i++) g.update(DT, w);
       let hits = 0;
@@ -289,7 +294,7 @@ function measureNode(): Record<string, unknown> {
   const guardTimings = withRandom(0, () => {
     const measurePhase = (phase2: boolean) => {
       const w = makeWorld(300);
-      const g = new Guardian(400, floorY, false);
+      const g = new Guardian(400, floorY, MATH_RNG, false);
       g.phase2 = phase2;
       g.state = 'slamWind';
       g.t = 0;
@@ -300,7 +305,7 @@ function measureNode(): Record<string, unknown> {
       }
       const slamDamage = g.damage;
 
-      const gCh = new Guardian(400, floorY, false);
+      const gCh = new Guardian(400, floorY, MATH_RNG, false);
       gCh.phase2 = phase2;
       gCh.facing = 1;
       gCh.state = 'chargeWind';
@@ -325,7 +330,7 @@ function measureNode(): Record<string, unknown> {
         }
       }
 
-      const gSw = new Guardian(400, floorY, false);
+      const gSw = new Guardian(400, floorY, MATH_RNG, false);
       gSw.state = 'sweepWind';
       gSw.t = 0;
       while (gSw.state === 'sweepWind') gSw.update(DT, w);
@@ -350,7 +355,7 @@ function measureNode(): Record<string, unknown> {
   });
 
   // ── Training dummy ──
-  const dummy = new Dummy(320, floorY);
+  const dummy = new Dummy(320, floorY, MATH_RNG);
   const wDummy = makeWorld(300);
   const dummyHit1 = dummy.hit(1, 1, wDummy);
   const dummyHit2 = dummy.hit(2, 1, wDummy);
@@ -359,7 +364,7 @@ function measureNode(): Record<string, unknown> {
   const killRsword = (dmg: number) =>
     withRandom(0, () => {
       const w = makeWorld(400);
-      const f = new RoyalSwordsman(320, floorY);
+      const f = new RoyalSwordsman(320, floorY, MATH_RNG);
       let hits = 0;
       while (!f.dead && hits < 100) {
         if (f.hit(dmg, f.facing, w)) hits++;
@@ -369,20 +374,20 @@ function measureNode(): Record<string, unknown> {
   const rswordBase = killRsword(1);
   const rswordBlood = killRsword(2);
   const rswordCycle = withRandom(0, () => {
-    const fPatrol = new RoyalSwordsman(320, floorY);
+    const fPatrol = new RoyalSwordsman(320, floorY, MATH_RNG);
     const wFar = makeWorld(800);
     const pStartX = fPatrol.x;
     fPatrol.update(DT, wFar);
     const patrolSpeed = Math.abs(fPatrol.x - pStartX) / DT;
 
-    const fApproach = new RoyalSwordsman(320, floorY);
+    const fApproach = new RoyalSwordsman(320, floorY, MATH_RNG);
     const wMid = makeWorld(400);
     fApproach.update(DT, wMid); // patrol -> approach
     const aStartX = fApproach.x;
     fApproach.update(DT, wMid);
     const approachSpeed = Math.abs(fApproach.x - aStartX) / DT;
 
-    const f = new RoyalSwordsman(320, floorY);
+    const f = new RoyalSwordsman(320, floorY, MATH_RNG);
     const wNear = makeWorld(340);
     f.update(DT, wNear); // patrol -> approach
     f.update(DT, wNear); // approach -> windup
@@ -413,7 +418,7 @@ function measureNode(): Record<string, unknown> {
   const killRsent = (dmg: number) =>
     withRandom(0, () => {
       const w = makeWorld(400);
-      const f = new RoyalSentinel(320, floorY);
+      const f = new RoyalSentinel(320, floorY, MATH_RNG);
       const blocksFrontal = !f.hit(1, -f.facing, w);
       f.state = 'march';
       f.t = 0;
@@ -426,20 +431,20 @@ function measureNode(): Record<string, unknown> {
   const rsentBase = killRsent(1);
   const rsentBlood = killRsent(2);
   const rsentCycle = withRandom(0, () => {
-    const fPatrol = new RoyalSentinel(320, floorY);
+    const fPatrol = new RoyalSentinel(320, floorY, MATH_RNG);
     const wFar = makeWorld(800);
     const pStartX = fPatrol.x;
     fPatrol.update(DT, wFar);
     const patrolSpeed = Math.abs(fPatrol.x - pStartX) / DT;
 
-    const fMarch = new RoyalSentinel(320, floorY);
+    const fMarch = new RoyalSentinel(320, floorY, MATH_RNG);
     const wMid = makeWorld(400);
     fMarch.update(DT, wMid); // patrol -> march
     const mStartX = fMarch.x;
     fMarch.update(DT, wMid);
     const marchSpeed = Math.abs(fMarch.x - mStartX) / DT;
 
-    const f = new RoyalSentinel(320, floorY);
+    const f = new RoyalSentinel(320, floorY, MATH_RNG);
     const wNear = makeWorld(344);
     f.update(DT, wNear); // patrol -> march
     f.update(DT, wNear); // march -> windup
@@ -470,7 +475,7 @@ function measureNode(): Record<string, unknown> {
   const killRarch = (dmg: number) =>
     withRandom(0, () => {
       const w = makeWorld(400);
-      const f = new DawnArcher(320, floorY);
+      const f = new DawnArcher(320, floorY, MATH_RNG);
       let hits = 0;
       while (!f.dead && hits < 100) {
         if (f.hit(dmg, 1, w)) hits++;
@@ -481,7 +486,7 @@ function measureNode(): Record<string, unknown> {
   const rarchBlood = killRarch(2);
   const rarchShot = withRandom(0, () => {
     const w = makeWorld(460);
-    const f = new DawnArcher(320, floorY);
+    const f = new DawnArcher(320, floorY, MATH_RNG);
     f.state = 'draw';
     f.t = 0;
     let drawFrames = 0;
@@ -498,7 +503,7 @@ function measureNode(): Record<string, unknown> {
   });
   const rarchCycle = withRandom(0, () => {
     const w = makeWorld(460);
-    const f = new DawnArcher(320, floorY);
+    const f = new DawnArcher(320, floorY, MATH_RNG);
     let initialCooldownFrames = 0;
     while (f.state === 'watch' && initialCooldownFrames < 200) {
       f.update(DT, w);
@@ -521,7 +526,7 @@ function measureNode(): Record<string, unknown> {
     }
 
     const wClose = makeWorld(350);
-    const fStep = new DawnArcher(320, floorY);
+    const fStep = new DawnArcher(320, floorY, MATH_RNG);
     fStep.update(DT, wClose); // watch -> backstep
     let backstepFrames = 0;
     let backstepSpeed = 0;
@@ -545,7 +550,7 @@ function measureNode(): Record<string, unknown> {
   const killRchamp = (dmg: number) =>
     withRandom(0, () => {
       const w = makeWorld(400);
-      const f = new GildedChampion(320, floorY);
+      const f = new GildedChampion(320, floorY, MATH_RNG);
       let hits = 0;
       while (!f.dead && hits < 100) {
         if (f.hit(dmg, f.facing, w)) hits++;
@@ -555,20 +560,20 @@ function measureNode(): Record<string, unknown> {
   const rchampBase = killRchamp(1);
   const rchampBlood = killRchamp(2);
   const rchampCycle = withRandom(0, () => {
-    const fPatrol = new GildedChampion(320, floorY);
+    const fPatrol = new GildedChampion(320, floorY, MATH_RNG);
     const wFar = makeWorld(800);
     const pStartX = fPatrol.x;
     fPatrol.update(DT, wFar);
     const patrolSpeed = Math.abs(fPatrol.x - pStartX) / DT;
 
-    const fEngage = new GildedChampion(320, floorY);
+    const fEngage = new GildedChampion(320, floorY, MATH_RNG);
     const wMid = makeWorld(400);
     fEngage.update(DT, wMid); // patrol -> engage
     const eStartX = fEngage.x;
     fEngage.update(DT, wMid);
     const engageSpeed = Math.abs(fEngage.x - eStartX) / DT;
 
-    const f = new GildedChampion(320, floorY);
+    const f = new GildedChampion(320, floorY, MATH_RNG);
     const wNear = makeWorld(350);
     f.update(DT, wNear); // patrol -> engage
     f.update(DT, wNear); // engage -> windup
@@ -626,7 +631,7 @@ function measureNode(): Record<string, unknown> {
   const measureAldricHits = (dmg: number) =>
     withRandom(0, () => {
       const w = makeWorld(300);
-      const a = new KingAldric(400, floorY);
+      const a = new KingAldric(400, floorY, MATH_RNG);
       a.beginBattle();
       let hits = 0;
       let phase2AtHp: number | null = null;
@@ -653,7 +658,7 @@ function measureNode(): Record<string, unknown> {
   const aldricTimings = withRandom(0, () => {
     const runCast = (phase: 1 | 2) => {
       const w = makeWorld(300);
-      const a = new KingAldric(400, floorY);
+      const a = new KingAldric(400, floorY, MATH_RNG);
       a.beginBattle();
       a.phase = phase;
       a.state = 'slashWind';
@@ -663,7 +668,7 @@ function measureNode(): Record<string, unknown> {
         a.update(DT, w);
         slashWindFrames++;
       }
-      const aOrb = new KingAldric(400, floorY);
+      const aOrb = new KingAldric(400, floorY, MATH_RNG);
       aOrb.beginBattle();
       aOrb.phase = phase;
       aOrb.state = 'crownWind';
@@ -678,7 +683,7 @@ function measureNode(): Record<string, unknown> {
 
     // Measure Phase II patience frames until onFinalOverwhelm(false).
     const wPat = makeWorld(300);
-    const aPat = new KingAldric(400, floorY);
+    const aPat = new KingAldric(400, floorY, MATH_RNG);
     aPat.beginBattle();
     aPat.triggerPhase2(wPat);
     let ended = false;
@@ -715,7 +720,7 @@ function measureNode(): Record<string, unknown> {
   return {
     skeleton: {
       maxHp: 3,
-      damage: new Skeleton(320, floorY, false).damage,
+      damage: new Skeleton(320, floorY, MATH_RNG, false).damage,
       hitsToKillBase: skelBaseMin.hits,
       hitsToKillBloodstone: skelBlood.hits,
       soulsMin: skelBaseMin.drop.souls,
@@ -725,7 +730,7 @@ function measureNode(): Record<string, unknown> {
     },
     crow: {
       maxHp: 1,
-      damage: new Crow(320, 96, 200, 440).damage,
+      damage: new Crow(320, 96, MATH_RNG, 200, 440).damage,
       hitsToKillBase: crowBaseMin.hits,
       hitsToKillBloodstone: crowBlood.hits,
       soulsMin: crowBaseMin.drop.souls,

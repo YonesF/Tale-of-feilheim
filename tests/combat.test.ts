@@ -14,6 +14,7 @@ import { BLADE, PLAYER_BODY, PLAYER_HEALTH } from '../src/game/data/player.ts';
 import { FoeRegistry } from '../src/game/combat/registry.ts';
 import { FEILHEIM_FOES, type Foe, type Guardian } from '../src/game/combat/foes.ts';
 import type { Box, World } from '../src/game/combat/types.ts';
+import { createRng } from '../src/game/engine/rng.ts';
 import { PlayerController, type PlayerAttack, type PlayerHost } from '../src/game/systems/player.ts';
 import { PlayerCombat, type CombatHost } from '../src/game/systems/combat.ts';
 import type { Sfx } from '../src/scripts/sound.ts';
@@ -199,6 +200,7 @@ function makeRig(opts?: {
     get playerActive() {
       return active;
     },
+    rng: createRng(1013),
     solidAt: (x, y) => map.cell(Math.floor(x / T), Math.floor(y / T)) === Cell.Solid,
     groundAt: (x, y) => map.cell(Math.floor(x / T), Math.floor(y / T)) !== Cell.Air,
     hurtPlayer: (dmg, fromX) => combat.hurtPlayer(dmg, fromX),
@@ -505,7 +507,7 @@ test('timers tick inv/hurtT/shoveT on sdt and hurtFlash on dt, matching baseline
 
 test('resolveBlade enforces active window, base vs Bloodstone damage, once-per-swing, refused hits and view bounds', () => {
   const reg = makeRegistry();
-  const spawnCtx = { tileSize: T, flags: {} };
+  const spawnCtx = { tileSize: T, flags: {}, rng: createRng(1014) };
 
   // Active window check using real PlayerController swing advance
   const winRig = makeRig({ x: 120 });
@@ -598,7 +600,7 @@ test('resolveBlade enforces active window, base vs Bloodstone damage, once-per-s
 
 test('resolveBlade applies impact weights, struck flag, grounded-only recoil, and calls strikeBreakables after foes', () => {
   const reg = makeRegistry();
-  const spawnCtx = { tileSize: T, flags: {} };
+  const spawnCtx = { tileSize: T, flags: {}, rng: createRng(1014) };
 
   // 1. Dummy (weight 0.3): struck stays false, hitstop = 0.035 + 0.3 * 0.045, spark burst = 6 + round(1.8) = 8, recoil applied
   const dummyRig = makeRig({ x: 120, grounded: true });

@@ -7,6 +7,7 @@ import type { Renderer } from '../engine/core.ts';
 import { moveBody, PHYS, type Body } from '../engine/physics.ts';
 import { CROW, DUMMY, GUARDIAN, SKELETON } from '../data/feilheim.ts';
 import type { Box, Light, World } from './types.ts';
+import type { Rng } from '../engine/rng.ts';
 import type { FoeRegistryEntry } from './registry.ts';
 
 export const FLASH = '#f6f1e6';
@@ -40,14 +41,16 @@ export abstract class Foe {
   gone = false;
   /** Damage dealt by this foe's attack. */
   damage = 1;
-  protected readonly phase = Math.random() * 10;
+  /** Offsets the idle animation and the crow's hover bob; rolled from the spawn RNG (T-011). */
+  protected readonly phase: number;
 
-  constructor(x: number, y: number, hp: number, state: string) {
+  constructor(x: number, y: number, rng: Rng, hp: number, state: string) {
     this.x = x;
     this.y = y;
     this.hp = hp;
     this.maxHp = hp;
     this.state = state;
+    this.phase = rng.next() * 10;
   }
 
   protected set(state: string): void {
@@ -101,8 +104,8 @@ export class Skeleton extends Foe {
   /** Seconds until it can be staggered again. */
   private poise = 0;
 
-  constructor(x: number, y: number, dormant = true) {
-    super(x, y, SKELETON.hp, dormant ? 'dormant' : 'patrol');
+  constructor(x: number, y: number, rng: Rng, dormant = true) {
+    super(x, y, rng, SKELETON.hp, dormant ? 'dormant' : 'patrol');
     this.damage = SKELETON.damage;
     this.b = {
       x: x - SKELETON.body.width / 2,
@@ -114,7 +117,7 @@ export class Skeleton extends Foe {
       grounded: true,
     };
     this.home = x;
-    this.facing = Math.random() < 0.5 ? -1 : 1;
+    this.facing = rng.next() < 0.5 ? -1 : 1;
   }
 
   hurtbox(): Box | null {
@@ -229,7 +232,7 @@ export class Skeleton extends Foe {
       w.drop(
         this.x,
         this.y - 10,
-        SKELETON.drops.soulsMin + Math.floor(Math.random() * SKELETON.drops.soulsSpan),
+        SKELETON.drops.soulsMin + Math.floor(w.rng.next() * SKELETON.drops.soulsSpan),
         SKELETON.drops.flaskChance,
       );
       return true;
@@ -298,12 +301,12 @@ export class Crow extends Foe {
   private readonly x0: number;
   private readonly x1: number;
 
-  constructor(x: number, y: number, x0: number, x1: number) {
-    super(x, y, CROW.hp, 'perch');
+  constructor(x: number, y: number, rng: Rng, x0: number, x1: number) {
+    super(x, y, rng, CROW.hp, 'perch');
     this.damage = CROW.damage;
     this.x0 = x0;
     this.x1 = x1;
-    this.wait = CROW.hover.waitMin + Math.random() * CROW.hover.waitSpan;
+    this.wait = CROW.hover.waitMin + rng.next() * CROW.hover.waitSpan;
   }
 
   hurtbox(): Box | null {
@@ -379,8 +382,8 @@ export class Crow extends Foe {
         this.vx *= Math.max(0, 1 - CROW.recover.dampRate * dt);
         if (this.t > CROW.recover.duration) {
           this.set('hover');
-          this.wait = CROW.hover.postRecoverWaitMin + Math.random() * CROW.hover.postRecoverWaitSpan;
-          this.side = Math.random() < 0.5 ? -1 : 1;
+          this.wait = CROW.hover.postRecoverWaitMin + w.rng.next() * CROW.hover.postRecoverWaitSpan;
+          this.side = w.rng.next() < 0.5 ? -1 : 1;
         }
         break;
       case 'dying':
@@ -416,7 +419,7 @@ export class Crow extends Foe {
     w.drop(
       this.x,
       this.y - 6,
-      CROW.drops.soulsMin + Math.floor(Math.random() * CROW.drops.soulsSpan),
+      CROW.drops.soulsMin + Math.floor(w.rng.next() * CROW.drops.soulsSpan),
       CROW.drops.flaskChance,
     );
     return true;
@@ -460,8 +463,8 @@ export class Guardian extends Foe {
   /** The visitor prefers reduced motion: no shudder on the wind-ups. */
   private still = false;
 
-  constructor(x: number, y: number, defeated = false) {
-    super(x, y, GUARDIAN.hp, defeated ? 'defeated' : 'dormant');
+  constructor(x: number, y: number, rng: Rng, defeated = false) {
+    super(x, y, rng, GUARDIAN.hp, defeated ? 'defeated' : 'dormant');
     this.b = {
       x: x - GUARDIAN.body.width / 2,
       y: y - GUARDIAN.body.height,
@@ -527,11 +530,11 @@ export class Guardian extends Foe {
     const dist = Math.abs(dx);
     this.facing = dx > 0 ? 1 : -1;
     let next: string;
-    if (dist > GUARDIAN.ai.chargeRange) next = Math.random() < GUARDIAN.ai.chargeChanceAtRange ? 'chargeWind' : 'walk';
-    else if (dist < GUARDIAN.ai.sweepRange && Math.random() < (this.phase2 ? GUARDIAN.ai.sweepChanceP2 : GUARDIAN.ai.sweepChanceP1))
+    if (dist > GUARDIAN.ai.chargeRange) next = w.rng.next() < GUARDIAN.ai.chargeChanceAtRange ? 'chargeWind' : 'walk';
+    else if (dist < GUARDIAN.ai.sweepRange && w.rng.next() < (this.phase2 ? GUARDIAN.ai.sweepChanceP2 : GUARDIAN.ai.sweepChanceP1))
       next = 'sweepWind';
-    else if (dist < GUARDIAN.ai.slamRange) next = this.phase2 && Math.random() < GUARDIAN.ai.sweepAtSlamRangeChanceP2 ? 'sweepWind' : 'slamWind';
-    else next = ['walk', 'slamWind', 'chargeWind'][Math.floor(Math.random() * 3)];
+    else if (dist < GUARDIAN.ai.slamRange) next = this.phase2 && w.rng.next() < GUARDIAN.ai.sweepAtSlamRangeChanceP2 ? 'sweepWind' : 'slamWind';
+    else next = ['walk', 'slamWind', 'chargeWind'][Math.floor(w.rng.next() * 3)];
     // Never the same attack three times running.
     if (this.last.length >= GUARDIAN.ai.maxConsecutiveRepeats && this.last[0] === next && this.last[1] === next)
       next = next === 'chargeWind' ? 'slamWind' : 'chargeWind';
@@ -747,8 +750,8 @@ export class Dummy extends Foe {
   private wobble = 0;
   private dir = 1;
 
-  constructor(x: number, y: number) {
-    super(x, y, DUMMY.hp, 'idle');
+  constructor(x: number, y: number, rng: Rng) {
+    super(x, y, rng, DUMMY.hp, 'idle');
   }
 
   hurtbox(): Box {
@@ -780,21 +783,21 @@ export class Dummy extends Foe {
 export const FEILHEIM_FOES: readonly FoeRegistryEntry[] = Object.freeze([
   Object.freeze<FoeRegistryEntry>({
     def: Object.freeze({ kind: 'skeleton' }),
-    create: (x, y) => new Skeleton(x, y),
+    create: (x, y, ctx) => new Skeleton(x, y, ctx.rng),
   }),
   Object.freeze<FoeRegistryEntry>({
     def: Object.freeze({ kind: 'crow' }),
     create: (x, y, ctx) => {
       const range = CROW.roamTiles * ctx.tileSize;
-      return new Crow(x, y, x - range, x + range);
+      return new Crow(x, y, ctx.rng, x - range, x + range);
     },
   }),
   Object.freeze<FoeRegistryEntry>({
     def: Object.freeze({ kind: 'guardian' }),
-    create: (x, y, ctx) => new Guardian(x, y, Boolean(ctx.flags.guardian)),
+    create: (x, y, ctx) => new Guardian(x, y, ctx.rng, Boolean(ctx.flags.guardian)),
   }),
   Object.freeze<FoeRegistryEntry>({
     def: Object.freeze({ kind: 'dummy' }),
-    create: (x, y) => new Dummy(x, y),
+    create: (x, y, ctx) => new Dummy(x, y, ctx.rng),
   }),
 ]);

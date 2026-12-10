@@ -22,6 +22,7 @@ import type { Renderer } from '../engine/core.ts';
 import { type Body } from '../engine/physics.ts';
 import { Foe, walk } from '../combat/foes.ts';
 import type { Box, World } from '../combat/types.ts';
+import type { Rng } from '../engine/rng.ts';
 import { ALDRIC } from '../data/aurelheim.ts';
 
 const GOLD_FX = ['#fff5d4', '#f5dda0', '#d4af58'] as const;
@@ -61,8 +62,8 @@ export class KingAldric extends Foe {
    */
   onFinalOverwhelm: ((earned: boolean) => void) | null = null;
 
-  constructor(x: number, y: number) {
-    super(x, y, ALDRIC_MAX_HP, 'waiting');
+  constructor(x: number, y: number, rng: Rng) {
+    super(x, y, rng, ALDRIC_MAX_HP, 'waiting');
     this.b = {
       x: x - ALDRIC.body.width / 2,
       y: y - ALDRIC.body.height,
@@ -142,7 +143,7 @@ export class KingAldric extends Foe {
     if (dist >= ALDRIC.ai.dominionRangeMin) pool.push('dominionWind', 'crownWind');
     if (this.phase === 1 && this.hp < ALDRIC_MAX_HP - ALDRIC.ai.wardHpDropThreshold && this.lastAttacks[0] !== 'ward') pool.push('ward');
 
-    let next = pool[Math.floor(Math.random() * pool.length)];
+    let next = pool[Math.floor(w.rng.next() * pool.length)];
     if (this.lastAttacks.length >= ALDRIC.ai.maxConsecutiveRepeats && this.lastAttacks[0] === next && this.lastAttacks[1] === next) {
       next = next === 'slashWind' ? 'judgmentWind' : 'slashWind';
     }

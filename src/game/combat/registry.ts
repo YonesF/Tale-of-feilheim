@@ -6,11 +6,14 @@
  */
 import type { FoeKind } from '../world/types.ts';
 import type { Foe } from './foes.ts';
+import type { Rng } from '../engine/rng.ts';
 
 /** Read-only context passed to foe factories when spawning an area. */
 export interface FoeSpawnContext {
   readonly tileSize: number;
   readonly flags: Readonly<Record<string, boolean>>;
+  /** Gameplay randomness for what a foe rolls as it spawns, such as its idle phase (T-011). */
+  readonly rng: Rng;
 }
 
 /** Identity descriptor for a registered foe kind (stats stay in src/game/data/). */

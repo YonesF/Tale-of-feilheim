@@ -8,13 +8,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { decodePNG } from '../scripts/lib/png-decode.ts';
 import { FRAMES } from '../src/generated/atlas.ts';
-import { Guardian, Skeleton, type Foe } from '../src/game/combat/foes.ts';
+import { Crow, Guardian, Skeleton, type Foe } from '../src/game/combat/foes.ts';
 import { crypt } from '../src/game/world/crypt.ts';
 import { Cell, moveBody, type Body, type TileMap } from '../src/game/engine/physics.ts';
 import type { World } from '../src/game/combat/types.ts';
+import { createRng } from '../src/game/engine/rng.ts';
 
 const T = 16;
 const DT = 1 / 60;
+const rng = createRng(1011);
 const area = crypt();
 
 /** The crypt as physics sees it, with the arena's portcullises shut (as during the fight). */
@@ -45,6 +47,7 @@ function makeWorld(player: Body): World & { hits: number[] } {
     player,
     reduced: false,
     playerActive: true,
+    rng,
     solidAt: (x, y) => at(x, y) === Cell.Solid,
     groundAt: (x, y) => at(x, y) !== Cell.Air,
     hurtPlayer: (dmg) => void hits.push(dmg),
@@ -85,10 +88,10 @@ test('attack boxes end where the drawn weapon does', () => {
   // The slam may reach a few pixels past the sword tip, where its dust bursts.
   const SLACK = 4;
   const cases: Array<[Foe, string, string]> = [
-    [new Skeleton(400, 192, false), 'strike', 'skel.strike.0'],
-    [new Guardian(400, 192), 'slam', 'guard.slam.0'],
-    [new Guardian(400, 192), 'sweep', 'guard.charge.0'],
-    [new Guardian(400, 192), 'charge', 'guard.charge.0'],
+    [new Skeleton(400, 192, rng, false), 'strike', 'skel.strike.0'],
+    [new Guardian(400, 192, rng), 'slam', 'guard.slam.0'],
+    [new Guardian(400, 192, rng), 'sweep', 'guard.charge.0'],
+    [new Guardian(400, 192, rng), 'charge', 'guard.charge.0'],
   ];
   for (const [foe, state, frame] of cases) {
     foe.state = state;
@@ -106,7 +109,7 @@ test("the Guardian's charge always ends against a wall, earning the stagger", ()
   const right = arena.gates[1] * T;
   for (let x = left + 24; x <= right - 24; x += 8)
     for (const dir of [-1, 1]) {
-      const g = new Guardian(x, 12 * T);
+      const g = new Guardian(x, 12 * T, rng);
       const w = makeWorld(playerAt(dir > 0 ? left + 8 : right - 8));
       g.state = 'charge';
       g.t = 0;
@@ -120,7 +123,7 @@ test("the Guardian's charge always ends against a wall, earning the stagger", ()
 });
 
 test('a rising skeleton can be struck once its bones gather, and keeps rising', () => {
-  const sk = new Skeleton(400, 192);
+  const sk = new Skeleton(400, 192, rng);
   const w = makeWorld(playerAt(360));
   sk.update(DT, w);
   assert.equal(sk.state, 'rise');
@@ -132,7 +135,7 @@ test('a rising skeleton can be struck once its bones gather, and keeps rising', 
 });
 
 test('a skeleton still punishes standing in reach of its lunge', () => {
-  const sk = new Skeleton(400, 192, false);
+  const sk = new Skeleton(400, 192, rng, false);
   const player = playerAt(372);
   const w = makeWorld(player);
   for (let i = 0; i < 240 && w.hits.length === 0; i++) {
@@ -183,4 +186,60 @@ test('the physics never leaves a body inside a wall', () => {
       assert.ok(!inside(b), `run ${run} frame ${i}: body inside a wall at ${b.x.toFixed(2)},${b.y.toFixed(2)}`);
     }
   }
+});
+
+/** Runs `play` with Math.random() as a stream of its own: cosmetic noise that gameplay must ignore (T-011). */
+function withNoise<R>(seed: number, play: () => R): R {
+  const orig = Math.random;
+  const noise = createRng(seed);
+  Math.random = () => noise.next();
+  try {
+    return play();
+  } finally {
+    Math.random = orig;
+  }
+}
+
+test('crypt foes roll only from the world RNG, so a seed replays the fight whatever Math.random() does', () => {
+  const arena = area.arena!;
+  const left = (arena.gates[0] + 1) * T;
+  const right = arena.gates[1] * T;
+  const crowDef = area.entities.find((e) => e.foe === 'crow')!;
+  const play = (seed: number, noise: number): string =>
+    withNoise(noise, () => {
+      const log: string[] = [];
+      const souls: number[] = [];
+      const player = playerAt((left + right) / 2);
+      const w = { ...makeWorld(player), rng: createRng(seed), drop: (_x: number, _y: number, n: number) => void souls.push(n) };
+      // The Guardian chooses its attacks in both phases while the player paces the arena.
+      const boss = new Guardian(right - 40, 12 * T, w.rng);
+      boss.state = 'idle';
+      for (let i = 0; i < 2400; i++) {
+        player.x = (left + right) / 2 - 5 + Math.sin(i / 70) * ((right - left) / 2 - 24);
+        if (i === 1200) for (let k = 0; k < 40 && !boss.phase2; k++) boss.hit(1, 1, w);
+        boss.update(DT, w);
+        log.push(`g${boss.state}${boss.x.toFixed(1)}`);
+      }
+      // A crow takes off, dives at the player and recovers, again and again.
+      const crow = new Crow(crowDef.x, crowDef.y, w.rng, crowDef.x - 96, crowDef.x + 96);
+      player.x = crowDef.x - 40;
+      player.y = 12 * T - player.h;
+      for (let i = 0; i < 1200; i++) {
+        crow.update(DT, w);
+        log.push(`c${crow.state}${crow.x.toFixed(1)},${crow.y.toFixed(1)}`);
+      }
+      // Skeletons fall and drop their souls.
+      for (let k = 0; k < 6; k++) {
+        const sk = new Skeleton(400 + k * 40, 192, w.rng, false);
+        for (let n = 0; n < 20 && !sk.dead; n++) sk.hit(1, 1, w);
+        log.push(`s${sk.facing}`);
+      }
+      log.push(`souls${souls.join(',')}`);
+      return log.join('|');
+    });
+  const a = play(20261210, 1);
+  assert.equal(play(20261210, 2), a, 'Math.random() must not change what the foes do');
+  assert.notEqual(play(20261211, 1), a, 'another seed must change it');
+  assert.ok(a.includes('gsweepWind') && a.includes('gchargeWind') && a.includes('gslamWind'), 'the fight saw every attack');
+  assert.ok(a.includes('crecover'), 'the crow recovered from a dive');
 });
