@@ -5198,7 +5198,225 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
 
     assertNoErrors('render trace');
 
-    // 15. Seed replay (T-011, D-014): fresh pages opened with ?seed= play a crypt descent the same way
+    // 15. Seeded obstacle trace on a fresh page (T-032, TD-013): Aurelheim's timed gilded gate opening, freeing and
+    //     re-solidifying its cells, its latch once the player is past it, and projectiles that stop at the closed gate,
+    //     the floor and an unbroken barricade but fly through the open gate, a one-way platform and a broken barricade.
+    await cdp.evaluate<void>(`try { localStorage.removeItem('yf:adventure'); localStorage.removeItem('yf:ach'); } catch {}`);
+    await cdp.send('Page.navigate', { url: baseUrl });
+    await waitFor(
+      `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
+      'fresh title ready for obstacle trace',
+    );
+    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await waitFor(
+      `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
+      'fresh game mounted for obstacle trace',
+    );
+
+    const obstacleTrace = await cdp.evaluate<Record<string, string[]>>(`(async () => {
+      const DT = 1 / 60;
+      const T = 16;
+      const g = window.__game;
+      g.rng = { next: () => Math.random() }; // gameplay draws follow this page's Math.random stub (T-011)
+      const pc = g.pc;
+      const cb = g.combat;
+      const gr = g.grid;
+      g.loop.stop();
+      await g.preloadAurelheim();
+
+      const makeSeeded = (seed) => {
+        let s = seed >>> 0;
+        return () => {
+          s = (s + 0x6d2b79f5) >>> 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      };
+      const origRandom = Math.random;
+      let seededFn = makeSeeded(0x0b000001);
+      Math.random = () => seededFn();
+
+      try {
+        g.save.progress.flags.guardian = true;
+        g.fade = { a: 0, dir: 0, then: null };
+        g.transitioning = false;
+        g.enterAurelheim();
+        for (let i = 0; i < 60 && g.area.id !== 'aurelheim'; i++) g.update(DT);
+        if (g.area.id !== 'aurelheim') throw new Error('obstacleTrace: failed to enter aurelheim');
+
+        const tg = g.auTimedGate;
+        const bar = g.auBarricades.find((b) => b.col === 83);
+        if (!tg || !bar) throw new Error('obstacleTrace: timed gate or garden barricade missing');
+        const cols = gr.map.cols;
+        // Cells as digits (0 air, 1 solid, 2 one-way), top row first.
+        const column = (col, r0, r1) => {
+          let s = '';
+          for (let r = r0; r <= r1; r++) s += gr.cells[r * cols + col];
+          return s;
+        };
+        const gateCells = () => column(tg.gateCol, tg.rows[0], tg.rows[1]);
+        const barCells = () => column(bar.col, bar.rows[0], bar.rows[1]);
+        if (gateCells() !== '1111' || barCells() !== '11') {
+          throw new Error('obstacleTrace: gate or barricade does not start solid (' + gateCells() + ', ' + barCells() + ')');
+        }
+
+        const placePlayer = (x) => {
+          g.player.x = x;
+          g.player.y = gr.groundBelow(x) - g.player.h;
+          g.player.vx = 0;
+          g.player.vy = 0;
+          g.player.grounded = true;
+          g.look = pc.facing * 24;
+          g.cam.x = g.clampCam(g.player.x - g.r.w / 2);
+          g.prev = { x: g.player.x, y: g.player.y, cam: g.cam.x };
+        };
+        // The player's centre on the plate's centre (the plate counts within 14 px of it).
+        const plateX = tg.plateCol * T + 8 - g.player.w / 2;
+        const resetSeg = (seed, x, opts = {}) => {
+          seededFn = makeSeeded(seed);
+          if (g.ui.busy) g.ui.endDialogue();
+          g.foes = [];
+          g.auProjectiles = [];
+          g.auBeams = [];
+          g.auRunes = [];
+          g.loot.pickups = [];
+          g.input.clear();
+          cb.hp = g.maxHp;
+          cb.inv = 0;
+          cb.hurtT = 0;
+          cb.shoveT = 0;
+          cb.ward = 0;
+          cb.dying = null;
+          pc.atk = null;
+          pc.atkBuffer = 0;
+          pc.dash = null;
+          pc.dashBuffer = 0;
+          pc.facing = opts.facing ?? 1;
+          if (opts.closeGate) {
+            tg.openTimer = 0;
+            tg.k = 1;
+            tg.pressed = false;
+            for (let r = tg.rows[0]; r <= tg.rows[1]; r++) gr.cells[r * cols + tg.gateCol] = 1;
+          }
+          placePlayer(x);
+        };
+        const frame = (out) => {
+          g.update(DT);
+          g.render(1);
+          const p = g.player;
+          out.push(
+            p.x + ',' + p.y + ',' + (p.grounded ? 1 : 0) + ',' + cb.hp +
+            '|' + (tg.pressed ? 1 : 0) + ',' + tg.openTimer + ',' + tg.k + ',' + gateCells() +
+            '|' + bar.hits + ',' + (bar.broken ? 1 : 0) + ',' + barCells() +
+            '|' + g.auProjectiles.map((q) => q.kind + ',' + q.x + ',' + q.y + ',' + q.t).join(';'),
+          );
+        };
+        // Steps without recording, checking a condition on every frame.
+        const quietly = (frames, check, what) => {
+          for (let i = 0; i < frames; i++) {
+            g.update(DT);
+            g.render(1);
+            if (!check()) throw new Error('obstacleTrace: ' + what + ' (frame ' + i + ')');
+          }
+        };
+
+        // 1. Standing on the plate raises the gate; its four cells turn to air as it passes half-open.
+        const gateOpens = [];
+        resetSeg(0x0b000101, plateX);
+        for (let i = 0; i < 30; i++) frame(gateOpens);
+        if (!tg.pressed || tg.k !== 0 || gateCells() !== '0000') {
+          throw new Error('obstacleTrace: the plate did not open the gate (k=' + tg.k + ', cells=' + gateCells() + ')');
+        }
+
+        // 2. Off the plate, the gate stays open until its timer runs out, then falls and its cells turn solid again.
+        const gateCloses = [];
+        placePlayer(198 * T);
+        frame(gateCloses);
+        if (tg.pressed) throw new Error('obstacleTrace: the plate stayed pressed after the player left it');
+        let waited = 0;
+        while (tg.openTimer > 0.1) {
+          g.update(DT);
+          g.render(1);
+          waited++;
+          if (tg.k !== 0 || gateCells() !== '0000' || waited > 600) {
+            throw new Error('obstacleTrace: the gate shut before its timer ran out (k=' + tg.k + ', timer=' + tg.openTimer + ')');
+          }
+        }
+        gateCloses.push('waited ' + waited + ' frames with the gate open');
+        for (let i = 0; i < 50; i++) frame(gateCloses);
+        if (tg.openTimer !== 0 || tg.k !== 1 || gateCells() !== '1111') {
+          throw new Error('obstacleTrace: the gate did not close (k=' + tg.k + ', cells=' + gateCells() + ')');
+        }
+
+        // 3. Once the player is past the gate it stays open for good, long after its timer would have run out.
+        const latchedOpen = [];
+        resetSeg(0x0b000301, plateX, { closeGate: true });
+        quietly(30, () => true, 'unreachable');
+        if (tg.k !== 0) throw new Error('obstacleTrace: the gate did not open for the latch (k=' + tg.k + ')');
+        placePlayer(215 * T);
+        for (let i = 0; i < 5; i++) frame(latchedOpen);
+        quietly(480, () => tg.k === 0 && gateCells() === '0000', 'the latched gate closed');
+        for (let i = 0; i < 5; i++) frame(latchedOpen);
+        if (tg.openTimer !== 9999) throw new Error('obstacleTrace: the gate did not latch (timer=' + tg.openTimer + ')');
+
+        // 4. An arrow stops at the closed gate; with the gate open it flies through and on until its lifetime ends.
+        const arrowAndGate = [];
+        resetSeg(0x0b000401, 198 * T, { closeGate: true });
+        const shoot = (x, y, vx, vy, kind = 'arrow') => g.api.spawnProjectile({ kind, x, y, vx, vy, damage: 1 });
+        shoot(210 * T + 8, 7 * T + 8, 180, 0);
+        for (let i = 0; i < 16; i++) frame(arrowAndGate);
+        if (g.auProjectiles.length !== 0) throw new Error('obstacleTrace: the closed gate did not stop the arrow');
+        placePlayer(plateX);
+        quietly(30, () => true, 'unreachable');
+        if (gateCells() !== '0000') throw new Error('obstacleTrace: the gate did not open for the arrow');
+        placePlayer(198 * T);
+        shoot(210 * T + 8, 7 * T + 8, 180, 0);
+        let flew = 0;
+        while (g.auProjectiles.length > 0 && flew < 200) {
+          frame(arrowAndGate);
+          flew++;
+        }
+        if (flew < 140) throw new Error('obstacleTrace: the arrow did not fly through the open gate (' + flew + ' frames)');
+
+        // 5. An orb falling through the one-way balcony (cols 200..202, row 8) stops on the marble floor (row 10).
+        const orbAndFloor = [];
+        resetSeg(0x0b000501, 196 * T, { closeGate: true });
+        shoot(201 * T + 8, 7 * T, 0, 120, 'orb');
+        for (let i = 0; i < 30; i++) frame(orbAndFloor);
+        if (g.auProjectiles.length !== 0) throw new Error('obstacleTrace: the floor did not stop the orb');
+
+        // 6. An arrow stops at the unbroken garden barricade without harming it; once two blade hits break it,
+        //    the next arrow flies through its column and strikes the player standing just behind it (col 82).
+        const barricade = [];
+        resetSeg(0x0b000601, 82 * T, { closeGate: true });
+        shoot(86 * T + 8, 11 * T + 4, -180, 0);
+        for (let i = 0; i < 18; i++) frame(barricade);
+        if (g.auProjectiles.length !== 0 || bar.hits !== 0 || cb.hp !== g.maxHp) {
+          throw new Error('obstacleTrace: the barricade did not stop the arrow (hits=' + bar.hits + ', hp=' + cb.hp + ')');
+        }
+        resetSeg(0x0b000602, 83 * T - 20);
+        for (let s = 0; s < 2; s++) {
+          g.input.pressed.add('attack');
+          for (let i = 0; i < 18; i++) frame(barricade);
+        }
+        if (!bar.broken || barCells() !== '00') throw new Error('obstacleTrace: the barricade did not break (hits=' + bar.hits + ')');
+        resetSeg(0x0b000603, 82 * T);
+        shoot(86 * T + 8, 11 * T + 4, -180, 0);
+        for (let i = 0; i < 36; i++) frame(barricade);
+        if (cb.hp !== g.maxHp - 1 || g.auProjectiles.length !== 0) {
+          throw new Error('obstacleTrace: the arrow did not pass the broken barricade (hp=' + cb.hp + ')');
+        }
+
+        return { gateOpens, gateCloses, latchedOpen, arrowAndGate, orbAndFloor, barricade };
+      } finally {
+        Math.random = origRandom;
+      }
+    })()`);
+
+    assertNoErrors('obstacle trace');
+
+    // 16. Seed replay (T-011, D-014): fresh pages opened with ?seed= play a crypt descent the same way
     //     whatever Math.random() does (it only drives cosmetics now), and another seed plays it differently.
     type SeedReplay = {
       seed: number;
@@ -5421,7 +5639,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     if (replayC.trace === replayA.trace) throw new Error(`seed replay: seeds ${SEED} and ${OTHER_SEED} played out the same`);
     const seedTrace = { replay: replayOf(replayA), otherSeed: replayOf(replayC) };
 
-    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace, arenaTrace, areaTrace, renderTrace, seedTrace };
+    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace, arenaTrace, areaTrace, renderTrace, obstacleTrace, seedTrace };
   });
 }
 
