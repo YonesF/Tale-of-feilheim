@@ -93,14 +93,32 @@ const KEYS: Record<string, Action> = {
 export class Input {
   private down = new Set<Action>();
   private pressed = new Set<Action>();
+  /** Actions held on a gamepad (T-010); isDown() reads both sets, so a key going up never drops a held button. */
+  private padDown = new Set<Action>();
   /** Set while a DOM panel owns the keyboard. */
   uiCapture = false;
+  private padUsed = false;
   onAction: ((a: Action) => void) | null = null;
 
+  /**
+   * True when a gamepad was used more recently than the keyboard or the touch pads (D-035): prompts
+   * name its buttons, and `<html data-pad>` rings focus. The pad moves focus by script, and once the
+   * mouse has focused something, Chrome rings no focus a script moves until a key is pressed.
+   */
+  get usingPad(): boolean {
+    return this.padUsed;
+  }
+  set usingPad(on: boolean) {
+    this.padUsed = on;
+    document.documentElement.toggleAttribute('data-pad', on);
+  }
+
   constructor(signal: AbortSignal) {
+    signal.addEventListener('abort', () => document.documentElement.removeAttribute('data-pad'), { once: true });
     window.addEventListener(
       'keydown',
       (e) => {
+        this.usingPad = false;
         const a = KEYS[e.code] ?? (e.key === 'Escape' ? 'back' : undefined);
         if (!a) return;
         // The site's loading curtain owns the keyboard until it is gone (Esc skips it).
@@ -145,6 +163,7 @@ export class Input {
   bindButton(el: HTMLElement, a: Action, signal: AbortSignal): void {
     const press = (e: PointerEvent) => {
       e.preventDefault();
+      this.usingPad = false;
       el.classList.add('is-down');
       this.down.add(a);
       this.pressed.add(a);
@@ -168,8 +187,21 @@ export class Input {
     el.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
   }
 
+  /**
+   * Gamepad input for play (T-010): `held` replaces the pad's held actions, and each action in
+   * `pressed` counts as a key going down (it reaches onAction). While a panel is open the game
+   * sends nothing here; menus get the pad through GameUI.padNav().
+   */
+  pad(held: Iterable<Action>, pressed: Iterable<Action> = []): void {
+    this.padDown = new Set(held);
+    for (const a of pressed) {
+      this.pressed.add(a);
+      this.onAction?.(a);
+    }
+  }
+
   isDown(a: Action): boolean {
-    return this.down.has(a);
+    return this.down.has(a) || this.padDown.has(a);
   }
   wasPressed(a: Action): boolean {
     return this.pressed.has(a);
@@ -183,6 +215,7 @@ export class Input {
   clear(): void {
     this.down.clear();
     this.pressed.clear();
+    this.padDown.clear();
   }
 }
 
