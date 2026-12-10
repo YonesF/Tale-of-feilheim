@@ -292,7 +292,9 @@ test('relicFrom() picks only missing relics in RELIC_IDS order with one loot rol
     vy: 0,
     t: 0,
     taken: false,
+    claimed: true,
   });
+  assert.deepEqual(rig.save.character.relics, ['emberheart', 'bloodstone', 'wanderers-grace'], 'saved as it appears');
 
   // Still exactly 1 roll even when only 1 relic is missing
   const one = scriptedRng([0.5]);
@@ -311,6 +313,34 @@ test('relicFrom() picks only missing relics in RELIC_IDS order with one loot rol
   const fbHalf = makeRig({ relics: [...RELIC_IDS], rng: scriptedRng(() => 0.5) });
   noMathRandom(() => fbHalf.loot.relicFrom(120, 160));
   assert.equal(fbHalf.loot.pickups.filter((k) => k.kind === 'flask').length, BASELINE.browser.drops.relicFallbackFlaskAtHalf);
+});
+
+test('a relic from relicFrom() is saved as it appears, so leaving before it arrives keeps it (BUG-005)', () => {
+  const held = ['phantom-sigil', 'bloodstone', 'wanderers-grace'];
+  // Only Emberheart is missing, so the one roll picks it.
+  const left = makeRig({ x: 120, relics: [...held], hp: 3, rng: scriptedRng([0]) });
+  left.loot.relicFrom(left.body.x + left.body.w / 2, left.body.y);
+  assert.deepEqual(left.save.character.relics, [...held, 'emberheart']);
+  assert.equal(left.saveWrites, 1, 'one write, with the chest or the Guardian');
+  assert.equal(left.combat.hp, 4, "Emberheart's heart comes with the save");
+  assert.equal(left.relicsAchievementCount, 1);
+  assert.equal(left.titles.length, 0, 'not shown until it reaches you');
+  // Leaving the area while it rises clears the pickup, not the relic.
+  left.loot.clearForArea();
+  assert.equal(left.loot.pickups.length, 0);
+  assert.deepEqual(left.save.character.relics, [...held, 'emberheart']);
+
+  // Reaching you shows it once, without a second write, heart or achievement.
+  const shown = makeRig({ x: 120, relics: [...held], hp: 3, rng: scriptedRng([0]) });
+  shown.loot.relicFrom(shown.body.x + shown.body.w / 2, shown.body.y);
+  for (let i = 0; i < 120 && !shown.loot.pickups[0].taken; i++) shown.loot.updatePickups(DT);
+  assert.equal(shown.loot.pickups[0].taken, true);
+  assert.deepEqual(shown.save.character.relics, [...held, 'emberheart']);
+  assert.equal(shown.saveWrites, 1);
+  assert.equal(shown.combat.hp, 4);
+  assert.equal(shown.relicsAchievementCount, 1);
+  assert.equal(shown.emittedParticles, 24);
+  assert.deepEqual(shown.titles, [{ title: RELICS.emberheart.name, subtitle: RELICS.emberheart.text }]);
 });
 
 test('pickup motion applies gravity, maxFall, floor bounce/snap/threshold, magnet and dying magnet gate', () => {

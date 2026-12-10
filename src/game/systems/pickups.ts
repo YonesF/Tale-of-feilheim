@@ -36,6 +36,8 @@ export interface Pickup {
   t: number;
   id?: string;
   taken: boolean;
+  /** A relic already saved when it appeared (BUG-005, T-019): collecting it only shows it. */
+  claimed?: boolean;
 }
 
 /** Side-effect and live game-state host provided by Game (stubbed in Node tests). */
@@ -76,7 +78,7 @@ export class Loot {
     this.host = host;
   }
 
-  /** Clears pickups when building an area (preserves BUG-005 / T-019 semantics). */
+  /** Clears pickups when building an area. A relic still in flight is already saved (T-019). */
   clearForArea(): void {
     this.pickups = [];
   }
@@ -94,7 +96,11 @@ export class Loot {
     if (this.host.rng.next() < flaskChance) this.pickups.push({ kind: 'flask', x, y, vx: (this.host.rng.next() - 0.5) * 40, vy: -120, t: 0, taken: false });
   }
 
-  /** A relic rises from a chest (or the fallen Guardian): one you do not have yet, at random. */
+  /**
+   * A relic rises from a chest (or the fallen Guardian): one you do not have yet, at random. It is saved at once, in
+   * the same write as the opened chest or the Guardian's defeat, so leaving or closing the game before it reaches you
+   * cannot lose it (BUG-005, T-019); reaching you only shows it.
+   */
   relicFrom(x: number, y: number): void {
     const missing = RELIC_IDS.filter((id) => !this.host.hasRelic(id));
     if (!missing.length) {
@@ -102,15 +108,30 @@ export class Loot {
       return;
     }
     const id = missing[Math.floor(this.host.rng.next() * missing.length)];
-    this.pickups.push({ kind: 'relic', id, x, y, vx: 0, vy: 0, t: 0, taken: false });
+    this.claim(id);
+    this.pickups.push({ kind: 'relic', id, x, y, vx: 0, vy: 0, t: 0, taken: false, claimed: true });
   }
 
-  /** Grants a relic to the save, applies Emberheart's extra heart, shows the title card and unlocks 'relics'. */
+  /** Grants a relic: saves it, then shows it. A relic already held is a complete no-op. */
   grant(id: string): void {
-    if (this.host.hasRelic(id)) return;
+    if (this.claim(id)) this.reveal(id);
+  }
+
+  /**
+   * Saves a relic you do not hold yet, applies Emberheart's extra heart and unlocks 'relics' once all are held.
+   * Returns false, changing nothing, for a relic already held.
+   */
+  claim(id: string): boolean {
+    if (this.host.hasRelic(id)) return false;
     this.save.character.relics.push(id);
     this.host.writeSave();
     if (id === 'emberheart') this.combat.hp = Math.min(this.host.maxHp, this.combat.hp + RELICS.emberheart.extraHearts);
+    if (RELIC_IDS.every((r) => this.host.hasRelic(r))) this.host.unlockRelicsAchievement();
+    return true;
+  }
+
+  /** Shows a relic reaching you: its sound, a hitstop, its title card and a ring of particles. Saves nothing. */
+  reveal(id: string): void {
     this.host.sfx('relic');
     this.feel.stop(0.06);
     const relicName = id in RELICS ? RELICS[id as RelicId].name : id;
@@ -121,7 +142,6 @@ export class Loot {
       const a = (i / 24) * Math.PI * 2;
       this.host.emitParticle(p.x + p.w / 2, p.y + 10, Math.cos(a) * 70, Math.sin(a) * 70, 0.8, i % 2 ? '#e3c891' : '#f6f1e6', 1, 3);
     }
-    if (RELIC_IDS.every((r) => this.host.hasRelic(r))) this.host.unlockRelicsAchievement();
   }
 
   /** Advances pickup motion, soul magnet, collection and >60 compaction on scaled dt. */
@@ -144,7 +164,8 @@ export class Loot {
         }
         if (k.t > pk.relicRiseDuration && Math.hypot(pcx - k.x, pcy - k.y) < pk.relicCollectRadius) {
           k.taken = true;
-          this.grant(k.id!);
+          if (k.claimed) this.reveal(k.id!);
+          else this.grant(k.id!);
         }
         continue;
       }

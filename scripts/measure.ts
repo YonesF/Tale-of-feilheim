@@ -2594,7 +2594,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
 
         // ── Segment 2: blessingAndCompaction ────────────────────────────────
         // - doubled drop under Blessing of Souls
-        // - Guardian defeat under Blessing of Souls: hits 40-soul cap; after dyingDuration, winBoss() spawns relic inside foe loop -> rises & collected
+        // - Guardian defeat under Blessing of Souls: hits 40-soul cap; after dyingDuration, winBoss() spawns relic inside foe loop (saved at once, T-019) -> rises & collected
         // - compaction: <= 60 entries (some taken) stays uncompacted; > 60 compacts keeping untaken order
         const blessingAndCompaction = [];
 
@@ -2637,12 +2637,12 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         let postGrant = -1;
         for (let i = 0; i < 80; i++) {
           stepLootFrame(blessingAndCompaction);
-          if (g.save.character.relics.length > 0) {
+          if (relicP.taken) {
             postGrant++;
             if (postGrant >= 2) break;
           }
         }
-        if (g.save.character.relics.length !== 1) {
+        if (g.save.character.relics.length !== 1 || !relicP.taken) {
           throw new Error('lootTrace: Guardian relic was not collected (relics=' + g.save.character.relics.length + ')');
         }
 
@@ -2724,11 +2724,11 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         }
 
         // ── Segment 4: relics ───────────────────────────────────────────────
-        // - relic chest opened with interact: rises, hangs, flies in & granted (title card + save write + crypt light r=40)
+        // - relic chest opened with interact: saved as it appears (T-019), rises, hangs, flies in & shown (title card + crypt light r=40)
         // - Emberheart granted at full health (hp 5 -> 6) and when hurt (hp 3 -> 4)
         // - relic chest opened with all relics held -> fallback drop
         // - two relic pickups with same id -> duplicate guard
-        // - leaving area while relic rises -> BUG-005 (relic lost, chest stays opened)
+        // - leaving area while relic rises -> relic kept, chest stays opened (BUG-005 fixed in T-019)
         const relics = [];
 
         // 4a. Relic chest opened with interact (trial chest at col 52, row 6 -> x=840, y=96)
@@ -2747,9 +2747,9 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         chestRelic.t = 0.87;
         for (let i = 0; i < 22; i++) {
           stepLootFrame(relics);
-          if (g.save.character.relics.length > 0 && i > 6) break;
+          if (chestRelic.taken && i > 6) break;
         }
-        if (g.save.character.relics.length !== 1) throw new Error('lootTrace: chest relic not granted');
+        if (g.save.character.relics.length !== 1 || !chestRelic.taken) throw new Error('lootTrace: chest relic not granted');
 
         // 4b. Emberheart granted at full health (5 -> 6) AND when hurt (3 -> 4)
         for (const [seed, startHp, expectHp] of [
@@ -2804,7 +2804,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
           throw new Error('lootTrace: duplicate relic guard failed');
         }
 
-        // 4e. Leaving area while relic rises -> BUG-005 (relic lost, chest stays opened)
+        // 4e. Leaving area while relic rises -> relic kept, chest stays opened (BUG-005 fixed in T-019)
         resetLootSeg(0x10d6, { area: 'crypt', spawn: 'entry' });
         g.foes = [];
         const chestBug = g.ents.find((e) => e.kind === 'chest' && e.id === 'trial');
@@ -2816,7 +2816,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.enter('kingdom', 'crypt', false);
         stepLootFrame(relics);
         stepLootFrame(relics);
-        if (lt.pickups.length !== 0 || !g.save.progress.chests.includes('trial') || g.save.character.relics.length !== 0) {
+        if (lt.pickups.length !== 0 || !g.save.progress.chests.includes('trial') || g.save.character.relics.length !== 1) {
           throw new Error('lootTrace: BUG-005 scenario did not match expected state');
         }
 
