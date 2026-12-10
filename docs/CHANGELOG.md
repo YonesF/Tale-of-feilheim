@@ -3,6 +3,37 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-10: The Aldric header and the echo's font (T-013, T-018)
+
+### Fixed
+
+- BUG-003 (`f1cf52b`): the header comment of `src/game/aurelheim/aldric.ts` named the phase thresholds 16 and 5; it
+  now names 27 and 9, the values of `ALDRIC.phase2Hp` and `ALDRIC.finalHp` that the code uses. The file kept its
+  CRLF line endings. A new test in `tests/balance.test.ts` reads the header and checks it against
+  `ALDRIC_PHASE2_HP` and `ALDRIC_FINAL_HP`, so it can't go stale silently again.
+- T-018 (`f1cf52b`): the "Wake up." echo is drawn in `ECHO_FONT`, `14px "Pixel Operator", ui-monospace, monospace`
+  (exported from `src/game/systems/render.ts`), not `italic 11px Georgia, serif`. The font's 114% size-adjust makes
+  14px its 16px design size, the size it draws sharpest at on the art-resolution canvas. `tests/render.test.ts`
+  checks the font in its gating test and in a new test. `tests/balance-baseline.json` re-recorded with
+  `npm run measure -- --update`: only `browser.renderTrace.overlaysAndBlink` frames 15 and 16 (the echo) changed,
+  with the same 87 operations.
+- Logged TD-036: Aurelheim's knight barks still set `bold 7px monospace`, so ART_DIRECTION rule 6 no longer calls
+  the echo the one exception.
+- Docs updated for T-013 and T-018 done: `docs/production/ART_DIRECTION.md`, `docs/TECHNICAL_DEBT.md` (TD-036, and
+  TD-013's test count), `docs/design/BOSS_DESIGN.md`, `docs/CODING_STANDARDS.md`, `docs/TECHNICAL_ARCHITECTURE.md`,
+  `docs/production/TESTING_AND_QA.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/CURRENT_TASKS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 137/137 pass. `npm run build`: clean, with no Georgia left in the bundle.
+  `npm run smoke`: 9/9 pass. `npm run measure`: exact match with the new baseline.
+- A screenshot of the echo frame in a dev build, enlarged 4×: "Wake up." in Pixel Operator.
+- Breaks `E1`–`E4` (the echo's font) fail the render tests and measure; `A1`–`A3` (the header, or
+  `ALDRIC.phase2Hp` alone) fail the balance tests. All were reverted.
+- `git ls-files --eol`: every changed file `i/lf`; `aldric.ts` stays `w/crlf` on disk, the rest `w/lf`; all
+  local doc links and anchors resolve.
+
 ## 2026-12-10: Font licences shipped with the game (T-020)
 
 ### Added

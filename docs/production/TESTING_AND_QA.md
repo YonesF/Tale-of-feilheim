@@ -8,7 +8,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1, player settings, gamepad input, control prompts, seeded RNG, font licences | `[IMPLEMENTED]`, 135 tests |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1, player settings, gamepad input, control prompts, seeded RNG, font licences | `[IMPLEMENTED]`, 137 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, Map/Esc panel, Esc pause menu → Return to title → second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + 4 pause views + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), pause menu / settings / persistence / live reduced-motion & screen-shake / panel-key & held-Esc checks, and full gamepad play/menus/prompts/focus-rings/disconnect, no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008, T-009, T-010 |
 | Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames), seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes) and full-descent seed replay (`browser.seedTrace`, 3 fresh pages) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-011, T-023–T-028 |
@@ -105,7 +105,9 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 **`tests/balance.test.ts`:**
 
 - pins every value in `src/game/data/` (`player.ts`, `relics.ts`, `drops.ts`, `feilheim.ts`, `aurelheim.ts`), checks
-  relic/blessing texts and order, verifies `PHYS` and `ALDRIC_*` re-exports, and asserts every table is deep-frozen.
+  relic/blessing texts and order, verifies `PHYS` and `ALDRIC_*` re-exports, and asserts every table is deep-frozen;
+- checks that the header comment of `src/game/aurelheim/aldric.ts` names the phase thresholds its code uses:
+  `ALDRIC_PHASE2_HP` for Phases I and II, `ALDRIC_FINAL_HP` for Phase III (BUG-003, T-013).
 
 **`tests/combat.test.ts`:**
 
@@ -219,7 +221,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 - drives `WorldRenderer`, `frameKey()` and `tileHash()` (`src/game/systems/render.ts`) with a stub `WorldRendererHost`,
   real `Feel`, shared `Body`, recording fakes for `Renderer`/`CanvasRenderingContext2D`, `Lighting`, `Particles`,
   `PlayerController`, `Loot`, `Traps`, `BossArena`, `AreaGrid` and offscreen canvas creation, using hand-made `AreaDef`s
-  and real `crypt()` (`src/game/world/crypt.ts`) with atlas rects taken from `FRAMES` (17 tests):
+  and real `crypt()` (`src/game/world/crypt.ts`) with atlas rects taken from `FRAMES` (18 tests):
   - early return before the first area, pass ordering across all four themes and `isAu` gating (`au !== null`);
   - camera `alpha` clamping (`[0, 1]`), interpolation, both rounding modes (`camFollows` true vs false) and `Feel`
     shake offset;
@@ -231,6 +233,8 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
     defeat haze stages and Aldric's crimson eyes (`aldric` null / facing both ways), overwhelm flash `0.92` cap, fade
     colour/ordering, echo at `0.02` (skipped), `0.025` (drawn) and `1.4` (clamped), and invulnerability blink
     (suppressed while dying);
+  - the echo's `ECHO_FONT`: the family `--font-pixel` names first, at a size that its `size-adjust` in
+    `src/styles/fonts.css` turns into 16px, and no serif font set (T-018);
   - exact view-culling margins: foes and foe lights (`60 px`), entity glows (`80 px`), entity darkness lights (`90 px`),
     and entity draws (`120 px`);
   - `frameKey()` for every entity kind plus `.0` default fallback; `drawEnt()` keys/flips/checks for live body-centre

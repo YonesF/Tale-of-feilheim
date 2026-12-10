@@ -238,7 +238,7 @@ update code and its defeat sequence still live in `Game` (TD-005).
 8. Crypt darkness (`drawDarkness()` with sky shafts, lights and `RIM` lit edges), glows (player lantern outside Aurelheim, entity glows within 80 px, pickup glows) and ground fog (Feilheim outdoors).
 9. The interaction prompt (suppressed while the UI is busy).
 10. The dark vignette (Feilheim only) and crimson wound sting (`hurtVignette`), the defeat haze with Aldric's glowing eyes, the overwhelm flash and the fade.
-11. The "Wake up." echo text.
+11. The "Wake up." echo text, in `ECHO_FONT` (the pixel font, T-018).
 
 ## Persistence
 

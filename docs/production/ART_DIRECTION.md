@@ -92,8 +92,10 @@ King Aldric much taller. A new enemy fits this scale.
 3. Make silhouettes readable first. An attack's wind-up pose must read in silhouette alone.
 4. Hit boxes follow the drawn art (R-C3), and tests measure them from the atlas.
 5. One realm, one look: tiles, backdrop and ambient life change together.
-6. Canvas text uses the game's fonts. `[LIMITATION]` The "Wake up." echo is drawn in Georgia (`italic 11px Georgia,
-   serif`) and is the one exception today (T-018).
+6. Canvas text uses the game's fonts. The "Wake up." echo uses the pixel font, Pixel Operator, at 14px: with its
+   114% size-adjust that is its 16px design size, the size it draws sharpest at (`ECHO_FONT` in
+   `src/game/systems/render.ts`, T-018). `[LIMITATION]` Aurelheim's knight barks are still drawn in
+   `bold 7px monospace` (TD-036).
 
 ## Pipeline `[IMPLEMENTED]`
 

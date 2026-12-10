@@ -21,16 +21,14 @@ These decisions shape later work. Their details and recommendations are in
 
 | # | ID | Task | Priority | Depends on |
 | ---: | --- | --- | --- | --- |
-| — | — | None queued: M1's P2 clean-ups are done. Take the P3 backlog below, or start M2 once Q-002–Q-005 are answered | — | — |
+| — | — | None queued: M1's P2 clean-ups are done. The backlog below waits on the owner (Q-013, TD-014), and M2 on Q-002–Q-005 | — | — |
 
 ## Backlog (M1, after the ten above)
 
 | ID | Task | Priority | Notes |
 | --- | --- | --- | --- |
-| T-013 | Fix BUG-003: correct the header comment of `aldric.ts` | P3 | Trivial |
 | T-014 | Resolve BUG-004: remove, hide or reimplement the 3 portfolio achievements | P3 | Q-013 |
 | T-017 | Remove the dead portfolio code (`initAchievementsUI`, `wireDialog`, `initSoundToggles`) or keep it for the achievements screen | P3 | TD-014 |
-| T-018 | Draw the "Wake up." echo in the game's font instead of Georgia | P3 | ART_DIRECTION |
 
 ## Next up at the start of M2
 
@@ -65,3 +63,5 @@ These decisions shape later work. Their details and recommendations are in
 | T-016 | Share the tile legend with the tests | 2026-12-10 | Switched `cryptMap()` in `tests/adventure.test.ts` and `auMap()` in `tests/aurelheim.test.ts` from their copied legends to `cellOfTile()` from `src/game/systems/area.ts` (`0816417`), with the gates shut and the crypt's hollow wall unbroken; checked first that both copies equal `cellOfTile()` on every tile of both maps (2,400 crypt and 4,500 Aurelheim tiles, 0 differ); breaks `C1`–`C7` and `T1`–`T3` proved (`C3` and `C7` now also fail the crypt and Aurelheim tests); 132/132 tests, `check`, `build`, `smoke` (9/9) and exact `measure`. Pays off TD-006 |
 | T-019 | Fix BUG-005 (a relic lost in flight) | 2026-12-10 | Confirmed BUG-005 in a dev build: walking from the `reliquary` chest out of the crypt's exit door took 0.80 s against the relic's 0.9 s rise and lost the relic for good, as did a reload in the rise and a reload after the Guardian's defeat. Made `Loot.relicFrom()` save the relic as it appears, in the same write as the opened chest or `flags.guardian` (`5ff6b47`): `grant()` split into `claim()` (the save, Emberheart's heart, the `'relics'` achievement) and `reveal()` (sound, hitstop, title card, ring), and a claimed pickup only reveals; `game.ts` and `arena.ts` unchanged, and no save-shape change. One new test in `tests/pickups.test.ts`; `scripts/measure.ts`' relic loops wait for the pickup's `taken`, 4e expects the relic kept, and `browser.lootTrace` plus one `arenaTrace` frame were re-recorded. Breaks `P0`–`P6` proved; 133/133 tests, `check`, `build`, `smoke` (9/9) and exact `measure`. Fixes BUG-005 |
 | T-020 | Record the font licences | 2026-12-10 | Read each font's own name table: Jersey 10 1.001 and Alegreya Sans 2.004 are OFL 1.1 (the Latin subsets in `@fontsource/jersey-10` and `@fontsource/alegreya-sans` 5.3.0, byte-identical), and Pixel Operator 2018.10.04-1 is CC0 1.0 by Jayvee Enaguas (HarvettFox96). Added `public/licenses/` (`README.txt`, both OFL texts as Google Fonts ships them, the CC0 1.0 legal code), which Vite copies into every build, and `tests/licenses.test.ts` (2 tests) to keep the folder in step with the fonts (`ea68c46`); breaks `L1`–`L8` proved. ASSET_MANAGEMENT's licence rows are `[IMPLEMENTED]`; the credits screen stays M8 |
+| T-013 | Fix BUG-003 (the Aldric header) | 2026-12-10 | The header comment of `src/game/aurelheim/aldric.ts` now names the thresholds its code uses: Phase I above 27 HP, Phase II from 27 (`ALDRIC.phase2Hp`), Phase III from 9 (`ALDRIC.finalHp`), in place of 16 and 5; the file kept its CRLF line endings. A new test in `tests/balance.test.ts` reads the header and checks it against `ALDRIC_PHASE2_HP` and `ALDRIC_FINAL_HP` (`f1cf52b`); breaks `A1`–`A3` proved. Fixes BUG-003 |
+| T-018 | Draw the echo in the game's font | 2026-12-10 | The "Wake up." echo is drawn in `ECHO_FONT` (`14px "Pixel Operator", ui-monospace, monospace`, exported from `src/game/systems/render.ts`) in place of `italic 11px Georgia, serif`: with the font's 114% size-adjust, 14px is its 16px design size. One new test in `tests/render.test.ts` and one assertion changed; `npm run measure -- --update` re-recorded the two echo frames of `browser.renderTrace.overlaysAndBlink` (same 87 operations, new hash) (`f1cf52b`); breaks `E1`–`E4` proved. Logged TD-036 (Aurelheim's knight barks still use `bold 7px monospace`) |

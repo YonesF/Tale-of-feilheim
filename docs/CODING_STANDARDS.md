@@ -45,7 +45,8 @@ How code is written in this project. Most of these rules describe how the existi
 - Every module opens with a header comment saying what it is for and, where it helps, its rules. See
   `combat/foes.ts`, `world/crypt.ts` and `aurelheim/world.ts`.
 - JSDoc on exported symbols and on fields that are not obvious. Write **why**, not what.
-- Comments must stay true. A comment that contradicts the code is a bug: BUG-003 is the stale Aldric header.
+- Comments must stay true. A comment that contradicts the code is a bug: BUG-003 was the stale Aldric header
+  (fixed in T-013, and now checked by a test).
 
 ## Formatting
 

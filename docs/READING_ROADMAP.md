@@ -12,9 +12,9 @@ T-025 (Split `game.ts`, step 4: traps), T-026 (Split `game.ts`, step 5: arena an
 step 6: area grid and dynamic tiles), T-028 (Split `game.ts`, step 7: world renderer; TD-001 paid), T-007 (BUG-001
 panel overflow fix, D-033), T-008 (BUG-002 hidden toasts), T-009 (pause menu, settings, UI components; D-034), T-010
 (gamepad support; D-035), T-011 (seeded gameplay randomness; D-014, TD-018 paid), T-012 (performance baseline), T-016
-(shared tile legend in the tests; TD-006 paid), T-019 (BUG-005, a relic lost in flight) and T-020 (font licences) are
-done, so M1's acceptance criteria are met and its P2 clean-ups are finished. **Next: Stage 2 (Q-002–Q-005) before
-M2**; the P3 backlog in Stage 3 can fill the wait.
+(shared tile legend in the tests; TD-006 paid), T-019 (BUG-005, a relic lost in flight), T-020 (font licences), T-013
+(BUG-003) and T-018 (the echo's font) are done, so M1's acceptance criteria are met and its P2 clean-ups are
+finished. **Next: Stage 2 (Q-002–Q-005) before M2**; T-014 and T-017 in Stage 3 wait on Q-013 and TD-014.
 Update this line when a stage or a milestone is done.
 
 ```mermaid

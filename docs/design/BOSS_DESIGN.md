@@ -50,7 +50,7 @@ memory shows how Aurelheim fell.
 | Ending | A player who reaches the final threshold triggers his overwhelming judgment, earning `radiant-defiance` and his bark "You fight well. Now see what you were fighting." Losing at any phase also leads into the cinematic defeat ("You cannot save a kingdom that does not wish to be saved." / "Let history remember me as its light."). Safety nets prevent endless stalls: Phase I advances to Phase II after 42 s (`ALDRIC.phase1StallLimit`), and if a player only evades in Phase II, after 55 s (`ALDRIC_PATIENCE`) he ends the duel himself, without the recognition |
 | Aftermath | "Wake up." You wake at the Awakening Grounds: "The memory fades. But the darkness remains." Sets `save.progress.flags.aurelheimCompleted` and the `forgotten-memory` achievement |
 | Tuning | Tuned with playtest bots (careful, masher, idle, evader). A careful player sees his whole kit and reaches the final threshold in about a minute |
-| Known issue | The file's header comment still names the old thresholds 16 and 5 (BUG-003) |
+| Known issue | None. The header comment named the old thresholds 16 and 5 until T-013 (BUG-003); `tests/balance.test.ts` now checks it against `ALDRIC_PHASE2_HP` (27) and `ALDRIC_FINAL_HP` (9) |
 
 ## Proposed `[PROPOSED]`
 
