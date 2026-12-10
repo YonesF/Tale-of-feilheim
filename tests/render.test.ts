@@ -6,6 +6,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { FRAMES } from '../src/generated/atlas.ts';
 import { BLADE, PLAYER_BODY } from '../src/game/data/player.ts';
 import { Feel } from '../src/game/engine/feel.ts';
@@ -35,6 +36,7 @@ import type {
   KingAldric,
 } from '../src/game/aurelheim/index.ts';
 import {
+  ECHO_FONT,
   WorldRenderer,
   frameKey,
   tileHash,
@@ -970,7 +972,7 @@ test('gating covers prompt, wound sting sources, defeat haze/Aldric eyes, flash 
   rig.clearLogs();
   rig.view.render(1);
   assert.ok(rig.events.includes('ctx.alpha=1'), 'echoAlpha clamped at 1');
-  assert.ok(rig.events.includes('ctx.font=italic 11px Georgia, serif'));
+  assert.ok(rig.events.includes(`ctx.font=${ECHO_FONT}`));
   assert.ok(rig.events.includes('ctx.align=center'));
   assert.ok(rig.events.includes('ctx.fillStyle=#E8E3D1'));
   assert.ok(rig.events.includes(`ctx.fillText(Wake up.,${Math.round(rig.r.w / 2)},${Math.round(rig.r.h / 2)})`));
@@ -1519,6 +1521,27 @@ test('echo text draws just above its 0.02 threshold (echoAlpha 0.025)', () => {
     rig.events.includes(`ctx.fillText(Wake up.,${Math.round(rig.r.w / 2)},${Math.round(rig.r.h / 2)})`),
     'echo text drawn at echoAlpha 0.025',
   );
+});
+
+test('the echo is drawn in the game\'s pixel font at its 16px design size (T-018)', () => {
+  const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
+  const fonts = readFileSync(new URL('../src/styles/fonts.css', import.meta.url), 'utf8');
+  const family = tokens.match(/--font-pixel:\s*'([^']+)'/)?.[1];
+  assert.equal(family, 'Pixel Operator', '--font-pixel names Pixel Operator first');
+  const m = ECHO_FONT.match(/^(\d+)px "([^"]+)", /);
+  assert.ok(m, 'ECHO_FONT is "<size>px "<family>", <fallbacks>"');
+  assert.equal(m[2], family, 'the echo uses the pixel font');
+  const face = fonts.split('@font-face').find((b) => b.includes(`'${family}'`) && b.includes('font-weight: 400;'));
+  const adjust = Number(face?.match(/size-adjust:\s*(\d+)%/)?.[1]);
+  assert.equal(Math.round((Number(m[1]) * adjust) / 100), 16, 'size × size-adjust lands on the 16px design size');
+  const rig = makeRig();
+  rig.state.area = makeArea(['....', '####'], { id: 'kingdom', theme: 'kingdom', outdoor: true });
+  rig.state.echoText = 'Wake up.';
+  rig.state.echoAlpha = 1;
+  rig.clearLogs();
+  rig.view.render(1);
+  assert.ok(rig.events.includes(`ctx.font=${ECHO_FONT}`), 'the echo sets ECHO_FONT');
+  assert.equal(rig.events.some((e) => /Georgia|serif/.test(e)), false, 'no serif font is set');
 });
 
 test('prompt bob uses sin(t * 5) * 1.5 (rounds to 0 at t 0.6 where t * 4 would give 1)', () => {

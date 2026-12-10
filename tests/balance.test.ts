@@ -1,10 +1,12 @@
 /**
  * Pin tests for balance data tables in src/game/data/ (T-004).
  * Ensures every extracted balance value stays unchanged and every table is
- * deeply frozen so logic cannot mutate shared data at runtime.
+ * deeply frozen so logic cannot mutate shared data at runtime. Also checks that the phase thresholds named in the
+ * header of aldric.ts match the ones its code uses (BUG-003).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { PHYS as PHYSICS_PHYS } from '../src/game/engine/physics.ts';
 import { BLADE, DASH, PHYS, PLAYER_BODY, PLAYER_HEALTH, PLAYER_MOVEMENT } from '../src/game/data/player.ts';
 import { BLESSINGS, BLESSING_LIST, RELICS, RELIC_IDS } from '../src/game/data/relics.ts';
@@ -466,4 +468,12 @@ test('Aurelheim foes, King Aldric and combat-hazard tables match the original va
     barricadeHits: 2,
     timedGate: { openDuration: 6.2, openRate: 2.4, closeRate: 1.4 },
   });
+});
+
+test('the header of aldric.ts names the phase thresholds the code uses (BUG-003)', () => {
+  const header = readFileSync(new URL('../src/game/aurelheim/aldric.ts', import.meta.url), 'utf8').split('*/')[0];
+  const at = (re: RegExp): number => Number(header.match(re)?.[1]);
+  assert.equal(at(/Phase I {3}\(hp > (\d+)\)/), ALDRIC_PHASE2_HP, 'Phase I lasts while hp is above ALDRIC.phase2Hp');
+  assert.equal(at(/Phase II {2}\(hp <= (\d+)\)/), ALDRIC_PHASE2_HP, 'Phase II starts at ALDRIC.phase2Hp');
+  assert.equal(at(/Phase III \(hp <= (\d+)\)/), ALDRIC_FINAL_HP, 'Phase III starts at ALDRIC.finalHp');
 });

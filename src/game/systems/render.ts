@@ -114,6 +114,11 @@ const SKY_TOP = '#0a0b11';
 const ANIMATED = new Set(['prop.mushroom', 'prop.runestone', 'prop.candles', 'prop.tablet']);
 /** How much of the crypt's darkness lifts along the edges you can stand on. */
 const RIM = 0.55;
+/**
+ * The "Wake up." echo's font: the game's pixel font (`--font-pixel`, src/styles/tokens.css). Its 114% size-adjust
+ * (src/styles/fonts.css) makes 14px its 16px design size, the size it draws sharpest at (T-018).
+ */
+export const ECHO_FONT = '14px "Pixel Operator", ui-monospace, monospace';
 
 /** Cheap integer hash so tile variants do not repeat in visible stripes. */
 export function tileHash(c: number, r: number): number {
@@ -834,7 +839,7 @@ export class WorldRenderer {
     if (echoText && echoAlpha > 0.02) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, echoAlpha);
-      ctx.font = 'italic 11px Georgia, serif';
+      ctx.font = ECHO_FONT;
       ctx.textAlign = 'center';
       ctx.fillStyle = '#E8E3D1';
       ctx.fillText(echoText, Math.round(w / 2), Math.round(h / 2));

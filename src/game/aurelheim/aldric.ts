@@ -10,10 +10,10 @@
  *   - Divine Protection:  Brief royal golden ward (absorbs 1 hit with resonant chime, then drops).
  *
  * 3-Phase Scripted Historical Defeat:
- *   Phase I   (hp > 16):  Calm, benevolent sovereign — fair, damageable, responsive combat.
- *   Phase II  (hp <= 16): Crimson eyes flare, golden magic reveals subtle crimson streaks, brief dialogue
+ *   Phase I   (hp > 27):  Calm, benevolent sovereign — fair, damageable, responsive combat.
+ *   Phase II  (hp <= 27): Crimson eyes flare, golden magic reveals subtle crimson streaks, brief dialogue
  *                         ("Enough." / "You still believe this is a battle you can win.").
- *   Phase III (hp <= 5):  Skilled player reaching final threshold triggers Aldric's overwhelming final
+ *   Phase III (hp <= 9):  Skilled player reaching final threshold triggers Aldric's overwhelming final
  *                         judgment (awarding recognition) → deterministic Cinematic Defeat Sequence.
  *                         Natural player loss at any phase also triggers the Cinematic Defeat Sequence.
  *   Never softlocks, never ignores player skill, never triggers defeat twice!
