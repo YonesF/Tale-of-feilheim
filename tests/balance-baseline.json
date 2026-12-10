@@ -4015,6 +4015,105 @@
         "1293.951388888889,139.40666666666658,0,4|0,0,1,1111|2,1,00|"
       ]
     },
+    "interactionTrace": {
+      "reachWindow": [
+        "-||-|0,-|0,5,-1,405|awakened|0,0,0",
+        "-||-|0,-|0,5,-1,407|awakened|0,0,0",
+        "-||-|0,-|0,5,-1,409|awakened|0,0,0",
+        "-||-|0,-|0,5,-1,411|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,413|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,415|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,417|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,419|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,421|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,423|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,425|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,427|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,429|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,431|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,433|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,435|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,437|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,439|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,441|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,443|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,445|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,447|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,449|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,451|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,453|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,455|awakened|0,0,0",
+        "sign|E — Read|-|0,-|0,5,-1,457|awakened|0,0,0",
+        "-||-|0,-|0,5,-1,459|awakened|0,0,0",
+        "-||-|0,-|0,5,-1,461|awakened|0,0,0",
+        "-||-|0,-|0,5,-1,463|awakened|0,0,0",
+        "-||-|0,-|0,5,-1,465|awakened|0,0,0",
+        "-||-|0,-|0,5,-1,603|awakened|0,0,0",
+        "chest|E — Open|-|0,-|0,5,-1,603|awakened|0,0,0"
+      ],
+      "wanderer": [
+        "npc||0/5,0|0,-|0,5,1,247|awakened|0,0,0",
+        "-||0/5,0|0,-|0,5,1,247|awakened|0,0,0",
+        "-||0/5,1|0,-|0,5,1,247|awakened|0,0,0",
+        "-||0/5,2|0,-|0,5,1,247|awakened|0,0,0",
+        "-||0/5,3|0,-|0,5,1,247|awakened|0,0,0",
+        "-||0/5,4|0,-|0,5,1,247|awakened|0,0,0",
+        "-||0/5,all|0,-|0,5,1,247|awakened|0,0,0",
+        "-||1/5,0|0,-|0,5,1,247|awakened|0,0,0",
+        "-||1/5,all|0,-|0,5,1,247|awakened|0,0,0",
+        "-||2/5,0|0,-|0,5,1,247|awakened|0,0,0",
+        "-||2/5,all|0,-|0,5,1,247|awakened|0,0,0",
+        "-||3/5,0|0,-|0,5,1,247|awakened|0,0,0",
+        "-||3/5,all|0,-|0,5,1,247|awakened|0,0,0",
+        "-||4/5,0|0,-|0,5,1,247|awakened|0,0,0",
+        "-||4/5,all|0,-|0,5,1,247|awakened|0,0,0",
+        "npc|E — Talk|-|0,-|0,5,1,247|awakened|0,0,0"
+      ],
+      "blacksmith": [
+        "npc||0/1,0|0,-|0,5,1,1383|awakened|0,0,0",
+        "-||0/1,0|0,-|0,5,1,1383|awakened|0,0,0",
+        "-||0/1,1|0,-|0,5,1,1383|awakened|0,0,0",
+        "-||0/1,all|0,-|0,5,1,1383|awakened|0,0,0",
+        "-||-|1,content|0,5,1,1383|awakened/quartermaster|0,0,0",
+        "npc|E — Talk|-|0,-|0,5,1,1383|awakened/quartermaster|0,0,0"
+      ],
+      "secretChest": [
+        "chest|E — Open|-|0,-|0,5,-1,39|awakened/quartermaster/treasure|1,0,0",
+        "chest|E — Open|-|0,-|0,5,-1,39|awakened/quartermaster/treasure|1,0,0",
+        "chest|E — Open|-|0,-|0,5,-1,39|awakened/quartermaster/treasure|1,0,0",
+        "chest|E — Open|-|1,content|0,5,-1,39|awakened/quartermaster/treasure|1,0,0",
+        "chest|E — Open|-|0,-|0,5,-1,39|awakened/quartermaster/treasure|1,0,0",
+        "chest|E — Open|-|1,content|0,5,-1,39|awakened/quartermaster/treasure|1,0,0",
+        "chest|E — Open|-|0,-|0,5,-1,39|awakened/quartermaster/treasure|1,0,0"
+      ],
+      "bonfire": [
+        "bonfire|E — Rest|-|0,-|0,1,-1,2935|awakened/quartermaster/treasure|1,0,0",
+        "bonfire|E — Rest|-|1,content|1,5,1,2935|awakened/kindled/quartermaster/treasure|1,0,0",
+        "bonfire|E — Rest|-|0,-|0,5,1,2935|awakened/kindled/quartermaster/treasure|1,0,0",
+        "bonfire|E — Rest|-|0,-|0,5,1,2935|awakened/kindled/quartermaster/treasure|1,0,0",
+        "bonfire|E — Rest|-|0,-|0,5,1,2935|awakened/kindled/quartermaster/treasure|1,0,0"
+      ],
+      "milestone": [
+        "milestone|E — Read|-|1,content|0,5,-1,1683|awakened/kindled/quartermaster/treasure|1,1,0",
+        "milestone|E — Read|-|0,-|0,5,-1,1683|awakened/kindled/quartermaster/treasure|1,1,0",
+        "milestone|E — Read|-|1,content|0,5,-1,1683|awakened/kindled/quartermaster/treasure|1,1,0",
+        "milestone|E — Read|-|0,-|0,5,-1,1683|awakened/kindled/quartermaster/treasure|1,1,0"
+      ],
+      "lecterns": [
+        "lectern|E — Read|-|1,content|0,5,-1,131|awakened/kindled/quartermaster/treasure|1,1,1",
+        "lectern|E — Read|-|0,-|0,5,-1,131|awakened/kindled/quartermaster/treasure|1,1,1",
+        "lectern|E — Read|-|1,content|0,5,-1,131|awakened/kindled/quartermaster/treasure|1,1,1",
+        "lectern|E — Read|-|0,-|0,5,-1,131|awakened/kindled/quartermaster/treasure|1,1,1",
+        "lectern|E — Read|-|1,content|0,5,-1,179|awakened/kindled/quartermaster/treasure|1,1,2",
+        "lectern|E — Read|-|0,-|0,5,-1,179|awakened/kindled/quartermaster/treasure|1,1,2",
+        "lectern|E — Read|-|1,content|0,5,-1,227|awakened/kindled/quartermaster/scholar/treasure|1,1,3",
+        "lectern|E — Read|-|0,-|0,5,-1,227|awakened/kindled/quartermaster/scholar/treasure|1,1,3"
+      ],
+      "questBoard": [
+        "board|E — Read|-|1,content|0,5,-1,195|awakened/kindled/quartermaster/questgiver/scholar/treasure|1,1,3",
+        "board|E — Read|-|0,-|0,5,-1,195|awakened/kindled/quartermaster/questgiver/scholar/treasure|1,1,3"
+      ]
+    },
     "seedTrace": {
       "replay": {
         "seed": 20261210,

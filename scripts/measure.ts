@@ -5416,7 +5416,248 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
 
     assertNoErrors('obstacle trace');
 
-    // 16. Seed replay (T-011, D-014): fresh pages opened with ?seed= play a crypt descent the same way
+    // 16. Seeded interaction trace on a fresh page (T-033, TD-013): which thing is in reach and the hint it shows,
+    //     then talking, reading and opening across the kingdom, the library and the guild hall, with the saves,
+    //     achievements, healing and panels each one brings. It records no panel or dialogue text, only counts and
+    //     states, so a change to the portfolio's words does not move it.
+    await cdp.evaluate<void>(`try { localStorage.removeItem('yf:adventure'); localStorage.removeItem('yf:ach'); } catch {}`);
+    await cdp.send('Page.navigate', { url: baseUrl });
+    await waitFor(
+      `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
+      'fresh title ready for interaction trace',
+    );
+    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await waitFor(
+      `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
+      'fresh game mounted for interaction trace',
+    );
+
+    const interactionTrace = await cdp.evaluate<Record<string, string[]>>(`(async () => {
+      const DT = 1 / 60;
+      const T = 16;
+      const g = window.__game;
+      g.rng = { next: () => Math.random() }; // gameplay draws follow this page's Math.random stub (T-011)
+      const pc = g.pc;
+      const cb = g.combat;
+      g.loop.stop();
+
+      const makeSeeded = (seed) => {
+        let s = seed >>> 0;
+        return () => {
+          s = (s + 0x6d2b79f5) >>> 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      };
+      const origRandom = Math.random;
+      let seededFn = makeSeeded(0x1a000001);
+      Math.random = () => seededFn();
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      try {
+        if (g.area.id !== 'kingdom') throw new Error('interactionTrace: the game did not start in the kingdom (' + g.area.id + ')');
+        const achievements = () => {
+          try {
+            const list = JSON.parse(localStorage.getItem('yf:ach') ?? '[]');
+            return Array.isArray(list) ? [...list].sort().join('/') : '';
+          } catch {
+            return '';
+          }
+        };
+        // One line per frame: the kind in reach and its hint's key and verb (names come from the portfolio, so they
+        // are left out); the dialogue's line, line count and letters shown ('all' once the line is out); the panel;
+        // sitting, health, facing and x; achievements; saved chests and read milestones; lecterns read.
+        const snap = (out) => {
+          const n = g.near;
+          const d = g.ui.dialogueState;
+          const p = g.player;
+          out.push(
+            (n ? n.kind : '-') +
+            '|' + (g.ui.hintText ?? '').split(' · ')[0] +
+            '|' + (d ? d.index + '/' + d.lines.length + ',' + (d.shown >= d.lines[d.index].length ? 'all' : d.shown) : '-') +
+            '|' + (g.ui.panelOpen ? 1 : 0) + ',' + (g.panelKind ?? '-') +
+            '|' + (g.sitting ? 1 : 0) + ',' + cb.hp + ',' + pc.facing + ',' + p.x +
+            '|' + achievements() +
+            '|' + g.save.progress.chests.length + ',' + g.save.progress.read.length + ',' + g.readBranches.size,
+          );
+        };
+        const frame = (out) => {
+          g.update(DT);
+          g.render(1);
+          snap(out);
+        };
+        const placePlayer = (x, y) => {
+          g.player.x = x;
+          g.player.y = y ?? g.grid.groundBelow(x + g.player.w / 2) - g.player.h;
+          g.player.vx = 0;
+          g.player.vy = 0;
+          g.player.grounded = true;
+          g.cam.x = g.clampCam(g.player.x - g.r.w / 2);
+          g.prev = { x: g.player.x, y: g.player.y, cam: g.cam.x };
+        };
+        const resetSeg = (seed, area) => {
+          seededFn = makeSeeded(seed);
+          if (g.ui.panelOpen) g.ui.closePanel();
+          if (g.ui.busy) g.ui.endDialogue();
+          g.loop.stop();
+          if (area && g.area.id !== area) g.enter(area, 'entry', false);
+          if (g.area.id !== (area ?? 'kingdom')) throw new Error('interactionTrace: not in ' + (area ?? 'kingdom') + ' (' + g.area.id + ')');
+          g.foes = [];
+          g.fade = { a: 0, dir: 0, then: null };
+          g.transitioning = false;
+          g.sitting = false;
+          g.resting = 0;
+          g.awakeningT = 0;
+          g.tip = null;
+          g.input.uiCapture = false;
+          g.input.clear();
+          cb.hp = g.maxHp;
+          cb.inv = 0;
+          cb.hurtT = 0;
+          cb.shoveT = 0;
+          cb.dying = null;
+          pc.atk = null;
+          pc.dash = null;
+          pc.facing = -1;
+        };
+        const find = (kind, test = () => true) => {
+          const e = g.ents.find((x) => x.kind === kind && test(x));
+          if (!e) throw new Error('interactionTrace: no ' + kind + ' in ' + g.area.id);
+          return e;
+        };
+        // The player's centre this many px left of the entity's x.
+        const beside = (e, dx = 12) => placePlayer(e.x - dx - g.player.w / 2);
+        const press = (action) => g.input.pressed.add(action);
+        // Esc closes the panel the way a player does, then the trace stops the loop the panel restarted.
+        const closePanel = () => {
+          g.onAction('back');
+          g.loop.stop();
+        };
+
+        // 1. The reach window: sweep past the first signpost, then stand below and on the hill chest's ledge.
+        const reachWindow = [];
+        resetSeg(0x1a000101);
+        const sign = find('sign');
+        for (let dx = -30; dx <= 30; dx += 2) {
+          placePlayer(sign.x + dx - g.player.w / 2);
+          frame(reachWindow);
+        }
+        const hill = find('chest', (e) => e.id === 'hill');
+        beside(hill, 0);
+        frame(reachWindow);
+        placePlayer(hill.x - g.player.w / 2, hill.y - g.player.h);
+        frame(reachWindow);
+        if (g.near !== hill) throw new Error('interactionTrace: the hill chest is not in reach from its ledge');
+
+        // 2. The Old Wanderer: interact turns the player to him and starts his lines; each press reveals, then turns.
+        const wanderer = [];
+        resetSeg(0x1a000201);
+        const elder = find('npc', (e) => e.name === 'Old Wanderer');
+        beside(elder);
+        press('interact');
+        for (let i = 0; i < 6; i++) frame(wanderer);
+        if (!g.ui.busy || pc.facing !== 1) throw new Error('interactionTrace: talking did not start, or did not face him');
+        for (let i = 0; i < 20 && g.ui.busy; i++) {
+          g.onAction('interact');
+          frame(wanderer);
+        }
+        if (g.ui.busy || g.ui.panelOpen) throw new Error('interactionTrace: the Wanderer did not finish talking');
+
+        // 3. The Blacksmith, by up: one line, then his arsenal panel and the quartermaster achievement.
+        const blacksmith = [];
+        resetSeg(0x1a000301);
+        beside(find('npc', (e) => e.name === 'Blacksmith'));
+        press('up');
+        for (let i = 0; i < 3; i++) frame(blacksmith);
+        g.onAction('interact');
+        snap(blacksmith);
+        g.onAction('interact');
+        snap(blacksmith);
+        if (!g.ui.panelOpen || !achievements().includes('quartermaster')) throw new Error('interactionTrace: the arsenal did not open');
+        closePanel();
+        frame(blacksmith);
+
+        // 4. The secret chest: opening saves it and earns treasure, and its panel follows 420 ms later; once open it
+        //    stays in reach and opens its panel at once.
+        const secretChest = [];
+        resetSeg(0x1a000401);
+        const secret = find('chest', (e) => e.id === 'secret');
+        placePlayer(secret.x + 4 - g.player.w / 2);
+        press('interact');
+        for (let i = 0; i < 3; i++) frame(secretChest);
+        if (!secret.opened || g.ui.panelOpen) throw new Error('interactionTrace: the chest did not open, or its panel came at once');
+        await wait(600);
+        snap(secretChest);
+        if (!g.ui.panelOpen) throw new Error('interactionTrace: the chest panel did not follow');
+        closePanel();
+        frame(secretChest);
+        press('interact');
+        frame(secretChest);
+        if (!g.ui.panelOpen) throw new Error('interactionTrace: the open chest did not open its panel again');
+        closePanel();
+        frame(secretChest);
+
+        // 5. The Bonfire: resting heals, sits the player down and opens the contact panel; closing it stands them up.
+        const bonfire = [];
+        resetSeg(0x1a000501);
+        cb.hp = 1;
+        beside(find('bonfire'));
+        frame(bonfire);
+        press('interact');
+        frame(bonfire);
+        if (!g.sitting || cb.hp !== g.maxHp || !g.ui.panelOpen) throw new Error('interactionTrace: the bonfire did not heal and seat the player');
+        closePanel();
+        for (let i = 0; i < 3; i++) frame(bonfire);
+        if (g.sitting) throw new Error('interactionTrace: closing the bonfire panel left the player sitting');
+
+        // 6. The first milestone is saved as read once, however often it is read.
+        const milestone = [];
+        resetSeg(0x1a000601);
+        beside(find('milestone'), 0);
+        for (let n = 0; n < 2; n++) {
+          press('interact');
+          frame(milestone);
+          closePanel();
+          frame(milestone);
+        }
+        if (g.save.progress.read.length !== 1) throw new Error('interactionTrace: a milestone was saved ' + g.save.progress.read.length + ' times');
+
+        // 7. The library: the third different tome read earns the scholar; a tome read twice counts once.
+        const lecterns = [];
+        resetSeg(0x1a000701, 'library');
+        const tomes = g.ents.filter((e) => e.kind === 'lectern');
+        if (tomes.length < 3) throw new Error('interactionTrace: fewer than three lecterns');
+        for (const e of [tomes[0], tomes[0], tomes[1], tomes[2]]) {
+          beside(e, 0);
+          press('interact');
+          frame(lecterns);
+          closePanel();
+          frame(lecterns);
+        }
+        if (g.readBranches.size !== 3 || !achievements().includes('scholar')) throw new Error('interactionTrace: three tomes did not earn the scholar');
+
+        // 8. The guild hall's quest board earns the questgiver.
+        const questBoard = [];
+        resetSeg(0x1a000801, 'guild');
+        beside(find('board'), 0);
+        press('interact');
+        frame(questBoard);
+        if (!g.ui.panelOpen || !achievements().includes('questgiver')) throw new Error('interactionTrace: the quest board did not open');
+        closePanel();
+        frame(questBoard);
+
+        return { reachWindow, wanderer, blacksmith, secretChest, bonfire, milestone, lecterns, questBoard };
+      } finally {
+        Math.random = origRandom;
+        if (g.ui.panelOpen) g.ui.closePanel();
+        g.loop.stop();
+      }
+    })()`);
+
+    assertNoErrors('interaction trace');
+
+    // 17. Seed replay (T-011, D-014): fresh pages opened with ?seed= play a crypt descent the same way
     //     whatever Math.random() does (it only drives cosmetics now), and another seed plays it differently.
     type SeedReplay = {
       seed: number;
@@ -5639,7 +5880,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     if (replayC.trace === replayA.trace) throw new Error(`seed replay: seeds ${SEED} and ${OTHER_SEED} played out the same`);
     const seedTrace = { replay: replayOf(replayA), otherSeed: replayOf(replayC) };
 
-    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace, arenaTrace, areaTrace, renderTrace, obstacleTrace, seedTrace };
+    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace, arenaTrace, areaTrace, renderTrace, obstacleTrace, interactionTrace, seedTrace };
   });
 }
 
