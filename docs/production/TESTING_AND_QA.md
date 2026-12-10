@@ -8,7 +8,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1, player settings, gamepad input, control prompts, seeded RNG, font licences, Aurelheim's knight barks | `[IMPLEMENTED]`, 141 tests |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1, player settings, gamepad input, control prompts, seeded RNG, font licences, Aurelheim's knight barks, one-way platforms | `[IMPLEMENTED]`, 147 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, Map/Esc panel, Esc pause menu → Return to title → second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + 4 pause views + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), pause menu / settings / persistence / live reduced-motion & screen-shake / panel-key & held-Esc checks, and full gamepad play/menus/prompts/focus-rings/disconnect, no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008, T-009, T-010 |
 | Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames), seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes) and full-descent seed replay (`browser.seedTrace`, 3 fresh pages) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-011, T-023–T-028 |
@@ -176,6 +176,19 @@ The knight barks' only cover: no `npm run measure` trace draws a bark (TD-036, T
   - an OFL text is the OFL 1.1, opens with the font's own copyright line (which `README.txt` quotes too) and names no
     Reserved Font Name; a CC0 text is the CC0 1.0 legal code;
   - the folder holds no text `README.txt` does not list, and `README.txt` lists no font file that does not exist.
+
+**`tests/oneway.test.ts`:**
+
+One-way platforms (`Cell.OneWay`) under bodies, foes and dropped souls, through the real `AreaGrid` wired the way
+`Game` wires it: a 4-tile platform over an open floor, narrower than the foes' 40 px patrol radius (TD-013, T-030).
+
+- `AreaGrid` counts the platform as ground (`groundAt()`) but not as solid (`solidAt()`);
+- `moveBody()` lands a body falling from above on the platform, lets a body jumping from below rise past it and
+  come down onto it, and lets a body whose feet are already inside the platform's row fall through to the floor;
+- a patrolling skeleton and a patrolling royal swordsman walk the platform edge to edge for 30 s, turning at its
+  edges, and never step off;
+- a skeleton lunging at a player just past the platform's edge stops at the edge (`walk()`'s ledge check);
+- 12 souls dropped over the platform bounce and come to rest on it, or on the floor past its edges.
 
 **`tests/pickups.test.ts`:**
 

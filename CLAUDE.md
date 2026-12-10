@@ -20,8 +20,8 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
   toasts), T-009 (pause menu, settings, volume buses and menu components, D-034; TD-031 paid), T-010 (gamepad support,
   D-035), T-011 (seeded gameplay randomness, D-014; TD-018 paid), T-012 (performance baseline, `npm run perf`), T-016
   (shared tile legend in the tests, TD-006 paid), T-019 (BUG-005 fixed: a relic is saved as it appears), T-020 (font
-  licences in `public/licenses/`), T-013 (BUG-003 fixed), T-018 (the echo in the pixel font) and T-029 (the knight
-  barks in the pixel font, TD-036 paid) are done; remaining open questions in
+  licences in `public/licenses/`), T-013 (BUG-003 fixed), T-018 (the echo in the pixel font), T-029 (the knight
+  barks in the pixel font, TD-036 paid) and T-030 (one-way platform tests) are done; remaining open questions in
   [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF

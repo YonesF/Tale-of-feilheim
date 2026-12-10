@@ -3,6 +3,35 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-10: Tests for one-way platforms (T-030)
+
+### Added
+
+- `tests/oneway.test.ts` (6 tests, `2707fcb`), closing TD-013's gap for foes and drops on one-way platforms. It runs on
+  a 4-tile `Cell.OneWay` platform over an open floor, built by the real `AreaGrid` and wired the way `Game` wires
+  it (`World.solidAt()`/`groundAt()` and `Loot`'s `groundAt()` call the grid). The platform is narrower than the
+  foes' 40 px patrol radius, so its edges are what turn them.
+  - The grid counts the platform as ground but not as solid.
+  - `moveBody()` lands a body falling from above, lets a body jumping from below rise past it and land on it, and
+    lets a body whose feet are already inside its row fall through to the floor.
+  - A patrolling skeleton and royal swordsman walk it edge to edge for 30 s (turning at x 136 and 184) and never
+    step off.
+  - A skeleton lunging at a player just past the edge stops at the edge: `walk()`'s ledge check.
+  - 12 dropped souls come to rest on it (10) or on the floor past its left edge (2).
+- No game code changed. TD-013 no longer lists one-way platforms among its gaps.
+- Docs updated for T-030 done: `docs/TECHNICAL_DEBT.md`, `docs/TECHNICAL_ARCHITECTURE.md`,
+  `docs/production/TESTING_AND_QA.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/CURRENT_TASKS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md` (its status line rewrapped), `CLAUDE.md` and
+  `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 147/147 pass. `npm run build`: clean. `npm run smoke`: 9/9 pass.
+  `npm run measure`: exact match with the unchanged baseline.
+- Breaks `O1`–`O8` (the grid's ground check, `moveBody()`'s one-way landing, the foes' ledge checks and the
+  soul's landing snap) each fail at least one of the new tests; all were reverted byte for byte.
+- `git ls-files --eol`: every changed file `i/lf` and `w/lf`; all local doc links and anchors resolve.
+
 ## 2026-12-10: The knight barks in the game's font (T-029)
 
 ### Changed
