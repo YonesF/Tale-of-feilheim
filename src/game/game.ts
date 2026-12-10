@@ -295,6 +295,9 @@ export class Game {
       addSpike: (c, r, timed) => this.traps.addSpike(c, r, timed),
       spikePhase: (c) => this.traps.spikePhase(c),
       isGateClosed: (col) => Boolean(this.bossArena.gates.get(col)?.closed),
+      get rng() {
+        return game.rng;
+      },
     });
     this.view = new WorldRenderer(
       {

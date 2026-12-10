@@ -14,6 +14,7 @@ import type { AreaDef, EntityDef } from '../world/types.ts';
 import type { PlayerAttack } from './player.ts';
 import type { SaveV1 } from './save.ts';
 import type { Sfx } from '../../scripts/sound.ts';
+import type { Rng } from '../engine/rng.ts';
 
 export interface DynamicTile {
   c: number;
@@ -40,6 +41,8 @@ export interface AreaHost {
   addSpike(c: number, r: number, timed: boolean): void;
   spikePhase(c: number): 0 | 1 | 2;
   isGateClosed(col: number): boolean;
+  /** Gameplay randomness (T-011): which members of each random group appear. */
+  readonly rng: Rng;
 }
 
 /**
@@ -143,7 +146,7 @@ export class AreaGrid {
     for (const [group, n] of Object.entries(area.groups ?? {})) {
       const members = area.entities.filter((e) => e.group === group);
       for (let i = members.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = Math.floor(this.host.rng.next() * (i + 1));
         [members[i], members[j]] = [members[j], members[i]];
       }
       members.slice(0, n).forEach((e) => keep.add(e));

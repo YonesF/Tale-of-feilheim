@@ -18,6 +18,7 @@ import type { PlayerAttack } from '../src/game/systems/player.ts';
 import { emptySave, type SaveV1 } from '../src/game/systems/save.ts';
 import { AreaGrid, cellOfTile, type AreaHost } from '../src/game/systems/area.ts';
 import type { Sfx } from '../src/scripts/sound.ts';
+import { createRng, type Rng } from '../src/game/engine/rng.ts';
 
 const T = 16;
 const DT = 1 / 60;
@@ -84,6 +85,29 @@ function withRandom<R>(values: readonly number[], fn: () => R): { result: R; cal
   }
 }
 
+/** Runs `fn` with the spawn rolls `values` on the rig's RNG and Math.random() throwing, counting the rolls (T-011). */
+function withRolls<R>(rig: AreaRig, values: readonly number[], fn: () => R): { result: R; calls: number } {
+  let calls = 0;
+  rig.setRng({
+    next: () => {
+      const v = values[calls];
+      calls++;
+      if (v === undefined) throw new Error(`unexpected spawn roll #${calls}`);
+      return v;
+    },
+  });
+  const orig = Math.random;
+  Math.random = () => {
+    throw new Error('spawn groups rolled Math.random()');
+  };
+  try {
+    const result = fn();
+    return { result, calls };
+  } finally {
+    Math.random = orig;
+  }
+}
+
 interface AreaRig {
   body: Body;
   feel: Feel;
@@ -102,6 +126,7 @@ interface AreaRig {
   illusoryUnlocks: number;
   setClosedGates(cols: number[]): void;
   setSpikePhase(fn: (col: number) => 0 | 1 | 2): void;
+  setRng(rng: Rng): void;
   clearLogs(): void;
 }
 
@@ -123,6 +148,7 @@ function makeRig(opts?: {
   const feel = new Feel(false);
   const save = emptySave();
   if (opts?.ossuary) save.progress.flags.ossuary = true;
+  let rng: Rng = createRng(1017);
 
   const events: string[] = [];
   const sfxLog: Sfx[] = [];
@@ -192,6 +218,9 @@ function makeRig(opts?: {
       gateChecks.push(col);
       return closedGates.has(col);
     },
+    get rng() {
+      return rng;
+    },
   };
 
   grid = new AreaGrid(body, feel, save, T, host);
@@ -223,6 +252,9 @@ function makeRig(opts?: {
     },
     setSpikePhase(fn) {
       spikePhaseFn = fn;
+    },
+    setRng(next) {
+      rng = next;
     },
     clearLogs() {
       events.length = 0;
@@ -394,7 +426,7 @@ test('random groups draw (members - 1) rolls in Object.entries order, keep first
 
   // Identity Fisher-Yates (rolls near 1 => j = i): keeps FIRST n members (20, 40 for 'a'; 30 for 'b'), not last n.
   const rig = makeRig();
-  const idRun = withRandom([0.999, 0.999, 0.999, 0.999, 0.999], () => rig.grid.build(area));
+  const idRun = withRolls(rig, [0.999, 0.999, 0.999, 0.999, 0.999], () => rig.grid.build(area));
   assert.equal(idRun.calls, 3 + 2, 'exact (members - 1) rolls per group');
   assert.deepEqual(
     idRun.result.map((e) => e.x),
@@ -405,7 +437,7 @@ test('random groups draw (members - 1) rolls in Object.entries order, keep first
   // Zero rolls rotate Fisher-Yates predictably:
   // 'a' = [20,40,70,90]: i=3,j=0 -> [90,40,70,20]; i=2,j=0 -> [70,40,90,20]; i=1,j=0 -> [40,70,90,20] -> first 2: 40, 70
   // 'b' = [30,60,80]: i=2,j=0 -> [80,60,30]; i=1,j=0 -> [60,80,30] -> first 1: 60
-  const zeroRun = withRandom([0, 0, 0, 0, 0], () => rig.grid.build(area));
+  const zeroRun = withRolls(rig, [0, 0, 0, 0, 0], () => rig.grid.build(area));
   assert.equal(zeroRun.calls, 5);
   assert.deepEqual(
     zeroRun.result.map((e) => e.x),
@@ -415,7 +447,7 @@ test('random groups draw (members - 1) rolls in Object.entries order, keep first
 
   // Different rolls per group pin Object.entries(groups) order: reversing a/b would keep [30] and [40, 70] instead.
   // Forward ('a' then 'b'): 'a' gets [0.999, 0.999, 0.999] -> [20, 40]; 'b' gets [0, 0] -> [60].
-  const orderRun = withRandom([0.999, 0.999, 0.999, 0, 0], () => rig.grid.build(area));
+  const orderRun = withRolls(rig, [0.999, 0.999, 0.999, 0, 0], () => rig.grid.build(area));
   assert.equal(orderRun.calls, 5);
   assert.deepEqual(
     orderRun.result.map((e) => e.x),
@@ -430,7 +462,7 @@ test('random groups draw (members - 1) rolls in Object.entries order, keep first
     return sum + Math.max(0, count - 1);
   }, 0);
   const cryptRolls = Array<number>(expectedDraws).fill(0.5);
-  const cryptRun = withRandom(cryptRolls, () => rig.grid.build(cryptDef));
+  const cryptRun = withRolls(rig, cryptRolls, () => rig.grid.build(cryptDef));
   assert.equal(cryptRun.calls, expectedDraws);
   for (const [group, n] of Object.entries(cryptDef.groups ?? {})) {
     const keptInGroup = cryptRun.result.filter((e) => e.group === group);
