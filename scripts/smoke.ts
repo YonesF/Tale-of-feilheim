@@ -29,7 +29,7 @@ async function run(): Promise<void> {
       const detail = await fn();
       assertNoErrors(label);
       const suffix = detail ? ` (${detail})` : '';
-      console.log(`  [${index}/8] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
+      console.log(`  [${index}/9] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
     };
 
     console.log(`smoke: ${baseUrl} (${browserPath})`);
@@ -884,11 +884,295 @@ async function run(): Promise<void> {
       return 'touch, keyboard, mouse, text-panel keys, motion override and a reload';
     });
 
+    // 9. A gamepad plays, works every menu, and prompts name its buttons while it is the device in use (T-010).
+    await step(9, 'A gamepad plays, works the menus and names its buttons', async () => {
+      const issues: string[] = [];
+      const expect = (ok: boolean, what: string) => {
+        if (!ok) issues.push(what);
+      };
+      const frames = () => cdp.evaluate<void>(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+      const BUTTONS = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'menu', 'ls', 'rs', 'up', 'down', 'left', 'right'];
+      // A stand-in Gamepad API on every new page: window.__pad is one standard pad, or null for none.
+      // A real GamepadEvent will not carry a stand-in pad, so connecting dispatches a plain Event.
+      const { identifier } = (await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: `window.__pad = null;
+          Object.defineProperty(navigator, 'getGamepads', {
+            configurable: true,
+            value: () => (window.__pad ? [{ id: 'smoke pad', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(),
+              buttons: window.__pad.buttons.map((v) => ({ pressed: v > 0.1, touched: v > 0, value: v })), axes: window.__pad.axes.slice() }] : []),
+          });`,
+      })) as { identifier: string };
+      const connect = async (held: Record<string, number> = {}) => {
+        await cdp.evaluate<void>(`(() => {
+          const buttons = Array(17).fill(0);
+          for (const [k, v] of Object.entries(${JSON.stringify(held)})) buttons[${JSON.stringify(BUTTONS)}.indexOf(k)] = v;
+          window.__pad = { buttons, axes: [0, 0, 0, 0] };
+          window.dispatchEvent(new Event('gamepadconnected'));
+        })()`);
+        await frames();
+      };
+      // Sets buttons (0 to 1) and, if given, the four axes; the poller reads them on the next frames.
+      const pad = async (buttons: Record<string, number>, axes?: [number, number, number, number]) => {
+        await cdp.evaluate<void>(`(() => {
+          const p = window.__pad;
+          for (const [k, v] of Object.entries(${JSON.stringify(buttons)})) p.buttons[${JSON.stringify(BUTTONS)}.indexOf(k)] = v;
+          ${axes ? `p.axes = ${JSON.stringify(axes)};` : ''}
+        })()`);
+        await frames();
+      };
+      const tapPad = async (b: string) => {
+        await pad({ [b]: 1 });
+        await pad({ [b]: 0 });
+      };
+      const game = <T>(expr: string) => cdp.evaluate<T>(`(() => { const g = window.__game; return ${expr}; })()`);
+      const tick = (n: number) => cdp.evaluate<void>(`(() => { for (let i = 0; i < ${n}; i++) window.__game.update(1 / 60); })()`);
+      const focused = () =>
+        cdp.evaluate<string>(`(() => {
+          const a = document.activeElement;
+          return a?.dataset?.pause || a?.dataset?.tab || a?.dataset?.setting || a?.dataset?.travel || a?.getAttribute?.('aria-label') || a?.tagName || 'none';
+        })()`);
+      // The focused control shows the ring the keyboard gives it: a button's pixel border turns --focus with no
+      // plain outline (a ghost button gets an outline), and anything else gets an outline.
+      const ring = () =>
+        cdp.evaluate<boolean>(`(() => {
+          const a = document.activeElement;
+          if (!a || a === document.body) return false;
+          const s = getComputedStyle(a);
+          const focus = getComputedStyle(document.documentElement).getPropertyValue('--focus').trim();
+          if (a.matches('.btn:not(.btn--ghost)')) return s.getPropertyValue('--btn-outline').trim() === focus && s.outlineStyle === 'none';
+          return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0;
+        })()`);
+      const click = async (selector: string) => {
+        const p = await cdp.evaluate<{ x: number; y: number }>(`(() => { const r = document.querySelector('${selector}').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+        for (const type of ['mousePressed', 'mouseReleased']) await cdp.send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 });
+      };
+      const hint = () => cdp.evaluate<string>(`document.querySelector('.g-hint')?.textContent ?? ''`);
+      const stored = () => cdp.evaluate<{ volume: Record<string, number>; screenShake: boolean } | null>(`JSON.parse(localStorage.getItem('yf:settings') ?? 'null')`);
+      const pauseState = () => game<{ kind: string | null; view: string; running: boolean }>(`({ kind: g.panelKind, view: g.pauseView, running: g.loop.isRunning })`);
+      const titleShown = () => cdp.evaluate<boolean>(`!document.querySelector('[data-title]')?.hidden && Boolean(document.querySelector('#adventure')?.hidden)`);
+      const selected = (tab: string) => cdp.evaluate<boolean>(`document.querySelector('[data-tab="${tab}"]')?.getAttribute('aria-selected') === 'true'`);
+      try {
+        await cdp.evaluate<void>(`localStorage.removeItem('yf:settings')`);
+        await cdp.send('Page.navigate', { url: baseUrl });
+        await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'title (gamepad)');
+
+        // The title: a pad that wakes with A down begins at once, and the prompts start with its buttons.
+        await connect({ a: 1 });
+        await waitFor(`Boolean(window.__game?.loop?.isRunning) && !(window.__game.awakeningT > 0)`, 'game running (gamepad)', 8000);
+        await pad({ a: 0 });
+        expect(await game<boolean>(`g.input.usingPad`), 'Begin by gamepad did not start with gamepad prompts');
+        expect((await hint()) === 'Left stick or D-pad — Walk · A — Jump · Y — Talk, read, enter', `the first tip reads "${await hint()}"`);
+
+        // Play, one update at a time: the left stick walks past the dead zone only.
+        await game<void>(`g.loop.stop()`);
+        await pad({}, [0.2, 0, 0, 0]);
+        expect(!(await game<boolean>(`g.input.isDown('right')`)), 'a stick inside the dead zone walks');
+        await pad({}, [0.9, 0, 0, 0]);
+        const x0 = await game<number>(`g.player.x`);
+        await tick(30);
+        const x1 = await game<number>(`g.player.x`);
+        expect(x1 > x0 + 20, `the left stick walked ${x1 - x0} px`);
+        await pad({}, [0, 0, 0, 0]);
+        expect(!(await game<boolean>(`g.input.isDown('right')`)), 'walking did not stop with the stick centred');
+        await tick(30);
+        // A jumps, X strikes, B dashes; RT dashes only when pulled past half.
+        await tapPad('a');
+        await tick(1);
+        expect((await game<number>(`g.player.vy`)) < 0, 'A did not jump');
+        await tick(90);
+        await tapPad('x');
+        await tick(1);
+        expect(await game<boolean>(`Boolean(g.pc.atk)`), 'X did not strike');
+        await tick(60);
+        await tapPad('b');
+        await tick(1);
+        expect(await game<boolean>(`Boolean(g.pc.dash)`), 'B did not dash');
+        await tick(90);
+        await pad({ rt: 0.3 });
+        await tick(1);
+        expect(!(await game<boolean>(`Boolean(g.pc.dash)`)), 'RT at 0.3 dashed');
+        await pad({ rt: 1 });
+        await tick(1);
+        expect(await game<boolean>(`Boolean(g.pc.dash)`), 'RT pulled all the way did not dash');
+        await pad({ rt: 0 });
+        await tick(90);
+
+        // The mouse opens the map from the HUD, and B closes it, back to the map button. After focus from a mouse
+        // click, Chrome rings no focus that a script moves (until a key is pressed), so the rings below need [data-pad].
+        await click('[data-g="map"]');
+        expect((await pauseState()).kind === 'map', 'clicking the HUD map button did not open the map');
+        await tapPad('b');
+        expect((await pauseState()).kind === null && (await focused()) === 'Map and fast travel (M)', `B did not close the map back to its button (focus ${await focused()})`);
+        await game<void>(`g.loop.stop()`);
+
+        // Y talks to the Old Wanderer: his control lines name the pad's buttons, and A reveals a line.
+        await game<void>(`(() => { const e = g.ents.find((e) => e.name === 'Old Wanderer'); g.player.x = e.x; g.player.vx = 0; })()`);
+        await tick(2);
+        expect(await game<boolean>(`g.near?.name === 'Old Wanderer'`), 'the Old Wanderer is not in reach');
+        expect((await hint()) === 'Y — Talk · Old Wanderer', `the hint by the Wanderer reads "${await hint()}"`);
+        // The prompt over him is the pad's Y button, from its own image.
+        const drawn = await cdp.evaluate<number>(`(() => {
+          let n = 0;
+          const proto = CanvasRenderingContext2D.prototype;
+          const orig = proto.drawImage;
+          proto.drawImage = function (img, ...rest) {
+            if (String(img?.src ?? '').includes('/art/pad-prompt.png')) n++;
+            return orig.call(this, img, ...rest);
+          };
+          try { window.__game.render(1); } finally { proto.drawImage = orig; }
+          return n;
+        })()`);
+        expect(drawn === 1, `the pad's Y prompt was drawn ${drawn} times`);
+        await tapPad('y');
+        await tick(1);
+        const said = await game<string[] | null>(`g.ui.dialogueState?.lines ?? null`);
+        expect(
+          Boolean(said?.includes('Walk with the left stick or the d-pad, jump with A, and press Y to talk, read and open. View shows the map, and Menu pauses: settings, controls and the way back to the title screen.'))
+            && Boolean(said?.includes('Strike with X and dash with B, RB or RT — the straw post by the mausoleum will not mind.')),
+          `the Wanderer on a gamepad: ${JSON.stringify(said)}`,
+        );
+        await tapPad('a');
+        expect((await game<number>(`g.ui.dialogueState?.shown ?? 0`)) > 0 && (await game<number>(`g.player.vy`)) === 0, 'A did not reveal the line, or it jumped');
+
+        // Menu pauses over the talk, and the rings show from here on.
+        await tapPad('menu');
+        let s = await pauseState();
+        expect(s.kind === 'pause' && s.view === 'main' && (await focused()) === 'resume', `Menu over the talk gave ${JSON.stringify(s)}, focus ${await focused()}`);
+        expect(await ring(), 'no focus ring on Resume');
+        // The d-pad walks the list, A chooses, RB and LB switch tabs, and ◀ ▶ change controls.
+        await tapPad('down');
+        expect((await focused()) === 'settings' && (await ring()), `d-pad down from Resume reached ${await focused()}, ring ${await ring()}`);
+        await tapPad('a');
+        s = await pauseState();
+        expect(s.view === 'settings' && (await focused()) === 'sound', `A on Settings gave view ${s.view}, focus ${await focused()}`);
+        await tapPad('rb');
+        expect((await selected('display')) && (await ring()), `RB did not select Display, or no ring (${await ring()})`);
+        await tapPad('down');
+        expect((await focused()) === 'screenShake', `d-pad down on Display reached ${await focused()}`);
+        await tapPad('left');
+        expect((await stored())?.screenShake === false, 'd-pad left did not turn Screen shake off');
+        await tapPad('right');
+        expect((await stored())?.screenShake === true && (await ring()), `d-pad right did not turn Screen shake back on, or no ring on it (${await ring()})`);
+        await tapPad('down');
+        expect((await focused()) !== 'screenShake' && (await ring()), `no ring on the chosen motion option (focus ${await focused()})`);
+        await tapPad('lb');
+        expect((await selected('sound')) && (await focused()) === 'sound', `LB gave focus ${await focused()}`);
+        await tapPad('down');
+        await tapPad('down');
+        expect((await focused()) === 'volume.music' && (await ring()), `d-pad down x2 from the tabs reached ${await focused()}, ring ${await ring()}`);
+        await tapPad('left');
+        expect((await stored())?.volume?.music === 95, `d-pad left on Music stored ${JSON.stringify((await stored())?.volume)}`);
+        // Held, the d-pad repeats after a pause.
+        await pad({ left: 1 });
+        await sleep(700);
+        await pad({ left: 0 });
+        const music = (await stored())?.volume?.music ?? 100;
+        expect(music <= 85, `0.7 s of d-pad left took Music only to ${music}`);
+        await tapPad('b');
+        s = await pauseState();
+        expect(s.view === 'main' && (await focused()) === 'settings', `B in Settings gave view ${s.view}, focus ${await focused()}`);
+        await tapPad('down');
+        await tapPad('a');
+        const rows = await cdp.evaluate<string[]>(`[...document.querySelectorAll('[data-pause-view="controls"] .g-keys dt')].map((d) => d.textContent ?? '')`);
+        expect(rows.join('|') === 'Left stick or D-pad|A|X|B, RB or RT|Y|View|Menu|In menus' && (await focused()) === 'back', `Controls on a gamepad: ${rows.join('|')}, focus ${await focused()}`);
+        await tapPad('b');
+        expect((await pauseState()).view === 'main' && (await focused()) === 'controls', `B in Controls left focus on ${await focused()}`);
+        await tapPad('b');
+        s = await pauseState();
+        expect(s.kind === null && s.running && (await game<boolean>(`Boolean(g.ui.dialogueState)`)), `B on the list did not resume into the talk (${JSON.stringify(s)})`);
+        await tapPad('b');
+        expect(!(await game<boolean>(`g.ui.busy`)), 'B did not end the talk');
+
+        // B held from the pause menu into play is no dash.
+        await tapPad('menu');
+        await pad({ b: 1 });
+        await frames();
+        s = await pauseState();
+        expect(s.kind === null && !(await game<boolean>(`Boolean(g.pc.dash) || g.pc.dashCd > 0`)), `B held into play dashed, or did not resume (${JSON.stringify(s)})`);
+        await pad({ b: 0 });
+
+        // A key hands the prompts back to the keyboard, word for word as before; the next pad press takes them again.
+        for (const type of ['rawKeyDown', 'keyUp']) await cdp.send('Input.dispatchKeyEvent', { type, key: 'q', code: 'KeyQ', windowsVirtualKeyCode: 81, nativeVirtualKeyCode: 81 });
+        await frames();
+        expect(!(await game<boolean>(`g.input.usingPad`)) && (await hint()) === 'E — Talk · Old Wanderer', `after a key press the hint reads "${await hint()}"`);
+        // The keyboard rings the chosen tab too: the rule that rings it for the pad also mends T-009's keyboard ring.
+        // A panel takes focus a frame after it opens, so each key waits for it. Enter carries text, so it presses
+        // the focused button.
+        const key = async (k: string, vk: number) => {
+          const base = { key: k, code: k, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk };
+          await cdp.send('Input.dispatchKeyEvent', k === 'Enter' ? { type: 'keyDown', ...base, text: '\r' } : { type: 'rawKeyDown', ...base });
+          await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+          await frames();
+        };
+        await key('Escape', 27);
+        await key('ArrowDown', 40);
+        await key('Enter', 13);
+        expect((await focused()) === 'sound' && (await ring()), `no ring on the chosen Sound tab from the keyboard (focus ${await focused()})`);
+        await key('Escape', 27);
+        await key('Escape', 27);
+        expect((await pauseState()).kind === null, `Esc twice did not step back and resume (${JSON.stringify(await pauseState())})`);
+        await tapPad('lb');
+        expect((await hint()) === 'Y — Talk · Old Wanderer', `after a pad press the hint reads "${await hint()}"`);
+
+        // View opens the map, the d-pad walks it, and A travels.
+        await tapPad('view');
+        expect((await pauseState()).kind === 'map', 'View did not open the map');
+        for (let i = 0; i < 12 && !(await focused()).startsWith('hall:'); i++) await tapPad('down');
+        expect((await focused()).startsWith('hall:'), `the d-pad never reached the Hall of Memories (${await focused()})`);
+        await tapPad('a');
+        await waitFor(`window.__game.area?.id === 'hall' && window.__game.loop.isRunning && !window.__game.transitioning`, 'travel to the Hall of Memories by gamepad', 6000);
+
+        // The right stick scrolls a text panel, the d-pad walks its controls, and Menu closes it.
+        await game<void>(`g.openContent({ kind: 'quests' })`);
+        await frames();
+        const top0 = await cdp.evaluate<{ can: boolean; top: number }>(`(() => { const b = document.querySelector('.g-panel-body'); return { can: b.scrollHeight > b.clientHeight + 4, top: b.scrollTop }; })()`);
+        await pad({}, [0, 0, 0, 1]);
+        await sleep(250);
+        await pad({}, [0, 0, 0, 0]);
+        const top1 = await cdp.evaluate<number>(`document.querySelector('.g-panel-body')?.scrollTop ?? -1`);
+        expect(top0.can && top1 > top0.top + 50, `the right stick did not scroll the quest panel (${top0.top} -> ${top1}, scrollable ${top0.can})`);
+        await tapPad('down');
+        expect(await cdp.evaluate<boolean>(`(() => { const a = document.activeElement; return Boolean(a?.closest('.g-panel-frame')) && !a.matches('.g-panel-body, .g-panel-close'); })()`), `the d-pad did not reach a control in the text panel (${await focused()})`);
+        await tapPad('menu');
+        expect((await pauseState()).kind === null, 'Menu did not close the text panel');
+
+        // The pad goes away mid-play: the game pauses, and prompts go back to the keyboard.
+        await cdp.evaluate<void>(`window.__pad = null`);
+        await frames();
+        s = await pauseState();
+        expect(s.kind === 'pause' && !(await game<boolean>(`g.input.usingPad`)), `losing the pad gave ${JSON.stringify(s)}`);
+        await cdp.pressKey('Escape', 'Escape', 27);
+        await frames();
+
+        // Return to title by A: the title does not take that held A as Begin, and the next A begins.
+        await connect();
+        await tapPad('menu');
+        await tapPad('up');
+        expect((await focused()) === 'title', `d-pad up from Resume reached ${await focused()}`);
+        await pad({ a: 1 });
+        await sleep(200);
+        expect(await titleShown(), 'A on Return to title did not reach the title');
+        await pad({ a: 0 });
+        await sleep(100);
+        expect(await titleShown(), 'the A held from Return to title began a new game');
+        await tapPad('a');
+        await waitFor(`Boolean(window.__game?.loop?.isRunning) && !(window.__game.awakeningT > 0) && window.__game.input.usingPad`, 'the next A begins with gamepad prompts', 8000);
+      } catch (err) {
+        // A wait that times out ends the walk, but the failures found before it still count.
+        issues.push(`stopped: ${err instanceof Error ? err.message : String(err)}`);
+      } finally {
+        await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+        await cdp.evaluate<void>(`localStorage.removeItem('yf:settings')`);
+      }
+      if (issues.length > 0) throw new Error(`Gamepad failures (${issues.length}):\n  ${issues.join('\n  ')}`);
+      return 'title, play, talk, pause and settings with focus rings, prompts, map travel, a text panel, a disconnect and Return to title';
+    });
+
     const elapsed = Date.now() - startedAt;
     if (elapsed > TOTAL_BUDGET_MS) {
       throw new Error(`Smoke test exceeded ${TOTAL_BUDGET_MS} ms budget (${elapsed} ms).`);
     }
-    console.log(`smoke: 8/8 passed in ${(elapsed / 1000).toFixed(2)} s`);
+    console.log(`smoke: 9/9 passed in ${(elapsed / 1000).toFixed(2)} s`);
   });
 }
 
