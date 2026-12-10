@@ -17,6 +17,7 @@ import type { Foe } from '../src/game/combat/foes.ts';
 import { Cell, moveBody, type Body, type TileMap } from '../src/game/engine/physics.ts';
 import type { World } from '../src/game/combat/types.ts';
 import { createRng } from '../src/game/engine/rng.ts';
+import { cellOfTile } from '../src/game/systems/area.ts';
 
 const T = 16;
 const DT = 1 / 60;
@@ -24,13 +25,9 @@ const rng = createRng(1012);
 const area = buildAurelheim();
 const auAtlas = decodePNG(readFileSync(new URL('../public/art/aurelheim-atlas.png', import.meta.url)));
 
+/** Aurelheim as physics sees it, through the game's own legend (TD-006), with its gates shut. */
 function auMap(): TileMap {
-  const cell = (c: number, r: number): Cell => {
-    const ch = area.tiles[r][c];
-    if ('#PMRBKTG'.includes(ch)) return Cell.Solid;
-    if (ch === '=') return Cell.OneWay;
-    return Cell.Air;
-  };
+  const cell = (c: number, r: number): Cell => cellOfTile(area.tiles[r][c], area.theme, { gateClosed: true });
   return { cols: area.cols, rows: area.rows, size: T, cell };
 }
 

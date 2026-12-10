@@ -13,20 +13,20 @@ import { crypt } from '../src/game/world/crypt.ts';
 import { Cell, moveBody, type Body, type TileMap } from '../src/game/engine/physics.ts';
 import type { World } from '../src/game/combat/types.ts';
 import { createRng } from '../src/game/engine/rng.ts';
+import { cellOfTile } from '../src/game/systems/area.ts';
 
 const T = 16;
 const DT = 1 / 60;
 const rng = createRng(1011);
 const area = crypt();
 
-/** The crypt as physics sees it, with the arena's portcullises shut (as during the fight). */
+/**
+ * The crypt as physics sees it, through the game's own legend (TD-006): the hollow wall unbroken and the arena's
+ * portcullises shut (as during the fight).
+ */
 function cryptMap(): TileMap {
-  const cell = (c: number, r: number): Cell => {
-    const ch = area.tiles[r][c];
-    if ('#BFXG'.includes(ch)) return Cell.Solid;
-    if ('=C'.includes(ch)) return Cell.OneWay;
-    return Cell.Air;
-  };
+  const cell = (c: number, r: number): Cell =>
+    cellOfTile(area.tiles[r][c], area.theme, { crackedBroken: false, gateClosed: true });
   return { cols: area.cols, rows: area.rows, size: T, cell };
 }
 
