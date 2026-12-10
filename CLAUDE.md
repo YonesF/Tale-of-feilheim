@@ -22,8 +22,8 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
   (shared tile legend in the tests, TD-006 paid), T-019 (BUG-005 fixed: a relic is saved as it appears), T-020 (font
   licences in `public/licenses/`), T-013 (BUG-003 fixed), T-018 (the echo in the pixel font), T-029 (the knight
   barks in the pixel font, TD-036 paid), T-030 (one-way platform tests), T-031 (`KingAldric.bossPhase`, TD-021
-  paid) and T-032 (the Aurelheim obstacle trace) are done; remaining open questions in
-  [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
+  paid), T-032 (the Aurelheim obstacle trace) and T-033 (the interaction trace) are done; remaining open questions
+  in [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
   in the index and marking binary files. Follow [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md#commits-implemented-d-023)

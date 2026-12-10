@@ -3,6 +3,44 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-11: A trace for the kingdom's interactions (T-033)
+
+### Added
+
+- `scripts/measure.ts` (`dd131e2`): the seeded `browser.interactionTrace`, on a fresh page after the obstacle trace,
+  closing TD-013's gap for kingdom gameplay interactions. Its 8 segments and 81 frames cover:
+  - the reach window: sweeping past the first signpost 2 px at a time shows where it comes into reach and its hint;
+    the hill chest is out of reach from the ground below and in reach from its ledge;
+  - talking: interact turns the player to the Old Wanderer and each press reveals or turns a line; up talks to the
+    Blacksmith, whose last line opens the arsenal and earns `quartermaster`;
+  - the secret chest: opening saves it and earns `treasure`, its panel follows 420 ms later, and once open it stays
+    in reach and opens the panel at once;
+  - the bonfire: resting from 1 heart heals, seats the player and earns `kindled`, and closing the panel stands
+    them up;
+  - a milestone read twice is saved once; the third different tome in the library earns `scholar`, and a tome read
+    twice counts once; the guild hall's quest board earns `questgiver`.
+- It records no names or panel and dialogue text, so a change to the portfolio's words does not move it.
+- `tests/balance-baseline.json`: `npm run measure -- --update` added only `browser.interactionTrace`; every earlier
+  value is unchanged.
+
+### Changed
+
+- Docs updated for T-033 done and TD-013's narrower gap list: `docs/TECHNICAL_DEBT.md`,
+  `docs/production/TESTING_AND_QA.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/CURRENT_TASKS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and `docs/CHANGELOG.md`. No game code
+  changed.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 147/147 pass. `npm run build`: clean. `npm run smoke`: 9/9 pass.
+  `npm run measure`: an exact match with the new baseline, three runs in a row.
+- Breaks `X1`–`X10` in `src/game/game.ts`: a wider reach, a deeper window below things, up no longer
+  interacting, NPCs not facing the player, no `treasure` from a chest, a read milestone not saved, the bonfire not
+  healing, the player left sitting after its panel, `scholar` after two tomes, and an opened chest with a panel
+  leaving reach. Before this trace, `npm run measure` passed all ten; now each one fails it. `game.ts` was
+  restored byte for byte after each.
+- `git ls-files --eol`: every changed file `i/lf` and `w/lf`; all local doc links and anchors resolve.
+
 ## 2026-12-10: A trace for Aurelheim's obstacles (T-032)
 
 ### Added
