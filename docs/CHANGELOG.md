@@ -3,6 +3,71 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-10: Gamepad support and device-aware prompts (T-010, D-035)
+
+### Added
+
+- `src/game/engine/gamepad.ts` and `tests/gamepad.test.ts` (`f6af08c`): standard-mapping Gamepad API reader
+  (`readPads()` merging connected `mapping === 'standard'` pads with `0.3` stick dead zone and `0.5` trigger press
+  threshold), `PadReader` (press edges, menu `nav` with `0.4 s` / `0.12 s` auto-repeat, `used` tracking, `0.1 s` `dt`
+  cap), `padActions()` (Xbox-named play layout: `X` strike, `A` jump, `B`/`RB`/`RT` dash, `Y` interact, `View` map,
+  left stick & d-pad walk), and shared newest-listener `usePads()` poller (stopping when no pad is connected, waking on
+  `gamepadconnected`, firing `lost()` on disconnect), covered by 9 Node tests (`N1`–`N11` proved).
+- `src/game/systems/prompts.ts` and `tests/prompts.test.ts` (`0b488fb`): device-aware control names (`PromptDevice`),
+  `actName()`, `skipName()`, `TIPS`, `fillControls()` (`{walk}`…`{pause}`), and `controlRows()` (keeping keyboard and
+  touch wording word for word, adding 8 Xbox-named gamepad rows), covered by 4 Node tests (`N12`–`N14` proved).
+- `public/art/pad-prompt.png` (`924b389`, sha256 `f19cf5f48163a15d3956323e713973ddffcbeeadf10570e0aa808f5826047234`):
+  9×9 stone-and-gold round `Y` button painted by `padPromptFrame()` in `scripts/art/sprites.ts` and saved outside the
+  atlas (`scripts/build-art.ts`, `src/generated/art.ts`) so no atlas frame shifts; loaded in `src/game/index.ts`, drawn
+  by `WorldRenderer` while `usingPad` is true, and covered by 1 new test in `tests/render.test.ts`.
+- `scripts/smoke.ts` (`4d81b8f`): added step 9 (`9/9` total) driving the game with a stand-in Gamepad API
+  (`window.__pad`) across title Begin, play actions/dead-zone/triggers, mouse click + `B` proving `[data-pad]` focus
+  rings (plus keyboard focus ring on chosen tabs), Old Wanderer prompt/dialogue/`A` reveal, `Menu` over dialogue,
+  Settings/Controls navigation and auto-repeat, `B` held into play, keyboard/pad prompt switching, `View` map travel,
+  right-stick panel scrolling, disconnect auto-pause, and Return to title by `A` (`S1`–`S19` proved).
+
+### Changed
+
+- `src/game/engine/core.ts` (`3aa8554`, keeping `w/crlf`): added `padDown` set, `pad()`, and `usingPad` getter/setter
+  toggling `<html data-pad>` (cleared on teardown; reset to `false` on keyboard/touch input).
+- `src/game/game.ts`, `src/game/systems/ui.ts`, `src/styles/base.css` and `src/game/game.css` (`7b16ed0`, keeping CRLF
+  files `w/crlf`): wired `Game.onPad()`/`onPadLost()` and `usePads()` in `Game` (now 1,770 lines), added
+  `GameUI.padNav()`, added `:where([data-pad]) … :focus` selectors alongside `:focus-visible`, and restored
+  `--btn-outline: var(--focus)` on focused chosen tabs, radio options and switched-on toggles for both keyboard and
+  gamepad.
+- `src/main.ts` and `src/game/game.ts` (`f19bebd`): enabled `A`/`Menu` Begin on the title screen (passing
+  `GameOptions.usingPad`) and `A` retry on load errors.
+- `src/game/game.ts`, `src/game/systems/panels.ts`, `src/game/systems/pause.ts`, `src/game/world/areas.ts` and
+  `src/game/world/crypt.ts` (`0b488fb`): switched hints, one-time tips, Controls/Help and the three control-teaching
+  lines (Old Wanderer and crypt Warning tablet) to `prompts.ts`.
+- Docs updated for D-035, TD-034 and T-010 done (T-011 next): `docs/DECISION_LOG.md`, `docs/TECHNICAL_DEBT.md`,
+  `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`, `CLAUDE.md`, `docs/TECHNICAL_ARCHITECTURE.md`,
+  `docs/SYSTEM_DEPENDENCIES.md`, `docs/production/UI_UX_GUIDELINES.md`, `docs/production/TESTING_AND_QA.md`,
+  `docs/GAME_DESIGN_DOCUMENT.md`, `docs/production/AUDIO_DIRECTION.md`, `docs/CORE_DESIGN_RULES.md`,
+  `docs/production/STEAM_RELEASE_CHECKLIST.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md` and
+  `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean.
+- `npm test`: 124/124 pass (up from 110).
+- `npm run build`: clean (`art: 11 images, 136.1 KiB`; all other `public/art/*.png` byte-identical to `b79caaf`;
+  separate `dist/bundle/aurelheim-*.js` lazy chunk preserved).
+- `npm run smoke`: 9/9 pass in ~19.3 s (Chrome; up from 8/8 in ~12.6 s).
+- `npm run measure`: exact match against `tests/balance-baseline.json` (unchanged by T-010).
+- All 33 intentional breaks (`N1`–`N14` in Node tests, `S1`–`S19` in smoke) failed as expected and were reverted
+  cleanly.
+- Visual check (`1280×720`, normal motion, `localStorage['yf:sound'] = 'off'`): 4 screenshots inspected (Old Wanderer
+  with `Y` button + hint, pause list with `Resume` ring after mouse click + pad press, Settings → Display with `Screen
+  shake` On ring, and Controls with all 8 gamepad rows).
+- Regression checklist steps 1–4, 6 and 13–16 verified over CDP with 0 console/network errors (steps 5 and 7–12 skipped
+  as untouched by T-010).
+- `[VALIDATE]` Real physical controller playthrough, hot-plugging and Chromium WebAudio activation on first pad press
+  remain for the owner by hand.
+- `git diff b79caaf --stat -- src scripts tests public` lists only the 5 new + 17 changed files; CRLF preserved on the
+  9 existing CRLF files, LF on new text files and docs, `pad-prompt.png` binary, 0 `w/mixed`; all local doc links and
+  anchors resolve.
+
 ## 2026-12-09: T-009 follow-up — Old Wanderer Esc line, slider M/H, smoke gaps and doc corrections (T-009 follow-up)
 
 ### Changed

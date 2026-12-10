@@ -49,6 +49,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-032 | 2026-12-08 | World renderer extraction: move tile/back-wall caches, backdrops, ceiling gradient, entity drawing, `frameKey()`, `tileHash()`, crypt darkness/glows, dynamic-tile dispatch, vignettes and ending overlays into Node-safe `WorldRenderer` (`src/game/systems/render.ts`) behind `WorldRendererHost` + `WorldRendererDeps`, with `g.view` harness alias | Implemented |
 | D-033 | 2026-12-09 | Panel layout convention: `.g-panel-body` scrolls inside `.g-panel-frame` (`minmax(0, 1fr) auto`, keyboard-scrollable via `tabindex="0"`), the last top-level `.g-actions` row moves into a fixed `.g-panel-foot`, `.g-viewport` clips the canvas, and touch pads hide (cancelling held pads and suppressing `touchend` tap-through clicks) while a panel is open | Implemented |
 | D-034 | 2026-12-09 | Pause menu, settings and menu components: HUD Menu button replaces Return to title and sound toggle; four volume sliders (`music`/`effects`/`ambience` buses into `master`, quadratic gain) + screen shake + reduced motion override stored in `yf:settings` (`yf:sound = 'off'` kept as mute request); reusable `widgets.ts` components and `pause.ts` three-view menu | Implemented |
+| D-035 | 2026-12-09 | Gamepad support: standard-mapping Gamepad API reader with shared newest-listener poller, Xbox-named layout in play and menus (`GameUI.padNav()`), live device-used-last prompts (`prompts.ts`, `pad-prompt.png`), `<html data-pad>` focus rings, Begin by pad, and auto-pause on disconnect | Implemented |
 
 ### D-001: A standalone game project
 
@@ -558,7 +559,8 @@ The places stay; the portfolio panels go.
     and On reduces motion without the system setting.
   - **Menu components (`src/game/systems/widgets.ts`):** HTML-string menu list, slider (with `--p` ember fill and gold
     thumb), switch, choice (radio group), tabs, `focusables()`, `moveFocus()`, `stepControl()`, `stepTabs()` and one
-    delegated `wireWidgets()` listener set (announcing `g-change`, shared with T-010's gamepad).
+    delegated `wireWidgets()` listener set (announcing `g-change`; the gamepad drives them through `GameUI.padNav()`,
+    D-035).
   - **`Input` (`src/game/engine/core.ts`):** ignores key-repeat on `back`/`map`/`help`, forwards only those three
     meta actions under `uiCapture` (letting panels keep Space scroll and Enter/Space on `<summary>`), and excludes
     range sliders from text-entry detection (`input:not([type="range"])`) so `M` and `H` work from a focused slider
@@ -575,6 +577,53 @@ The places stay; the portfolio panels go.
     Firefox `-moz-*` slider styling (smoke runs Chrome), or screen readers (TD-033 stays open).
   - `[LIMITATION]` The particle pool size (`lowEnd`) is still chosen once at Begin, and there is no text size setting
     yet.
+
+### D-035: Gamepad support (T-010)
+
+- **Approval:** the owner approved the recommended controller layout on 2026-12-09: (1) Play — `X` strikes, `A` jumps,
+  `B`/`RB`/`RT` dash, `Y` talks/reads/opens, left stick or d-pad walks, `View` opens the map, `Menu` pauses (over a
+  dialogue too) and closes an open panel; (2) Menus — `A` chooses, `B` goes back, `LB`/`RB` switch tabs, right stick
+  scrolls, d-pad or left stick moves focus with auto-repeat (`◀ ▶` change the focused control in menu views), and the
+  game pauses if the controller goes away mid-play; (3) Names — Xbox names for every controller until Steam Input
+  glyphs in M8, switching hints, tips, Controls/Help and the three control-teaching lines while the pad was used last
+  (keeping keyboard wording word for word and touch's own labels). Everything else stays within the documented rules.
+- **What:**
+  - **Reading (`src/game/engine/gamepad.ts`):** `readPads()` merges all connected `mapping === 'standard'` pads
+    (strongest axis deflection wins; non-standard pads ignored); `PAD` holds input tuning (`deadZone: 0.3`,
+    `press: 0.5`, `navStick: 0.5`, `repeatDelay: 0.4`, `repeatEvery: 0.12`, `scrollSpeed: 900`); `PadReader` produces
+    press edges, menu `nav` with auto-repeat, `used` (press or stick leaving centre) and capped `dt`; `padActions()`
+    maps play controls; `usePads()` runs one shared `requestAnimationFrame` poller that delivers frames to the newest
+    listener only (stopping when no pad is connected, waking on `gamepadconnected`, firing `lost()` once when the last
+    pad goes away).
+  - **Play & menus (`core.ts`, `game.ts`, `ui.ts`):** `Input` keeps `padDown` separately from keyboard `down` (so
+    releasing a key never drops a held button) and exposes `pad()` and `usingPad`. `Game.onPad()` handles open panels
+    (`Menu` closes, `B` → `onAction('back')`, `View` → `onAction('map')`, else `GameUI.padNav()`), `Menu` pausing even
+    over dialogue, `B` ending dialogue, and play actions via `padActions()`; `Game.onPadLost()` releases buttons, clears
+    `usingPad` and pauses if the pad was in use. `GameUI.padNav()` clicks on `A`, switches tabs on `LB`/`RB`, moves
+    focus or steps controls on `nav`, and scrolls `.g-panel-body` with the right stick.
+  - **Focus rings (`core.ts`, `base.css`, `game.css`):** `usingPad` toggles `<html data-pad>` (cleared on teardown) so
+    `:where([data-pad]) … :focus` rings controls even after a mouse click has focused an element (where Chrome omits
+    `:focus-visible` on script-driven focus moves until a key is pressed). A rule after the gold chosen-control styles
+    restores `--btn-outline: var(--focus)` on focused chosen tabs, radio options and switched-on toggles for both
+    keyboard (`:focus-visible`) and gamepad (`[data-pad]`).
+  - **Prompts & art (`systems/prompts.ts`, `scripts/art/sprites.ts`, `build-art.ts`, `render.ts`, `index.ts`,
+    `main.ts`):** `prompts.ts` provides `actName()`, `skipName()`, `TIPS`, `fillControls()` (`{walk}`…`{pause}` in
+    `areas.ts` and `crypt.ts`) and `controlRows()` for `'keyboard' | 'touch' | 'gamepad'`. `padPromptFrame()` paints
+    `public/art/pad-prompt.png` (9×9 stone-and-gold Y button, outside the atlas so no atlas frame moves), loaded as a
+    seventh image and drawn by `WorldRenderer` while `usingPad` is true. `main.ts` lets `A` or `Menu` begin on the
+    title screen (passing `usingPad: true`) and press `[data-adv-fail]` on load errors.
+- **Consequences:**
+  - M1 criteria 6 and 7 are met by design and by smoke step 9, with a real controller still `[VALIDATE]` by the owner.
+  - R-V5 is met for the gamepad. UI principle 3's focus rings, shoulder-button tabs and device-used-last prompts are
+    met; the grid component (M2, TD-010) and Steam Input button glyphs (M8) remain.
+  - Smoke step 9 guards the flow (`S1`–`S19`), and `tests/gamepad.test.ts` (9) + `tests/prompts.test.ts` (4) +
+    `tests/render.test.ts` (+1) guard the pure logic (`N1`–`N14`).
+  - No automated check covers a real physical controller (hardware mappings, analogue triggers, stick drift,
+    hot-plugging) or audio starting on the first pad press.
+  - `[LIMITATION]` Pads without the `standard` mapping are ignored. Every controller shows Xbox button names until
+    Steam Input glyphs in M8. There is no rumble and no key/button rebinding (M8). Firefox and Safari do not treat a
+    gamepad press as user activation for WebAudio, so sound there waits for a click or key. "Old Words" stays a keyboard
+    sequence. Remaining touch+gamepad and HUD-label details are tracked in TD-034.
 
 ## Open questions
 

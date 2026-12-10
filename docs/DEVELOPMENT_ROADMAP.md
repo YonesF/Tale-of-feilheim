@@ -12,7 +12,7 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 | Phase | Milestone | Goal | Priority | Status | Starts after |
 | --- | --- | --- | --- | --- | --- |
 | 0 | **M0** Audit and documentation | Know the game; set the rules and the plan | P0 | **Delivered 2026-12-07**; the owner's review is pending | — |
-| 1 | **M1** Core foundation | Make the code safe to grow, without changing the feel | P0/P1 | **In progress** (T-001, T-015, T-002–T-009, T-023–T-028 done) | M0, the owner's OK for T-001 |
+| 1 | **M1** Core foundation | Make the code safe to grow, without changing the feel | P0/P1 | **In progress** (T-001, T-015, T-002–T-010, T-023–T-028 done) | M0, the owner's OK for T-001 |
 | 2 | **M2** Vertical slice: Feilheim complete | Prove the whole loop in one realm | P1 | Not started | M1; decisions Q-002–Q-005 |
 | 3 | **M3** RPG progression depth | Builds: skills, attributes, families, rarity, crafting | P1/P2 | Not started | M2 playtest results |
 | 4 | **M4** World expansion | More realms through the proven pipeline | P2 | Not started | M3 |
@@ -68,8 +68,9 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
    match the values recorded before the change.
 5. `game.ts` is down to about 2,100 lines or less, with no change in behaviour *(met 2026-12-08: 1,672 lines after T-028, TD-001 paid)*.
 6. Pause menu: resume, settings (four volume sliders, a screen shake toggle) and return to title. It works with
-   keyboard, mouse and gamepad *(keyboard, mouse and touch met 2026-12-09 in T-009; gamepad waits for T-010)*.
-7. The whole game can be played with a standard gamepad.
+   keyboard, mouse and gamepad *(met 2026-12-09/10 in T-009 and T-010; real controller `[VALIDATE]`)*.
+7. The whole game can be played with a standard gamepad *(met 2026-12-10 in T-010 by design and smoke step 9; real
+   controller `[VALIDATE]`)*.
 8. BUG-001 and BUG-002 are fixed and verified *(met 2026-12-09: BUG-001 in T-007, BUG-002 in T-008)*.
 9. A performance baseline is recorded for the five benchmark scenes.
 
@@ -81,8 +82,8 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 
 | Field | Content |
 | --- | --- |
-| Status | **In progress** (T-001, T-015, T-002–T-009, T-023–T-028 done; M1 criteria 1–5 and 8 met; criterion 6 partial — keyboard, mouse and touch met, gamepad waits for T-010) |
-| Next tasks | T-010 → T-011 in [CURRENT_TASKS.md](CURRENT_TASKS.md) |
+| Status | **In progress** (T-001, T-015, T-002–T-010, T-023–T-028 done; M1 criteria 1–8 met, with real controller `[VALIDATE]` on 6–7) |
+| Next tasks | T-011 → T-012 in [CURRENT_TASKS.md](CURRENT_TASKS.md) |
 
 ## M2: Vertical slice, Feilheim complete (Phase 2)
 

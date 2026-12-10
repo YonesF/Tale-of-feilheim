@@ -10,7 +10,7 @@ the integration itself happens in M9.
 | --- | --- | --- | --- | --- |
 | Steam achievements | 15 browser achievements, 12 reachable (`yf:ach`) | M1: an achievements adapter interface | M9 | Q-013 (the list must contain no impossible achievement); desktop wrapper and Steamworks bridge (D-013) |
 | Steam Cloud saves | One localStorage save | M1: save v1 and the `SaveStore` adapter (T-003) | M9 | A file-based store in the wrapper |
-| Controller support | None | M1: gamepad through the Gamepad API (T-010) | M8: Steam Input glyphs, Steam Deck verification | Input sources (TD-010) |
+| Controller support | A standard gamepad plays and works every menu, with Xbox names (T-010, D-035; real controller `[VALIDATE]`) | M1: gamepad through the Gamepad API (done, T-010) | M8: Steam Input glyphs, Steam Deck verification | Input sources (TD-010) |
 | Keyboard and mouse | Keyboard play; menus and panels work with both keyboard and mouse (T-009) | — | M8: full mouse support in menus | UI components |
 | Configurable controls | Fixed key map | M1: an action map with rebinding in the data model | M8: a rebinding screen | Settings |
 | Graphics settings | Screen shake switch in Settings (T-009); automatic integer scaling | — | M8: scale mode, screen shake, effects density (low-end particle pool exists) | Settings |

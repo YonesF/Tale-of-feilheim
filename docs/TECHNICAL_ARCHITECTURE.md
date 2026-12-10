@@ -27,11 +27,11 @@ src/game/
   index.ts               startAdventure(): inject game.css, load images, new Game
   game.ts                class Game: loop, simulation orchestration, camera, buildArea()/enter(), Aldric/Aurelheim glue, UI glue
   game.css               styles for the game's DOM layer
-  engine/                core.ts (Loop, Input, Renderer, Particles, loadImage), physics.ts, feel.ts, light.ts
+  engine/                core.ts (Loop, Input, Renderer, Particles, loadImage), gamepad.ts (readPads, PadReader, padActions, usePads), physics.ts, feel.ts, light.ts
   data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables)
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
-  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v1)
+  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v1)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
 src/scripts/             settings.ts (SettingsV1), sound.ts (volume buses), achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
@@ -41,7 +41,7 @@ src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas
 scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, art/* (painters, palettes), lib/* (pixmap, PNG, CDP)
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
-tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, combat.test.ts, foe-registry.test.ts, pickups.test.ts, player.test.ts, render.test.ts, save.test.ts, settings.test.ts, traps.test.ts, balance-baseline.json
+tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, combat.test.ts, foe-registry.test.ts, gamepad.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, save.test.ts, settings.test.ts, traps.test.ts, balance-baseline.json
 ```
 
 ## Runtime flow
@@ -83,7 +83,8 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
 | Module | Responsibility |
 | --- | --- |
 | `core.ts` `Loop` | The fixed-step loop with perf stats |
-| `core.ts` `Input` | Maps key codes to 11 `Action`s. Keeps `down` and `pressed` sets, calls `onAction` on presses, binds touch buttons (`bindButton`), and passes keys to the UI while `uiCapture` is set |
+| `core.ts` `Input` | Maps key codes to 11 `Action`s. Keeps `down`, `padDown` and `pressed` sets, takes gamepad actions via `pad()`, tracks `usingPad` (`<html data-pad>`), calls `onAction` on presses, binds touch buttons (`bindButton`), and passes keys to the UI while `uiCapture` is set |
+| `gamepad.ts` | Standard-mapping Gamepad API reader (`readPads()`, `PadReader`, `padActions()`) and shared newest-listener `requestAnimationFrame` poller (`usePads()`, D-035) |
 | `core.ts` `Renderer` | Integer-scaled canvas: the logical height targets 216 px (230 in portrait), the width is at most 560 px, and the height at most 270 px (300 in portrait). Draws atlas frames by key (`draw`, `drawFeet`), pre-tints frames, and draws glows |
 | `core.ts` `Particles` | A fixed-size pool (140 or 320) of typed particles |
 | `physics.ts` | `PHYS` (re-exported from `data/player.ts`), `moveBody()` (axis-separated tile collision with one-way platforms), `Cell` types, the `TileMap` interface |
@@ -196,9 +197,12 @@ update code and its defeat sequence still live in `Game` (TD-005).
     title card, panel frame (with fixed `.g-panel-foot`), touch controls;
   - `say()` runs a dialogue; `openPanel()`, `replacePanel()` (swapping pause-menu views while keeping the close
     callback) and `closePanel()` manage panels; `trapFocus()` uses `focusables()` from `widgets.ts` to keep keyboard
-    focus in the open panel.
+    focus in the open panel; `padNav()` drives focus, tabs, widget stepping and right-stick scrolling from a gamepad
+    (T-010, D-035).
 - **`Hud`** paints hearts, souls and relic icons from atlas frames, and runs the boss bar.
 - **`panels.ts`** builds the read-only content, map and help HTML as strings, escaping every value with `esc()`.
+- **`prompts.ts`** (T-010, D-035) maps `'keyboard' | 'touch' | 'gamepad'` to hint names (`actName()`, `skipName()`),
+  one-time tips (`TIPS`), `{walk}`…`{pause}` dialogue text (`fillControls()`) and Controls/Help rows (`controlRows()`).
 - **`widgets.ts`** (T-009, D-034) provides reusable menu components (list, slider, switch, choice/radio group, tabs),
   delegated listeners (`wireWidgets()`), and focus navigation (`focusables()`, `moveFocus()`, `stepControl()`,
   `stepTabs()`). A grid component waits for M2's inventory (TD-010).
@@ -302,11 +306,11 @@ approval where rule 2 of CLAUDE.md applies.
 | --- | --- | --- |
 | `src/game/data/` balance and content tables (player, blade, dash, relics, blessings, foes, drops, bosses) | Tuning without code changes (R-D3) | `[IMPLEMENTED]` T-004 (`src/game/data/*.ts`, `tests/balance.test.ts`, `npm run measure`) |
 | Registries: `FoeKind` → factory, entity kind → handler | New content without editing the core (TD-004) | `[PARTIAL]` Foe registry & open `FoeKind` `[IMPLEMENTED]` in T-005 (D-025); entity-kind handlers, area registration, `AreaId` and boss wiring remain open |
-| Systems split out of `Game`: player controller, combat resolution, pickups and economy, traps, arena and boss flow, area grid and dynamic tiles, world renderer | Smaller files with clear owners (TD-001) | `[IMPLEMENTED]` All seven splits done (TD-001 paid; `game.ts` is 1,716 lines after T-009): player controller (`src/game/systems/player.ts`, T-006, D-026), combat resolution (`src/game/systems/combat.ts`, T-023, D-027), pickups, drops and urns (`src/game/systems/pickups.ts`, T-024, D-028), traps (`src/game/systems/traps.ts`, T-025, D-029), arena and boss flow (`src/game/systems/arena.ts`, T-026, D-030), area grid and dynamic tiles (`src/game/systems/area.ts`, T-027, D-031) and world renderer (`src/game/systems/render.ts`, T-028, D-032) |
+| Systems split out of `Game`: player controller, combat resolution, pickups and economy, traps, arena and boss flow, area grid and dynamic tiles, world renderer | Smaller files with clear owners (TD-001) | `[IMPLEMENTED]` All seven splits done (TD-001 paid; `game.ts` is 1,770 lines after T-009 and T-010): player controller (`src/game/systems/player.ts`, T-006, D-026), combat resolution (`src/game/systems/combat.ts`, T-023, D-027), pickups, drops and urns (`src/game/systems/pickups.ts`, T-024, D-028), traps (`src/game/systems/traps.ts`, T-025, D-029), arena and boss flow (`src/game/systems/arena.ts`, T-026, D-030), area grid and dynamic tiles (`src/game/systems/area.ts`, T-027, D-031) and world renderer (`src/game/systems/render.ts`, T-028, D-032) |
 | `RealmModule` interface: `load()`, `onEnter()`, `update()`, `render()`, `onLeave()`, plus its own state | Realm III and later plug in without touching `Game` (D-015) | Move Aurelheim's arrays and systems behind it |
 | Seeded RNG (`createRng(seed)`), passed down instead of calling `Math.random()` | Reproducible descents and deterministic tests (D-014) | Wrap and inject; keep `Math.random()` only for cosmetic particles |
 | Save v1 and the storage adapter | Safety for saves; Steam Cloud later (D-016) | `[IMPLEMENTED]` T-003 (`src/game/systems/save.ts`) |
-| Input sources (keyboard, gamepad, touch) feeding one action map, with rebinding | Controller support and configurable controls | T-010: gamepad |
+| Input sources (keyboard, gamepad, touch) feeding one action map, with rebinding | Controller support and configurable controls | `[IMPLEMENTED]` T-010 (D-035: keyboard, touch and standard gamepad feed `Input`'s action map via `engine/gamepad.ts`); rebinding still to come (M8) |
 | Small DOM UI components (list, slider, switch, choice, tabs, focus navigation; grid later) | Inventory, shop and settings screens usable with a controller | `[IMPLEMENTED]` T-009 (`src/game/systems/widgets.ts`, D-034) except the grid (M2 inventory) |
 | String tables (`src/game/i18n/en.ts`) | Localisation-ready (TD-007) | New text first, then a migration pass |
 | A desktop wrapper (Electron is the candidate) with a Steamworks bridge | Steam release (D-013) | The M3 packaging spike; integration in M9 |

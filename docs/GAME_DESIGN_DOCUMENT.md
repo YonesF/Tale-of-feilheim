@@ -111,8 +111,10 @@ The order to build them in, with reasons: [SYSTEM_DEPENDENCIES.md](SYSTEM_DEPEND
 ## Player flow and UI
 
 - **Today** `[IMPLEMENTED]`:
-  - The title screen, then Begin, then the game.
-  - In the game: the HUD, the minimap, dialogue, title cards, content panels, the map (M), help (H) and the pause menu.
+  - The title screen, then Begin (by click, keyboard or gamepad `A`/`Menu`), then the game.
+  - In the game: the HUD, the minimap, dialogue, title cards, content panels, the map (M / `View`), help (H) and the
+    pause menu (Esc / `Menu`).
+  - A standard gamepad plays the game and works every menu, and prompts name the device used last (T-010, D-035).
   - Esc closes a panel or opens the pause menu (Resume, Settings, Controls, Return to title). There is a single save
     and no menu for it.
 - **Target** `[PROPOSED]`:
@@ -124,9 +126,9 @@ The order to build them in, with reasons: [SYSTEM_DEPENDENCIES.md](SYSTEM_DEPEND
 
 - **Today** `[IMPLEMENTED]`:
   - A safe opening area with a training dummy.
-  - One-time control tips that disappear once a move has been used.
+  - One-time control tips that disappear once a move has been used, and Help (H; or `Menu` → Controls on a gamepad),
+    naming the device used last (T-010).
   - Diegetic hints: the crow, the tablets that explain the dash-jump and the Guardian's tells.
-  - Help (H) lists the controls.
 - **Target** `[PROPOSED]`: keep teaching inside the world, and add a short first descent that introduces each new
   system (items, upgrades, quests) at the moment it first matters.
 

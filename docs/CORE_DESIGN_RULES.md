@@ -79,7 +79,7 @@ The tag says where each rule comes from:
 | R-V2 | One controlled palette per realm. New colours go through the palette files | `[IMPLEMENTED]` `scripts/art/palette.ts`, `scripts/art/aurelheim-palette.ts` |
 | R-V3 | UI uses the stone and gold frames, pixel fonts for labels, Alegreya Sans for reading text | `[IMPLEMENTED]` |
 | R-V4 | Reduced motion (from the device setting or the Settings override) is respected: no screen shake, and Screen shake can also be turned off on its own; hitstop and slow motion stay because they carry no motion | `[IMPLEMENTED]` `scripts/settings.ts` (`shakeAllowed()`), `engine/feel.ts` |
-| R-V5 | Every action works from the keyboard. Touch buttons are labelled. Controller support follows in M1 | `[IMPLEMENTED]` / `[APPROVED]` |
+| R-V5 | Every action works from the keyboard and from a standard gamepad (T-010, D-035); touch buttons are labelled; prompts name the device used last | `[IMPLEMENTED]` `engine/core.ts`, `engine/gamepad.ts`, `systems/prompts.ts` |
 
 ## 8. Respect the player
 

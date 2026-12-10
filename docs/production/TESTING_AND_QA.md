@@ -8,9 +8,9 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1, player settings | `[IMPLEMENTED]`, 110 tests |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1, player settings, gamepad input, control prompts | `[IMPLEMENTED]`, 124 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
-| Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, Map/Esc panel, Esc pause menu → Return to title → second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + 4 pause views + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), pause menu / settings / persistence / live reduced-motion & screen-shake / panel-key & held-Esc checks, no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008, T-009 |
+| Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, Map/Esc panel, Esc pause menu → Return to title → second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + 4 pause views + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), pause menu / settings / persistence / live reduced-motion & screen-shake / panel-key & held-Esc checks, and full gamepad play/menus/prompts/focus-rings/disconnect, no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008, T-009, T-010 |
 | Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames) and seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-023–T-028 |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
 | Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
@@ -126,6 +126,22 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 - checks unknown/missing kinds spawn nothing (`null`), re-registering an identical entry is a no-op, conflicting
   entries throw, and a standalone fake foe registers with only its own class, data and entry.
 
+**`tests/gamepad.test.ts`:**
+
+- exercises `readPads()`, `PadReader`, `padActions()` and `usePads()` (`src/game/engine/gamepad.ts`) in Node (9 tests):
+  - merging multiple connected `mapping === 'standard'` pads and ignoring disconnected, non-standard and >index-15
+    inputs;
+  - trigger threshold `PAD.press` (0.5) vs `pressed` fallback for buttons reporting value 0;
+  - stick dead zone (`PAD.deadZone` 0.3), clamping, missing/NaN axes and strongest-deflection merge;
+  - `PadReader` edge-triggered `pressed`, wake press, `dt` cap (0.1 s), `used` on press or stick leaving centre only,
+    `reset()`, and `nav` priority (d-pad over left stick, opposite cancellation, main axis past `PAD.navStick` 0.5,
+    auto-repeat after `0.4 s` then every `0.12 s`);
+  - `padActions()` play layout (`X` strike, `A` jump, `B`/`RB`/`RT` dash deduplicated, `Y` interact, `View` map,
+    left stick & d-pad ◀ ▶ walk, `up`/`down`/`Menu`/`LB`/`LT`/`LS`/`RS` silent in play);
+  - `usePads()` shared poller on stand-in globals: newest-listener routing, no held-press bleed across listener
+    transitions, surviving a throwing listener, `lost()` firing once when the last pad disconnects, and stopping polling
+    when idle.
+
 **`tests/pickups.test.ts`:**
 
 - drives `Loot` (`src/game/systems/pickups.ts`) with a stub `LootHost`, real `Feel`, real `PlayerCombat`, real
@@ -163,16 +179,27 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
   - jumping during a swing preserves the active hitbox before `BLADE.activeEnd` and cancels the swing tail from
     `BLADE.activeEnd` onwards.
 
+**`tests/prompts.test.ts`:**
+
+- exercises `actName()`, `skipName()`, `TIPS`, `fillControls()` and `controlRows()` (`src/game/systems/prompts.ts`)
+  against all areas from `buildWorld()` (via `url.ts` shim) and `buildAurelheim()` (4 tests):
+  - Old Wanderer's two control lines and the crypt Warning tablet's dash hint stay word for word unchanged on keyboard
+    and touch, and substitute Xbox button names on gamepad;
+  - no dialogue line anywhere in the world retains an unfilled `{…}` placeholder (pinning exactly 3 templated lines);
+  - `controlRows()` keeps keyboard and touch rows verbatim and provides all 8 gamepad rows;
+  - `actName()`, `skipName()` and `TIPS` follow the device used last.
+
 **`tests/render.test.ts`:**
 
 - drives `WorldRenderer`, `frameKey()` and `tileHash()` (`src/game/systems/render.ts`) with a stub `WorldRendererHost`,
   real `Feel`, shared `Body`, recording fakes for `Renderer`/`CanvasRenderingContext2D`, `Lighting`, `Particles`,
   `PlayerController`, `Loot`, `Traps`, `BossArena`, `AreaGrid` and offscreen canvas creation, using hand-made `AreaDef`s
-  and real `crypt()` (`src/game/world/crypt.ts`) with atlas rects taken from `FRAMES` (16 tests):
+  and real `crypt()` (`src/game/world/crypt.ts`) with atlas rects taken from `FRAMES` (17 tests):
   - early return before the first area, pass ordering across all four themes and `isAu` gating (`au !== null`);
   - camera `alpha` clamping (`[0, 1]`), interpolation, both rounding modes (`camFollows` true vs false) and `Feel`
     shake offset;
-  - gating for lantern, fog, dark vignette, interaction prompt (`near`, `uiBusy`, `isTouch`, door vs non-door offset,
+  - gating for lantern, fog, dark vignette, interaction prompt (`near`, `uiBusy`, `isTouch`, `usingPad` drawing
+    `pad-prompt.png` even when `isTouch` is true and hiding under `uiBusy`, door vs non-door offset,
     and bob speed at `t = 0.6` distinguishing `sin(t × 5)` from `sin(t × 4)`), wound sting (`hurtFlash`, `dying`
     below its cap at `t = 0.5` → `0.3` and capped at `0.85`, low-health pulse on its own in crypt and Aurelheim, off
     in kingdom, off at `hp = 2` in crypt, and off at `hp = 1` in Aurelheim during `defeatSeq`'s `'overwhelm'` stage),
@@ -258,8 +285,8 @@ Tests load the real modules and the committed atlas (`src/generated/atlas.ts`, `
 via `localStorage['yf:sound'] = 'off'` (plus `--mute-audio`), and drives the page over the Chrome DevTools Protocol
 using Node 24's built-in `WebSocket` and `fetch`.
 
-It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies eight steps in order
-(budget: under 60 s; runs in ~12.5 s locally, up from ~9.4 s for seven steps):
+It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies nine steps in order
+(budget: under 60 s; runs in ~19.3 s locally, up from ~12.5 s for eight steps):
 
 1. The title screen loads cleanly with "Tale of Feiliheim" and the Begin button.
 2. Begin mounts the game, hides the "Lighting the torches…" spinner, and renders a non-zero canvas.
@@ -290,6 +317,14 @@ It fails on any `console.error`, uncaught exception, or failed HTTP/network load
    (including `data-motion` on the title screen); checks live reduced-motion override (`System`, `On`, `Off`) against
    both `g.reduced` and CSS modal animation duration, and verifies camera shake stops when either `Screen shake` is off
    or motion is reduced; and taps the phone HUD Menu button and `Resume` via real touch events at `360×640`.
+9. Gamepad play, menus and prompts (T-010, D-035): injects a stand-in `navigator.getGamepads()` (`window.__pad`) and
+   verifies title Begin on wake press `A` with gamepad prompts, left-stick dead zone and walk, `A`/`X`/`B` and `RT`
+   past half, mouse HUD click + `B` close proving `[data-pad]` focus rings across Resume/Settings/chosen-tab/switch-on/
+   chosen-radio/slider (plus the keyboard ring on the chosen Sound tab), Old Wanderer hint + `pad-prompt.png` draw +
+   gamepad dialogue lines + `A` reveal without jumping, `Menu` pausing over dialogue, d-pad/auto-repeat/`A`/`B`/`LB`/
+   `RB`/`◀ ▶` navigation, gamepad Controls rows, `B` held into play not dashing, keyboard press switching prompts back
+   and next pad press reclaiming them, `View` map travel, right-stick scroll + d-pad + `Menu` close on a text panel,
+   disconnect auto-pausing, and Return to title by `A` without a held `A` starting a new game.
 
 ## Balance measurement `[IMPLEMENTED]`
 
@@ -421,6 +456,25 @@ Run it before marking a gameplay or UI task done; skip the parts the change cann
     - Esc steps back from Settings and Controls, and resumes from the list;
     - holding Esc does not make it flicker;
     - over a dialogue, the dialogue carries on after Resume.
+16. Gamepad (T-010, D-035) — with a gamepad alone (a real controller, or smoke step 9's stand-in):
+    - `A` or `Menu` begins on the title screen, and prompts name the pad's buttons;
+    - walk (left stick or d-pad), jump (`A`), strike (`X`) and dash (`B`, `RB`, `RT`); triggers count only past half;
+    - `Y` talks, `A` advances and `B` ends a dialogue; `Menu` pauses over it;
+    - pause menu: d-pad/left stick, `A`, `B`, `LB`/`RB` and `◀ ▶` on settings, with a visible focus ring; held d-pad
+      repeats;
+    - `View` opens the map, and `A` travels;
+    - the right stick scrolls a text panel, and `Menu` closes it;
+    - a key press switches prompts back to the keyboard, and the next pad press switches them back to the pad;
+    - unplugging mid-play pauses;
+    - Return to title by `A`, and a held `A` does not begin a new game.
+    - `[VALIDATE]` Real-controller checks by the owner (headless Chrome sees no hardware pad):
+      - with an Xbox-style controller in Chrome and Edge on Windows, play the whole regression checklist with the pad
+        alone (exceptions: Help `H`, reached via `Menu` → Controls, and browser reload/resize);
+      - sound starts with the first pad press in Chromium (Firefox and Safari wait for a click or key, `[LIMITATION]`);
+      - unplugging mid-play pauses, and plugging back in and pressing `A` resumes;
+      - `RT` dashes from a half pull, `LT` does nothing, and a resting stick neither walks nor moves menu focus;
+      - PlayStation/Switch pads show Xbox names (D-035), and pads without `mapping === 'standard'` are ignored
+        (`[LIMITATION]`).
 
 ## Playtest harness
 
@@ -458,6 +512,9 @@ g.loop.start();                             // hand the clock back
   tiles, hollow wall, crypt rims, illusory wall and ground queries live on `g.grid` (`cells`, `map`, `dyn`, `cracked`,
   `rims`, `illusoryFound`, `groundBelow()`, `solidAt()`, `groundAt()`; T-027, D-031). World-render offscreen caches live
   on `g.view` (`tileCache`, `backCache`; T-028, D-032).
+- **To drive a gamepad by hand:** replace `navigator.getGamepads` before load (as `scripts/smoke.ts` step 9 does via
+  `Page.addScriptToEvaluateOnNewDocument`) so it reads `window.__pad` (`{ buttons: number[17], axes: number[4] } | null`)
+  with `mapping: 'standard'`, then dispatch `new Event('gamepadconnected')` once `window.__pad` is set.
 - **Use it for** exact situations (a frame-perfect dash through an attack, a boss phase) and for measuring. It does
   not replace playing by hand.
 - In a narrow browser pane, real-size screenshots need a larger window or a headless browser.

@@ -11,7 +11,7 @@ src/main.ts
  ├─ src/game/index.ts ── game.css, generated/atlas.ts, generated/art.ts, engine/core.ts (loadImage)
  │   └─ src/game/game.ts
  │       ├─ data/player.ts, data/relics.ts, data/drops.ts (── data/freeze.ts; no browser globals)
- │       ├─ engine/core.ts, engine/physics.ts (re-exports PHYS from data/player.ts), engine/feel.ts, engine/light.ts
+ │       ├─ engine/core.ts, engine/gamepad.ts (── engine/core.ts (types)), engine/physics.ts (re-exports PHYS from data/player.ts), engine/feel.ts, engine/light.ts
  │       ├─ world/areas.ts ── world/crypt.ts, generated/atlas.ts,
  │       │                    content/journey.ts, content/skills.ts ── lib/url.ts (import.meta.env)
  │       ├─ combat/registry.ts (FoeRegistry; no browser globals)
@@ -23,11 +23,12 @@ src/main.ts
  │       ├─ systems/arena.ts ── engine/physics.ts, data/feilheim.ts, combat/types.ts, engine/core.ts (types), engine/feel.ts (types), engine/light.ts (types), combat/foes.ts (types), systems/player.ts (types), systems/combat.ts (types), systems/save.ts (types), scripts/sound.ts (types) (BossArena, ArenaHost; no browser globals)
  │       ├─ systems/area.ts ── engine/physics.ts, data/player.ts, combat/types.ts, engine/core.ts (types), engine/feel.ts (types), engine/light.ts (types), world/types.ts (types), systems/player.ts (types), systems/save.ts (types), scripts/sound.ts (types) (AreaGrid, cellOfTile, AreaHost; no browser globals)
  │       ├─ systems/render.ts ── generated/atlas.ts, data/player.ts, engine/core.ts (types), engine/physics.ts (types), engine/feel.ts (types), engine/light.ts (types), combat/foes.ts (types), combat/types.ts (types), world/types.ts (types), systems/player.ts (types), systems/combat.ts (types), systems/pickups.ts (types), systems/traps.ts (types), systems/arena.ts (types), systems/area.ts (types), aurelheim/index.ts (types) (WorldRenderer, frameKey, tileHash, WorldRendererHost; no browser globals)
- │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types), systems/widgets.ts
+ │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types), engine/gamepad.ts, systems/widgets.ts
  │       ├─ systems/hud.ts ── data/relics.ts, generated/atlas.ts
- │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts
+ │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts, systems/prompts.ts
+ │       ├─ systems/prompts.ts (control names by device; no imports)
  │       ├─ systems/widgets.ts (menu list, slider, switch, choice, tabs, focus navigation)
- │       ├─ systems/pause.ts ── scripts/settings.ts, systems/panels.ts, systems/widgets.ts
+ │       ├─ systems/pause.ts ── scripts/settings.ts, systems/panels.ts, systems/prompts.ts (types), systems/widgets.ts
  │       ├─ systems/save.ts (Save v1, SaveStore, SaveManager; no top-level browser globals)
  │       ├─ scripts/settings.ts ── scripts/storage.ts
  │       ├─ scripts/sound.ts (── scripts/settings.ts, scripts/storage.ts), scripts/achievements.ts (── scripts/storage.ts)
@@ -36,10 +37,10 @@ src/main.ts
  │           ├─ aurelheim/world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts ── data/aurelheim.ts, combat/foes.ts (Foe, walk), combat/registry.ts (types), combat/types.ts
  │           ├─ aurelheim/render.ts, audio.ts (── scripts/sound.ts audioGraph)
  │           └─ generated/aurelheim-atlas.ts
- └─ scripts/settings.ts, scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
+ └─ engine/gamepad.ts, scripts/settings.ts, scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
 scripts/build-art.ts ── scripts/art/*, scripts/lib/*  →  writes public/art/*, src/generated/*, public/favicon.svg
 scripts/smoke.ts, scripts/measure.ts ── scripts/lib/cdp.ts (headless Chromium/Edge over CDP)
-tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/traps.ts, systems/arena.ts, systems/area.ts, systems/render.ts, systems/save.ts, scripts/settings.ts, scripts/sound.ts, generated/atlas.ts, scripts/lib/png-decode.ts
+tests/*.test.ts ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, engine/gamepad.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/traps.ts, systems/arena.ts, systems/area.ts, systems/render.ts, systems/prompts.ts, systems/save.ts, scripts/settings.ts, scripts/sound.ts, generated/atlas.ts, scripts/lib/png-decode.ts
 ```
 
 **Boundaries that hold today:**
@@ -145,7 +146,7 @@ flowchart LR
 | 5 | Registries (foes, entity kinds) | Balance data | New content (elites, new realms) plugs in without editing `Game` |
 | 6 | Split of `game.ts`, in steps | Smoke test, registries | Every system after this one would otherwise grow the 2930-line class |
 | 7 | Seeded RNG | — | Loot tables and descents must be reproducible for testing and fairness checks |
-| 8 | Input sources and gamepad, UI components | — | Inventory, shop and pause screens must work with a controller from the start; adding it afterwards means rebuilding them |
+| 8 | Input sources and gamepad, UI components *(input sources & gamepad done, T-010; UI components except grid done, T-009)* | — | Inventory, shop and pause screens must work with a controller from the start; adding it afterwards means rebuilding them |
 | 9 | Item and effect model | Balance data, save v1 | Relics, equipment, consumables and blessings become one modifier system instead of string checks in `Game` (TD-016) |
 | 10 | Inventory, equipment, merchants, upgrades | Items, UI components, souls | The vertical slice's economy: souls finally have sinks |
 | 11 | Quests | Save v1 (flags), dialogue | The settlement needs reasons to talk to its people |
@@ -162,6 +163,6 @@ flowchart LR
 | Node 24 | Art build and tests (native TypeScript) | `[IMPLEMENTED]`. An older Node cannot run the scripts |
 | Vite 8, TypeScript 6, `@types/node` | Dev server, bundling, type checking | `[IMPLEMENTED]` dev dependencies |
 | Canvas 2D, WebAudio, `localStorage`, `ResizeObserver`, `matchMedia`, Pointer Events | The game at runtime | `[IMPLEMENTED]`. Browsers other than Chromium are untested (`[VALIDATE]`) |
-| Gamepad API | Controller support | `[PROPOSED]` M1 |
+| Gamepad API | Controller support | `[IMPLEMENTED]` T-010 (D-035; real controller `[VALIDATE]`) |
 | Electron (candidate) and steamworks.js (candidate) | Desktop build, achievements, Steam Cloud | `[PROPOSED]` (D-013). Spike in M3, integration in M9 |
 | Fonts: Jersey 10, Pixel Operator, Alegreya Sans | UI and text | `[IMPLEMENTED]` self-hosted woff2. Licences still to be bundled (`[VALIDATE]`, [production/ASSET_MANAGEMENT.md](production/ASSET_MANAGEMENT.md)) |

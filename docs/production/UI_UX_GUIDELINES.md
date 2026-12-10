@@ -41,7 +41,8 @@ and others).
   earlier top-level `.g-actions` rows (such as Contact's first button row) remain inside the scrolling body.
 - **Menu components (`src/game/systems/widgets.ts`):** reusable DOM helpers built in T-009 (D-034) — vertical list,
   range slider, switch, radio choice group, tabs, and keyboard focus navigation (`moveFocus()`, `stepControl()`,
-  `stepTabs()`). Ready for T-010's gamepad bindings; a grid component waits for M2's inventory (TD-010).
+  `stepTabs()`). Driven by a gamepad through `GameUI.padNav()` (T-010, D-035); a grid component waits for M2's
+  inventory (TD-010).
 - **Pause menu (`src/game/systems/pause.ts`):** three views — main list (`Resume`, `Settings`, `Controls`, `Return to
   title`), `Settings` (`Sound` and `Display` tabs), and `Controls` — rendered inside `GameUI`'s panel via
   `replacePanel()`.
@@ -65,9 +66,19 @@ and others).
   `ArrowUp`/`ArrowDown`, `PageUp`/`PageDown`, `Home` and `End`; `Enter` and `Space` toggle a quest's `<summary>` from
   the keyboard (TD-031 paid in T-009). In menu views (`widgets.ts`), `ArrowUp`/`ArrowDown` walk controls and
   `ArrowLeft`/`ArrowRight` change sliders, switches, radio choices and tabs; sliders also take `Home`, `End`, `PageUp`
-  and `PageDown`. Every button has an
+  and `PageDown`. Chosen tabs, chosen radio options and switches that are on also show the focus ring from the keyboard
+  as well as from a gamepad (T-010). Every button has an
   `aria-label`, sliders expose `aria-valuetext`, switches use `role="switch"` / `aria-checked`, choices use
   `role="radiogroup"` / `role="radio"`, and tabs use `role="tablist"` / `role="tab"`.
+- **Gamepad (`src/game/engine/gamepad.ts`, `GameUI.padNav()`, D-035):** standard-mapping pads play (`X` strike, `A`
+  jump, `B`/`RB`/`RT` dash, `Y` interact, left stick or d-pad walk, `View` map, `Menu` pause — over a dialogue too — or
+  close an open panel) and work every menu (`A` choose, `B` acts as `Esc` — steps back from Settings/Controls, closes
+  panels, ends dialogue — `LB`/`RB` switch tabs, d-pad or left stick moves focus with auto-repeat, `◀ ▶` change the
+  focused control in menu views, right stick scrolls `.g-panel-body`). Disconnecting the last pad while it is in use
+  pauses the game. While a gamepad was used last, `Input.usingPad` toggles `<html data-pad>` so focus rings stay
+  visible on script-driven focus moves even after a mouse click (where Chrome hides `:focus-visible` until a key is
+  pressed), and prompts (hint bar, one-time tips, Controls/Help, the three control-teaching lines, and the round `Y`
+  prompt image over interactables) name the pad's Xbox buttons (`src/game/systems/prompts.ts`).
 - Tips appear once per session and hide when the move has been used (R-X3).
 - Reduced motion: respects `prefers-reduced-motion` by default and can be overridden live in Settings (`System`, `On`,
   `Off`, via `data-motion` on `<html>`). Screen shake is suppressed whenever Screen shake is off or motion is reduced,
@@ -81,7 +92,8 @@ and others).
   let clicks and taps pass through. `[LIMITATION]` On touch, toasts visually cover the bottom touch pads for a few
   seconds per unlock (taps still pass through; tracked in TD-032).
 - **Portfolio leftovers:** the "Adventure Mode" kicker, and panel buttons linking to the website (TD-008).
-- **Missing:** controller navigation, input glyphs other than keyboard, a main menu, save slots, text scaling.
+- **Missing:** button glyphs (Steam Input, M8; the gamepad gets Xbox names in text), a main menu, save slots, text
+  scaling.
 
 ## Principles `[PROPOSED]`
 
@@ -90,9 +102,11 @@ and others).
 2. **One visual language.** Stone panels, gold frames, parchment text, pixel labels and Alegreya for reading. No
    generic web-style controls.
 3. **Controller-first, mouse-friendly.**
-   - Every screen works with a gamepad alone: focus rings, a grid, shoulder buttons for tabs.
+   - Every screen works with a gamepad alone: focus rings and shoulder buttons for tabs are met (T-010, D-035); a grid
+     component waits for M2's inventory (TD-010).
    - The same screens work with mouse, keyboard and touch.
-   - Prompts show the glyph of the device used last.
+   - Prompts follow the device used last (met in T-010 with Xbox button names and the round `Y` prompt); per-controller
+     button glyphs wait for Steam Input in M8.
 4. **Pause means pause.** Every menu pauses the game (R-X2). Leaving a menu never eats the input that closed it.
 5. **Readable at a distance.** Steam Deck and TV play: the smallest text is about 14 px at 800p `[VALIDATE]` on the
    device, and a text scale setting exists.

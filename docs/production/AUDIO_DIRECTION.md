@@ -55,7 +55,9 @@ Automated test browsers run muted, so the owner checks live audio by ear:
 - at 100% everything sounds as before;
 - `Music` changes only Aurelheim's music, and `Ambience` only the wind outdoors in Feilheim;
 - `Effects` changes everything else, UI sounds included;
-- `Master` `0` silences everything, and raising it brings the wind back.
+- `Master` `0` silences everything, and raising it brings the wind back;
+- with a real gamepad in Chromium, sound should start with the first pad press (`[VALIDATE]`; Firefox and Safari do not
+  count a gamepad press as user activation, so sound there waits for a click or a key, `[LIMITATION]`).
 
 ## Working rule
 
