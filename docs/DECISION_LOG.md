@@ -50,6 +50,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-033 | 2026-12-09 | Panel layout convention: `.g-panel-body` scrolls inside `.g-panel-frame` (`minmax(0, 1fr) auto`, keyboard-scrollable via `tabindex="0"`), the last top-level `.g-actions` row moves into a fixed `.g-panel-foot`, `.g-viewport` clips the canvas, and touch pads hide (cancelling held pads and suppressing `touchend` tap-through clicks) while a panel is open | Implemented |
 | D-034 | 2026-12-09 | Pause menu, settings and menu components: HUD Menu button replaces Return to title and sound toggle; four volume sliders (`music`/`effects`/`ambience` buses into `master`, quadratic gain) + screen shake + reduced motion override stored in `yf:settings` (`yf:sound = 'off'` kept as mute request); reusable `widgets.ts` components and `pause.ts` three-view menu | Implemented |
 | D-035 | 2026-12-09 | Gamepad support: standard-mapping Gamepad API reader with shared newest-listener poller, Xbox-named layout in play and menus (`GameUI.padNav()`), live device-used-last prompts (`prompts.ts`, `pad-prompt.png`), `<html data-pad>` focus rings, Begin by pad, and auto-pause on disconnect | Implemented |
+| D-036 | 2026-12-11 | Classes and looks: four classes named for the skill branches (Blade, Wind, Ember, Bulwark) chosen at the start, each with an outfit, a helm and a small stat lean; hair, face, skin and capes as layers stacked over the atlas's hero frames | Implemented (T-044) |
 
 ### D-001: A standalone game project
 
@@ -624,6 +625,40 @@ The places stay; the portfolio panels go.
     Steam Input glyphs in M8. There is no rumble and no key/button rebinding (M8). Firefox and Safari do not treat a
     gamepad press as user activation for WebAudio, so sound there waits for a click or key. "Old Words" stays a keyboard
     sequence. Remaining touch+gamepad and HUD-label details are tracked in TD-034.
+
+### D-036: Classes and the wanderer's look (T-044)
+
+- **Approval:** the owner asked on 2026-12-11 for classes and a "Start your adventure" screen where the character is
+  made, with hair, face, outfit and cape options, laid out like a character creator but in the game's own dark style.
+  From the choices offered, the owner picked: classes that set the look and a small lean (not full movesets yet);
+  hair style and colour, face and skin tone, and capes; and capes stay locked until bought with souls.
+- **What:**
+  - **Classes (`src/game/data/looks.ts`):** Blade, Wind, Ember and Bulwark, named for the four skill branches in
+    [design/SKILL_TREE.md](design/SKILL_TREE.md). Each has a cloak and scarf palette, a helm, a blurb and a lean
+    (`CLASS_LEANS`): Blade none (today's wanderer), Wind dash cooldown × 0.8, Ember flasks heal 1 more heart, Bulwark
+    1 more heart and run speed × 0.94. The leans stay small and readable; the branches' own skills come with the skill
+    tree, open to every class.
+  - **Look (`HeroLook`):** class, hair style (6, one bald), hair colour (6), skin tone (5), face (4), cape (6, one none)
+    and helm on or off. With the helm on, hair and face don't show. `DEFAULT_LOOK` is today's wanderer: Blade, horned
+    helm, no cape.
+  - **Layers (`scripts/art/hero-look.ts`):** `scripts/art/sprites.ts` gained hooks (`heroLayer`) so the art build
+    paints every hero frame once per layer: cape behind, body per class, helm per class or a bare head with face and
+    hair, and the raised blade in front. They sit on a 24 × 24 grid in `public/art/hero-look.png` (a row per layer, a
+    column per frame), outside the atlas so no frame moves; `src/generated/hero-look.ts` lists the rows and columns.
+    The build throws if the default layers don't rebuild the atlas's hero frames pixel for pixel.
+  - **Drawing (`src/game/systems/look.ts`):** at start the game recolours the hair and skin layers (from the first
+    ramp to the chosen one) and stacks the look's layers over the hero frames in a canvas copy of the atlas, which the
+    `Renderer` draws from. The default look draws the atlas itself, so nothing changes for it.
+  - **Save:** the optional `character.look`, absent until a character is made and cleaned field by field on load. A
+    save from before T-044 has none and plays as today's wanderer. `GameOptions.look` passes a new character's look in.
+- **Consequences:**
+  - The "Start your adventure" screen (T-045) and buying capes with souls (T-046) build on this.
+  - `tests/looks.test.ts` (8) and one test each in `tests/player.test.ts` and `tests/pickups.test.ts` guard the
+    data, the save field, the layer order, the recolour and the sheet against the atlas (`N1`–`N9`).
+  - `npm run measure` is unchanged: every trace uses the default look.
+  - `[LIMITATION]` Hair and face are drawn on a 20 × 24 sprite, so they read as a few pixels in play; the creator
+    screen shows them enlarged. The classes change no attack or animation, and no test runs a Bulwark's extra heart in
+    the browser yet (T-045's smoke step will).
 
 ### D-014: Seeded randomness for gameplay (T-011)
 

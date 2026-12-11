@@ -28,21 +28,21 @@ src/game/
   game.ts                class Game: loop, simulation orchestration, camera, buildArea()/enter(), Aldric/Aurelheim glue, UI glue
   game.css               styles for the game's DOM layer
   engine/                core.ts (Loop, Input, Renderer, Particles, loadImage), gamepad.ts (readPads, PadReader, padActions, usePads), rng.ts (Rng, createRng, randomSeed, parseSeed), physics.ts, feel.ts, light.ts
-  data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables)
+  data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables), looks.ts (classes, looks and leans)
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
-  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v1)
+  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v1), look.ts (the wanderer's look)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
 src/scripts/             settings.ts (SettingsV1), sound.ts (volume buses), achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
 src/lib/url.ts           base-URL helpers, PORTFOLIO_URL
 src/styles/              tokens.css, fonts.css (+ fonts/*.woff2), base.css
-src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas.ts, ui-icons.ts
+src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas.ts, hero-look.ts, ui-icons.ts
 scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, perf.ts, art/* (painters, palettes), lib/* (pixmap, PNG, CDP)
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
 public/licenses/         the fonts' licence texts and README.txt, copied into every build
-tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, barks.test.ts, combat.test.ts, foe-registry.test.ts, gamepad.test.ts, licenses.test.ts, oneway.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, traps.test.ts, balance-baseline.json
+tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, barks.test.ts, combat.test.ts, foe-registry.test.ts, gamepad.test.ts, licenses.test.ts, looks.test.ts, oneway.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, traps.test.ts, balance-baseline.json
 ```
 
 ## Runtime flow
@@ -262,7 +262,7 @@ interface SaveV1 {                     // src/game/systems/save.ts
   version: 1;
   createdAt: string; updatedAt: string;  // ISO dates
   progress: { chests: string[]; read: string[]; flags: Record<string, boolean> };  // guardian, ossuary, aurelheim*
-  character: { relics: string[]; souls: number };
+  character: { relics: string[]; souls: number; look?: HeroLook };  // look: T-044, absent until a character is made
 }
 ```
 
@@ -291,7 +291,8 @@ interface SaveV1 {                     // src/game/systems/save.ts
 - `npm run art`, and therefore `dev` and `build`, runs `scripts/build-art.ts`. It writes:
   - in `public/art/`: the atlases, parallax layers, frames and item icons;
   - in `src/generated/`: `art.ts` (URLs with `?v=<hash>` cache-busting), `atlas.ts` (`ATLAS_URL`, `FRAMES`,
-    `FACADE_DOOR_X`), `aurelheim-atlas.ts` and `ui-icons.ts`;
+    `FACADE_DOOR_X`), `aurelheim-atlas.ts`, `hero-look.ts` (the look layers' rows and columns, T-044) and
+    `ui-icons.ts`;
   - `public/favicon.svg`.
 - The output is deterministic: the same code produces the same bytes.
 - Vite's `base: './'` keeps every URL relative, so `dist/` runs from any folder or host path.

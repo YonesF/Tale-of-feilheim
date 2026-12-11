@@ -3,6 +3,41 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-11: Classes and the wanderer's look (T-044)
+
+### Added
+
+- `src/game/data/looks.ts` (`718143d`): four classes named for the skill branches (Blade, Wind, Ember, Bulwark) with
+  outfit colours, blurbs and leans (`CLASS_LEANS`); six hair styles, six hair colours, five skin tones, four faces and
+  six capes with soul prices; `HeroLook`, `DEFAULT_LOOK` (today's wanderer) and `cleanLook()` (D-036).
+- `scripts/art/hero-look.ts` (`718143d`): the look layers, painted through new hooks in `scripts/art/sprites.ts`
+  (`heroLayer`), into `public/art/hero-look.png` (552 × 552, 8.4 KiB) and `src/generated/hero-look.ts`. The build
+  throws if the default layers don't rebuild the atlas's hero frames. The atlas itself is unchanged.
+- `src/game/systems/look.ts` (`a822065`): `lookLayers()`, `lookRecolour()` and `paintHeroAtlas()`, which stacks a
+  look's layers over the hero frames in a canvas copy of the atlas.
+- `tests/looks.test.ts` (8 tests), plus a class-lean test in `tests/player.test.ts` and an Ember flask test in
+  `tests/pickups.test.ts` (`a822065`).
+
+### Changed
+
+- `src/game/game.ts`, `src/game/index.ts`, `src/game/engine/core.ts` (`a822065`): the game loads the look sheet, keeps a
+  new character's look from `GameOptions.look`, draws the saved look, and adds the Bulwark's heart to the maximum.
+  The `Renderer` accepts a canvas as its atlas.
+- `src/game/systems/player.ts` and `src/game/systems/pickups.ts` (`a822065`): the run speed, dash cooldown and flask
+  heal follow the class lean through optional host methods; without them nothing changes.
+- `src/game/systems/save.ts` (`a822065`): the optional `character.look`, cleaned on load; no version change.
+- Docs: `docs/DECISION_LOG.md` (D-036), `docs/design/SKILL_TREE.md`, `docs/production/ART_DIRECTION.md`,
+  `docs/TECHNICAL_ARCHITECTURE.md`, `docs/CURRENT_TASKS.md` (T-045 and T-046 queued), `docs/DEVELOPMENT_STATUS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 164/164 pass, and each of the 9 breaks `N1`–`N9` fails at least one new test.
+  `npm run build`: clean (art 11 images, 174.1 KiB). `npm run smoke`: 9/9 pass. `npm run measure`: exact match with
+  the unchanged baseline, three runs in a row.
+- A Wind wanderer without a helm, with long auburn hair and the Cape of the Order, drawn in the running game.
+- The CRLF files keep their CRLF working copies; every other changed text file is `i/lf` and `w/lf`.
+
 ## 2026-12-11: Aurelheim's sky, mountains, soil and walls repainted (T-043)
 
 ### Changed

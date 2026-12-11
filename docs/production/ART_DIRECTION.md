@@ -108,6 +108,12 @@ King Aldric much taller. A new enemy fits this scale.
 3. Reference frames by key in code (`'skel.walk.3'`, `'au.shrine.0'`).
 4. Review with `node scripts/preview-art.ts`, which writes enlarged sheets.
 
+The wanderer's look (D-036, T-044) is painted as layers in `scripts/art/hero-look.ts`: a cape, a body and a helm per
+class, a bare head, faces and hair, each across all 23 hero frames, in `public/art/hero-look.png`. Hair and skin are
+painted with the first ramp of `HAIR_COLOURS` and `SKIN_TONES` and recoloured in the game, so a new colour is a new
+ramp, not new art. A new hair style, face, cape or class is a new layer; the build checks that the default layers
+still rebuild the atlas's hero exactly.
+
 `[OPEN]` (Q-012) Painting every sprite in code is slow for large volumes of content. The proposal is to also accept
 hand-made PNG sprite sheets (the repository already has a PNG decoder, `scripts/lib/png-decode.ts`), as long as they
 are checked against the palette and the scale rules above.

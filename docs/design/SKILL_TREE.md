@@ -11,6 +11,13 @@ The Ancient Library has six lecterns, the "Six tomes for six branches of craft".
 professional skills (portfolio content), not game skills. They are the natural place for a skill trainer once
 Q-002 is decided.
 
+### Classes `[IMPLEMENTED]` (D-036, T-044)
+
+The wanderer picks one of four classes at the start, named for the branches below: Blade, Wind, Ember or Bulwark. A
+class sets the outfit and helm and a small lean (`CLASS_LEANS` in `src/game/data/looks.ts`): Wind dashes recover
+20% faster, Ember flasks heal one more heart, the Bulwark has one more heart and runs 6% slower, and the Blade plays as
+the wanderer always has. The branches stay open to every class once the skill tree exists.
+
 ## Proposed design `[PROPOSED]`
 
 ### Goals
