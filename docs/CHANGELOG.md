@@ -3,6 +3,32 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-11: Tests for the entity glows (T-036)
+
+### Added
+
+- `tests/render.test.ts` (`595e989`): a test renders 15 entities in the kingdom at t = 0, 0.7 and 1.3 (facing right,
+  then left) and in Aurelheim at 0.7, and pins the key, position and strength of every glow it draws: the lantern,
+  bonfire, torch, lamp, portal, wisp, lectern, read milestone, forge, lit shrine and soul glows. An unread milestone,
+  an unlit shrine, another facade and plain decor give none; Aurelheim has no lantern and no soul glow, and its shrine
+  glows with the sun. Before, only `browser.renderTrace` checked these, and re-recording the render baseline dropped
+  that cover (TD-013). 149 tests.
+
+### Changed
+
+- Docs updated for T-036: `docs/TECHNICAL_DEBT.md` (TD-013's test count and its list of trace-only render details),
+  `docs/production/TESTING_AND_QA.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/CURRENT_TASKS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 149/149 pass. `npm run build`: clean. `npm run smoke`: 9/9 pass.
+  `npm run measure`: an exact match with the unchanged baseline, three runs in a row.
+- Breaks `W1`–`W13` in `src/game/systems/render.ts` (the lantern, bonfire, lamp, lectern and forge positions; the
+  torch, milestone and sun strengths; the portal pulse and fade-in; the shrine offset; soul glows in Aurelheim; the
+  flicker) each fail the new test and pass every earlier render test. `render.ts` was restored byte for byte.
+- `git ls-files --eol`: every changed file `i/lf` and `w/lf`; all local doc links and anchors resolve.
+
 ## 2026-12-11: Tests for how entities animate (T-035)
 
 ### Added
