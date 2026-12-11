@@ -25,6 +25,7 @@ import { portalFrames, aurelheimTiles, aurelheimProps } from './art/aurelheim-wo
 import { swordsmanFrames, sentinelFrames, archerFrames, championFrames, aldricFrames, aurelheimFx } from './art/aurelheim-actors.ts';
 import { itemIcon, type RampName } from './art/items.ts';
 import { UI_ICONS, maskToPath, frameImage, faviconImage } from './art/icons.ts';
+import { heroLookSheet, LOOK_CELL } from './art/hero-look.ts';
 import { arsenal } from '../src/content/arsenal.ts';
 import { skillTree } from '../src/content/skills.ts';
 
@@ -199,6 +200,10 @@ const auAtlas = new Pixmap(AU_ATLAS_W, acy + aRowH);
 for (const s of auSprites) auAtlas.blit(s.img, auFrames[s.name][0], auFrames[s.name][1]);
 const auAtlasMeta = saveSeparate('aurelheim-atlas.png', auAtlas);
 
+// ── The wanderer's look layers (T-044): outside the atlas, so no frame moves ──
+const heroLook = heroLookSheet(new Map(sprites.filter((s) => s.name.startsWith('hero.')).map((s) => [s.name, s.img])));
+const heroLookMeta = saveSeparate('hero-look.png', heroLook.img);
+
 // ── Tab icon: the bonfire as crisp SVG rectangles ─────────────────────────
 const fav = faviconImage();
 const svgRects: string[] = [];
@@ -245,6 +250,14 @@ writeFileSync(
     `export const FACADE_DOOR_X: Record<string, number> = ${JSON.stringify(
       Object.fromEntries(Object.entries(facadeSet).map(([k, f]) => [k, f.doorX])),
     )};\n`,
+);
+writeFileSync(
+  join(GEN, 'hero-look.ts'),
+  `${banner}export const HERO_LOOK = ${JSON.stringify(
+    { ...heroLookMeta, cell: LOOK_CELL, layers: heroLook.layers, frames: heroLook.frames },
+    null,
+    2,
+  )} as const;\n`,
 );
 writeFileSync(
   join(GEN, 'aurelheim-atlas.ts'),

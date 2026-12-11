@@ -36,6 +36,32 @@ const HERO_PAL: Record<string, Color> = {
 export const HERO_W = 20;
 export const HERO_H = 24;
 
+/**
+ * Hooks for the hero's look layers (T-044). `scripts/art/hero-look.ts` paints every hero frame once per layer: the
+ * cape behind, the body (boots, cloak, scarf, arms), the head, and the raised blade in front. The defaults draw the
+ * whole wanderer in one pass, exactly as before.
+ */
+export interface HeroLayerHooks {
+  /** Paints a cape behind the body; `x` and `y` are where the head is drawn, `flow` the scarf's variant (0..2). */
+  cape: ((img: Pixmap, x: number, y: number, flow: number) => void) | null;
+  body: boolean;
+  /** 'helm' is the wanderer's horned helm; 'none' leaves the head out. */
+  head: 'helm' | 'none' | { rows: readonly string[]; pal: Record<string, Color> };
+  front: boolean;
+}
+export const heroLayer: HeroLayerHooks = { cape: null, body: true, head: 'helm', front: true };
+export const HERO_COLORS: Readonly<Record<string, Color>> = HERO_PAL;
+
+function heroBody(img: Pixmap, rows: readonly string[], dx: number, dy: number): void {
+  if (heroLayer.body) img.ascii(rows, HERO_PAL, dx, dy);
+}
+
+function heroHead(img: Pixmap, dx: number, dy: number): void {
+  const h = heroLayer.head;
+  if (h === 'helm') img.ascii(HEAD, HERO_PAL, dx, dy);
+  else if (h !== 'none') img.ascii(h.rows, h.pal, dx, dy);
+}
+
 const HEAD = [
   '....................',
   '...oo..........oo...',
@@ -119,11 +145,12 @@ interface HeroPose {
 
 function composeHero(pose: HeroPose): Pixmap {
   const img = new Pixmap(HERO_W, HERO_H);
-  img.ascii(BOOTS[pose.boots], HERO_PAL, 0, 22);
-  img.ascii(HEM[pose.hem], HERO_PAL, 0, 19 + pose.bob);
-  img.ascii(BODY, HERO_PAL, 0, 13 + pose.bob);
-  img.ascii(SCARF[pose.scarf], HERO_PAL, 0, 9 + pose.bob);
-  img.ascii(HEAD, HERO_PAL, 0, pose.bob);
+  heroLayer.cape?.(img, 0, pose.bob, pose.scarf);
+  heroBody(img, BOOTS[pose.boots], 0, 22);
+  heroBody(img, HEM[pose.hem], 0, 19 + pose.bob);
+  heroBody(img, BODY, 0, 13 + pose.bob);
+  heroBody(img, SCARF[pose.scarf], 0, 9 + pose.bob);
+  heroHead(img, 0, pose.bob);
   if (pose.lantern) {
     // Nudge the lantern for a little swing.
     const swing = new Pixmap(HERO_W, HERO_H);
@@ -198,12 +225,13 @@ function composeCombat(body: string[], opts: { bob?: number; lean?: number; scar
   const img = new Pixmap(HERO_W, HERO_H);
   const bob = opts.bob ?? 0;
   const lean = opts.lean ?? 0;
-  img.ascii(BOOTS[opts.boots ?? 'stand'], HERO_PAL, 0, 22);
-  img.ascii(HEM[opts.hem ?? 0], HERO_PAL, 0, 19 + bob);
-  img.ascii(body, HERO_PAL, lean, 13 + bob);
-  img.ascii(SCARF[opts.scarf ?? 2], HERO_PAL, lean, 9 + bob);
-  img.ascii(HEAD, HERO_PAL, lean + (opts.head ?? 0), bob);
-  if (opts.blade === 'up') {
+  heroLayer.cape?.(img, lean + (opts.head ?? 0), bob, opts.scarf ?? 2);
+  heroBody(img, BOOTS[opts.boots ?? 'stand'], 0, 22);
+  heroBody(img, HEM[opts.hem ?? 0], 0, 19 + bob);
+  heroBody(img, body, lean, 13 + bob);
+  heroBody(img, SCARF[opts.scarf ?? 2], lean, 9 + bob);
+  heroHead(img, lean + (opts.head ?? 0), bob);
+  if (opts.blade === 'up' && heroLayer.front) {
     // Raised blade: a bright edge on a darker spine, tipped with a glint.
     for (let y = 3; y < 13; y++) {
       img.put(16 + lean, y + bob, P.steel5);
@@ -247,10 +275,10 @@ export function heroCombatFrames(): Record<string, Pixmap[]> {
   // Death: kneel, slump, then lie still (the body rotated onto its side).
   const kneel = composeCombat(BODY, { bob: 4, scarf: 0, hem: 0, boots: 'stand' });
   for (let x = 0; x < HERO_W; x++) for (let y = 22; y < 24; y++) kneel.put(x, y, 0);
-  kneel.ascii(BOOTS_KNEEL, HERO_PAL, 0, 22);
+  heroBody(kneel, BOOTS_KNEEL, 0, 22);
   const slump = composeCombat(BODY, { bob: 6, scarf: 0, hem: 0, head: 1 });
   for (let x = 0; x < HERO_W; x++) for (let y = 22; y < 24; y++) slump.put(x, y, 0);
-  slump.ascii(BOOTS_KNEEL, HERO_PAL, 0, 22);
+  heroBody(slump, BOOTS_KNEEL, 0, 22);
   const lying = new Pixmap(HERO_H, HERO_H);
   const rotated = rotateCW(composeHero({ bob: 0, scarf: 0, hem: 0, boots: 'stand', lantern: 0 }));
   // Rotated frame is 24x20; the body lies along the bottom of a 24x24 cell.
@@ -304,10 +332,11 @@ function sitHero(phase: number): Pixmap {
     '....oooooo1112222o..',
     '.........o11oo11o...',
   ];
-  img.ascii(SIT, HERO_PAL, 0, 20);
-  img.ascii(BODY.slice(0, 3), HERO_PAL, 0, 17);
-  img.ascii(SCARF[phase], HERO_PAL, 0, 13);
-  img.ascii(HEAD, HERO_PAL, 0, 4 + (phase ? 0 : 0));
+  heroLayer.cape?.(img, 0, 4, phase);
+  heroBody(img, SIT, 0, 20);
+  heroBody(img, BODY.slice(0, 3), 0, 17);
+  heroBody(img, SCARF[phase], 0, 13);
+  heroHead(img, 0, 4 + (phase ? 0 : 0));
   return img;
 }
 
