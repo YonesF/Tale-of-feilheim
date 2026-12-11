@@ -3,6 +3,26 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-11: The art build's time, measured (T-042)
+
+### Changed
+
+- `docs/production/PERFORMANCE_STANDARDS.md`: build times on the development PC, the median of 5 runs
+  (3 for the npm scripts) on a copy of the project. The art repaint takes 0.82 s (0.63 s of painting), `vite build`
+  0.50 s, the dev server 0.29 s until ready, `npm run art` 1.33 s and `npm run build` 1.85 s. The repaint is most
+  of the wait before `npm run dev` serves a page, and it wrote the same bytes every time.
+- `docs/TECHNICAL_DEBT.md`: TD-015 records the measurement and is Partial. Skipping the repaint when the painters
+  are unchanged stays open: whatever decides that must cover every file `build-art.ts` reads.
+- Docs updated for T-042: `docs/DEVELOPMENT_STATUS.md`, `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_ROADMAP.md`,
+  `docs/READING_ROADMAP.md`, `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 154/154 pass. `npm run build`: clean. `npm run smoke`: 9/9 pass.
+  `npm run measure`: an exact match with the unchanged baseline, three runs in a row.
+- No code, test or generated file changed; `git ls-files --eol`: every changed file `i/lf` and `w/lf`; all local
+  doc links and anchors resolve.
+
 ## 2026-12-11: Tests for Aurelheim's tiles, ledge posts and depth shading (T-041)
 
 ### Added

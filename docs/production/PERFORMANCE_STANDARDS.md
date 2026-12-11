@@ -32,6 +32,21 @@ habits: [../CODING_STANDARDS.md](../CODING_STANDARDS.md#performance-habits-imple
   | Generated art (`public/art`, 15 PNGs) | 139 KB |
   | `dist/` total | 1.1 MB; 626 KB of it is the portfolio images and the CV PDF (`dist/assets`) |
 
+- **Build times measured on 2026-12-11** (T-042, TD-015): on the development PC (Intel Core i5-10400), the median of
+  5 runs (3 for the npm scripts) on a copy of the project, each run as its own process:
+
+  | Step | Time |
+  | --- | --- |
+  | Art: `node scripts/build-art.ts` | 0.82 s, of which 0.63 s is the painting `build-art.ts` reports |
+  | `vite build` | 0.50 s |
+  | `vite` dev server, until ready | 0.29 s (Vite reports 0.24 s) |
+  | `npm run art` | 1.33 s |
+  | `npm run build` (art, then `vite build`) | 1.85 s |
+
+  The repaint costs more than Vite's own build or dev start: it is most of the wait before `npm run dev` serves a
+  page, and npm adds about 0.5 s to each script. It writes the same bytes every time (all 44 tracked files under
+  `public/` and `src/generated/`).
+
 - **Not measured yet** `[VALIDATE]`:
   - memory use;
   - the time from Begin to playing;
