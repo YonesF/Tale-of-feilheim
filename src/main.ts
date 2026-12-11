@@ -1,8 +1,8 @@
 /**
- * The page around the game: a title screen, the stage the game mounts into,
- * and the achievement toasts. On the portfolio this was the Adventure Mode
- * overlay (src/scripts/adventure.ts); here the title screen takes the place
- * of the website, so leaving the game returns to it.
+ * The page around the game: the title screen and its main menu, the stage the game mounts into,
+ * and the achievement toasts. On the portfolio this was the Adventure Mode overlay
+ * (src/scripts/adventure.ts); here the title screen takes the place of the website, so leaving
+ * the game returns to it.
  */
 import './styles/fonts.css';
 import './styles/tokens.css';
@@ -11,12 +11,15 @@ import { art } from './generated/art.ts';
 import { uiIconSprite } from './generated/ui-icons.ts';
 import { unlock } from './scripts/achievements.ts';
 import { sfx } from './scripts/sound.ts';
-import { applyMotionAttribute, onSettingsChange } from './scripts/settings.ts';
-import { startAdventure } from './game/index.ts';
+import { applyMotionAttribute, getSettings, onSettingsChange } from './scripts/settings.ts';
+import { injectGameStyles, startAdventure } from './game/index.ts';
 import { usePads } from './game/engine/gamepad.ts';
 import { parseSeed } from './game/engine/rng.ts';
 import { createCharacter } from './game/systems/creator.ts';
-import { createLocalStorageSaveStore, parseSave } from './game/systems/save.ts';
+import { applySettingChange, renderSettings } from './game/systems/pause.ts';
+import { createLocalStorageSaveStore, startOver } from './game/systems/save.ts';
+import { renderCredits, renderNewGame, titleState, type TitleState } from './game/systems/title.ts';
+import { focusables, moveFocus, stepControl, stepTabs, wireWidgets, type WidgetChange } from './game/systems/widgets.ts';
 import type { HeroLook } from './game/data/looks.ts';
 
 // Art URLs as CSS custom properties, e.g. var(--art-bonfire). Made absolute so
@@ -36,7 +39,10 @@ document.body.insertAdjacentHTML(
 );
 
 const title = document.querySelector<HTMLElement>('[data-title]')!;
-const startButton = title.querySelector<HTMLButtonElement>('[data-start]')!;
+const menu = title.querySelector<HTMLElement>('[data-title-menu]')!;
+const startButton = menu.querySelector<HTMLButtonElement>('[data-start]')!;
+const newGameButton = menu.querySelector<HTMLButtonElement>('[data-new-game]')!;
+const saveLine = title.querySelector<HTMLElement>('[data-title-save]')!;
 const shell = document.querySelector<HTMLElement>('#adventure')!;
 const stage = shell.querySelector<HTMLElement>('[data-adv-stage]')!;
 const spinner = shell.querySelector<HTMLElement>('[data-adv-loading]')!;
@@ -48,47 +54,87 @@ let loading = false;
 // Keep the chosen character for this visit even when private mode cannot persist a save.
 let sessionLook: HeroLook | undefined;
 let startedThisVisit = false;
+let state: TitleState = { kind: 'none', summary: '' };
+// Set while a gamepad press clicks a menu button, so the game starts with the pad's prompts.
+let padPress = false;
 
-/** Reading the start route must never migrate, back up or write a save before Begin. */
-function freshAdventure(): boolean {
-  return parseSave(createLocalStorageSaveStore().load()).status === 'fresh';
+/** Reading the menu's state must never migrate, back up or write a save. */
+function readState(): TitleState {
+  return titleState(createLocalStorageSaveStore().load());
 }
 
-/** `viaPad`: Begin was pressed on a gamepad, so the game's prompts start with its buttons. */
-async function start(viaPad = false, chosenLook?: HeroLook): Promise<void> {
-  if (stop || loading || closeCreator) return;
-  loading = true;
+/** Continue leads when there is a journey (or one played this visit without storage); else New game does. */
+function refreshMenu(): void {
+  state = readState();
+  const journey = state.kind !== 'none' || startedThisVisit;
+  startButton.textContent = journey ? 'Continue' : 'New game';
+  newGameButton.hidden = !journey;
+  saveLine.textContent = state.summary;
+  saveLine.hidden = !state.summary;
+}
+
+function showStage(): void {
+  closePanel(false);
   title.hidden = true;
   shell.hidden = false;
   spinner.innerHTML = spinnerHtml;
   spinner.hidden = false;
+}
+
+function loadFailed(err: unknown): void {
+  console.error(err);
+  spinner.innerHTML =
+    '<p>The way is blocked — the game could not load.</p><button type="button" class="btn btn--sm" data-adv-fail>Back to the title</button>';
+  spinner.querySelector('[data-adv-fail]')?.addEventListener('click', () => quit());
+}
+
+/** The game itself. `look` reaches only a fresh save: the game rechecks, since another tab may have saved. */
+async function play(viaPad: boolean, look?: HeroLook): Promise<void> {
+  if (stop || loading) return;
+  loading = true;
+  showStage();
   sfx('open');
   try {
-    if (!chosenLook && !startedThisVisit && freshAdventure()) {
-      closeCreator = await createCharacter(stage, {
-        usingPad: viaPad,
-        onBack: quit,
-        onBegin: (look, usingPad) => {
-          closeCreator?.();
-          closeCreator = null;
-          void start(usingPad, look);
-        },
-      });
-      spinner.hidden = true;
-      return;
-    }
-    // Recheck at Begin: another tab may have created a save while this screen was open.
-    const look = freshAdventure() ? chosenLook ?? sessionLook : undefined;
-    stop = await startAdventure(stage, { onExit: quit, usingPad: viaPad, seed: devSeed(), look });
-    sessionLook = look;
+    const fresh = readState().kind === 'none';
+    const chosen = fresh ? look ?? sessionLook : undefined;
+    stop = await startAdventure(stage, { onExit: quit, usingPad: viaPad, seed: devSeed(), look: chosen });
+    sessionLook = chosen;
     startedThisVisit = true;
     spinner.hidden = true;
     unlock('awakened');
   } catch (err) {
-    console.error(err);
-    spinner.innerHTML =
-      '<p>The way is blocked — the game could not load.</p><button type="button" class="btn btn--sm" data-adv-fail>Back to the title</button>';
-    spinner.querySelector('[data-adv-fail]')?.addEventListener('click', () => quit());
+    loadFailed(err);
+  } finally {
+    loading = false;
+  }
+}
+
+/**
+ * "Start your adventure" (T-045). `replacing`: New game over a stored journey, which is set aside
+ * as a backup only at Begin (`startOver`, D-037); Back keeps it untouched.
+ */
+async function create(viaPad: boolean, replacing: boolean): Promise<void> {
+  if (stop || loading || closeCreator) return;
+  loading = true;
+  showStage();
+  sfx('open');
+  try {
+    closeCreator = await createCharacter(stage, {
+      usingPad: viaPad,
+      onBack: quit,
+      onBegin: (look, usingPad) => {
+        closeCreator?.();
+        closeCreator = null;
+        if (!replacing) return void play(usingPad, look);
+        const result = startOver(createLocalStorageSaveStore(), look);
+        if (result === 'kept') return quit('Your journey could not be set aside safely, so nothing was changed.');
+        // 'unwritable': there was nothing to replace and storage cannot write, so the look lives in memory.
+        void play(usingPad, result === 'unwritable' ? look : undefined);
+      },
+    });
+    spinner.hidden = true;
+  } catch (err) {
+    loadFailed(err);
   } finally {
     loading = false;
   }
@@ -100,7 +146,7 @@ function devSeed(): number | undefined {
   return parseSeed(new URLSearchParams(location.search).get('seed')) ?? undefined;
 }
 
-function quit(): void {
+function quit(notice?: string): void {
   closeCreator?.();
   closeCreator = null;
   stop?.();
@@ -109,15 +155,132 @@ function quit(): void {
   shell.hidden = true;
   title.hidden = false;
   sfx('close');
+  refreshMenu();
+  if (notice) saveLine.textContent = notice;
+  saveLine.hidden = !saveLine.textContent;
   startButton.focus({ preventScroll: true });
 }
 
-startButton.addEventListener('click', () => void start());
+// ── The menu's panels: Settings, Credits and the New game question ─────────────
+// Built on open and removed on close, so the game's own panel (.g-panel, #g-panel-h) stays the only one.
+let panel: HTMLElement | null = null;
+let panelAbort: AbortController | null = null;
+let panelFrom: HTMLElement | null = null;
 
-// A gamepad: A or Menu begins, and A leaves the load error (T-010, D-035). While the game runs it
-// hears the pads itself, since only the newest listener does.
+function openPanel(html: string, from: HTMLElement): void {
+  injectGameStyles();
+  closePanel(false);
+  const abort = new AbortController();
+  const { signal } = abort;
+  const el = document.createElement('div');
+  el.className = 'title-panel';
+  el.dataset.titlePanel = '';
+  el.innerHTML = `<div class="g-panel-frame frame frame--gold" role="dialog" aria-modal="true" aria-labelledby="g-panel-h">
+    <div class="g-panel-body">${html}</div><div class="g-panel-foot" hidden></div></div>`;
+  // The last action row stays visible below the scrolling body, as in the game's panels (D-033).
+  const actions = el.querySelector<HTMLElement>('.g-panel-body > .g-actions:last-child');
+  const foot = el.querySelector<HTMLElement>('.g-panel-foot')!;
+  if (actions) {
+    foot.append(actions);
+    foot.hidden = false;
+  }
+  title.append(el);
+  panel = el;
+  panelAbort = abort;
+  panelFrom = from;
+  menu.inert = true;
+  wireWidgets(el, signal, () => el.querySelector<HTMLElement>('.g-panel-frame'));
+  el.addEventListener('g-change', (e) => applySettingChange((e as CustomEvent<WidgetChange>).detail), { signal });
+  el.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('[data-title-back], [data-pause="back"]') || t === el) closePanel();
+    else if (t.closest('[data-title-confirm]')) {
+      const pad = viaPad();
+      closePanel(false);
+      void create(pad, true);
+    }
+  }, { signal });
+  sfx('open');
+  (el.querySelector<HTMLElement>('[data-autofocus]') ?? focusables(el)[0])?.focus({ preventScroll: true });
+}
+
+function closePanel(withSound = true): void {
+  if (!panel) return;
+  panelAbort?.abort();
+  panelAbort = null;
+  panel.remove();
+  panel = null;
+  menu.inert = false;
+  if (withSound) sfx('close');
+  panelFrom?.focus({ preventScroll: true });
+  panelFrom = null;
+}
+
+const viaPad = () => {
+  const pad = padPress;
+  padPress = false;
+  return pad;
+};
+
+startButton.addEventListener('click', () => {
+  const pad = viaPad();
+  if (state.kind === 'none' && !startedThisVisit) void create(pad, false);
+  else void play(pad);
+});
+newGameButton.addEventListener('click', () => {
+  viaPad();
+  openPanel(renderNewGame(state), newGameButton);
+});
+menu.querySelector('[data-title-settings]')!.addEventListener('click', (e) => {
+  viaPad();
+  openPanel(renderSettings(getSettings(), 'sound', 'Tale of Feiliheim'), e.currentTarget as HTMLElement);
+});
+menu.querySelector('[data-title-credits]')!.addEventListener('click', (e) => {
+  viaPad();
+  openPanel(renderCredits(), e.currentTarget as HTMLElement);
+});
+// The keyboard walks the menu with the arrows, and Esc closes a panel.
+title.addEventListener('keydown', (e) => {
+  document.documentElement.removeAttribute('data-pad');
+  if (e.key === 'Escape' && panel) {
+    e.preventDefault();
+    closePanel();
+  } else if (!panel && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    e.preventDefault();
+    moveFocus(menu, e.key === 'ArrowDown' ? 1 : -1);
+  }
+});
+title.addEventListener('pointerdown', () => document.documentElement.removeAttribute('data-pad'));
+
+function padClick(el: HTMLElement | null | undefined): void {
+  if (!el) return;
+  padPress = true;
+  el.click();
+  padPress = false;
+}
+
+refreshMenu();
+
+// A gamepad on the title (T-010, D-035): the d-pad walks the menu, A chooses, Menu continues, B closes
+// a panel, and A leaves the load error. While the game or the creator runs it hears the pads itself,
+// since only the newest listener does.
 usePads(new AbortController().signal, (f) => {
-  if (!f.pressed.has('a') && !f.pressed.has('menu')) return;
-  if (!title.hidden) void start(true);
-  else spinner.querySelector<HTMLButtonElement>('[data-adv-fail]')?.click();
+  if (title.hidden) {
+    if (f.pressed.has('a')) spinner.querySelector<HTMLButtonElement>('[data-adv-fail]')?.click();
+    return;
+  }
+  if (f.used) document.documentElement.setAttribute('data-pad', '');
+  const scope = panel ?? menu;
+  const active = document.activeElement;
+  const at = active instanceof HTMLElement && scope.contains(active) ? active : null;
+  if (panel) {
+    if (f.pressed.has('b')) return closePanel();
+    if (f.pressed.has('lb') || f.pressed.has('rb')) stepTabs(panel, f.pressed.has('lb') ? -1 : 1);
+  } else if (f.pressed.has('menu')) return padClick(startButton);
+  if (f.pressed.has('a')) return padClick(at ?? (panel ? null : startButton));
+  if (f.nav) {
+    const dir = f.nav === 'down' || f.nav === 'right' ? 1 : -1;
+    if (at && (f.nav === 'left' || f.nav === 'right')) stepControl(at, dir);
+    else moveFocus(scope, dir);
+  }
 });

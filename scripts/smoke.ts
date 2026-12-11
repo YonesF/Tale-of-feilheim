@@ -29,7 +29,7 @@ async function run(): Promise<void> {
       const detail = await fn();
       assertNoErrors(label);
       const suffix = detail ? ` (${detail})` : '';
-      console.log(`  [${index}/10] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
+      console.log(`  [${index}/11] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
     };
 
     console.log(`smoke: ${baseUrl} (${browserPath})`);
@@ -1330,11 +1330,118 @@ async function run(): Promise<void> {
       return 'v1 without a look, v0 migration, newer/corrupt saves and a save arriving during creation';
     });
 
+    // 11. The main menu (T-047, D-037): Continue only with a journey; Settings and Credits open over the title;
+    // New game asks first, keeps the journey on "Keep my journey" and on the creator's Back, and backs it up at Begin.
+    await step(11, 'The main menu continues, starts anew safely, and opens settings and credits', async () => {
+      const expect = (ok: boolean, what: string) => {
+        if (!ok) throw new Error(what);
+      };
+      const click = (selector: string) => cdp.evaluate<void>(`document.querySelector(${JSON.stringify(selector)}).click()`);
+      const shown = (selector: string) => cdp.evaluate<boolean>(`(() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        // What is drawn, not the attribute: a [hidden] .btn still renders if CSS gives it a display.
+        return Boolean(el) && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+      })()`);
+      const text = (selector: string) => cdp.evaluate<string>(`document.querySelector(${JSON.stringify(selector)})?.textContent?.trim() ?? ''`);
+      const focusedOn = (selector: string) => cdp.evaluate<boolean>(`Boolean(document.activeElement?.matches(${JSON.stringify(selector)}))`);
+      const stored = () => cdp.evaluate<string | null>(`localStorage.getItem('yf:adventure')`);
+      const replaced = () => cdp.evaluate<string[]>(`Object.keys(localStorage).filter((k) => k.startsWith('yf:adventure:backup:replaced:')).map((k) => localStorage.getItem(k))`);
+      const loadTitle = async (raw: string | null) => {
+        // Exit flushes and removes save listeners before replacing the fixture.
+        await cdp.evaluate<void>(`(() => {
+          window.__game?.exit();
+          for (const k of Object.keys(localStorage)) if (k.startsWith('yf:adventure:backup:replaced:')) localStorage.removeItem(k);
+          localStorage.removeItem('yf:settings');
+          const raw = ${JSON.stringify(raw)};
+          if (raw === null) localStorage.removeItem('yf:adventure');
+          else localStorage.setItem('yf:adventure', raw);
+        })()`);
+        await cdp.send('Page.navigate', { url: baseUrl });
+        await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'title for the main menu');
+      };
+
+      // A fresh start: New game leads, and there is nothing to continue.
+      await loadTitle(null);
+      expect((await text('[data-start]')) === 'New game', `a fresh title led with "${await text('[data-start]')}"`);
+      expect(!(await shown('[data-new-game]')) && !(await shown('[data-title-save]')), 'a fresh title offered a second New game or a save line');
+      expect((await shown('[data-title-settings]')) && (await shown('[data-title-credits]')), 'Settings or Credits is missing');
+
+      // Credits name every font and link the licence texts, which are served; Esc closes and returns focus.
+      await click('[data-title-credits]');
+      expect(await shown('[data-title-view="credits"]'), 'Credits did not open');
+      const credits = await text('[data-title-panel]');
+      for (const font of ['Jersey 10', 'Alegreya Sans', 'Pixel Operator']) expect(credits.includes(font), `Credits do not name ${font}`);
+      expect(await cdp.evaluate<boolean>(`fetch(document.querySelector('[data-title-panel] a').href).then((r) => r.ok)`), 'the licence link is broken');
+      expect(await cdp.evaluate<boolean>(`document.querySelector('[data-title-menu]').inert`), 'the menu stayed reachable behind Credits');
+      await cdp.pressKey('Escape', 'Escape', 27);
+      expect(!(await shown('[data-title-panel]')) && (await focusedOn('[data-title-credits]')), 'Esc did not close Credits back to its button');
+
+      // Settings from the title persist like the pause menu's, under the game's name.
+      await click('[data-title-settings]');
+      expect(await shown('[data-pause-view="settings"]'), 'Settings did not open');
+      expect((await text('[data-title-panel] .kicker')) === 'Tale of Feiliheim', 'title Settings still say Paused');
+      await cdp.evaluate<void>(`(() => {
+        const s = document.querySelector('[data-setting="volume.master"]');
+        s.value = '40';
+        s.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      expect(await cdp.evaluate<boolean>(`JSON.parse(localStorage.getItem('yf:settings') ?? '{}').volume?.master === 40`), 'a title setting was not saved');
+      await click('[data-title-panel] [data-pause="back"]');
+      expect(!(await shown('[data-title-panel]')) && (await focusedOn('[data-title-settings]')), 'Back did not close Settings');
+
+      // A journey: Continue leads, with a summary, and New game appears.
+      const journey = JSON.stringify({
+        version: 1,
+        createdAt: '2026-12-01T12:00:00.000Z',
+        updatedAt: '2026-12-11T12:00:00.000Z',
+        progress: { chests: ['saved-chest'], read: [], flags: { guardian: true } },
+        character: { relics: ['emberheart'], souls: 42, look: { cls: 'wind', hair: 'long', hairColour: 'auburn', skin: 'olive', face: 'scar', cape: 'none', helm: false } },
+      });
+      await loadTitle(journey);
+      expect((await text('[data-start]')) === 'Continue' && (await shown('[data-new-game]')), 'a journey did not offer Continue and New game');
+      expect((await text('[data-title-save]')) === 'Wind · 42 souls · 1 relic · 11 Dec 2026', `the save line read "${await text('[data-title-save]')}"`);
+
+      // New game asks first; keeping the journey is the default and changes nothing.
+      await click('[data-new-game]');
+      expect((await shown('[data-title-view="new-game"]')) && (await focusedOn('[data-title-back]')), 'New game did not ask, focused on keeping the journey');
+      await click('[data-title-back]');
+      expect((await stored()) === journey && (await focusedOn('[data-new-game]')), '"Keep my journey" changed the save or lost focus');
+
+      // Start anew opens the creator; its Back still keeps the journey.
+      await click('[data-new-game]');
+      await click('[data-title-confirm]');
+      await waitFor(`Boolean(document.querySelector('[data-creator-begin]')) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`, 'creator for a new game');
+      expect((await stored()) === journey, 'opening the creator for a new game changed the save');
+      await click('[data-creator-back]');
+      expect((await stored()) === journey && (await replaced()).length === 0, 'the creator\'s Back replaced the journey');
+
+      // Begin backs the old journey up, then starts the new wanderer from nothing.
+      await click('[data-new-game]');
+      await click('[data-title-confirm]');
+      await waitFor(`Boolean(document.querySelector('[data-creator-begin]')) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`, 'creator for a new game (2)');
+      await click('[data-setting="cls"] [data-value="ember"]');
+      await click('[data-creator-begin]');
+      await waitFor(`Boolean(window.__game?.loop?.isRunning) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`, 'the new journey began');
+      const backups = await replaced();
+      expect(backups.length === 1 && backups[0] === journey, `the old journey was not backed up once (${backups.length})`);
+      const fresh = JSON.parse((await stored()) ?? '{}');
+      expect(fresh.character?.souls === 0 && fresh.character?.relics?.length === 0 && fresh.character?.look?.cls === 'ember'
+        && !fresh.progress?.flags?.guardian, `the new journey kept old progress: ${JSON.stringify(fresh.character)}`);
+
+      // Back on the title, Continue now names the new wanderer.
+      await cdp.evaluate<void>(`window.__game.exit()`);
+      await waitFor(`!document.querySelector('[data-title]').hidden`, 'title after the new journey');
+      expect((await text('[data-start]')) === 'Continue' && (await text('[data-title-save]')).startsWith('Ember · 0 souls'),
+        `the menu after a new journey read "${await text('[data-start]')}" / "${await text('[data-title-save]')}"`);
+      await loadTitle(null);
+      return 'fresh and saved menus, credits and their licence link, title settings, Keep, creator Back and a backed-up new game';
+    });
+
     const elapsed = Date.now() - startedAt;
     if (elapsed > TOTAL_BUDGET_MS) {
       throw new Error(`Smoke test exceeded ${TOTAL_BUDGET_MS} ms budget (${elapsed} ms).`);
     }
-    console.log(`smoke: 10/10 passed in ${(elapsed / 1000).toFixed(2)} s`);
+    console.log(`smoke: 11/11 passed in ${(elapsed / 1000).toFixed(2)} s`);
   });
 }
 

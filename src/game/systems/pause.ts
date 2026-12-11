@@ -41,7 +41,8 @@ export function renderPause(focus: string = 'resume'): string {
   )}<p class="g-faint">Progress is saved as you play.</p></div>`;
 }
 
-export function renderSettings(s: Readonly<SettingsV1>, tab: 'sound' | 'display' = 'sound'): string {
+/** `kicker`: "Paused" in the pause menu, the game's name on the title's main menu (T-047). */
+export function renderSettings(s: Readonly<SettingsV1>, tab: 'sound' | 'display' = 'sound', kicker = 'Paused'): string {
   const sound = VOLUME_CHANNELS.map((ch) => slider({ name: `volume.${ch}`, label: VOLUME_LABELS[ch], value: s.volume[ch] })).join('');
   const display =
     toggle({ name: 'screenShake', label: 'Screen shake', on: s.screenShake, note: 'Reduced motion also turns screen shake off.' }) +
@@ -56,7 +57,7 @@ export function renderSettings(s: Readonly<SettingsV1>, tab: 'sound' | 'display'
       ],
       note: 'System follows your device setting.',
     });
-  return `<div class="g-pause" data-pause-view="settings" data-nav="menu">${head('Paused', 'Settings')}${tabs({
+  return `<div class="g-pause" data-pause-view="settings" data-nav="menu">${head(kicker, 'Settings')}${tabs({
     name: 'settings',
     label: 'Settings',
     selected: tab,

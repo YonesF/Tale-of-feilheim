@@ -618,3 +618,57 @@ button {
   letter-spacing: 0.01em;
   text-wrap: balance;
 }
+/* The main menu (T-047, D-037): Continue · New game · Settings · Credits; save slots wait for M2. */
+.title-menu {
+  display: grid;
+  gap: 10px;
+  width: min(280px, 100%);
+  margin-top: 4px;
+}
+.title-menu .btn {
+  width: 100%;
+}
+.title-save {
+  margin: -4px 0 6px;
+  font: 400 var(--fs-meta) / 1.3 var(--font-body);
+  color: var(--text-muted);
+  text-wrap: balance;
+}
+/* .btn sets display, which would override [hidden]: a fresh title must not show a second New game. */
+.title-menu [hidden] {
+  display: none;
+}
+/* Settings, Credits and the New game question open over the title in the game's panel frame (game.css). It
+   is not a .g-panel: main.ts builds it on open and removes it on close, so the game's panel stays the only one. */
+.title-panel {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  text-align: left;
+  background: rgba(5, 6, 9, 0.7);
+}
+.title-credits {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.title-credits dt {
+  margin-top: 10px;
+  font: 600 var(--fs-label) / 1.2 var(--font-pixel);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.title-credits dd {
+  margin: 0;
+  color: var(--text-muted);
+}
+.title-credits strong {
+  color: var(--parchment);
+}
+.g-panel-body .title-credits + p a,
+.title-panel a {
+  color: var(--gold-bright);
+}

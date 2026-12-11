@@ -5,6 +5,8 @@
  * T-044 added the optional `character.look`: absent until a character is made on the "Start your adventure"
  * screen, dropped when it is not a record, and cleaned field by field otherwise (`cleanLook()`).
  *
+ * T-047 added `startOver()`: New game on the main menu backs up the stored journey before it writes a new one.
+ *
  * Pure TypeScript with no top-level browser globals so Node tests can import
  * and exercise it directly. Storage access never throws.
  */
@@ -15,6 +17,7 @@ export const CURRENT_SAVE_VERSION = 1;
 export const SAVE_KEY = 'yf:adventure';
 export const SAVE_BACKUP_V0_KEY = 'yf:adventure:backup:v0';
 export const SAVE_BACKUP_CORRUPTED_PREFIX = 'yf:adventure:backup:corrupted:';
+export const SAVE_BACKUP_REPLACED_PREFIX = 'yf:adventure:backup:replaced:';
 /** Minimum delay before a debounced write flushes to storage (at most once per second). */
 export const SAVE_DEBOUNCE_MS = 1000;
 
@@ -51,7 +54,7 @@ export interface SaveV1 {
   };
 }
 
-export type BackupReason = 'v0' | 'corrupted';
+export type BackupReason = 'v0' | 'corrupted' | 'replaced';
 
 /** Minimal key-value storage subset matching localStorage (injectable for tests). */
 export interface StorageLike {
@@ -383,7 +386,7 @@ export function createLocalStorageSaveStore(storage?: StorageLike): SaveStore {
       const key =
         reason === 'v0'
           ? SAVE_BACKUP_V0_KEY
-          : `${SAVE_BACKUP_CORRUPTED_PREFIX}${timestamp ?? new Date().toISOString()}`;
+          : `${reason === 'replaced' ? SAVE_BACKUP_REPLACED_PREFIX : SAVE_BACKUP_CORRUPTED_PREFIX}${timestamp ?? new Date().toISOString()}`;
       try {
         // Keep the first untouched v0 copy permanently once recorded.
         if (reason === 'v0' && s.getItem(key) !== null) return true;
@@ -395,6 +398,28 @@ export function createLocalStorageSaveStore(storage?: StorageLike): SaveStore {
       }
     },
   };
+}
+
+/**
+ * What New game did (T-047, D-037): `started` wrote the new journey; `unwritable` had nothing to replace and
+ * storage cannot write, so the game keeps the look in memory; `kept` changed nothing, because the stored journey
+ * could not be backed up or the new one could not be written.
+ */
+export type StartOverResult = 'started' | 'unwritable' | 'kept';
+
+/**
+ * New game on the main menu: copies the stored text (any version, readable or not) under a timestamped
+ * `replaced` backup key, then writes a fresh Save v1 carrying the chosen look. It never overwrites a
+ * journey it could not back up. Achievements and settings live under other keys and stay.
+ */
+export function startOver(store: SaveStore, look: HeroLook, now = new Date().toISOString()): StartOverResult {
+  const raw = store.load();
+  if (raw !== null && raw.trim() !== '' && !store.backup('replaced', raw, now)) return 'kept';
+  const save = emptySave(now);
+  const clean = cleanLook(look);
+  if (clean) save.character.look = clean;
+  if (store.save(JSON.stringify(save))) return 'started';
+  return raw === null ? 'unwritable' : 'kept';
 }
 
 export interface SaveManagerOptions {

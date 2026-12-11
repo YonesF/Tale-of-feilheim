@@ -9,14 +9,17 @@ import { ATLAS_URL } from '../generated/atlas.ts';
 import { art } from '../generated/art.ts';
 import { HERO_LOOK } from '../generated/hero-look.ts';
 
+/** Game styles ship inside this chunk so the page's HTML stays lean; the title's panels use them too (T-047). */
+export function injectGameStyles(): void {
+  if (document.getElementById('game-css')) return;
+  const style = document.createElement('style');
+  style.id = 'game-css';
+  style.textContent = gameCss;
+  document.head.append(style);
+}
+
 export async function startAdventure(stage: HTMLElement, opts: GameOptions): Promise<() => void> {
-  // Game styles ship inside this chunk so the portfolio's HTML stays lean.
-  if (!document.getElementById('game-css')) {
-    const style = document.createElement('style');
-    style.id = 'game-css';
-    style.textContent = gameCss;
-    document.head.append(style);
-  }
+  injectGameStyles();
   const [atlas, sky, far, lights, mid, fog, padPrompt, heroLook] = await Promise.all(
     [ATLAS_URL, art.sky.url, art.far.url, art['far-lights'].url, art.mid.url, art.fog.url, art['pad-prompt'].url, HERO_LOOK.url].map(loadImage),
   );
