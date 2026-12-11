@@ -1846,3 +1846,81 @@ test('drawEnt() pins each animated entity\'s rate, phase, frame count and offset
   });
   assert.deepEqual(bob, [101.168, 102.796, 102.728, 98.672]);
 });
+
+test('entity glows and the lantern: key, position and strength of each, in Feilheim and in Aurelheim (T-036)', () => {
+  const rig = makeRig();
+  const tiles = ['..........', '##########'];
+  rig.state.cam = { x: 40, y: 10 };
+  rig.state.prev = { x: 100, y: 120, cam: 40 };
+  rig.state.camFollows = false;
+  rig.body.x = 100;
+  rig.body.y = 120;
+  rig.state.portalAppearT = 0.8;
+  // Every kind that glows, plus look-alikes that must not: an unread milestone, an unlit shrine, a facade that is not
+  // the forge and plain decor. Each stands at its own x so the glow it gives is easy to tell apart.
+  rig.state.ents = [
+    makeEnt({ kind: 'bonfire', x: 60, y: 150 }),
+    makeEnt({ kind: 'torch', x: 80, y: 150 }),
+    makeEnt({ kind: 'lamp', x: 100, y: 150 }),
+    makeEnt({ kind: 'portal', x: 120, y: 150 }),
+    makeEnt({ kind: 'wisp', x: 140, y: 150, sprite: 'prop.wisp', phase: 0.4 }),
+    makeEnt({ kind: 'lectern', x: 160, y: 150, phase: 1.1 }),
+    makeEnt({ kind: 'milestone', x: 180, y: 150, read: true }),
+    makeEnt({ kind: 'milestone', x: 190, y: 150, read: false }),
+    makeEnt({ kind: 'facade', x: 200, y: 150, sprite: 'facade.forge' }),
+    makeEnt({ kind: 'facade', x: 210, y: 150, sprite: 'facade.hall' }),
+    makeEnt({ kind: 'shrine', x: 220, y: 150, lit: true }),
+    makeEnt({ kind: 'shrine', x: 230, y: 150, lit: false }),
+    makeEnt({ kind: 'decor', x: 240, y: 150, sprite: 'prop.custom', glow: [18, 0.7], phase: 0.3 }),
+    makeEnt({ kind: 'tablet', x: 260, y: 150, sprite: 'prop.tablet', phase: 2 }),
+    makeEnt({ kind: 'decor', x: 280, y: 150, sprite: 'prop.custom' }),
+  ];
+  // Every r.glow() but the loot's, as `key@x,y:alpha` with alpha to 4 decimals.
+  const glows = (time: number): string[] => {
+    rig.state.time = time;
+    rig.clearLogs();
+    rig.view.render(1);
+    return rig.draws
+      .filter((d) => d.kind === 'glow')
+      .map((d) => `${d.key}@${d.args[0]},${d.args[1]}:${Number((d.args[2] as number).toFixed(4))}`);
+  };
+  const got: Record<string, string[]> = {};
+  rig.state.area = makeArea(tiles, { id: 'kingdom', theme: 'kingdom', outdoor: true });
+  rig.view.buildCaches();
+  rig.pcState.facing = 1;
+  got['kingdom, t 0'] = glows(0);
+  got['kingdom, t 0.7'] = glows(0.7);
+  rig.pcState.facing = -1;
+  got['kingdom facing left, t 1.3'] = glows(1.3);
+  rig.state.area = makeArea(tiles, { id: 'aurelheim', theme: 'aurelheim', outdoor: true });
+  rig.state.au = rig.makeAuBundle();
+  rig.view.buildCaches();
+  got['aurelheim, t 0.7'] = glows(0.7);
+  // The lantern sits 7 px ahead of the body's centre. Outside Aurelheim the lit shrine's fire is 6 px to the right; in
+  // Aurelheim it is the sun at 0.42, and there is no lantern and no soul glow.
+  assert.deepEqual(got, {
+    'kingdom, t 0': [
+      'glow.lantern@72,126:0.55', 'glow.fire@20,126:0.85', 'glow.torch@40,126:0.7', 'glow.torch@60,100:0.6',
+      'glow.portal@80,116:0.544', 'glow.mystic@100,134:0.5967', 'glow.mystic@120,120:0.6569',
+      'glow.mystic@140,130:0.35', 'glow.fire@160,124:0.4', 'glow.fire@186,116:0.55', 'glow.soul@200,134:0.3796',
+      'glow.soul@220,134:0.4409',
+    ],
+    'kingdom, t 0.7': [
+      'glow.lantern@72,126:0.5392', 'glow.fire@20,126:0.8284', 'glow.torch@40,126:0.6892',
+      'glow.torch@60,100:0.5892', 'glow.portal@80,116:0.6154', 'glow.mystic@100,134:0.6669',
+      'glow.mystic@120,120:0.6218', 'glow.mystic@140,130:0.35', 'glow.fire@160,124:0.3892',
+      'glow.fire@186,116:0.5284', 'glow.soul@200,134:0.4492', 'glow.soul@220,134:0.3244',
+    ],
+    'kingdom facing left, t 1.3': [
+      'glow.lantern@58,126:0.4896', 'glow.fire@20,126:0.7291', 'glow.torch@40,126:0.6396',
+      'glow.torch@60,100:0.5396', 'glow.portal@80,116:0.4335', 'glow.mystic@100,134:0.5669',
+      'glow.mystic@120,120:0.4864', 'glow.mystic@140,130:0.35', 'glow.fire@160,124:0.3396',
+      'glow.fire@186,116:0.4291', 'glow.soul@200,134:0.3739', 'glow.soul@220,134:0.2506',
+    ],
+    'aurelheim, t 0.7': [
+      'glow.fire@20,126:0.8284', 'glow.torch@40,126:0.6892', 'glow.torch@60,100:0.5892', 'glow.portal@80,116:0.6154',
+      'glow.mystic@100,134:0.6669', 'glow.mystic@120,120:0.6218', 'glow.mystic@140,130:0.35',
+      'glow.fire@160,124:0.3892', 'glow.sun@180,116:0.3984',
+    ],
+  });
+});
