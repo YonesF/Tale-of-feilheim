@@ -2080,3 +2080,91 @@ test('the crypt moon clips to both screen edges; interior bricks and pillars rep
     },
   });
 });
+
+test('buildCaches() picks each tile in the kingdom, crypt and interior, with crypt edges and drips (T-039)', () => {
+  const rig = makeRig();
+  // Atlas rects back to frame names, so each drawImage on the tile cache reads as `key@x,y`.
+  const byRect = new Map<string, string>();
+  for (const [key, f] of Object.entries(FRAMES)) byRect.set(f.slice(0, 4).join(','), key);
+  const build = (tiles: string[], theme: 'kingdom' | 'crypt' | 'interior'): string[] => {
+    const id = theme === 'interior' ? 'hall' : theme;
+    rig.state.area = makeArea(tiles, { id, theme, outdoor: theme === 'kingdom' });
+    const first = rig.createdCanvases.length;
+    rig.view.buildCaches();
+    const out: string[] = [];
+    let style = '';
+    for (const s of rig.createdCanvases[first].ctx.log) {
+      const m = /^drawImage\(atlas\.png,(\d+),(\d+),(\d+),(\d+),(-?\d+),(-?\d+),/.exec(s);
+      if (m) out.push(`${byRect.get(m.slice(1, 5).join(',')) ?? '?'}@${m[5]},${m[6]}`);
+      else if (s.startsWith('fillStyle=')) style = s.slice(10);
+      else if (s.startsWith('fillRect(')) out.push(`${style} ${s.slice(9, -1)}`);
+    }
+    return out;
+  };
+  const got: Record<string, string[]> = {
+    kingdom: build(
+      [
+        '............',
+        '.....=......',
+        '........####',
+        '.#####..####',
+        '.#####..####',
+        '.#####..#BB#',
+        'BB####..B.##',
+      ],
+      'kingdom',
+    ),
+    crypt: build(
+      [
+        '..........',
+        '..==...^..',
+        '.####..#B.',
+        '.#..#..#B#',
+        '.####..###',
+        '##########',
+      ],
+      'crypt',
+    ),
+    interior: build(['........', '..=.....', 'FFFF.##.', 'FFFF.##B', '#B#F.##.'], 'interior'),
+  };
+  // Each tile is drawn, then (crypt) its dark edges and the drip under an overhang, then (kingdom, interior) a tuft
+  // 7 px above an open top. Row 4 column 2 of the kingdom is the bone: tileHash(4, 2) % 17 is 0 one row under the top.
+  assert.deepEqual(got, {
+    kingdom: [
+      'tile.plank@80,16', 'tile.ground-top-l@128,32', 'tile.tuft-1@128,25', 'tile.ground-top-0@144,32',
+      'tile.tuft-0@144,25', 'tile.ground-top-1@160,32', 'tile.ground-top-1@176,32', 'tile.tuft-1@176,25',
+      'tile.ground-top-l@16,48', 'tile.ground-top-0@32,48', 'tile.tuft-1@32,41', 'tile.ground-top-1@48,48',
+      'tile.tuft-0@48,41', 'tile.ground-top-0@64,48', 'tile.tuft-2@64,41', 'tile.ground-top-r@80,48',
+      'tile.ground-side-l@128,48', 'tile.ground-0@144,48', 'tile.ground-0@160,48', 'tile.ground-2@176,48',
+      'tile.ground-side-l@16,64', 'tile.ground-bone@32,64', 'tile.ground-0@48,64', 'tile.ground-1@64,64',
+      'tile.ground-side-r@80,64', 'tile.ground-side-l@128,64', 'tile.ground-deep-0@144,64',
+      'tile.ground-deep-1@160,64', 'tile.ground-deep-1@176,64', 'tile.ground-side-l@16,80',
+      'tile.ground-deep-2@32,80', 'tile.ground-deep-1@48,80', 'tile.ground-deep-0@64,80', 'tile.ground-side-r@80,80',
+      'tile.ground-side-l@128,80', 'tile.crypt-wall-2-3@144,80', 'tile.crypt-wall-2-2@160,80',
+      'tile.ground-deep-1@176,80', 'tile.crypt-floor-1@0,96', 'tile.crypt-wall-2-1@16,96',
+      'tile.ground-deep-2@32,96', 'tile.ground-deep-2@48,96', 'tile.ground-deep-2@64,96', 'tile.ground-side-r@80,96',
+      'tile.crypt-wall-2-0@128,96', 'tile.ground-side-l@160,96', 'tile.ground-deep-1@176,96',
+    ],
+    crypt: [
+      'tile.ledge@32,16', 'tile.ledge@48,16', 'tile.spikes-2@112,20', 'tile.crypt-floor-2@16,32',
+      '#08090d 16,34,1,14', 'tile.crypt-floor-0@32,32', 'tile.crypt-under@32,48', 'tile.crypt-floor-0@48,32',
+      'tile.crypt-under@48,48', 'tile.crypt-floor-1@64,32', '#08090d 79,34,1,14', 'tile.crypt-floor-0@112,32',
+      '#08090d 112,34,1,14', 'tile.crypt-floor-0@128,32', '#08090d 143,34,1,14', 'tile.crypt-wall-1-3@16,48',
+      '#08090d 16,48,1,16', '#08090d 31,48,1,16', 'tile.crypt-wall-1-2@64,48', '#08090d 64,48,1,16',
+      '#08090d 79,48,1,16', 'tile.crypt-wall-1-3@112,48', '#08090d 112,48,1,16', 'tile.crypt-wall-2-2@128,48',
+      'tile.crypt-floor-0@144,48', 'tile.crypt-wall-1-1@16,64', '#08090d 16,64,1,16', 'tile.crypt-floor-2@32,64',
+      'tile.crypt-floor-0@48,64', 'tile.crypt-wall-1-0@64,64', '#08090d 79,64,1,16', 'tile.crypt-wall-1-1@112,64',
+      '#08090d 112,64,1,16', 'tile.crypt-wall-1-0@128,64', 'tile.crypt-wall-1-1@144,64', 'tile.crypt-floor-1@0,80',
+      'tile.crypt-wall-1-3@16,80', 'tile.crypt-wall-1-2@32,80', 'tile.crypt-wall-1-3@48,80',
+      'tile.crypt-wall-1-2@64,80', 'tile.crypt-floor-2@80,80', 'tile.crypt-floor-2@96,80',
+      'tile.crypt-wall-1-3@112,80', 'tile.crypt-wall-1-2@128,80', 'tile.crypt-wall-1-3@144,80',
+    ],
+    interior: [
+      'tile.plank@32,16', 'tile.floor@0,32', 'tile.floor@16,32', 'tile.floor@32,32', 'tile.floor@48,32',
+      'tile.ground-top-0@80,32', 'tile.tuft-1@80,25', 'tile.ground-top-0@96,32', 'tile.ground-deep-0@0,48',
+      'tile.ground-deep-0@16,48', 'tile.ground-deep-0@32,48', 'tile.ground-deep-1@48,48', 'tile.ground-deep-0@80,48',
+      'tile.ground-deep-1@96,48', 'tile.block@112,48', 'tile.ground-deep-0@0,64', 'tile.block@16,64',
+      'tile.ground-deep-2@32,64', 'tile.ground-deep-0@48,64', 'tile.ground-deep-2@80,64', 'tile.ground-deep-2@96,64',
+    ],
+  });
+});
