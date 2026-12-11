@@ -22,8 +22,8 @@ export const TIPS = {
     gamepad: 'Left stick or D-pad — Walk · A — Jump · Y — Talk, read, enter',
   },
   fight: {
-    keyboard: 'J or X — Strike · Shift, L or C — Dash through attacks',
-    gamepad: 'X — Strike · B, RB or RT — Dash through attacks',
+    keyboard: 'J or X — Strike · Shift, L or C — Dash through attacks · R — Class skill',
+    gamepad: 'X — Strike · B, RB or RT — Dash through attacks · LB — Class skill',
   },
 } as const;
 export type TipId = keyof typeof TIPS;
@@ -41,6 +41,9 @@ export function fillControls(line: string, d: PromptDevice): string {
   return line.replace(/\{(walk|jump|strike|dash|interact|map|pause)\}/g, (_, k: Spoken) => names[k]);
 }
 
+/** What the class skill's row says (T-048): each class has its own, named on the HUD and the creator. */
+const SKILL_ROW = 'Your class skill; it recharges in five seconds';
+
 /** The rows of the controls list (Help, and Controls in the pause menu). */
 export function controlRows(d: PromptDevice): Array<[string, string]> {
   if (d === 'touch')
@@ -49,6 +52,7 @@ export function controlRows(d: PromptDevice): Array<[string, string]> {
       ['Jump', 'Jump'],
       ['Strike', 'Swing your blade'],
       ['Dash', 'Dash, also in mid-air — attacks pass through you while dashing'],
+      ['Skill', SKILL_ROW],
       ['Act', 'Talk, read, open, enter, rest'],
       ['Menu', 'Pause: settings, controls and the title screen'],
     ];
@@ -58,6 +62,7 @@ export function controlRows(d: PromptDevice): Array<[string, string]> {
       ['A', 'Jump'],
       ['X', 'Strike with your blade'],
       ['B, RB or RT', 'Dash, also in mid-air — attacks pass through you while dashing'],
+      ['LB or LT', SKILL_ROW],
       ['Y', 'Talk, read, open, enter, rest'],
       ['View', 'Map and fast travel'],
       ['Menu', 'Pause: settings, controls and the title screen'],
@@ -68,6 +73,7 @@ export function controlRows(d: PromptDevice): Array<[string, string]> {
     ['Space, Z or K', 'Jump (W / ↑ also jumps when nothing is nearby)'],
     ['J or X', 'Strike with your blade'],
     ['L, C or Shift', 'Dash, also in mid-air — attacks pass through you while dashing'],
+    ['R', SKILL_ROW],
     ['E, Enter or ↑', 'Talk, read, open, enter, rest'],
     ['M', 'Map and fast travel'],
     ['H', 'This help'],

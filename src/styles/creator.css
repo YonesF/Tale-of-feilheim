@@ -80,6 +80,7 @@
 .creator-class[aria-checked='true'] .creator-class-mark { visibility: visible; }
 .creator-class-blurb { font-size: 16px; line-height: 1.25; }
 .creator-class-lean { color: var(--gold-bright); font-size: 15px; line-height: 1.2; }
+.creator-class-skill { color: var(--parchment); font-size: 15px; line-height: 1.2; opacity: 0.85; }
 .creator-portrait {
   display: flex;
   flex-direction: column;

@@ -27,6 +27,7 @@ import { itemIcon, type RampName } from './art/items.ts';
 import { UI_ICONS, maskToPath, frameImage, faviconImage } from './art/icons.ts';
 import { heroLookSheet, LOOK_CELL } from './art/hero-look.ts';
 import { paintCapeStall, STALL_H, STALL_W } from './art/cloakwright.ts';
+import { skillFxSprites } from './art/skill-fx.ts';
 import { arsenal } from '../src/content/arsenal.ts';
 import { skillTree } from '../src/content/skills.ts';
 
@@ -149,9 +150,25 @@ for (const s of sprites) {
 // The Cloakwright's stall (T-046) gets a row of its own below every packed frame, so none of them moves.
 const stallY = cy + rowH + 1;
 frames['prop.capestall.0'] = [0, stallY, STALL_W, STALL_H];
-const atlas = new Pixmap(ATLAS_W, stallY + STALL_H);
+// The class skills' effects and icons (T-048) are packed in rows of their own below the stall, so none above moves.
+const skillFx = skillFxSprites();
+let fxX = 0;
+let fxY = stallY + STALL_H + 1;
+let fxRowH = 0;
+for (const s of skillFx) {
+  if (fxX + s.img.w > ATLAS_W) {
+    fxX = 0;
+    fxY += fxRowH + 1;
+    fxRowH = 0;
+  }
+  frames[s.name] = [fxX, fxY, s.img.w, s.img.h];
+  fxX += s.img.w + 1;
+  fxRowH = Math.max(fxRowH, s.img.h);
+}
+const atlas = new Pixmap(ATLAS_W, fxY + fxRowH);
 for (const s of sprites) atlas.blit(s.img, frames[s.name][0], frames[s.name][1]);
 atlas.blit(paintCapeStall(), 0, stallY);
+for (const s of skillFx) atlas.blit(s.img, frames[s.name][0], frames[s.name][1]);
 save('atlas.png', atlas);
 
 // ── Realm II — Aurelheim (strictly separate lazy-loaded assets!) ──────────

@@ -20,6 +20,7 @@ import type { Loot } from './pickups.ts';
 import type { Traps } from './traps.ts';
 import type { BossArena } from './arena.ts';
 import type { AreaGrid } from './area.ts';
+import type { ClassSkills } from './skills.ts';
 import type {
   AuBark,
   AuBarricade,
@@ -71,6 +72,8 @@ export interface WorldRendererDeps {
   readonly traps: Traps;
   readonly bossArena: BossArena;
   readonly grid: AreaGrid;
+  /** The class skill's effects (T-048). Left out, none are drawn. */
+  readonly skills?: ClassSkills;
   readonly img: Images;
   readonly tileSize: number;
 }
@@ -166,6 +169,7 @@ export class WorldRenderer {
   readonly traps: Traps;
   readonly bossArena: BossArena;
   readonly grid: AreaGrid;
+  readonly skills: ClassSkills | undefined;
   readonly img: Images;
   readonly tileSize: number;
   readonly host: WorldRendererHost;
@@ -191,6 +195,7 @@ export class WorldRenderer {
     this.traps = deps.traps;
     this.bossArena = deps.bossArena;
     this.grid = deps.grid;
+    this.skills = deps.skills;
     this.img = deps.img;
     this.tileSize = deps.tileSize;
     this.host = host;
@@ -667,6 +672,7 @@ export class WorldRenderer {
     for (const [x, y, r, s] of lights) L.light(x - camX, y - camY, r, s);
     this.loot.addLights(L, camX, camY);
     this.bossArena.addShockLights(L, camX, camY);
+    this.skills?.addLights(L, camX, camY);
     if (this.pc.atk && this.pc.atk.t >= BLADE.activeStart && this.pc.atk.t < BLADE.activeEnd)
       L.light(px + p.w / 2 + this.pc.atk.dir * 16 - camX, py + 10 - camY, 40, 0.6);
     this.grid.addWallLight(L, camX, camY);
@@ -745,6 +751,7 @@ export class WorldRenderer {
     // Player: afterimages, the wanderer (blinking while untouchable), the slash.
     const blink = this.combat.inv > 0 && !this.combat.dying && !defeatSeq && Math.floor(this.combat.inv * 14) % 2 === 0;
     this.pc.draw(this.r, camX, camY, px, py, blink, this.combat.hurtT > 0.12);
+    this.skills?.draw(this.r, camX, camY, px, py, this.host.foes, t);
 
     this.fx.draw(ctx, camX, camY, t);
 
@@ -752,6 +759,7 @@ export class WorldRenderer {
     const flick = Math.sin(t * 9) * 0.04 + Math.sin(t * 23) * 0.03;
     if (crypt) this.drawDarkness(camX, camY, px, py, flick);
     if (!isAu) this.r.glow('glow.lantern', px + p.w / 2 + this.pc.facing * 7 - camX, py + 16 - camY, 0.55 + flick);
+    this.skills?.glows(this.r, camX, camY);
     const portalAppearT = this.host.portalAppearT;
     for (const e of ents) {
       if (e.x < camX - 80 || e.x > camX + w + 80) continue;

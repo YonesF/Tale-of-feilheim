@@ -18,7 +18,9 @@ import { GameUI } from './systems/ui.ts';
 import { Hud } from './systems/hud.ts';
 import { renderPanel, renderMap, renderHelp, itemDetail } from './systems/panels.ts';
 import { actName, fillControls, skipName, TIPS, type PromptDevice, type TipId } from './systems/prompts.ts';
-import { PlayerController, type PlayerAttack } from './systems/player.ts';
+import { PHANTOM_TINT, PlayerController, type PlayerAttack } from './systems/player.ts';
+import { ClassSkills } from './systems/skills.ts';
+import { SKILLS, SKILL_RULES, skillOf, type SkillId } from './data/skills.ts';
 import { PlayerCombat } from './systems/combat.ts';
 import { Loot } from './systems/pickups.ts';
 import { Traps } from './systems/traps.ts';
@@ -64,7 +66,7 @@ interface Ent extends EntityDef {
 }
 
 /** Hit flashes, afterimages and the like: their tinted atlases are built up front, and again after a cape changes. */
-const HIT_TINTS = ['#f6f1e6', '#8a71a8', '#c45a47'];
+const HIT_TINTS = ['#f6f1e6', '#8a71a8', '#c45a47', PHANTOM_TINT];
 
 const INTERACTIVE = new Set([
   'npc',
@@ -184,7 +186,9 @@ export class Game {
   /** A one-off control tip for the hint bar (keyboard and gamepad players; touch buttons are labelled). */
   private tip: { id: TipId; t: number; done: () => boolean } | null = null;
   /** What the visitor has tried so far this session, so tips stop once they are learned. */
-  private tried = { interact: false, strike: false, dash: false, crypt: false };
+  private tried = { interact: false, strike: false, dash: false, skill: false, crypt: false };
+  /** The class skill's hits, bolts and effects (T-048, D-039). */
+  private skills: ClassSkills;
 
   constructor(stage: HTMLElement, img: Images & { heroLook?: HTMLImageElement }, opts: GameOptions) {
     this.opts = opts;
@@ -209,6 +213,10 @@ export class Game {
       hasRelic: (id) => this.has(id),
       hasWindBlessing: () => this.blessing === 'wind',
       lean: () => this.lean,
+      skill: () => this.skillId,
+      onTriedSkill: () => {
+        this.tried.skill = true;
+      },
     });
     this.ui = new GameUI(stage, this.input, signal, {
       menu: () => this.openPause(),
@@ -249,8 +257,17 @@ export class Game {
         return false;
       },
       strikeBreakables: (box, atk) => this.strikeBreakables(box, atk),
+      guard: (fromX) => this.skills.guard(fromX),
     });
     this.combat.hp = this.maxHp;
+    this.skills = new ClassSkills(this.player, this.pc, {
+      sfx: (name) => sfx(name),
+      burst: (x, y, n, colors, speed, kind, life) => this.burst(x, y, n, colors, speed, kind, life),
+      stop: (s) => this.feel.stop(s),
+      shake: (a) => this.feel.shake(a),
+      solidAt: (x, y) => this.grid.solidAt(x, y),
+      strikeBreakables: (box, atk) => this.strikeBreakables(box, atk),
+    });
     this.loot = new Loot(this.player, this.combat, this.feel, this.save, T, {
       sfx: (name) => sfx(name),
       burst: (x, y, n, colors, speed, kind, life) => this.burst(x, y, n, colors, speed, kind, life),
@@ -333,6 +350,7 @@ export class Game {
         traps: this.traps,
         bossArena: this.bossArena,
         grid: this.grid,
+        skills: this.skills,
         img,
         tileSize: T,
       },
@@ -575,6 +593,11 @@ export class Game {
     return CLASS_LEANS[this.heroLook.cls];
   }
 
+  /** The class skill (T-048, D-039): a save made before characters carries the Blade's. */
+  private get skillId(): SkillId {
+    return skillOf(this.heroLook.cls);
+  }
+
   private has(relic: string): boolean {
     return this.save.character.relics.includes(relic);
   }
@@ -709,7 +732,7 @@ export class Game {
         if (!this.tried.crypt && !this.ui.isTouch) {
           // The first time down, a reminder of the two fighting keys.
           this.tried.crypt = true;
-          this.tip = { id: 'fight', t: 16, done: () => this.tried.strike && this.tried.dash };
+          this.tip = { id: 'fight', t: 16, done: () => this.tried.strike && this.tried.dash && this.tried.skill };
         }
       } else if (id === 'aurelheim') {
         this.blessing = null;
@@ -732,6 +755,7 @@ export class Game {
       this.combat.clearOnEnter();
       this.defeatSeq = null;
       this.pc.clearActionsOnEnter();
+      this.skills.clear();
       this.traps.clearReturningOnEnter();
       this.feel.reset();
       const x = this.area.spawns[spawn] ?? this.area.spawns.start ?? this.area.spawns.entry ?? 48;
@@ -1676,7 +1700,7 @@ export class Game {
     const stunned = this.combat.hurtT > 0 || this.combat.shoveT > 0;
     // Find the nearest interactable before handling input.
     this.near = null;
-    if (!locked && !this.pc.atk && !this.pc.dash) {
+    if (!locked && !this.pc.atk && !this.pc.dash && !this.pc.skill) {
       let best = 9999;
       const cx = p.x + p.w / 2;
       for (const e of this.ents) {
@@ -1733,6 +1757,12 @@ export class Game {
       this.combat.resolveBlade(this.foes, this.api, this.cam.x - 40, this.cam.x + this.r.w + 40);
       this.pc.finishSwingIfDone();
     }
+    // The class skill, then its bolts and the phantom's cut.
+    if (this.pc.advanceSkill(sdt)) {
+      this.skills.resolve(this.foes, this.api, this.cam.x - 40, this.cam.x + this.r.w + 40);
+      this.pc.finishSkillIfDone();
+    }
+    this.skills.update(sdt, this.foes, this.api, this.cam.x - 40, this.cam.x + this.r.w + 40);
 
     // Illusory wall
     this.grid.checkIllusoryWall(this.area);
@@ -1761,6 +1791,12 @@ export class Game {
       // Only foes near the screen think; active bosses always do once awake.
       if ((f.x < awakeL || f.x > awakeR) && !(f.isBoss && this.bossArena.arena === 'fight')) continue;
       if (this.defeatSeq && f === this.aldric && this.defeatSeq.stage !== 'overwhelm') continue;
+      if (f.stunT > 0 && !f.dead) {
+        // Stunned by a Shield Bash: it neither moves nor attacks until the stars clear.
+        f.stunT = Math.max(0, f.stunT - sdt);
+        f.flash = Math.max(0, f.flash - sdt);
+        continue;
+      }
       f.update(sdt, this.api);
       const hit = f.attackBox();
       if (hit && overlap(hit, this.combat.hurtBox())) this.combat.hurtPlayer(f.damage, f.x);
@@ -1798,11 +1834,20 @@ export class Game {
       ward: this.combat.ward,
       souls: this.save.character.souls,
       relics: this.save.character.relics,
+      skill: combatArea ? this.skillHud() : null,
     });
+    this.ui.setSkill(SKILLS[this.skillId].short, this.pc.skillCd <= 0);
 
     this.emitAmbient(sdt);
     this.fx.update(sdt, this.time);
     inp.endFrame();
+  }
+
+  /** The class skill's HUD chip: its name, its key on the device used last, and how much cooldown is left. */
+  private skillHud(): { id: SkillId; name: string; key: string; left: number } {
+    const id = this.skillId;
+    const d = this.promptDevice;
+    return { id, name: SKILLS[id].name, key: d === 'gamepad' ? 'LB' : d === 'touch' ? '' : 'R', left: this.pc.skillCd / SKILL_RULES.cooldown };
   }
 
   private clampCam(x: number): number {

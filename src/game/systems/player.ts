@@ -6,6 +6,7 @@
 import type { Action, Renderer } from '../engine/core.ts';
 import { moveBody, PHYS, type Body, type TileMap } from '../engine/physics.ts';
 import { BLADE, DASH, PLAYER_MOVEMENT } from '../data/player.ts';
+import { EMBER_BOLT, PHANTOM_STEP, RISING_ARC, SHIELD_BASH, SKILL_RULES, type SkillId } from '../data/skills.ts';
 import { BLESSINGS, RELICS } from '../data/relics.ts';
 import type { Box } from '../combat/types.ts';
 import type { ClassLean } from '../data/looks.ts';
@@ -16,6 +17,21 @@ export interface PlayerAttack {
   dir: number;
   hit: Set<object>;
   struck: boolean;
+}
+
+/** A class skill in flight (T-048). Shaped like a swing, so breakables take it as one. */
+export interface PlayerSkill {
+  id: SkillId;
+  t: number;
+  dir: number;
+  hit: Set<object>;
+  struck: boolean;
+  /** The bolt has left the hand, the phantom has cut, or the bash has landed. */
+  fired: boolean;
+  /** The wanderer's centre x when the skill began (where the phantom lingers). */
+  x0: number;
+  /** The body's top when the skill began. */
+  y0: number;
 }
 
 export interface PlayerDash {
@@ -35,6 +51,8 @@ export interface PlayerGhost {
   y: number;
   flip: boolean;
   life: number;
+  /** The afterimage's colour (the dash's violet when left out). */
+  tint?: string;
 }
 
 /** Minimal read-only input slice read by the player controller. */
@@ -54,6 +72,9 @@ export interface PlayerHost {
   hasWindBlessing(): boolean;
   /** The class lean (T-044): run speed and dash cooldown scales. Left out, nothing changes. */
   lean?(): ClassLean;
+  /** The class skill (T-048). Left out, R does nothing. */
+  skill?(): SkillId;
+  onTriedSkill?(): void;
 }
 
 export class PlayerController {
@@ -71,6 +92,10 @@ export class PlayerController {
   dashCd = 0;
   dashShield = 0;
   airDash = true;
+  /** The class skill in flight, its cooldown and its input buffer (T-048). */
+  skill: PlayerSkill | null = null;
+  skillCd = 0;
+  skillBuffer = 0;
   anim: PlayerAnim = { name: 'idle', frame: 0, t: 0 };
   ghosts: PlayerGhost[] = [];
   ghostT = 0;
@@ -97,28 +122,54 @@ export class PlayerController {
     this.ghosts = [];
   }
 
-  /** Clears in-flight attack and dash on area entry (cooldowns, buffers, facing and anim carry over). */
+  /** Clears in-flight attack, dash and skill on area entry (cooldowns, buffers, facing and anim carry over). */
   clearActionsOnEnter(): void {
     this.atk = null;
     this.dash = null;
+    this.skill = null;
   }
 
-  /** Clears in-flight attack and dash when taking damage. */
+  /** Clears in-flight attack, dash and skill when taking damage. */
   clearActionsOnHurt(): void {
     this.atk = null;
     this.dash = null;
+    this.skill = null;
   }
 
-  /** Clears only an in-flight attack (e.g. shove). */
+  /** Clears an in-flight attack and skill (e.g. shove). */
   clearAttack(): void {
     this.atk = null;
+    this.skill = null;
   }
 
-  /** Clears in-flight attack, dash and dash shield on death or scripted defeat. */
+  /** Clears in-flight attack, dash, skill, dash shield and the skill's cooldown on death or scripted defeat. */
   clearActionsOnDeath(): void {
     this.atk = null;
     this.dash = null;
+    this.skill = null;
+    this.skillCd = 0;
     this.dashShield = 0;
+  }
+
+  /** Dashing, or travelling in a Phantom Step: shoves pass by. */
+  get dashing(): boolean {
+    return Boolean(this.dash) || this.phantomMoving;
+  }
+
+  /** In the travel of a Phantom Step. */
+  get phantomMoving(): boolean {
+    return this.skill?.id === 'phantom-step' && this.skill.t < PHANTOM_STEP.duration;
+  }
+
+  /** In the charge of a Shield Bash (after the guard comes up, until the bash lands or the charge ends). */
+  get bashCharging(): boolean {
+    const s = this.skill;
+    return s?.id === 'shield-bash' && !s.fired && s.t >= SHIELD_BASH.windup && s.t < SHIELD_BASH.chargeEnd;
+  }
+
+  /** How long the skill takes to finish (s). */
+  static skillDone(id: SkillId): number {
+    return id === 'rising-arc' ? RISING_ARC.doneAt : id === 'phantom-step' ? PHANTOM_STEP.duration : id === 'ember-bolt' ? EMBER_BOLT.doneAt : SHIELD_BASH.doneAt;
   }
 
   /** Advances cooldown, shield and input-buffer timers on scaled dt. */
@@ -127,6 +178,25 @@ export class PlayerController {
     this.dashShield = Math.max(0, this.dashShield - sdt);
     this.atkBuffer = Math.max(0, this.atkBuffer - sdt);
     this.dashBuffer = Math.max(0, this.dashBuffer - sdt);
+    this.skillCd = Math.max(0, this.skillCd - sdt);
+    this.skillBuffer = Math.max(0, this.skillBuffer - sdt);
+  }
+
+  private startSkill(id: SkillId, dir: number): void {
+    const p = this.body;
+    this.skill = { id, t: 0, dir, hit: new Set(), struck: false, fired: false, x0: p.x + p.w / 2, y0: p.y };
+    this.facing = dir;
+    this.skillBuffer = 0;
+    this.skillCd = SKILL_RULES.cooldown;
+    this.atk = null;
+    this.host.onTriedSkill?.();
+    if (id === 'phantom-step') {
+      this.dashShield = PHANTOM_STEP.duration + PHANTOM_STEP.shieldExtra;
+      this.ghostT = 0;
+      this.host.sfx('gust');
+    } else if (id === 'rising-arc') this.host.sfx('charge');
+    else if (id === 'ember-bolt') this.host.sfx('kindle');
+    else this.host.sfx('guard');
   }
 
   private startAttack(): void {
@@ -143,6 +213,8 @@ export class PlayerController {
     this.dashBuffer = 0;
     this.host.onTriedDash();
     this.atk = null;
+    // A dash cuts a Rising Arc or an Ember Bolt short (the cooldown is spent).
+    this.skill = null;
     if (!p.grounded) this.airDash = false;
     this.dashShield = DASH.duration + (this.host.hasRelic('phantom-sigil') ? RELICS['phantom-sigil'].dashShieldExtra : DASH.shieldExtra);
     this.ghostT = 0;
@@ -170,11 +242,16 @@ export class PlayerController {
       if (inp.wasPressed('jump') || (inp.wasPressed('up') && !nearPresent)) this.buffer = PHYS.buffer;
       if (inp.wasPressed('attack')) this.atkBuffer = BLADE.buffer;
       if (inp.wasPressed('dash')) this.dashBuffer = DASH.buffer;
+      if (inp.wasPressed('skill')) this.skillBuffer = SKILL_RULES.buffer;
     }
     if (p.grounded) this.airDash = true;
     const canAct = !locked && !stunned;
-    if (canAct && this.dashBuffer > 0 && !this.dash && this.dashCd <= 0 && (p.grounded || this.airDash)) this.startDash(move || this.facing);
-    else if (canAct && this.atkBuffer > 0 && !this.dash && (!this.atk || this.atk.t >= BLADE.chainAt)) {
+    const skillId = this.host.skill?.();
+    // The travelling skills (Phantom Step, Shield Bash) cannot be dashed out of; the planted ones can.
+    const moving = this.phantomMoving || (this.skill?.id === 'shield-bash');
+    if (canAct && this.dashBuffer > 0 && !this.dash && !moving && this.dashCd <= 0 && (p.grounded || this.airDash)) this.startDash(move || this.facing);
+    else if (canAct && skillId && this.skillBuffer > 0 && !this.skill && !this.dash && this.skillCd <= 0) this.startSkill(skillId, move || this.facing);
+    else if (canAct && this.atkBuffer > 0 && !this.dash && !this.skill && (!this.atk || this.atk.t >= BLADE.chainAt)) {
       if (move) this.facing = move;
       this.startAttack();
     }
@@ -199,17 +276,34 @@ export class PlayerController {
           (this.host.hasWindBlessing() ? BLESSINGS.wind.dashCooldownMultiplier : 1) *
           (lean?.dashCooldownScale ?? 1);
       }
+    } else if (this.phantomMoving) {
+      const s = this.skill!;
+      p.vx = s.dir * PHANTOM_STEP.speed;
+      p.vy = 0;
+      this.ghostT -= sdt;
+      if (this.ghostT <= 0) {
+        this.ghostT = 0.024;
+        this.ghosts.push({ key: `hero.dash.${Math.floor(s.t * 20) % 2}`, x: p.x + p.w / 2, y: p.y + p.h + 1, flip: s.dir < 0, life: 0.3, tint: PHANTOM_TINT });
+      }
+    } else if (this.bashCharging) {
+      p.vx = this.skill!.dir * SHIELD_BASH.speed;
+    } else if (this.skill?.id === 'shield-bash' && !this.skill.fired && this.skill.t >= SHIELD_BASH.chargeEnd) {
+      // A bash that meets nothing ends planted, feet set behind the guard.
+      p.vx = 0;
     } else if (stunned || dying) {
       const dmp = PHYS.decel * sdt * PLAYER_MOVEMENT.stunDecelFactor;
       p.vx = Math.abs(p.vx) <= dmp ? 0 : p.vx - Math.sign(p.vx) * dmp;
     } else {
       const control = p.grounded ? 1 : PHYS.airControl;
       // Planting your feet to swing slows you down.
-      const cap = this.atk && p.grounded && this.atk.t < BLADE.doneAt ? run * PLAYER_MOVEMENT.attackSlowFactor : run;
+      const s = this.skill;
+      const cap = s && p.grounded
+        ? run * (s.id === 'rising-arc' ? RISING_ARC.plantedSlow : s.id === 'ember-bolt' ? EMBER_BOLT.plantedSlow : 0)
+        : this.atk && p.grounded && this.atk.t < BLADE.doneAt ? run * PLAYER_MOVEMENT.attackSlowFactor : run;
       if (move !== 0) {
         p.vx += move * PHYS.accel * control * sdt;
         p.vx = Math.max(-cap, Math.min(cap, p.vx));
-        if (!this.atk) this.facing = move;
+        if (!this.atk && !s) this.facing = move;
       } else {
         const d = PHYS.decel * sdt * (p.grounded ? 1 : PLAYER_MOVEMENT.airDecelFactor);
         p.vx = Math.abs(p.vx) <= d ? 0 : p.vx - Math.sign(p.vx) * d;
@@ -217,10 +311,10 @@ export class PlayerController {
       if (Math.abs(p.vx) > cap) p.vx = Math.sign(p.vx) * Math.max(cap, Math.abs(p.vx) - PHYS.decel * sdt);
     }
 
-    if (!this.dash) {
+    if (!this.dash && !this.phantomMoving) {
       this.coyote = p.grounded ? PHYS.coyote : Math.max(0, this.coyote - sdt);
       this.buffer = Math.max(0, this.buffer - sdt);
-      if (this.buffer > 0 && this.coyote > 0 && !locked && !stunned) {
+      if (this.buffer > 0 && this.coyote > 0 && !locked && !stunned && !this.skill) {
         p.vy = -PHYS.jump;
         this.buffer = 0;
         this.coyote = 0;
@@ -246,6 +340,11 @@ export class PlayerController {
       this.dash = null;
       this.dashCd = DASH.wallBounceCooldown;
     }
+    // A wall ends a Phantom Step's travel or a Shield Bash's charge where it stands.
+    if (this.skill && p.vx === 0) {
+      if (this.phantomMoving) this.skill.t = PHANTOM_STEP.duration;
+      else if (this.bashCharging) this.skill.t = SHIELD_BASH.chargeEnd;
+    }
     if (landed) {
       this.host.sfx('land');
       this.host.landingDust(p.x + p.w / 2, p.y + p.h - 1);
@@ -257,6 +356,22 @@ export class PlayerController {
     if (!this.atk) return false;
     this.atk.t += sdt;
     return true;
+  }
+
+  /** Advances a skill in flight and returns whether there is one. */
+  advanceSkill(sdt: number): boolean {
+    if (!this.skill) return false;
+    this.skill.t += sdt;
+    return true;
+  }
+
+  /** Ends a finished skill after ClassSkills.resolve() (the phantom's cut is resolved first). */
+  finishSkillIfDone(): void {
+    const s = this.skill;
+    if (!s || s.t < PlayerController.skillDone(s.id) || (s.id === 'phantom-step' && !s.fired)) return;
+    // Out of a Phantom Step at a run, as out of a dash.
+    if (s.id === 'phantom-step') this.body.vx = Math.sign(this.body.vx) * Math.min(Math.abs(this.body.vx), PHYS.run);
+    this.skill = null;
   }
 
   /** Ends a completed swing after PlayerCombat.resolveBlade() (keeps null guard if a hit cleared atk). */
@@ -283,8 +398,8 @@ export class PlayerController {
     let name: string;
     if (deadOrFallen) name = 'death';
     else if (stunned) name = 'hurt';
-    else if (this.dash) name = 'dash';
-    else if (this.atk) name = 'attack';
+    else if (this.dash || this.phantomMoving || this.bashCharging) name = 'dash';
+    else if (this.atk || this.skill) name = 'attack';
     else if (sitting) name = 'sit';
     else name = !p.grounded ? (p.vy < 0 ? 'jump' : 'fall') : Math.abs(p.vx) > 8 ? 'walk' : 'idle';
     if (name !== this.anim.name) {
@@ -295,8 +410,9 @@ export class PlayerController {
     // The walk cycle advances with distance covered (its cadence is tuned to the base run
     // speed), so feet never skate while speeding up, slowing down or under Wanderer's Grace.
     this.anim.t += name === 'walk' ? (sdt * Math.abs(p.vx)) / PHYS.run : sdt;
-    if (name === 'attack') this.anim.frame = this.atk!.t < BLADE.activeStart ? 0 : this.atk!.t < BLADE.activeEnd + 0.03 ? 1 : 2;
-    else if (name === 'dash') this.anim.frame = Math.floor(this.dash!.t * 20) % 2;
+    if (name === 'attack' && this.skill) this.anim.frame = skillPose(this.skill);
+    else if (name === 'attack') this.anim.frame = this.atk!.t < BLADE.activeStart ? 0 : this.atk!.t < BLADE.activeEnd + 0.03 ? 1 : 2;
+    else if (name === 'dash') this.anim.frame = this.dash ? Math.floor(this.dash.t * 20) % 2 : this.bashCharging ? 0 : Math.floor(this.skill!.t * 20) % 2;
     else if (name === 'death') this.anim.frame = deathT < 0.25 ? 0 : deathT < 0.5 ? 1 : 2;
     else if (name === 'hurt') this.anim.frame = 0;
     else {
@@ -313,7 +429,7 @@ export class PlayerController {
   /** Draws afterimages, the wanderer (blinking while untouchable, hurt tint) and the slash crescent. */
   draw(r: Renderer, camX: number, camY: number, px: number, py: number, blink: boolean, hurtTint: boolean): void {
     const p = this.body;
-    for (const g of this.ghosts) r.drawFeet(g.key, g.x - camX, g.y - camY, g.flip, Math.max(0, g.life / 0.22) * 0.55, '#8a71a8');
+    for (const g of this.ghosts) r.drawFeet(g.key, g.x - camX, g.y - camY, g.flip, Math.max(0, Math.min(1, g.life / 0.22)) * 0.55, g.tint ?? '#8a71a8');
     const key = `hero.${this.anim.name}.${this.anim.frame}`;
     const heroX = px + p.w / 2 - camX;
     const heroY = py + p.h - camY + 1;
@@ -328,4 +444,15 @@ export class PlayerController {
       else r.draw(`fx.slash.${f}`, px + p.w / 2 - 33 - camX, sy2, true);
     }
   }
+}
+
+/** The phantom's afterimages and lingering echo (pale teal). */
+export const PHANTOM_TINT = '#8fd6c8';
+
+/** The attack frame a planted skill shows: drawn back in the wind-up, the blow, then the follow-through. */
+function skillPose(s: PlayerSkill): number {
+  if (s.id === 'rising-arc') return s.t < RISING_ARC.windup ? 0 : s.t < RISING_ARC.activeEnd ? 1 : 2;
+  if (s.id === 'ember-bolt') return s.t < EMBER_BOLT.windup ? 0 : s.t < EMBER_BOLT.windup + 0.06 ? 1 : 2;
+  if (s.id === 'shield-bash') return s.t < SHIELD_BASH.windup ? 0 : 2;
+  return 1;
 }

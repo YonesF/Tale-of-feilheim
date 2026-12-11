@@ -116,7 +116,7 @@ test('reset() forgets held buttons, the menu direction, the stick and the clock'
   assert.equal(f.dt, 0);
 });
 
-test('in play X strikes, A jumps, B, RB and RT dash, Y interacts, View opens the map, and the rest do nothing (D-035)', () => {
+test('in play X strikes, A jumps, B, RB and RT dash, LB and LT cast the class skill, Y interacts, View opens the map, and the rest do nothing (D-035, T-048)', () => {
   const act = (b: PadButton) => padActions({ state: state([b]), pressed: new Set([b]) });
   const mapped: Array<[PadButton, string]> = [
     ['a', 'jump'],
@@ -126,6 +126,8 @@ test('in play X strikes, A jumps, B, RB and RT dash, Y interacts, View opens the
     ['rb', 'dash'],
     ['rt', 'dash'],
     ['view', 'map'],
+    ['lb', 'skill'],
+    ['lt', 'skill'],
     ['left', 'left'],
     ['right', 'right'],
   ];
@@ -135,7 +137,7 @@ test('in play X strikes, A jumps, B, RB and RT dash, Y interacts, View opens the
     assert.deepEqual(out.pressed, [a], `${b} presses ${a}`);
   }
   // Menu is the game's own (pause); up and down do nothing in play, so ↑ never jumps by accident.
-  for (const b of ['lb', 'lt', 'menu', 'ls', 'rs', 'up', 'down'] as PadButton[]) {
+  for (const b of ['menu', 'ls', 'rs', 'up', 'down'] as PadButton[]) {
     const out = act(b);
     assert.equal(out.held.size + out.pressed.length, 0, `${b} does nothing in play`);
   }

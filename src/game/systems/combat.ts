@@ -30,6 +30,8 @@ export interface CombatHost {
   tryAldricDefeat(): boolean;
   /** Strikes non-foe breakables (urns, hollow wall, Aurelheim barricades) after foes. */
   strikeBreakables(box: Box, atk: PlayerAttack): void;
+  /** The Shield Bash's guard (T-048): true when it turned this blow aside. Left out, nothing is blocked. */
+  guard?(fromX: number): boolean;
 }
 
 export class PlayerCombat {
@@ -90,6 +92,7 @@ export class PlayerCombat {
 
   hurtPlayer(dmg: number, fromX: number): void {
     if (!this.vulnerable) return;
+    if (this.host.guard?.(fromX)) return;
     const p = this.body;
     if (this.ward > 0) this.ward--;
     else this.hp = Math.max(0, this.hp - dmg);
@@ -112,7 +115,7 @@ export class PlayerCombat {
 
   shove(fromX: number, force: number): void {
     const p = this.body;
-    if (!this.host.playerActive() || this.pc.dash || Math.abs(p.x + p.w / 2 - fromX) > PLAYER_HEALTH.shoveRange) return;
+    if (!this.host.playerActive() || this.pc.dashing || Math.abs(p.x + p.w / 2 - fromX) > PLAYER_HEALTH.shoveRange) return;
     const dir = Math.sign(p.x + p.w / 2 - fromX) || -this.pc.facing;
     p.vx = dir * force;
     p.vy = Math.min(p.vy, -force * PLAYER_HEALTH.shoveUpFactor);

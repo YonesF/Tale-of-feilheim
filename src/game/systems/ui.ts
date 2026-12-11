@@ -24,6 +24,9 @@ export class GameUI {
   private mmPlayer: HTMLElement;
   readonly touch: HTMLElement;
   private actBtn: HTMLElement;
+  private skillBtn: HTMLElement;
+  private skillLabel = '';
+  private skillReady = true;
   private lastFocus: HTMLElement | null = null;
   private dialogueState: { lines: string[]; index: number; shown: number; timer: number; done: () => void } | null = null;
   private panelClose: (() => void) | null = null;
@@ -70,6 +73,7 @@ export class GameUI {
         <div class="g-pad g-pad--actions">
           <button type="button" class="g-tbtn g-tbtn--act" data-t="interact" aria-label="Interact">Act</button>
           <button type="button" class="g-tbtn g-tbtn--dash" data-t="dash" aria-label="Dash">Dash</button>
+          <button type="button" class="g-tbtn g-tbtn--skill" data-t="skill" aria-label="Class skill">Skill</button>
           <button type="button" class="g-tbtn g-tbtn--strike" data-t="attack" aria-label="Strike">Strike</button>
           <button type="button" class="g-tbtn g-tbtn--jump" data-t="jump" aria-label="Jump">Jump</button>
         </div>
@@ -95,6 +99,7 @@ export class GameUI {
     // A touch that starts on a pad must not become a click on a panel that opened under the finger.
     this.touch.addEventListener('touchend', (e) => e.preventDefault(), { passive: false, signal });
     this.actBtn = q('[data-t="interact"]');
+    this.skillBtn = q('[data-t="skill"]');
 
     // HUD buttons
     root.addEventListener(
@@ -179,6 +184,19 @@ export class GameUI {
     this.hint.textContent = t;
     this.hint.classList.toggle('is-on', Boolean(t));
     this.actBtn.classList.toggle('is-ready', Boolean(t));
+  }
+
+  /** Names the touch Skill button for the class's skill, and dims it while the skill recharges (T-048). */
+  setSkill(label: string, ready: boolean): void {
+    if (label !== this.skillLabel) {
+      this.skillLabel = label;
+      this.skillBtn.textContent = label;
+      this.skillBtn.setAttribute('aria-label', `Class skill: ${label}`);
+    }
+    if (ready !== this.skillReady) {
+      this.skillReady = ready;
+      this.skillBtn.classList.toggle('is-cooling', !ready);
+    }
   }
 
   /** Shows a non-blocking notice over the canvas (does not steal focus or pause play). */

@@ -40,6 +40,12 @@ export type Sfx =
   | 'gate'
   | 'break'
   | 'blade'
+  // Class skills (T-048)
+  | 'charge'
+  | 'gust'
+  | 'kindle'
+  | 'flare'
+  | 'guard'
   // Realm II — Aurelheim
   | 'portal'
   | 'portalEnter'
@@ -295,6 +301,28 @@ export function sfx(name: Sfx): void {
       tone(82, 0.7, 'sawtooth', 0.045, 0, 61);
       tone(123, 0.6, 'sawtooth', 0.025, 0.05, 92);
       noise(0.6, 0.05, 'bandpass', 400, 0, 200);
+      break;
+    // ── Class skills (T-048) ──
+    case 'charge':
+      // The Rising Arc drawn back: a rising steel shimmer.
+      tone(392, 0.16, 'triangle', 0.035, 0, 784);
+      noise(0.14, 0.05, 'highpass', 5000, 0.02);
+      break;
+    case 'gust':
+      noise(0.26, 0.09, 'bandpass', 900, 0, 3200);
+      tone(660, 0.18, 'sine', 0.02, 0, 330);
+      break;
+    case 'kindle':
+      noise(0.18, 0.08, 'bandpass', 700, 0, 1800);
+      tone(220, 0.12, 'sawtooth', 0.02, 0, 440);
+      break;
+    case 'flare':
+      noise(0.3, 0.16, 'lowpass', 1400, 0, 200);
+      tone(110, 0.25, 'square', 0.04, 0, 55);
+      break;
+    case 'guard':
+      tone(523, 0.1, 'square', 0.03, 0, 523);
+      tone(784, 0.14, 'triangle', 0.03, 0.03);
       break;
     case 'relic':
       [659, 784, 988, 1318, 1568].forEach((f, i) => tone(f, 0.35, 'triangle', 0.045, i * 0.08));

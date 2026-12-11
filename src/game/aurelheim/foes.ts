@@ -205,6 +205,15 @@ export class RoyalSwordsman extends Foe {
     return true;
   }
 
+  stagger(dir: number, vx: number): boolean {
+    if (this.dead) return false;
+    this.set('hurt');
+    this.b.vx = dir * vx;
+    this.facing = -dir;
+    this.poise = ROYAL_SWORDSMAN.hit.poiseCooldown;
+    return true;
+  }
+
   draw(r: Renderer, camX: number, camY: number, time: number): void {
     let key: string;
     switch (this.state) {
@@ -577,6 +586,14 @@ export class DawnArcher extends Foe {
     w.burst(this.x - dir * 2, this.y - 14, 4, STEEL_SPARK, 70, 3, 0.3);
     this.set('hurt');
     this.b.vx = dir * DAWN_ARCHER.hit.knockbackVx;
+    this.facing = -dir;
+    return true;
+  }
+
+  stagger(dir: number, vx: number): boolean {
+    if (this.dead) return false;
+    this.set('hurt');
+    this.b.vx = dir * vx;
     this.facing = -dir;
     return true;
   }

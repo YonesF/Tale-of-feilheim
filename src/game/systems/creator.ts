@@ -8,6 +8,7 @@ import {
   CAPES, DEFAULT_LOOK, FACES, HAIR_COLOURS, HAIR_STYLES, HERO_CLASSES, SKIN_TONES, heroClass,
   type ClassId, type ColourOption, type HeroLook, type LookOption,
 } from '../data/looks.ts';
+import { CLASS_SKILL, SKILLS } from '../data/skills.ts';
 import { loadImage } from '../engine/core.ts';
 import { PAD, usePads } from '../engine/gamepad.ts';
 import { reducedMotion } from '../../scripts/settings.ts';
@@ -73,6 +74,7 @@ export async function createCharacter(host: HTMLElement, opts: CreatorOptions): 
               <span class="creator-class-name">${esc(c.name)}<span class="creator-class-mark" aria-hidden="true">◆</span></span>
               <span class="creator-class-blurb">${esc(c.blurb)}</span>
               <span class="creator-class-lean">${esc(c.lean)}</span>
+              <span class="creator-class-skill">Skill · ${esc(SKILLS[CLASS_SKILL[c.id]].name)}</span>
             </button>`).join('')}
           </div>
         </section>

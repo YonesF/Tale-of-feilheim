@@ -29,7 +29,7 @@ async function run(): Promise<void> {
       const detail = await fn();
       assertNoErrors(label);
       const suffix = detail ? ` (${detail})` : '';
-      console.log(`  [${index}/12] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
+      console.log(`  [${index}/13] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
     };
 
     console.log(`smoke: ${baseUrl} (${browserPath})`);
@@ -1169,7 +1169,7 @@ async function run(): Promise<void> {
         await tapPad('down');
         await tapPad('a');
         const rows = await cdp.evaluate<string[]>(`[...document.querySelectorAll('[data-pause-view="controls"] .g-keys dt')].map((d) => d.textContent ?? '')`);
-        expect(rows.join('|') === 'Left stick or D-pad|A|X|B, RB or RT|Y|View|Menu|In menus' && (await focused()) === 'back', `Controls on a gamepad: ${rows.join('|')}, focus ${await focused()}`);
+        expect(rows.join('|') === 'Left stick or D-pad|A|X|B, RB or RT|LB or LT|Y|View|Menu|In menus' && (await focused()) === 'back', `Controls on a gamepad: ${rows.join('|')}, focus ${await focused()}`);
         await tapPad('b');
         expect((await pauseState()).view === 'main' && (await focused()) === 'controls', `B in Controls left focus on ${await focused()}`);
         await tapPad('b');
@@ -1206,7 +1206,8 @@ async function run(): Promise<void> {
         await key('Escape', 27);
         await key('Escape', 27);
         expect((await pauseState()).kind === null, `Esc twice did not step back and resume (${JSON.stringify(await pauseState())})`);
-        await tapPad('lb');
+        // The left stick's click does nothing in play (LB would cast the class skill), so only the device changes.
+        await tapPad('ls');
         expect((await hint()) === 'Y — Talk · Old Wanderer', `after a pad press the hint reads "${await hint()}"`);
 
         // View opens the map, the d-pad walks it, and A travels.
@@ -1568,11 +1569,187 @@ async function run(): Promise<void> {
     });
 
 
+    // 13. Each class casts its own skill on R (LB on a pad), and the HUD and the touch button show it recharging (T-048, D-039).
+    await step(13, 'Each class casts its own skill: Rising Arc, Phantom Step, Ember Bolt and Shield Bash', async () => {
+      const expect = (ok: boolean, what: string) => {
+        if (!ok) throw new Error(what);
+      };
+      const game = <T>(expr: string) => cdp.evaluate<T>(`(() => { const g = window.__game; return ${expr}; })()`);
+      // Runs frames by hand, drawing the last one, so the effects' drawing runs too.
+      const tick = (n: number) => cdp.evaluate<void>(`(() => { const g = window.__game; for (let i = 0; i < ${n}; i++) g.update(1 / 60); g.render(1); })()`);
+      const cast = () => game<void>(`void g.input.pressed.add('skill')`);
+      const touchLabel = () => cdp.evaluate<{ text: string; cooling: boolean }>(`(() => {
+        const b = document.querySelector('[data-t="skill"]');
+        return { text: b.textContent, cooling: b.classList.contains('is-cooling') };
+      })()`);
+      // The wanderer on the kingdom's open road facing right, nothing in flight, and blows cannot land (the foes keep still
+      // that way; the Shield Bash's guard is tested with the blow let through).
+      const ready = (cls: string | null) => game<void>(`(() => {
+        if (${JSON.stringify(cls)}) g.save.character.look = { ...g.heroLook, cls: ${JSON.stringify(cls)} };
+        g.foes = [];
+        g.skills.clear();
+        g.pc.skill = null;
+        g.pc.skillCd = 0;
+        g.combat.hp = g.maxHp;
+        g.combat.inv = 99;
+        const x = g.area.spawns.start + 40;
+        g.player.x = x - g.player.w / 2;
+        g.player.y = g.grid.groundBelow(x) - g.player.h;
+        g.player.vx = 0;
+        g.player.vy = 0;
+        g.pc.facing = 1;
+      })()`);
+      const spawn = (kind: string, dx: number, dy = 0) => game<number>(`(() => {
+        const x = g.player.x + g.player.w / 2 + ${dx};
+        g.spawnFoe({ kind: 'foe', foe: ${JSON.stringify(kind)}, x, y: g.grid.groundBelow(x) + ${dy} });
+        const f = g.foes[g.foes.length - 1];
+        if (f.kind === 'skeleton') f.state = 'patrol';
+        return g.foes.length - 1;
+      })()`);
+      const foe = (i: number) => game<{ hp: number; dead: boolean; state: string; stunT: number; x: number; t: number }>(`(({ hp, dead, state, stunT, x, t }) => ({ hp, dead, state, stunT, x, t }))(g.foes[${i}])`);
+
+      // A save from before characters carries the Blade's Rising Arc.
+      await cdp.evaluate<void>(`(() => {
+        window.__game?.exit();
+        for (const k of Object.keys(localStorage)) if (k.startsWith('yf:adventure:backup:')) localStorage.removeItem(k);
+        localStorage.setItem('yf:adventure', ${JSON.stringify(JSON.stringify({
+          version: 1,
+          createdAt: '2026-12-01T12:00:00.000Z',
+          updatedAt: '2026-12-11T12:00:00.000Z',
+          progress: { chests: [], read: [], flags: {} },
+          character: { relics: [], souls: 0 },
+        }))});
+      })()`);
+      await cdp.send('Page.navigate', { url: baseUrl });
+      await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'title for the skills');
+      await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+      await waitFor(`Boolean(window.__game?.loop?.isRunning) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`, 'journey from an old save');
+      await game<void>(`(g.loop.stop(), g.awakeningT = 0, g.sitting = false, g.resting = 0, g.ui.closePanel?.(), undefined)`);
+      expect((await game<string>(`g.skillId`)) === 'rising-arc', 'a save without a look does not carry the Rising Arc');
+
+      // Blade: the real R key; the sweep cuts the skeleton in front and the crow over your head.
+      await ready(null);
+      const skel = await spawn('skeleton', 20);
+      const crow = await spawn('crow', 6, -32);
+      await cdp.pressKey('r', 'KeyR', 82);
+      await tick(1);
+      expect((await game<string>(`g.pc.skill?.id ?? ''`)) === 'rising-arc', 'R did not cast the Rising Arc');
+      await tick(29);
+      const s1 = await foe(skel);
+      expect(s1.hp === 1 && s1.state === 'hurt', `the skeleton after the Rising Arc: ${JSON.stringify(s1)}`);
+      expect((await foe(crow)).dead, 'the crow over your head was not cut down');
+      const cd = await game<number>(`g.pc.skillCd`);
+      expect(cd > 4 && cd < 5, `the cooldown after the arc is ${cd}`);
+      expect(JSON.stringify(await touchLabel()) === '{"text":"Arc","cooling":true}', `the touch button reads ${JSON.stringify(await touchLabel())}`);
+      // The hit's freeze holds the sweep a moment longer; then a press while it recharges does nothing.
+      await tick(30);
+      expect((await game<boolean>(`g.pc.skill === null`)), 'the Rising Arc did not end');
+      await cast();
+      await tick(2);
+      expect((await game<boolean>(`g.pc.skill === null`)), 'the skill cast again while recharging');
+      await tick(300);
+      expect((await game<number>(`g.pc.skillCd`)) === 0 && !(await touchLabel()).cooling, 'not recharged after five seconds');
+
+      // Wind: a long untouchable step through two skeletons; the phantom cuts both.
+      await ready('wind');
+      const w1 = await spawn('skeleton', 25);
+      const w2 = await spawn('skeleton', 50);
+      const x0 = await game<number>(`g.player.x`);
+      await cast();
+      await tick(1);
+      expect((await game<number>(`g.pc.dashShield`)) > 0.2, 'the Phantom Step is not untouchable');
+      await tick(14);
+      const moved = (await game<number>(`g.player.x`)) - x0;
+      expect(moved > 60, `the Phantom Step travelled ${moved}px`);
+      await tick(10);
+      const cut = [(await foe(w1)).hp, (await foe(w2)).hp];
+      expect(JSON.stringify(cut) === '[2,2]', `the phantom's cut left ${JSON.stringify(cut)}`);
+      expect((await touchLabel()).text === 'Step', 'the touch button did not follow the class');
+
+      // Ember: the bolt leaves after its wind-up and bursts on a skeleton seven tiles off.
+      await ready('ember');
+      const e1 = await spawn('skeleton', 110);
+      await cast();
+      await tick(6);
+      expect((await game<number>(`g.skills.bolts.length`)) === 0, 'the bolt left before its wind-up');
+      await tick(3);
+      expect((await game<number>(`g.skills.bolts.length`)) === 1, 'no bolt after the wind-up');
+      await tick(40);
+      expect((await foe(e1)).hp === 1 && (await game<number>(`g.skills.bolts.length`)) === 0, `the bolt's target: ${JSON.stringify(await foe(e1))}`);
+
+      // Bulwark: the guard turns a blow from the front aside; the bash stuns, and a stunned foe neither moves nor acts.
+      await ready('bulwark');
+      const b1 = await spawn('skeleton', 40);
+      await cast();
+      await tick(1);
+      const hp = await game<number>(`(g.combat.inv = 0, g.combat.hurtPlayer(1, g.player.x + 40), g.combat.inv = 99, g.combat.hp)`);
+      expect(hp === (await game<number>(`g.maxHp`)), `a blow from the front got through the guard (hp ${hp})`);
+      await tick(20);
+      const bashed = await foe(b1);
+      expect(bashed.hp === 2 && bashed.stunT > 0.8, `the bashed skeleton: ${JSON.stringify(bashed)}`);
+      await tick(30);
+      const still = await foe(b1);
+      expect(still.x === bashed.x && still.state === bashed.state && still.t === bashed.t && still.stunT < bashed.stunT - 0.4, `the stunned skeleton moved or acted: ${JSON.stringify(still)}`);
+
+      // The HUD chip, where foes are: the skill's icon, its key, and the cooldown draining.
+      await game<void>(`(g.enter('crypt', 'entry', false), g.foes = [], g.pc.skillCd = 0, undefined)`);
+      await tick(1);
+      const chip = () => cdp.evaluate<{ hidden: boolean; skill: string; label: string; key: string; cd: string }>(`(() => {
+        const c = document.querySelector('.g-skill');
+        return { hidden: c.hidden || c.closest('.g-stats').hidden, skill: c.dataset.skill, label: c.getAttribute('aria-label'), key: c.querySelector('.g-skill-key').textContent, cd: c.querySelector('.g-skill-cd').style.height };
+      })()`);
+      const c0 = await chip();
+      expect(!c0.hidden && c0.skill === 'shield-bash' && c0.label === 'Shield Bash ready (R)' && c0.key === 'R', `the chip at rest: ${JSON.stringify(c0)}`);
+      await cast();
+      await tick(2);
+      const c1 = await chip();
+      expect(c1.label === 'Shield Bash recharging' && c1.cd === '100%', `the chip recharging: ${JSON.stringify(c1)}`);
+      await game<void>(`void (g.input.usingPad = true)`);
+      await tick(1);
+      expect((await chip()).key === 'LB', 'the chip does not name LB on a gamepad');
+      await game<void>(`void (g.input.usingPad = false)`);
+
+      // Narrow phones: the five touch actions and the walk pad fit side by side, in portrait and landscape.
+      for (const [w, h] of [[360, 640], [640, 360]]) {
+        await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true });
+        const fit = await cdp.evaluate<string>(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+          const t = document.querySelector('.g-touch');
+          const was = t.hidden;
+          t.hidden = false;
+          const rect = (el) => el.getBoundingClientRect();
+          const btns = [...t.querySelectorAll('.g-tbtn')].map((b) => [b.dataset.t, rect(b)]);
+          const walk = rect(t.querySelector('.g-pad:not(.g-pad--actions)'));
+          const acts = rect(t.querySelector('.g-pad--actions'));
+          const bad = btns.filter(([, r]) => r.left < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5).map(([k]) => k);
+          if (walk.right > acts.left) bad.push('the walk pad runs into the actions');
+          const a = btns.filter(([k]) => !['left', 'right'].includes(k));
+          for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) {
+            const p = a[i][1], q = a[j][1];
+            if (p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) bad.push(a[i][0] + ' overlaps ' + a[j][0]);
+          }
+          t.hidden = was;
+          done(bad.join(', '));
+        })))`);
+        expect(fit === '', `the touch pads at ${w}x${h}: ${fit}`);
+      }
+      await cdp.send('Emulation.clearDeviceMetricsOverride');
+
+      await cdp.evaluate<void>(`(() => {
+        window.__game?.exit();
+        for (const k of Object.keys(localStorage)) if (k.startsWith('yf:adventure:backup:')) localStorage.removeItem(k);
+        localStorage.removeItem('yf:adventure');
+      })()`);
+      await cdp.send('Page.navigate', { url: baseUrl });
+      await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'title after the skills');
+      return 'old save carries the Arc; arc over the head, phantom cut, bolt, guard and stun; cooldown, HUD chip, LB, touch label and phone fit';
+    });
+
+
     const elapsed = Date.now() - startedAt;
     if (elapsed > TOTAL_BUDGET_MS) {
       throw new Error(`Smoke test exceeded ${TOTAL_BUDGET_MS} ms budget (${elapsed} ms).`);
     }
-    console.log(`smoke: 12/12 passed in ${(elapsed / 1000).toFixed(2)} s`);
+    console.log(`smoke: 13/13 passed in ${(elapsed / 1000).toFixed(2)} s`);
   });
 }
 

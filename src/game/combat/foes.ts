@@ -62,6 +62,14 @@ export abstract class Foe {
     return false;
   }
 
+  /** Seconds left stunned by a Shield Bash (T-048): Game skips its turn, so it neither moves nor attacks. */
+  stunT = 0;
+
+  /** Thrown back by a Rising Arc (T-048), whatever it was doing. Returns whether it staggered; most foes stand firm. */
+  stagger(_dir: number, _vx: number): boolean {
+    return false;
+  }
+
   abstract hurtbox(): Box | null;
   /** The live part of an attack, if one is happening this frame. */
   attackBox(): Box | null {
@@ -247,6 +255,15 @@ export class Skeleton extends Foe {
       this.facing = -dir;
       this.poise = SKELETON.hit.poiseCooldown;
     }
+    return true;
+  }
+
+  stagger(dir: number, vx: number): boolean {
+    if (this.dead || this.state === 'dormant' || this.state === 'rise') return false;
+    this.set('hurt');
+    this.b.vx = dir * vx;
+    this.facing = -dir;
+    this.poise = SKELETON.hit.poiseCooldown;
     return true;
   }
 

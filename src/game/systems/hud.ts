@@ -6,6 +6,7 @@
  */
 import { ATLAS_URL, FRAMES } from '../../generated/atlas.ts';
 import { RELICS } from '../data/relics.ts';
+import type { SkillId } from '../data/skills.ts';
 
 const ATLAS_W = 512;
 
@@ -36,6 +37,8 @@ export interface HudState {
   ward: number;
   souls: number;
   relics: readonly string[];
+  /** The class skill (T-048), where it can be used: its key on the device used last ('' on touch), and the share of its cooldown left. */
+  skill?: { id: SkillId; name: string; key: string; left: number } | null;
 }
 
 export const RELIC_NAMES: Record<string, string> = {
@@ -51,6 +54,10 @@ export class Hud {
   private souls: HTMLElement;
   private soulCount: HTMLElement;
   private relics: HTMLElement;
+  private skill: HTMLElement;
+  private skillIcon: HTMLElement;
+  private skillCd: HTMLElement;
+  private skillKey: HTMLElement;
   private boss: HTMLElement;
   private bossName: HTMLElement;
   private bossFill: HTMLElement;
@@ -70,7 +77,16 @@ export class Hud {
     this.souls.append(sprite('prop.soul.1', 2), this.soulCount);
     this.relics = document.createElement('span');
     this.relics.className = 'g-relics';
-    this.stats.append(this.hearts, this.souls, this.relics);
+    this.skill = document.createElement('span');
+    this.skill.className = 'g-skill';
+    this.skill.setAttribute('role', 'img');
+    this.skillIcon = sprite('skill.rising-arc', 2, 'g-skill-icon');
+    this.skillCd = document.createElement('i');
+    this.skillCd.className = 'g-skill-cd';
+    this.skillKey = document.createElement('b');
+    this.skillKey.className = 'g-skill-key';
+    this.skill.append(this.skillIcon, this.skillCd, this.skillKey);
+    this.stats.append(this.hearts, this.skill, this.souls, this.relics);
     root.querySelector('.g-area')?.append(this.stats);
 
     this.boss = document.createElement('div');
@@ -84,12 +100,27 @@ export class Hud {
   }
 
   update(s: HudState): void {
-    const key = `${s.visible}|${s.hearts}|${s.hp}|${s.maxHp}|${s.ward}|${s.souls}|${s.relics.join(',')}`;
+    const sk = s.skill;
+    // The cooldown redraws in twentieths, so the DOM changes four times a second while it drains.
+    const key = `${s.visible}|${s.hearts}|${s.hp}|${s.maxHp}|${s.ward}|${s.souls}|${s.relics.join(',')}|${sk ? `${sk.id},${sk.key},${Math.ceil(sk.left * 20)}` : ''}`;
     if (key === this.key) return;
     this.key = key;
     this.stats.hidden = !s.visible;
     if (!s.visible) return;
     this.hearts.hidden = !s.hearts;
+    this.skill.hidden = !sk;
+    if (sk) {
+      const ready = sk.left <= 0;
+      if (this.skill.dataset.skill !== sk.id) {
+        this.skill.dataset.skill = sk.id;
+        paint(this.skillIcon, `skill.${sk.id}`, 2);
+      }
+      this.skill.classList.toggle('is-ready', ready);
+      this.skillCd.style.height = `${Math.ceil(sk.left * 20) * 5}%`;
+      this.skillKey.textContent = sk.key;
+      this.skillKey.hidden = !sk.key;
+      this.skill.setAttribute('aria-label', ready ? `${sk.name} ready${sk.key ? ` (${sk.key})` : ''}` : `${sk.name} recharging`);
+    }
     const total = s.maxHp + s.ward;
     while (this.hearts.children.length < total) this.hearts.append(sprite('prop.hud-heart.0', 3, 'g-heart'));
     while (this.hearts.children.length > total) this.hearts.lastElementChild?.remove();

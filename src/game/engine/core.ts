@@ -63,7 +63,7 @@ export class Loop {
 }
 
 // ── Input ─────────────────────────────────────────────────────────────────
-export type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'interact' | 'attack' | 'dash' | 'map' | 'help' | 'back';
+export type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'interact' | 'attack' | 'dash' | 'skill' | 'map' | 'help' | 'back';
 
 const KEYS: Record<string, Action> = {
   ArrowLeft: 'left',
@@ -85,6 +85,7 @@ const KEYS: Record<string, Action> = {
   KeyC: 'dash',
   ShiftLeft: 'dash',
   ShiftRight: 'dash',
+  KeyR: 'skill',
   KeyM: 'map',
   KeyH: 'help',
   Escape: 'back',

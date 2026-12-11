@@ -137,7 +137,7 @@ export class PadReader {
   }
 }
 
-/** What each button does in play (D-035): X, A and B sit like J, K and L; RB and RT also dash. */
+/** What each button does in play (D-035): X, A and B sit like J, K and L; RB and RT also dash; LB and LT cast the class skill (T-048). */
 export const PAD_ACTIONS: Readonly<Partial<Record<PadButton, Action>>> = Object.freeze({
   a: 'jump',
   b: 'dash',
@@ -145,6 +145,8 @@ export const PAD_ACTIONS: Readonly<Partial<Record<PadButton, Action>>> = Object.
   y: 'interact',
   rb: 'dash',
   rt: 'dash',
+  lb: 'skill',
+  lt: 'skill',
   view: 'map',
   left: 'left',
   right: 'right',

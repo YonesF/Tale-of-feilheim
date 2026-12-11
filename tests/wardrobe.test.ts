@@ -68,12 +68,12 @@ test('the panel marks the worn cape, locks what is too dear, and escapes its not
   assert.equal(focused.match(/data-autofocus/g)?.length, 1);
 });
 
-test('the stall has its own row below every other atlas frame', () => {
+test('the stall has a row of its own: every other frame ends above it or starts below it', () => {
   const stall = FRAMES['prop.capestall.0'];
   assert.ok(stall, 'prop.capestall.0 is in the atlas');
   assert.deepEqual(stall.slice(2), [44, 42]);
   for (const [name, f] of Object.entries(FRAMES)) {
-    if (name !== 'prop.capestall.0') assert.ok(f[1] + f[3] < stall[1], `${name} reaches the stall's row`);
+    if (name !== 'prop.capestall.0') assert.ok(f[1] + f[3] < stall[1] || f[1] > stall[1] + stall[3], `${name} reaches the stall's row`);
   }
 });
 
