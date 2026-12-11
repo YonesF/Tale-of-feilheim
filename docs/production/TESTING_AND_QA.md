@@ -10,7 +10,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
 | Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1, player settings, gamepad input, control prompts, seeded RNG, font licences, Aurelheim's knight barks, one-way platforms | `[IMPLEMENTED]`, 154 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
-| Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, the character creator (T-045), movement, Map/Esc panel, Esc pause menu → Return to title → second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + 4 pause views + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), pause menu / settings / persistence / live reduced-motion & screen-shake / panel-key & held-Esc checks, and full gamepad play/menus/prompts/focus-rings/disconnect, no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008, T-009, T-010, T-045 |
+| Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, the character creator (T-045), the main menu (T-047), movement, Map/Esc panel, Esc pause menu → Return to title → second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + 4 pause views + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), pause menu / settings / persistence / live reduced-motion & screen-shake / panel-key & held-Esc checks, and full gamepad play/menus/prompts/focus-rings/disconnect, no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008, T-009, T-010, T-045, T-047 |
 | Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames), seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes), 6-segment seeded obstacle trace (`372` frames), 8-segment seeded interaction trace (`81` frames) and full-descent seed replay (`browser.seedTrace`, 3 fresh pages) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-011, T-023–T-028, T-032, T-033 |
 | Performance benchmark | `npm run perf` (`scripts/perf.ts`, headless Chromium/Edge over CDP) | Frame rate, update and render times and the worst frame in the five benchmark scenes at 1× and 4× CPU, a save write's time, and `loop.perf` against the frames' own timings | `[IMPLEMENTED]` (T-012); budgets reported, not enforced |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
@@ -388,10 +388,10 @@ Tests load the real modules and the committed atlas (`src/generated/atlas.ts`, `
 via `localStorage['yf:sound'] = 'off'` (plus `--mute-audio`), and drives the page over the Chrome DevTools Protocol
 using Node 24's built-in `WebSocket` and `fetch`.
 
-It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies ten steps in order
-(budget: under 60 s; runs in ~21 s locally, up from ~18 s for nine steps):
+It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies eleven steps in order
+(budget: under 60 s; runs in ~22 s locally, up from ~21 s for ten steps):
 
-1. The title screen loads cleanly with "Tale of Feiliheim" and the Begin button.
+1. The title screen loads cleanly with "Tale of Feiliheim" and its leading menu button (`[data-start]`).
 2. The first Begin opens "Start your adventure" (T-045) without saving; Back returns to Begin; every class and
    appearance control changes the preview at three viewport sizes; Begin starts play, and a reload keeps a saved
    Bulwark's look and six hearts.
@@ -434,6 +434,10 @@ It fails on any `console.error`, uncaught exception, or failed HTTP/network load
    window focus before real input), `B` leaves it without saving, and d-pad + `A` make a wanderer.
 10. Existing saves skip the creator and keep their progress: v1 without a look, a v0 migration, newer and corrupted
     saves, and a save that appears while the creator is open (Begin rechecks).
+11. The main menu (T-047): a fresh title leads with New game and offers no Continue; Credits name every font, link a
+    licence file that loads, make the menu inert and close on Esc back to their button; title Settings persist under
+    the game's name; a journey shows Continue, its summary line and New game; "Keep my journey" and the creator's Back
+    change nothing; Begin on the creator backs the old journey up once and starts from nothing with the new look.
 
 ## Balance measurement `[IMPLEMENTED]`
 
@@ -622,8 +626,8 @@ Run it before marking a gameplay or UI task done; skip the parts the change cann
     the pressure plate opens its gate.
 11. Aldric: Phase II dialogue, then the defeat sequence; wake in Feilheim with "The memory fades."
 12. Reload the page: progress (souls, relics, chests, guardian) persists.
-13. Exit to the title through Return to title in the pause menu and through the map's button, and press Begin again:
-    both work twice in a row.
+13. Exit to the title through Return to title in the pause menu and through the map's button, and press Continue
+    again: both work twice in a row.
 14. Resize the browser window during play and while the pause menu is open: the canvas rescales cleanly, the camera
     re-frames, both vignettes rebuild and the pause frame stays inside the viewport without errors or distortion.
 15. Pause menu and settings (T-009):
@@ -635,7 +639,8 @@ Run it before marking a gameplay or UI task done; skip the parts the change cann
     - holding Esc does not make it flicker;
     - over a dialogue, the dialogue carries on after Resume.
 16. Gamepad (T-010, D-035) — with a gamepad alone (a real controller, or smoke step 9's stand-in):
-    - `A` or `Menu` begins on the title screen, and prompts name the pad's buttons;
+    - the d-pad walks the main menu, `A` chooses, `Menu` continues, `B` closes its panels, and prompts name the
+      pad's buttons;
     - walk (left stick or d-pad), jump (`A`), strike (`X`) and dash (`B`, `RB`, `RT`); triggers count only past half;
     - `Y` talks, `A` advances and `B` ends a dialogue; `Menu` pauses over it;
     - pause menu: d-pad/left stick, `A`, `B`, `LB`/`RB` and `◀ ▶` on settings, with a visible focus ring; held d-pad

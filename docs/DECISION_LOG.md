@@ -51,6 +51,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-034 | 2026-12-09 | Pause menu, settings and menu components: HUD Menu button replaces Return to title and sound toggle; four volume sliders (`music`/`effects`/`ambience` buses into `master`, quadratic gain) + screen shake + reduced motion override stored in `yf:settings` (`yf:sound = 'off'` kept as mute request); reusable `widgets.ts` components and `pause.ts` three-view menu | Implemented |
 | D-035 | 2026-12-09 | Gamepad support: standard-mapping Gamepad API reader with shared newest-listener poller, Xbox-named layout in play and menus (`GameUI.padNav()`), live device-used-last prompts (`prompts.ts`, `pad-prompt.png`), `<html data-pad>` focus rings, Begin by pad, and auto-pause on disconnect | Implemented |
 | D-036 | 2026-12-11 | Classes and looks: four classes named for the skill branches (Blade, Wind, Ember, Bulwark) chosen at the start, each with an outfit, a helm and a small stat lean; hair, face, skin and capes as layers stacked over the atlas's hero frames | Implemented (T-044) |
+| D-037 | 2026-12-11 | The main menu: Continue · New game · Settings · Credits replace the single Begin button; New game asks first and copies the old journey to a backup before writing the new one; save slots stay in M2 | Implemented (T-047) |
 
 ### D-001: A standalone game project
 
@@ -659,6 +660,31 @@ The places stay; the portfolio panels go.
   - `[LIMITATION]` Hair and face are drawn on a 20 × 24 sprite, so they read as a few pixels in play; the creator
     screen shows them enlarged. The classes change no attack or animation. Smoke step 2 checks a
     Bulwark's six hearts in the browser (T-045).
+
+### D-037: The main menu (T-047)
+
+- **Approval:** the owner asked on 2026-12-11 to "fix the main menu, follow the MD files". Of the menu the docs name
+  (Continue · New game · Save slots · Settings · Credits), the owner chose all but save slots, which stay in M2.
+- **What:**
+  - **Menu (`index.html`, `src/main.ts`, `src/game/systems/title.ts`):** `[data-start]` leads: Continue when a
+    journey is stored (or one was played this visit without storage), else New game, which opens the creator. With a
+    journey, a line under Continue names its class, souls, relics and the day it was saved (`titleState()`, read-only),
+    and a second New game follows. Settings and Credits come last.
+  - **New game over a journey:** a question first, "Keep my journey" focused. Start anew opens the creator; its Back
+    changes nothing. Its Begin calls `startOver()` (`systems/save.ts`), which copies the stored text, readable or not,
+    to `yf:adventure:backup:replaced:<ISO>` and then writes a fresh Save v1 with the chosen look. If the copy or the
+    write fails, the journey stays and the title says so; with nothing stored and no storage, the look lives in memory.
+    Achievements (`yf:ach`) and settings (`yf:settings`) stay.
+  - **Panels:** Settings (`renderSettings()` with the game's name as its kicker), Credits and the question open in the
+    game's panel frame over the title, built on open and removed on close, so the game's own `.g-panel` stays the only
+    one. The menu is `inert` behind them; Esc, `B` and Back close them and return focus.
+  - **Input:** the arrows walk the menu; the pad's d-pad walks it, `A` chooses, `Menu` presses the leading button,
+    `B` closes a panel and `LB`/`RB` switch the settings tabs.
+- **Consequences:**
+  - The single Begin button is gone; every harness still starts with `[data-start]`.
+  - `tests/title.test.ts` (10) and smoke step 11 guard it (breaks `M1`–`M7`, `S1`–`S5`).
+  - `[LIMITATION]` One journey: a replaced one survives only as a backup key, with no way to restore it in the game.
+    Save slots (M2) replace that. The credits list the fonts; the full credits with every asset's provenance are M8.
 
 ### D-014: Seeded randomness for gameplay (T-011)
 

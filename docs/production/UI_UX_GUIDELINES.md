@@ -5,9 +5,25 @@ Visual rules for the world: [ART_DIRECTION.md](ART_DIRECTION.md).
 
 ## Today `[IMPLEMENTED]`
 
+### Main menu (T-047, D-037)
+
+The title screen's menu, in `index.html`, `src/main.ts` and `src/game/systems/title.ts`:
+
+| Item | Shown | Does |
+| --- | --- | --- |
+| Continue | A journey is stored, or one was played this visit | Plays it. A line under it names the class, souls, relics and the day it was saved |
+| New game | Always (it leads when there is no journey) | Opens the creator. Over a journey it asks first; Begin backs the old journey up, then starts anew |
+| Settings | Always | The pause menu's Settings (volumes, screen shake, reduced motion), under the game's name |
+| Credits | Always | The game's maker, the fonts and their licences, and a link to `licenses/` |
+
+The leading item is `[data-start]` and has focus. Settings, Credits and the New game question open in the game's
+panel frame over the title, with the menu inert behind them; Esc, gamepad `B` and Back close them and return focus.
+The arrows and the d-pad walk the menu, Enter and `A` choose, and `Menu` presses the leading item. Save slots wait
+for M2. Feature criteria and checks: [T-047](../features/T-047-main-menu.md).
+
 ### Start your adventure (T-045, D-036)
 
-The title's Begin button opens `src/game/systems/creator.ts` on a fresh adventure. Choose Blade, Wind, Ember or
+The title's New game opens `src/game/systems/creator.ts` on a fresh adventure. Choose Blade, Wind, Ember or
 Bulwark (each card names its small stat lean), hair style and colour, face, skin tone and the class helm. The
 enlarged pixel preview uses the same recoloured hero layers as play. A helm covers hair and face; their choices
 are kept when it is toggled. A new character starts without a cape; buying and wearing capes is T-046.
@@ -109,8 +125,7 @@ and others).
   let clicks and taps pass through. `[LIMITATION]` On touch, toasts visually cover the bottom touch pads for a few
   seconds per unlock (taps still pass through; tracked in TD-032).
 - **Portfolio leftovers:** the "Adventure Mode" kicker, and panel buttons linking to the website (TD-008).
-- **Missing:** button glyphs (Steam Input, M8; the gamepad gets Xbox names in text), a main menu, save slots, text
-  scaling.
+- **Missing:** button glyphs (Steam Input, M8; the gamepad gets Xbox names in text), save slots, text scaling.
 
 ## Principles `[PROPOSED]`
 
@@ -137,13 +152,13 @@ and others).
 | Start your adventure | M1 (T-045) `[IMPLEMENTED]` | Class and appearance choices with an enlarged preview; first adventure only (D-036) |
 | Pause menu | M1 (T-009) `[IMPLEMENTED]` | Resume · Settings · Controls · Return to title (D-034) |
 | Settings | M1 basic `[IMPLEMENTED]` (T-009), M8 full | M1: four audio volumes, screen shake on/off and the reduced motion override (`System` / `On` / `Off`) (D-034). Later (M8): text size, display, resolution, fullscreen (desktop), key rebinding |
-| Main menu | M2 | Continue · New game · Save slots · Settings · Credits. It replaces the single Begin button |
+| Main menu | M1 (T-047) `[IMPLEMENTED]`, slots M2 | Continue · New game · Settings · Credits replace the single Begin button (D-037); save slots in M2 |
 | Inventory and equipment | M2 | [../design/INVENTORY_SYSTEM.md](../design/INVENTORY_SYSTEM.md) |
 | Shop, Blacksmith | M2 | Buy, sell, upgrade, compare |
 | Quest log | M2 | [../design/QUEST_SYSTEM.md](../design/QUEST_SYSTEM.md) |
 | Character and skill tree | M3 | Attributes, nodes, respec |
 | Achievements list | M8 | Reuse the dialog pattern in `scripts/achievements.ts` (unused today, TD-014) |
-| Credits | M8 | Including font and asset licences |
+| Credits | M1 basic `[IMPLEMENTED]` (T-047), M8 full | M1: the maker and the font licences on the main menu. M8: every asset's provenance |
 
 **Implementation:** `src/game/systems/widgets.ts` provides list, slider, switch, choice, tabs and focus navigation
 (`moveFocus()`, `stepControl()`, `stepTabs()`), built with the pause menu and ready to reuse; a grid component is still

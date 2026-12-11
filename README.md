@@ -45,7 +45,7 @@ In development, `window.__game` gives the running game for debugging (stripped f
 Taken from the portfolio repository (`YonesF/Portfolio`, branch `redesign-dark-fantasy`, commit `e6b192b`).
 The game code is unchanged except for what only made sense inside the website:
 
-- A title screen replaces the website. Return to title in the pause menu (`Esc` or `Menu`) and the map's button now lead back to the title screen.
+- A title screen with a main menu (Continue, New game, Settings, Credits) replaces the website. Return to title in the pause menu (`Esc` or `Menu`) and the map's button now lead back to the title screen.
 - The panels' "Open in portfolio" buttons open that section of the live portfolio
   (https://yonesf.github.io/Portfolio/) in a new tab instead of scrolling the page behind the game.
 - The art build paints only the game's art (no favicons from the photo, share image or website art),

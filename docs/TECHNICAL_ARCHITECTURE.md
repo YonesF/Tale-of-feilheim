@@ -21,8 +21,8 @@ Checked against the code on 2026-12-07. Every section is `[IMPLEMENTED]` unless 
 ## Repository layout
 
 ```text
-index.html               title screen, game stage, toast host
-src/main.ts              boot: CSS, art URLs, icon sprite, Begin/quit flow
+index.html               title screen and main menu, game stage, toast host
+src/main.ts              boot: CSS, art URLs, icon sprite, the main menu, creator, start and quit flow
 src/game/
   index.ts               startAdventure(): inject game.css, load images, new Game
   game.ts                class Game: loop, simulation orchestration, camera, buildArea()/enter(), Aldric/Aurelheim glue, UI glue
@@ -31,7 +31,7 @@ src/game/
   data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables), looks.ts (classes, looks and leans)
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
-  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v1), look.ts (the wanderer's look), creator.ts (Start your adventure)
+  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v1), look.ts (the wanderer's look), creator.ts (Start your adventure), title.ts (main menu state, credits, the New game question)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
 src/scripts/             settings.ts (SettingsV1), sound.ts (volume buses), achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
@@ -42,7 +42,7 @@ scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, per
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
 public/licenses/         the fonts' licence texts and README.txt, copied into every build
-tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, barks.test.ts, combat.test.ts, foe-registry.test.ts, gamepad.test.ts, licenses.test.ts, looks.test.ts, oneway.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, traps.test.ts, balance-baseline.json
+tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, balance.test.ts, barks.test.ts, combat.test.ts, foe-registry.test.ts, gamepad.test.ts, licenses.test.ts, looks.test.ts, oneway.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, title.test.ts, traps.test.ts, balance-baseline.json
 ```
 
 ## Runtime flow
@@ -50,11 +50,15 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
 1. **Boot** (`src/main.ts`):
    - imports the fonts, the tokens and the base CSS;
    - sets a `--art-<name>` CSS variable for each generated art file and injects the UI icon sprite;
-   - wires the **Begin** button.
-2. **Start** (`start()` in `main.ts`):
+   - wires the main menu (T-047, D-037): `refreshMenu()` reads the save without writing (`titleState()` in
+     `systems/title.ts`) and labels `[data-start]` Continue or New game; Settings, Credits and the New game question
+     open as panels over the title.
+2. **Start** (`play()` and `create()` in `main.ts`):
    - hides the title and shows the stage;
-   - reads the save without writing: a fresh adventure opens `createCharacter()` (`systems/creator.ts`, T-045),
-     while existing saves enter play directly, including legacy saves without a look;
+   - New game on a fresh adventure opens `createCharacter()` (`systems/creator.ts`, T-045); Continue enters play
+     directly, including legacy saves without a look;
+   - New game over a journey opens the creator too; its Begin calls `startOver()` (`systems/save.ts`), which backs the
+     journey up before writing a fresh save with the look, and leaves it untouched if either step fails;
    - creator Back tears down its input listeners and returns to the title without saving; creator Begin passes its
      `HeroLook` into `startAdventure(stage, { onExit: quit, usingPad, seed, look })`;
    - rechecks storage at Begin, and `Game` accepts a new look only when its own save load is still fresh;
@@ -252,6 +256,7 @@ update code and its defeat sequence still live in `Game` (TD-005).
 | `yf:adventure` | `SaveManager` (`src/game/systems/save.ts`) | The adventure save, JSON (`SaveV1`, below) |
 | `yf:adventure:backup:v0` | `SaveStore` (`src/game/systems/save.ts`) | Untouched copy of the legacy v0 save, kept on first v0 → v1 migration |
 | `yf:adventure:backup:corrupted:<ISO>` | `SaveStore` (`src/game/systems/save.ts`) | Timestamped untouched copy of each unreadable save |
+| `yf:adventure:backup:replaced:<ISO>` | `startOver()` (`src/game/systems/save.ts`) | Timestamped untouched copy of a journey that New game replaced (T-047) |
 | `yf:ach` | `scripts/achievements.ts` | A JSON array of unlocked achievement ids |
 | `yf:settings` | `scripts/settings.ts` | Player settings JSON (`SettingsV1`: four volumes, `screenShake`, `motion`) |
 | `yf:sound` | `scripts/settings.ts`, `scripts/sound.ts` | Legacy: `'off'` is a mute request, turned into master 0 at load and removed (stops new sounds at once) |
@@ -293,6 +298,8 @@ interface SaveV1 {                     // src/game/systems/save.ts
   drafts; `Game` applies `GameOptions.look` only to a fresh save, through the existing optional `character.look`.
   Existing saves retain their look, or the original Blade when absent. The title keeps a chosen look in memory
   after starting so returning to play still uses it when storage is unavailable.
+- **New game (T-047, D-037):** `startOver(store, look)` returns `started`, `unwritable` (nothing stored and storage
+  cannot write: the look stays in memory) or `kept` (the backup or the write failed, so nothing changed).
 - `[LIMITATION]` One save slot in browser storage today; multiple slots and Steam Cloud arrive in later milestones.
 
 ## Build and assets

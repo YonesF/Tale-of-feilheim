@@ -111,14 +111,15 @@ The order to build them in, with reasons: [SYSTEM_DEPENDENCIES.md](SYSTEM_DEPEND
 ## Player flow and UI
 
 - **Today** `[IMPLEMENTED]`:
-  - The title screen, then Begin (by click, keyboard or gamepad `A`/`Menu`), then the game.
+  - The title screen's main menu (Continue · New game · Settings · Credits, T-047), then "Start your adventure" for a
+    new game (T-045), then the game.
   - In the game: the HUD, the minimap, dialogue, title cards, content panels, the map (M / `View`), help (H) and the
     pause menu (Esc / `Menu`).
   - A standard gamepad plays the game and works every menu, and prompts name the device used last (T-010, D-035).
   - Esc closes a panel or opens the pause menu (Resume, Settings, Controls, Return to title). There is a single save
-    and no menu for it.
+    (New game backs the old one up before replacing it).
 - **Target** `[PROPOSED]`:
-  - A main menu: continue, new game, save slots, settings, credits.
+  - Save slots on the main menu.
   - Inventory and character screens, and shop screens, all usable with a controller.
   - Details: [production/UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md).
 

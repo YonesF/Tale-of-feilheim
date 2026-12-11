@@ -83,7 +83,7 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 
 | Field | Content |
 | --- | --- |
-| Status | **In progress** (T-001, T-015, T-002–T-013, T-016, T-018–T-020, T-023–T-045 done; M1 criteria 1–9 met, with real controller `[VALIDATE]` on 6–7) |
+| Status | **In progress** (T-001, T-015, T-002–T-013, T-016, T-018–T-020, T-023–T-045 and T-047 done; M1 criteria 1–9 met, with real controller `[VALIDATE]` on 6–7) |
 | Next tasks | None queued: T-014 waits on Q-013 and T-017 on the owner (TD-014), in [CURRENT_TASKS.md](CURRENT_TASKS.md); M2 waits on Q-002–Q-005 |
 
 ## M2: Vertical slice, Feilheim complete (Phase 2)
@@ -104,7 +104,7 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 - 1–2 new crypt enemies, 2–3 elite modifiers and a mini-boss.
 - Descent v1: the crypt as a chamber set with seeded assembly, a choice of 3 blessings, and the death rules of D-009.
 - The realm module interface, with Aurelheim moved behind it (TD-005).
-- A main menu with save slots.
+- Save slots on the main menu (the menu itself is T-047, done in M1).
 - Music for Feilheim and the crypt.
 - String tables for all new text.
 - A playtest round with 5–10 people outside the project.

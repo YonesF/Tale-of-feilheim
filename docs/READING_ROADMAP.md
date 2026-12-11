@@ -19,8 +19,9 @@ trace), T-034 (the hurt pose on the hit frame; TD-022 paid), T-035 (tests for `d
 (tests for the entity glows), T-037 (a test that reduced motion reaches every system that draws), T-038 (tests
 for the crypt moon and the interior backdrop), T-039 (tests for the tiles `buildCaches()` picks), T-040 (tests
 for the crypt's back wall), T-041 (tests for Aurelheim's tiles, posts and shading), T-042 (the art build's time,
-measured), T-043 (Aurelheim's sky, mountains, soil and walls repainted), T-044 (classes and the wanderer's look) and T-045
-(the "Start your adventure" screen) are done, so M1's acceptance criteria are met and its P2 clean-ups are finished.
+measured), T-043 (Aurelheim's sky, mountains, soil and walls repainted), T-044 (classes and the wanderer's look), T-045
+(the "Start your adventure" screen) and T-047 (the main menu) are
+done, so M1's acceptance criteria are met and its P2 clean-ups are finished.
 **Next: Stage 2 (Q-002–Q-005) before M2**; T-014 and T-017 in Stage 3 wait on Q-013 and TD-014.
 Update this line when a stage or a milestone is done.
 

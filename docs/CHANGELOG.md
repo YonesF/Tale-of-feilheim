@@ -3,6 +3,36 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-11: The main menu (T-047)
+
+### Added
+
+- `src/game/systems/title.ts`: `titleState()` (a read-only summary of the stored journey), the New game question and
+  the credits (D-037).
+- `startOver()` and `SAVE_BACKUP_REPLACED_PREFIX` in `src/game/systems/save.ts`: New game copies the old journey to a
+  `replaced` backup before writing the new one, and never overwrites a journey it could not copy.
+- `tests/title.test.ts` (10 tests) and smoke step 11.
+
+### Changed
+
+- `index.html`, `src/main.ts` and `src/styles/base.css`: Continue · New game · Settings · Credits replace Begin, with
+  a summary line and panels over the title; keyboard and gamepad walk the menu.
+- `src/game/index.ts`: `injectGameStyles()`, so the title's panels use the game's styles.
+- `src/game/systems/pause.ts`: `renderSettings()` takes the kicker, so title Settings show the game's name.
+- Docs: `docs/features/T-047-main-menu.md`, `docs/production/UI_UX_GUIDELINES.md`, `docs/DECISION_LOG.md` (D-037),
+  `docs/GAME_DESIGN_DOCUMENT.md`, `docs/TECHNICAL_ARCHITECTURE.md`, `docs/SYSTEM_DEPENDENCIES.md`,
+  `docs/production/TESTING_AND_QA.md`, `docs/production/STEAM_RELEASE_CHECKLIST.md`, `docs/PROJECT_AUDIT.md`,
+  `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`,
+  `README.md`, `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 174/174 pass, and each of the 7 breaks `M1`–`M7` fails a new test.
+  `npm run build`: clean. `npm run smoke`: 11/11 pass in about 22 s, and each of the 5 breaks `S1`–`S5`
+  fails it.
+  `npm run measure`: exact match with the unchanged baseline. `npm run perf`: every scene within budget.
+- The menu, the New game question, Credits and Settings inspected at 1280 × 720 and 360 × 640.
+
 ## 2026-12-11: Start your adventure (T-045)
 
 ### Added

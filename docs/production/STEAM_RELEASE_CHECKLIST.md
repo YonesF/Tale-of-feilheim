@@ -24,8 +24,8 @@ the integration itself happens in M9.
 | Error handling, crash prevention | A load failure shows a message and a way back | M1: no silent save loss | M8: an error boundary around the loop; crash logs in the desktop build | Desktop wrapper |
 | Onboarding, tutorials | A safe start, one-time tips, diegetic hints | M2: the vertical slice's first hour | M8 | — |
 | Pause menu | Built in T-009 (`Resume`, `Settings`, `Controls`, `Return to title`; D-034) | M1: T-009 (done) | — | UI components |
-| Professional main menu | A title screen with Begin | M2: continue, new game, slots, settings | M8: polish | Save slots |
-| Credits | None | — | M8 | Asset provenance |
+| Professional main menu | Continue, New game, Settings, Credits (T-047) | M2: save slots | M8: polish | Save slots |
+| Credits | The maker and the font licences (T-047) | — | M8 | Asset provenance |
 | Asset licensing | Fonts unrecorded; third-party logos and personal data present | M1/M2: Q-002 and the provenance table | M8: audit | [ASSET_MANAGEMENT.md](ASSET_MANAGEMENT.md) |
 | Production-ready builds | `vite build` for the web | M3: desktop spike | M9: signed desktop builds for Windows (and Linux/Steam Deck; macOS optional) | D-013 |
 | Release testing | — | M2: playtests | M9: a full test plan, Steam Deck verification, a staged release | — |

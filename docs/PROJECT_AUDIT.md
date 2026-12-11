@@ -57,7 +57,8 @@ doc describes the newer state.
 
 ## Architecture summary
 
-`src/main.ts` shows the title screen. **Begin** calls `startAdventure()` in `src/game/index.ts`, which loads six
+`src/main.ts` shows the title screen and its main menu (T-047). **Continue**, or the creator's Begin, calls
+`startAdventure()` in `src/game/index.ts`, which loads six
 images and creates a `Game`. `Game` owns a fixed-step `Loop` (1/60 s, up to 5 catch-up steps, render interpolation)
 and the input, renderer, particles, lighting, HUD and DOM UI. Areas are data (`AreaDef`: ASCII tile rows plus entity
 lists) that `Game.buildArea()` turns into a physics grid, entities, foes and render caches. Foes subclass `Foe` and
@@ -97,7 +98,7 @@ Full detail: [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md).
 | Achievements | `[PARTIAL]` | `scripts/achievements.ts`, `content/achievements.ts` | 15 defined, 12 reachable. Toasts render behind the game (BUG-002). No list view |
 | Sound effects | `[IMPLEMENTED]` | `scripts/sound.ts` | 42 synthesised effects (one, `blade`, is never played), ambient wind, one on/off toggle |
 | Music | `[PARTIAL]` | `aurelheim/audio.ts` | Procedural mood music in Aurelheim only. Feilheim and the crypt have none |
-| Title screen | `[IMPLEMENTED]` | `index.html`, `src/main.ts` | Begin, load error message, return to title |
+| Title screen | `[IMPLEMENTED]` | `index.html`, `src/main.ts`, `src/game/systems/title.ts` | Main menu (Continue, New game, Settings, Credits; T-047), load error message, return to title |
 | Pause menu, settings | **missing** | — | Panels pause the game, but there is no pause menu and the sound toggle is the only setting |
 | Art pipeline | `[IMPLEMENTED]` | `scripts/` | Procedural painters → PNG atlases and typed frame maps, byte-identical on every run |
 | Tests | `[PARTIAL]` | `tests/` | 15 Node tests on combat fairness, physics and level geometry. No browser, save or UI tests |
