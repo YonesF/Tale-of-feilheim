@@ -52,6 +52,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-035 | 2026-12-09 | Gamepad support: standard-mapping Gamepad API reader with shared newest-listener poller, Xbox-named layout in play and menus (`GameUI.padNav()`), live device-used-last prompts (`prompts.ts`, `pad-prompt.png`), `<html data-pad>` focus rings, Begin by pad, and auto-pause on disconnect | Implemented |
 | D-036 | 2026-12-11 | Classes and looks: four classes named for the skill branches (Blade, Wind, Ember, Bulwark) chosen at the start, each with an outfit, a helm and a small stat lean; hair, face, skin and capes as layers stacked over the atlas's hero frames | Implemented (T-044) |
 | D-037 | 2026-12-11 | The main menu: Continue · New game · Settings · Credits replace the single Begin button; New game asks first and copies the old journey to a backup before writing the new one; save slots stay in M2 | Implemented (T-047) |
+| D-038 | 2026-12-11 | The Cloakwright's stall: a stand at the end of the Smith's row sells the five capes for souls; one press buys and wears, owned capes are free to swap, and bought capes live in `yf:capes`, outside the journey, so a New game keeps them for the creator | Implemented (T-046) |
 
 ### D-001: A standalone game project
 
@@ -653,7 +654,8 @@ The places stay; the portfolio panels go.
   - **Save:** the optional `character.look`, absent until a character is made and cleaned field by field on load. A
     save from before T-044 has none and plays as today's wanderer. `GameOptions.look` passes a new character's look in.
 - **Consequences:**
-  - The "Start your adventure" screen (T-045, done 2026-12-11) and buying capes with souls (T-046) build on this.
+  - The "Start your adventure" screen (T-045, done 2026-12-11) and buying capes with souls (T-046, done 2026-12-11,
+    D-038) build on this.
   - `tests/looks.test.ts` (8) and one test each in `tests/player.test.ts` and `tests/pickups.test.ts` guard the
     data, the save field, the layer order, the recolour and the sheet against the atlas (`N1`–`N9`).
   - `npm run measure` is unchanged: every trace uses the default look.
@@ -685,6 +687,32 @@ The places stay; the portfolio panels go.
   - `tests/title.test.ts` (10) and smoke step 11 guard it (breaks `M1`–`M7`, `S1`–`S5`).
   - `[LIMITATION]` One journey: a replaced one survives only as a backup key, with no way to restore it in the game.
     Save slots (M2) replace that. The credits list the fonts; the full credits with every asset's provenance are M8.
+
+### D-038: The Cloakwright's stall (T-046)
+
+- **Approval:** D-036 set that capes stay locked until bought with souls. On 2026-12-11 the owner chose where: "a
+  little stand in the city", named by us (the Cloakwright), and that bought capes are kept through a New game.
+- **What:**
+  - **The stall (`world/areas.ts`, `scripts/art/cloakwright.ts`):** a `stall` entity at the east end of the
+    Smith's row (column 96), with a plum awning, three capes on a rail and a counter, painted in its own row at the
+    bottom of the atlas so no frame moves. The road's signpost moved two tiles east (97 → 99) to make room. The map
+    lists "Cloakwright · Capes" (spawn `cloakwright`). The stall rolls no idle phase, so the seeded numbers after
+    the kingdom's build stay as they were.
+  - **The panel (`systems/wardrobe.ts`, `game.ts`):** a preview, the souls carried and the five capes of
+    `CAPES`. One press buys an affordable cape and wears it; an owned cape is worn or taken off for free; a cape too
+    dear is `aria-disabled` and names the shortfall. A purchase writes `yf:capes`, takes the souls and saves the
+    look at once (`SaveManager.flush()`), and the `Renderer` swaps in a repainted atlas (`setAtlas()`).
+  - **Owned capes (`yf:capes`):** a JSON array of cape ids, outside `yf:adventure`, so New game (`startOver()`)
+    never touches it. "No cape" is always owned; unknown ids are dropped.
+  - **The creator:** a Cape choice. Capes owned can be picked; the rest show their price, `aria-disabled`, and
+    `widgets.ts` skips them for clicks, arrows and the gamepad.
+- **Consequences:**
+  - Souls have their first sink. Prices stay as T-044 set them (30–220); D-011's economy can revisit them in M2.
+  - `tests/wardrobe.test.ts` (8) and smoke step 12 guard it (breaks `W1`–`W9`, `S1`–`S8`, `B1`).
+  - `tests/balance-baseline.json` was re-recorded: five values where the kingdom's entities and the frames that draw
+    the stall are recorded, nothing else.
+  - `[LIMITATION]` Clearing site data loses bought capes, as it loses achievements. The HUD's counter behind the
+    open panel lags until it closes (TD-037).
 
 ### D-014: Seeded randomness for gameplay (T-011)
 

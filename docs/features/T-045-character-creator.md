@@ -37,7 +37,8 @@ world. The enlarged preview shows the same layers that the game draws, in the ga
   migration and backup. No new save fields. Keep a chosen look in memory for this visit if storage cannot write.
 - **Input safety:** tear down creator listeners before starting the game; a held pad press must not accept two screens.
 - **Rendering:** reuse the real layer compositor; never repaint the source assets or allocate a sheet per frame.
-- **Scope:** cape purchases and a wardrobe remain T-046; a fresh character has no cape.
+- **Scope:** cape purchases and a wardrobe were left to T-046 (done 2026-12-11): the creator now offers the capes
+  bought and locks the rest.
 
 ## 5. Plan
 
@@ -66,4 +67,5 @@ queue, the changelog, D-036, the roadmap, the reading roadmap and CLAUDE.md.
 
 ## 8. Next logical task
 
-T-046: capes bought with souls, locked on the creator until owned, and a wardrobe to buy and wear them later.
+T-046: capes bought with souls, locked on the creator until owned, and a wardrobe to buy and wear them later (done
+2026-12-11, [feature doc](T-046-capes.md)).

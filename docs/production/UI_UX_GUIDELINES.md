@@ -26,12 +26,22 @@ for M2. Feature criteria and checks: [T-047](../features/T-047-main-menu.md).
 The title's New game opens `src/game/systems/creator.ts` on a fresh adventure. Choose Blade, Wind, Ember or
 Bulwark (each card names its small stat lean), hair style and colour, face, skin tone and the class helm. The
 enlarged pixel preview uses the same recoloured hero layers as play. A helm covers hair and face; their choices
-are kept when it is toggled. A new character starts without a cape; buying and wearing capes is T-046.
+are kept when it is toggled. The Cape choice offers "No cape" and every cape bought at the Cloakwright's stall; the
+others show their price and stay locked (T-046).
 
 The creator uses the game's stone panels, gold frame, pixel headings and reading font, with its own responsive
 stylesheet in `src/styles/creator.css`. Controls scroll above a fixed Back/Begin footer. Keyboard and gamepad use
 the shared widget focus/choice functions; Tab stays inside the creator. Back, Escape or gamepad B return to the
 title without creating a save or unlocking The Awakening. Begin starts play with the chosen look.
+
+### The Cloakwright's stall (T-046, D-038)
+
+A stall at the east end of the Smith's row in Feilheim. Its panel (`src/game/systems/wardrobe.ts`) shows the
+wanderer, the souls carried and one row per cape, each saying what pressing it does: Wear, Take off, "Buy and wear ·
+30 souls", or the price alone when it is too dear. A cape too dear stays focusable so its price can be read, but is
+`aria-disabled`; pressing it names the shortfall. Moving over a cape previews it. A purchase is one press, with no
+confirmation: souls are the only cost and a cape is kept for good. On a phone the rows wrap. Feature criteria and
+checks: [T-046](../features/T-046-capes.md).
 
 Existing saves enter play directly, including saves from before appearance choices existed. The start route
 only reads storage; migrations, corrupted-save backups and newer-save protection remain in `SaveManager`.

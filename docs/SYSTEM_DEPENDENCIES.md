@@ -12,9 +12,11 @@ src/main.ts
  ├─ src/game/systems/pause.ts (renderSettings, applySettingChange) and systems/widgets.ts, for the title's panels
  ├─ src/game/systems/creator.ts ── data/looks.ts, systems/look.ts, systems/widgets.ts, engine/gamepad.ts,
  │                               engine/core.ts (loadImage), generated/hero-look.ts, styles/creator.css
+ ├─ src/game/systems/wardrobe.ts (loadOwnedCapes: the capes the creator unlocks, T-046)
  ├─ src/game/systems/save.ts (read-only start routing; startOver() is New game's one write, Game owns the rest)
  ├─ src/game/index.ts ── game.css, generated/atlas.ts, generated/art.ts, engine/core.ts (loadImage)
  │   └─ src/game/game.ts
+ │       ├─ systems/wardrobe.ts ── data/looks.ts, systems/look.ts, systems/widgets.ts (esc), scripts/storage.ts (yf:capes)
  │       ├─ data/player.ts, data/relics.ts, data/drops.ts (── data/freeze.ts; no browser globals)
  │       ├─ engine/core.ts, engine/gamepad.ts (── engine/core.ts (types)), engine/rng.ts (no imports), engine/physics.ts (re-exports PHYS from data/player.ts), engine/feel.ts, engine/light.ts
  │       ├─ world/areas.ts ── world/crypt.ts, generated/atlas.ts,

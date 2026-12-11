@@ -3,6 +3,39 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-11: Capes bought with souls (T-046)
+
+### Added
+
+- `scripts/art/cloakwright.ts`: the Cloakwright's stall, painted in its own row at the bottom of the atlas (D-038).
+- `src/game/systems/wardrobe.ts`: owned capes in `yf:capes`, what pressing a cape does, and the stall's panel.
+- `tests/wardrobe.test.ts` (8 tests) and smoke step 12; the stall's panel joins smoke step 6.
+
+### Changed
+
+- `src/game/world/areas.ts` and `types.ts`: the `stall` entity at column 96 and a `cloakwright` spawn; the
+  road's signpost moved from column 97 to 99.
+- `src/game/game.ts`: the stall opens the panel; a purchase saves the cape, the souls and the look at once and
+  repaints the wanderer; the stall rolls no idle phase; the map lists the stall.
+- `src/game/engine/core.ts`: `Renderer.setAtlas()`. `scripts/build-art.ts`: the stall's row.
+- `src/game/systems/creator.ts`, `src/styles/creator.css`, `src/main.ts`: the creator's Cape choice, with locked
+  capes and their prices. `src/game/systems/widgets.ts`: `aria-disabled` options are skipped.
+- `src/game/game.css`: the stall's panel, wrapping on a phone.
+- `tests/balance-baseline.json`: `npm run measure -- --update` changed five values, `browser.areaTrace.builds.kingdom`
+  and `browser.renderTrace` `entitiesAndCulling` 3–4 and `overlaysAndBlink` 0–1, for the stall and the signpost.
+- Docs: `docs/features/T-046-capes.md`, `docs/production/UI_UX_GUIDELINES.md`, `docs/DECISION_LOG.md` (D-038),
+  `docs/design/ECONOMY_AND_MERCHANTS.md`, `docs/production/ART_DIRECTION.md`, `docs/TECHNICAL_ARCHITECTURE.md`,
+  `docs/SYSTEM_DEPENDENCIES.md`, `docs/production/TESTING_AND_QA.md`, `docs/TECHNICAL_DEBT.md` (TD-037),
+  `docs/features/T-045-character-creator.md`, `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 182/182 pass, and each of the 9 breaks `W1`–`W9` fails a new test.
+- `npm run smoke`: 12/12 pass in about 22 s; each of the 8 breaks `S1`–`S8` fails it.
+- `npm run measure`: exactly the five expected values changed, then an exact match; break `B1` (the stall rolling
+  a phase) fails it. `npm run build` and `npm run perf`: OK.
+
 ## 2026-12-11: The main menu (T-047)
 
 ### Added

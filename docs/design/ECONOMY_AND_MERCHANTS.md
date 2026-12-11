@@ -9,14 +9,16 @@ Single source of truth for currencies, sources and sinks, merchants and services
   0.45 s (`DROPS.pickup` in `src/game/data/drops.ts`). They are stored in `save.character.souls` and written by
   `SaveManager` on a 1 s debounce (flushed immediately on area change, exit and page hide; T-003). They are kept on
   death. The HUD shows the count.
-- **There is nothing to spend them on.** Souls have no sink at all, which breaks R-P4.
+- **Capes are the only thing to buy.** The Cloakwright's stall in Feilheim sells five capes for 30–220 souls (T-046,
+  D-038); a cape bought is kept for good, even through a New game. Nothing else spends souls yet, so R-P4 is still
+  only partly met.
 - **Yield per run,** from the area data on 2026-12-07:
   - **A crypt descent:** random groups spawn 4 skeletons, 2 crows and 5 urns, worth 19–39 souls. The Guardian adds 30
     once, since it stays beaten. The Blessing of Souls doubles all of it.
   - **Aurelheim:** 6 Swordsmen, 2 Sentinels, 3 Archers, the Champion and the keepsake chest give 62 souls.
 - **Farming:** foes respawn on every area entry and every respawn, so souls can be farmed without limit. That does no
   harm while souls have no use, but becomes an exploit once they buy things (see the rules below).
-- **No merchants.** The Blacksmith, Archivist and Guild Master open portfolio panels.
+- **No merchants besides the stall.** The Blacksmith, Archivist and Guild Master open portfolio panels.
 
 ## Proposed economy `[PROPOSED]` (D-011)
 

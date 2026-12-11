@@ -114,6 +114,10 @@ painted with the first ramp of `HAIR_COLOURS` and `SKIN_TONES` and recoloured in
 ramp, not new art. A new hair style, face, cape or class is a new layer; the build checks that the default layers
 still rebuild the atlas's hero exactly.
 
+The Cloakwright's stall (T-046) is painted in `scripts/art/cloakwright.ts` from the shared palette: a plum awning
+with a gold trim, a sign with three gold studs, three capes on a rail and a wooden counter, 44 × 42. It gets its own
+row at the bottom of the atlas, below every packed frame, so adding it moved no other frame.
+
 `[OPEN]` (Q-012) Painting every sprite in code is slow for large volumes of content. The proposal is to also accept
 hand-made PNG sprite sheets (the repository already has a PNG decoder, `scripts/lib/png-decode.ts`), as long as they
 are checked against the palette and the scale rules above.
