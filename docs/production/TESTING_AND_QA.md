@@ -102,6 +102,17 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 - King Aldric's duel rolls only from the world RNG, replaying identically under two `Math.random()` noise streams and
   differing under another seed (T-011).
 
+**`tests/aurelheim-art.test.ts`:** (T-049)
+
+- every Aurelheim sprite has the name and size `src/generated/aurelheim-atlas.ts` gives it, 174 frames on a
+  512 × 519 sheet, and each foe's animations keep their frame counts;
+- `selout()` edges each part in its own ramp's darkest shade, and where two parts meet the darker outline wins;
+- no character, effect, prop or portal frame uses the old ink outline (`A.ink`, `A.inkSoft`);
+- every character frame's silhouette is edged in at least three colours;
+- the five foes and the cloth props wear sky blue, and no sprite uses burgundy;
+- crimson is on every frame of Aldric and on the corrupted effects, never on the radiant ones, and among the props
+  only on the decree, the note, the portrait and the broken statue.
+
 **`tests/balance.test.ts`:**
 
 - pins every value in `src/game/data/` (`player.ts`, `relics.ts`, `drops.ts`, `feilheim.ts`, `aurelheim.ts`), checks

@@ -37,9 +37,11 @@ There are ramps for the night sky (8 steps), moonlit clouds and the moon. The sa
 ### Aurelheim: `A` in `scripts/art/aurelheim-palette.ts`
 
 Ivory stone `#E8E3D1` · royal gold `#D4AF58` · sunlight `#F5DDA0` · sky blue `#83B8D5` · emerald grass `#547B43` ·
-deep forest `#294C35` · water blue `#659DB6` · royal burgundy `#733841` · silver steel `#A7B3BD` · **corrupted crimson
-`#A51F32`, used selectively**. Outlines use a warm charcoal-indigo ink (`#1C1A24`) instead of black, so sprites stay
-crisp against bright skies.
+deep forest `#294C35` · water blue `#659DB6` · silver steel `#A7B3BD` · the Order's sky-blue cloth `#3C74A6` to
+`#E2F0FA` (`CLOTH` in `aurelheim-paint.ts`, T-049) · **corrupted crimson `#A51F32`, used selectively**. Royal
+burgundy `#733841` stays in the palette for the backdrops, but no sprite uses it since T-049. The characters, effects
+and props have coloured outlines: each part is edged in the darkest shade of its own ramp (`selout()`), not in the
+charcoal-indigo ink `#1C1A24` they used before.
 
 ### Colour language
 
@@ -125,6 +127,14 @@ wind-up, release, a freeze on hit and recovery. Light is added in the light pass
 its own colours: steel and gold for the Blade, teal for Wind, flame for Ember and ward blue for the Bulwark. The 26
 frames (the crescent, a glint, the gale, the bolt, its burst and kindling, the ward, stun stars and four 12 × 12
 icons) sit in rows below the stall, so no frame moved. The crescent's hit box is its painted bounds, checked by a test.
+
+Aurelheim's characters, effects and props (T-049, D-040) are painted with `scripts/art/aurelheim-paint.ts`: short
+ramps lit from the upper right (`dome` for helms, pauldrons and heads, `cyl` for plate, robes and stone, `limb` for
+arms and legs), shades that band cleanly and dither only in a narrow seam (`tone`), and `selout()` for the outline.
+Armour is steel, ivory and gold; cloth is sky blue; blades are two-tone with a lit edge and a gold guard. Every frame
+kept T-016's size, name and pose, so the atlas layout and every hitbox are unchanged. Crimson is the corruption's
+alone: the knights' visor glints, Aldric's eyes, jewel and Phase II magic, and the king's clues among the props.
+`tests/aurelheim-art.test.ts` checks these rules.
 
 `[OPEN]` (Q-012) Painting every sprite in code is slow for large volumes of content. The proposal is to also accept
 hand-made PNG sprite sheets (the repository already has a PNG decoder, `scripts/lib/png-decode.ts`), as long as they

@@ -3,6 +3,34 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: Aurelheim's characters, effects and props repainted (T-049)
+
+### Added
+
+- `scripts/art/aurelheim-paint.ts`: the shared ramps (a sky-blue `CLOTH` in place of burgundy), shading helpers and
+  `selout()`, the coloured outline (D-040).
+- `tests/aurelheim-art.test.ts` (6 tests).
+
+### Changed
+
+- `scripts/art/aurelheim-actors.ts`: the Royal Swordsman, Royal Sentinel, Dawn Archer, Gilded Champion, King Aldric
+  and their effects redrawn in the same sizes and frames.
+- `scripts/art/aurelheim-world.ts`: the props and the portal repainted; the barricade's emblem is sky blue.
+- `public/art/aurelheim-atlas.png`, `public/art/atlas.png` (the portal) and their URLs in `src/generated/aurelheim-atlas.ts`,
+  `src/generated/atlas.ts` and `src/generated/art.ts`: rebuilt.
+- `tests/balance-baseline.json`: `npm run measure -- --update` changed two values, the `aurelheimApproach` and
+  `defeatHaze` pixel hashes in `browser.renderTrace.pixels`.
+- Docs: `docs/features/T-049-aurelheim-repaint.md`, `docs/DECISION_LOG.md` (D-040),
+  `docs/production/ART_DIRECTION.md`, `docs/production/TESTING_AND_QA.md`, `docs/TECHNICAL_ARCHITECTURE.md`,
+  `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`,
+  `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 200/200 pass; each of the 13 breaks `R1`–`R13` fails a test.
+- `npm run measure`: exactly the two expected values changed, then an exact match; break `R14` fails it.
+  `npm run smoke` (13/13), `npm run build` and `npm run perf`: OK.
+
 ## 2026-12-11: A skill for each class (T-048)
 
 ### Added

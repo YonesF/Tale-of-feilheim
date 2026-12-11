@@ -54,6 +54,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-037 | 2026-12-11 | The main menu: Continue · New game · Settings · Credits replace the single Begin button; New game asks first and copies the old journey to a backup before writing the new one; save slots stay in M2 | Implemented (T-047) |
 | D-038 | 2026-12-11 | The Cloakwright's stall: a stand at the end of the Smith's row sells the five capes for souls; one press buys and wears, owned capes are free to swap, and bought capes live in `yf:capes`, outside the journey, so a New game keeps them for the creator | Implemented (T-046) |
 | D-039 | 2026-12-11 | A signature skill for each class on `R`, `LB` or `LT` and a touch pad, on a 5 s cooldown and ready from the start: Rising Arc (Blade), Phantom Step (Wind), Ember Bolt (Ember) and Shield Bash (Bulwark); full damage on bosses, who are never staggered or stunned | Implemented (T-048) |
+| D-040 | 2026-12-11 | Aurelheim's five foes, their effects and its props repainted in the same sizes and frames: bright ivory, gold and sky-blue cloth in place of burgundy, coloured outlines in place of black, crimson kept for the corruption; the backdrops stay | Implemented (T-049) |
 
 ### D-001: A standalone game project
 
@@ -744,6 +745,28 @@ The places stay; the portfolio panels go.
   - `tests/skills.test.ts` (12) and smoke step 13 guard it (breaks `K1`–`K20`).
   - `tests/balance-baseline.json` was re-recorded: two values, where the hurt-tinted atlas copy is named by its size.
   - `[LIMITATION]` No automated check sees the effects drawn; screenshots did (TD-038).
+
+### D-040: Aurelheim's characters, effects and props repainted (T-049)
+
+- **Approval:** on 2026-12-11 the owner asked for Aurelheim's assets to be recreated: better, cleaner, light fantasy,
+  detailed pixel art on every character. In a quiz the owner chose: characters and props (the backdrops stay as T-043
+  left them); the same sizes with more detail; bright ivory, gold and sky blue; coloured outlines; the same frame
+  counts; the same designs, redrawn; the effects repainted too; crimson kept for the corruption.
+- **What:**
+  - **`scripts/art/aurelheim-paint.ts`** (new): the ramps, a sky-blue `CLOTH` ramp that replaces burgundy, shading
+    helpers lit from the upper right, and `selout()`, which edges every part in its own ramp's darkest shade.
+  - **`aurelheim-actors.ts`:** the Royal Swordsman, Royal Sentinel, Dawn Archer, Gilded Champion and King Aldric, and
+    their effects (`fx.*`, `glow.*`), redrawn in the same canvases, poses and frames.
+  - **`aurelheim-world.ts`:** every prop and the portal repainted (houses, trees, the ruin arch, fountain, banners,
+    stall, statues, decree, portrait, note, shrines, throne, chests, belongings); the barricade's emblem is sky blue.
+  - Crimson stays only on the corruption: the knights' visor glints, Aldric's eyes, jewel and Phase II magic, and
+    the king's clues among the props.
+- **Consequences:**
+  - No frame moves, so no hitbox, timing, telegraph or balance value changes. The portal is in the main atlas, so
+    `atlas.png` is rebuilt too.
+  - `tests/aurelheim-art.test.ts` (6) guards the frames, the outlines and the palette rules (breaks `R1`–`R14`).
+  - `tests/balance-baseline.json` was re-recorded: the `aurelheimApproach` and `defeatHaze` pixel hashes.
+  - The `A.ink` outline colour is no longer used by Aurelheim's sprites; the backdrops never used it.
 
 ### D-014: Seeded randomness for gameplay (T-011)
 

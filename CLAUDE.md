@@ -28,8 +28,8 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
   backdrop), T-039 (tests for the tiles `buildCaches()` picks), T-040 (tests for the crypt's back wall), T-041
   (tests for Aurelheim's tiles, posts and shading), T-042 (the art build's time, measured), T-043 (Aurelheim's sky,
   mountains, soil and walls repainted), T-044 (classes and the wanderer's look, D-036), T-045 (the
-  "Start your adventure" screen), T-047 (the main menu, D-037), T-046 (capes bought with souls, D-038) and T-048
-  (a skill for each class, D-039) are done; remaining open questions in
+  "Start your adventure" screen), T-047 (the main menu, D-037), T-046 (capes bought with souls, D-038), T-048
+  (a skill for each class, D-039) and T-049 (Aurelheim's characters, effects and props repainted, D-040) are done; remaining open questions in
   [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
