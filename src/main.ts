@@ -15,6 +15,9 @@ import { applyMotionAttribute, onSettingsChange } from './scripts/settings.ts';
 import { startAdventure } from './game/index.ts';
 import { usePads } from './game/engine/gamepad.ts';
 import { parseSeed } from './game/engine/rng.ts';
+import { createCharacter } from './game/systems/creator.ts';
+import { createLocalStorageSaveStore, parseSave } from './game/systems/save.ts';
+import type { HeroLook } from './game/data/looks.ts';
 
 // Art URLs as CSS custom properties, e.g. var(--art-bonfire). Made absolute so
 // they resolve the same from every stylesheet that uses them.
@@ -40,11 +43,20 @@ const spinner = shell.querySelector<HTMLElement>('[data-adv-loading]')!;
 const spinnerHtml = spinner.innerHTML;
 
 let stop: (() => void) | null = null;
+let closeCreator: (() => void) | null = null;
 let loading = false;
+// Keep the chosen character for this visit even when private mode cannot persist a save.
+let sessionLook: HeroLook | undefined;
+let startedThisVisit = false;
+
+/** Reading the start route must never migrate, back up or write a save before Begin. */
+function freshAdventure(): boolean {
+  return parseSave(createLocalStorageSaveStore().load()).status === 'fresh';
+}
 
 /** `viaPad`: Begin was pressed on a gamepad, so the game's prompts start with its buttons. */
-async function start(viaPad = false): Promise<void> {
-  if (stop || loading) return;
+async function start(viaPad = false, chosenLook?: HeroLook): Promise<void> {
+  if (stop || loading || closeCreator) return;
   loading = true;
   title.hidden = true;
   shell.hidden = false;
@@ -52,7 +64,24 @@ async function start(viaPad = false): Promise<void> {
   spinner.hidden = false;
   sfx('open');
   try {
-    stop = await startAdventure(stage, { onExit: quit, usingPad: viaPad, seed: devSeed() });
+    if (!chosenLook && !startedThisVisit && freshAdventure()) {
+      closeCreator = await createCharacter(stage, {
+        usingPad: viaPad,
+        onBack: quit,
+        onBegin: (look, usingPad) => {
+          closeCreator?.();
+          closeCreator = null;
+          void start(usingPad, look);
+        },
+      });
+      spinner.hidden = true;
+      return;
+    }
+    // Recheck at Begin: another tab may have created a save while this screen was open.
+    const look = freshAdventure() ? chosenLook ?? sessionLook : undefined;
+    stop = await startAdventure(stage, { onExit: quit, usingPad: viaPad, seed: devSeed(), look });
+    sessionLook = look;
+    startedThisVisit = true;
     spinner.hidden = true;
     unlock('awakened');
   } catch (err) {
@@ -72,6 +101,8 @@ function devSeed(): number | undefined {
 }
 
 function quit(): void {
+  closeCreator?.();
+  closeCreator = null;
   stop?.();
   stop = null;
   stage.replaceChildren();

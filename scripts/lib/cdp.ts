@@ -292,6 +292,17 @@ export interface BrowserSession {
   waitFor(expression: string, description: string, timeoutMs?: number): Promise<void>;
 }
 
+/** Starts from the title, accepting the default wanderer when a fresh save opens the creator (T-045). */
+export async function beginFromTitle(cdp: CdpClient, waitFor: BrowserSession['waitFor']): Promise<void> {
+  await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+  await waitFor(
+    `(Boolean(document.querySelector('[data-creator-begin]:not(:disabled)')) || Boolean(window.__game)) &&
+      Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
+    'character creator or game mounted',
+  );
+  await cdp.evaluate<void>(`document.querySelector('[data-creator-begin]')?.click()`);
+}
+
 /**
  * Runs a callback with a live ephemeral Vite dev server and headless Chromium/Edge
  * page silenced via localStorage['yf:sound'] = 'off', tearing down cleanly in finally.

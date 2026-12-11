@@ -24,7 +24,7 @@ import {
   ALDRIC_PHASE2_HP,
   KingAldric,
 } from '../src/game/aurelheim/aldric.ts';
-import { withBrowserSession } from './lib/cdp.ts';
+import { beginFromTitle, withBrowserSession } from './lib/cdp.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE_PATH = join(ROOT, 'tests', 'balance-baseline.json');
@@ -813,7 +813,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
       'title ready',
     );
-    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await beginFromTitle(cdp, waitFor);
     await waitFor(
       `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
       'game mounted',
@@ -1343,7 +1343,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
       'fresh title ready for player trace',
     );
-    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await beginFromTitle(cdp, waitFor);
     await waitFor(
       `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
       'fresh game mounted for player trace',
@@ -1677,7 +1677,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
       'fresh title ready for combat trace',
     );
-    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await beginFromTitle(cdp, waitFor);
     await waitFor(
       `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
       'fresh game mounted for combat trace',
@@ -2313,7 +2313,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
       'fresh title ready for loot trace',
     );
-    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await beginFromTitle(cdp, waitFor);
     await waitFor(
       `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
       'fresh game mounted for loot trace',
@@ -2866,7 +2866,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
       'title screen ready for trap trace',
     );
-    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await beginFromTitle(cdp, waitFor);
     await waitFor(
       `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
       'fresh game mounted for trap trace',
@@ -3360,7 +3360,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
       'title screen ready for arena trace',
     );
-    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await beginFromTitle(cdp, waitFor);
     await waitFor(
       `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
       'fresh game mounted for arena trace',
@@ -3896,7 +3896,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
       'title screen ready for area trace',
     );
-    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await beginFromTitle(cdp, waitFor);
     await waitFor(
       `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
       'fresh game mounted for area trace',
@@ -4436,7 +4436,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
       'fresh title ready for render trace',
     );
-    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await beginFromTitle(cdp, waitFor);
     await waitFor(
       `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
       'fresh game mounted for render trace',
@@ -5207,7 +5207,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
       'fresh title ready for obstacle trace',
     );
-    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await beginFromTitle(cdp, waitFor);
     await waitFor(
       `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
       'fresh game mounted for obstacle trace',
@@ -5426,7 +5426,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       `document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`,
       'fresh title ready for interaction trace',
     );
-    await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    await beginFromTitle(cdp, waitFor);
     await waitFor(
       `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
       'fresh game mounted for interaction trace',
@@ -5680,7 +5680,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       );
       // Cleared only now: the page just left saved the game on pagehide, after anything cleared before navigating.
       await cdp.evaluate<void>(`try { localStorage.removeItem('yf:adventure'); localStorage.removeItem('yf:ach'); } catch {}`);
-      await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+      await beginFromTitle(cdp, waitFor);
       await waitFor(
         `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
         'fresh game mounted for seed replay',

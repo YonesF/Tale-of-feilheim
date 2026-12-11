@@ -29,7 +29,7 @@ async function run(): Promise<void> {
       const detail = await fn();
       assertNoErrors(label);
       const suffix = detail ? ` (${detail})` : '';
-      console.log(`  [${index}/9] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
+      console.log(`  [${index}/10] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
     };
 
     console.log(`smoke: ${baseUrl} (${browserPath})`);
@@ -51,9 +51,76 @@ async function run(): Promise<void> {
       return titleText;
     });
 
-    // 2. Begin works and the loading spinner disappears.
-    await step(2, 'Begin starts the game and clears the loading spinner', async () => {
-      await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+    // 2. The first Begin opens the creator; only its Begin saves the chosen wanderer (T-045).
+    await step(2, 'Create a wanderer, begin and keep the look after reload', async () => {
+      const expect = (ok: boolean, what: string) => {
+        if (!ok) throw new Error(what);
+      };
+      const click = (selector: string) => cdp.evaluate<void>(`document.querySelector(${JSON.stringify(selector)}).click()`);
+      const creatorReady = () => waitFor(
+        `Boolean(document.querySelector('[data-creator]'))
+          && !document.querySelector('[data-creator-begin]')?.disabled
+          && (document.querySelector('[data-creator-preview]')?.width ?? 0) > 0`,
+        'creator and preview ready',
+      );
+      const pixels = () => cdp.evaluate<string>(`document.querySelector('[data-creator-preview]').toDataURL()`);
+      await cdp.send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+      });
+      await click('[data-start]');
+      await creatorReady();
+      expect(await cdp.evaluate<boolean>(`!window.__game && localStorage.getItem('yf:adventure') === null`),
+        'opening the creator started the game or wrote a save');
+      expect(await cdp.evaluate<boolean>(`document.activeElement?.dataset.value === 'blade'`), 'Blade was not focused on open');
+      await click('[data-creator-back]');
+      expect(await cdp.evaluate<boolean>(`!document.querySelector('[data-title]').hidden
+        && !document.querySelector('[data-creator]') && document.activeElement?.matches('[data-start]')
+        && localStorage.getItem('yf:adventure') === null`), 'Back did not return to Begin without saving');
+      await click('[data-start]');
+      await creatorReady();
+
+      const classPixels = new Set<string>();
+      for (const cls of ['blade', 'wind', 'ember', 'bulwark']) {
+        await click(`[data-setting="cls"] [data-value="${cls}"]`);
+        expect(await cdp.evaluate<boolean>(`document.querySelector('[data-setting="cls"] [data-value="${cls}"]')
+          ?.getAttribute('aria-checked') === 'true'`), `${cls} was not selected`);
+        classPixels.add(await pixels());
+      }
+      expect(classPixels.size === 4, `the four classes produced only ${classPixels.size} different previews`);
+      // Appearance controls uncover the head so the player can see the change immediately.
+      for (const [field, value] of [['hair', 'braid'], ['hairColour', 'auburn'], ['skin', 'bronze'], ['face', 'scar']]) {
+        const before = await pixels();
+        await click(`[data-setting="${field}"] [data-value="${value}"]`);
+        expect(await cdp.evaluate<boolean>(`document.querySelector('[data-setting="${field}"] [data-value="${value}"]')
+          ?.getAttribute('aria-checked') === 'true'
+          && document.querySelector('[data-setting="helm"]').getAttribute('aria-checked') === 'false'`),
+          `${field} did not select ${value} with the helm off`);
+        expect((await pixels()) !== before, `${field} did not change the live preview`);
+      }
+      const bare = await pixels();
+      await click('[data-setting="helm"]');
+      expect((await pixels()) !== bare, 'putting the helm on did not change the preview');
+      await click('[data-setting="helm"]');
+      expect((await pixels()) === bare, 'removing the helm did not restore the selected hair and face');
+
+      // The footer is reachable without scrolling the choices, including short phone landscapes.
+      for (const [width, height] of [[1280, 720], [360, 640], [640, 360]]) {
+        await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+        const issues = await cdp.evaluate<string[]>(`(() => {
+          const out = [];
+          if (document.documentElement.scrollWidth > innerWidth) out.push('horizontal overflow');
+          for (const sel of ['[data-creator-back]', '[data-creator-begin]']) {
+            const el = document.querySelector(sel), r = el.getBoundingClientRect();
+            if (r.width <= 0 || r.height <= 0 || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight)
+              out.push(sel + ' outside viewport');
+            if (!el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) out.push(sel + ' covered');
+          }
+          return out;
+        })()`);
+        expect(issues.length === 0, `creator at ${width}x${height}: ${issues.join(', ')}`);
+      }
+      await cdp.send('Emulation.clearDeviceMetricsOverride');
+      await click('[data-creator-begin]');
       await waitFor(
         `Boolean(document.querySelector('[data-title]')?.hidden)
           && !document.querySelector('#adventure')?.hidden
@@ -64,13 +131,22 @@ async function run(): Promise<void> {
           && (document.querySelector('.g-viewport canvas')?.width ?? 0) > 0`,
         'game mounted and spinner hidden',
       );
-      const dims = await cdp.evaluate<string>(
-        `(() => {
-          const c = document.querySelector('.g-viewport canvas');
-          return c.width + 'x' + c.height;
-        })()`,
-      );
-      return `canvas ${dims}`;
+      const expectedLook = { cls: 'bulwark', hair: 'braid', hairColour: 'auburn', skin: 'bronze', face: 'scar', cape: 'none', helm: false };
+      const checkLook = () => cdp.evaluate<boolean>(`(() => {
+        const g = window.__game, expected = ${JSON.stringify(expectedLook)};
+        const saved = JSON.parse(localStorage.getItem('yf:adventure') ?? 'null')?.character?.look;
+        return g.combat.hp === 6 && g.maxHp === 6 && Object.entries(expected).every(([k, v]) => g.heroLook[k] === v && saved?.[k] === v);
+      })()`);
+      await waitFor(`JSON.parse(localStorage.getItem('yf:adventure') ?? 'null')?.character?.look?.cls === 'bulwark'`, 'chosen look saved');
+      expect(await checkLook(), 'Bulwark did not start with six hearts and the saved appearance');
+      await cdp.send('Page.navigate', { url: baseUrl });
+      await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'title after creator reload');
+      await click('[data-start]');
+      await waitFor(`Boolean(window.__game?.loop?.isRunning) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`, 'saved wanderer resumed');
+      expect(await checkLook(), 'reloading lost the chosen appearance or class lean');
+      expect(await cdp.evaluate<boolean>(`!document.querySelector('[data-creator]')`), 'a saved wanderer reopened the creator');
+      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+      return 'four classes, every appearance control, three viewport sizes, Back and saved Bulwark';
     });
 
     // 3. Player moves under injected input through window.__game.
@@ -952,14 +1028,32 @@ async function run(): Promise<void> {
       const titleShown = () => cdp.evaluate<boolean>(`!document.querySelector('[data-title]')?.hidden && Boolean(document.querySelector('#adventure')?.hidden)`);
       const selected = (tab: string) => cdp.evaluate<boolean>(`document.querySelector('[data-tab="${tab}"]')?.getAttribute('aria-selected') === 'true'`);
       try {
-        await cdp.evaluate<void>(`localStorage.removeItem('yf:settings')`);
+        await cdp.evaluate<void>(`window.__game.exit(); localStorage.removeItem('yf:settings'); localStorage.removeItem('yf:adventure')`);
         await cdp.send('Page.navigate', { url: baseUrl });
         await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'title (gamepad)');
 
-        // The title: a pad that wakes with A down begins at once, and the prompts start with its buttons.
+        // Headless Edge gives a page no window focus until real input arrives, so :focus (and the ring) would never
+        // match on a gamepad-only start; a real window has focus.
+        await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+        // The creator: a held wake press opens it once, B cancels without saving, and d-pad + A can make a hero.
         await connect({ a: 1 });
-        await waitFor(`Boolean(window.__game?.loop?.isRunning) && !(window.__game.awakeningT > 0)`, 'game running (gamepad)', 8000);
+        await waitFor(`Boolean(document.querySelector('[data-creator]')) && !document.querySelector('[data-creator-begin]')?.disabled`, 'creator (gamepad)');
+        await sleep(200);
+        expect(await cdp.evaluate<boolean>(`!window.__game && document.activeElement?.dataset.value === 'blade'`), 'a held A skipped the creator or did not focus Blade');
+        expect(await ring(), 'no gamepad focus ring in the creator');
         await pad({ a: 0 });
+        await tapPad('b');
+        expect(await titleShown(), 'B did not return from the creator to the title');
+        expect(await cdp.evaluate<boolean>(`localStorage.getItem('yf:adventure') === null`), 'B saved an unconfirmed character');
+        await tapPad('a');
+        await waitFor(`Boolean(document.querySelector('[data-creator]')) && !document.querySelector('[data-creator-begin]')?.disabled`, 'creator reopened (gamepad)');
+        await tapPad('right');
+        expect(await cdp.evaluate<boolean>(`document.querySelector('[data-setting="cls"] [data-value="wind"]')?.getAttribute('aria-checked') === 'true'`), 'd-pad right did not choose Wind');
+        await tapPad('left');
+        for (let i = 0; i < 20 && !(await cdp.evaluate<boolean>(`document.activeElement?.matches('[data-creator-begin]')`)); i++) await tapPad('down');
+        expect(await cdp.evaluate<boolean>(`document.activeElement?.matches('[data-creator-begin]')`), 'd-pad could not reach the creator Begin');
+        await tapPad('a');
+        await waitFor(`Boolean(window.__game?.loop?.isRunning) && !(window.__game.awakeningT > 0)`, 'game running (gamepad)', 8000);
         expect(await game<boolean>(`g.input.usingPad`), 'Begin by gamepad did not start with gamepad prompts');
         expect((await hint()) === 'Left stick or D-pad — Walk · A — Jump · Y — Talk, read, enter', `the first tip reads "${await hint()}"`);
 
@@ -1168,11 +1262,79 @@ async function run(): Promise<void> {
       return 'title, play, talk, pause and settings with focus rings, prompts, map travel, a text panel, a disconnect and Return to title';
     });
 
+    // 10. Choosing a first character never rewrites an existing player's class or progress (T-045).
+    await step(10, 'Existing saves bypass creation and keep their progress', async () => {
+      const expect = (ok: boolean, what: string) => {
+        if (!ok) throw new Error(what);
+      };
+      const legacy = {
+        version: 1,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        progress: { chests: ['saved-chest'], read: ['saved-note'], flags: { guardian: true } },
+        character: { relics: ['emberheart'], souls: 17 },
+      };
+      const loadTitle = async (raw: string | null) => {
+        // Exit flushes and removes save listeners before replacing the fixture.
+        await cdp.evaluate<void>(`(() => {
+          window.__game?.exit();
+          const raw = ${JSON.stringify(raw)};
+          if (raw === null) localStorage.removeItem('yf:adventure');
+          else localStorage.setItem('yf:adventure', raw);
+        })()`);
+        await cdp.send('Page.navigate', { url: baseUrl });
+        await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'title with save fixture');
+      };
+      const begin = async () => {
+        await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+        await waitFor(`Boolean(window.__game?.loop?.isRunning) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`, 'existing save resumed');
+        expect(await cdp.evaluate<boolean>(`!document.querySelector('[data-creator]')`), 'existing save opened the creator');
+      };
+      const keptLegacy = () => cdp.evaluate<boolean>(`(() => {
+        const g = window.__game, s = g.save;
+        return !s.character.look && g.heroLook.cls === 'blade' && g.heroLook.helm === true
+          && s.character.souls === 17 && s.character.relics.includes('emberheart')
+          && s.progress.chests.includes('saved-chest') && s.progress.read.includes('saved-note') && s.progress.flags.guardian;
+      })()`);
+      await loadTitle(JSON.stringify(legacy));
+      await begin();
+      expect(await keptLegacy(), 'the pre-creator v1 save changed its look or progress');
+      const v0 = { chests: ['saved-chest'], read: ['saved-note'], guardian: true, relics: ['emberheart'], souls: 17 };
+      await loadTitle(JSON.stringify(v0));
+      await begin();
+      expect(await keptLegacy(), 'the v0 save changed its look or progress');
+
+      const newer = JSON.stringify({ ...legacy, version: 999 });
+      await loadTitle(newer);
+      await begin();
+      await cdp.evaluate<void>(`window.__game.saves.markDirty(); window.__game.saves.flush()`);
+      expect(await cdp.evaluate<boolean>(`localStorage.getItem('yf:adventure') === ${JSON.stringify(newer)} && window.__game.saves.readOnly`),
+        'a newer-version save was overwritten');
+
+      const corrupt = '{unfinished save';
+      await loadTitle(corrupt);
+      await begin();
+      expect(await cdp.evaluate<boolean>(`Object.keys(localStorage).some((key) => key.startsWith('yf:adventure:backup:corrupted:')
+        && localStorage.getItem(key) === ${JSON.stringify(corrupt)}) && !window.__game.save.character.look`),
+        'a corrupt save was not backed up, or was given a new class');
+
+      // A save can appear from another tab while the creator is open; Begin must recheck it.
+      await loadTitle(null);
+      await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+      await waitFor(`Boolean(document.querySelector('[data-creator]')) && !document.querySelector('[data-creator-begin]')?.disabled`, 'creator before save race');
+      await cdp.evaluate<void>(`document.querySelector('[data-setting="cls"] [data-value="bulwark"]').click();
+        localStorage.setItem('yf:adventure', ${JSON.stringify(JSON.stringify(legacy))});
+        document.querySelector('[data-creator-begin]').click()`);
+      await waitFor(`Boolean(window.__game?.loop?.isRunning)`, 'game after save race');
+      expect(await keptLegacy(), 'Begin replaced the save that appeared while choosing a character');
+      return 'v1 without a look, v0 migration, newer/corrupt saves and a save arriving during creation';
+    });
+
     const elapsed = Date.now() - startedAt;
     if (elapsed > TOTAL_BUDGET_MS) {
       throw new Error(`Smoke test exceeded ${TOTAL_BUDGET_MS} ms budget (${elapsed} ms).`);
     }
-    console.log(`smoke: 9/9 passed in ${(elapsed / 1000).toFixed(2)} s`);
+    console.log(`smoke: 10/10 passed in ${(elapsed / 1000).toFixed(2)} s`);
   });
 }
 

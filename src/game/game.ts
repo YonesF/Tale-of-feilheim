@@ -88,7 +88,7 @@ export interface GameOptions {
   usingPad?: boolean;
   /** The seed for gameplay randomness, a whole number from 0 to 4,294,967,295; a random one when left out (T-011). */
   seed?: number;
-  /** A new character's look from the "Start your adventure" screen (T-044); ignored when the save has one. */
+  /** A new character's look from the creator (T-045); applied only to a fresh save. */
   look?: HeroLook;
 }
 
@@ -209,7 +209,8 @@ export class Game {
     this.hud = new Hud(this.ui.root);
     this.saves = new SaveManager(createLocalStorageSaveStore());
     this.save = this.saves.save;
-    if (opts.look && !this.save.character.look) {
+    // Storage may have changed while the title/creator was loading its images.
+    if (opts.look && this.saves.loadResult.status === 'fresh') {
       this.save.character.look = { ...opts.look };
       this.saves.markDirty();
     }

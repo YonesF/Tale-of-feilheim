@@ -18,7 +18,7 @@
  * still proposed.
  */
 import { cpus, totalmem, version } from 'node:os';
-import { sleep, withBrowserSession, type BrowserSession } from './lib/cdp.ts';
+import { beginFromTitle, sleep, withBrowserSession, type BrowserSession } from './lib/cdp.ts';
 
 const WARMUP_S = 3;
 const DEFAULT_SECONDS = 30;
@@ -506,7 +506,7 @@ async function pass(session: BrowserSession, rate: number, scenes: Scene[], seco
   await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'title screen');
   // Cleared only now: the page just left saved the game on pagehide.
   await cdp.evaluate<void>(`try { localStorage.removeItem('yf:adventure'); localStorage.removeItem('yf:ach'); } catch {}`);
-  await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+  await beginFromTitle(cdp, waitFor);
   await waitFor(
     `Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden) && window.__game.loop.isRunning`,
     'game mounted',
