@@ -83,7 +83,7 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 
 | Field | Content |
 | --- | --- |
-| Status | **In progress** (T-001, T-015, T-002–T-013, T-016, T-018–T-020, T-023–T-042 done; M1 criteria 1–9 met, with real controller `[VALIDATE]` on 6–7) |
+| Status | **In progress** (T-001, T-015, T-002–T-013, T-016, T-018–T-020, T-023–T-043 done; M1 criteria 1–9 met, with real controller `[VALIDATE]` on 6–7) |
 | Next tasks | None queued: T-014 waits on Q-013 and T-017 on the owner (TD-014), in [CURRENT_TASKS.md](CURRENT_TASKS.md); M2 waits on Q-002–Q-005 |
 
 ## M2: Vertical slice, Feilheim complete (Phase 2)

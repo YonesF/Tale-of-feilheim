@@ -3,6 +3,35 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-11: Aurelheim's sky, mountains, soil and walls repainted (T-043)
+
+### Changed
+
+- `scripts/art/aurelheim-scenes.ts` (`dea975e`): the sky ramp holds each colour as a solid band and dithers into the
+  next only over the last quarter of its span; the sun's shafts and corona and the horizon clouds are even translucent
+  washes instead of dot screens. The mountains have a ragged solid snow line, broad lit and shaded faces with two
+  crevices each instead of regular diagonal stripes, and three flat steps of valley haze instead of a dithered fade.
+- `scripts/art/aurelheim-world.ts` (`dea975e`): earth and the soil under the grass are soft clumps from a value noise
+  that wraps at the tile's edges, with two lit pebbles, instead of a checker dither; the road's foundation is two
+  courses of dressed stone; the ivory wall drops its six ivy marks, which repeated every two tiles in a visible grid,
+  for one weathered stone per course and a few chips.
+- `public/art/aurelheim-sky.png`, `aurelheim-far.png`, `aurelheim-atlas.png` and `src/generated/aurelheim-atlas.ts`
+  repainted by `npm run art` (the art is now 165.7 KiB, up from 136.1 KiB, since the washes compress less well). Tile
+  keys, frame rects and the renderer are unchanged.
+- `tests/balance-baseline.json`: three values re-recorded, `browser.renderTrace.builds.aurelheim` (the tile cache's
+  hash) and the `aurelheimApproach` and `defeatHaze` pixel hashes; nothing else changed.
+- `docs/production/ART_DIRECTION.md`: rule 7, large areas stay calm. Docs updated for T-043:
+  `docs/DEVELOPMENT_STATUS.md`, `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`,
+  `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 154/154 pass. `npm run build`: clean. `npm run smoke`: 9/9 pass.
+  `npm run measure`: an exact match with the re-recorded baseline, three runs in a row.
+- Screenshots of all five areas at 1280×720 before and after, in headless Edge.
+- The two painter files keep their CRLF working copies (`i/lf`, `w/crlf`, as before); every other changed text file
+  is `i/lf` and `w/lf`; all local doc links and anchors resolve.
+
 ## 2026-12-11: The art build's time, measured (T-042)
 
 ### Changed

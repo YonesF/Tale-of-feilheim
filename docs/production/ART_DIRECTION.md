@@ -96,6 +96,9 @@ King Aldric much taller. A new enemy fits this scale.
    114% size-adjust that is its 16px design size, the size it draws sharpest at (`ECHO_FONT` in
    `src/game/systems/render.ts`, T-018). Aurelheim's knight barks use the same font and wrap between words to fit
    a narrow view (`BARK_FONT` and `wrapBark()` in `src/game/aurelheim/render.ts`, T-029).
+7. Large areas stay calm. A gradient holds each colour as a solid band and dithers into the next only at the band's
+   edge; light and haze are even translucent washes, not dot screens; and a tile's texture has no high-contrast mark
+   that repeats in a visible grid. Aurelheim's sky, mountains, soil, road and walls follow this (T-043).
 
 ## Pipeline `[IMPLEMENTED]`
 
