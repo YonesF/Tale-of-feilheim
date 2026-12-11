@@ -31,12 +31,12 @@ src/game/
   data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables), looks.ts (classes, looks and leans)
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
-  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v1), look.ts (the wanderer's look)
+  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v1), look.ts (the wanderer's look), creator.ts (Start your adventure)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
 src/scripts/             settings.ts (SettingsV1), sound.ts (volume buses), achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
 src/lib/url.ts           base-URL helpers, PORTFOLIO_URL
-src/styles/              tokens.css, fonts.css (+ fonts/*.woff2), base.css
+src/styles/              tokens.css, fonts.css (+ fonts/*.woff2), base.css, creator.css
 src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas.ts, hero-look.ts, ui-icons.ts
 scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, perf.ts, art/* (painters, palettes), lib/* (pixmap, PNG, CDP)
 public/art/              written by build-art: atlases, parallax layers, frames, items
@@ -53,7 +53,12 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
    - wires the **Begin** button.
 2. **Start** (`start()` in `main.ts`):
    - hides the title and shows the stage;
-   - calls `startAdventure(stage, { onExit: quit, usingPad: viaPad, seed: devSeed() })` (`devSeed()` reads `?seed=` in dev builds only; production builds pass `undefined`);
+   - reads the save without writing: a fresh adventure opens `createCharacter()` (`systems/creator.ts`, T-045),
+     while existing saves enter play directly, including legacy saves without a look;
+   - creator Back tears down its input listeners and returns to the title without saving; creator Begin passes its
+     `HeroLook` into `startAdventure(stage, { onExit: quit, usingPad, seed, look })`;
+   - rechecks storage at Begin, and `Game` accepts a new look only when its own save load is still fresh;
+   - `devSeed()` reads `?seed=` in dev builds only; production builds pass `undefined`;
    - unlocks the `awakened` achievement.
    - If anything throws, the stage shows an error and a way back.
 3. **Load** (`src/game/index.ts`):
@@ -284,6 +289,10 @@ interface SaveV1 {                     // src/game/systems/save.ts
   eliminating per-soul storage writes in the frame loop. Pending changes flush immediately on area change
   (`Game.enter()`), exit to the title (`Game.destroy()`), `visibilitychange` (when hidden) and `pagehide`.
 - **Future changes:** any change to the save shape adds `version: n+1`, a migration step in `migrate()` and tests.
+- **Character creation (T-045):** routing uses `parseSave()` without mutating storage. The creator does not save
+  drafts; `Game` applies `GameOptions.look` only to a fresh save, through the existing optional `character.look`.
+  Existing saves retain their look, or the original Blade when absent. The title keeps a chosen look in memory
+  after starting so returning to play still uses it when storage is unavailable.
 - `[LIMITATION]` One save slot in browser storage today; multiple slots and Steam Cloud arrive in later milestones.
 
 ## Build and assets

@@ -3,6 +3,34 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-11: Start your adventure (T-045)
+
+### Added
+
+- `src/game/systems/creator.ts` and `src/styles/creator.css`: the "Start your adventure" screen. Class cards with
+  their leans, hair style and colour, face, skin tone and the class helm, an enlarged preview drawn with the real
+  look layers, and a fixed Back/Begin footer; keyboard, mouse, touch and gamepad reach every control (D-036).
+- `beginFromTitle()` in `scripts/lib/cdp.ts`: starts from the title and accepts the default wanderer when the
+  creator opens; `scripts/measure.ts` and `scripts/perf.ts` use it.
+
+### Changed
+
+- `src/main.ts`: a fresh adventure's Begin opens the creator; existing saves enter play directly. Routing only
+  parses the save, and Begin rechecks it.
+- `src/game/game.ts`: `GameOptions.look` applies only when the game's own load is still fresh.
+- `scripts/smoke.ts`: step 2 makes a wanderer, step 9 drives the creator by gamepad (with focus emulation, since
+  headless Edge gives a page no window focus before real input), and step 10 checks existing saves skip it.
+- Docs: `docs/features/T-045-character-creator.md`, `docs/production/UI_UX_GUIDELINES.md`,
+  `docs/TECHNICAL_ARCHITECTURE.md`, `docs/SYSTEM_DEPENDENCIES.md`, `docs/production/TESTING_AND_QA.md`,
+  `docs/DECISION_LOG.md` (D-036), `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 164/164 pass. `npm run build`: clean. `npm run smoke`: 10/10 pass in about
+  21 s. `npm run measure`: exact match with the unchanged baseline. `npm run perf`: every scene within budget.
+- The creator inspected at 1280 × 720 in headless Edge.
+
 ## 2026-12-11: Classes and the wanderer's look (T-044)
 
 ### Added

@@ -5,6 +5,23 @@ Visual rules for the world: [ART_DIRECTION.md](ART_DIRECTION.md).
 
 ## Today `[IMPLEMENTED]`
 
+### Start your adventure (T-045, D-036)
+
+The title's Begin button opens `src/game/systems/creator.ts` on a fresh adventure. Choose Blade, Wind, Ember or
+Bulwark (each card names its small stat lean), hair style and colour, face, skin tone and the class helm. The
+enlarged pixel preview uses the same recoloured hero layers as play. A helm covers hair and face; their choices
+are kept when it is toggled. A new character starts without a cape; buying and wearing capes is T-046.
+
+The creator uses the game's stone panels, gold frame, pixel headings and reading font, with its own responsive
+stylesheet in `src/styles/creator.css`. Controls scroll above a fixed Back/Begin footer. Keyboard and gamepad use
+the shared widget focus/choice functions; Tab stays inside the creator. Back, Escape or gamepad B return to the
+title without creating a save or unlocking The Awakening. Begin starts play with the chosen look.
+
+Existing saves enter play directly, including saves from before appearance choices existed. The start route
+only reads storage; migrations, corrupted-save backups and newer-save protection remain in `SaveManager`.
+The look is saved through the existing optional `character.look`, and survives reload. If storage cannot write,
+the chosen look is kept for this visit. Feature criteria and checks: [T-045](../features/T-045-character-creator.md).
+
 ### Layout (`GameUI` in `src/game/systems/ui.ts`)
 
 | Element | Where | Content |
@@ -117,6 +134,7 @@ and others).
 
 | Screen | Milestone | Notes |
 | --- | --- | --- |
+| Start your adventure | M1 (T-045) `[IMPLEMENTED]` | Class and appearance choices with an enlarged preview; first adventure only (D-036) |
 | Pause menu | M1 (T-009) `[IMPLEMENTED]` | Resume · Settings · Controls · Return to title (D-034) |
 | Settings | M1 basic `[IMPLEMENTED]` (T-009), M8 full | M1: four audio volumes, screen shake on/off and the reduced motion override (`System` / `On` / `Off`) (D-034). Later (M8): text size, display, resolution, fullscreen (desktop), key rebinding |
 | Main menu | M2 | Continue · New game · Save slots · Settings · Credits. It replaces the single Begin button |

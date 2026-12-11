@@ -10,7 +10,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
 | Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1, player settings, gamepad input, control prompts, seeded RNG, font licences, Aurelheim's knight barks, one-way platforms | `[IMPLEMENTED]`, 154 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
-| Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, Begin, movement, Map/Esc panel, Esc pause menu → Return to title → second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + 4 pause views + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), pause menu / settings / persistence / live reduced-motion & screen-shake / panel-key & held-Esc checks, and full gamepad play/menus/prompts/focus-rings/disconnect, no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008, T-009, T-010 |
+| Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, the character creator (T-045), movement, Map/Esc panel, Esc pause menu → Return to title → second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + 4 pause views + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), pause menu / settings / persistence / live reduced-motion & screen-shake / panel-key & held-Esc checks, and full gamepad play/menus/prompts/focus-rings/disconnect, no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008, T-009, T-010, T-045 |
 | Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames), seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes), 6-segment seeded obstacle trace (`372` frames), 8-segment seeded interaction trace (`81` frames) and full-descent seed replay (`browser.seedTrace`, 3 fresh pages) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-011, T-023–T-028, T-032, T-033 |
 | Performance benchmark | `npm run perf` (`scripts/perf.ts`, headless Chromium/Edge over CDP) | Frame rate, update and render times and the worst frame in the five benchmark scenes at 1× and 4× CPU, a save write's time, and `loop.perf` against the frames' own timings | `[IMPLEMENTED]` (T-012); budgets reported, not enforced |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
@@ -388,11 +388,13 @@ Tests load the real modules and the committed atlas (`src/generated/atlas.ts`, `
 via `localStorage['yf:sound'] = 'off'` (plus `--mute-audio`), and drives the page over the Chrome DevTools Protocol
 using Node 24's built-in `WebSocket` and `fetch`.
 
-It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies nine steps in order
-(budget: under 60 s; runs in ~18 s locally, up from ~12.5 s for eight steps):
+It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies ten steps in order
+(budget: under 60 s; runs in ~21 s locally, up from ~18 s for nine steps):
 
 1. The title screen loads cleanly with "Tale of Feiliheim" and the Begin button.
-2. Begin mounts the game, hides the "Lighting the torches…" spinner, and renders a non-zero canvas.
+2. The first Begin opens "Start your adventure" (T-045) without saving; Back returns to Begin; every class and
+   appearance control changes the preview at three viewport sizes; Begin starts play, and a reload keeps a saved
+   Bulwark's look and six hearts.
 3. Holding `right` for 60 fixed steps via `window.__game` moves the player at least 40 px and resumes the loop.
 4. Pressing `M` opens the Map panel (`#g-panel-h`, pausing the loop) and pressing `Esc` closes it and resumes play.
 5. Pressing `Esc` opens the pause menu (stopping the first game's loop and focusing `Resume`), choosing Return to title
@@ -427,7 +429,11 @@ It fails on any `console.error`, uncaught exception, or failed HTTP/network load
    gamepad dialogue lines + `A` reveal without jumping, `Menu` pausing over dialogue, d-pad/auto-repeat/`A`/`B`/`LB`/
    `RB`/`◀ ▶` navigation, gamepad Controls rows, `B` held into play not dashing, keyboard press switching prompts back
    and next pad press reclaiming them, `View` map travel, right-stick scroll + d-pad + `Menu` close on a text panel,
-   disconnect auto-pausing, and Return to title by `A` without a held `A` starting a new game.
+   disconnect auto-pausing, and Return to title by `A` without a held `A` starting a new game. The creator opens on a
+   held wake press with a focus ring (with `Emulation.setFocusEmulationEnabled`, since headless Edge gives a page no
+   window focus before real input), `B` leaves it without saving, and d-pad + `A` make a wanderer.
+10. Existing saves skip the creator and keep their progress: v1 without a look, a v0 migration, newer and corrupted
+    saves, and a save that appears while the creator is open (Begin rechecks).
 
 ## Balance measurement `[IMPLEMENTED]`
 

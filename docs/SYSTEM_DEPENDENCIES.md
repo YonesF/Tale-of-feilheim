@@ -8,6 +8,9 @@ before changing a system, so the change does not break something downstream. Mod
 
 ```text
 src/main.ts
+ ├─ src/game/systems/creator.ts ── data/looks.ts, systems/look.ts, systems/widgets.ts, engine/gamepad.ts,
+ │                               engine/core.ts (loadImage), generated/hero-look.ts, styles/creator.css
+ ├─ src/game/systems/save.ts (read-only start routing; Game owns every save write)
  ├─ src/game/index.ts ── game.css, generated/atlas.ts, generated/art.ts, engine/core.ts (loadImage)
  │   └─ src/game/game.ts
  │       ├─ data/player.ts, data/relics.ts, data/drops.ts (── data/freeze.ts; no browser globals)

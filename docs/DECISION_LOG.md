@@ -652,13 +652,13 @@ The places stay; the portfolio panels go.
   - **Save:** the optional `character.look`, absent until a character is made and cleaned field by field on load. A
     save from before T-044 has none and plays as today's wanderer. `GameOptions.look` passes a new character's look in.
 - **Consequences:**
-  - The "Start your adventure" screen (T-045) and buying capes with souls (T-046) build on this.
+  - The "Start your adventure" screen (T-045, done 2026-12-11) and buying capes with souls (T-046) build on this.
   - `tests/looks.test.ts` (8) and one test each in `tests/player.test.ts` and `tests/pickups.test.ts` guard the
     data, the save field, the layer order, the recolour and the sheet against the atlas (`N1`–`N9`).
   - `npm run measure` is unchanged: every trace uses the default look.
   - `[LIMITATION]` Hair and face are drawn on a 20 × 24 sprite, so they read as a few pixels in play; the creator
-    screen shows them enlarged. The classes change no attack or animation, and no test runs a Bulwark's extra heart in
-    the browser yet (T-045's smoke step will).
+    screen shows them enlarged. The classes change no attack or animation. Smoke step 2 checks a
+    Bulwark's six hearts in the browser (T-045).
 
 ### D-014: Seeded randomness for gameplay (T-011)
 
