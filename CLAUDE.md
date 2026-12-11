@@ -25,8 +25,9 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
   paid), T-032 (the Aurelheim obstacle trace), T-033 (the interaction trace), T-034 (the hurt pose on the hit
   frame, TD-022 paid), T-035 (tests for `drawEnt()`'s animation), T-036 (tests for the entity glows), T-037
   (a test that reduced motion reaches every system that draws), T-038 (tests for the crypt moon and the interior
-  backdrop) and T-039 (tests for the tiles `buildCaches()` picks) are done; remaining open questions in
-  [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
+  backdrop), T-039 (tests for the tiles `buildCaches()` picks) and T-040 (tests for the crypt's back wall) are
+  done; remaining open questions in [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's
+  answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
   in the index and marking binary files. Follow [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md#commits-implemented-d-023)

@@ -3,6 +3,33 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-11: Tests for the crypt's back wall (T-040)
+
+### Added
+
+- `tests/render.test.ts` (`4350d41`): a test builds a crypt with a sky gap, a short corridor and a deeper ceiling and
+  pins every draw on the back wall (`backCache`), read back from the atlas rects: the top row of each column's wall
+  stones and their variants, the lit lip on each broken top, the pillars with their caps, bases and cobwebs, the
+  niches, and the vault shade's gradient. Before, only `browser.renderTrace` checked these, and re-recording the
+  render baseline dropped that cover (TD-013). 153 tests.
+
+### Changed
+
+- Docs updated for T-040: `docs/TECHNICAL_DEBT.md` (TD-013's test count and its list of trace-only render details,
+  which keeps Aurelheim's tiles, posts and shading), `docs/production/TESTING_AND_QA.md`,
+  `docs/DEVELOPMENT_STATUS.md`, `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`,
+  `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 153/153 pass. `npm run build`: clean. `npm run smoke`: 9/9 pass.
+  `npm run measure`: an exact match with the unchanged baseline, three runs in a row.
+- Breaks `N1`–`N15` in `src/game/systems/render.ts` (the ragged top and its swing, the stone variants, the lip
+  shadow, the pillar spacing, height, cap, base and cobweb, the niche columns, the block above a niche, the niche
+  rows, the skipped upper niches, the niche variant and the shade's first stop) each fail the new test and pass every
+  earlier render test. `render.ts` was restored byte for byte.
+- `git ls-files --eol`: every changed file `i/lf` and `w/lf`; all local doc links and anchors resolve.
+
 ## 2026-12-11: Tests for the tiles buildCaches() picks (T-039)
 
 ### Added
