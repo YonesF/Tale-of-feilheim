@@ -117,7 +117,7 @@ interface LootRig {
   setSoulsBlessing(v: boolean): void;
 }
 
-function makeRig(opts?: { x?: number; y?: number; relics?: string[]; soulsBlessing?: boolean; hp?: number; rng?: Rng }): LootRig {
+function makeRig(opts?: { x?: number; y?: number; relics?: string[]; soulsBlessing?: boolean; hp?: number; rng?: Rng; flaskBonus?: number }): LootRig {
   const map = makeMap();
   const save = emptySave();
   for (const r of opts?.relics ?? []) save.character.relics.push(r);
@@ -197,6 +197,7 @@ function makeRig(opts?: { x?: number; y?: number; relics?: string[]; soulsBlessi
       return time;
     },
     hasSoulsBlessing: () => soulsBlessing,
+    ...(opts?.flaskBonus !== undefined ? { flaskBonus: () => opts.flaskBonus! } : {}),
     get maxHp() {
       return getMaxHp();
     },
@@ -628,4 +629,19 @@ test('strikeUrns() breaks overlapping urns once per swing, draws soul count afte
     rig.loot.strikeUrns(box, atk, [urn]);
     assert.equal(rig.loot.pickups.length, countBefore);
   }
+});
+
+test('an Ember flask heals one more heart, still capped at the maximum (T-044)', () => {
+  const drink = (hp: number, flaskBonus?: number) => {
+    const rig = makeRig({ x: 120, hp, flaskBonus });
+    const cx = rig.body.x + rig.body.w / 2;
+    rig.loot.placeFlask(cx, rig.body.y + rig.body.h);
+    rig.loot.updatePickups(DT);
+    assert.equal(rig.loot.pickups[0].taken, true);
+    return rig.combat.hp;
+  };
+  assert.equal(drink(1), 1 + PLAYER_HEALTH.flaskHeal);
+  assert.equal(drink(1, 0), 1 + PLAYER_HEALTH.flaskHeal);
+  assert.equal(drink(1, 1), 1 + PLAYER_HEALTH.flaskHeal + 1);
+  assert.equal(drink(3, 1), PLAYER_HEALTH.baseMaxHearts);
 });

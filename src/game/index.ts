@@ -7,6 +7,7 @@ import { Game, type GameOptions } from './game.ts';
 import { loadImage } from './engine/core.ts';
 import { ATLAS_URL } from '../generated/atlas.ts';
 import { art } from '../generated/art.ts';
+import { HERO_LOOK } from '../generated/hero-look.ts';
 
 export async function startAdventure(stage: HTMLElement, opts: GameOptions): Promise<() => void> {
   // Game styles ship inside this chunk so the portfolio's HTML stays lean.
@@ -16,10 +17,10 @@ export async function startAdventure(stage: HTMLElement, opts: GameOptions): Pro
     style.textContent = gameCss;
     document.head.append(style);
   }
-  const [atlas, sky, far, lights, mid, fog, padPrompt] = await Promise.all(
-    [ATLAS_URL, art.sky.url, art.far.url, art['far-lights'].url, art.mid.url, art.fog.url, art['pad-prompt'].url].map(loadImage),
+  const [atlas, sky, far, lights, mid, fog, padPrompt, heroLook] = await Promise.all(
+    [ATLAS_URL, art.sky.url, art.far.url, art['far-lights'].url, art.mid.url, art.fog.url, art['pad-prompt'].url, HERO_LOOK.url].map(loadImage),
   );
-  const game = new Game(stage, { atlas, sky, far, lights, mid, fog, padPrompt }, opts);
+  const game = new Game(stage, { atlas, sky, far, lights, mid, fog, padPrompt, heroLook }, opts);
   game.start();
   // Dev-only handle for debugging from the console; stripped from production builds.
   if (import.meta.env.DEV) (window as unknown as { __game?: Game }).__game = game;

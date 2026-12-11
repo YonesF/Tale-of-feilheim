@@ -32,6 +32,8 @@ import type { WidgetChange } from './systems/widgets.ts';
 import { unlock } from '../scripts/achievements.ts';
 import { createLocalStorageSaveStore, SaveManager, type SaveV1 } from './systems/save.ts';
 import { FRAMES } from '../generated/atlas.ts';
+import { CLASS_LEANS, DEFAULT_LOOK, type ClassLean, type HeroLook } from './data/looks.ts';
+import { paintHeroAtlas } from './systems/look.ts';
 import type {
   AuBark,
   AuBarricade,
@@ -86,6 +88,8 @@ export interface GameOptions {
   usingPad?: boolean;
   /** The seed for gameplay randomness, a whole number from 0 to 4,294,967,295; a random one when left out (T-011). */
   seed?: number;
+  /** A new character's look from the "Start your adventure" screen (T-044); ignored when the save has one. */
+  look?: HeroLook;
 }
 
 export class Game {
@@ -173,7 +177,7 @@ export class Game {
   /** What the visitor has tried so far this session, so tips stop once they are learned. */
   private tried = { interact: false, strike: false, dash: false, crypt: false };
 
-  constructor(stage: HTMLElement, img: Images, opts: GameOptions) {
+  constructor(stage: HTMLElement, img: Images & { heroLook?: HTMLImageElement }, opts: GameOptions) {
     this.opts = opts;
     this.seed = (opts.seed ?? randomSeed()) >>> 0;
     this.rng = createRng(this.seed);
@@ -195,6 +199,7 @@ export class Game {
       },
       hasRelic: (id) => this.has(id),
       hasWindBlessing: () => this.blessing === 'wind',
+      lean: () => this.lean,
     });
     this.ui = new GameUI(stage, this.input, signal, {
       menu: () => this.openPause(),
@@ -202,13 +207,17 @@ export class Game {
       help: () => this.openHelp(),
     });
     this.hud = new Hud(this.ui.root);
-    this.r = new Renderer(this.ui.viewport, img.atlas, FRAMES);
+    this.saves = new SaveManager(createLocalStorageSaveStore());
+    this.save = this.saves.save;
+    if (opts.look && !this.save.character.look) {
+      this.save.character.look = { ...opts.look };
+      this.saves.markDirty();
+    }
+    this.r = new Renderer(this.ui.viewport, paintHeroAtlas(img.atlas, img.heroLook, this.heroLook, FRAMES), FRAMES);
     this.r.prepareTints(['#f6f1e6', '#8a71a8', '#c45a47']);
     this.feel = new Feel(() => !shakeAllowed());
     const lowEnd = (navigator.hardwareConcurrency ?? 8) <= 4 || this.reduced;
     this.fx = new Particles(lowEnd ? 140 : 320);
-    this.saves = new SaveManager(createLocalStorageSaveStore());
-    this.save = this.saves.save;
     const game = this;
     this.combat = new PlayerCombat(this.player, this.pc, this.feel, {
       sfx: (name) => sfx(name),
@@ -242,6 +251,7 @@ export class Game {
         return game.time;
       },
       hasSoulsBlessing: () => this.blessing === 'souls',
+      flaskBonus: () => this.lean.flaskBonus,
       get maxHp() {
         return game.maxHp;
       },
@@ -532,7 +542,21 @@ export class Game {
   }
 
   private get maxHp(): number {
-    return PLAYER_HEALTH.baseMaxHearts + (this.save.character.relics.includes('emberheart') ? RELICS.emberheart.extraHearts : 0);
+    return (
+      PLAYER_HEALTH.baseMaxHearts +
+      (this.save.character.relics.includes('emberheart') ? RELICS.emberheart.extraHearts : 0) +
+      this.lean.extraHearts
+    );
+  }
+
+  /** The wanderer's look (T-044): today's wanderer until a character is made. */
+  get heroLook(): HeroLook {
+    return this.save.character.look ?? DEFAULT_LOOK;
+  }
+
+  /** The class lean (T-044, D-036). */
+  private get lean(): ClassLean {
+    return CLASS_LEANS[this.heroLook.cls];
   }
 
   private has(relic: string): boolean {

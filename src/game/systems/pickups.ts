@@ -53,6 +53,8 @@ export interface LootHost {
   readonly maxHp: number;
   hasRelic(id: string): boolean;
   writeSave(): void;
+  /** Hearts the class adds to each ember flask (T-044); 0 when left out. */
+  flaskBonus?(): number;
   /** Gameplay randomness (T-011): urn souls, where drops fly, flask rolls and which relic comes. */
   readonly rng: Rng;
 }
@@ -203,7 +205,7 @@ export class Loot {
         overlap(box, { x: k.x - pk.flaskBox.halfWidth, y: k.y - pk.flaskBox.height, w: pk.flaskBox.width, h: pk.flaskBox.height })
       ) {
         k.taken = true;
-        this.combat.hp = Math.min(this.host.maxHp, this.combat.hp + PLAYER_HEALTH.flaskHeal);
+        this.combat.hp = Math.min(this.host.maxHp, this.combat.hp + PLAYER_HEALTH.flaskHeal + (this.host.flaskBonus?.() ?? 0));
         this.host.sfx('heal');
         for (let i = 0; i < 14; i++)
           this.host.emitParticle(pcx + (Math.random() - 0.5) * 10, p.y + p.h - Math.random() * 20, 0, -20 - Math.random() * 30, 0.9, i % 2 ? '#f6b462' : '#fde3a0', 1, 0);

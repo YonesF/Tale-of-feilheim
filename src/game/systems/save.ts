@@ -2,9 +2,14 @@
  * Save v1 persistence (D-016, T-003): schema, v0 -> v1 migration, storage
  * adapter, backups and debounced writes.
  *
+ * T-044 added the optional `character.look`: absent until a character is made on the "Start your adventure"
+ * screen, dropped when it is not a record, and cleaned field by field otherwise (`cleanLook()`).
+ *
  * Pure TypeScript with no top-level browser globals so Node tests can import
  * and exercise it directly. Storage access never throws.
  */
+
+import { cleanLook, type HeroLook } from '../data/looks.ts';
 
 export const CURRENT_SAVE_VERSION = 1;
 export const SAVE_KEY = 'yf:adventure';
@@ -41,6 +46,8 @@ export interface SaveV1 {
   character: {
     relics: string[];
     souls: number;
+    /** The look and class chosen on the "Start your adventure" screen (T-044); absent until a character is made. */
+    look?: HeroLook;
   };
 }
 
@@ -188,8 +195,15 @@ function normalizeV1(raw: Record<string, unknown>, now: string): SaveV1 | null {
     character: {
       relics: cleanStringList(character.relics),
       souls: cleanSouls(character.souls),
+      ...lookField(character.look),
     },
   };
+}
+
+/** The optional look (T-044): kept, cleaned, when it is a record; left out otherwise. */
+function lookField(raw: unknown): { look?: HeroLook } {
+  const look = cleanLook(raw);
+  return look ? { look } : {};
 }
 
 /**

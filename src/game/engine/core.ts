@@ -228,13 +228,14 @@ export class Renderer {
   w = 384;
   h = 216;
   scale = 1;
-  private atlas: HTMLImageElement;
+  /** The atlas, or a canvas copy with the wanderer's look painted over the hero frames (T-044). */
+  private atlas: HTMLImageElement | HTMLCanvasElement;
   private frames: Record<string, Frame>;
   private auxAtlas: HTMLImageElement | null = null;
   private auxFrames: Record<string, Frame> | null = null;
   private auxTints = new Map<string, HTMLCanvasElement>();
 
-  constructor(host: HTMLElement, atlas: HTMLImageElement, frames: Record<string, Frame>) {
+  constructor(host: HTMLElement, atlas: HTMLImageElement | HTMLCanvasElement, frames: Record<string, Frame>) {
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'g-canvas';
     this.canvas.setAttribute('aria-hidden', 'true');
@@ -328,8 +329,8 @@ export class Renderer {
     let c = map.get(color);
     if (!c) {
       c = document.createElement('canvas');
-      c.width = base.naturalWidth || base.width;
-      c.height = base.naturalHeight || base.height;
+      c.width = base instanceof HTMLImageElement ? base.naturalWidth || base.width : base.width;
+      c.height = base instanceof HTMLImageElement ? base.naturalHeight || base.height : base.height;
       const g = c.getContext('2d')!;
       g.drawImage(base, 0, 0);
       g.globalCompositeOperation = 'source-in';

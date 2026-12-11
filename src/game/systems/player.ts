@@ -8,6 +8,7 @@ import { moveBody, PHYS, type Body, type TileMap } from '../engine/physics.ts';
 import { BLADE, DASH, PLAYER_MOVEMENT } from '../data/player.ts';
 import { BLESSINGS, RELICS } from '../data/relics.ts';
 import type { Box } from '../combat/types.ts';
+import type { ClassLean } from '../data/looks.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 
 export interface PlayerAttack {
@@ -51,6 +52,8 @@ export interface PlayerHost {
   onTriedDash(): void;
   hasRelic(id: string): boolean;
   hasWindBlessing(): boolean;
+  /** The class lean (T-044): run speed and dash cooldown scales. Left out, nothing changes. */
+  lean?(): ClassLean;
 }
 
 export class PlayerController {
@@ -176,7 +179,8 @@ export class PlayerController {
       this.startAttack();
     }
 
-    const run = PHYS.run * (this.host.hasRelic('wanderers-grace') ? RELICS['wanderers-grace'].runMultiplier : 1);
+    const lean = this.host.lean?.();
+    const run = PHYS.run * (this.host.hasRelic('wanderers-grace') ? RELICS['wanderers-grace'].runMultiplier : 1) * (lean?.runScale ?? 1);
     if (this.dash) {
       const d = this.dash;
       d.t += sdt;
@@ -192,7 +196,8 @@ export class PlayerController {
         p.vx = d.dir * run;
         this.dashCd =
           (this.host.hasRelic('phantom-sigil') ? RELICS['phantom-sigil'].dashCooldown : DASH.cooldown) *
-          (this.host.hasWindBlessing() ? BLESSINGS.wind.dashCooldownMultiplier : 1);
+          (this.host.hasWindBlessing() ? BLESSINGS.wind.dashCooldownMultiplier : 1) *
+          (lean?.dashCooldownScale ?? 1);
       }
     } else if (stunned || dying) {
       const dmp = PHYS.decel * sdt * PLAYER_MOVEMENT.stunDecelFactor;

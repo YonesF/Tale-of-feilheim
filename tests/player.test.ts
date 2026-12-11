@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Cell, PHYS, type Body, type TileMap } from '../src/game/engine/physics.ts';
 import type { Action } from '../src/game/engine/core.ts';
-import { BLADE, PLAYER_BODY } from '../src/game/data/player.ts';
+import { BLADE, DASH, PLAYER_BODY } from '../src/game/data/player.ts';
+import { CLASS_LEANS, type ClassLean } from '../src/game/data/looks.ts';
 import { PlayerController, type PlayerHost, type PlayerInput } from '../src/game/systems/player.ts';
 import type { Sfx } from '../src/scripts/sound.ts';
 
@@ -112,6 +113,7 @@ function makeRig(opts?: {
   relics?: string[];
   wind?: boolean;
   map?: TileMap;
+  lean?: ClassLean;
 }): Rig {
   const map = opts?.map ?? makeMap();
   const relics = new Set(opts?.relics ?? []);
@@ -140,6 +142,7 @@ function makeRig(opts?: {
     onTriedDash: () => {},
     hasRelic: (id) => relics.has(id),
     hasWindBlessing: () => wind,
+    ...(opts?.lean ? { lean: () => opts.lean! } : {}),
   };
   const pc = new PlayerController(body, host);
   pc.coyote = opts?.coyote ?? PHYS.coyote;
@@ -428,4 +431,31 @@ test('a jump cancels the swing tail once past activeEnd, but preserves the activ
   tailRig.step();
   assert.ok(tailRig.body.vy < -200, 'jump should fire during swing tail');
   assert.equal(tailRig.pc.atk, null, 'jump must cancel the swing tail once atk.t >= BLADE.activeEnd');
+});
+
+test('class leans scale the run speed and the dash cooldown; the Blade lean changes nothing (T-044)', () => {
+  const run = (lean?: ClassLean) => {
+    const rig = makeRig({ x: 120, lean });
+    const start = rig.body.x;
+    rig.inp.down.add('right');
+    for (let i = 0; i < 60; i++) rig.step();
+    return { vx: rig.body.vx, distance: rig.body.x - start };
+  };
+  const dashCooldown = (lean?: ClassLean) => {
+    const rig = makeRig({ x: 120, lean });
+    rig.inp.pressed.add('dash');
+    rig.step();
+    for (let f = 0; f < 60 && rig.pc.dash !== null; f++) rig.step();
+    return rig.pc.dashCd;
+  };
+  assert.deepEqual(run(CLASS_LEANS.blade), run());
+  assert.equal(dashCooldown(CLASS_LEANS.blade), dashCooldown());
+  assert.equal(run().vx, PHYS.run);
+  assert.equal(run(CLASS_LEANS.bulwark).vx, PHYS.run * 0.94);
+  assert.ok(run(CLASS_LEANS.bulwark).distance < run().distance);
+  assert.equal(run(CLASS_LEANS.wind).vx, PHYS.run);
+  // The cooldown is set on the frame the dash ends, before any of it ticks away.
+  assert.equal(dashCooldown(), DASH.cooldown);
+  assert.equal(dashCooldown(CLASS_LEANS.wind), DASH.cooldown * 0.8);
+  assert.equal(dashCooldown(CLASS_LEANS.bulwark), DASH.cooldown);
 });
