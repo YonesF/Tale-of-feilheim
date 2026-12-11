@@ -1682,3 +1682,167 @@ test('wound sting dying source scales below its 0.85 cap (dying.t 0.5 gives 0.3)
   assert.equal(rig.createdCanvases.length, 2, 'creates dark vignette and hurtVignette');
   assert.ok(rig.events.includes('ctx.alpha=0.3'), 'dying.t 0.5 yields sting alpha 0.3');
 });
+
+test('drawEnt() pins each animated entity\'s rate, phase, frame count and offsets over 2.4 s (T-035)', () => {
+  const rig = makeRig();
+  rig.body.x = 0; // body centre 5: every NPC below stands to its right, so it faces left
+  rig.state.portalAppearT = 1;
+  // Draws the entity at t = 0, 0.05, …, 2.4 s and collapses equal draws into runs: `key@x,y` (`<` when flipped)
+  // followed by `×n`. Over 2.4 s a rate one step off (8 or 10 per second for 9, 1.5 for 1.6) gives other runs.
+  const runs = (def: Partial<RenderEntity> & Pick<EntityDef, 'kind' | 'x' | 'y'>, pick = 0, withY = true): string[] => {
+    const out: Array<[string, number]> = [];
+    for (let k = 0; k <= 48; k++) {
+      rig.clearLogs();
+      rig.view.drawEnt(makeEnt(def), 0, 0, k / 20);
+      const d = rig.draws[pick];
+      const s = d ? `${d.key}@${d.args[0]}${withY ? `,${d.args[1]}` : ''}${d.args[2] ? '<' : ''}` : '-';
+      if (out.length && out[out.length - 1][0] === s) out[out.length - 1][1]++;
+      else out.push([s, 1]);
+    }
+    return out.map(([s, n]) => `${s}×${n}`);
+  };
+  const got: Record<string, string[]> = {
+    bonfire: runs({ kind: 'bonfire', x: 50, y: 100 }),
+    'bonfire, phase 0.5': runs({ kind: 'bonfire', x: 50, y: 100, phase: 0.5 }),
+    torch: runs({ kind: 'torch', x: 50, y: 100, phase: 1.2 }),
+    'lamp flame': runs({ kind: 'lamp', x: 50, y: 100, phase: 0.3 }, 1),
+    portal: runs({ kind: 'portal', x: 50, y: 100, phase: 3 }),
+    npc: runs({ kind: 'npc', x: 50, y: 100, sprite: 'npc.elder', phase: 0.7 }),
+    crow: runs({ kind: 'crow', x: 50, y: 100, sprite: 'prop.crow', flip: true }),
+    wisp: runs({ kind: 'wisp', x: 50, y: 100, sprite: 'prop.wisp', phase: 0.4 }, 0, false),
+    lectern: runs({ kind: 'lectern', x: 50, y: 100, phase: 0.2 }),
+    'pedestal item': runs({ kind: 'pedestal', x: 50, y: 100, sprite: 'prop.trophy', phase: 1 }, 1),
+    'lit shrine': runs({ kind: 'shrine', x: 50, y: 100, lit: true, phase: 0.6 }),
+    fountain: runs({ kind: 'decor', x: 50, y: 100, sprite: 'au.fountain', phase: 0.5 }),
+    banner: runs({ kind: 'decor', x: 50, y: 100, sprite: 'au.banner', phase: 1.3 }),
+    cherry: runs({ kind: 'decor', x: 50, y: 100, sprite: 'au.cherry', phase: 2 }),
+    wheat: runs({ kind: 'decor', x: 50, y: 100, sprite: 'au.wheat', flip: true }),
+    runestone: runs({ kind: 'decor', x: 50, y: 100, sprite: 'prop.runestone', phase: 0.4 }),
+    candles: runs({ kind: 'decor', x: 50, y: 100, sprite: 'prop.candles' }),
+    door: runs({ kind: 'door', x: 50, y: 100, sprite: 'prop.door' }),
+  };
+  // Graves and ferns pick a still variant from their column, not from the time.
+  const variants = (sprite: string): string[] =>
+    [0, 1, 2, 3, 4, 5].map((c) => {
+      rig.clearLogs();
+      rig.view.drawEnt(makeEnt({ kind: 'decor', x: c * T + 5, y: 100, sprite }), 0, 0, 1.3);
+      return rig.draws[0].key;
+    });
+  got['grave by column'] = variants('prop.grave');
+  got['fern by column'] = variants('prop.fern');
+  // The portal's shimmer is 14 ± 3 px wide at sin(t * 4.5), 34 px tall, 38 px above its feet.
+  const shimmer: string[] = [];
+  for (let k = 0; k <= 12; k++) {
+    rig.clearLogs();
+    rig.view.drawEnt(makeEnt({ kind: 'portal', x: 50, y: 100 }), 0, 0, k / 10);
+    shimmer.push(rig.events.find((e) => e.startsWith('ctx.fillRect('))!.slice(13, -1));
+  }
+  got['portal shimmer'] = shimmer;
+  assert.deepEqual(got, {
+    'bonfire': [
+      'fire.0@50,101×3', 'fire.1@50,101×2', 'fire.2@50,101×2', 'fire.3@50,101×2', 'fire.4@50,101×3',
+      'fire.5@50,101×2', 'fire.6@50,101×2', 'fire.7@50,101×2', 'fire.0@50,101×2', 'fire.1@50,101×3',
+      'fire.2@50,101×2', 'fire.3@50,101×2', 'fire.4@50,101×2', 'fire.5@50,101×3', 'fire.6@50,101×2',
+      'fire.7@50,101×2', 'fire.0@50,101×2', 'fire.1@50,101×2', 'fire.2@50,101×3', 'fire.3@50,101×2',
+      'fire.4@50,101×2', 'fire.5@50,101×2',
+    ],
+    'bonfire, phase 0.5': [
+      'fire.0@50,101×2', 'fire.1@50,101×2', 'fire.2@50,101×2', 'fire.3@50,101×2', 'fire.4@50,101×2',
+      'fire.5@50,101×3', 'fire.6@50,101×2', 'fire.7@50,101×2', 'fire.0@50,101×2', 'fire.1@50,101×3',
+      'fire.2@50,101×2', 'fire.3@50,101×2', 'fire.4@50,101×2', 'fire.5@50,101×2', 'fire.6@50,101×3',
+      'fire.7@50,101×2', 'fire.0@50,101×2', 'fire.1@50,101×2', 'fire.2@50,101×3', 'fire.3@50,101×2',
+      'fire.4@50,101×2', 'fire.5@50,101×2', 'fire.6@50,101×1',
+    ],
+    'torch': [
+      'torch.1@50,100×2', 'torch.2@50,100×2', 'torch.3@50,100×3', 'torch.0@50,100×2', 'torch.1@50,100×2',
+      'torch.2@50,100×2', 'torch.3@50,100×3', 'torch.0@50,100×2', 'torch.1@50,100×2', 'torch.2@50,100×2',
+      'torch.3@50,100×3', 'torch.0@50,100×2', 'torch.1@50,100×2', 'torch.2@50,100×2', 'torch.3@50,100×2',
+      'torch.0@50,100×3', 'torch.1@50,100×2', 'torch.2@50,100×2', 'torch.3@50,100×2', 'torch.0@50,100×2',
+      'torch.1@50,100×3', 'torch.2@50,100×2',
+    ],
+    'lamp flame': [
+      'torch.0@50,70×2', 'torch.1@50,70×2', 'torch.2@50,70×3', 'torch.3@50,70×2', 'torch.0@50,70×2',
+      'torch.1@50,70×2', 'torch.2@50,70×2', 'torch.3@50,70×3', 'torch.0@50,70×2', 'torch.1@50,70×2',
+      'torch.2@50,70×2', 'torch.3@50,70×2', 'torch.0@50,70×3', 'torch.1@50,70×2', 'torch.2@50,70×2',
+      'torch.3@50,70×2', 'torch.0@50,70×3', 'torch.1@50,70×2', 'torch.2@50,70×2', 'torch.3@50,70×2',
+      'torch.0@50,70×2', 'torch.1@50,70×3',
+    ],
+    'portal': [
+      'prop.portal.0@50,101×3', 'prop.portal.1@50,101×3', 'prop.portal.2@50,101×3', 'prop.portal.3@50,101×3',
+      'prop.portal.0@50,101×3', 'prop.portal.1@50,101×3', 'prop.portal.2@50,101×2', 'prop.portal.3@50,101×3',
+      'prop.portal.0@50,101×3', 'prop.portal.1@50,101×3', 'prop.portal.2@50,101×3', 'prop.portal.3@50,101×3',
+      'prop.portal.0@50,101×3', 'prop.portal.1@50,101×2', 'prop.portal.2@50,101×3', 'prop.portal.3@50,101×3',
+      'prop.portal.0@50,101×3',
+    ],
+    'npc': [
+      'npc.elder.0@50,100<×4', 'npc.elder.1@50,100<×13', 'npc.elder.0@50,100<×12', 'npc.elder.1@50,100<×13',
+      'npc.elder.0@50,100<×7',
+    ],
+    'crow': [
+      'prop.crow.0@50,100×13', 'prop.crow.1@50,100×12', 'prop.crow.0@50,100×13', 'prop.crow.1@50,100×11',
+    ],
+    'wisp': [
+      'prop.wisp.0@50×2', 'prop.wisp.1@50×4', 'prop.wisp.2@50×3', 'prop.wisp.0@50×4', 'prop.wisp.1@50×3',
+      'prop.wisp.2@50×3', 'prop.wisp.0@50×3', 'prop.wisp.1@50×4', 'prop.wisp.2@50×3', 'prop.wisp.0@50×3',
+      'prop.wisp.1@50×4', 'prop.wisp.2@50×3', 'prop.wisp.0@50×3', 'prop.wisp.1@50×4', 'prop.wisp.2@50×3',
+    ],
+    'lectern': [
+      'prop.lectern.0@50,100×8', 'prop.lectern.1@50,100×10', 'prop.lectern.0@50,100×10', 'prop.lectern.1@50,100×10',
+      'prop.lectern.0@50,100×10', 'prop.lectern.1@50,100×1',
+    ],
+    'pedestal item': [
+      'prop.trophy.0@50,89×17', 'prop.trophy.0@50,88×10', 'prop.trophy.0@50,87×21', 'prop.trophy.0@50,88×1',
+    ],
+    'lit shrine': [
+      'prop.shrine.1@50,101×1', 'prop.shrine.2@50,101×3', 'prop.shrine.1@50,101×2', 'prop.shrine.2@50,101×3',
+      'prop.shrine.1@50,101×2', 'prop.shrine.2@50,101×3', 'prop.shrine.1@50,101×2', 'prop.shrine.2@50,101×3',
+      'prop.shrine.1@50,101×2', 'prop.shrine.2@50,101×3', 'prop.shrine.1@50,101×2', 'prop.shrine.2@50,101×3',
+      'prop.shrine.1@50,101×2', 'prop.shrine.2@50,101×3', 'prop.shrine.1@50,101×2', 'prop.shrine.2@50,101×3',
+      'prop.shrine.1@50,101×2', 'prop.shrine.2@50,101×3', 'prop.shrine.1@50,101×2', 'prop.shrine.2@50,101×3',
+    ],
+    'fountain': [
+      'au.fountain.0@50,100×2', 'au.fountain.1@50,100×3', 'au.fountain.2@50,100×4', 'au.fountain.0@50,100×3',
+      'au.fountain.1@50,100×3', 'au.fountain.2@50,100×4', 'au.fountain.0@50,100×3', 'au.fountain.1@50,100×3',
+      'au.fountain.2@50,100×4', 'au.fountain.0@50,100×3', 'au.fountain.1@50,100×3', 'au.fountain.2@50,100×4',
+      'au.fountain.0@50,100×3', 'au.fountain.1@50,100×3', 'au.fountain.2@50,100×4',
+    ],
+    'banner': [
+      'au.banner.1@50,100×6', 'au.banner.2@50,100×8', 'au.banner.0@50,100×7', 'au.banner.1@50,100×8',
+      'au.banner.2@50,100×8', 'au.banner.0@50,100×7', 'au.banner.1@50,100×5',
+    ],
+    'cherry': [
+      'au.cherry.1@50,100×12', 'au.cherry.0@50,100×37',
+    ],
+    'wheat': [
+      'au.wheat.0@50,100<×6', 'au.wheat.1@50,100<×34', 'au.wheat.0@50,100<×9',
+    ],
+    'runestone': [
+      'prop.runestone.0@50,100×8', 'prop.runestone.1@50,100×14', 'prop.runestone.0@50,100×13',
+      'prop.runestone.1@50,100×14',
+    ],
+    'candles': [
+      'prop.candles.0@50,100×14', 'prop.candles.1@50,100×13', 'prop.candles.0@50,100×13', 'prop.candles.1@50,100×9',
+    ],
+    'door': [
+      'prop.door.0@50,100×49',
+    ],
+    'grave by column': [
+      'prop.grave.0', 'prop.grave.1', 'prop.grave.2', 'prop.grave.0', 'prop.grave.1', 'prop.grave.2',
+    ],
+    'fern by column': [
+      'prop.fern.0', 'prop.fern.1', 'prop.fern.0', 'prop.fern.1', 'prop.fern.0', 'prop.fern.1',
+    ],
+    'portal shimmer': [
+      '43,62,14,34', '43,62,15,34', '42,62,16,34', '42,62,17,34', '42,62,17,34', '42,62,16,34', '43,62,15,34',
+      '43,62,14,34', '44,62,13,34', '44,62,12,34', '45,62,11,34', '45,62,11,34', '44,62,12,34',
+    ],
+  });
+
+  // The wisp bobs 3 px at sin(t * 2 + phase) and is not rounded.
+  const bob = [0, 0.4, 0.8, 1.6].map((at) => {
+    rig.clearLogs();
+    rig.view.drawEnt(makeEnt({ kind: 'wisp', x: 50, y: 100, sprite: 'prop.wisp', phase: 0.4 }), 0, 0, at);
+    return Number((rig.draws[0].args[1] as number).toFixed(3));
+  });
+  assert.deepEqual(bob, [101.168, 102.796, 102.728, 98.672]);
+});
