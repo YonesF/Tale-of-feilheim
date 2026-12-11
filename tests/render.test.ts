@@ -1924,3 +1924,66 @@ test('entity glows and the lantern: key, position and strength of each, in Feilh
     ],
   });
 });
+
+test('render() hands the time and reduced motion to the grid, the traps and the Aurelheim bundle (T-037)', () => {
+  const rig = makeRig();
+  const tiles = ['..........', '##########'];
+  rig.state.cam = { x: 40, y: 10 };
+  rig.state.prev = { x: 100, y: 120, cam: 40 };
+  rig.state.camFollows = false;
+  rig.state.time = 1.25;
+  // The calls that get the time or reduced motion, plus the gates that follow the slabs. Each event lists its
+  // camX, camY, then t and reduced where the call takes them; the bundle's dynamic tiles also say whether they got
+  // Aurelheim's barricades, timed gate and the arena's gates.
+  const watched = [
+    'grid.drawDynamicTiles',
+    'traps.drawSlabs',
+    'bossArena.drawGates',
+    'au.drawBackdrop',
+    'au.drawDynamicTiles',
+    'au.drawAmbientLife',
+  ];
+  const calls = (): string[] => {
+    rig.clearLogs();
+    rig.view.render(1);
+    return rig.events.filter((e) => watched.some((name) => e.startsWith(name + '(')));
+  };
+  const got: Record<string, string[]> = {};
+  for (const reduced of [false, true]) {
+    rig.state.reduced = reduced;
+    for (const theme of ['kingdom', 'crypt', 'interior'] as const) {
+      const id = theme === 'interior' ? 'hall' : theme;
+      rig.state.area = makeArea(tiles, { id, theme, outdoor: theme === 'kingdom' });
+      rig.state.au = null;
+      got[`${theme}, reduced ${reduced}`] = calls();
+    }
+    // Aurelheim before its bundle has loaded draws like the kingdom; with the bundle, the bundle draws instead.
+    rig.state.area = makeArea(tiles, { id: 'aurelheim', theme: 'aurelheim', outdoor: true });
+    rig.state.au = null;
+    got[`aurelheim without its bundle, reduced ${reduced}`] = calls();
+    rig.state.au = rig.makeAuBundle();
+    got[`aurelheim, reduced ${reduced}`] = calls();
+  }
+  const feilheim = (r: boolean) => [
+    `grid.drawDynamicTiles(40,10,1.25,${r})`,
+    `traps.drawSlabs(40,10,${r})`,
+    'bossArena.drawGates(40,10)',
+  ];
+  const aurelheim = (r: boolean) => [
+    `au.drawBackdrop(40,10,1.25,${r})`,
+    `au.drawDynamicTiles(40,10,1.25,${r},true,true,true)`,
+    `au.drawAmbientLife(40,10,1.25,${r})`,
+  ];
+  assert.deepEqual(got, {
+    'kingdom, reduced false': feilheim(false),
+    'crypt, reduced false': feilheim(false),
+    'interior, reduced false': feilheim(false),
+    'aurelheim without its bundle, reduced false': feilheim(false),
+    'aurelheim, reduced false': aurelheim(false),
+    'kingdom, reduced true': feilheim(true),
+    'crypt, reduced true': feilheim(true),
+    'interior, reduced true': feilheim(true),
+    'aurelheim without its bundle, reduced true': feilheim(true),
+    'aurelheim, reduced true': aurelheim(true),
+  });
+});
