@@ -3,6 +3,32 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-11: Tests for how entities animate (T-035)
+
+### Added
+
+- `tests/render.test.ts` (`cccd6db`): a test (21 cases) draws animated entities with `drawEnt()` every 0.05 s
+  for 2.4 s and pins the runs of frame keys and draw positions: the bonfire, torch, lamp flame, portal, NPC, crow,
+  wisp, lectern, pedestal item, lit shrine, `au.fountain`, `au.banner`, `au.cherry`, `au.wheat`, `prop.runestone`,
+  `prop.candles` and the door, with and without a phase. It also pins the column variants of graves and ferns, the
+  wisp's 3 px bob and the portal shimmer's width and place. Before, only `browser.renderTrace` checked these, and
+  re-recording the render baseline dropped that cover (TD-013). 148 tests.
+
+### Changed
+
+- Docs updated for T-035: `docs/TECHNICAL_DEBT.md` (TD-013's test count and its list of trace-only render details),
+  `docs/production/TESTING_AND_QA.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/CURRENT_TASKS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 148/148 pass. `npm run build`: clean. `npm run smoke`: 9/9 pass.
+  `npm run measure`: an exact match with the unchanged baseline, three runs in a row.
+- Breaks `E1`–`E12` in `src/game/systems/render.ts` (the bonfire, torch, NPC, lectern, banner and `ANIMATED` rates;
+  the NPC phase; the pedestal, shrine and wisp offsets; the sway threshold; the grave variants; the shimmer width)
+  each fail the new test; 10 of them passed every earlier render test. `render.ts` was restored byte for byte.
+- `git ls-files --eol`: every changed file `i/lf` and `w/lf`; all local doc links and anchors resolve.
+
 ## 2026-12-11: The hurt pose shows on the hit frame (T-034)
 
 ### Fixed
