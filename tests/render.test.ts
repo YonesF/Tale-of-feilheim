@@ -2168,3 +2168,89 @@ test('buildCaches() picks each tile in the kingdom, crypt and interior, with cry
     ],
   });
 });
+
+test("the crypt's back wall: ragged top, lit lip, pillars, cobwebs, niches and vault shade (T-040)", () => {
+  const rig = makeRig();
+  // Sky over columns 16–20. Pillars may stand at columns 4, 13, 22 and 31: 13 is cut short by a block at row 5,
+  // 31 hangs from a deeper ceiling. Niches may sit in columns 3, 7, 10, 28 and 31; a block at row 8 shuts both of 7's.
+  rig.state.area = makeArea(
+    [
+      '################.....###############',
+      '################.....###############',
+      '..............................####..',
+      '..............................####..',
+      '....................................',
+      '.............#......................',
+      '....................................',
+      '....................................',
+      '.......#............................',
+      '....................................',
+      '....................................',
+      '####################################',
+      '####################################',
+    ],
+    { id: 'crypt', theme: 'crypt', sky: [16, 20] },
+  );
+  const byRect = new Map<string, string>();
+  for (const [key, f] of Object.entries(FRAMES)) byRect.set(f.slice(0, 4).join(','), key);
+  const first = rig.createdCanvases.length;
+  rig.view.buildCaches();
+  const back = rig.createdCanvases[first + 1];
+  assert.equal(rig.view.backCache, back as unknown as HTMLCanvasElement);
+  const walls = new Map<number, number[]>(); // column -> rows of its wall stones
+  const wallKeys: string[] = [];
+  const rest: string[] = [];
+  let style = '';
+  for (const s of back.ctx.log) {
+    const m = /^drawImage\(atlas\.png,(\d+),(\d+),(\d+),(\d+),(-?\d+),(-?\d+),/.exec(s);
+    if (m) {
+      const key = byRect.get(m.slice(1, 5).join(',')) ?? '?';
+      const x = Number(m[5]);
+      const y = Number(m[6]);
+      if (key.startsWith('tile.crypt-wall-0-')) {
+        const rows = walls.get(x / T) ?? [];
+        rows.push(y / T);
+        walls.set(x / T, rows);
+        if (x < 2 * T && y < 2 * T) wallKeys.push(`${key}@${x},${y}`);
+      } else rest.push(`${key}@${x},${y}`);
+    } else if (s.startsWith('fillStyle=')) style = s.slice(10);
+    else if (s.startsWith('fillRect(')) rest.push(`${style} ${s.slice(9, -1)}`);
+  }
+  // Each column's wall runs from its top row down to the last row, one stone per row.
+  const tops = [...walls].map(([c, rows]) => `${c}:${rows[0]}${rows.length === 13 - rows[0] ? '' : '!'}`);
+  // Columns 16–20 under the sky start lower (3, 2, 3, 4, 6); every other column stands from row 0. No '!' means each
+  // column has one stone per row down to the bottom; the stones cycle through 4 variants by row and column parity.
+  assert.deepEqual(tops, [
+    '0:0', '1:0', '2:0', '3:0', '4:0', '5:0', '6:0', '7:0', '8:0', '9:0', '10:0', '11:0', '12:0', '13:0', '14:0',
+    '15:0', '16:3', '17:2', '18:3', '19:4', '20:6', '21:0', '22:0', '23:0', '24:0', '25:0', '26:0', '27:0', '28:0',
+    '29:0', '30:0', '31:0', '32:0', '33:0', '34:0', '35:0',
+  ]);
+  assert.deepEqual(wallKeys, [
+    'tile.crypt-wall-0-0@0,0',
+    'tile.crypt-wall-0-2@0,16',
+    'tile.crypt-wall-0-1@16,0',
+    'tile.crypt-wall-0-3@16,16',
+  ]);
+  // Then the lit lip on each broken top, the pillars at 4, 22 and 31 (shafts, cap and base 2 px left, a cobweb 14 px
+  // right), the niches (variant (c + r) % 2), and the shade over the top 8 rows.
+  assert.deepEqual(rest, [
+    '#2e2f3c 256,48,16,1', '#14151d 256,49,16,1', '#2e2f3c 272,32,16,1', '#14151d 272,33,16,1',
+    '#2e2f3c 288,48,16,1', '#14151d 288,49,16,1', '#2e2f3c 304,64,16,1', '#14151d 304,65,16,1',
+    '#2e2f3c 320,96,16,1', '#14151d 320,97,16,1', 'prop.pillar-shaft.0@64,32', 'prop.pillar-shaft.0@64,48',
+    'prop.pillar-shaft.0@64,64', 'prop.pillar-shaft.0@64,80', 'prop.pillar-shaft.0@64,96',
+    'prop.pillar-shaft.0@64,112', 'prop.pillar-shaft.0@64,128', 'prop.pillar-shaft.0@64,144',
+    'prop.pillar-shaft.0@64,160', 'prop.pillar-cap.0@62,32', 'prop.pillar-base.0@62,168', 'prop.cobweb.0@78,32',
+    'prop.pillar-shaft.0@352,32', 'prop.pillar-shaft.0@352,48', 'prop.pillar-shaft.0@352,64',
+    'prop.pillar-shaft.0@352,80', 'prop.pillar-shaft.0@352,96', 'prop.pillar-shaft.0@352,112',
+    'prop.pillar-shaft.0@352,128', 'prop.pillar-shaft.0@352,144', 'prop.pillar-shaft.0@352,160',
+    'prop.pillar-cap.0@350,32', 'prop.pillar-base.0@350,168', 'prop.cobweb.0@366,32', 'prop.pillar-shaft.0@496,64',
+    'prop.pillar-shaft.0@496,80', 'prop.pillar-shaft.0@496,96', 'prop.pillar-shaft.0@496,112',
+    'prop.pillar-shaft.0@496,128', 'prop.pillar-shaft.0@496,144', 'prop.pillar-shaft.0@496,160',
+    'prop.pillar-cap.0@494,64', 'prop.pillar-base.0@494,168', 'prop.cobweb.0@510,64', 'prop.niche.0@48,112',
+    'prop.niche.0@48,144', 'prop.niche.1@160,144', 'prop.niche.1@448,112', 'prop.niche.1@448,144',
+    'prop.niche.0@496,112', 'prop.niche.0@496,144', 'linearGrad#1 0,0,576,128',
+  ]);
+  assert.deepEqual(back.ctx.gradients.map((gr) => [gr.args, gr.stops]), [
+    [[0, 0, 0, 128], [[0, 'rgba(5,6,9,0.7)'], [1, 'rgba(5,6,9,0)']]],
+  ]);
+});
