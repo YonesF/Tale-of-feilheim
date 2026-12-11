@@ -3,6 +3,32 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-11: A test that reduced motion reaches every system that draws (T-037)
+
+### Added
+
+- `tests/render.test.ts` (`52edb76`): a test renders the kingdom, the crypt, an interior and Aurelheim (before and
+  after its bundle has loaded) with reduced motion off and on, and pins the arguments `render()` passes to
+  `AreaGrid.drawDynamicTiles()`, `Traps.drawSlabs()` and `BossArena.drawGates()`, or to the bundle's
+  `drawBackdrop()`, `drawDynamicTiles()` and `drawAmbientLife()`: the camera, the time, reduced motion, and the
+  bundle's barricades, timed gate and gates. Before, only `browser.renderTrace` checked this, and re-recording the
+  render baseline dropped that cover (TD-013). 150 tests.
+
+### Changed
+
+- Docs updated for T-037: `docs/TECHNICAL_DEBT.md` (TD-013's test count and its list of trace-only render details),
+  `docs/production/TESTING_AND_QA.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/CURRENT_TASKS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 150/150 pass. `npm run build`: clean. `npm run smoke`: 9/9 pass.
+  `npm run measure`: an exact match with the unchanged baseline, three runs in a row.
+- Breaks `M1`–`M8` in `src/game/systems/render.ts` (reduced motion dropped from each of the five calls, the grid's
+  clock frozen, the barricades lost, the flag read the wrong way round) each fail the new test and pass every
+  earlier render test. `render.ts` was restored byte for byte.
+- `git ls-files --eol`: every changed file `i/lf` and `w/lf`; all local doc links and anchors resolve.
+
 ## 2026-12-11: Tests for the entity glows (T-036)
 
 ### Added
