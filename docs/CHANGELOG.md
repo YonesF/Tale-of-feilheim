@@ -3,6 +3,34 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-11: Tests for Aurelheim's tiles, ledge posts and depth shading (T-041)
+
+### Added
+
+- `tests/render.test.ts` (`79c0416`): a test builds a small Aurelheim map and pins every draw on the tile cache, read
+  back from the bundle's atlas rects: grass and its ends, earth, open and buried cobble and marble, walls, the bridge
+  and ledges; the ivory posts under each ledge run (where they stand, how far down they reach, the drops they skip,
+  and one post's every rect); and the depth shading cell by cell, up to its 0.36 cap and restarting below a gap.
+  Before, only `browser.renderTrace` checked these. They were the last of TD-013's trace-only render details, so
+  re-recording the render baseline no longer drops any listed cover. 154 tests.
+
+### Changed
+
+- Docs updated for T-041: `docs/TECHNICAL_DEBT.md` (TD-013's test count; its list of trace-only render details is
+  now empty, and its impact no longer mentions it), `docs/production/TESTING_AND_QA.md`, `docs/DEVELOPMENT_STATUS.md`,
+  `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and
+  `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 154/154 pass. `npm run build`: clean. `npm run smoke`: 9/9 pass.
+  `npm run measure`: an exact match with the unchanged baseline, three runs in a row.
+- Breaks `U1`–`U13` in `src/game/systems/render.ts` (the grass ends, the earth variant, open cobble, the wall
+  parity, the post count, place, drop limit and top, the collar shadow, ledge runs, marble's shading, the shading cap
+  and its restart) each fail the new test and pass every earlier render test. `render.ts` was restored byte for
+  byte.
+- `git ls-files --eol`: every changed file `i/lf` and `w/lf`; all local doc links and anchors resolve.
+
 ## 2026-12-11: Tests for the crypt's back wall (T-040)
 
 ### Added
