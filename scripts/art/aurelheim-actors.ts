@@ -1,28 +1,71 @@
 /**
- * Original Corrupted Royal Order Enemies & Final Boss (King Aldric the Radiant)
- * plus Aurelheim Light-Magic VFX sprites.
+ * Aurelheim's Royal Order and its king (T-049, D-040): the Royal Swordsman, Royal Sentinel, Dawn Archer, Gilded
+ * Champion and King Aldric, plus their light-magic effects.
  *
- * Every enemy is completely original — noble, disciplined royal armor with subtle
- * crimson corruption details (crimson eyes, restrained crimson magic shimmer).
- * King Aldric is an elderly noble human king with a long white beard, white/silver
- * hair, ornate golden crown, ivory royal robes over golden armor, white-and-gold
- * cloak, regal weapon, and UNMISTAKABLE glowing crimson eyes.
+ * Light fantasy, drawn clean: ivory and gold armour, sky-blue cloth, warm highlights and soft shadows, lit from the
+ * upper right (the sun, and the way every sprite faces). Each part is shaded on its own ramp and outlined in the
+ * darkest shade of that ramp (a coloured outline, `selout()`), never in black. Crimson is kept for the corruption only:
+ * the knights' visor glints and Aldric's eyes, jewel and Phase II magic.
+ *
+ * Sizes, frame names, frame counts and the feet line are exactly those of T-043's sprites, so every hitbox, timing
+ * and telegraph is unchanged; only the drawing is new.
  */
 import { Pixmap, bayer, withAlpha, type Color } from '../lib/pixmap.ts';
 import { A } from './aurelheim-palette.ts';
+import { CLOTH, CRIM, GOLD, HAIR, IVORY, LEATHER, SKIN, STEEL, clamp, cyl, dome, ellipse, limb, selout, tone, type Ramp } from './aurelheim-paint.ts';
 
-function limb(img: Pixmap, x0: number, y0: number, x1: number, y1: number, r: number, c: Color): void {
-  const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2));
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    img.disc(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, r, c);
+/**
+ * A sword held at (hx, hy) pointing at (tx, ty): a two-tone blade with a fuller and a lit edge, a gold crossguard
+ * across the blade at the hand, a leather grip and a gold pommel behind the hand. `glint` puts a star on the tip.
+ */
+function sword(img: Pixmap, hx: number, hy: number, tx: number, ty: number, blade: Ramp, wide: number, glint = false): void {
+  const len = Math.hypot(tx - hx, ty - hy) || 1;
+  const ux = (tx - hx) / len;
+  const uy = (ty - hy) / len;
+  const px = -uy;
+  const py = ux;
+  const n = blade.length;
+  // Blade: the dark back edge, the body, the fuller and the bright cutting edge on the sun's side.
+  for (let i = 1; i <= len; i++) {
+    const x = hx + ux * i;
+    const y = hy + uy * i;
+    const taper = i > len - 2 ? 0 : wide;
+    for (let k = -taper; k <= taper; k += 0.5) img.set(Math.round(x + px * k), Math.round(y + py * k), blade[n - 3]);
+    img.set(Math.round(x + px * -taper), Math.round(y + py * -taper), blade[n - 4]);
+    img.set(Math.round(x), Math.round(y), blade[n - 2]);
+    img.set(Math.round(x + px * taper * 0.9), Math.round(y + py * taper * 0.9), blade[n - 1]);
+  }
+  // Crossguard, grip, pommel.
+  for (let k = -2.2; k <= 2.2; k += 0.5) img.set(Math.round(hx + ux + px * k), Math.round(hy + uy + py * k), k > 0 ? A.gold5 : A.gold3);
+  img.set(Math.round(hx - ux), Math.round(hy - uy), LEATHER[2]);
+  img.set(Math.round(hx - ux * 2), Math.round(hy - uy * 2), A.gold4);
+  if (glint) {
+    img.set(Math.round(tx), Math.round(ty), A.sun4);
+    img.set(Math.round(tx) - 1, Math.round(ty), withAlpha(A.gold6, 200));
+    img.set(Math.round(tx) + 1, Math.round(ty), withAlpha(A.gold6, 200));
+    img.set(Math.round(tx), Math.round(ty) - 1, withAlpha(A.gold6, 200));
+    img.set(Math.round(tx), Math.round(ty) + 1, withAlpha(A.gold6, 200));
   }
 }
 
-function ellipse(img: Pixmap, cx: number, cy: number, rx: number, ry: number, c: Color): void {
-  for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++)
-    for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++)
-      if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) img.set(x, y, c);
+/** A gauntleted hand. */
+function fist(img: Pixmap, x: number, y: number, r: Ramp, base: number): void {
+  dome(img, x, y, 1.6, 1.4, r, base - 1, base + 1);
+}
+
+/** A flowing cape from the shoulders down to `bottom`, fanning out behind by `fan`, with soft vertical folds and a trim. */
+function cape(img: Pixmap, cx: number, top: number, bottom: number, inner: number, fan: number, r: Ramp, trim: Color, wave = 0): void {
+  for (let y = top; y < bottom; y++) {
+    const t = (y - top) / Math.max(1, bottom - top);
+    const left = Math.round(cx - inner - fan * t - Math.sin(y * 0.45) * wave);
+    const right = cx - 1;
+    for (let x = left; x <= right; x++) {
+      const fold = Math.sin((x - left) * 1.15 + t * 2.2) * 0.9;
+      const v = 1.6 + fold + (x - left) / Math.max(1, right - left) * 1.6 - t * 0.6;
+      img.set(x, y, tone(r, v, x, y));
+    }
+    img.set(left, y, trim);
+  }
 }
 
 // ── 1. Royal Swordsman (34x30, feet at bottom centre) ─────────────────────
@@ -34,92 +77,105 @@ interface SwordPose {
   arm: 'rest' | 'guard' | 'windup' | 'strike' | 'follow' | 'hurt' | 'kneel';
 }
 
+/** A knight's crested helm: a steel dome, a gold brow band, a visor slit with the crimson glint, a sky-blue plume. */
+function knightHelm(img: Pixmap, cx: number, top: number, plume: boolean): void {
+  if (plume) {
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      const x = cx - t * 6.5;
+      const y = top - 3 + Math.sin(t * Math.PI) * -1.2 + t * 2.4;
+      img.disc(x, y, 1.6 - t * 0.5, CLOTH[3]);
+    }
+    for (let i = 0; i <= 6; i++) img.set(Math.round(cx - i * 0.9), Math.round(top - 4 + i * 0.3), CLOTH[5]);
+  }
+  dome(img, cx + 0.3, top + 2.4, 3.7, 3.9, STEEL, 1.2, 6.2);
+  // Visor plate, slit and the crimson glint.
+  img.hline(cx - 1, cx + 3, top + 2, A.steel0);
+  img.set(cx + 2, top + 2, A.crim3);
+  img.set(cx + 3, top + 2, A.crim4);
+  img.hline(cx, cx + 3, top + 3, STEEL[5]);
+  img.set(cx + 3, top + 5, STEEL[2]);
+  img.set(cx + 2, top + 5, STEEL[2]);
+  // Gold brow band and crest ridge.
+  img.hline(cx - 3, cx + 3, top - 1, A.gold3);
+  img.hline(cx, cx + 2, top - 1, A.gold5);
+  img.set(cx, top - 2, A.gold4);
+}
+
 function royalSwordsman(p: SwordPose): Pixmap {
   const img = new Pixmap(34, 30);
   const bob = p.bob ?? 0;
   const cx = 16 + (p.lean ?? 0);
   const top = 7 + bob;
   const [bl, fl] = p.legs;
+  const kneel = p.arm === 'kneel';
 
-  // Flowing royal burgundy cloak behind
-  for (let y = top + 6; y < 28; y++) {
-    const spread = Math.floor((y - top) * 0.2);
-    img.hline(cx - 7 - spread, cx - 2, y, y % 5 === 0 ? A.burg1 : A.burg2);
-    img.set(cx - 7 - spread, y, A.gold3);
-  }
+  // Sky-blue cape behind, edged in gold.
+  cape(img, cx - 1, top + 6, 28, 5, 3, CLOTH, A.gold3);
 
-  // Greaves & boots
-  if (p.arm === 'kneel') {
-    limb(img, cx - 2, 23, cx - 5, 28, 1.4, A.steel2);
-    limb(img, cx + 2, 23, cx + 4, 28, 1.5, A.steel4);
+  // Legs: the far leg in shade, the near leg lit, gold knee cops, steel sabatons.
+  if (kneel) {
+    limb(img, cx - 2, 23, cx - 5, 28, 1.5, STEEL, 2);
+    limb(img, cx + 2, 23, cx + 4, 28, 1.6, STEEL, 4);
   } else {
-    limb(img, cx - 2, top + 14, cx - 2 + bl, 28, 1.4, A.steel2);
-    limb(img, cx + 2, top + 14, cx + 2 + fl, 28, 1.5, A.steel4);
-    img.rect(cx - 3 + bl, 27, 4, 2, A.steel1);
-    img.rect(cx + 1 + fl, 27, 4, 2, A.steel3);
+    limb(img, cx - 2, top + 14, cx - 2 + bl, 27, 1.5, STEEL, 2);
+    limb(img, cx + 2, top + 14, cx + 2 + fl, 27, 1.6, STEEL, 4);
+    img.set(cx - 2 + bl * 0.5, top + 17, A.gold3);
+    img.set(cx + 2 + fl * 0.5, top + 17, A.gold5);
+    img.rect(cx - 3 + bl, 27, 4, 2, STEEL[1]);
+    img.hline(cx - 2 + bl, cx + bl, 27, STEEL[3]);
+    img.rect(cx + 1 + fl, 27, 4, 2, STEEL[3]);
+    img.hline(cx + 2 + fl, cx + 4 + fl, 27, STEEL[5]);
   }
 
-  // Silver steel cuirass with golden sun-trim & burgundy tabard
-  img.rect(cx - 4, top + 6, 9, 9, A.steel4);
-  img.vline(cx + 4, top + 6, top + 14, A.steel6);
-  img.vline(cx - 4, top + 6, top + 14, A.steel2);
-  img.rect(cx - 2, top + 14, 5, 5, A.burg2);
+  // Tabard skirt in sky blue with a gold hem and stripe.
+  cyl(img, cx - 3, top + 13, 7, 6, CLOTH, 1.5, 5);
+  img.hline(cx - 3, cx + 3, top + 18, A.gold3);
+  img.vline(cx, top + 14, top + 18, A.gold4);
+
+  // Cuirass: steel, with a gold sun on the chest and a gold belt.
+  cyl(img, cx - 4, top + 6, 9, 8, STEEL, 1.5, 6.2, 0.4);
+  img.set(cx + 1, top + 8, A.gold4);
+  img.set(cx, top + 9, A.gold3);
+  img.set(cx + 2, top + 9, A.gold5);
+  img.set(cx + 1, top + 9, A.gold6);
+  img.set(cx + 1, top + 10, A.gold3);
   img.hline(cx - 4, cx + 4, top + 13, A.gold3);
-  img.set(cx + 1, top + 9, A.gold5);
-  img.set(cx + 1, top + 10, A.gold4);
-  // Pauldrons
-  ellipse(img, cx - 5, top + 7, 2.4, 2, A.steel3);
-  ellipse(img, cx + 5, top + 7, 2.4, 2, A.steel5);
-  img.set(cx + 5, top + 5, A.gold4);
+  img.hline(cx, cx + 2, top + 13, A.gold5);
 
-  // Crested silver knight helm + SUBTLE CRIMSON EYES in visor slit
-  img.rect(cx - 3, top - 1, 7, 7, A.steel4);
-  img.vline(cx + 3, top, top + 5, A.steel6);
-  img.hline(cx - 2, cx + 2, top - 2, A.gold4);
-  // Plume crest
-  img.rect(cx - 4, top - 3, 4, 2, A.burg3);
-  img.set(cx - 5, top - 2, A.burg2);
-  // Visor & subtle crimson gleam
-  img.hline(cx - 1, cx + 3, top + 2, A.ink);
-  img.set(cx + 1, top + 2, A.crim3);
-  img.set(cx + 2, top + 2, A.crim4);
+  // Pauldrons: the far one in shade, the near one lit with a gold rim.
+  dome(img, cx - 5, top + 7, 2.5, 2.2, STEEL, 1, 4);
+  dome(img, cx + 5, top + 7, 2.8, 2.3, STEEL, 2.5, 6.5);
+  img.hline(cx + 3, cx + 7, top + 9, A.gold4);
 
-  // Polished royal longsword
-  const sword = (x0: number, y0: number, x1: number, y1: number, glint = false) => {
-    limb(img, x0, y0, x1, y1, 0.7, A.steel5);
-    img.line(x0, y0, x1, y1, A.steel6);
-    if (glint) {
-      img.set(x1, y1, A.sun4);
-      img.set(x1 - 1, y1, A.gold5);
-      img.set(x1, y1 - 1, A.gold5);
-    }
+  knightHelm(img, cx, top, true);
+
+  // Sword arm.
+  const arm = (ex: number, ey: number, hx: number, hy: number) => {
+    limb(img, cx + 4, top + 8, ex, ey, 1.2, STEEL, 4);
+    limb(img, ex, ey, hx, hy, 1.1, STEEL, 4);
+    fist(img, hx, hy, GOLD, 4);
   };
-
-  if (p.arm === 'rest' || p.arm === 'kneel') {
-    limb(img, cx + 4, top + 8, cx + 6, top + 13, 1.1, A.steel4);
-    img.hline(cx + 5, cx + 8, top + 13, A.gold4);
-    sword(cx + 7, top + 14, cx + 12, top + 19);
+  if (p.arm === 'rest' || kneel) {
+    arm(cx + 5, top + 11, cx + 7, top + 13);
+    sword(img, cx + 7, top + 13, cx + 12, top + 20, STEEL, 0.6);
   } else if (p.arm === 'guard') {
-    limb(img, cx + 4, top + 8, cx + 7, top + 10, 1.1, A.steel5);
-    img.hline(cx + 6, cx + 9, top + 10, A.gold4);
-    sword(cx + 8, top + 10, cx + 9, top - 1);
+    arm(cx + 6, top + 10, cx + 8, top + 10);
+    sword(img, cx + 8, top + 10, cx + 9, top - 2, STEEL, 0.6);
   } else if (p.arm === 'windup') {
-    limb(img, cx + 3, top + 6, cx + 2, top + 1, 1.1, A.steel5);
-    img.hline(cx, cx + 4, top + 1, A.gold4);
-    sword(cx + 2, top, cx - 4, top - 6, true);
+    arm(cx + 4, top + 4, cx + 2, top + 1);
+    sword(img, cx + 2, top + 1, cx - 5, top - 6, STEEL, 0.6, true);
   } else if (p.arm === 'strike') {
-    limb(img, cx + 5, top + 8, cx + 9, top + 9, 1.1, A.steel5);
-    img.vline(cx + 9, top + 7, top + 11, A.gold4);
-    sword(cx + 10, top + 9, cx + 16, top + 10, true);
+    arm(cx + 7, top + 9, cx + 9, top + 9);
+    sword(img, cx + 9, top + 9, cx + 17, top + 10, STEEL, 0.6, true);
   } else if (p.arm === 'follow') {
-    limb(img, cx + 4, top + 9, cx + 8, top + 13, 1.1, A.steel4);
-    img.hline(cx + 7, cx + 10, top + 13, A.gold3);
-    sword(cx + 9, top + 14, cx + 13, top + 18);
+    arm(cx + 6, top + 11, cx + 8, top + 13);
+    sword(img, cx + 8, top + 13, cx + 13, top + 19, STEEL, 0.6);
   } else {
-    limb(img, cx + 4, top + 8, cx + 7, top + 5, 1.1, A.steel4);
+    arm(cx + 6, top + 7, cx + 7, top + 5);
   }
 
-  img.outline(A.ink);
+  selout(img);
   return img;
 }
 
@@ -156,6 +212,23 @@ interface SentPose {
   shield: 'front' | 'brace' | 'pull' | 'bash' | 'open' | 'down';
 }
 
+/** The Sentinel's tower shield: a sky-blue field in a gold rim, a gold sun boss and a lit right edge. */
+function towerShield(img: Pixmap, sx: number, sy: number, h: number, ward = false): void {
+  cyl(img, sx, sy, 7, h, CLOTH, 1.5, 5.2, 0.3);
+  for (let y = sy; y < sy + h; y++) {
+    img.set(sx, y, A.gold2);
+    img.set(sx + 6, y, A.gold5);
+  }
+  img.hline(sx, sx + 6, sy, A.gold4);
+  img.hline(sx + 1, sx + 5, sy + h, A.gold3);
+  img.set(sx + 3, sy + h + 1, A.gold2);
+  const by = sy + Math.floor(h / 2) - 1;
+  dome(img, sx + 3, by, 1.8, 2.2, GOLD, 2, 6);
+  img.vline(sx + 3, sy + 2, by - 3, A.gold4);
+  img.vline(sx + 3, by + 3, sy + h - 2, A.gold3);
+  if (ward) for (let y = sy + 1; y < sy + h; y++) img.set(sx + 7, y, withAlpha(A.sun3, 210));
+}
+
 function royalSentinel(p: SentPose): Pixmap {
   const img = new Pixmap(38, 34);
   const bob = p.bob ?? 0;
@@ -163,72 +236,68 @@ function royalSentinel(p: SentPose): Pixmap {
   const top = 7 + bob;
   const [bl, fl] = p.legs;
 
-  // Heavy ivory-and-gold cape
-  for (let y = top + 6; y < 31; y++) {
-    img.hline(cx - 9, cx - 3, y, y % 4 === 0 ? A.ivory2 : A.ivory3);
-    img.set(cx - 9, y, A.gold3);
-  }
+  // Heavy ivory cape with a gold edge.
+  cape(img, cx - 2, top + 6, 31, 7, 1, IVORY, A.gold3);
 
-  // Heavy armored legs
-  limb(img, cx - 3, top + 16, cx - 3 + bl, 32, 1.8, A.steel2);
-  limb(img, cx + 3, top + 16, cx + 3 + fl, 32, 1.9, A.steel4);
-  img.rect(cx - 5 + bl, 31, 5, 2, A.steel1);
-  img.rect(cx + 1 + fl, 31, 5, 2, A.steel3);
+  // Gilded mace in the rear hand, behind the body.
+  img.line(cx - 2, top + 11, cx - 6, top + 3, A.wood2);
+  img.line(cx - 1, top + 11, cx - 5, top + 3, A.wood3);
+  dome(img, cx - 6, top + 2, 2.2, 2.2, GOLD, 2, 6);
+  img.set(cx - 8, top + 2, A.gold3);
+  img.set(cx - 6, top, A.gold5);
 
-  // Broad ivory & gold chest plate
-  img.rect(cx - 6, top + 6, 12, 11, A.ivory3);
-  img.rect(cx - 6, top + 6, 3, 11, A.ivory2);
-  img.vline(cx + 5, top + 6, top + 16, A.ivory5);
+  // Heavy legs of plate.
+  limb(img, cx - 3, top + 16, cx - 3 + bl, 31, 1.9, STEEL, 2);
+  limb(img, cx + 3, top + 16, cx + 3 + fl, 31, 2, STEEL, 4);
+  img.set(cx - 3 + bl * 0.5, top + 19, A.gold3);
+  img.set(cx + 3 + fl * 0.5, top + 19, A.gold5);
+  img.rect(cx - 5 + bl, 31, 5, 2, STEEL[1]);
+  img.hline(cx - 4 + bl, cx - 2 + bl, 31, STEEL[3]);
+  img.rect(cx + 1 + fl, 31, 5, 2, STEEL[3]);
+  img.hline(cx + 2 + fl, cx + 4 + fl, 31, STEEL[5]);
+
+  // Tabard skirt.
+  cyl(img, cx - 3, top + 15, 7, 6, CLOTH, 1.5, 5);
+  img.hline(cx - 3, cx + 3, top + 20, A.gold3);
+
+  // Broad ivory chest plate, gold trim, and a gold sun.
+  cyl(img, cx - 6, top + 6, 12, 10, IVORY, 1.2, 5.5, 0.4);
   img.hline(cx - 6, cx + 5, top + 15, A.gold3);
-  img.rect(cx - 3, top + 16, 6, 5, A.burg2);
-  // Broad golden pauldrons
-  ellipse(img, cx - 6, top + 7, 3.2, 2.4, A.gold3);
-  ellipse(img, cx + 6, top + 7, 3.2, 2.4, A.gold4);
+  img.hline(cx - 2, cx + 3, top + 15, A.gold5);
+  img.hline(cx - 6, cx + 5, top + 6, A.gold4);
+  img.set(cx + 1, top + 9, A.gold6);
+  img.set(cx, top + 10, A.gold4);
+  img.set(cx + 2, top + 10, A.gold4);
+  img.set(cx + 1, top + 10, A.gold5);
+  img.set(cx + 1, top + 11, A.gold3);
 
-  // Heavy flat-top greathelm with crimson visor eyes
-  img.rect(cx - 4, top - 1, 8, 8, A.steel4);
+  // Broad gold pauldrons.
+  dome(img, cx - 6, top + 7, 3.2, 2.5, GOLD, 1.5, 4.5);
+  dome(img, cx + 6, top + 7, 3.3, 2.6, GOLD, 2.5, 6.5);
+
+  // Flat-topped greathelm with a gold crown band and the crimson glint.
+  cyl(img, cx - 4, top - 1, 8, 8, STEEL, 1.5, 6.2, 0.3);
   img.hline(cx - 4, cx + 3, top - 1, A.gold4);
-  img.vline(cx + 3, top, top + 6, A.steel6);
-  img.hline(cx - 1, cx + 3, top + 3, A.ink);
+  img.hline(cx, cx + 2, top - 1, A.gold6);
+  img.hline(cx - 1, cx + 3, top + 3, A.steel0);
   img.set(cx + 1, top + 3, A.crim3);
   img.set(cx + 2, top + 3, A.crim4);
+  for (let i = 0; i < 3; i++) img.set(cx + 1 + i, top + 5, STEEL[1]);
+  img.vline(cx - 1, top + 4, top + 6, STEEL[2]);
 
-  // Tower Kite Shield (burgundy & royal gold rim)
-  const drawShield = (sx: number, sy: number, h = 17) => {
-    img.rect(sx, sy, 7, h, A.burg2);
-    img.hline(sx, sx + 6, sy, A.gold4);
-    img.vline(sx, sy, sy + h - 1, A.gold3);
-    img.vline(sx + 6, sy, sy + h - 1, A.gold5);
-    img.hline(sx + 1, sx + 5, sy + h, A.gold2);
-    img.rect(sx + 2, sy + 5, 3, 5, A.gold4);
-    img.set(sx + 3, sy + 7, A.sun4);
-  };
-
-  // Gilded mace in rear hand
-  img.line(cx - 2, top + 11, cx - 6, top + 3, A.wood2);
-  img.disc(cx - 6, top + 2, 2, A.gold4);
-
-  if (p.shield === 'front') {
-    drawShield(cx + 4, top + 7);
-  } else if (p.shield === 'brace') {
-    drawShield(cx + 5, top + 6, 19);
-    // Golden ward shimmer on shield front
-    img.vline(cx + 12, top + 7, top + 22, A.sun3);
-  } else if (p.shield === 'pull') {
-    drawShield(cx + 1, top + 6);
+  if (p.shield === 'front') towerShield(img, cx + 4, top + 7, 17);
+  else if (p.shield === 'brace') towerShield(img, cx + 5, top + 6, 19, true);
+  else if (p.shield === 'pull') {
+    towerShield(img, cx + 1, top + 6, 17);
     img.set(cx + 8, top + 8, A.sun4);
     img.set(cx + 9, top + 9, A.gold5);
   } else if (p.shield === 'bash') {
-    drawShield(cx + 9, top + 7, 17);
-    img.vline(cx + 16, top + 9, top + 21, A.gold5);
-  } else if (p.shield === 'open') {
-    // Shield swung wide/low during recovery — clearly vulnerable!
-    drawShield(cx - 8, top + 12, 13);
-  } else {
-    drawShield(cx + 2, top + 13, 12);
-  }
+    towerShield(img, cx + 9, top + 7, 17);
+    img.vline(cx + 17, top + 9, top + 21, withAlpha(A.gold5, 220));
+  } else if (p.shield === 'open') towerShield(img, cx - 8, top + 12, 13);
+  else towerShield(img, cx + 2, top + 13, 12);
 
-  img.outline(A.ink);
+  selout(img);
   return img;
 }
 
@@ -273,52 +342,70 @@ function dawnArcher(p: ArcherPose): Pixmap {
   const top = 7 + bob;
   const [bl, fl] = p.legs;
 
-  // Nimble burgundy hood & ranger cloak
-  for (let y = top + 5; y < 25; y++) {
-    img.hline(cx - 6, cx - 2, y, A.burg2);
-  }
-  // Quiver on back
-  img.rect(cx - 6, top + 5, 3, 9, A.wood2);
-  img.set(cx - 5, top + 4, A.gold4);
-  img.set(cx - 4, top + 4, A.ivory5);
+  // Ranger's cloak behind, and the quiver with ivory-and-gold fletchings.
+  cape(img, cx - 1, top + 5, 25, 4, 2, CLOTH, CLOTH[4]);
+  cyl(img, cx - 6, top + 5, 3, 9, LEATHER, 1, 4);
+  img.hline(cx - 6, cx - 4, top + 8, A.gold3);
+  img.set(cx - 6, top + 4, A.ivory5);
+  img.set(cx - 5, top + 3, A.gold5);
+  img.set(cx - 4, top + 4, A.ivory4);
 
-  // Agile legs & boots
-  limb(img, cx - 2, top + 14, cx - 2 + bl, 28, 1.2, A.wood1);
-  limb(img, cx + 2, top + 14, cx + 2 + fl, 28, 1.2, A.wood2);
-  img.rect(cx - 3 + bl, 27, 4, 2, A.steel1);
-  img.rect(cx + 1 + fl, 27, 4, 2, A.steel2);
+  // Light legs in leather leggings, steel-capped boots.
+  limb(img, cx - 2, top + 14, cx - 2 + bl, 27, 1.2, LEATHER, 1);
+  limb(img, cx + 2, top + 14, cx + 2 + fl, 27, 1.2, LEATHER, 3);
+  img.rect(cx - 3 + bl, 27, 4, 2, STEEL[1]);
+  img.rect(cx + 1 + fl, 27, 4, 2, STEEL[3]);
+  img.hline(cx + 2 + fl, cx + 4 + fl, 27, STEEL[5]);
 
-  // Ivory tunic + light silver breastplate
-  img.rect(cx - 3, top + 6, 7, 10, A.ivory3);
-  img.rect(cx - 2, top + 6, 6, 6, A.steel4);
+  // Ivory tunic, a light steel breastplate, a gold belt with a pouch.
+  cyl(img, cx - 3, top + 6, 7, 9, IVORY, 1.5, 5.4);
+  cyl(img, cx - 2, top + 6, 6, 6, STEEL, 2, 6.2, 0.3);
   img.hline(cx - 3, cx + 3, top + 12, A.gold3);
+  img.set(cx + 1, top + 12, A.gold5);
+  img.rect(cx - 3, top + 13, 2, 2, LEATHER[2]);
+  img.hline(cx - 3, cx + 3, top + 14, IVORY[2]);
 
-  // Hooded head + subtle crimson eye
-  img.rect(cx - 3, top - 1, 7, 7, A.burg2);
-  img.hline(cx - 2, cx + 3, top - 1, A.burg3);
-  img.rect(cx, top + 1, 3, 4, A.ink);
+  // Sky-blue hood, the face in its shadow, the crimson glint.
+  dome(img, cx + 0.3, top + 2.4, 3.5, 3.7, CLOTH, 1.2, 5.6);
+  img.set(cx - 4, top + 5, CLOTH[2]);
+  img.set(cx - 3, top + 6, CLOTH[2]);
+  ellipse(img, cx + 1.6, top + 2.8, 1.8, 2, CLOTH[0]);
   img.set(cx + 2, top + 2, A.crim4);
+  img.set(cx + 1, top + 2, A.crim2);
+  img.set(cx + 2, top + 4, SKIN[0]);
+  img.hline(cx - 2, cx + 2, top - 1, CLOTH[5]);
 
-  // Gilded recurve bow
+  // Gilded recurve bow and its string.
   const bowX = p.bow === 'rest' ? cx + 6 : cx + 8;
   const bowY = p.bow === 'rest' ? top + 11 : top + 8;
+  // The drawing arm reaches the bow's grip.
+  limb(img, cx + 2, top + 7, bowX - 1, bowY, 1, IVORY, 3);
   if (p.bow !== 'hurt') {
-    img.line(bowX - 2, bowY - 6, bowX + 1, bowY, A.gold4);
-    img.line(bowX + 1, bowY, bowX - 2, bowY + 6, A.gold4);
-    img.vline(bowX - 2, bowY - 5, bowY + 5, A.ivory4);
+    const limbPts: Array<[number, number]> = [];
+    for (let i = -6; i <= 6; i++) limbPts.push([bowX + 1 - Math.abs(i) * 0.5 + (Math.abs(i) > 4 ? -0.5 : 0), bowY + i]);
+    for (const [x, y] of limbPts) {
+      img.set(Math.round(x), Math.round(y), A.gold3);
+      img.set(Math.round(x) + 1, Math.round(y), A.gold5);
+    }
+    img.set(bowX + 1, bowY - 6, A.gold6);
+    img.set(bowX + 1, bowY + 6, A.gold6);
+    fist(img, bowX + 1, bowY, LEATHER, 3);
     if (p.bow === 'draw1' || p.bow === 'draw2') {
       const pull = p.bow === 'draw2' ? 4 : 2;
-      img.line(bowX - 2 - pull, bowY, bowX + 4, bowY, A.ivory5);
-      img.set(bowX + 4, bowY, A.gold5);
+      img.line(bowX - 2, bowY - 5, bowX - 2 - pull, bowY, A.ivory5);
+      img.line(bowX - 2 - pull, bowY, bowX - 2, bowY + 5, A.ivory5);
+      img.hline(bowX - 2 - pull, bowX + 3, bowY, A.ivory4);
+      img.set(bowX + 4, bowY, A.steel6);
+      img.set(bowX - 3 - pull, bowY - 1, CLOTH[4]);
+      img.set(bowX - 3 - pull, bowY + 1, CLOTH[4]);
       if (p.bow === 'draw2') {
-        // High-visibility telegraph gleam at arrow tip!
         img.disc(bowX + 5, bowY, 1.6, A.gold5);
         img.set(bowX + 5, bowY, A.sun4);
       }
-    }
+    } else img.vline(bowX - 2, bowY - 5, bowY + 5, A.ivory4);
   }
 
-  img.outline(A.ink);
+  selout(img);
   return img;
 }
 
@@ -362,79 +449,89 @@ function gildedChampion(p: ChampPose): Pixmap {
   const top = 8 + bob;
   const [bl, fl] = p.legs;
 
-  // Sweeping royal ivory & burgundy-lined mantle (smooth drape, no horizontal stripes)
-  for (let y = top + 7; y < 35; y++) {
-    const w = 6 + Math.floor((y - top) * 0.25);
-    img.hline(cx - 5 - w, cx - 2, y, A.ivory3);
-    img.hline(cx - 5 - w + 1, cx - 5 - w + 3, y, A.burg2);
-    img.set(cx - 5 - w, y, A.gold4);
+  // Sweeping ivory mantle with a sky-blue lining showing at its edge, gold at the hem.
+  cape(img, cx - 1, top + 7, 35, 6, 6, IVORY, A.gold4);
+  for (let y = top + 9; y < 35; y++) {
+    const t = (y - top - 7) / 28;
+    const left = Math.round(cx - 7 - 6 * t - Math.sin(y * 0.45) * 0) + 1;
+    img.set(left, y, CLOTH[3]);
+    img.set(left + 1, y, CLOTH[2]);
   }
 
-  // Tall ornate greaves
-  limb(img, cx - 3, top + 18, cx - 3 + bl, 36, 1.8, A.ivory2);
-  limb(img, cx + 3, top + 18, cx + 3 + fl, 36, 1.9, A.ivory4);
-  img.rect(cx - 5 + bl, 35, 5, 2, A.gold3);
-  img.rect(cx + 1 + fl, 35, 5, 2, A.gold4);
+  // Tall ivory greaves with gold sabatons.
+  limb(img, cx - 3, top + 18, cx - 3 + bl, 35, 1.9, IVORY, 1);
+  limb(img, cx + 3, top + 18, cx + 3 + fl, 35, 2, IVORY, 3);
+  dome(img, cx - 3 + bl * 0.5, top + 22, 1.6, 1.3, GOLD, 1, 4);
+  dome(img, cx + 3 + fl * 0.5, top + 22, 1.7, 1.4, GOLD, 3, 6);
+  img.rect(cx - 5 + bl, 35, 5, 2, A.gold2);
+  img.hline(cx - 4 + bl, cx - 2 + bl, 35, A.gold4);
+  img.rect(cx + 1 + fl, 35, 5, 2, A.gold3);
+  img.hline(cx + 2 + fl, cx + 4 + fl, 35, A.gold6);
 
-  // Ornate ivory & royal gold filigree armor
-  img.rect(cx - 5, top + 7, 11, 12, A.ivory4);
-  img.rect(cx - 5, top + 7, 3, 12, A.ivory2);
-  img.vline(cx + 5, top + 7, top + 18, A.ivory5);
-  img.hline(cx - 5, cx + 5, top + 11, A.gold4);
+  // Tabard: a sky-blue panel with a gold stripe.
+  cyl(img, cx - 2, top + 17, 5, 7, CLOTH, 1.5, 5.2);
+  img.vline(cx, top + 17, top + 23, A.gold4);
+  img.hline(cx - 2, cx + 2, top + 23, A.gold3);
+
+  // Ornate ivory plate with gold filigree bands and a sun.
+  cyl(img, cx - 5, top + 7, 11, 11, IVORY, 1.2, 5.6, 0.35);
+  img.hline(cx - 5, cx + 5, top + 11, A.gold3);
+  img.hline(cx - 1, cx + 4, top + 11, A.gold5);
   img.hline(cx - 5, cx + 5, top + 17, A.gold3);
-  img.rect(cx - 2, top + 18, 5, 6, A.burg2);
-  img.vline(cx, top + 18, top + 23, A.gold4);
-  // Winged golden pauldrons
-  ellipse(img, cx - 6, top + 8, 3.2, 2.5, A.gold3);
-  ellipse(img, cx + 6, top + 8, 3.2, 2.5, A.gold4);
-  img.set(cx - 8, top + 6, A.gold5);
-  img.set(cx + 8, top + 6, A.gold6);
+  img.hline(cx - 1, cx + 4, top + 17, A.gold4);
+  for (const [dx, dy, c] of [[1, 13, A.gold6], [0, 14, A.gold4], [2, 14, A.gold5], [1, 14, A.gold6], [1, 15, A.gold3], [-1, 14, A.gold3], [3, 14, A.gold4]] as const)
+    img.set(cx + dx, top + dy, c);
 
-  // Regal plumed helm + intense crimson visor eyes
-  img.rect(cx - 3, top - 1, 7, 8, A.ivory4);
-  img.hline(cx - 3, cx + 3, top - 1, A.gold4);
-  // Flowing white-and-gold crest plume
-  img.line(cx - 2, top - 2, cx - 8, top - 5, A.ivory5);
-  img.line(cx - 2, top - 1, cx - 7, top - 3, A.gold4);
-  img.hline(cx - 1, cx + 3, top + 3, A.ink);
+  // Winged gold pauldrons.
+  dome(img, cx - 6, top + 8, 3.3, 2.6, GOLD, 1.5, 4.5);
+  dome(img, cx + 6, top + 8, 3.4, 2.7, GOLD, 2.5, 6.5);
+  img.line(cx - 7, top + 6, cx - 10, top + 4, A.gold4);
+  img.line(cx + 6, top + 6, cx + 9, top + 3, A.gold6);
+  img.set(cx + 8, top + 5, A.gold4);
+
+  // Plumed ivory helm with gold, and the crimson glint.
+  for (let i = 0; i <= 9; i++) {
+    const t = i / 9;
+    img.disc(cx - 1 - t * 7, top - 2 - Math.sin(t * Math.PI) * 2.2 + t * 1.6, 1.5 - t * 0.6, IVORY[5]);
+  }
+  for (let i = 0; i <= 6; i++) img.set(Math.round(cx - 2 - i), Math.round(top - 1 + i * 0.2), A.gold4);
+  dome(img, cx + 0.3, top + 2.8, 3.8, 4.3, IVORY, 1.2, 5.5);
+  img.hline(cx - 3, cx + 3, top - 1, A.gold3);
+  img.hline(cx, cx + 2, top - 1, A.gold5);
+  img.hline(cx - 1, cx + 3, top + 3, A.ivory0);
   img.set(cx + 1, top + 3, A.crim3);
   img.set(cx + 2, top + 3, A.crim4);
+  img.vline(cx + 1, top + 4, top + 6, A.gold3);
 
-  // Radiant golden greatsword
-  const blade = (x0: number, y0: number, x1: number, y1: number, glow = false) => {
-    limb(img, x0, y0, x1, y1, 1.1, A.gold3);
-    img.line(x0, y0, x1, y1, glow ? A.sun4 : A.gold5);
-    if (glow) {
-      img.set(x1, y1, A.ivory5);
-    }
+  // Radiant golden greatsword.
+  const arm = (ex: number, ey: number, hx: number, hy: number) => {
+    limb(img, cx + 5, top + 9, ex, ey, 1.3, IVORY, 3);
+    limb(img, ex, ey, hx, hy, 1.2, IVORY, 4);
+    fist(img, hx, hy, GOLD, 4);
   };
-
   if (p.arm === 'rest' || p.arm === 'kneel') {
-    limb(img, cx + 5, top + 10, cx + 8, top + 15, 1.2, A.ivory4);
-    img.hline(cx + 6, cx + 10, top + 15, A.gold4);
-    blade(cx + 8, top + 16, cx + 14, top + 26);
+    arm(cx + 7, top + 12, cx + 8, top + 15);
+    sword(img, cx + 8, top + 15, cx + 14, top + 26, GOLD, 1);
   } else if (p.arm === 'guard') {
-    limb(img, cx + 5, top + 10, cx + 9, top + 12, 1.2, A.ivory4);
-    blade(cx + 9, top + 12, cx + 10, top - 3, true);
+    arm(cx + 7, top + 11, cx + 9, top + 12);
+    sword(img, cx + 9, top + 12, cx + 10, top - 4, GOLD, 1, true);
   } else if (p.arm === 'windup') {
-    limb(img, cx + 4, top + 7, cx + 2, top + 1, 1.2, A.ivory4);
-    blade(cx + 2, top, cx - 8, top - 7, true);
+    arm(cx + 4, top + 4, cx + 2, top + 1);
+    sword(img, cx + 2, top + 1, cx - 9, top - 7, GOLD, 1, true);
   } else if (p.arm === 'slash1') {
-    limb(img, cx + 5, top + 9, cx + 10, top + 10, 1.2, A.ivory5);
-    img.vline(cx + 10, top + 8, top + 12, A.gold4);
-    blade(cx + 11, top + 10, cx + 22, top + 12, true);
+    arm(cx + 8, top + 10, cx + 10, top + 10);
+    sword(img, cx + 10, top + 10, cx + 23, top + 12, GOLD, 1, true);
   } else if (p.arm === 'slash2') {
-    limb(img, cx + 5, top + 10, cx + 10, top + 8, 1.2, A.ivory5);
-    img.vline(cx + 10, top + 6, top + 10, A.gold4);
-    blade(cx + 11, top + 8, cx + 22, top + 4, true);
+    arm(cx + 8, top + 9, cx + 10, top + 8);
+    sword(img, cx + 10, top + 8, cx + 23, top + 4, GOLD, 1, true);
   } else if (p.arm === 'recover') {
-    limb(img, cx + 5, top + 12, cx + 9, top + 18, 1.2, A.ivory3);
-    blade(cx + 10, top + 19, cx + 16, top + 28);
+    arm(cx + 7, top + 15, cx + 9, top + 18);
+    sword(img, cx + 9, top + 18, cx + 16, top + 28, GOLD, 1);
   } else {
-    limb(img, cx + 5, top + 9, cx + 8, top + 6, 1.2, A.ivory4);
+    arm(cx + 7, top + 8, cx + 8, top + 6);
   }
 
-  img.outline(A.ink);
+  selout(img);
   return img;
 }
 
@@ -462,9 +559,8 @@ export function championFrames(): Record<string, Pixmap[]> {
 }
 
 // ── 5. FINAL BOSS: KING ALDRIC, THE RADIANT SOVEREIGN (68x56) ─────────────
-// Elderly noble human king: long white beard, long white/silver hair, ornate
-// golden crown, elegant ivory robes over golden plate armor, majestic white
-// and gold cloak, regal golden sword/scepter, and UNMISTAKABLE GLOWING CRIMSON EYES.
+// An old king: long white hair and beard, a tall gold crown, ivory robes over gold plate, a white-and-gold cloak lined
+// in sky blue, a sky-blue stole, a golden sovereign blade — and crimson eyes that blaze brighter as the fight turns.
 
 interface AldricPose {
   bob?: number;
@@ -481,63 +577,75 @@ function kingAldric(p: AldricPose): Pixmap {
   const glow = p.crimsonGlow ?? 1;
   const billowing = p.action === 'phase2' || p.action === 'finalCast' || p.action === 'cast';
 
-  // Majestic white & gold royal cloak billowing gracefully behind him
+  // The cloak: ivory with soft folds, a gold edge, the sky-blue lining turning out at the hem.
   for (let y = top + 8; y < 53; y++) {
     const t = (y - top) / 44;
     const billow = billowing ? Math.round(Math.sin(y * 0.22) * 3 + t * 7) : Math.round(t * 4);
     const lx = cx - 10 - billow;
     const rx = cx + 6;
-    img.hline(lx, rx, y, A.ivory4);
-    img.hline(lx, lx + 3, y, A.ivory3);
-    img.set(lx, y, A.gold4);
-    img.set(lx + 1, y, A.gold3);
-    // Subtle royal burgundy inner lining near hem
-    if (y > 42 && y < 52) img.hline(lx + 2, lx + 6, y, A.burg2);
+    for (let x = lx; x <= rx; x++) {
+      const fold = Math.sin((x - lx) * 0.8 + t * 3) * 0.8;
+      img.set(x, y, tone(IVORY, 2.4 + fold + ((x - lx) / (rx - lx)) * 1.8 - t * 0.5, x, y));
+    }
+    img.set(lx, y, A.gold3);
+    img.set(lx + 1, y, A.gold5);
+    if (y > 41) for (let x = lx + 2; x < lx + 2 + Math.min(6, y - 41); x++) img.set(x, y, tone(CLOTH, 2 + (x - lx) * 0.4, x, y));
   }
 
-  // Ceremonial ivory robes & golden armor greaves beneath
+  // Robes over gold greaves; the boots peek out at the hem.
   const walkOff = p.action === 'walk0' ? 2 : p.action === 'walk1' ? -2 : 0;
-  img.rect(cx - 7, top + 24, 15, 19, A.ivory3);
-  img.rect(cx - 5, top + 24, 11, 19, A.ivory4);
-  img.vline(cx + 7, top + 24, top + 42, A.ivory5);
-  // Central royal burgundy & gold ceremonial stole down front of robes
-  img.rect(cx - 2, top + 14, 5, 29, A.burg2);
-  img.vline(cx - 2, top + 14, top + 42, A.gold4);
-  img.vline(cx + 2, top + 14, top + 42, A.gold4);
-  img.vline(cx, top + 16, top + 40, A.gold5);
-  // Armored golden boots peeking beneath robe hem
-  img.rect(cx - 6 - walkOff, 52, 5, 3, A.gold2);
-  img.rect(cx + 2 + walkOff, 52, 5, 3, A.gold4);
+  cyl(img, cx - 7, top + 24, 15, 19, IVORY, 1.5, 5.6, 0.3);
+  // Long robe folds: a shaded crease with a lit edge beside it.
+  for (const fx of [cx - 5, cx + 4]) {
+    img.vline(fx, top + 26, top + 41, IVORY[2]);
+    img.vline(fx + 1, top + 28, top + 41, IVORY[5]);
+  }
+  img.hline(cx - 7, cx + 7, top + 42, A.gold3);
+  dome(img, cx - 4 - walkOff, 53, 2.6, 1.6, GOLD, 1, 4);
+  dome(img, cx + 4 + walkOff, 53, 2.6, 1.6, GOLD, 3, 6);
 
-  // Golden ceremonial breastplate beneath ivory mantle
-  img.rect(cx - 7, top + 9, 15, 15, A.gold3);
-  img.rect(cx - 6, top + 10, 12, 12, A.gold4);
-  img.rect(cx - 7, top + 9, 3, 15, A.gold2);
-  // Ivory surcoat lapels framing golden cuirass
-  img.rect(cx - 7, top + 9, 4, 15, A.ivory4);
-  img.rect(cx + 4, top + 9, 4, 15, A.ivory5);
+  // The sky-blue stole down the front, bordered in gold, with gold suns.
+  cyl(img, cx - 2, top + 14, 5, 29, CLOTH, 1.8, 5.2, 0.2);
+  img.vline(cx - 2, top + 14, top + 42, A.gold3);
+  img.vline(cx + 2, top + 14, top + 42, A.gold5);
+  for (const sy of [top + 27, top + 35]) {
+    img.set(cx, sy, A.gold6);
+    img.set(cx - 1, sy, A.gold4);
+    img.set(cx + 1, sy, A.gold4);
+    img.set(cx, sy - 1, A.gold4);
+    img.set(cx, sy + 1, A.gold4);
+  }
+
+  // The gold breastplate under the ivory surcoat's lapels, a gold sash below it.
+  cyl(img, cx - 7, top + 9, 15, 15, GOLD, 1.5, 6.3, 0.4);
+  cyl(img, cx - 7, top + 9, 4, 15, IVORY, 1.5, 4);
+  cyl(img, cx + 4, top + 9, 4, 15, IVORY, 3, 5.6);
   img.hline(cx - 7, cx + 7, top + 23, A.gold5);
-  // Majestic gilded pauldrons
-  ellipse(img, cx - 8, top + 10, 4.2, 3, A.gold3);
-  ellipse(img, cx + 8, top + 10, 4.2, 3, A.gold4);
+  img.hline(cx - 7, cx + 7, top + 24, A.gold2);
+  // Grand pauldrons with a gold-white rim.
+  dome(img, cx - 8, top + 10, 4.3, 3.1, GOLD, 1.5, 4.5);
+  dome(img, cx + 8, top + 10, 4.4, 3.2, GOLD, 2.5, 6.5);
   img.hline(cx + 5, cx + 11, top + 8, A.gold6);
 
-  // Elderly Noble Human Head: Long Silver-White Hair, Noble Face, LONG WHITE BEARD, Ornate Golden Crown
+  // The head: long white hair, an old face, the beard, the crown.
   const hx = cx;
   const hy = top + 2;
-  // Long flowing silver-white hair cascading past shoulders
-  img.rect(hx - 6, hy - 3, 13, 12, A.ivory4);
-  img.rect(hx - 7, hy + 1, 4, 11, A.ivory3);
-  img.rect(hx + 4, hy + 1, 4, 11, A.ivory5);
-  // Noble face (slight downward gaze when standOver)
+  // Long hair falling past the shoulders in locks, lit on the sun's side.
+  for (let y = hy - 3; y < hy + 12; y++) {
+    const w = y < hy + 2 ? 6 : 7;
+    for (let x = hx - w; x <= hx + w; x++) img.set(x, y, HAIR[clamp(Math.round(1 + ((x - hx + w) / (2 * w)) * 2.6 - (y > hy + 8 ? 0.6 : 0)), 0, 4)]);
+  }
+  for (const lx of [hx - 6, hx - 3, hx + 5]) img.vline(lx, hy + 2, hy + 11, HAIR[1]);
+  img.vline(hx + 6, hy + 1, hy + 10, HAIR[4]);
   const lookDown = p.action === 'standOver' ? 1 : 0;
-  img.rect(hx - 4, hy - 2, 9, 8, A.skin2);
-  img.vline(hx + 4, hy - 2, hy + 5, A.skin3);
-  img.vline(hx - 4, hy - 2, hy + 5, A.skin1);
-  // Furrowed regal brow casting subtle shadow so his crimson eyes pierce unmistakably
-  img.hline(hx - 3, hx + 4, hy - 1 + lookDown, A.ivory4);
+  // Face with a lit cheek and a shadowed brow.
+  for (let y = hy - 2; y <= hy + 5; y++)
+    for (let x = hx - 4; x <= hx + 4; x++) img.set(x, y, tone(SKIN, 1.4 + (x - hx + 4) / 8 * 1.6 - (y - hy + 2) / 7 * 0.4, x, y));
+  img.hline(hx - 3, hx + 4, hy - 1 + lookDown, HAIR[3]);
   img.hline(hx - 2, hx + 3, hy + lookDown, A.skin0);
-  // UNMISTAKABLE GLOWING CRIMSON EYES (always readable; blazing intensely in Phase II/III!)
+  img.set(hx + 1, hy + 2 + lookDown, A.skin1);
+  img.set(hx + 1, hy + 3 + lookDown, A.skin3);
+  // Crimson eyes: always readable, blazing in Phase II and the end.
   const eyeCore = glow >= 2 ? A.crim5 : A.crim4;
   const eyeRing = glow >= 2 ? A.crim3 : A.crim2;
   img.put(hx - 1, hy + 1 + lookDown, eyeRing);
@@ -552,102 +660,94 @@ function kingAldric(p: AldricPose): Pixmap {
     img.set(hx, hy + lookDown, A.crim4);
     img.set(hx + 3, hy + lookDown, A.crim4);
   }
-
-  // Long Flowing White Beard reaching gracefully down the chest!
-  img.rect(hx - 4, hy + 4, 9, 4, A.ivory5);
-  img.rect(hx - 3, hy + 8, 7, 5, A.ivory4);
-  img.rect(hx - 2, hy + 13, 5, 4, A.ivory5);
-  img.rect(hx - 1, hy + 17, 3, 2, A.ivory4);
-  img.vline(hx - 1, hy + 7, hy + 16, A.ivory3);
-  img.vline(hx + 2, hy + 6, hy + 14, A.ivory5);
-
-  // Ornate Golden Royal Crown (tall radiant spires + subtle crimson jewel in center)
-  img.rect(hx - 5, hy - 6, 11, 4, A.gold3);
+  // The long white beard, in locks.
+  const beard: Array<[number, number, number]> = [[hy + 4, -4, 4], [hy + 5, -4, 4], [hy + 6, -4, 4], [hy + 7, -4, 4], [hy + 8, -3, 3], [hy + 9, -3, 3], [hy + 10, -3, 3], [hy + 11, -3, 3], [hy + 12, -3, 3], [hy + 13, -2, 2], [hy + 14, -2, 2], [hy + 15, -2, 2], [hy + 16, -2, 2], [hy + 17, -1, 1], [hy + 18, -1, 1]];
+  for (const [y, l, r] of beard)
+    for (let x = hx + l; x <= hx + r; x++) img.set(x, y, tone(HAIR, 1.6 + (x - hx - l) / Math.max(1, r - l) * 2.2 - ((x + y) % 3 === 0 ? 0.8 : 0), x, y));
+  img.hline(hx - 1, hx + 2, hy + 4, HAIR[1]);
+  img.set(hx + 1, hy + 5, A.skin0);
+  // The crown: a gold band with tall spires, sky-blue gems and the crimson jewel at its heart.
+  cyl(img, hx - 5, hy - 6, 11, 4, GOLD, 2, 6.4, 0);
   img.hline(hx - 5, hx + 5, hy - 3, A.gold5);
-  img.rect(hx - 5, hy - 9, 2, 3, A.gold4);
-  img.rect(hx - 1, hy - 11, 3, 5, A.gold5);
+  img.hline(hx - 5, hx + 5, hy - 2, A.gold2);
+  for (const [sx, h] of [[-5, 3], [-1, 5], [4, 3]] as const) {
+    cyl(img, hx + sx, hy - 6 - h, sx === -1 ? 3 : 2, h, GOLD, 3, 6.4, 0);
+  }
   img.set(hx, hy - 12, A.gold6);
-  img.rect(hx + 4, hy - 9, 2, 3, A.gold4);
-  // Tiny crimson sovereign jewel at crown centre
+  img.set(hx - 4, hy - 10, A.gold6);
+  img.set(hx + 5, hy - 10, A.gold6);
+  img.set(hx - 3, hy - 5, CLOTH[4]);
+  img.set(hx + 3, hy - 5, CLOTH[5]);
   img.set(hx, hy - 5, glow >= 2 ? A.crim4 : A.crim2);
+  img.set(hx + 1, hy - 5, glow >= 2 ? A.crim5 : A.crim3);
 
-  // Regal Golden Sovereign Greatsword / Scepter-Blade
-  const sovereignBlade = (x0: number, y0: number, x1: number, y1: number, radiant = false) => {
-    limb(img, x0, y0, x1, y1, 1.4, A.gold3);
-    img.line(x0, y0, x1, y1, radiant ? A.sun4 : A.gold5);
+  // The sovereign blade.
+  const blade = (x0: number, y0: number, x1: number, y1: number, radiant = false) => {
+    sword(img, x0, y0, x1, y1, GOLD, 1.2, radiant);
     if (radiant && glow >= 2) {
-      // Subtle crimson vein threading inside his golden light blade in Phase II/III
-      img.line(x0 + 1, y0, x1 + 1, y1, A.crim3);
+      const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+      for (let i = 3; i < len - 2; i += 1) img.set(Math.round(x0 + ((x1 - x0) * i) / len), Math.round(y0 + ((y1 - y0) * i) / len), i % 3 ? A.crim3 : A.crim4);
     }
   };
-
-  const hand = (x: number, y: number) => img.disc(x, y, 1.8, A.gold4);
+  const arm = (sx: number, sy: number, hx2: number, hy2: number, near = true) => {
+    limb(img, sx, sy, hx2, hy2, 1.5, IVORY, near ? 4 : 2);
+    fist(img, hx2, hy2, GOLD, near ? 4 : 3);
+  };
 
   switch (p.action) {
     case 'idle':
     case 'walk0':
     case 'walk1':
     case 'standOver':
-      limb(img, cx + 8, top + 11, cx + 11, top + 19, 1.4, A.ivory4);
-      hand(cx + 11, top + 19);
-      img.rect(cx + 8, top + 18, 7, 2, A.gold5);
-      sovereignBlade(cx + 11, top + 20, cx + 13, 53, false);
+      arm(cx + 8, top + 11, cx + 11, top + 19);
+      blade(cx + 11, top + 19, cx + 13, 53, false);
       break;
     case 'slashWind':
-      limb(img, cx + 6, top + 10, cx + 3, top + 2, 1.4, A.ivory4);
-      hand(cx + 3, top + 1);
-      img.rect(cx, top, 7, 2, A.gold5);
-      sovereignBlade(cx + 2, top - 1, cx - 10, top - 10, true);
+      arm(cx + 6, top + 10, cx + 3, top + 1);
+      blade(cx + 3, top + 1, cx - 10, top - 10, true);
       break;
     case 'slash':
-      limb(img, cx + 7, top + 10, cx + 14, top + 12, 1.4, A.ivory5);
-      hand(cx + 14, top + 12);
-      img.rect(cx + 14, top + 9, 2, 7, A.gold5);
-      sovereignBlade(cx + 16, top + 12, cx + 33, top + 13, true);
+      arm(cx + 7, top + 10, cx + 14, top + 12);
+      blade(cx + 14, top + 12, cx + 33, top + 13, true);
       break;
     case 'slashFollow':
-      limb(img, cx + 7, top + 12, cx + 12, top + 20, 1.4, A.ivory4);
-      hand(cx + 12, top + 20);
-      sovereignBlade(cx + 13, top + 21, cx + 26, 49, false);
+      arm(cx + 7, top + 12, cx + 12, top + 20);
+      blade(cx + 12, top + 20, cx + 26, 49, false);
       break;
     case 'castWind':
     case 'phase2':
     case 'finalCast':
-      // Both arms raised solemnly — golden-ivory (and Phase II/III crimson-veined) light gathering overhead
-      limb(img, cx - 7, top + 10, cx - 12, top + 2, 1.4, A.ivory4);
-      limb(img, cx + 8, top + 10, cx + 13, top + 2, 1.4, A.ivory5);
-      hand(cx + 13, top + 1);
-      sovereignBlade(cx + 13, top, cx + 13, 1, true);
-      // Light corona behind crown
+      arm(cx - 7, top + 10, cx - 12, top + 2, false);
+      arm(cx + 8, top + 10, cx + 13, top + 1);
+      blade(cx + 13, top + 1, cx + 13, 1, true);
       if (p.action === 'finalCast' || p.action === 'phase2') {
         for (let a = 0; a < 12; a++) {
           const ang = (a / 12) * Math.PI * 2;
           img.line(cx + Math.cos(ang) * 10, hy - 2 + Math.sin(ang) * 10, cx + Math.cos(ang) * 18, hy - 2 + Math.sin(ang) * 16, a % 3 === 0 ? A.crim3 : A.gold5);
+          img.set(Math.round(cx + Math.cos(ang) * 18), Math.round(hy - 2 + Math.sin(ang) * 16), a % 3 === 0 ? A.crim5 : A.sun4);
         }
       }
       break;
     case 'cast':
-      limb(img, cx + 7, top + 10, cx + 15, top + 9, 1.4, A.ivory5);
-      hand(cx + 15, top + 9);
-      img.disc(cx + 19, top + 9, 3.2, glow >= 2 ? A.crim3 : A.gold4);
-      img.disc(cx + 19, top + 9, 1.8, A.sun4);
-      sovereignBlade(cx - 8, top + 18, cx - 12, 52, false);
+      arm(cx + 7, top + 10, cx + 15, top + 9);
+      dome(img, cx + 19, top + 9, 3.4, 3.4, glow >= 2 ? CRIM : GOLD, 2, glow >= 2 ? 5 : 6);
+      img.disc(cx + 19, top + 9, 1.4, A.sun4);
+      blade(cx - 8, top + 18, cx - 12, 52, false);
       break;
     case 'ward':
-      limb(img, cx + 6, top + 10, cx + 11, top + 13, 1.4, A.ivory5);
-      hand(cx + 11, top + 13);
-      sovereignBlade(cx + 11, top + 14, cx + 11, 52, true);
-      // Radiant semicircular golden ward arc
-      for (let a = -Math.PI * 0.45; a <= Math.PI * 0.45; a += 0.1) {
+      arm(cx + 6, top + 10, cx + 11, top + 13);
+      blade(cx + 11, top + 13, cx + 11, 52, true);
+      for (let a = -Math.PI * 0.45; a <= Math.PI * 0.45; a += 0.08) {
         const wx = Math.round(cx + Math.cos(a) * 19);
         const wy = Math.round(top + 18 + Math.sin(a) * 20);
         img.set(wx, wy, A.gold5);
         img.set(wx + 1, wy, A.sun4);
+        img.set(wx - 1, wy, withAlpha(A.gold4, 150));
       }
       break;
   }
 
-  img.outline(A.ink);
+  selout(img);
   return img;
 }
 
@@ -667,32 +767,40 @@ export function aldricFrames(): Record<string, Pixmap[]> {
 }
 
 // ── 6. Aurelheim Combat & Boss Light-Magic VFX ────────────────────────────
+// Same sizes and frames as before; drawn with a white-hot core, gold body and soft dithered edges.
 
 export function aurelheimFx(): Record<string, Pixmap[]> {
   const out: Record<string, Pixmap[]> = {};
 
-  // High-visibility Dawn Arrow (dark-outlined golden/silver bolt so it pops clearly against bright sky & stone!)
+  // Dawn arrow: an ivory shaft, a bright steel head, sky-blue fletching.
   out['fx.arrow'] = [0, 1].map((f) => {
     const img = new Pixmap(18, 7);
-    img.hline(2, 14, 3, A.ink);
-    img.hline(3, 13, 2, A.gold5);
-    img.hline(3, 13, 3, A.ivory5);
-    img.hline(3, 13, 4, A.gold3);
-    // Sharp steel arrowhead
-    img.set(14, 2, A.steel6);
-    img.set(15, 3, A.sun4);
-    img.set(14, 4, A.steel5);
-    // Burgundy & gold fletching
-    img.set(1, 2, A.burg2);
-    img.set(2, 1, A.burg3);
-    img.set(1, 4, A.burg2);
-    img.set(2, 5, A.burg3);
-    if (f === 1) img.set(0, 3, A.gold5);
-    img.outline(A.ink);
+    // A thin ash shaft with a gold-lit top edge.
+    img.hline(3, 12, 3, A.wood3);
+    img.hline(5, 11, 3, A.wood4);
+    img.set(8, 3, A.gold5);
+    // A bright steel broadhead pointing forward.
+    img.set(13, 2, A.steel4);
+    img.hline(13, 15, 3, A.steel5);
+    img.set(16, 3, A.steel6);
+    img.set(13, 4, A.steel2);
+    img.set(14, 3, A.steel6);
+    // Sky-blue fletching.
+    img.hline(1, 3, 2, CLOTH[4]);
+    img.hline(1, 3, 4, CLOTH[2]);
+    img.set(0, 1, CLOTH[5]);
+    img.set(0, 5, CLOTH[3]);
+    img.set(2, 3, A.ivory5);
+    selout(img);
+    // A gold glint trailing on the second frame.
+    if (f === 1) {
+      img.put(16, 3, A.sun4);
+      img.put(17, 3, withAlpha(A.gold6, 200));
+    }
     return img;
   });
 
-  // Sovereign's Blade crescent slash (golden ivory, plus crimson-veined Phase II variant)
+  // The sovereign blade's crescent: gold with a white-hot leading edge, crimson-veined in Phase II.
   const makeSlash = (crimson: boolean) =>
     [0, 1, 2].map((f) => {
       const img = new Pixmap(38, 36);
@@ -705,8 +813,10 @@ export function aurelheimFx(): Record<string, Pixmap[]> {
           const d = Math.hypot(dx, dy);
           if (dx < 0 || d < r0 || d > r1) continue;
           const t = (d - r0) / Math.max(1, r1 - r0);
+          const ends = Math.abs(dy) / r1;
           if (f === 2 && bayer(x, y) < 0.45) continue;
-          const c = t > 0.72 ? A.sun4 : t > 0.4 ? (crimson && (y % 3 === 0) ? A.crim3 : A.gold5) : crimson ? A.crim2 : A.gold3;
+          if (ends > 0.8 && bayer(x, y) < (ends - 0.8) * 4) continue;
+          const c = t > 0.78 ? A.sun4 : t > 0.55 ? A.gold6 : t > 0.3 ? (crimson && y % 3 === 0 ? A.crim3 : A.gold5) : crimson ? A.crim2 : A.gold3;
           img.put(x, y, c);
         }
       }
@@ -715,7 +825,7 @@ export function aurelheimFx(): Record<string, Pixmap[]> {
   out['fx.gslash'] = makeSlash(false);
   out['fx.cslash'] = makeSlash(true);
 
-  // Royal Judgment vertical beam segment (24x32 tileable luminous energy column with vertical crimson corruption veins)
+  // Royal Judgment: a tileable column of light with a white core; crimson veins in Phase II.
   const makeBeam = (crimson: boolean) =>
     [0, 1, 2].map((f) => {
       const img = new Pixmap(24, 32);
@@ -726,11 +836,12 @@ export function aurelheimFx(): Record<string, Pixmap[]> {
           const vein = Math.sin(y * 0.35 + f * 2.1) * 1.4;
           const onVein = crimson && (Math.abs(x - (11.5 - half * 0.55 + vein)) < 1.1 || Math.abs(x - (11.5 + half * 0.55 - vein)) < 1.1);
           let c: Color;
-          if (u < 0.32) c = A.sun4;
+          if (u < 0.22) c = A.sun4;
+          else if (u < 0.36) c = A.gold6;
           else if (onVein) c = A.crim3;
-          else if (u < 0.72) c = A.gold5;
+          else if (u < 0.7) c = A.gold5;
           else c = crimson ? A.crim2 : A.gold3;
-          if (u > 0.8 && bayer(x, y + f) < 0.48) continue;
+          if (u > 0.78 && bayer(x, y + f) < (u - 0.7) * 2.6) continue;
           img.put(x, y, c);
         }
       }
@@ -739,7 +850,7 @@ export function aurelheimFx(): Record<string, Pixmap[]> {
   out['fx.beam'] = makeBeam(false);
   out['fx.cbeam'] = makeBeam(true);
 
-  // Crown of Radiance magical orb (12x12, high-contrast dark outer ring + radiant core)
+  // Crown of Radiance orbs: a coloured rim, a gold body and a white-hot core.
   const makeOrb = (crimson: boolean) =>
     [0, 1, 2].map((f) => {
       const img = new Pixmap(12, 12);
@@ -747,11 +858,13 @@ export function aurelheimFx(): Record<string, Pixmap[]> {
       for (let y = 0; y < 12; y++) {
         for (let x = 0; x < 12; x++) {
           const d = Math.hypot(x - 5.5, y - 5.5);
+          const hd = Math.hypot(x - 6.5, y - 4.5);
           if (d > r + 0.8) continue;
-          if (d > r) img.put(x, y, crimson ? A.crim0 : A.gold0);
-          else if (d > r * 0.6) img.put(x, y, crimson ? A.crim3 : A.gold3);
-          else if (d > r * 0.3) img.put(x, y, crimson ? A.gold4 : A.gold5);
+          if (d > r) img.put(x, y, crimson ? A.crim1 : A.gold1);
+          else if (d > r * 0.62) img.put(x, y, crimson ? A.crim3 : A.gold3);
+          else if (d > r * 0.32) img.put(x, y, crimson ? A.gold4 : A.gold5);
           else img.put(x, y, A.sun4);
+          if (hd < 1) img.put(x, y, A.ivory5);
         }
       }
       return img;
@@ -759,19 +872,22 @@ export function aurelheimFx(): Record<string, Pixmap[]> {
   out['fx.orb'] = makeOrb(false);
   out['fx.corb'] = makeOrb(true);
 
-  // Sacred Dominion floor rune marker (28x10)
+  // Sacred Dominion floor rune (28x10): a ring of light with a bright inner ring and marks.
   out['fx.rune'] = [0, 1, 2].map((f) => {
     const img = new Pixmap(28, 10);
     const cMain = f === 2 ? A.crim3 : f === 1 ? A.gold5 : A.gold3;
     const cCore = f === 2 ? A.sun4 : A.gold6;
-    ellipse(img, 14, 6, 13, 3.5, withAlpha(cMain, 170));
+    ellipse(img, 14, 6, 13, 3.5, withAlpha(cMain, 150));
+    ellipse(img, 14, 6, 10, 2.6, withAlpha(cMain, 90));
     ellipse(img, 14, 6, 8, 2, cCore);
+    ellipse(img, 14, 6, 6, 1.3, withAlpha(cMain, 200));
     img.hline(2, 25, 6, cMain);
     img.vline(14, 2, 9, cCore);
+    for (const x of [5, 9, 19, 23]) img.set(x, 4, cCore);
     return img;
   });
 
-  // Warm radial light glows (sunlight, portal golden glow, subtle crimson glow)
+  // Warm radial glows (sunlight, and the corruption's crimson).
   const makeGlow = (r: number, color: Color) => {
     const img = new Pixmap(r * 2, r * 2);
     for (let y = 0; y < r * 2; y++)

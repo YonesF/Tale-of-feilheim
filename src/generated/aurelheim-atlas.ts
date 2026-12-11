@@ -21,7 +21,7 @@ export const AURELHEIM_ART = {
     "h": 224
   },
   "atlas": {
-    "url": "./art/aurelheim-atlas.png?v=e19caa5f",
+    "url": "./art/aurelheim-atlas.png?v=eb49c992",
     "w": 512,
     "h": 519
   }

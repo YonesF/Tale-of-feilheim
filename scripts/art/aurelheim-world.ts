@@ -1,9 +1,14 @@
 /**
  * Original Light-Fantasy Tiles, Architecture, Flora & Props for Aurelheim.
  * Also provides the Ancient Golden Memory Portal sprite that awakens in Feilheim.
+ *
+ * T-049 (D-040) repainted the props in the same sizes: sky-blue cloth in place of burgundy, shading lit from the upper
+ * right, and coloured outlines (`selout()`) in place of black ones. The tiles are unchanged but for the barricade's
+ * emblem; crimson stays only where it marks the king's corruption (his decree's seal, his portrait's eyes, the note).
  */
 import { Pixmap, bayer, rng, valueNoise, fbm, withAlpha, type Color } from '../lib/pixmap.ts';
 import { A } from './aurelheim-palette.ts';
+import { CLOTH, GOLD, IVORY, LEATHER, ROOF, clamp, cyl, dome, selout, tone } from './aurelheim-paint.ts';
 
 const T = 16;
 
@@ -84,7 +89,7 @@ export function portalFrames(): Pixmap[] {
         img.put(x, y, c);
       }
     }
-    img.outline(A.ink);
+    selout(img);
     return img;
   });
 }
@@ -302,7 +307,7 @@ export function aurelheimTiles(): Record<string, Pixmap> {
     out[`au.waterfall-${f}`] = wf;
   }
 
-  // Breakable royal barricade (timber + gold/burgundy shield plating, 3 damage states)
+  // Breakable royal barricade (timber + gold and sky-blue shield plating, 3 damage states)
   for (let f = 0; f < 3; f++) {
     const bar = new Pixmap(T, T);
     bar.rect(1, 0, 14, T, A.wood2);
@@ -315,15 +320,16 @@ export function aurelheimTiles(): Record<string, Pixmap> {
     // Cross brace with gilded royal emblem
     bar.line(2, 1, 13, 14, A.gold2);
     bar.line(13, 1, 2, 14, A.gold3);
-    bar.rect(6, 6, 4, 4, A.burg2);
+    bar.rect(6, 6, 4, 4, CLOTH[2]);
+    bar.hline(6, 9, 6, CLOTH[4]);
     bar.set(7, 7, A.gold4);
     bar.set(8, 8, A.gold5);
     if (f >= 1) {
-      bar.line(3, 4, 9, 10, A.ink);
+      bar.line(3, 4, 9, 10, A.wood0);
       bar.put(7, 8, 0);
     }
     if (f === 2) {
-      bar.line(12, 3, 5, 13, A.ink);
+      bar.line(12, 3, 5, 13, A.wood0);
       bar.put(4, 5, 0);
       bar.put(10, 11, 0);
       bar.put(11, 4, 0);
@@ -431,6 +437,7 @@ function paintTree(blossom: boolean, sway: number): Pixmap {
     const gy = 5 + Math.floor(rand() * 20);
     if (img.get(gx, gy) & 255) img.set(gx, gy, blossom ? A.blossom4 : A.leaf6);
   }
+  selout(img);
   return img;
 }
 
@@ -440,70 +447,130 @@ function paintHouse(variant: 0 | 1): Pixmap {
   const img = new Pixmap(w, h);
   const roofH = variant === 0 ? 30 : 34;
   const wallTop = roofH;
+  const beamY = wallTop + Math.floor((h - wallTop - 10) / 2);
+  const tex = valueNoise(variant ? 452 : 451);
 
-  // Warm ivory plaster half-timbered medieval walls
-  img.rect(4, wallTop, w - 8, h - wallTop, A.ivory3);
-  img.rect(4, wallTop, 6, h - wallTop, A.ivory2);
-  img.vline(w - 5, wallTop, h - 1, A.ivory5);
-  // Stone foundation plinth
+  // Chimney behind the roof: ivory brick courses, a lit right side and a cap.
+  img.rect(w - 22, 4, 7, 18, A.ivory3);
+  img.vline(w - 22, 4, 21, A.ivory1);
+  img.vline(w - 16, 4, 21, A.ivory5);
+  for (let y = 7; y < 22; y += 3) img.hline(w - 21, w - 17, y, A.ivory2);
+  img.rect(w - 23, 2, 9, 2, A.ivory4);
+  img.hline(w - 23, w - 15, 2, A.ivory5);
+
+  // Warm plaster walls with a soft mottle, lit from the right, and the eave's shadow under the roof.
+  for (let y = wallTop; y < h - 10; y++)
+    for (let x = 4; x < w - 4; x++) {
+      const n = fbm(tex, x / 5, y / 5, 2);
+      const v = 2.5 + ((x - 4) / (w - 8)) * 1.6 + (n - 0.5) * 0.6 - (y < wallTop + 5 ? 1.2 : 0);
+      img.set(x, y, tone(IVORY, v, x, y));
+    }
+  // Half-timber oak frame: every beam has a dark side and a lit side.
+  for (let x = 4; x < w - 4; x += 18) {
+    img.rect(x, wallTop, 3, h - wallTop - 10, A.wood1);
+    img.vline(x, wallTop, h - 11, A.wood0);
+    img.vline(x + 2, wallTop, h - 11, A.wood3);
+  }
+  for (let x = 4; x < w - 22; x += 36) {
+    img.line(x + 3, wallTop + 3, x + 20, beamY, A.wood3);
+    img.line(x + 4, wallTop + 3, x + 21, beamY, A.wood1);
+    img.line(x + 5, wallTop + 3, x + 22, beamY, A.wood0);
+  }
+  for (const by of [wallTop, beamY]) {
+    img.rect(4, by, w - 8, 3, A.wood1);
+    img.hline(4, w - 5, by, A.wood3);
+    img.hline(4, w - 5, by + 2, A.wood0);
+  }
+
+  // Dressed-stone foundation.
   img.rect(2, h - 10, w - 4, 10, A.ivory2);
   img.hline(2, w - 3, h - 10, A.ivory5);
-  img.hline(2, w - 3, h - 9, A.ivory1);
-  // Half-timber oak beams
-  for (let x = 4; x < w - 4; x += 18) img.rect(x, wallTop, 3, h - wallTop - 10, A.wood1);
-  img.rect(4, wallTop, w - 8, 3, A.wood1);
-  img.rect(4, wallTop + Math.floor((h - wallTop - 10) / 2), w - 8, 3, A.wood1);
-  for (let x = 4; x < w - 22; x += 36) {
-    img.line(x + 3, wallTop + 3, x + 20, wallTop + Math.floor((h - wallTop - 10) / 2), A.wood2);
-    img.line(x + 4, wallTop + 3, x + 21, wallTop + Math.floor((h - wallTop - 10) / 2), A.wood1);
+  img.hline(2, w - 3, h - 9, A.ivory4);
+  img.hline(2, w - 3, h - 5, A.ivory1);
+  for (let x = 4 + variant * 5; x < w - 3; x += 11) {
+    img.vline(x, h - 8, h - 6, A.ivory1);
+    img.vline(x + 5, h - 4, h - 1, A.ivory1);
   }
+  img.hline(2, w - 3, h - 1, A.ivory1);
 
-  // Steep sunlit terracotta tiled gable roof
+  // Steep terracotta roof: rows of tiles, each with a lit lip and a shadow beneath, the sunny right slope warmer.
   for (let y = 0; y < roofH; y++) {
     const half = Math.round(((y + 1) / roofH) * (w / 2 + 2));
-    for (let x = Math.round(w / 2 - half); x < Math.round(w / 2 + half); x++) {
-      const tileEdge = (y % 4 === 3) || ((x + (Math.floor(y / 4) % 2) * 3) % 6 === 0);
-      img.set(x, y, tileEdge ? A.roof0 : x > w / 2 ? A.roof3 : A.roof2);
+    const x0 = Math.round(w / 2 - half);
+    const x1 = Math.round(w / 2 + half) - 1;
+    const row = Math.floor(y / 4);
+    const ry = y % 4;
+    for (let x = x0; x <= x1; x++) {
+      let v = x >= w / 2 ? 2.6 : 1.7;
+      if (ry === 0) v += 0.8;
+      else if (ry === 3) v -= 1.4;
+      if ((x + (row % 2) * 3) % 6 === 0 && ry !== 0) v -= 1;
+      if (x === x0 || x === x1) v = 0;
+      img.set(x, y, ROOF[clamp(Math.round(v), 0, 3)]);
     }
   }
-  img.hline(0, w - 1, roofH - 1, A.wood0);
-  // Gold finial & chimney
-  img.rect(w - 22, 4, 7, 16, A.ivory2);
-  img.hline(w - 23, w - 15, 4, A.ivory5);
+  // Eave board, ridge and gold finial.
+  img.hline(0, w - 1, roofH - 2, A.wood3);
+  img.hline(0, w - 1, roofH - 1, A.wood1);
   img.rect(Math.floor(w / 2) - 1, 0, 2, 4, A.gold4);
+  img.set(Math.floor(w / 2), 0, A.gold6);
 
-  // Shuttered closed windows (ominously quiet town!) with small flower boxes
+  // Shuttered windows (the town is quiet: nobody opens them), plank shutters, a gold latch, flower boxes.
   for (const wx of [Math.floor(w * 0.24), Math.floor(w * 0.76)]) {
     const wy = wallTop + 10;
+    img.hline(wx - 7, wx + 6, wy - 1, A.ivory5);
     img.rect(wx - 6, wy, 12, 14, A.wood0);
-    img.rect(wx - 5, wy + 1, 4, 12, A.wood2); // closed left shutter
-    img.rect(wx + 1, wy + 1, 4, 12, A.wood2); // closed right shutter
-    img.vline(wx - 5, wy + 1, wy + 12, A.wood3);
-    img.vline(wx + 4, wy + 1, wy + 12, A.wood3);
-    // Flower box beneath window
-    img.rect(wx - 6, wy + 14, 12, 3, A.wood1);
-    img.set(wx - 4, wy + 13, A.leaf4);
-    img.set(wx - 2, wy + 13, A.blossom3);
-    img.set(wx + 1, wy + 13, A.leaf5);
-    img.set(wx + 3, wy + 13, A.gold4);
+    for (const sx of [wx - 5, wx + 1]) {
+      img.rect(sx, wy + 1, 4, 12, A.wood2);
+      img.vline(sx + 1, wy + 1, wy + 12, A.wood1);
+      img.vline(sx + 3, wy + 1, wy + 12, A.wood3);
+      img.hline(sx, sx + 3, wy + 3, A.wood3);
+      img.hline(sx, sx + 3, wy + 10, A.wood3);
+    }
+    img.set(wx, wy + 6, A.gold5);
+    img.set(wx - 1, wy + 7, A.gold3);
+    img.rect(wx - 7, wy + 14, 14, 3, A.wood1);
+    img.hline(wx - 7, wx + 6, wy + 14, A.wood3);
+    for (let k = 0; k < 6; k++) {
+      const fx = wx - 6 + k * 2;
+      img.set(fx, wy + 13, k % 2 ? A.leaf5 : A.leaf3);
+      img.set(fx + 1, wy + 13, A.leaf4);
+      img.set(fx, wy + 12, [A.blossom3, A.gold5, A.ivory5, A.lav2, A.blossom2, A.gold4][k]);
+    }
   }
 
-  // Heavy closed wooden door (no one answers...)
+  // Heavy closed oak door with iron bands, a gold ring and a stone step.
   const dx = Math.floor(w / 2);
   archHole(img, dx, h - 6, 16, 26, A.wood1, A.ivory4);
-  for (let y = h - 30; y < h - 6; y++)
-    for (let x = dx - 7; x < dx + 7; x++)
-      if (img.get(x, y) === A.wood1 && (x - dx + 7) % 4 !== 0) img.put(x, y, A.wood2);
-  img.set(dx + 4, h - 18, A.gold4);
+  for (let y = h - 32; y < h - 6; y++)
+    for (let x = dx - 8; x < dx + 8; x++) {
+      if (img.get(x, y) !== A.wood1) continue;
+      const k = (x - dx + 8) % 4;
+      img.put(x, y, k === 0 ? A.wood0 : k === 3 ? A.wood3 : A.wood2);
+    }
+  for (const by of [h - 24, h - 12])
+    for (let x = dx - 7; x < dx + 7; x++) if (img.get(x, by) & 255) img.put(x, by, x > dx + 3 ? A.steel3 : A.steel1);
+  img.set(dx + 4, h - 18, A.gold5);
+  img.set(dx + 4, h - 17, A.gold3);
+  img.rect(dx - 10, h - 6, 20, 2, A.ivory4);
+  img.hline(dx - 10, dx + 9, h - 6, A.ivory5);
 
-  // Small hanging burgundy royal loyalty pennant
+  // A sky-blue royal pennant hangs over the door of the larger house.
   if (variant === 1) {
-    img.rect(dx - 3, wallTop + 6, 7, 16, A.burg2);
     img.hline(dx - 4, dx + 4, wallTop + 5, A.gold3);
-    img.set(dx, wallTop + 12, A.gold5);
+    img.set(dx + 4, wallTop + 5, A.gold5);
+    for (let y = wallTop + 6; y < wallTop + 22; y++)
+      for (let x = dx - 3; x <= dx + 3; x++) {
+        if (y > wallTop + 18 && Math.abs(x - dx) < y - wallTop - 18) continue;
+        img.set(x, y, x === dx - 3 ? A.gold2 : x === dx + 3 ? A.gold4 : tone(CLOTH, 2.2 + (x - dx + 3) * 0.45, x, y));
+      }
+    img.set(dx, wallTop + 11, A.gold6);
+    img.set(dx - 1, wallTop + 12, A.gold4);
+    img.set(dx + 1, wallTop + 12, A.gold5);
+    img.set(dx, wallTop + 12, A.sun4);
     img.set(dx, wallTop + 13, A.gold4);
-    img.put(dx, wallTop + 21, 0);
   }
+  selout(img);
   return img;
 }
 
@@ -547,101 +614,135 @@ export function aurelheimProps(): Record<string, Pixmap[]> {
         img.set(ix, iy, i % 7 === 0 ? A.blossom3 : i % 2 ? A.leaf4 : A.leaf2);
       }
     }
+    selout(img);
     out['au.ruin-arch'] = [img];
   }
 
   // Ornate Ivory Garden Fountain (3 animated sparkling water frames!)
   out['au.fountain'] = [0, 1, 2].map((f) => {
     const img = new Pixmap(44, 38);
-    // Wide sculpted marble basin
-    img.rect(2, 29, 40, 9, A.ivory3);
-    img.rect(0, 27, 44, 3, A.ivory4);
-    img.hline(0, 43, 27, A.ivory5);
-    img.hline(2, 41, 37, A.ivory1);
+    // Basin water, glinting.
+    for (let y = 24; y < 28; y++)
+      for (let x = 3; x < 41; x++) img.set(x, y, y === 24 ? A.water4 : (x + y + f * 3) % 9 === 0 ? A.water5 : y === 25 ? A.water3 : A.water2);
+    for (let x = 5 + f * 3; x < 40; x += 9) {
+      img.set(x, 24, A.water5);
+      img.set(x + 1, 24, A.sun4);
+    }
+    // Wide carved marble basin: a moulded lip, a gold band and panels, lit from the right.
+    cyl(img, 2, 29, 40, 9, IVORY, 1.2, 5, 0.4);
+    for (let x = 7; x < 40; x += 7) {
+      img.vline(x, 33, 36, A.ivory1);
+      img.vline(x + 1, 33, 36, A.ivory5);
+    }
     img.hline(4, 39, 31, A.gold3);
-    // Shimmering basin water
-    img.rect(4, 26, 36, 2, A.water3);
-    for (let x = 6 + f * 3; x < 38; x += 9) img.set(x, 26, A.water5);
-    // Tiered central marble pedestal
-    img.rect(19, 13, 6, 14, A.ivory3);
-    img.vline(24, 13, 26, A.ivory5);
-    img.rect(13, 16, 18, 3, A.ivory4);
+    img.hline(22, 39, 31, A.gold5);
+    img.hline(2, 41, 37, A.ivory1);
+    cyl(img, 0, 27, 44, 3, IVORY, 2.5, 5.5, 0);
+    img.hline(0, 43, 27, A.ivory5);
+    img.hline(0, 43, 29, A.ivory1);
+    // Tiered pedestal: a fluted column, a shallow dish, a gold cup.
+    cyl(img, 19, 13, 6, 14, IVORY, 1.5, 5.5, 0.3);
+    img.vline(21, 20, 26, A.ivory2);
+    cyl(img, 13, 16, 18, 3, IVORY, 2, 5.5, 0);
+    img.hline(13, 30, 16, A.ivory5);
     img.hline(14, 29, 19, A.ivory1);
-    img.rect(17, 10, 10, 3, A.gold3);
-    // Animated water arcs spouting from finial & spilling into basin
+    cyl(img, 17, 10, 10, 3, GOLD, 2, 6.3, 0);
+    img.hline(17, 26, 10, A.gold5);
+    dome(img, 22, 9, 1.6, 1.4, GOLD, 3, 6);
+    selout(img);
+    // The jet, its arcs and the spill from the dish into the basin, drawn over the outline so the water stays light.
     const lift = f === 1 ? -1 : 0;
-    img.vline(21, 3 + lift, 10, A.water4);
-    img.vline(22, 2 + lift, 10, A.water5);
+    img.vline(21, 3 + lift, 8, A.water4);
+    img.vline(22, 2 + lift, 8, A.water5);
+    img.set(22, 1 + lift, A.sun4);
     for (const dir of [-1, 1]) {
-      for (let k = 1; k <= 7; k++) {
-        const ax = 22 + dir * k;
-        const ay = 3 + lift + Math.floor((k * k) / 4);
-        img.set(ax, ay, (k + f) % 2 ? A.water5 : A.water4);
-      }
-      // Lower tier spill
-      for (let y = 18; y < 26; y++) {
+      for (let k = 1; k <= 7; k++) img.set(22 + dir * k, 3 + lift + Math.floor((k * k) / 4), (k + f) % 2 ? A.water5 : A.water4);
+      for (let y = 19; y < 26; y++) {
         img.set(22 + dir * 9, y, (y + f) % 2 ? A.water4 : A.water3);
         img.set(22 + dir * 8, y, A.water5);
       }
+      img.set(22 + dir * 10, 24, A.water5);
+      img.set(22 + dir * 7, 24, A.ivory5);
     }
-    img.outline(A.inkSoft);
     return img;
   });
 
-  // Royal Burgundy & Gold Banner (3 gentle waving breeze frames!)
+  // Royal sky-blue & gold banner (3 gentle waving breeze frames)
   out['au.banner'] = [0, 1, 2].map((f) => {
     const img = new Pixmap(16, 36);
     img.rect(1, 0, 14, 2, A.gold3);
     img.hline(1, 14, 0, A.gold5);
-    img.set(0, 0, A.gold4);
-    img.set(15, 0, A.gold4);
+    img.set(0, 0, A.gold6);
+    img.set(15, 0, A.gold6);
     for (let y = 2; y < 34; y++) {
       const wave = y > 10 ? Math.round(Math.sin(y * 0.25 + f * 2.1) * (y > 22 ? 1.2 : 0.6)) : 0;
       const x0 = 3 + wave;
       const x1 = 12 + wave;
-      const swallow = y > 28 && Math.abs((x0 + x1) / 2 - (x0 + 4.5)) < (y - 28);
+      const fold = Math.sin(y * 0.25 + f * 2.1 + 1.2);
       for (let x = x0; x <= x1; x++) {
         if (y > 28 && Math.abs(x - (x0 + x1) / 2) < (y - 28) * 0.9) continue;
-        const trim = x === x0 || x === x1;
-        img.put(x, y, trim ? A.gold3 : x > x0 + 6 ? A.burg3 : A.burg2);
+        const c = x === x0 ? A.gold2 : x === x1 ? A.gold4 : tone(CLOTH, 1.9 + ((x - x0) / (x1 - x0)) * 2.2 + fold * 0.7, x, y);
+        img.put(x, y, c);
       }
-      void swallow;
+      if (y < 30) img.set(x0 + 1, y, A.gold3);
     }
-    // Golden sunburst crest in center
+    // Golden sunburst crest.
     const cx = 7 + (f === 1 ? 1 : 0);
-    img.rect(cx - 1, 12, 3, 3, A.gold5);
-    img.set(cx, 10, A.gold4);
-    img.set(cx, 16, A.gold4);
-    img.set(cx - 3, 13, A.gold4);
-    img.set(cx + 3, 13, A.gold4);
+    dome(img, cx + 0.5, 13.5, 1.8, 1.8, GOLD, 3, 6.4);
+    img.set(cx + 1, 13, A.sun4);
+    for (const [dx, dy] of [[0, -3], [0, 4], [-3, 0], [4, 0], [-2, -2], [3, -2], [-2, 3], [3, 3]]) img.set(cx + dx, 13 + dy, dx > 0 ? A.gold5 : A.gold4);
+    selout(img);
     return img;
   });
 
-  // Abandoned Market Stall (Area III — colorful striped awning, empty wooden counter)
+  // Abandoned Market Stall (Area III — a striped sky-blue awning over an empty wooden counter)
   {
     const img = new Pixmap(46, 36);
-    // Wooden posts
-    img.rect(3, 10, 3, 26, A.wood1);
-    img.rect(40, 10, 3, 26, A.wood1);
-    // Counter & spilled goods crate
+    // Turned wooden posts.
+    for (const px of [3, 40]) {
+      img.rect(px, 10, 3, 26, A.wood1);
+      img.vline(px + 2, 10, 35, A.wood3);
+      img.vline(px, 10, 35, A.wood0);
+    }
+    // Plank counter.
     img.rect(2, 24, 42, 12, A.wood2);
+    for (let y = 28; y < 36; y += 4) img.hline(3, 42, y, A.wood1);
+    for (let x = 9; x < 42; x += 11) img.vline(x, 26, 35, A.wood1);
+    img.vline(43, 24, 35, A.wood3);
     img.hline(2, 43, 24, A.wood4);
     img.hline(2, 43, 25, A.wood3);
-    img.rect(8, 21, 8, 4, A.wheat2); // bread/cloth left behind
-    img.rect(28, 20, 9, 5, A.ivory3); // basket
+    // What was left behind: two loaves, a basket with a few apples, a folded cloth.
+    for (const lx of [8, 12]) {
+      dome(img, lx + 1.5, 22, 2.4, 1.6, [A.wheat0, A.wheat1, A.wheat2, A.wheat3], 0.5, 3.4);
+      img.set(lx + 1, 21, A.wheat3);
+    }
+    cyl(img, 28, 20, 9, 4, [A.wood1, A.wood2, A.wood3, A.wood4], 0.5, 3.5, 0);
+    for (let x = 28; x < 37; x += 2) img.set(x, 21, A.wood1);
+    img.set(30, 19, A.blossom1);
     img.set(31, 19, A.blossom2);
+    img.set(33, 19, A.leaf4);
     img.set(34, 19, A.gold4);
-    // Striped burgundy & ivory awning
+    img.rect(18, 22, 6, 2, CLOTH[3]);
+    img.hline(18, 23, 22, CLOTH[5]);
+    // Striped sky-blue & ivory awning, brighter where it catches the sun.
     for (let y = 2; y < 13; y++) {
       const inset = Math.floor((12 - y) * 0.35);
       for (let x = inset; x < 46 - inset; x++) {
         const stripe = Math.floor(x / 6) % 2 === 0;
-        img.put(x, y, stripe ? (y < 6 ? A.burg3 : A.burg2) : (y < 6 ? A.ivory5 : A.ivory3));
+        const v = 2.2 + (12 - y) * 0.18 + (x % 6 === 5 ? -0.6 : 0);
+        img.put(x, y, stripe ? tone(CLOTH, v + 0.6, x, y) : tone(IVORY, v + 1.2, x, y));
       }
     }
-    // Scalloped gold trim along awning hem
-    for (let x = 0; x < 46; x++) if (x % 3 !== 0) img.set(x, 13, A.gold3);
-    img.outline(A.inkSoft);
+    // Scalloped hem, each tab the colour of its stripe, edged in gold.
+    for (let x = 0; x < 46; x++) {
+      const stripe = Math.floor(x / 6) % 2 === 0;
+      const k = x % 6;
+      img.set(x, 13, stripe ? CLOTH[2] : A.ivory2);
+      if (k > 0 && k < 5) img.set(x, 14, stripe ? CLOTH[1] : A.ivory1);
+      if (k === 0) img.set(x, 13, A.gold4);
+    }
+    img.hline(0, 45, 12, A.gold3);
+    selout(img);
     out['au.stall'] = [img];
   }
 
@@ -659,170 +760,199 @@ export function aurelheimProps(): Record<string, Pixmap[]> {
     return img;
   });
 
-  // Abandoned Personal Belongings (knapsack, torn sun-ribbon cloak, fallen lantern)
+  // Abandoned Personal Belongings (knapsack, a dropped sky-blue cloak, a folded letter)
   {
     const img = new Pixmap(22, 13);
-    // Leather travel pack
-    img.rect(2, 5, 9, 7, A.wood2);
-    img.hline(3, 9, 5, A.wood4);
+    cyl(img, 2, 5, 9, 7, LEATHER, 1, 4.2, 0.3);
+    img.hline(3, 9, 5, LEATHER[4]);
     img.rect(5, 7, 3, 2, A.gold3);
-    // Dropped folded ivory-burgundy cloak & letter
-    img.rect(11, 8, 9, 4, A.burg2);
-    img.hline(12, 18, 8, A.burg3);
-    img.rect(14, 9, 4, 3, A.ivory4); // dropped folded note
-    img.set(16, 10, A.crim2); // red wax seal
-    img.outline(A.ink);
+    img.set(7, 7, A.gold5);
+    img.vline(4, 5, 11, LEATHER[1]);
+    for (let y = 8; y < 12; y++) for (let x = 11; x < 20; x++) img.set(x, y, tone(CLOTH, 1.8 + (x - 11) * 0.3 + (y === 8 ? 1.4 : 0) - ((x + y) % 4 === 0 ? 0.8 : 0), x, y));
+    img.rect(14, 9, 4, 3, A.ivory4);
+    img.hline(14, 17, 9, A.ivory5);
+    img.set(16, 10, A.gold4);
+    selout(img);
     out['au.belongings'] = [img];
   }
 
   // Damaged Statue of a Forgotten Warrior (defaced face, chipped blade — environmental clue!)
   {
     const img = new Pixmap(26, 44);
-    img.rect(3, 38, 20, 6, A.ivory2);
+    cyl(img, 3, 38, 20, 6, IVORY, 1.2, 4.6, 0.3);
     img.hline(3, 22, 38, A.ivory5);
-    img.rect(5, 35, 16, 3, A.ivory3);
-    // Armored noble legs & torso
-    img.rect(9, 22, 4, 13, A.ivory3);
-    img.rect(14, 22, 4, 13, A.ivory4);
-    img.rect(7, 11, 12, 12, A.ivory3);
-    img.vline(18, 11, 22, A.ivory5);
-    // Broken sword planted in front
+    cyl(img, 5, 35, 16, 3, IVORY, 2, 5.2, 0);
+    // Armoured legs and torso in weathered marble.
+    cyl(img, 9, 22, 4, 13, IVORY, 1.5, 3.5, 0.2);
+    cyl(img, 14, 22, 4, 13, IVORY, 2.5, 5, 0.2);
+    cyl(img, 7, 11, 12, 12, IVORY, 1.5, 5.2, 0.3);
+    img.hline(7, 18, 17, A.ivory2);
+    dome(img, 7.5, 12, 2, 1.6, IVORY, 1.5, 4);
+    dome(img, 18, 12, 2.2, 1.7, IVORY, 2.5, 5);
+    // Broken sword planted in front, a gold guard.
     img.rect(12, 16, 2, 18, A.ivory4);
+    img.vline(13, 17, 33, A.ivory5);
     img.hline(9, 16, 16, A.gold3);
-    // Chiselled / defaced head (deliberately erased from memory!)
-    img.rect(10, 5, 6, 6, A.ivory2);
+    img.hline(13, 16, 16, A.gold5);
+    img.put(12, 16, 0);
+    // Chiselled, defaced head (deliberately erased from memory!).
+    dome(img, 13, 8, 3, 3, IVORY, 1, 4);
     img.put(13, 6, 0);
     img.put(14, 7, 0);
+    img.put(15, 7, 0);
     img.line(11, 7, 14, 10, A.ivory0);
-    // Subtle crimson wildflower/petal at its base
+    // A crimson wildflower at its base.
     img.set(6, 37, A.crim2);
     img.set(7, 37, A.crim3);
-    img.outline(A.inkSoft);
+    img.set(6, 36, A.leaf3);
+    selout(img);
     out['au.statue-broken'] = [img];
   }
 
   // Imposing Colossal Sculpted Marble Statue of King Aldric (Areas II & IV)
   {
     const img = new Pixmap(34, 58);
-    // Pedestal with golden wreath & plinth moulding
-    img.rect(3, 46, 28, 12, A.ivory2);
-    img.vline(30, 46, 57, A.ivory4);
-    img.rect(5, 42, 24, 5, A.ivory3);
+    // Pedestal with a golden plaque and plinth moulding.
+    cyl(img, 3, 46, 28, 12, IVORY, 1.2, 4.8, 0.3);
+    cyl(img, 5, 42, 24, 5, IVORY, 2, 5.2, 0);
     img.hline(3, 30, 46, A.ivory5);
     img.hline(5, 28, 42, A.ivory5);
-    img.rect(13, 49, 8, 5, A.gold3);
-    img.rect(15, 50, 4, 3, A.gold5);
-    // Flowing sculpted marble robes with deep carved drapery folds
-    img.rect(9, 18, 16, 24, A.ivory3);
-    img.rect(9, 18, 4, 24, A.ivory2);
-    img.vline(24, 18, 41, A.ivory5);
-    img.vline(14, 23, 41, A.ivory1);
-    img.vline(19, 23, 41, A.ivory2);
-    img.vline(15, 23, 41, A.ivory4);
-    img.vline(20, 23, 41, A.ivory5);
-    // Mantle shoulders & royal sash
-    img.rect(7, 18, 20, 6, A.ivory4);
+    img.hline(3, 30, 57, A.ivory1);
+    cyl(img, 13, 49, 8, 5, GOLD, 2, 6, 0);
+    img.hline(14, 19, 51, A.gold2);
+    // Robes with deep carved folds.
+    cyl(img, 9, 18, 16, 24, IVORY, 1.2, 5.4, 0.25);
+    for (const fx of [12, 16, 21]) {
+      img.vline(fx, 24, 41, A.ivory1);
+      img.vline(fx + 1, 24, 41, A.ivory5);
+    }
+    // Mantle shoulders and sash.
+    cyl(img, 7, 18, 20, 6, IVORY, 2.5, 5.5, 0);
     img.hline(7, 26, 18, A.ivory5);
     img.hline(9, 24, 24, A.gold3);
-    img.rect(15, 24, 4, 17, A.ivory2);
-    img.vline(16, 24, 40, A.gold4);
-    // Ornate golden scepter raised in right hand
+    img.hline(17, 24, 24, A.gold5);
+    // Golden sceptre raised in the right hand.
     img.vline(28, 7, 41, A.gold2);
     img.vline(29, 7, 41, A.gold5);
-    img.rect(26, 5, 5, 3, A.gold4);
-    img.set(28, 4, A.gold6);
-    // Sculpted bearded noble head + gilded crown
-    img.rect(13, 8, 8, 10, A.ivory3);
-    img.vline(20, 8, 17, A.ivory5);
-    img.rect(14, 14, 6, 7, A.ivory4); // sculpted flowing beard
-    img.vline(16, 15, 20, A.ivory2);
-    img.vline(18, 15, 20, A.ivory5);
-    img.rect(12, 4, 10, 4, A.gold3);
+    dome(img, 28.5, 5.5, 2.4, 1.8, GOLD, 2.5, 6.4);
+    img.set(28, 3, A.gold6);
+    // Bearded head and a gilded crown.
+    cyl(img, 13, 8, 8, 8, IVORY, 1.5, 5, 0.2);
+    for (let y = 14; y < 22; y++) for (let x = 14 - (y > 18 ? -1 : 0); x < 20 - (y > 18 ? 1 : 0); x++) img.set(x, y, tone(IVORY, 2.4 + (x - 14) * 0.4 - ((x + y) % 3 === 0 ? 0.7 : 0), x, y));
+    img.set(15, 11, A.ivory1);
+    img.set(18, 11, A.ivory1);
+    img.hline(15, 18, 10, A.ivory2);
+    cyl(img, 12, 4, 10, 4, GOLD, 2, 6.2, 0);
     img.hline(12, 21, 7, A.gold5);
     img.set(13, 3, A.gold5);
     img.set(17, 2, A.gold6);
+    img.set(17, 3, A.gold4);
     img.set(20, 3, A.gold5);
-    img.set(15, 11, A.ivory1);
-    img.set(18, 11, A.ivory1);
-    img.outline(A.inkSoft);
+    selout(img);
     out['au.statue-king'] = [img];
   }
 
-  // Royal Decree Stele (ivory marble proclamation pillar with burgundy/gold seal)
+  // Royal Decree Stele (ivory marble proclamation pillar; the king's crimson seal)
   {
     const img = new Pixmap(18, 26);
-    img.rect(2, 22, 14, 4, A.ivory2);
-    img.rect(3, 4, 12, 18, A.ivory3);
+    cyl(img, 2, 22, 14, 4, IVORY, 1.2, 4.5, 0);
+    img.hline(2, 15, 22, A.ivory5);
+    cyl(img, 3, 4, 12, 18, IVORY, 1.5, 5, 0.25);
     img.hline(3, 14, 4, A.ivory5);
-    img.rect(2, 2, 14, 2, A.gold3);
-    img.rect(5, 7, 8, 11, A.ivory5); // scroll notice
-    for (let y = 9; y <= 15; y += 2) img.hline(6, 11, y, A.ivory1);
-    img.rect(8, 15, 3, 3, A.crim2); // crimson wax royal seal
-    img.outline(A.inkSoft);
+    cyl(img, 2, 2, 14, 2, GOLD, 2.5, 6, 0);
+    img.rect(5, 7, 8, 11, A.ivory5);
+    img.vline(5, 7, 17, A.ivory3);
+    img.hline(5, 12, 17, A.ivory3);
+    for (let y = 9; y <= 15; y += 2) img.hline(6, 11, y, y === 9 ? A.gold3 : A.ivory1);
+    dome(img, 9.5, 16, 1.7, 1.5, [A.crim0, A.crim1, A.crim2, A.crim3, A.crim4], 1, 4);
+    selout(img);
     out['au.decree'] = [img];
   }
 
   // Crimson-Eyed Royal Portrait of King Aldric (Area III — unmistakable clue!)
   {
     const img = new Pixmap(26, 32);
-    // Ornate golden frame
-    img.rect(0, 0, 26, 32, A.gold2);
-    img.rect(1, 1, 24, 30, A.gold4);
+    // Ornate golden frame, bevelled: lit on top and right, shaded bottom and left.
+    img.rect(0, 0, 26, 32, A.gold3);
+    img.hline(0, 25, 0, A.gold5);
+    img.vline(25, 0, 31, A.gold5);
+    img.hline(0, 25, 31, A.gold1);
+    img.vline(0, 0, 31, A.gold2);
+    img.rect(2, 2, 22, 28, A.gold4);
+    img.hline(2, 23, 2, A.gold6);
+    for (let k = 4; k < 22; k += 4) {
+      img.set(k, 1, A.gold6);
+      img.set(k, 30, A.gold2);
+    }
     img.rect(3, 3, 20, 26, A.gold1);
-    img.rect(4, 4, 18, 24, A.burg1);
-    // Portrait bust: white hair, crown, noble face, long white beard, ivory robes
-    img.rect(8, 6, 10, 3, A.gold4);
+    // Deep sky-blue field.
+    for (let y = 4; y < 28; y++) for (let x = 4; x < 22; x++) img.set(x, y, tone(CLOTH, 0.6 + (x - 4) / 18 * 1.6 - (y - 4) / 24 * 0.4, x, y));
+    // Portrait bust: white hair, crown, an old face, a long white beard, ivory robes.
+    cyl(img, 7, 9, 12, 10, IVORY, 3, 5.4, 0.3);
+    for (let y = 9; y < 16; y++) for (let x = 9; x < 17; x++) img.set(x, y, tone([A.skin0, A.skin1, A.skin2, A.skin3], 1.3 + (x - 9) * 0.25, x, y));
+    img.hline(10, 16, 10, A.ivory5);
+    cyl(img, 8, 6, 10, 3, GOLD, 2.5, 6.2, 0);
     img.set(13, 5, A.gold6);
-    img.rect(7, 9, 12, 10, A.ivory5); // silver-white hair framing face
-    img.rect(9, 9, 8, 7, A.skin2);
-    // UNMISTAKABLE GLOWING CRIMSON EYES
+    img.set(9, 5, A.gold5);
+    img.set(17, 5, A.gold5);
+    // The unmistakable glowing crimson eyes.
     img.set(11, 11, A.crim4);
     img.set(15, 11, A.crim4);
     img.set(11, 12, A.crim2);
     img.set(15, 12, A.crim2);
-    // Long white beard
-    img.rect(9, 15, 8, 7, A.ivory5);
-    img.rect(10, 21, 6, 3, A.ivory4);
-    // Ivory & gold shoulders
-    img.rect(5, 21, 16, 7, A.ivory3);
-    img.hline(6, 19, 21, A.gold3);
-    img.outline(A.ink);
+    for (let y = 15; y < 24; y++) for (let x = 9 + (y > 21 ? 1 : 0); x < 17 - (y > 21 ? 1 : 0); x++) img.set(x, y, tone(IVORY, 3.2 + (x - 9) * 0.25 - ((x + y) % 3 === 0 ? 0.8 : 0), x, y));
+    cyl(img, 4, 22, 5, 6, IVORY, 2, 4, 0);
+    cyl(img, 17, 22, 5, 6, IVORY, 3, 5.4, 0);
+    img.hline(4, 8, 22, A.gold3);
+    img.hline(17, 21, 22, A.gold5);
+    selout(img);
     out['au.portrait'] = [img];
   }
 
   // Hidden Resistance Note / Carved Memorial Stone
   {
     const img = new Pixmap(14, 16);
-    img.rect(2, 4, 10, 12, A.ivory2);
-    img.rect(3, 2, 8, 3, A.ivory3);
+    cyl(img, 2, 4, 10, 12, IVORY, 1, 4.5, 0.3);
+    cyl(img, 3, 2, 8, 3, IVORY, 2, 5, 0);
     img.hline(3, 10, 2, A.ivory5);
-    // Hidden parchment pinned under stone with crimson-crossed crown mark
+    // Parchment pinned under the stone, marked with the crimson-crossed crown.
     img.rect(4, 6, 6, 6, A.sun3);
-    img.hline(5, 8, 8, A.inkSoft);
-    img.hline(5, 8, 10, A.inkSoft);
-    img.set(7, 7, A.crim2);
-    img.outline(A.inkSoft);
+    img.hline(4, 9, 6, A.sun4);
+    img.vline(4, 7, 11, A.sun1);
+    img.hline(5, 8, 8, A.wood1);
+    img.hline(5, 8, 10, A.wood1);
+    img.set(7, 7, A.crim3);
+    img.set(6, 7, A.gold3);
+    selout(img);
     out['au.note'] = [img];
   }
 
   // Sunlit Resting Shrine (marble pedestal with golden sun-chalice, 0=calm, 1..2=kindled)
   out['au.shrine'] = [0, 1, 2].map((f) => {
     const img = new Pixmap(22, 32);
-    img.rect(3, 27, 16, 5, A.ivory2);
+    cyl(img, 3, 27, 16, 5, IVORY, 1.2, 4.6, 0);
     img.hline(3, 18, 27, A.ivory5);
-    img.rect(7, 15, 8, 12, A.ivory3);
-    img.vline(14, 15, 26, A.ivory5);
-    img.rect(5, 12, 12, 3, A.gold3);
+    cyl(img, 7, 15, 8, 12, IVORY, 1.5, 5.4, 0.3);
+    img.vline(9, 17, 25, A.ivory2);
+    img.vline(12, 17, 25, A.ivory5);
+    cyl(img, 5, 12, 12, 3, GOLD, 2, 6.2, 0);
     img.hline(5, 16, 12, A.gold5);
-    // Golden sun chalice
-    img.rect(7, 8, 8, 4, A.gold4);
+    // Golden sun chalice.
+    cyl(img, 7, 8, 8, 4, GOLD, 2.5, 6.4, 0);
     img.hline(8, 13, 11, A.gold2);
+    img.hline(7, 14, 8, A.gold5);
     if (f > 0) {
-      // Warm golden light flame
-      img.rect(9, 4 - (f === 2 ? 1 : 0), 4, 5, A.gold4);
-      img.rect(10, 3 - (f === 2 ? 1 : 0), 2, 4, A.sun4);
+      // A warm flame of light: a gold body and a white-hot heart.
+      const lift = f === 2 ? 1 : 0;
+      for (let y = 2 - lift; y < 8; y++) {
+        const half = y < 4 - lift ? 1 : 2;
+        for (let x = 11 - half; x < 11 + half; x++) img.set(x, y, y < 5 - lift ? A.gold5 : A.gold4);
+      }
+      img.vline(10, 4 - lift, 7, A.sun4);
+      img.set(11, 3 - lift, A.sun4);
+      img.set(10, 1 - lift, A.gold6);
     }
-    img.outline(A.inkSoft);
+    selout(img);
     return img;
   });
 
@@ -847,28 +977,36 @@ export function aurelheimProps(): Record<string, Pixmap[]> {
   // Ornate Royal Ceremonial Throne Platform (Area V — The Sunlit Court)
   {
     const img = new Pixmap(52, 64);
-    // Carpeted ivory marble dais steps
-    img.rect(0, 56, 52, 8, A.ivory3);
-    img.rect(6, 50, 40, 6, A.ivory4);
-    img.rect(16, 50, 20, 14, A.burg2);
-    img.vline(16, 50, 63, A.gold4);
-    img.vline(35, 50, 63, A.gold4);
-    // High-backed Golden & Ivory Royal Throne
-    img.rect(15, 14, 22, 36, A.ivory4);
-    img.rect(17, 16, 18, 30, A.burg2);
-    img.rect(14, 10, 24, 5, A.gold3);
-    // Sunburst crest behind throne
+    // Marble dais steps under a sky-blue carpet edged in gold.
+    cyl(img, 0, 56, 52, 8, IVORY, 1.5, 5, 0.2);
+    img.hline(0, 51, 56, A.ivory5);
+    cyl(img, 6, 50, 40, 6, IVORY, 2.2, 5.5, 0.2);
+    img.hline(6, 45, 50, A.ivory5);
+    for (let y = 50; y < 64; y++) for (let x = 17; x < 35; x++) img.set(x, y, tone(CLOTH, 2 + (x - 17) / 18 * 2 - (y === 55 || y === 56 ? 1 : 0), x, y));
+    img.vline(16, 50, 63, A.gold3);
+    img.vline(35, 50, 63, A.gold5);
+    // Sunburst crest behind the throne.
     for (let a = 0; a < 7; a++) {
       const ang = -Math.PI + (a / 6) * Math.PI;
-      img.line(26, 14, 26 + Math.cos(ang) * 14, 14 + Math.sin(ang) * 12, A.gold4);
+      img.line(26, 14, 26 + Math.cos(ang) * 14, 14 + Math.sin(ang) * 12, a > 3 ? A.gold5 : A.gold4);
+      img.set(Math.round(26 + Math.cos(ang) * 14), Math.round(14 + Math.sin(ang) * 12), A.gold6);
     }
-    img.disc(26, 14, 4, A.gold5);
-    img.disc(26, 14, 2, A.sun4);
-    // Armrests & seat
-    img.rect(12, 34, 5, 16, A.gold3);
-    img.rect(35, 34, 5, 16, A.gold3);
-    img.rect(16, 38, 20, 4, A.gold4);
-    img.outline(A.inkSoft);
+    // High-backed ivory throne with a sky-blue cushioned back.
+    cyl(img, 15, 14, 22, 36, IVORY, 2, 5.5, 0.2);
+    for (let y = 16; y < 46; y++) for (let x = 17; x < 35; x++) img.set(x, y, tone(CLOTH, 1.6 + (x - 17) / 18 * 2.4 - ((y - 16) % 7 === 0 ? 0.9 : 0), x, y));
+    for (let y = 19; y < 46; y += 7) for (const bx of [21, 26, 31]) img.set(bx, y, A.gold5);
+    cyl(img, 14, 10, 24, 5, GOLD, 2, 6.3, 0);
+    img.hline(14, 37, 10, A.gold5);
+    dome(img, 26, 12, 4, 4, GOLD, 3, 6.4);
+    img.disc(26, 12, 2, A.sun4);
+    // Gold armrests and the seat.
+    cyl(img, 12, 34, 5, 16, GOLD, 1.5, 5, 0.2);
+    cyl(img, 35, 34, 5, 16, GOLD, 2.5, 6.3, 0.2);
+    img.hline(12, 16, 34, A.gold6);
+    img.hline(35, 39, 34, A.gold6);
+    cyl(img, 16, 38, 20, 4, GOLD, 2.5, 6.2, 0);
+    img.hline(16, 35, 38, A.gold6);
+    selout(img);
     out['au.throne'] = [img];
   }
 
@@ -921,7 +1059,7 @@ export function aurelheimProps(): Record<string, Pixmap[]> {
   // Occasional sunlit butterflies (2 gentle flutter frames)
   out['au.butterfly'] = [0, 1].map((f) => {
     const img = new Pixmap(7, 6);
-    img.vline(3, 2, 4, A.inkSoft);
+    img.vline(3, 2, 4, A.wood1);
     if (f === 0) {
       img.rect(1, 1, 2, 3, A.gold5);
       img.rect(4, 1, 2, 3, A.gold5);
@@ -937,23 +1075,33 @@ export function aurelheimProps(): Record<string, Pixmap[]> {
   // Royal Chest (ivory & gold reliquary chest, 3 states: closed, opening, open)
   out['au.chest'] = [0, 1, 2].map((f) => {
     const img = new Pixmap(18, 15);
-    img.rect(1, 6, 16, 9, A.ivory3);
-    img.rect(1, 6, 16, 2, A.gold3);
+    cyl(img, 1, 6, 16, 9, IVORY, 1.5, 5.2, 0.3);
+    cyl(img, 1, 6, 16, 2, GOLD, 2, 6, 0);
     img.vline(1, 6, 14, A.gold2);
-    img.vline(16, 6, 14, A.gold2);
-    img.rect(8, 8, 2, 3, A.gold5);
+    img.vline(16, 6, 14, A.gold4);
+    img.vline(5, 8, 14, A.gold3);
+    img.vline(12, 8, 14, A.gold4);
+    dome(img, 8.5, 9.5, 1.4, 1.8, GOLD, 3, 6.4);
+    img.set(8, 10, A.gold1);
     if (f === 0) {
-      img.rect(1, 2, 16, 5, A.ivory4);
+      cyl(img, 1, 2, 16, 5, IVORY, 2.5, 5.5, 0);
       img.hline(2, 15, 2, A.gold4);
+      img.hline(9, 15, 2, A.gold6);
       img.hline(1, 16, 6, A.gold2);
+      img.vline(5, 3, 5, A.gold3);
+      img.vline(12, 3, 5, A.gold5);
     } else if (f === 1) {
-      img.rect(1, 0, 16, 4, A.ivory4);
+      cyl(img, 1, 0, 16, 4, IVORY, 2.5, 5.5, 0);
+      img.hline(1, 16, 3, A.gold3);
       img.rect(2, 4, 14, 3, A.sun3);
+      img.hline(3, 14, 4, A.sun4);
     } else {
       img.rect(2, 4, 14, 3, A.gold1);
       img.hline(2, 15, 4, A.gold4);
+      img.set(6, 5, A.gold5);
+      img.set(11, 5, A.sun4);
     }
-    img.outline(A.ink);
+    selout(img);
     return img;
   });
 
