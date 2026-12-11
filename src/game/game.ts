@@ -1672,10 +1672,12 @@ export class Game {
     this.loot.updatePickups(sdt);
     this.pc.ageGhosts(sdt);
 
-    // Animation
+    // Animation. Stunned is read again here, after this frame's hits, so the hit frame already shows the hurt pose
+    // (TD-022); movement above still uses the value from the start of the frame.
     const fallenInCourt = Boolean(this.defeatSeq && this.defeatSeq.stage !== 'overwhelm');
     const deathT = this.combat.dying ? this.combat.dying.t : this.defeatSeq ? this.defeatSeq.t + (this.defeatSeq.stage === 'fall' ? 0 : 1) : 1;
-    this.pc.updateAnimation(sdt, stunned, Boolean(this.combat.dying) || fallenInCourt, deathT, this.sitting || this.resting > 0 || this.awakeningT > 0.35);
+    const hurtNow = this.combat.hurtT > 0 || this.combat.shoveT > 0;
+    this.pc.updateAnimation(sdt, hurtNow, Boolean(this.combat.dying) || fallenInCourt, deathT, this.sitting || this.resting > 0 || this.awakeningT > 0.35);
 
     for (const e of this.ents) if (e.opened && e.openT < 1) e.openT += sdt * 5;
 
