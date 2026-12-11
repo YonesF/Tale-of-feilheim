@@ -2,7 +2,7 @@
  * Original Light-Fantasy Tiles, Architecture, Flora & Props for Aurelheim.
  * Also provides the Ancient Golden Memory Portal sprite that awakens in Feilheim.
  */
-import { Pixmap, bayer, rng, valueNoise, fbm, type Color } from '../lib/pixmap.ts';
+import { Pixmap, bayer, rng, valueNoise, fbm, withAlpha, type Color } from '../lib/pixmap.ts';
 import { A } from './aurelheim-palette.ts';
 
 const T = 16;
@@ -93,7 +93,6 @@ export function portalFrames(): Pixmap[] {
 
 function grassTile(v: number, edge: 'none' | 'l' | 'r' = 'none'): Pixmap {
   const img = new Pixmap(T, T);
-  const r = rng(500 + v * 17 + (edge === 'l' ? 1 : edge === 'r' ? 2 : 0));
   // Rich warm earth underneath emerald turf
   for (let y = 0; y < T; y++) {
     for (let x = 0; x < T; x++) {
@@ -102,19 +101,10 @@ function grassTile(v: number, edge: 'none' | 'l' | 'r' = 'none'): Pixmap {
         img.put(x, y, y === 0 ? A.leaf6 : y === 1 ? A.leaf5 : y < 4 ? A.leaf4 : wave ? A.leaf2 : A.leaf3);
       } else if (y === 5) {
         img.put(x, y, (x + v) % 4 === 0 ? A.leaf2 : A.earth1);
-      } else {
-        const c = y > 12 && bayer(x, y) < 0.45 ? A.earth0 : bayer(x, y) < 0.3 ? A.earth2 : A.earth1;
-        img.put(x, y, c);
       }
     }
   }
-  // Tiny embedded ivory pebbles in soil
-  for (let i = 0; i < 3; i++) {
-    const px = 2 + Math.floor(r() * 11);
-    const py = 7 + Math.floor(r() * 6);
-    img.rect(px, py, 2, 2, A.earth3);
-    img.set(px, py, A.ivory2);
-  }
+  paintSoil(img, 540 + v * 11, 6);
   // Wildflower specks on grass lip
   if (v === 1) {
     img.set(4, 1, A.ivory5);
@@ -134,18 +124,38 @@ function grassTile(v: number, edge: 'none' | 'l' | 'r' = 'none'): Pixmap {
   return img;
 }
 
-function earthTile(v: number): Pixmap {
-  const img = new Pixmap(T, T);
-  const r = rng(530 + v * 13);
-  for (let y = 0; y < T; y++)
-    for (let x = 0; x < T; x++)
-      img.put(x, y, bayer(x, y) < 0.35 ? A.earth0 : A.earth1);
-  for (let i = 0; i < 4; i++) {
+/**
+ * Soil for rows y0..15 of a tile: soft clumps of darker and lighter earth from a value noise whose 4 × 4 lattice wraps
+ * at the tile's edges, so the texture runs on across tiles without seams or a regular pattern, then two lit pebbles.
+ */
+function paintSoil(img: Pixmap, seed: number, y0: number): void {
+  const r = rng(seed);
+  const grid = Array.from({ length: 16 }, () => r());
+  const at = (i: number, j: number) => grid[(j & 3) * 4 + (i & 3)];
+  const s = (u: number) => u * u * (3 - 2 * u);
+  for (let y = y0; y < T; y++)
+    for (let x = 0; x < T; x++) {
+      const i = Math.floor(x / 4);
+      const j = Math.floor(y / 4);
+      const u = s((x % 4) / 4);
+      const w = s((y % 4) / 4);
+      const top = at(i, j) + (at(i + 1, j) - at(i, j)) * u;
+      const bottom = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * u;
+      const n = top + (bottom - top) * w;
+      img.put(x, y, n < 0.2 ? A.earth0 : n > 0.84 ? A.earth2 : A.earth1);
+    }
+  for (let i = 0; i < 2; i++) {
     const px = 1 + Math.floor(r() * 12);
-    const py = 1 + Math.floor(r() * 12);
+    const py = y0 + 1 + Math.floor(r() * (T - y0 - 4));
     img.rect(px, py, 3, 2, A.earth2);
     img.set(px, py, A.earth3);
+    img.hline(px, px + 2, py + 2, A.earth0);
   }
+}
+
+function earthTile(v: number): Pixmap {
+  const img = new Pixmap(T, T);
+  paintSoil(img, 530 + v * 13, 0);
   return img;
 }
 
@@ -161,9 +171,9 @@ function cobbleTop(v: number): Pixmap {
     img.vline(sx % T, 1, 4, A.ivory1);
     img.set((sx + 1) % T, 1, A.ivory5);
   }
-  for (let y = 6; y < T; y++)
-    for (let x = 0; x < T; x++)
-      img.put(x, y, bayer(x, y) < 0.35 ? A.ivory1 : A.ivory2);
+  img.rect(0, 6, T, T - 6, A.ivory2);
+  img.hline(0, T - 1, 6, A.ivory3);
+  img.hline(0, T - 1, 12, A.ivory3);
   // Subtle masonry joints
   img.hline(0, T - 1, 11, A.ivory0);
   img.vline((6 + v * 4) % T, 6, 10, A.ivory0);
@@ -201,13 +211,16 @@ function ivoryWallSheet(): Pixmap {
     for (let x = 0; x < S; x++) if (!joints[k].includes(x) && r() > 0.2) img.set(x, y0, A.ivory5);
     for (const jx of joints[k]) img.set((jx + 1) % S, y0 + 1, A.ivory4);
   });
-  // Delicate creeping green ivy tendrils on the sunlit stone
-  for (let i = 0; i < 6; i++) {
+  // Weathering: one stone in each course a shade darker, and a few small chips along the joints.
+  courses.forEach(([y0, y1], k) => {
+    const [a, b] = [joints[k][1], joints[k][2]];
+    for (let y = y0 + 1; y < y1 - 1; y++) for (let x = a + 1; x < b; x++) img.set(x, y, withAlpha(A.ivory1, 40));
+  });
+  for (let i = 0; i < 5; i++) {
     const cx = Math.floor(r() * S);
-    const cy = Math.floor(r() * S);
-    for (let k = 0; k < 5; k++) {
-      img.set((cx + k) % S, (cy + (k % 2)) % S, k % 2 ? A.leaf4 : A.leaf2);
-    }
+    const cy = courses[i % 3][1] - 2;
+    img.set(cx, cy, A.ivory1);
+    img.set((cx + 1) % S, cy, A.ivory2);
   }
   return img;
 }

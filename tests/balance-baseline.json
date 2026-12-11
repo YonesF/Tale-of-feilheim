@@ -3531,7 +3531,7 @@
         "guild": "guild,26,15|416,240#714a389dbec28f4e|null",
         "cryptUnbeaten": "crypt,160,15|2560,240#90803f9ab1669756|2560,240#6139c9b085bfa71a",
         "cryptBeaten": "crypt,160,15|2560,240#90803f9ab1669756|2560,240#6139c9b085bfa71a",
-        "aurelheim": "aurelheim,300,15|4800,240#7abdfc5155ec0d3e|null"
+        "aurelheim": "aurelheim,300,15|4800,240#e66354c99a53745e|null"
       },
       "backdrops": [
         "70#20b12bef75d61105|0#811c9dc59e3779b9|0|421x235",
@@ -3624,8 +3624,8 @@
         "kingdomTown": "421,235#dd734f29ee68faaf",
         "hall": "421,235#35c3ff0cae425382",
         "cryptCloister": "421,235#796266958b55d906",
-        "aurelheimApproach": "421,235#32a0b41abc53ef2f",
-        "defeatHaze": "421,235#262adfeec8c40e8c"
+        "aurelheimApproach": "421,235#c996bcc57e92352d",
+        "defeatHaze": "421,235#35dc3a22d1bc51f7"
       }
     },
     "obstacleTrace": {

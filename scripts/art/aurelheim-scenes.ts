@@ -14,10 +14,15 @@ export const AU_H = 270;
 
 const SKY_RAMP: Color[] = [A.sky0, A.sky1, A.sky2, A.sky3, A.sky4, A.sky5, A.sky6, A.sun3];
 
+/**
+ * A banded gradient: each colour holds as a solid band and dithers into the next only over the last quarter of its
+ * span, so large skies read as clean steps instead of an all-over checkerboard.
+ */
 function ramp(colors: Color[], t: number, x: number, y: number): Color {
   const f = Math.max(0, Math.min(0.9999, t)) * (colors.length - 1);
   const i = Math.floor(f);
-  return bayer(x, y) < f - i ? colors[i + 1] : colors[i];
+  const edge = (f - i - 0.75) / 0.25;
+  return edge > 0 && bayer(x, y) < edge ? colors[i + 1] : colors[i];
 }
 
 /** Smooth periodic low-frequency height curve (no high-frequency spikes!). */
@@ -55,9 +60,7 @@ export function paintAurelheimSky(): Pixmap {
       if (ang < 0.08 || ang > Math.PI - 0.15) continue;
       const wave = Math.sin(ang * 8 + 0.4) * 0.5 + 0.5;
       const falloff = (1 - dist / 390) * (wave ** 3);
-      if (falloff > 0.14 && bayer(x, y) < falloff * 0.42) {
-        img.set(x, y, withAlpha(A.sun3, 44));
-      }
+      if (falloff > 0.14) img.set(x, y, withAlpha(A.sun3, Math.round(6 + falloff * 30)));
     }
   }
 
@@ -69,9 +72,7 @@ export function paintAurelheimSky(): Pixmap {
         img.put(x, y, d < 9 ? A.sun4 : d < 13 ? A.sun3 : A.sun2);
       } else if (d < 74) {
         const k = (1 - (d - 15) / 59) ** 2;
-        if (bayer(x, y) < k * 0.65) {
-          img.set(x, y, withAlpha(d < 34 ? A.sun3 : A.sun2, d < 34 ? 120 : 62));
-        }
+        img.set(x, y, withAlpha(A.sun3, Math.round(k * 120)));
       }
     }
   }
@@ -84,9 +85,7 @@ export function paintAurelheimSky(): Pixmap {
       const band = Math.exp(-(((y - 78) / 36) ** 2));
       const d = n * band - 0.46;
       if (d <= 0) continue;
-      if (bayer(x, y) < d * 2.2) {
-        img.set(x, y, withAlpha(d > 0.13 ? A.cloud4 : A.cloud3, 130));
-      }
+      img.set(x, y, withAlpha(d > 0.13 ? A.cloud4 : A.cloud3, Math.round(130 * Math.min(1, d / 0.06))));
     }
   }
   return img;
@@ -304,20 +303,23 @@ function paintMountainRange(img: Pixmap, peaks: ReadonlyArray<readonly [number, 
         const rightFace = x >= ridgeX;
         const distRidge = Math.abs(x - ridgeX) / Math.max(1, span);
         const snowLine = 0.28 + Math.sin(x * 0.14 + px) * 0.07 - (rightFace ? -0.06 : 0.04);
+        // Snow ends in a ragged edge: short drips of 0–4 rows, stepped every 3 columns.
+        const drip = (((Math.floor(x / 3) * 7 + px) % 5) * 0.02) * (rightFace ? 1 : 0.6);
         let c: Color;
-        if (t < snowLine) {
+        if (t < snowLine + drip) {
           c = rightFace ? (distRidge < 0.35 ? A.mtn5 : A.mtn4) : A.mtn3;
-        } else if (t < snowLine + 0.1) {
-          const u = (t - snowLine) / 0.1;
-          c = bayer(x, y) < u ? (rightFace ? A.mtn2 : A.mtn1) : (rightFace ? A.mtn4 : A.mtn3);
         } else {
-          // Subtle diagonal rock facet striations
-          const facet = ((x + (rightFace ? -y : y)) & 15) < 4;
-          c = rightFace ? (facet ? A.mtn3 : A.mtn2) : (facet ? A.mtn0 : A.mtn1);
+          // Broad faces: light near the ridge on the sunlit side, darker toward the shadowed edge, and two crevices
+          // running down each face from the snow.
+          const crevice = [0.38, 0.66].some((k) => Math.abs(distRidge - k - t * 0.12) < 0.018);
+          if (rightFace) c = crevice ? A.mtn1 : distRidge < 0.3 ? A.mtn3 : A.mtn2;
+          else c = crevice ? A.mtn0 : distRidge > 0.72 ? A.mtn0 : A.mtn1;
         }
-        // Soft sunlit valley mist at base
-        if (y > 186 && bayer(x, y) < (y - 186) / 62) c = A.mtn3;
         img.put(x, y, c);
+        // Valley haze: three flat steps of sunlit air over the base, with a gently waving top.
+        const hy = y + Math.round(Math.sin(x * 0.035 + px * 0.1) * 3);
+        const haze = hy > 222 ? 150 : hy > 210 ? 95 : hy > 198 ? 45 : 0;
+        if (haze) img.set(x, y, withAlpha(A.mtn4, haze));
       }
     }
   }
