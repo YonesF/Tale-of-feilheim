@@ -2254,3 +2254,88 @@ test("the crypt's back wall: ragged top, lit lip, pillars, cobwebs, niches and v
     [[0, 0, 0, 128], [[0, 'rgba(5,6,9,0.7)'], [1, 'rgba(5,6,9,0)']]],
   ]);
 });
+
+test("buildCaches() in Aurelheim: each tile, the ledge posts and the depth shading (T-041)", () => {
+  const rig = makeRig();
+  rig.state.au = rig.makeAuBundle();
+  // Ledges at row 1 (columns 1–3: two posts; 9–10: one post in the middle; 12: over an 8-row drop, none), row 2
+  // (column 13: nothing below, none) and row 3 (column 11: one short post onto the bridge).
+  rig.state.area = makeArea(
+    [
+      '..............',
+      '.===.....==.=.',
+      '.............=',
+      '...........=..',
+      '.####.PPMMBR..',
+      '.####.PPMMB...',
+      '.#F##.PPMMB...',
+      '.####.........',
+      '.####.........',
+      '.####.......#.',
+      '.####.......#.',
+      '.####.......#.',
+    ],
+    { id: 'aurelheim', theme: 'aurelheim', outdoor: true },
+  );
+  const byRect = new Map<string, string>();
+  for (const [key, f] of Object.entries(AU_FRAMES_FAKE)) byRect.set(f.join(','), key);
+  const first = rig.createdCanvases.length;
+  rig.view.buildCaches();
+  assert.equal(rig.view.backCache, null);
+  const log = rig.createdCanvases[first].ctx.log;
+  const tiles: string[] = [];
+  const posts: string[] = [];
+  const shade = new Map<string, string[]>(); // alpha -> cells as column,row
+  const other: string[] = [];
+  let style = '';
+  for (const s of log) {
+    const m = /^drawImage\(au-atlas\.png,(\d+),(\d+),(\d+),(\d+),(-?\d+),(-?\d+),/.exec(s);
+    const f = /^fillRect\((-?\d+),(-?\d+),(\d+),(\d+)\)$/.exec(s);
+    if (m) tiles.push(`${byRect.get(m.slice(1, 5).join(',')) ?? '?'}@${m[5]},${m[6]}`);
+    else if (s.startsWith('fillStyle=')) style = s.slice(10);
+    else if (f && style.startsWith('rgba(52, 40, 46, ')) {
+      const a = style.slice(17, -1);
+      shade.set(a, [...(shade.get(a) ?? []), `${Number(f[1]) / T},${Number(f[2]) / T}`]);
+    } else if (f && style === '#C6BFA9') posts.push(`${Number(f[1]) + 2}:${f[2]}-${Number(f[2]) + Number(f[4])}`);
+    else if (!f) other.push(s);
+  }
+  // Grass on open earth, with ends where the next cell is empty; earth under it; cobble and marble open, wall under
+  // them; 'B' always wall; the bridge and ledges as they are; 'F' not drawn. Variants by tileHash(c, r) % 3, walls by
+  // row and column parity.
+  assert.deepEqual(tiles, [
+    'au.ledge@16,16', 'au.ledge@32,16', 'au.ledge@48,16', 'au.ledge@144,16', 'au.ledge@160,16', 'au.ledge@192,16',
+    'au.ledge@208,32', 'au.ledge@176,48', 'au.grass-l@16,64', 'au.grass-2@32,64', 'au.grass-0@48,64',
+    'au.grass-r@64,64', 'au.cobble-2@96,64', 'au.cobble-2@112,64', 'au.marble-2@128,64', 'au.marble-0@144,64',
+    'au.wall-0@160,64', 'au.bridge@176,64', 'au.earth-2@16,80', 'au.earth-2@32,80', 'au.earth-1@48,80',
+    'au.earth-0@64,80', 'au.wall-2@96,80', 'au.wall-3@112,80', 'au.wall-2@128,80', 'au.wall-3@144,80',
+    'au.wall-2@160,80', 'au.earth-1@16,96', 'au.earth-2@48,96', 'au.earth-2@64,96', 'au.wall-0@96,96',
+    'au.wall-1@112,96', 'au.wall-0@128,96', 'au.wall-1@144,96', 'au.wall-0@160,96', 'au.earth-0@16,112',
+    'au.earth-1@32,112', 'au.earth-1@48,112', 'au.earth-0@64,112', 'au.earth-0@16,128', 'au.earth-2@32,128',
+    'au.earth-0@48,128', 'au.earth-1@64,128', 'au.earth-0@16,144', 'au.earth-2@32,144', 'au.earth-0@48,144',
+    'au.earth-0@64,144', 'au.grass-l@192,144', 'au.earth-1@16,160', 'au.earth-1@32,160', 'au.earth-2@48,160',
+    'au.earth-2@64,160', 'au.earth-1@192,160', 'au.earth-2@16,176', 'au.earth-1@32,176', 'au.earth-0@48,176',
+    'au.earth-1@64,176', 'au.earth-2@192,176',
+  ]);
+  // Each post as x:top-bottom: a run of 3 or more gets one 4 px in from each end, a shorter one one in the middle;
+  // each runs from 8 px under the ledge to the first solid cell below, and none stands over a drop of more than 6
+  // rows or nothing at all.
+  assert.deepEqual(posts, ['20:24-64', '60:24-64', '160:24-64', '184:56-64']);
+  const p = log.indexOf('fillStyle=#C6BFA9');
+  assert.deepEqual(log.slice(p, p + 11), [
+    'fillStyle=#C6BFA9', 'fillRect(18,24,4,40)', 'fillStyle=#F5F1E3', 'fillRect(18,24,1,40)', 'fillStyle=#A09884',
+    'fillRect(21,24,1,40)', 'fillStyle=#E8E3D1', 'fillRect(17,24,6,2)', 'fillRect(17,62,6,2)', 'fillStyle=#7B7463',
+    'fillRect(17,26,6,1)',
+  ]);
+  // The shading darkens 0.07 a row below each surface of '#', 'B', 'M' or 'P', up to 0.36; anything else starts the
+  // count again ('F' at column 2, row 6). It comes after every tile and post, drawn source-atop.
+  assert.deepEqual(Object.fromEntries(shade), {
+    '0.070': ['1,5', '2,5', '2,8', '3,5', '4,5', '6,5', '7,5', '8,5', '9,5', '10,5', '12,10'],
+    '0.140': ['1,6', '2,9', '3,6', '4,6', '6,6', '7,6', '8,6', '9,6', '10,6', '12,11'],
+    '0.210': ['1,7', '2,10', '3,7', '4,7'],
+    '0.280': ['1,8', '2,11', '3,8', '4,8'],
+    '0.350': ['1,9', '3,9', '4,9'],
+    '0.360': ['1,10', '1,11', '3,10', '3,11', '4,10', '4,11'],
+  });
+  assert.deepEqual(other, ['save', 'gco=source-atop', 'restore']);
+  assert.ok(log.findLastIndex((s) => s.startsWith('drawImage(')) < p && p < log.indexOf('save'));
+});
