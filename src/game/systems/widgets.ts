@@ -167,7 +167,10 @@ export function stepControl(el: HTMLElement, dir: 1 | -1): boolean {
   const own = el.getAttribute('role');
   if (own === 'radio' || own === 'tab') {
     const group = el.closest(own === 'radio' ? '[role="radiogroup"]' : '[role="tablist"]');
-    const items = [...(group?.querySelectorAll<HTMLElement>(`[role="${own}"]`) ?? [])];
+    // A locked option (aria-disabled) is stepped over.
+    const items = [...(group?.querySelectorAll<HTMLElement>(`[role="${own}"]`) ?? [])].filter(
+      (i) => i === el || i.getAttribute('aria-disabled') !== 'true',
+    );
     const next = items[(items.indexOf(el) + dir + items.length) % items.length];
     if (next && own === 'radio') selectRadio(next);
     else if (next) selectTab(next);
@@ -186,7 +189,7 @@ export function wireWidgets(root: HTMLElement, signal: AbortSignal, navScope: (f
     'click',
     (e) => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('[role="switch"], [role="radio"], [role="tab"]');
-      if (!t || !root.contains(t)) return;
+      if (!t || !root.contains(t) || t.getAttribute('aria-disabled') === 'true') return;
       const role = t.getAttribute('role');
       if (role === 'switch') setSwitch(t, t.getAttribute('aria-checked') !== 'true');
       else if (role === 'radio') selectRadio(t);

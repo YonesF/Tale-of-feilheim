@@ -16,6 +16,7 @@ import { injectGameStyles, startAdventure } from './game/index.ts';
 import { usePads } from './game/engine/gamepad.ts';
 import { parseSeed } from './game/engine/rng.ts';
 import { createCharacter } from './game/systems/creator.ts';
+import { loadOwnedCapes } from './game/systems/wardrobe.ts';
 import { applySettingChange, renderSettings } from './game/systems/pause.ts';
 import { createLocalStorageSaveStore, startOver } from './game/systems/save.ts';
 import { renderCredits, renderNewGame, titleState, type TitleState } from './game/systems/title.ts';
@@ -121,6 +122,7 @@ async function create(viaPad: boolean, replacing: boolean): Promise<void> {
   try {
     closeCreator = await createCharacter(stage, {
       usingPad: viaPad,
+      ownedCapes: [...loadOwnedCapes()],
       onBack: quit,
       onBegin: (look, usingPad) => {
         closeCreator?.();

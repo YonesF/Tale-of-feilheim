@@ -26,6 +26,7 @@ export interface EntityDef {
     | 'lectern'
     | 'board'
     | 'pedestal'
+    | 'stall'
     | 'portrait'
     | 'decor'
     | 'torch'

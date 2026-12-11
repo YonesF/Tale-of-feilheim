@@ -127,7 +127,9 @@ function kingdom(): AreaDef {
     { kind: 'decor', ...at(89), sprite: 'prop.anvil' },
     { kind: 'decor', ...at(91), sprite: 'prop.rack', back: true },
     { kind: 'decor', ...at(93), sprite: 'prop.barrel' },
-    { kind: 'sign', ...at(97), sprite: 'prop.signpost', name: 'Signpost', verb: 'Read', lines: ['The Forgotten Road. Each milestone along it marks a step of the journey so far.'] },
+    // The Cloakwright's stall (T-046, D-038): capes for souls.
+    { kind: 'stall', ...at(96), sprite: 'prop.capestall', name: 'The Cloakwright', verb: 'Browse capes', back: true },
+    { kind: 'sign', ...at(99), sprite: 'prop.signpost', name: 'Signpost', verb: 'Read', lines: ['The Forgotten Road. Each milestone along it marks a step of the journey so far.'] },
     { kind: 'trigger', x: px(101), y: gy(101), title: 'The Forgotten Road', subtitle: 'Experience' },
     // The road: one milestone per journey entry, oldest first.
     ...journeySorted.map((j, i): EntityDef => ({
@@ -180,6 +182,7 @@ function kingdom(): AreaDef {
       library: entities.find((e) => e.kind === 'door' && e.to?.area === 'library')!.x,
       guild: entities.find((e) => e.kind === 'door' && e.to?.area === 'guild')!.x,
       smith: px(85),
+      cloakwright: px(94),
       road: px(103),
       bonfire: px(181),
     },

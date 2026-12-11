@@ -29,7 +29,7 @@ async function run(): Promise<void> {
       const detail = await fn();
       assertNoErrors(label);
       const suffix = detail ? ` (${detail})` : '';
-      console.log(`  [${index}/11] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
+      console.log(`  [${index}/12] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
     };
 
     console.log(`smoke: ${baseUrl} (${browserPath})`);
@@ -302,6 +302,7 @@ async function run(): Promise<void> {
             expr: 'const prev = g.save.progress.flags.guardian; g.save.progress.flags.guardian = true; g.openMap(); g.save.progress.flags.guardian = prev;',
           });
           reqs.push({ label: 'help', expr: 'g.openHelp()' });
+          reqs.push({ label: 'wardrobe', expr: 'g.openWardrobe()' });
           reqs.push({ label: 'pause', expr: 'g.openPause()' });
           reqs.push({ label: 'pause:settings', expr: "g.openPause(); g.showPause('settings')" });
           reqs.push({ label: 'pause:settings:display', expr: "g.openPause(); g.showPause('settings'); document.querySelector('[data-tab=display]').click()" });
@@ -1437,11 +1438,141 @@ async function run(): Promise<void> {
       return 'fresh and saved menus, credits and their licence link, title settings, Keep, creator Back and a backed-up new game';
     });
 
+    // 12. The Cloakwright's stall sells capes for souls; one is worn at once, and a New game keeps it (T-046, D-038).
+    await step(12, 'The Cloakwright sells capes for souls, and bought capes outlive the journey', async () => {
+      const expect = (ok: boolean, what: string) => {
+        if (!ok) throw new Error(what);
+      };
+      const click = (selector: string) => cdp.evaluate<void>(`document.querySelector(${JSON.stringify(selector)}).click()`);
+      const state = (id: string) => cdp.evaluate<string>(`document.querySelector('[data-cape="${id}"]')?.dataset.state ?? ''`);
+      const owned = () => cdp.evaluate<string | null>(`localStorage.getItem('yf:capes')`);
+      const saved = () => cdp.evaluate<{ souls: number; cape: string }>(`(() => {
+        const c = JSON.parse(localStorage.getItem('yf:adventure') ?? 'null')?.character;
+        return { souls: c?.souls, cape: c?.look?.cape };
+      })()`);
+      // The hero's idle frame as the world draws it, from the Renderer's atlas.
+      const heroPixels = () => cdp.evaluate<string>(`(() => {
+        const r = window.__game.r, f = r.frames['hero.idle.0'], c = document.createElement('canvas');
+        c.width = f[2];
+        c.height = f[3];
+        c.getContext('2d').drawImage(r.atlas, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
+        return c.toDataURL();
+      })()`);
+      const reset = async (raw: string | null) => {
+        await cdp.evaluate<void>(`(() => {
+          window.__game?.exit();
+          for (const k of Object.keys(localStorage)) if (k.startsWith('yf:adventure:backup:')) localStorage.removeItem(k);
+          localStorage.removeItem('yf:capes');
+          const raw = ${JSON.stringify(raw)};
+          if (raw === null) localStorage.removeItem('yf:adventure');
+          else localStorage.setItem('yf:adventure', raw);
+        })()`);
+        await cdp.send('Page.navigate', { url: baseUrl });
+        await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'title for the stall');
+      };
+
+      await reset(JSON.stringify({
+        version: 1,
+        createdAt: '2026-12-01T12:00:00.000Z',
+        updatedAt: '2026-12-11T12:00:00.000Z',
+        progress: { chests: [], read: [], flags: {} },
+        character: { relics: [], souls: 100, look: { cls: 'blade', hair: 'long', hairColour: 'auburn', skin: 'olive', face: 'scar', cape: 'none', helm: false } },
+      }));
+      await click('[data-start]');
+      await waitFor(`Boolean(window.__game?.loop?.isRunning) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`, 'journey with 100 souls');
+
+      // Walk up to the stall: the prompt names it, and E opens it.
+      await cdp.evaluate<void>(`(() => {
+        const g = window.__game, s = g.ents.find((e) => e.kind === 'stall');
+        g.player.x = s.x - g.player.w / 2;
+        g.player.y = s.y - g.player.h;
+        g.player.vx = 0;
+      })()`);
+      await waitFor(`window.__game.near?.kind === 'stall'`, 'the stall is the nearest thing to use');
+      await cdp.pressKey('e', 'KeyE', 69);
+      await waitFor(`window.__game.panelKind === 'wardrobe' && Boolean(document.querySelector('[data-wardrobe]')) && !window.__game.loop.isRunning`, 'the stall opened');
+      // The panel focuses its button a moment after it opens.
+      await waitFor(`document.activeElement?.dataset.cape === 'none'`, 'the worn cape focused on open');
+      expect((await state('none')) === 'worn' && (await state('mantle')) === 'buy' && (await state('ember')) === 'poor',
+        `the rows read ${await state('none')} / ${await state('mantle')} / ${await state('ember')}`);
+      expect(await cdp.evaluate<boolean>(`document.querySelector('[data-wardrobe-purse]').textContent.includes('100 souls')`), 'the purse is wrong');
+
+      // Too dear: nothing is spent or owned.
+      await click('[data-cape="ember"]');
+      expect((await owned()) === null && (await cdp.evaluate<number>(`window.__game.save.character.souls`)) === 100,
+        'pressing a cape you cannot afford changed something');
+      expect(await cdp.evaluate<boolean>(`document.querySelector('[data-wardrobe-note]').textContent.includes('40 more')`), 'the shortfall was not named');
+
+      // Affordable: bought, saved, worn and drawn.
+      const before = await heroPixels();
+      await click('[data-cape="mantle"]');
+      expect((await owned()) === '["mantle"]', `the cape was not kept: ${await owned()}`);
+      const afterBuy = await saved();
+      expect(afterBuy.souls === 70 && afterBuy.cape === 'mantle', `the save after buying holds ${JSON.stringify(afterBuy)}`);
+      expect((await state('mantle')) === 'worn', 'the bought cape is not marked worn');
+      await waitFor(`document.activeElement?.dataset.cape === 'mantle'`, 'the bought cape focused');
+      const wearing = await heroPixels();
+      expect(wearing !== before, 'the wanderer in the world was not repainted with the cape');
+
+      // Taking it off is free and keeps it owned.
+      await click('[data-cape="none"]');
+      const afterOff = await saved();
+      expect(afterOff.souls === 70 && afterOff.cape === 'none' && (await owned()) === '["mantle"]', `taking the cape off: ${JSON.stringify(afterOff)}`);
+      expect((await heroPixels()) === before, 'taking the cape off did not restore the wanderer');
+      await click('[data-cape="mantle"]');
+      expect((await saved()).souls === 70, 'wearing an owned cape again cost souls');
+
+      // On a phone the rows wrap: nothing is cut off and the panel never scrolls sideways.
+      for (const [width, height] of [[360, 640], [640, 360]]) {
+        await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+        const issues = await cdp.evaluate<string[]>(`(() => {
+          const out = [], body = document.querySelector('[data-wardrobe]').closest('.g-panel-body');
+          if (body.scrollWidth > body.clientWidth + 1) out.push('the panel scrolls sideways');
+          const edge = body.getBoundingClientRect().right + 1;
+          for (const el of document.querySelectorAll('[data-wardrobe] button, [data-wardrobe] p')) {
+            if (el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > edge) out.push((el.dataset.cape ?? el.className) + ' is cut off');
+          }
+          return out;
+        })()`);
+        expect(issues.length === 0, `the stall at ${width}x${height}: ${issues.join(', ')}`);
+      }
+      await cdp.send('Emulation.clearDeviceMetricsOverride');
+      await cdp.pressKey('Escape', 'Escape', 27);
+      await waitFor(`window.__game.panelKind === null && window.__game.loop.isRunning`, 'the stall closed');
+
+      // A New game starts without souls, but the creator offers the bought cape and keeps the rest locked.
+      await cdp.evaluate<void>(`window.__game.exit()`);
+      await waitFor(`!document.querySelector('[data-title]').hidden`, 'title after the stall');
+      await click('[data-new-game]');
+      await click('[data-title-confirm]');
+      await waitFor(`Boolean(document.querySelector('[data-creator-begin]')) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`, 'creator after buying');
+      const locked = await cdp.evaluate<string[]>(`[...document.querySelectorAll('[data-setting="cape"] [aria-disabled="true"]')].map((b) => b.dataset.value)`);
+      expect(JSON.stringify(locked) === '["long","tattered","ember","royal"]', `the creator locked ${JSON.stringify(locked)}`);
+      const plain = await cdp.evaluate<string>(`document.querySelector('[data-creator-preview]').toDataURL()`);
+      await click('[data-setting="cape"] [data-value="royal"]');
+      expect(await cdp.evaluate<boolean>(`document.querySelector('[data-setting="cape"] [data-value="royal"]').getAttribute('aria-checked') === 'false'`),
+        'a locked cape could be chosen');
+      await click('[data-setting="cape"] [data-value="mantle"]');
+      expect((await cdp.evaluate<string>(`document.querySelector('[data-creator-preview]').toDataURL()`)) !== plain, 'the cape did not show in the preview');
+      // The arrows step over locked capes: from the mantle, right wraps to No cape and left comes back.
+      await cdp.pressKey('ArrowRight', 'ArrowRight', 39);
+      expect(await cdp.evaluate<boolean>(`document.activeElement?.dataset.value === 'none' && document.activeElement.getAttribute('aria-checked') === 'true'`),
+        'ArrowRight did not skip the locked capes');
+      await cdp.pressKey('ArrowLeft', 'ArrowLeft', 37);
+      await click('[data-creator-begin]');
+      await waitFor(`Boolean(window.__game?.loop?.isRunning) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`, 'the new journey with a cape');
+      const fresh = await saved();
+      expect(fresh.souls === 0 && fresh.cape === 'mantle' && (await owned()) === '["mantle"]', `the new journey: ${JSON.stringify(fresh)}, owned ${await owned()}`);
+      await reset(null);
+      return 'stall prompt, a refused and a bought cape, repaint, take off and re-wear for free, creator locks and arrows, New game keeps it';
+    });
+
+
     const elapsed = Date.now() - startedAt;
     if (elapsed > TOTAL_BUDGET_MS) {
       throw new Error(`Smoke test exceeded ${TOTAL_BUDGET_MS} ms budget (${elapsed} ms).`);
     }
-    console.log(`smoke: 11/11 passed in ${(elapsed / 1000).toFixed(2)} s`);
+    console.log(`smoke: 12/12 passed in ${(elapsed / 1000).toFixed(2)} s`);
   });
 }
 

@@ -5,7 +5,7 @@
 import '../../styles/creator.css';
 import { HERO_LOOK } from '../../generated/hero-look.ts';
 import {
-  DEFAULT_LOOK, FACES, HAIR_COLOURS, HAIR_STYLES, HERO_CLASSES, SKIN_TONES, heroClass,
+  CAPES, DEFAULT_LOOK, FACES, HAIR_COLOURS, HAIR_STYLES, HERO_CLASSES, SKIN_TONES, heroClass,
   type ClassId, type ColourOption, type HeroLook, type LookOption,
 } from '../data/looks.ts';
 import { loadImage } from '../engine/core.ts';
@@ -19,6 +19,8 @@ export interface CreatorOptions {
   onBegin: (look: HeroLook, viaPad: boolean) => void;
   onBack: () => void;
   usingPad?: boolean;
+  /** Capes bought at the Cloakwright's (T-046); the others are shown locked. */
+  ownedCapes?: readonly string[];
 }
 
 function options(name: string, label: string, value: string, values: readonly LookOption[]): string {
@@ -32,12 +34,21 @@ function colours(name: string, label: string, value: string, values: readonly Co
     `><span class="creator-swatch" style="--swatch:${esc(o.ramp[1])}" aria-hidden="true"></span>${esc(o.name)}</button>`), html);
 }
 
+/** Capes owned can be chosen; the others show their price and stay locked (T-046, D-038). */
+function capes(value: string, owned: ReadonlySet<string>): string {
+  return CAPES.reduce((out, c) => (owned.has(c.id) ? out : out.replace(
+    `data-value="${esc(c.id)}">${esc(c.name)}</button>`,
+    `data-value="${esc(c.id)}" aria-disabled="true" data-locked>${esc(c.name)}<span class="creator-price">${c.price} souls</span></button>`,
+  )), options('cape', 'Cape', value, CAPES));
+}
+
 /** Mounts after the sheet loads, and returns a teardown that cancels all input and preview work. */
 export async function createCharacter(host: HTMLElement, opts: CreatorOptions): Promise<() => void> {
   const sheet = await loadImage(HERO_LOOK.url);
   const abort = new AbortController();
   const { signal } = abort;
   const look: HeroLook = { ...DEFAULT_LOOK };
+  const owned = new Set(['none', ...(opts.ownedCapes ?? [])]);
   let usingPad = Boolean(opts.usingPad);
   let finished = false;
   let coloured = recolouredSheet(sheet, look);
@@ -84,6 +95,8 @@ export async function createCharacter(host: HTMLElement, opts: CreatorOptions): 
           ${options('face', 'Face', look.face, FACES)}
           ${toggle({ name: 'helm', label: 'Wear class helm', on: look.helm })}
           <p class="creator-helm-note" data-creator-helm-note>The helm covers your hair and face. Choosing either reveals them.</p>
+          ${capes(look.cape, owned)}
+          <p class="creator-cape-note">Locked capes are sold for souls at the Cloakwright's stall in Feilheim, and stay yours.</p>
         </section>
         <p class="creator-future">Every class carries a blade. Your class sets your outfit and a small strength; skills come with the journey.</p>
       </div>
@@ -144,7 +157,8 @@ export async function createCharacter(host: HTMLElement, opts: CreatorOptions): 
     else if (name === 'hair' || name === 'hairColour' || name === 'skin' || name === 'face') {
       look[name] = String(value);
       look.helm = false;
-    } else return;
+    } else if (name === 'cape' && owned.has(String(value))) look.cape = String(value);
+    else return;
     sfx('select');
     refresh();
   }, { signal });

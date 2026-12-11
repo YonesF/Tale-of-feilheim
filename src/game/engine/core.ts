@@ -247,6 +247,13 @@ export class Renderer {
     this.frames = frames;
   }
 
+  /** Swaps in a repainted atlas (a cape worn at the Cloakwright's, T-046); the tints rebuild from it on next use. */
+  setAtlas(atlas: HTMLImageElement | HTMLCanvasElement): void {
+    if (this.atlas === atlas) return;
+    this.atlas = atlas;
+    this.tints.clear();
+  }
+
   /** Attaches a secondary lazy-loaded realm atlas (e.g. Aurelheim). */
   setSecondaryAtlas(atlas: HTMLImageElement | null, frames: Record<string, Frame> | null): void {
     if (this.auxAtlas === atlas && this.auxFrames === frames) return;

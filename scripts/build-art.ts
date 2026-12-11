@@ -26,6 +26,7 @@ import { swordsmanFrames, sentinelFrames, archerFrames, championFrames, aldricFr
 import { itemIcon, type RampName } from './art/items.ts';
 import { UI_ICONS, maskToPath, frameImage, faviconImage } from './art/icons.ts';
 import { heroLookSheet, LOOK_CELL } from './art/hero-look.ts';
+import { paintCapeStall, STALL_H, STALL_W } from './art/cloakwright.ts';
 import { arsenal } from '../src/content/arsenal.ts';
 import { skillTree } from '../src/content/skills.ts';
 
@@ -145,8 +146,12 @@ for (const s of sprites) {
   cx += s.img.w + 1;
   rowH = Math.max(rowH, s.img.h);
 }
-const atlas = new Pixmap(ATLAS_W, cy + rowH);
+// The Cloakwright's stall (T-046) gets a row of its own below every packed frame, so none of them moves.
+const stallY = cy + rowH + 1;
+frames['prop.capestall.0'] = [0, stallY, STALL_W, STALL_H];
+const atlas = new Pixmap(ATLAS_W, stallY + STALL_H);
 for (const s of sprites) atlas.blit(s.img, frames[s.name][0], frames[s.name][1]);
+atlas.blit(paintCapeStall(), 0, stallY);
 save('atlas.png', atlas);
 
 // ── Realm II — Aurelheim (strictly separate lazy-loaded assets!) ──────────

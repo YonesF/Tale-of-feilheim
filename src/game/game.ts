@@ -34,6 +34,7 @@ import { createLocalStorageSaveStore, SaveManager, type SaveV1 } from './systems
 import { FRAMES } from '../generated/atlas.ts';
 import { CLASS_LEANS, DEFAULT_LOOK, type ClassLean, type HeroLook } from './data/looks.ts';
 import { paintHeroAtlas } from './systems/look.ts';
+import { capeRows, drawWardrobePreview, loadOwnedCapes, pressCape, renderWardrobe, saveOwnedCapes } from './systems/wardrobe.ts';
 import type {
   AuBark,
   AuBarricade,
@@ -62,6 +63,9 @@ interface Ent extends EntityDef {
   lit: boolean;
 }
 
+/** Hit flashes, afterimages and the like: their tinted atlases are built up front, and again after a cape changes. */
+const HIT_TINTS = ['#f6f1e6', '#8a71a8', '#c45a47'];
+
 const INTERACTIVE = new Set([
   'npc',
   'sign',
@@ -72,6 +76,7 @@ const INTERACTIVE = new Set([
   'lectern',
   'board',
   'pedestal',
+  'stall',
   'portrait',
   'crow',
   'wisp',
@@ -162,7 +167,11 @@ export class Game {
   }
   private ac = new AbortController();
   /** Which panel is open, so M and H can close their own panel again. */
-  private panelKind: 'map' | 'help' | 'content' | 'pause' | null = null;
+  private panelKind: 'map' | 'help' | 'content' | 'pause' | 'wardrobe' | null = null;
+  /** The images the wanderer is painted from, kept to repaint him when a cape changes (T-046). */
+  private readonly art: Images & { heroLook?: HTMLImageElement };
+  /** Capes the player owns (D-038): their own key, so a New game keeps them. */
+  private ownedCapes = loadOwnedCapes();
   private pauseView: PauseView = 'main';
   private opts: GameOptions;
   private resizeObs: ResizeObserver;
@@ -214,8 +223,9 @@ export class Game {
       this.save.character.look = { ...opts.look };
       this.saves.markDirty();
     }
+    this.art = img;
     this.r = new Renderer(this.ui.viewport, paintHeroAtlas(img.atlas, img.heroLook, this.heroLook, FRAMES), FRAMES);
-    this.r.prepareTints(['#f6f1e6', '#8a71a8', '#c45a47']);
+    this.r.prepareTints(HIT_TINTS);
     this.feel = new Feel(() => !shakeAllowed());
     const lowEnd = (navigator.hardwareConcurrency ?? 8) <= 4 || this.reduced;
     this.fx = new Particles(lowEnd ? 140 : 320);
@@ -492,6 +502,11 @@ export class Game {
     );
     window.addEventListener('pagehide', () => this.saves.flush(), { signal });
     this.ui.root.addEventListener('click', (e) => this.onPanelClick(e), { signal });
+    // At the Cloakwright's, the cape you move to is the one the preview shows.
+    this.ui.root.addEventListener('focusin', (e) => {
+      const cape = (e.target as HTMLElement).closest<HTMLElement>('[data-cape]');
+      if (cape?.dataset.cape && this.panelKind === 'wardrobe') this.previewCape(cape.dataset.cape);
+    }, { signal });
     this.ui.root.addEventListener('g-change', (e) => applySettingChange((e as CustomEvent<WidgetChange>).detail), { signal });
     // Gamepads last, once the game is whole: from here the game hears them instead of the title screen.
     usePads(signal, (f) => this.onPad(f), () => this.onPadLost());
@@ -805,7 +820,8 @@ export class Game {
         ...d,
         w: fw,
         h: fh,
-        phase: Math.random() * 10,
+        // The stall never animates, so it rolls no phase: a roll would shift every seeded random number after it.
+        phase: d.kind === 'stall' ? 0 : Math.random() * 10,
         opened: Boolean(d.id && this.save.progress.chests.includes(d.id)),
         read: Boolean(d.id && this.save.progress.read.includes(d.id)),
         seen: false,
@@ -1007,6 +1023,10 @@ export class Game {
       case 'shrine':
         this.rest(e);
         return;
+      case 'stall':
+        sfx('blip');
+        this.openWardrobe();
+        return;
       case 'milestone':
         if (!e.read && e.id) {
           e.read = true;
@@ -1120,6 +1140,7 @@ export class Game {
     const marks: Array<{ label: string; spawn: string; area?: string }> = [
       { label: 'Awakening Grounds', spawn: 'start' },
       { label: 'Blacksmith · Tools', spawn: 'smith' },
+      { label: 'Cloakwright · Capes', spawn: 'cloakwright' },
       { label: 'Forgotten Road · Experience', spawn: 'road' },
       { label: 'Bonfire · Contact', spawn: 'bonfire' },
       { label: 'Mausoleum · Hollow Crypt (optional)', spawn: 'crypt' },
@@ -1150,8 +1171,61 @@ export class Game {
     this.panelKind = 'help';
   }
 
+  /** The Cloakwright's stall (T-046, D-038). `focus` keeps the pressed cape selected; `note` says what happened. */
+  private openWardrobe(focus?: string, note = ''): void {
+    const souls = this.save.character.souls;
+    const html = renderWardrobe(capeRows(this.ownedCapes, souls, this.heroLook.cape), souls, focus, note);
+    if (this.panelKind === 'wardrobe') this.ui.replacePanel(html);
+    else {
+      if (this.ui.panelOpen) return;
+      this.loop.stop();
+      this.input.uiCapture = true;
+      this.input.clear();
+      this.ui.openPanel(html, () => this.resume());
+      this.panelKind = 'wardrobe';
+    }
+    this.previewCape(focus ?? this.heroLook.cape);
+  }
+
+  /** Shows the wanderer wearing `cape` in the stall's preview. */
+  private previewCape(cape: string): void {
+    const canvas = this.ui.root.querySelector<HTMLCanvasElement>('[data-wardrobe-preview]');
+    if (canvas && this.art.heroLook) drawWardrobePreview(canvas, this.art.heroLook, { ...this.heroLook, cape });
+  }
+
+  /** A cape pressed at the stall: an owned one is worn; an affordable one is bought, saved and worn. */
+  private pressCape(id: string): void {
+    const press = pressCape(id, this.ownedCapes, this.save.character.souls);
+    if (press.kind === 'unknown') return;
+    if (press.kind === 'poor') {
+      sfx('thud');
+      this.openWardrobe(id, `The ${press.cape.name} costs ${press.cape.price} souls: ${press.short} more to find.`);
+      return;
+    }
+    if (press.kind === 'buy') {
+      // The souls and the cape are written together, so neither outlives the other.
+      this.ownedCapes.add(press.cape.id);
+      saveOwnedCapes(this.ownedCapes);
+      this.save.character.souls = press.souls;
+      sfx('soul');
+    }
+    this.save.character.look = { ...this.heroLook, cape: press.cape.id };
+    this.saves.markDirty();
+    this.saves.flush();
+    this.r.setAtlas(paintHeroAtlas(this.art.atlas, this.art.heroLook, this.heroLook, FRAMES));
+    this.r.prepareTints(HIT_TINTS);
+    const note = press.kind === 'buy' ? `You bought the ${press.cape.name}. It is yours for every journey.`
+      : press.cape.id === 'none' ? 'You go without a cape.' : `You wear the ${press.cape.name}.`;
+    this.openWardrobe(id, note);
+  }
+
   private onPanelClick(e: MouseEvent): void {
     const t = e.target as HTMLElement;
+    const cape = t.closest<HTMLElement>('[data-cape]');
+    if (cape?.dataset.cape && this.panelKind === 'wardrobe') {
+      this.pressCape(cape.dataset.cape);
+      return;
+    }
     const travel = t.closest<HTMLElement>('[data-travel]');
     if (travel?.dataset.travel) {
       const [area, spawn] = travel.dataset.travel.split(':') as [AreaId, string];

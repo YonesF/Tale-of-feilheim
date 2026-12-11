@@ -1070,3 +1070,70 @@ dl.g-stats dd {
 :root[data-motion='reduce'] .g-boss-chip {
   transition: none;
 }
+
+/* The Cloakwright's stall (T-046): a preview, the purse and one row per cape. */
+.g-wardrobe {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.g-wardrobe-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.g-wardrobe-preview {
+  flex: none;
+  width: 144px;
+  height: 144px;
+  image-rendering: pixelated;
+  background: radial-gradient(ellipse at 50% 62%, #66508040, transparent 65%);
+}
+.g-wardrobe-top > div {
+  min-width: 0;
+}
+.g-wardrobe-line {
+  margin: 0 0 6px;
+  font-style: italic;
+  color: var(--parchment-dim);
+}
+.g-wardrobe-purse {
+  margin: 0;
+}
+.g-wardrobe-purse strong {
+  color: var(--gold-bright);
+}
+.g-wardrobe-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* On a phone the name and the price wrap onto two lines instead of pushing the panel sideways. */
+.g-wardrobe-cape {
+  width: 100%;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  white-space: normal;
+  text-align: left;
+}
+.g-wardrobe-act {
+  color: var(--parchment-dim);
+  font-size: 0.9em;
+}
+.g-wardrobe-cape[data-state='worn'] {
+  --btn-outline: var(--gold);
+  --btn-fg: var(--gold-bright);
+}
+.g-wardrobe-cape[data-state='buy'] .g-wardrobe-act {
+  color: var(--gold-bright);
+}
+.g-wardrobe-cape[aria-disabled='true'] {
+  opacity: 0.6;
+}
+.g-wardrobe-note {
+  min-height: 1.3em;
+  margin: 0;
+}
