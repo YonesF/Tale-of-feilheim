@@ -1987,3 +1987,96 @@ test('render() hands the time and reduced motion to the grid, the traps and the 
     'aurelheim, reduced true': aurelheim(true),
   });
 });
+
+test('the crypt moon clips to both screen edges; interior bricks and pillars repeat by column (T-038)', () => {
+  const rig = makeRig(); // 320 × 216
+  // The moon: the sky columns 10–13 span x 160–224 in the world. Each camera gives the clip rect, or '-' when the
+  // gap is off screen and nothing is clipped or drawn.
+  rig.state.area = makeArea(['.'.repeat(40), '#'.repeat(40)], { id: 'crypt', theme: 'crypt', sky: [10, 13] });
+  const moon = (camX: number): string => {
+    rig.clearLogs();
+    rig.view.drawCryptBackdrop(camX, 0);
+    const rects = rig.events.filter((e) => e.startsWith('ctx.rect('));
+    const clips = rig.events.filter((e) => e === 'ctx.clip').length;
+    return rects.length ? `${rects.map((e) => e.slice(9, -1)).join(' ')} clip ${clips}` : `- clip ${clips}`;
+  };
+  const moons: Record<string, string> = {};
+  for (const camX of [0, 140, 180, 223, 224, 260, -100, -159, -160]) moons[camX] = moon(camX);
+  // No sky, no moon.
+  rig.state.area = makeArea(['.'.repeat(40), '#'.repeat(40)], { id: 'crypt', theme: 'crypt' });
+  moons['no sky'] = moon(0);
+  assert.deepEqual(moons, {
+    '0': '160,0,64,216 clip 1',
+    '140': '20,0,64,216 clip 1',
+    '180': '0,0,44,216 clip 1',
+    '223': '0,0,1,216 clip 1',
+    '224': '- clip 0',
+    '260': '- clip 0',
+    '-100': '260,0,60,216 clip 1',
+    '-159': '319,0,1,216 clip 1',
+    '-160': '- clip 0',
+    'no sky': '- clip 0',
+  });
+
+  // Interior: bricks in columns c0..c1, with c0 = max(0, floor(camX / 16)) and
+  // c1 = min(cols − 1, ceil((camX + 320) / 16)); rows 0–3 dark, 4–11 light. Pillars every 8 columns from c0 − c0 % 8
+  // to c1 + 1: a shaft on rows 2–11, the cap 2 px left at row 2, the base 2 px left and 8 px above row 12.
+  rig.state.area = makeArea(Array.from({ length: 15 }, () => '.'.repeat(40)), { id: 'hall', theme: 'interior' });
+  rig.state.ents = [];
+  const hall = (camX: number, camY: number) => {
+    rig.clearLogs();
+    rig.view.drawInteriorBackdrop(camX, camY);
+    const of = (key: string) =>
+      rig.draws.filter((d) => d.key === key).map((d) => [d.args[0], d.args[1]] as [number, number]);
+    const dark = of('tile.brick-dark');
+    const light = of('tile.brick');
+    const xs = (a: Array<[number, number]>) => [...new Set(a.map(([x]) => x))];
+    const ys = (a: Array<[number, number]>) => [...new Set(a.map(([, y]) => y))];
+    const shafts = of('prop.pillar-shaft.0');
+    return {
+      bricks:
+        `${dark.length} dark + ${light.length} light; x ${xs(light)[0]}…${xs(light).at(-1)} (${xs(light).length}); ` +
+        `dark y ${ys(dark).join(',')}; light y ${ys(light).join(',')}`,
+      shafts: `x ${xs(shafts).join(',')}; y ${ys(shafts).join(',')}`,
+      caps: of('prop.pillar-cap.0').map(([x, y]) => `${x},${y}`).join(' '),
+      bases: of('prop.pillar-base.0').map(([x, y]) => `${x},${y}`).join(' '),
+    };
+  };
+  const halls: Record<string, ReturnType<typeof hall>> = {};
+  for (const [camX, camY] of [[0, 0], [50, 12], [130, 0], [320, 0], [-20, 0]]) {
+    halls[`${camX},${camY}`] = hall(camX, camY);
+  }
+  // At camX 320 the bricks stop at the last column (39), but the pillars still run to column 40.
+  assert.deepEqual(halls, {
+    '0,0': {
+      bricks: '84 dark + 168 light; x 0…320 (21); dark y 0,16,32,48; light y 64,80,96,112,128,144,160,176',
+      shafts: 'x 0,128,256; y 32,48,64,80,96,112,128,144,160,176',
+      caps: '-2,32 126,32 254,32',
+      bases: '-2,184 126,184 254,184',
+    },
+    '50,12': {
+      bricks: '88 dark + 176 light; x -2…334 (22); dark y -12,4,20,36; light y 52,68,84,100,116,132,148,164',
+      shafts: 'x -50,78,206,334; y 20,36,52,68,84,100,116,132,148,164',
+      caps: '-52,20 76,20 204,20 332,20',
+      bases: '-52,172 76,172 204,172 332,172',
+    },
+    '130,0': {
+      bricks: '88 dark + 176 light; x -2…334 (22); dark y 0,16,32,48; light y 64,80,96,112,128,144,160,176',
+      shafts: 'x -2,126,254; y 32,48,64,80,96,112,128,144,160,176',
+      caps: '-4,32 124,32 252,32',
+      bases: '-4,184 124,184 252,184',
+    },
+    '320,0': {
+      bricks: '80 dark + 160 light; x 0…304 (20); dark y 0,16,32,48; light y 64,80,96,112,128,144,160,176',
+      shafts: 'x -64,64,192,320; y 32,48,64,80,96,112,128,144,160,176',
+      caps: '-66,32 62,32 190,32 318,32',
+      bases: '-66,184 62,184 190,184 318,184',
+    },
+    '-20,0': {
+      bricks: '80 dark + 160 light; x 20…324 (20); dark y 0,16,32,48; light y 64,80,96,112,128,144,160,176',
+      shafts: 'x 20,148,276; y 32,48,64,80,96,112,128,144,160,176',
+      caps: '18,32 146,32 274,32',
+      bases: '18,184 146,184 274,184',
+    },
+  });
+});
