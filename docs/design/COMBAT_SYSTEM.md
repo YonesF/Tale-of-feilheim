@@ -58,13 +58,21 @@ recoil (30 px/s) when grounded.
 | Buffer | 0.12 s |
 | Other effects | A dash cancels the swing; afterimages are drawn |
 
+### Class skills (`src/game/data/skills.ts`, T-048)
+
+One per class, on `R`, `LB`/`LT` or the Skill pad, with a 5 s cooldown: Rising Arc (Blade), Phantom Step (Wind),
+Ember Bolt (Ember) and Shield Bash (Bulwark). Values and how each plays:
+[SKILL_TREE.md](SKILL_TREE.md#class-skills-implemented-d-039-t-048). A skill cancels the swing and cannot start mid-dash;
+the planted skills can be dashed out of, the moving ones cannot. A stunned foe neither moves nor attacks. Each skill
+follows the same acts as the blade: wind-up, release, hitstop on a hit, recovery.
+
 ### Taking damage (`PLAYER_HEALTH` in `src/game/data/player.ts`)
 
 | Value | Number |
 | --- | --- |
 | Health | 5 hearts (+1 with Emberheart). A Blessing of Embers adds a ward heart, which is lost first |
 | On hit | Invulnerable for 1.0 s, hurt pose for 0.24 s, knocked back (150 px/s sideways, 170 px/s up), hitstop 0.09 s, shake 0.42, red flash |
-| Shove | The Guardian's roar (220 px/s), Royal Sentinel's frontal block (95 px/s) and Aldric's Radiant Aegis (80 px/s) push without damage (only within 90 px, and not while dashing; 0.3 s stun) |
+| Shove | The Guardian's roar (220 px/s), Royal Sentinel's frontal block (95 px/s) and Aldric's Radiant Aegis (80 px/s) push without damage (only within 90 px, and not while dashing or in a Phantom Step; 0.3 s stun). The Shield Bash's guard turns aside any blow from the front while it charges |
 | Healing | An ember flask restores 2 hearts (picked up, used at once). Shrines restore all |
 | Hazards | Spikes and the pendulum deal 1. A spike pit also returns you to the last safe ground; timed spikes bounce you upward (230 px/s) |
 
@@ -75,15 +83,15 @@ recoil (30 px/s) when grounded.
 | Basic attacks | `[IMPLEMENTED]` A two-swing chain |
 | Dodging | `[IMPLEMENTED]` A dash that shields you |
 | Telegraphs | `[IMPLEMENTED]` R-C1 |
-| Cooldowns | `[IMPLEMENTED]` On the dash only |
+| Cooldowns | `[IMPLEMENTED]` On the dash and the class skills (5 s) |
 | Feedback and impact | `[IMPLEMENTED]` Hitstop, shake, sparks, flashes, sound |
 | Meaningful enemy behaviour | `[IMPLEMENTED]` State machines with counterplay |
 | Heavy attacks | Missing |
-| Special abilities | Missing |
-| Blocking | Missing for the player; the Royal Sentinel blocks |
+| Special abilities | `[PARTIAL]` One signature skill per class (T-048) |
+| Blocking | `[PARTIAL]` The Shield Bash guards from the front while it charges; the Royal Sentinel blocks |
 | Parrying | Missing |
 | Critical hits | Missing |
-| Status effects | Missing |
+| Status effects | `[PARTIAL]` The Shield Bash's stun |
 | Elemental damage | Missing |
 | Damage over time | Missing |
 

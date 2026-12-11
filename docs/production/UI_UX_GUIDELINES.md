@@ -43,6 +43,16 @@ wanderer, the souls carried and one row per cape, each saying what pressing it d
 confirmation: souls are the only cost and a cape is kept for good. On a phone the rows wrap. Feature criteria and
 checks: [T-046](../features/T-046-capes.md).
 
+### The class skill (T-048, D-039)
+
+- **HUD chip (`.g-skill`):** after the hearts, in areas with foes: the skill's 12 × 12 icon at 2×, its key on the
+  device used last (`R`, or `LB` on a gamepad; none on touch), and a shade that drains from the top over the
+  5 s cooldown. Its `aria-label` reads "Rising Arc ready (R)" or "Rising Arc recharging".
+- **Touch:** a Skill pad named after the skill (Arc, Step, Bolt, Bash) sits left of Strike; it dims while the skill
+  recharges. The actions are a 3 × 2 grid; below 420 px wide the pads shrink so the walk pad and the five actions fit.
+- **Prompts:** the Controls lists have a row for the skill (`R`, `LB or LT`, Skill), and the fight tips end with it.
+- **Creator:** each class card names its skill.
+
 Existing saves enter play directly, including saves from before appearance choices existed. The start route
 only reads storage; migrations, corrupted-save backups and newer-save protection remain in `SaveManager`.
 The look is saved through the existing optional `character.look`, and survives reload. If storage cannot write,
@@ -54,13 +64,13 @@ the chosen look is kept for this visit. Feature criteria and checks: [T-045](../
 | --- | --- | --- |
 | Area name | Top left | Kicker ("Adventure Mode", portfolio heritage) and the area name |
 | Buttons | Top right | Map (M), help (H), Menu (Esc; label hidden on narrow screens `≤ 760 px`) |
-| HUD | Top left, under the area name | Hearts (a ward heart in pale gold), soul count, relic icons, boss bar |
+| HUD | Top left, under the area name | Hearts (a ward heart in pale gold), the class skill's chip (where foes are), soul count, relic icons, boss bar |
 | Minimap | Top, outdoor areas only | A track with landmarks and the player marker |
 | Title card | Centre | Area and region names, story beats, relic names |
 | Hint bar | Bottom | The interaction prompt ("Talk", "Open", "Rest"), one-time control tips |
 | Dialogue box | Bottom, framed | Speaker, line, a "next" marker |
 | Panel | Centre, gold frame | Content, map, help, pause menu (Resume, Settings, Controls, Return to title); content scrolls inside the frame while the last top-level action row stays visible as a fixed footer (D-033); pauses the game |
-| Touch controls | Bottom corners, on coarse pointers | Left and right; interact, dash, strike, jump |
+| Touch controls | Bottom corners, on coarse pointers | Left and right; interact, dash, the class skill, strike, jump |
 | Toasts | Corner (`[data-toasts]` in `index.html`) | "Achievement unlocked"; renders above the game (`--z-toast: 150`) with pass-through clicks/taps (`pointer-events: none`) |
 
 ### Typography

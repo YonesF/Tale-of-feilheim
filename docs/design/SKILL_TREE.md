@@ -4,8 +4,8 @@ Single source of truth for abilities, skill branches and how skills are unlocked
 
 ## Today `[IMPLEMENTED]`
 
-There is no skill system. The player's whole kit is the blade chain, the dash, jumping and interacting
-([COMBAT_SYSTEM.md](COMBAT_SYSTEM.md)). Relics are the only modifiers.
+There is no skill tree. Every class has the blade chain, the dash, jumping and interacting
+([COMBAT_SYSTEM.md](COMBAT_SYSTEM.md)), plus one signature skill of its own (below). Relics are the only modifiers.
 
 The Ancient Library has six lecterns, the "Six tomes for six branches of craft". They show the developer's
 professional skills (portfolio content), not game skills. They are the natural place for a skill trainer once
@@ -17,6 +17,22 @@ The wanderer picks one of four classes at the start, named for the branches belo
 class sets the outfit and helm and a small lean (`CLASS_LEANS` in `src/game/data/looks.ts`): Wind dashes recover
 20% faster, Ember flasks heal one more heart, the Bulwark has one more heart and runs 6% slower, and the Blade plays as
 the wanderer always has. The branches stay open to every class once the skill tree exists.
+
+### Class skills `[IMPLEMENTED]` (D-039, T-048)
+
+Each class has one signature skill, cast with `R`, `LB` or `LT`, or the Skill touch pad. Every skill recharges
+for 5 s from the cast and is ready from the start; a press up to 0.12 s early is kept. Values live in
+`src/game/data/skills.ts`; `ClassSkills` (`src/game/systems/skills.ts`) resolves them.
+
+| Class | Skill | How it plays | Damage |
+| --- | --- | --- | --- |
+| Blade | **Rising Arc** | 0.14 s wind-up, planted; a crescent from in front up over the head (box 35 px ahead, 8 behind, 24 above the head) until 0.26 s. Survivors are thrown back (170 px/s) | 2 to every foe touched, once each |
+| Wind | **Phantom Step** | A 0.22 s dash at 330 px/s (about 72 px), untouchable for 0.34 s; 0.08 s later the phantom cuts the whole path | 1 to every foe passed |
+| Ember | **Ember Bolt** | 0.12 s wind-up, planted; a bolt at 240 px/s that bursts on the first foe or wall, or burns out after 1.6 s | 2 to the first foe |
+| Bulwark | **Shield Bash** | A 0.24 s charge at 200 px/s behind the shield, which turns aside blows from the front; the first foe met stops the charge and the Bulwark recoils | 1, and a 1.2 s stun |
+
+Bosses take full damage but are never thrown back or stunned. A wall ends the Phantom Step and the Shield Bash. The
+skills are a first step: the tree below can add slots and more skills per branch.
 
 ## Proposed design `[PROPOSED]`
 

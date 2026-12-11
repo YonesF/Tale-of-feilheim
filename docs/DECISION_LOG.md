@@ -53,6 +53,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-036 | 2026-12-11 | Classes and looks: four classes named for the skill branches (Blade, Wind, Ember, Bulwark) chosen at the start, each with an outfit, a helm and a small stat lean; hair, face, skin and capes as layers stacked over the atlas's hero frames | Implemented (T-044) |
 | D-037 | 2026-12-11 | The main menu: Continue · New game · Settings · Credits replace the single Begin button; New game asks first and copies the old journey to a backup before writing the new one; save slots stay in M2 | Implemented (T-047) |
 | D-038 | 2026-12-11 | The Cloakwright's stall: a stand at the end of the Smith's row sells the five capes for souls; one press buys and wears, owned capes are free to swap, and bought capes live in `yf:capes`, outside the journey, so a New game keeps them for the creator | Implemented (T-046) |
+| D-039 | 2026-12-11 | A signature skill for each class on `R`, `LB` or `LT` and a touch pad, on a 5 s cooldown and ready from the start: Rising Arc (Blade), Phantom Step (Wind), Ember Bolt (Ember) and Shield Bash (Bulwark); full damage on bosses, who are never staggered or stunned | Implemented (T-048) |
 
 ### D-001: A standalone game project
 
@@ -639,7 +640,7 @@ The places stay; the portfolio panels go.
     [design/SKILL_TREE.md](design/SKILL_TREE.md). Each has a cloak and scarf palette, a helm, a blurb and a lean
     (`CLASS_LEANS`): Blade none (today's wanderer), Wind dash cooldown × 0.8, Ember flasks heal 1 more heart, Bulwark
     1 more heart and run speed × 0.94. The leans stay small and readable; the branches' own skills come with the skill
-    tree, open to every class.
+    tree, open to every class. D-039 (T-048) gave each class one signature skill of its own ahead of the tree.
   - **Look (`HeroLook`):** class, hair style (6, one bald), hair colour (6), skin tone (5), face (4), cape (6, one none)
     and helm on or off. With the helm on, hair and face don't show. `DEFAULT_LOOK` is today's wanderer: Blade, horned
     helm, no cape.
@@ -713,6 +714,36 @@ The places stay; the portfolio panels go.
     the stall are recorded, nothing else.
   - `[LIMITATION]` Clearing site data loses bought capes, as it loses achievements. The HUD's counter behind the
     open panel lags until it closes (TD-037).
+
+### D-039: A signature skill for each class (T-048)
+
+- **Approval:** on 2026-12-11 the owner asked for each class to have its own skills, made from scratch, with effects
+  that follow pixelfx's principles, and answered a quiz on how they should play: one signature skill per class, on a
+  cooldown of 5 seconds, ready from the start; `R` on the keyboard and `LB` on a gamepad; effects in each class's
+  own colours; full damage on bosses. The skills: Rising Arc (Blade), Phantom Step (Wind), Ember Bolt (Ember) and
+  Shield Bash (Bulwark).
+- **What:**
+  - **The table (`src/game/data/skills.ts`):** `CLASS_SKILL`, `SKILL_RULES` (cooldown 5 s, buffer 0.12 s) and one
+    record per skill (timings, damage, boxes, speeds). A save without a look plays the Blade, so it casts Rising Arc.
+  - **Casting (`systems/player.ts`):** `R`, `LB`, `LT` or the Skill pad buffer a cast; it starts when the
+    wanderer is free, not dashing, and the cooldown is over, and cancels a swing. Rising Arc and Ember Bolt plant the
+    wanderer (slowed, no jumping); Phantom Step moves at 330 px/s for 0.22 s, untouchable; Shield Bash charges at
+    200 px/s for 0.24 s. A wall ends either move. Death clears the cooldown.
+  - **Effects (`systems/skills.ts`, `ClassSkills`):** Rising Arc hits every foe in its box once for 2 and throws
+    the survivors back (`Foe.stagger()`); the phantom cuts every foe between its start and end for 1, 0.08 s after
+    the step; the bolt flies at 240 px/s and bursts for 2 on the first foe or wall; the bash's guard turns aside blows
+    from the front (`CombatHost.guard`), and the first foe met takes 1 and is stunned for 1.2 s (`Foe.stunT`; the
+    game skips a stunned foe's update). Bosses take full damage but are never staggered or stunned.
+  - **Art (`scripts/art/skill-fx.ts`):** 26 frames following pixelfx's principles (palette ramps, 4 × 4 Bayer
+    dither, effects facing right, wind-up/release/freeze/recovery): the crescent, a glint, the phantom's gale, the
+    bolt, its burst and kindling, the ward, stun stars and four HUD icons. They are packed in rows below the stall.
+  - **Interface:** the HUD chip (icon, key, cooldown) where foes are; a Skill touch pad named after the skill that
+    dims while it recharges; the controls lists and fight tips name the skill; the creator's class cards name it.
+- **Consequences:**
+  - Each class plays differently beyond its lean; the skill tree (M3) can grow from these four skills.
+  - `tests/skills.test.ts` (12) and smoke step 13 guard it (breaks `K1`–`K20`).
+  - `tests/balance-baseline.json` was re-recorded: two values, where the hurt-tinted atlas copy is named by its size.
+  - `[LIMITATION]` No automated check sees the effects drawn; screenshots did (TD-038).
 
 ### D-014: Seeded randomness for gameplay (T-011)
 

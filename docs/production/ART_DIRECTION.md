@@ -118,6 +118,14 @@ The Cloakwright's stall (T-046) is painted in `scripts/art/cloakwright.ts` from 
 with a gold trim, a sign with three gold studs, three capes on a rail and a wooden counter, 44 × 42. It gets its own
 row at the bottom of the atlas, below every packed frame, so adding it moved no other frame.
 
+The class skills' effects (T-048) are painted in `scripts/art/skill-fx.ts` and follow pixelfx's principles, as ideas
+rather than code: colour from short palette ramps with a white-hot core, soft edges in 4 × 4 Bayer dither, every
+directional effect painted facing right (the game mirrors it), ground effects standing on y = 0, and each act read as
+wind-up, release, a freeze on hit and recovery. Light is added in the light pass, not painted in. Each class keeps to
+its own colours: steel and gold for the Blade, teal for Wind, flame for Ember and ward blue for the Bulwark. The 26
+frames (the crescent, a glint, the gale, the bolt, its burst and kindling, the ward, stun stars and four 12 × 12
+icons) sit in rows below the stall, so no frame moved. The crescent's hit box is its painted bounds, checked by a test.
+
 `[OPEN]` (Q-012) Painting every sprite in code is slow for large volumes of content. The proposal is to also accept
 hand-made PNG sprite sheets (the repository already has a PNG decoder, `scripts/lib/png-decode.ts`), as long as they
 are checked against the palette and the scale rules above.

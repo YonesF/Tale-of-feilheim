@@ -3,6 +3,42 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-11: A skill for each class (T-048)
+
+### Added
+
+- `src/game/data/skills.ts`: the four skills, which class has which, the 5 s cooldown and every timing (D-039).
+- `src/game/systems/skills.ts`: `ClassSkills`, the skills' hits, bolts, phantom cut, guard and stun, and their drawing.
+- `scripts/art/skill-fx.ts`: 26 effect frames and HUD icons, packed below the Cloakwright's stall.
+- `tests/skills.test.ts` (12 tests) and smoke step 13.
+
+### Changed
+
+- `src/game/systems/player.ts`: casting, the cooldown and buffer, the phantom's and bash's movement and poses.
+- `src/game/systems/combat.ts`: the bash's guard; a shove skips the wanderer only mid-dash or mid-phantom.
+- `src/game/combat/foes.ts`, `src/game/aurelheim/foes.ts`: `stunT` and `stagger()`.
+- `src/game/game.ts`, `src/game/systems/render.ts`: the skills wired in, stunned foes held still, the HUD chip.
+- `src/game/engine/core.ts` (`R`), `src/game/engine/gamepad.ts` (`LB`, `LT`), `src/game/systems/prompts.ts`
+  (controls rows and fight tips), `src/game/systems/hud.ts`, `src/game/systems/ui.ts` (the Skill pad),
+  `src/scripts/sound.ts` (five sounds), `src/game/game.css`, `src/game/systems/creator.ts` and
+  `src/styles/creator.css` (the class cards name the skill).
+- `scripts/build-art.ts`: the effect rows. `scripts/smoke.ts`: step 13, and the gamepad step's Controls list.
+- `tests/prompts.test.ts`, `tests/gamepad.test.ts`, `tests/wardrobe.test.ts`: the new rows, buttons and atlas rows.
+- `tests/balance-baseline.json`: `npm run measure -- --update` changed two values, `browser.renderTrace.overlaysAndBlink`
+  0–1, where the hurt-tinted atlas copy is named by its new size.
+- Docs: `docs/features/T-048-class-skills.md`, `docs/design/SKILL_TREE.md`, `docs/design/COMBAT_SYSTEM.md`,
+  `docs/DECISION_LOG.md` (D-039), `docs/production/UI_UX_GUIDELINES.md`, `docs/production/ART_DIRECTION.md`,
+  `docs/TECHNICAL_ARCHITECTURE.md`, `docs/SYSTEM_DEPENDENCIES.md`, `docs/production/TESTING_AND_QA.md`,
+  `docs/TECHNICAL_DEBT.md` (TD-038), `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 194/194 pass; each of the 12 breaks `K1`–`K12` fails a test.
+- `npm run smoke`: 13/13 pass in about 23 s; each of the 7 breaks `K13`–`K19` fails it.
+- `npm run measure`: exactly the two expected values changed, then an exact match; break `K20` fails it.
+  `npm run build` and `npm run perf`: OK.
+
 ## 2026-12-11: Capes bought with souls (T-046)
 
 ### Added
