@@ -3,6 +3,35 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-11: The hurt pose shows on the hit frame (T-034)
+
+### Fixed
+
+- TD-022 (`765f273`): `Game.update()` read `stunned` before foes, shockwaves, traps and Aurelheim's hazards ran, and
+  passed that value to `pc.updateAnimation()`. So on the frame a hit landed, and through the hitstop after it, the
+  hero drew the walk or jump sprite with the hurt tint, and switched to `hero.hurt.0` only once the hitstop ended.
+  The animation now gets `hurtNow`, read after the hits; movement still uses `stunned` from the start of the frame.
+  Death already switched on the hit frame and is unchanged.
+- `tests/balance-baseline.json`: `npm run measure -- --update` re-recorded 75 frames, in each of which only the
+  hero's sprite changed to `hero.hurt.0` (from `hero.walk.0` or `hero.jump.0`): `browser.trace.inFrameHit` 7,
+  and in `browser.combatTrace`, `liveHitAndShove` 12, `wardAndInvuln` 14, `cryptHazards` 21 and
+  `aurelheimCombat` 21.
+
+### Changed
+
+- Docs updated for T-034 done and TD-022 paid: `docs/TECHNICAL_DEBT.md`, `docs/DEVELOPMENT_STATUS.md`,
+  `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and
+  `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 147/147 pass. `npm run build`: clean. `npm run smoke`: 9/9 pass.
+  `npm run measure`: an exact match with the new baseline, three runs in a row.
+- Breaks `H1` (the animation reads the start-of-frame value again) and `H2` (a shove alone no longer shows the
+  hurt pose) each fail `npm run measure`; `game.ts` was restored byte for byte after each.
+- `git ls-files --eol`: every changed file `i/lf`; `game.ts` stays `w/crlf` on disk, the rest `w/lf`; all local
+  doc links and anchors resolve.
+
 ## 2026-12-11: A trace for the kingdom's interactions (T-033)
 
 ### Added
