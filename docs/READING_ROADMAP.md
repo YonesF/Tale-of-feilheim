@@ -16,8 +16,9 @@ panel overflow fix, D-033), T-008 (BUG-002 hidden toasts), T-009 (pause menu, se
 (BUG-003), T-018 (the echo's font), T-029 (the knight barks' font; TD-036 paid), T-030 (one-way platform tests),
 T-031 (King Aldric's `bossPhase`; TD-021 paid), T-032 (the Aurelheim obstacle trace), T-033 (the interaction
 trace), T-034 (the hurt pose on the hit frame; TD-022 paid), T-035 (tests for `drawEnt()`'s animation), T-036
-(tests for the entity glows) and T-037 (a test that reduced motion reaches every system that draws) are done, so
-M1's acceptance criteria are met and its P2 clean-ups are finished.
+(tests for the entity glows), T-037 (a test that reduced motion reaches every system that draws) and T-038 (tests
+for the crypt moon and the interior backdrop) are done, so M1's acceptance criteria are met and its P2 clean-ups
+are finished.
 **Next: Stage 2 (Q-002–Q-005) before M2**; T-014 and T-017 in Stage 3 wait on Q-013 and TD-014.
 Update this line when a stage or a milestone is done.
 

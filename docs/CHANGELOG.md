@@ -3,6 +3,32 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-11: Tests for the crypt moon and the interior backdrop (T-038)
+
+### Added
+
+- `tests/render.test.ts` (`f388895`): a test draws the crypt backdrop at nine cameras and pins the moon's clip rect,
+  clamped to the left and right screen edges down to 1 px, and skipped once its gap is fully off screen or the area
+  has no sky. It then draws the interior backdrop at five cameras, including one past the area's right end and one
+  left of its start, and pins the brick columns and rows (4 dark, 8 light) and the pillars every 8 columns with their
+  shafts, caps and bases. Before, only `browser.renderTrace` checked these, and re-recording the render baseline
+  dropped that cover (TD-013). 151 tests.
+
+### Changed
+
+- Docs updated for T-038: `docs/TECHNICAL_DEBT.md` (TD-013's test count and its list of trace-only render details),
+  `docs/production/TESTING_AND_QA.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/CURRENT_TASKS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 151/151 pass. `npm run build`: clean. `npm run smoke`: 9/9 pass.
+  `npm run measure`: an exact match with the unchanged baseline, three runs in a row.
+- Breaks `C1`–`C12` in `src/game/systems/render.ts` (the moon's clamps and edge tests, the sky gap's end, the brick
+  columns and dark rows, the pillar spacing and range, and the shaft, cap and base positions) each fail the new test;
+  11 of them passed every earlier render test. `render.ts` was restored byte for byte.
+- `git ls-files --eol`: every changed file `i/lf` and `w/lf`; all local doc links and anchors resolve.
+
 ## 2026-12-11: A test that reduced motion reaches every system that draws (T-037)
 
 ### Added

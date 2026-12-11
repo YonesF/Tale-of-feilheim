@@ -23,9 +23,10 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
   licences in `public/licenses/`), T-013 (BUG-003 fixed), T-018 (the echo in the pixel font), T-029 (the knight
   barks in the pixel font, TD-036 paid), T-030 (one-way platform tests), T-031 (`KingAldric.bossPhase`, TD-021
   paid), T-032 (the Aurelheim obstacle trace), T-033 (the interaction trace), T-034 (the hurt pose on the hit
-  frame, TD-022 paid), T-035 (tests for `drawEnt()`'s animation), T-036 (tests for the entity glows) and T-037
-  (a test that reduced motion reaches every system that draws) are done; remaining open questions in
-  [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
+  frame, TD-022 paid), T-035 (tests for `drawEnt()`'s animation), T-036 (tests for the entity glows), T-037
+  (a test that reduced motion reaches every system that draws) and T-038 (tests for the crypt moon and the interior
+  backdrop) are done; remaining open questions in [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the
+  owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
   in the index and marking binary files. Follow [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md#commits-implemented-d-023)
