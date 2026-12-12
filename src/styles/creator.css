@@ -1,192 +1,277 @@
-/* First-adventure creator (T-045): a scrolling stone body and a fixed action row. */
+/* "Start your adventure" (T-045), redrawn in pixels (T-051, D-042): no boxed panel, like the main menu. A dark
+   field with an ember glow, carved pixel rules and corner ornaments; the wanderer on a lit altar beside one panel of
+   pixel tiles. At 1280 × 720 everything fits without scrolling; smaller screens scroll above a fixed Back/Begin row. */
 .creator {
+  --px: 2px;
+  --tile-bg: var(--stone-2);
+  --tile-line: var(--stone-5);
+  --tile-hi: var(--stone-4);
+  --tile-lo: var(--stone-1);
+  --tile-fg: var(--parchment-dim);
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  background: radial-gradient(ellipse at 50% 38%, #25202a 0, #101116 55%, #08090d 100%);
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background:
+    radial-gradient(ellipse 34% 46% at 30% 50%, #2a1a1680 0, transparent 100%),
+    radial-gradient(ellipse 70% 60% at 50% 45%, #15141b 0, #0a0b10 100%);
 }
+.cr-corner-at {
+  position: absolute;
+  z-index: 0;
+  width: 33px;
+  height: 33px;
+  color: var(--gold-deep);
+  pointer-events: none;
+}
+.cr-corner-at--tl { top: 12px; left: 12px; }
+.cr-corner-at--tr { top: 12px; right: 12px; transform: scaleX(-1); }
+.cr-corner-at--bl { bottom: 12px; left: 12px; transform: scaleY(-1); }
+.cr-corner-at--br { bottom: 12px; right: 12px; transform: scale(-1); }
+.cr-corner { display: block; width: 100%; height: 100%; fill: currentColor; }
+.cr-corner .px-fill { fill: var(--gold-dim); opacity: .55; }
 .creator-frame {
+  position: relative;
+  z-index: 1;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   width: min(1180px, 100%);
   max-height: 100%;
   min-height: 0;
-  border-width: 16px;
-  border-image-width: 16px;
-  background-color: var(--stone-0);
-  box-shadow: 0 24px 80px #0009;
 }
-.creator-header {
-  padding: 12px 24px 20px;
-  text-align: center;
-  border-bottom: 1px solid var(--line);
+
+/* Carved rules: a 2px groove with a lit lower edge, and a gold pixel diamond at the centre. */
+.cr-rule {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 14px;
 }
+.cr-rule::before {
+  content: '';
+  position: absolute;
+  inset: 6px 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--stone-4) 12%, var(--stone-4) 88%, transparent);
+  box-shadow: 0 2px 0 #ffffff08;
+}
+.cr-rule .cr-diamond { position: relative; width: 14px; height: 14px; color: var(--gold-deep); }
+.cr-diamond .px-fill { fill: var(--gold); }
+
+.creator-header { padding: 2px 24px 6px; text-align: center; }
 .creator-header .kicker { font-size: 14px; }
 .creator-header h1 {
-  margin: 8px 0 4px;
+  margin: 4px 0 2px;
   color: var(--parchment);
-  font: 400 clamp(34px, 4vw, 52px)/1 var(--font-display);
+  font: 400 clamp(34px, 4vw, 46px)/1 var(--font-display);
+  text-shadow: 0 3px 0 #000;
 }
 .creator-header p { color: var(--text-muted); font-size: 17px; }
+
 .creator-body {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(190px, .85fr) minmax(285px, 1.15fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 40px;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-color: var(--gold-deep) var(--stone-1);
-  padding: 24px;
+  scrollbar-color: var(--gold-deep) transparent;
+  padding: 8px 24px 10px;
   scroll-padding: 16px;
 }
-.creator-body section, .creator-portrait { min-width: 0; }
 .creator h2 {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
   font: 700 18px/1.2 var(--font-pixel);
   color: var(--gold-bright);
 }
 .creator h2 > span { font-size: 14px; color: var(--gold-dim); }
-.creator-class-list { display: grid; gap: 10px; }
-.creator-class {
+
+/* The altar: the wanderer scaled ×5 by whole pixels, beside who they are. */
+.creator-altar {
   display: grid;
-  gap: 6px;
-  width: 100%;
-  padding: 13px 15px;
-  text-align: left;
-  border: 1px solid var(--stone-5);
-  border-left: 3px solid var(--stone-5);
-  background: linear-gradient(110deg, var(--stone-2), var(--stone-1));
-  color: var(--text-muted);
-  -webkit-tap-highlight-color: transparent;
-}
-.creator-class:hover { border-color: var(--gold-dim); background: var(--stone-3); }
-.creator-class[aria-checked='true'] {
-  border-color: var(--gold);
-  background: linear-gradient(110deg, #342d22, #1c1b1f);
-}
-.creator-class-name {
-  display: flex;
-  justify-content: space-between;
-  color: var(--parchment);
-  font: 700 22px/1 var(--font-pixel);
-}
-.creator-class-mark { color: var(--gold); visibility: hidden; font-size: 15px; }
-.creator-class[aria-checked='true'] .creator-class-mark { visibility: visible; }
-.creator-class-blurb { font-size: 16px; line-height: 1.25; }
-.creator-class-lean { color: var(--gold-bright); font-size: 15px; line-height: 1.2; }
-.creator-class-skill { color: var(--parchment); font-size: 15px; line-height: 1.2; opacity: 0.85; }
-.creator-portrait {
-  display: flex;
-  flex-direction: column;
-  align-self: start;
-  margin-top: 36px;
-  border: 1px solid var(--gold-deep);
-  background: linear-gradient(180deg, #171923, #0c0d13);
-  box-shadow: inset 0 0 0 4px #0c0d13, inset 0 0 0 5px #2b2930;
-  text-align: center;
-  padding: 20px 12px;
-}
-.creator-portrait-label { font: 400 14px/1.2 var(--font-pixel); text-transform: uppercase; letter-spacing: .12em; color: var(--gold); }
-.creator-preview-stage {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: 255px;
-  background: radial-gradient(ellipse at 50% 61%, #66508040, transparent 60%);
-}
-.creator-preview-stage::after {
-  content: '';
-  position: absolute;
-  width: 70%;
-  height: 2px;
-  top: 76%;
-  background: linear-gradient(90deg, transparent, var(--gold-deep), transparent);
+  grid-template-columns: 336px minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
 }
 .creator [data-creator-preview] {
-  position: relative;
-  z-index: 1;
-  width: 240px;
-  height: 240px;
+  display: block;
+  width: 336px;
+  height: 288px;
   max-width: none;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
-.creator-portrait figcaption strong { display: block; color: var(--gold-bright); font: 400 32px/1.2 var(--font-display); }
-.creator-portrait figcaption p { min-height: 42px; margin: 8px 0 18px; font-size: 17px; line-height: 1.2; }
-.creator-portrait-note { display: block; font-size: 15px; line-height: 1.3; color: var(--text-faint); }
-.creator .g-field { margin-bottom: 15px; }
-.creator .g-field-label { display: block; margin-bottom: 7px; color: var(--parchment-dim); font: 700 16px/1.2 var(--font-pixel); }
-.creator .g-choice { display: flex; flex-wrap: wrap; gap: 5px; }
-.creator .g-choice .btn { flex: 1 0 auto; min-height: 44px; padding-left: 12px; padding-right: 12px; gap: 7px; font-size: 15px; }
-.creator .g-choice [aria-checked='true'], .creator .g-switch[aria-checked='true'] {
-  --btn-bg: #3a3022;
-  --btn-top: #5e4b2d;
-  --btn-hi: var(--gold-dim);
-  --btn-outline: var(--gold);
-  --btn-fg: var(--gold-bright);
+.creator-altar figcaption { min-width: 0; }
+.creator-altar strong { display: block; color: var(--gold-bright); font: 400 40px/1 var(--font-display); text-shadow: 0 3px 0 #000; }
+.creator-altar p { margin-top: 8px; font-size: 17px; line-height: 1.3; color: var(--text-muted); }
+.creator-altar .creator-lean { display: flex; align-items: baseline; gap: 8px; color: var(--gold-bright); }
+.creator-lean .cr-diamond { flex: none; width: 10px; height: 10px; color: var(--gold-deep); }
+.creator-altar .creator-skill { color: var(--parchment); font: 400 15px/1.3 var(--font-pixel); }
+
+/* ── Pixel tiles: every option, the classes and the helm switch. The face is drawn by ::before with notched
+   corners and a 2px outline; the button itself stays square so its focus outline is never clipped. */
+.cr-opt {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 34px;
+  margin: 0;
+  padding: 4px 10px 6px;
+  border: 0;
+  background: none;
+  color: var(--tile-fg);
+  font: 600 14px/1.1 var(--font-pixel);
+  letter-spacing: .03em;
+  text-shadow: 0 2px 0 #0008;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
 }
-.creator .btn:focus-visible, [data-pad] .creator .btn:focus {
-  --btn-outline: var(--focus);
-  --btn-hi: var(--focus);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.cr-opt::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--tile-bg);
+  box-shadow:
+    inset 0 0 0 var(--px) var(--tile-line),
+    inset 0 calc(var(--px) * 2) 0 0 var(--tile-hi),
+    inset 0 calc(var(--px) * -3) 0 0 var(--tile-lo);
+  clip-path: polygon(var(--px) 0, calc(100% - var(--px)) 0, calc(100% - var(--px)) var(--px), 100% var(--px),
+    100% calc(100% - var(--px)), calc(100% - var(--px)) calc(100% - var(--px)), calc(100% - var(--px)) 100%,
+    var(--px) 100%, var(--px) calc(100% - var(--px)), 0 calc(100% - var(--px)), 0 var(--px), var(--px) var(--px));
 }
-.creator-swatch { width: 12px; height: 12px; background: var(--swatch); box-shadow: 0 0 0 1px #ffffff35; }
-.creator .g-switch { min-width: 76px; min-height: 44px; }
-.creator .g-choice [aria-disabled='true'] { opacity: .55; cursor: not-allowed; }
-.creator-price { color: var(--text-faint); font-size: 13px; }
-.creator-helm-note + .g-field { margin-top: 14px; }
-.creator-cape-note { margin-top: -6px; font-size: 15px; line-height: 1.3; color: var(--text-faint); }
-.creator-helm-note { margin-top: -6px; font-size: 15px; line-height: 1.3; color: var(--text-faint); }
-.creator-future { grid-column: 1/-1; text-align: center; color: var(--text-faint); font-size: 16px; line-height: 1.3; }
+.cr-opt:hover { --tile-line: var(--gold-dim); --tile-fg: var(--parchment); }
+.cr-opt:active::before { --tile-hi: var(--tile-bg); }
+.cr-opt[aria-checked='true'] {
+  --tile-bg: #3a3022;
+  --tile-line: var(--gold);
+  --tile-hi: #5e4b2d;
+  --tile-lo: #221c14;
+  --tile-fg: var(--gold-bright);
+}
+.cr-opt:focus-visible, [data-pad] .creator .cr-opt:focus {
+  --tile-line: var(--focus);
+  outline: var(--px) solid var(--focus);
+  outline-offset: var(--px);
+}
+.cr-opt[aria-disabled='true'] { --tile-bg: var(--stone-1); --tile-hi: var(--stone-2); --tile-fg: var(--text-faint); cursor: not-allowed; }
+.cr-opt[aria-disabled='true']:hover { --tile-line: var(--stone-6); }
+.cr-opt .px-icon .px-fill { fill: var(--tile-fill, currentColor); opacity: .45; }
+
+/* Classes: a row of four tiles, each a pixel glyph over its name. */
+.creator-class-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.creator-class { flex-direction: column; gap: 6px; min-height: 66px; padding: 8px 6px 10px; font-size: 15px; }
+.creator-class .px-icon { width: 27px; height: 33px; }
+
+/* The appearance panel: a framed slab of stone with one slim row per field. */
+.creator-panel {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 10px;
+  padding: 14px 18px 12px;
+}
+.creator-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, #15161e, #101118);
+  box-shadow: inset 0 0 0 var(--px) var(--stone-4), inset 0 0 0 calc(var(--px) * 2) #0b0c11, inset 0 0 0 calc(var(--px) * 3) var(--stone-3);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px,
+    100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px),
+    calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px),
+    0 4px, 2px 4px, 2px 2px, 4px 2px);
+}
+.cr-field { min-width: 0; }
+.cr-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 5px; }
+.cr-label { color: var(--parchment-dim); font: 700 15px/1.2 var(--font-pixel); text-transform: uppercase; letter-spacing: .08em; }
+.cr-value { color: var(--gold-bright); font: 400 15px/1.2 var(--font-pixel); }
+.cr-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.cr-field--words .cr-word { flex: 1 1 0; }
+.cr-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: end; }
+
+/* Swatches: the colour's ramp as a shaded pixel chip. */
+.cr-swatch { width: 44px; min-height: 36px; padding: 0 0 2px; }
+.cr-chip {
+  width: 20px;
+  height: 20px;
+  background: var(--c2);
+  box-shadow: inset var(--px) var(--px) 0 0 var(--c3), inset calc(var(--px) * -2) calc(var(--px) * -2) 0 0 var(--c1), 0 0 0 var(--px) #08090d;
+}
+.cr-swatch[aria-checked='true'] .cr-chip { box-shadow: inset var(--px) var(--px) 0 0 var(--c3), inset calc(var(--px) * -2) calc(var(--px) * -2) 0 0 var(--c1), 0 0 0 var(--px) #08090d, 0 0 0 calc(var(--px) * 2) var(--gold-bright); }
+
+/* The helm switch: a pixel knob that slides. */
+.cr-switch { gap: 8px; min-width: 88px; justify-content: flex-start; padding-left: 8px; }
+.cr-switch-knob { position: relative; width: 26px; height: 14px; background: #0b0c11; box-shadow: 0 0 0 var(--px) var(--stone-5); }
+.cr-switch-knob::after { content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; background: var(--stone-6); }
+.cr-switch[aria-checked='true'] .cr-switch-knob::after { left: 14px; background: var(--gold-bright); }
+
+/* Capes: two lines, the name and what it costs. */
+.cr-field--capes .cr-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cr-cape { flex-direction: column; gap: 2px; min-height: 40px; padding: 4px 6px 6px; }
+.cr-cape-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.cr-cape-cost { display: inline-flex; align-items: center; gap: 5px; color: var(--text-faint); font-size: 12px; font-weight: 400; }
+.cr-cape[aria-checked='true'] .cr-cape-cost { color: var(--gold-dim); }
+.cr-lock { width: 7px; height: 7px; }
+.creator-note { color: var(--text-faint); font-size: 14px; line-height: 1.3; }
+
 .creator-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 18px;
-  padding: 16px 24px 12px;
-  border-top: 1px solid var(--line);
-  background: #101116;
+  padding: 8px 24px 2px;
 }
 .creator-footer > .btn { min-width: 116px; }
 .creator-controls { text-align: center; color: var(--text-faint); font: 400 15px/1.3 var(--font-pixel); }
+
 @media (max-width: 1020px) {
-  .creator-body { grid-template-columns: minmax(200px, 1fr) minmax(260px, 1.2fr); gap: 20px; }
-  .creator-classes { grid-column: 1; grid-row: 2; }
-  .creator-portrait { grid-column: 1; grid-row: 1; margin-top: 0; }
-  .creator-appearance { grid-column: 2; grid-row: 1 / span 2; }
-  .creator-preview-stage { min-height: 192px; }
-  .creator [data-creator-preview] { width: 192px; height: 192px; }
-  .creator-portrait figcaption p { min-height: 0; margin-bottom: 10px; }
+  .creator-body { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .creator-altar { justify-content: center; grid-template-columns: 336px minmax(0, 400px); }
 }
 @media (max-width: 640px) {
   .creator { padding: 0; }
-  .creator-frame { height: 100%; border-width: 8px; border-image-width: 8px; }
-  .creator-header { padding: max(12px, env(safe-area-inset-top)) 12px 12px; }
-  .creator-header .kicker { font-size: 14px; }
-  .creator-header h1 { font-size: 36px; }
-  .creator-header p { font-size: 16px; }
-  .creator-body { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 20px; }
-  .creator-portrait { grid-column: 1; grid-row: 1; }
-  .creator-classes { grid-column: 1; grid-row: 2; }
-  .creator-appearance { grid-column: 1; grid-row: 3; }
-  .creator-portrait { padding: 14px; }
-  .creator-portrait-note { display: none; }
-  .creator-footer { padding: 12px 16px max(12px, env(safe-area-inset-bottom)); gap: 12px; }
+  .cr-corner-at { display: none; }
+  .creator-frame { height: 100%; }
+  .creator-header { padding: max(10px, env(safe-area-inset-top)) 12px 6px; }
+  .creator-header h1 { font-size: 34px; }
+  .creator-header p { font-size: 15px; }
+  .creator-body { padding: 10px 14px 14px; gap: 18px; }
+  .creator-altar { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; text-align: center; }
+  .creator [data-creator-preview] { width: 224px; height: 192px; }
+  .creator-altar .creator-lean { justify-content: center; }
+  .creator-altar strong { font-size: 34px; }
+  .creator-class { font-size: 13px; padding-left: 2px; padding-right: 2px; }
+  .creator-panel { padding: 14px 12px 12px; }
+  .cr-pair { grid-template-columns: minmax(0, 1fr); }
+  .cr-field--words .cr-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cr-pair .cr-field--words .cr-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cr-field--capes .cr-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cr-swatch { flex: 1 1 0; width: auto; }
+  .creator-footer { padding: 10px 14px max(10px, env(safe-area-inset-bottom)); gap: 12px; }
   .creator-controls { display: none; }
   .creator-footer > .btn { min-width: 104px; }
 }
 @media (max-height: 500px) {
   .creator { padding-top: 0; padding-bottom: 0; }
-  .creator-frame { height: 100%; border-width: 8px; border-image-width: 8px; }
-  .creator-header { padding: 6px 12px 8px; }
+  .cr-corner-at { display: none; }
+  .creator-frame { height: 100%; }
+  .creator-header { padding: 4px 12px 2px; }
   .creator-header .kicker, .creator-header p { display: none; }
-  .creator-header h1 { margin: 0; font-size: 32px; }
-  .creator-footer { padding: 8px 16px; }
+  .creator-header h1 { margin: 0; font-size: 30px; }
+  .creator-altar { grid-template-columns: 224px minmax(0, 1fr); }
+  .creator [data-creator-preview] { width: 224px; height: 192px; }
+  .creator-footer { padding: 6px 16px; }
 }

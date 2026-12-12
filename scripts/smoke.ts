@@ -51,7 +51,8 @@ async function run(): Promise<void> {
       return titleText;
     });
 
-    // 2. The first Begin opens the creator; only its Begin saves the chosen wanderer (T-045).
+    // 2. The first Begin opens the creator; only its Begin saves the chosen wanderer (T-045). Redrawn in T-051: it fits
+    //    1280 × 720 without scrolling, the altar stays pixel-crisp, and every field names its choice.
     await step(2, 'Create a wanderer, begin and keep the look after reload', async () => {
       const expect = (ok: boolean, what: string) => {
         if (!ok) throw new Error(what);
@@ -80,13 +81,16 @@ async function run(): Promise<void> {
       await creatorReady();
 
       const classPixels = new Set<string>();
+      const captions = ['class-name', 'blurb', 'lean', 'skill'].map((part) => ({ part, seen: new Set<string>() }));
       for (const cls of ['blade', 'wind', 'ember', 'bulwark']) {
         await click(`[data-setting="cls"] [data-value="${cls}"]`);
         expect(await cdp.evaluate<boolean>(`document.querySelector('[data-setting="cls"] [data-value="${cls}"]')
           ?.getAttribute('aria-checked') === 'true'`), `${cls} was not selected`);
         classPixels.add(await pixels());
+        for (const c of captions) c.seen.add(await cdp.evaluate<string>(`document.querySelector('[data-creator-${c.part}]').textContent`));
       }
       expect(classPixels.size === 4, `the four classes produced only ${classPixels.size} different previews`);
+      for (const c of captions) expect(c.seen.size === 4, `the four classes showed only ${c.seen.size} different ${c.part} lines`);
       // Appearance controls uncover the head so the player can see the change immediately.
       for (const [field, value] of [['hair', 'braid'], ['hairColour', 'auburn'], ['skin', 'bronze'], ['face', 'scar']]) {
         const before = await pixels();
@@ -96,6 +100,9 @@ async function run(): Promise<void> {
           && document.querySelector('[data-setting="helm"]').getAttribute('aria-checked') === 'false'`),
           `${field} did not select ${value} with the helm off`);
         expect((await pixels()) !== before, `${field} did not change the live preview`);
+        expect(await cdp.evaluate<boolean>(`document.querySelector('[data-creator-value="${field}"]')?.textContent
+          === document.querySelector('[data-setting="${field}"] [data-value="${value}"]').dataset.name`),
+          `${field} does not name ${value}`);
       }
       const bare = await pixels();
       await click('[data-setting="helm"]');
@@ -103,12 +110,31 @@ async function run(): Promise<void> {
       await click('[data-setting="helm"]');
       expect((await pixels()) === bare, 'removing the helm did not restore the selected hair and face');
 
-      // The footer is reachable without scrolling the choices, including short phone landscapes.
+      // The footer is reachable without scrolling the choices, including short phone landscapes. At 1280 × 720 every
+      // choice shows without scrolling; the altar scales by whole pixels everywhere, and on a phone it leads.
       for (const [width, height] of [[1280, 720], [360, 640], [640, 360]]) {
         await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+        // The new size's styles apply on the next frames; measuring sooner reads the previous size's layout.
+        await cdp.evaluate<void>(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
         const issues = await cdp.evaluate<string[]>(`(() => {
           const out = [];
           if (document.documentElement.scrollWidth > innerWidth) out.push('horizontal overflow');
+          const c = document.querySelector('[data-creator-preview]'), p = c.getBoundingClientRect(), k = p.width / c.width;
+          if (!Number.isInteger(k) || p.height !== k * c.height || k < (innerWidth >= 1024 ? 5 : 3)) out.push('altar at ' + p.width + 'x' + p.height);
+          if (getComputedStyle(c).imageRendering === 'auto') out.push('altar smoothed');
+          if (p.left < 0 || p.right > innerWidth) out.push('altar outside viewport');
+          if (innerWidth < 640 && p.bottom > document.querySelector('[data-setting="cls"]').getBoundingClientRect().top) out.push('altar after classes');
+          if (innerWidth === 1280) {
+            const body = document.querySelector('.creator-body');
+            if (body.scrollHeight > body.clientHeight + 1) out.push('choices scroll (' + body.scrollHeight + ' > ' + body.clientHeight + ')');
+            for (const el of document.querySelectorAll('[data-creator] [role="radio"], [data-creator] [role="switch"]')) {
+              const r = el.getBoundingClientRect();
+              if (r.top < 0 || r.bottom > innerHeight || !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) {
+                out.push((el.dataset.value ?? el.dataset.setting) + ' hidden');
+                break;
+              }
+            }
+          }
           for (const sel of ['[data-creator-back]', '[data-creator-begin]']) {
             const el = document.querySelector(sel), r = el.getBoundingClientRect();
             if (r.width <= 0 || r.height <= 0 || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight)
@@ -146,7 +172,7 @@ async function run(): Promise<void> {
       expect(await checkLook(), 'reloading lost the chosen appearance or class lean');
       expect(await cdp.evaluate<boolean>(`!document.querySelector('[data-creator]')`), 'a saved wanderer reopened the creator');
       await cdp.send('Emulation.setEmulatedMedia', { features: [] });
-      return 'four classes, every appearance control, three viewport sizes, Back and saved Bulwark';
+      return 'four classes, every appearance control, fit at 1280 × 720, three viewport sizes, Back and saved Bulwark';
     });
 
     // 3. Player moves under injected input through window.__game.
