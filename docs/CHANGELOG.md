@@ -3,6 +3,25 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: Forage set into the ground (T-068, D-053)
+
+### Changed
+
+- The owner found items "laying on the floor, floating" (D-053). Sticks and stones in the Undercroft are now tiles set
+  into the ground: a twig (`q`) and a half-sunk stone (`b`), painted in `scripts/art/dig.ts`. Any hand breaks them, with
+  or without a pick; the item falls and rests where it lands, and items no longer bob. One on ground that is dug comes
+  away with it. The painter places them on floors (54 twigs, 122 stones; `PAINTER_VERSION` 2, the pin moved).
+- The first pick stays within reach (R-E2): the root cave's 4 twigs and 4 stones grow back on entering while there is
+  no pick and not enough to make one (`AreaDef.regrow`, `Hand.needsFirstPick()`); they replace the landing's laid-out
+  forage, which stood in warded air.
+- Broken forage is saved as a terrain edit, so the save keeps its shape (no version bump).
+
+### Verified
+
+- `npm run check` clean, `npm test` 300, build OK, `measure` exact, smoke 13/13; a headless playtest: breaking the
+  root cave's forage with nothing in hand, the items falling into the bag, the cave growing back on re-entry, 0
+  errors.
+
 ## 2026-12-12: The bag screen in the pixel style (T-067, D-053)
 
 ### Changed

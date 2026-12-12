@@ -8,6 +8,9 @@ darkness, and the homes of the townsfolk who restore Feilheim. The direction is 
 
 ## Today `[IMPLEMENTED]`
 
+- **Since T-068 (D-053) forage is set into the ground:** twigs (`q`) and half-sunk stones (`b`) are open tiles standing
+  on the floor, broken by any hand (hardness 0) into a stick or a stone that falls and rests; they come away when the
+  ground under them is dug, and the root cave's first-pick forage grows back while there is no pick (`AreaDef.regrow`).
 - Terrain is fixed. The only tiles that change are dynamic ones: crumbling slabs, the hollow wall, and Aurelheim's
   barricades and gate (`AreaGrid`, `src/game/systems/area.ts`).
 - Since T-053 the camera follows the wanderer up and down in areas taller than the view (D-046). Since T-054 the tiles

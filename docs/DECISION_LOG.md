@@ -67,7 +67,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-050 | 2026-12-12 | The item catalogue and its art: about 12 material tiers × families of items, common weapons crafted and rare ones found, 16 × 16 icons painted by code; built as data and art: 530 items, 5 live and 525 planned, 530 icons (`data/catalogue.ts`, `scripts/art/icons/`, T-065) | Implemented as data and art; seven details are Claude's calls for the owner to confirm |
 | D-051 | 2026-12-12 | The Undercroft: about 512 × 192 tiles, grown from the Old Well by the world painter (T-059) after Save v2 (T-056) | Implemented (T-059) |
 | D-052 | 2026-12-12 | Crafting v2 and the Undercroft as built: three stations set down as tiles (workbench, stone furnace, copper anvil), ores by depth gated by pick power, bricks of six materials, and a 512 × 192 Undercroft painted from a fixed seed around handmade pieces under the kingdom (`systems/craft.ts`, `dig.ts`, `world/paint.ts`, `world/undercroft.ts`, T-063, T-059) | Implemented; Claude's calls for the owner to confirm |
-| D-053 | 2026-12-12 | Polish toward the genre's look and feel: a pixel game UI with no scrolling, forage set into the ground, a surface open world like Feilheim's with biomes, and a smoothness pass (T-067–T-071) | Approved by the owner; T-067 implemented |
+| D-053 | 2026-12-12 | Polish toward the genre's look and feel: a pixel game UI with no scrolling, forage set into the ground, a surface open world like Feilheim's with biomes, and a smoothness pass (T-067–T-071) | Approved by the owner; T-067 and T-068 implemented |
 
 ### D-001: A standalone game project
 
