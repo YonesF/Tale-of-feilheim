@@ -1,0 +1,79 @@
+/**
+ * Digging and placing rules (T-055, D-048): which tiles yield to the pick and what they drop, where a block may be
+ * placed, how far the hand reaches, and the edge mask that autotiles dug and built ground. Only an area marked
+ * `editable` can be changed at all; in it, ward stone and every tile not listed here refuse the pick (R-E3).
+ * Pure and Node-safe: tiles in, answers out.
+ */
+import type { ItemId } from './craft.ts';
+
+/** The tiles the pick breaks: what each drops and how long it takes to break (s). */
+export const DIGGABLE: Readonly<Record<string, { readonly drops: ItemId; readonly time: number }>> = Object.freeze({
+  d: { drops: 'soil', time: 0.3 },
+  r: { drops: 'stone', time: 0.6 },
+  p: { drops: 'plank', time: 0.15 },
+});
+
+/** Tiles that count as solid ground for an edge and for a new block's footing. */
+export const GROUND = 'drw';
+
+/** How far the hand reaches, in tiles from the tile at the wanderer's centre. */
+export const REACH = { cols: 5, rows: 4 } as const;
+
+export interface Body {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const at = (tiles: readonly string[], c: number, r: number): string => tiles[r]?.[c] ?? '';
+
+/** The tile under the pixel (x, y). */
+export function tileAt(x: number, y: number, tile: number): { c: number; r: number } {
+  return { c: Math.floor(x / tile), r: Math.floor(y / tile) };
+}
+
+/** Whether tile (c, r) is within reach of a body centred at (cx, cy) px. */
+export function inReach(c: number, r: number, cx: number, cy: number, tile: number): boolean {
+  const pc = Math.floor(cx / tile);
+  const pr = Math.floor(cy / tile);
+  return Math.abs(c - pc) <= REACH.cols && Math.abs(r - pr) <= REACH.rows;
+}
+
+/** What the pick does to tile (c, r): null if it refuses (ward stone, air, or anything the area's story needs). */
+export function digInfo(tiles: readonly string[], c: number, r: number): { drops: ItemId; time: number } | null {
+  return DIGGABLE[at(tiles, c, r)] ?? null;
+}
+
+/**
+ * Whether a block can go on tile (c, r): the tile is air inside the area, it leans on ground or a plank beside,
+ * above or below it, and it would trap no body (R-C6).
+ */
+export function canPlace(tiles: readonly string[], c: number, r: number, tile: number, bodies: readonly Body[]): boolean {
+  if (r < 0 || r >= tiles.length || c < 0 || c >= tiles[r].length) return false;
+  if (at(tiles, c, r) !== '.') return false;
+  // '' is outside the area: the area's edge is no footing.
+  const footing = (n: string) => n !== '' && (GROUND.includes(n) || n === 'p');
+  const leans = [at(tiles, c - 1, r), at(tiles, c + 1, r), at(tiles, c, r - 1), at(tiles, c, r + 1)].some(footing);
+  if (!leans) return false;
+  const x = c * tile;
+  const y = r * tile;
+  return !bodies.some((b) => b.x < x + tile && b.x + b.w > x && b.y < y + tile && b.y + b.h > y);
+}
+
+/** Writes `ch` into tile (c, r) of a row-string map. */
+export function setTile(tiles: string[], c: number, r: number, ch: string): void {
+  const row = tiles[r];
+  tiles[r] = row.slice(0, c) + ch + row.slice(c + 1);
+}
+
+/** Which sides of ground tile (c, r) are open to air (bits: 1 top, 2 right, 4 bottom, 8 left); the edges to draw. */
+export function edgeMask(tiles: readonly string[], c: number, r: number): number {
+  const open = (n: string) => n !== '' && !GROUND.includes(n);
+  let m = 0;
+  if (open(at(tiles, c, r - 1))) m |= 1;
+  if (open(at(tiles, c + 1, r))) m |= 2;
+  if (open(at(tiles, c, r + 1))) m |= 4;
+  if (open(at(tiles, c - 1, r))) m |= 8;
+  return m;
+}

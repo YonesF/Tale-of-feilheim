@@ -1,0 +1,117 @@
+/**
+ * The hand's screen parts (T-055, D-048): the hotbar on the HUD (DOM, drawn with the dig sheet's icons, touched only
+ * when a slot changes), the bag and crafting panel's HTML, and the hand's marks over the world (dropped items, the
+ * cursor and a breaking tile's cracks) drawn on the game's canvas.
+ */
+import { DIG_ART } from '../../generated/dig.ts';
+import { HOTBAR_SLOTS, ITEMS, RECIPES, type Bag, type ItemId } from './craft.ts';
+import type { Drop, Hand } from './hand.ts';
+
+type FrameKey = keyof typeof DIG_ART.frames;
+const frame = (key: string) => DIG_ART.frames[key as FrameKey] as readonly [number, number, number, number] | undefined;
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+/** An item's icon as a styled element, scaled from the dig sheet. */
+function iconStyle(id: ItemId, scale: number): string {
+  const f = frame(`item.${id}`)!;
+  return `width:${f[2] * scale}px;height:${f[3] * scale}px;background-image:url("${DIG_ART.url}");background-position:${-f[0] * scale}px ${-f[1] * scale}px;background-size:${DIG_ART.w * scale}px auto`;
+}
+
+export class Hotbar {
+  readonly el: HTMLElement;
+  private readonly slots: HTMLElement[] = [];
+  private last = '';
+
+  constructor(root: HTMLElement) {
+    this.el = document.createElement('div');
+    this.el.className = 'g-hotbar';
+    this.el.setAttribute('role', 'toolbar');
+    this.el.setAttribute('aria-label', 'Hotbar');
+    this.el.hidden = true;
+    for (let i = 0; i < HOTBAR_SLOTS; i++) {
+      const s = document.createElement('button');
+      s.type = 'button';
+      s.className = 'g-slot';
+      s.dataset.slot = String(i);
+      s.tabIndex = -1;
+      this.slots.push(s);
+      this.el.append(s);
+    }
+    root.append(this.el);
+  }
+
+  /** Shows the bag's hotbar; the DOM changes only when something in it did. */
+  update(bag: Bag, visible: boolean): void {
+    const key = `${visible}|${bag.selected}|${bag.hotbar.map((id) => (id ? `${id}:${bag.count(id)}` : '')).join(',')}`;
+    if (key === this.last) return;
+    this.last = key;
+    this.el.hidden = !visible;
+    bag.hotbar.forEach((id, i) => {
+      const s = this.slots[i];
+      s.setAttribute('aria-pressed', String(i === bag.selected));
+      const label = id ? `${ITEMS[id].name}${ITEMS[id].stack > 1 ? `, ${bag.count(id)}` : ''}` : 'Empty';
+      s.setAttribute('aria-label', `Slot ${i + 1}: ${label}`);
+      s.innerHTML = `<span class="g-slot-key" aria-hidden="true">${i + 1}</span>${
+        id ? `<i class="g-slot-icon" aria-hidden="true" style='${iconStyle(id, 2)}'></i>${ITEMS[id].stack > 1 ? `<b>${bag.count(id)}</b>` : ''}` : ''
+      }`;
+    });
+  }
+}
+
+/** The bag and crafting panel: what is carried, and what can be made from it by hand. */
+export function renderBag(bag: Bag, note = ''): string {
+  const carried = bag.entries();
+  const items = carried.length
+    ? carried
+        .map(
+          ([id, n]) =>
+            `<li class="g-bag-item"><i class="g-slot-icon" aria-hidden="true" style='${iconStyle(id, 2)}'></i><span><strong>${esc(ITEMS[id].name)}</strong>${
+              ITEMS[id].stack > 1 ? ` × ${n}` : ''
+            }<br><span class="g-faint">${esc(ITEMS[id].note)}</span></span></li>`,
+        )
+        .join('')
+    : '<li class="g-faint">Nothing yet. Dry roots drop sticks; loose stones lie on cave floors.</li>';
+  const recipes = RECIPES.map((r) => {
+    const can = bag.canCraft(r);
+    const needs = Object.entries(r.needs)
+      .map(([id, n]) => `${n} ${esc(ITEMS[id as ItemId].name.toLowerCase())}${(n ?? 0) > 1 ? 's' : ''} (${bag.count(id as ItemId)})`)
+      .join(', ');
+    return `<li><button type="button" class="btn g-craft" data-craft="${esc(r.id)}"${can ? '' : ' aria-disabled="true"'}><i class="g-slot-icon" aria-hidden="true" style='${iconStyle(
+      r.makes,
+      2,
+    )}'></i><span><strong>${esc(ITEMS[r.makes].name)}${r.count > 1 ? ` × ${r.count}` : ''}</strong><br><span class="g-faint">${needs}</span></span></button></li>`;
+  }).join('');
+  return `<div class="g-bag" data-bag data-nav="menu">
+    <p class="kicker">Gather, craft, dig</p>
+    <h2 class="g-panel-title" id="g-bag-h">Your bag</h2>
+    <ul class="g-bag-list" aria-labelledby="g-bag-h">${items}</ul>
+    <h3 class="g-bag-sub" id="g-craft-h">Make by hand</h3>
+    <ul class="g-craft-list" aria-labelledby="g-craft-h">${recipes}</ul>
+    <p class="g-faint g-bag-note" data-bag-note role="status">${esc(note)}</p>
+  </div>`;
+}
+
+/** Dropped items, the cursor and the cracks of a breaking tile, over the world. */
+export function drawHand(ctx: CanvasRenderingContext2D, sheet: HTMLImageElement | undefined, hand: Hand, drops: readonly Drop[], camX: number, camY: number, t: number, T: number): void {
+  if (!sheet) return;
+  for (const d of drops) {
+    const f = frame(`item.${d.item}`);
+    if (!f) continue;
+    const bob = d.vy === 0 ? Math.round(Math.sin(t * 3 + d.x * 0.1)) : 0;
+    ctx.drawImage(sheet, f[0], f[1], f[2], f[3], Math.round(d.x - f[2] / 2 - camX), Math.round(d.y - f[3] - 1 + bob - camY), f[2], f[3]);
+  }
+  const m = hand.mining;
+  if (m) {
+    const f = frame(`crack-${Math.min(3, Math.floor((m.t / m.time) * 4))}`);
+    if (f) ctx.drawImage(sheet, f[0], f[1], f[2], f[3], m.c * T - camX, m.r * T - camY, T, T);
+  }
+  const c = hand.cursor;
+  if (c) {
+    const x = c.c * T - camX;
+    const y = c.r * T - camY;
+    ctx.strokeStyle = c.ok ? 'rgba(243, 236, 220, 0.85)' : 'rgba(135, 56, 56, 0.6)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, T - 1, T - 1);
+  }
+}

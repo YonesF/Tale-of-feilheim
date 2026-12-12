@@ -1,0 +1,145 @@
+/**
+ * Node unit tests for the hand (T-055, D-048): aiming by mouse, stick and keys, breaking a tile over its time with
+ * the pick, placing blocks with a repeat, the reach and the warded world, and items falling and being pulled in.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DROP_SETTLE, Hand, PLACE_REPEAT, type HandInput, type HandWorld } from '../src/game/systems/hand.ts';
+import { setTile } from '../src/game/systems/dig.ts';
+import type { AreaDef } from '../src/game/world/types.ts';
+
+const T = 16;
+
+/** A small editable cave: the wanderer (12 × 24) stands on row 6 at column 4. */
+function world(rows: string[], editable = true): HandWorld & { edits: string[]; player: { x: number; y: number; w: number; h: number } } {
+  const area = { id: 'well', cols: rows[0].length, rows: rows.length, tiles: rows, editable, forage: [] } as unknown as AreaDef;
+  const edits: string[] = [];
+  const w = {
+    area,
+    tileSize: T,
+    player: { x: 4 * T + 2, y: 6 * T - 24, w: 12, h: 24 },
+    facing: 1 as 1 | -1,
+    bodies: [] as { x: number; y: number; w: number; h: number }[],
+    floorAt: (c: number, r: number) => 'drwp'.includes(area.tiles[r]?.[c] ?? 'w'),
+    editTile(c: number, r: number, ch: string) {
+      setTile(area.tiles, c, r, ch);
+      edits.push(`${c},${r}=${ch}`);
+    },
+    edits,
+  };
+  w.bodies = [w.player];
+  return w;
+}
+const MAP = () => ['dddddddddd', 'd........d', 'd........d', 'd........d', 'd........d', 'd........d', 'dddddrrrrd', 'dddddddddd'];
+const idle = (o: Partial<HandInput> = {}): HandInput => ({ pointer: null, stick: null, use: false, up: false, down: false, ...o });
+const at = (c: number, r: number) => ({ x: c * T + 5, y: r * T + 5 });
+const step = (h: Hand, w: HandWorld, inp: HandInput, seconds: number) => {
+  for (let i = 0; i < Math.round(seconds * 60); i++) h.update(1 / 60, w, inp);
+};
+
+test('the pick breaks soil in 0.3 s and rock in 0.6 s, dropping what it was, only while Use is held on one tile (T-055)', () => {
+  const w = world(MAP());
+  const h = new Hand();
+  h.bag.add('pick');
+  step(h, w, idle({ pointer: at(4, 6), use: true }), 0.25);
+  assert.equal(w.area.tiles[6][4], 'd', 'not yet');
+  assert.ok(h.mining && h.mining.t > 0.2);
+  step(h, w, idle({ pointer: at(4, 6), use: true }), 0.1);
+  assert.equal(w.area.tiles[6][4], '.');
+  assert.deepEqual(w.edits, ['4,6=.']);
+  assert.deepEqual(h.dropsIn('well').map((d) => d.item), ['soil']);
+  // Letting go resets the work on a tile; moving to another tile does too.
+  step(h, w, idle({ pointer: at(5, 6), use: true }), 0.5);
+  step(h, w, idle({ pointer: at(5, 6) }), 1 / 60);
+  assert.equal(h.mining, null);
+  step(h, w, idle({ pointer: at(5, 6), use: true }), 0.5);
+  assert.equal(w.area.tiles[6][5], 'r', 'rock still holds after 0.5 s of fresh work');
+  step(h, w, idle({ pointer: at(5, 6), use: true }), 0.15);
+  assert.equal(w.area.tiles[6][5], '.');
+});
+
+test('nothing breaks out of reach, in ward stone, or anywhere in an area that is not editable (T-055)', () => {
+  const rows = MAP();
+  rows[6] = 'ddddwddddd';
+  const w = world(rows);
+  const h = new Hand();
+  h.bag.add('pick');
+  step(h, w, idle({ pointer: at(4, 6), use: true }), 2);
+  assert.equal(w.area.tiles[6][4], 'w');
+  assert.equal(h.cursor?.ok, false);
+  step(h, w, idle({ pointer: at(9, 7), use: true }), 2);
+  assert.equal(w.area.tiles[7][9], '.', '5 columns across and 2 rows down is in reach');
+  const far = world(['d'.repeat(16), ...MAP().slice(1).map((r) => r + 'dddddd')]);
+  const h2 = new Hand();
+  h2.bag.add('pick');
+  step(h2, far, idle({ pointer: at(10, 6), use: true }), 2);
+  assert.equal(far.area.tiles[6][10], 'd', '6 columns away is out of reach');
+  const locked = world(MAP(), false);
+  const h3 = new Hand();
+  h3.bag.add('pick');
+  step(h3, locked, idle({ pointer: at(4, 6), use: true }), 2);
+  assert.equal(locked.area.tiles[6][4], 'd');
+  assert.deepEqual(locked.edits, []);
+});
+
+test('a held block places one tile every 0.15 s while Use is held, and only where it may go (T-055)', () => {
+  const w = world(MAP());
+  const h = new Hand();
+  h.bag.add('soil', 3);
+  assert.equal(PLACE_REPEAT, 0.15);
+  // Air beside the wall at column 1, rows 1–5.
+  h.update(1 / 60, w, idle({ pointer: at(1, 5), use: true }));
+  assert.equal(w.area.tiles[5][1], 'd');
+  assert.equal(h.bag.count('soil'), 2);
+  h.update(1 / 60, w, idle({ pointer: at(1, 4), use: true }));
+  assert.equal(w.area.tiles[4][1], '.', 'the repeat waits');
+  step(h, w, idle({ pointer: at(1, 4), use: true }), 0.15);
+  assert.equal(w.area.tiles[4][1], 'd');
+  // Not into the wanderer's own tiles, and not into the air with nothing to lean on.
+  step(h, w, idle({ pointer: at(4, 5), use: true }), 0.3);
+  assert.equal(w.area.tiles[5][4], '.');
+  step(h, w, idle({ pointer: at(4, 2), use: true }), 0.3);
+  assert.equal(w.area.tiles[2][4], '.');
+  assert.equal(h.bag.count('soil'), 1);
+  step(h, w, idle({ pointer: at(1, 3), use: true }), 0.3);
+  assert.equal(h.bag.count('soil'), 0);
+  assert.equal(h.bag.held, null, 'the slot empties with the last block');
+  step(h, w, idle({ pointer: at(1, 2), use: true }), 0.3);
+  assert.equal(w.area.tiles[2][1], '.');
+});
+
+test('the keys aim ahead at the middle or the feet, below with Down and above with Up; the stick steps out by reach (T-055)', () => {
+  const w = world(MAP());
+  const h = new Hand();
+  h.bag.add('pick');
+  // Column 5 ahead is open at rows 4 and 5, so the pick looks for the tile ahead and finds none: it aims at the middle.
+  assert.deepEqual(h.aim(w, idle()), { c: 5, r: 5 });
+  assert.deepEqual(h.aim(w, idle({ down: true })), { c: 4, r: 6 });
+  assert.deepEqual(h.aim(w, idle({ up: true })), { c: 4, r: 3 });
+  w.area.tiles[5] = 'd....d...d';
+  assert.deepEqual(h.aim(w, idle()), { c: 5, r: 5 }, 'the tile at the feet when the middle is open');
+  (w as { facing: 1 | -1 }).facing = -1;
+  assert.deepEqual(h.aim(w, idle()), { c: 3, r: 5 });
+  assert.deepEqual(h.aim(w, idle({ stick: { x: 1, y: -0.5 } })), { c: 9, r: 3 });
+  assert.deepEqual(h.aim(w, idle({ stick: { x: 1, y: -0.5 }, pointer: at(2, 2) })), { c: 2, r: 2 }, 'the mouse wins');
+});
+
+test('items fall to the floor, wait, are pulled in and land in the bag; forage lies ready once (T-055)', () => {
+  const w = world(MAP());
+  const h = new Hand();
+  w.player.x = 1 * T + 2;
+  h.drop('well', 'stone', 8 * T + 8, 2 * T);
+  step(h, w, idle(), 1);
+  const d = h.dropsIn('well')[0];
+  assert.equal(d.y, 6 * T, 'it lies on the floor');
+  assert.equal(h.bag.count('stone'), 0, 'too far to pull in');
+  w.player.x = 7 * T;
+  step(h, w, idle(), 1);
+  assert.equal(h.bag.count('stone'), 1);
+  assert.equal(h.dropsIn('well').length, 0);
+  const area = { ...w.area, forage: [{ item: 'stick', x: 30, y: 6 * T }, { item: 'nonsense', x: 40, y: 6 * T }] } as AreaDef;
+  h.enter(area);
+  assert.deepEqual(h.dropsIn('well').map((x) => [x.item, x.age]), [['stick', DROP_SETTLE]]);
+  h.enter(area);
+  assert.equal(h.dropsIn('well').length, 1, 'gathered forage does not come back');
+});

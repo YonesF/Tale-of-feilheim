@@ -8,6 +8,7 @@ import { loadImage } from './engine/core.ts';
 import { ATLAS_URL } from '../generated/atlas.ts';
 import { art } from '../generated/art.ts';
 import { HERO_LOOK } from '../generated/hero-look.ts';
+import { DIG_ART } from '../generated/dig.ts';
 
 /** Game styles ship inside this chunk so the page's HTML stays lean; the title's panels use them too (T-047). */
 export function injectGameStyles(): void {
@@ -20,10 +21,10 @@ export function injectGameStyles(): void {
 
 export async function startAdventure(stage: HTMLElement, opts: GameOptions): Promise<() => void> {
   injectGameStyles();
-  const [atlas, sky, far, lights, mid, fog, padPrompt, heroLook] = await Promise.all(
-    [ATLAS_URL, art.sky.url, art.far.url, art['far-lights'].url, art.mid.url, art.fog.url, art['pad-prompt'].url, HERO_LOOK.url].map(loadImage),
+  const [atlas, sky, far, lights, mid, fog, padPrompt, heroLook, dig] = await Promise.all(
+    [ATLAS_URL, art.sky.url, art.far.url, art['far-lights'].url, art.mid.url, art.fog.url, art['pad-prompt'].url, HERO_LOOK.url, DIG_ART.url].map(loadImage),
   );
-  const game = new Game(stage, { atlas, sky, far, lights, mid, fog, padPrompt, heroLook }, opts);
+  const game = new Game(stage, { atlas, sky, far, lights, mid, fog, padPrompt, heroLook, dig }, opts);
   game.start();
   // Dev-only handle for debugging from the console; stripped from production builds.
   if (import.meta.env.DEV) (window as unknown as { __game?: Game }).__game = game;

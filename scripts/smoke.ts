@@ -1195,7 +1195,7 @@ async function run(): Promise<void> {
         await tapPad('down');
         await tapPad('a');
         const rows = await cdp.evaluate<string[]>(`[...document.querySelectorAll('[data-pause-view="controls"] .g-keys dt')].map((d) => d.textContent ?? '')`);
-        expect(rows.join('|') === 'Left stick or D-pad|A|X|B, RB or RT|LB or LT|Y|View|Menu|In menus' && (await focused()) === 'back', `Controls on a gamepad: ${rows.join('|')}, focus ${await focused()}`);
+        expect(rows.join('|') === 'Left stick or D-pad|A|X|B, RB or RT|LB|LT, aimed with the right stick|D-pad ↑ ↓|Press the right stick|Y|View|Menu|In menus' && (await focused()) === 'back', `Controls on a gamepad: ${rows.join('|')}, focus ${await focused()}`);
         await tapPad('b');
         expect((await pauseState()).view === 'main' && (await focused()) === 'controls', `B in Controls left focus on ${await focused()}`);
         await tapPad('b');

@@ -1218,3 +1218,90 @@ dl.g-stats dd {
     height: 64px;
   }
 }
+
+/* The hand (T-055): the hotbar along the bottom, and the bag and crafting panel. */
+.g-hotbar {
+  position: absolute;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(5, 6, 9, 0.72);
+  box-shadow: 0 0 0 2px var(--stone, #1b1c24);
+}
+/* display: flex would override [hidden]: the hotbar shows only in the dig site or once something is carried. */
+.g-hotbar[hidden] {
+  display: none;
+}
+.g-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: rgba(27, 28, 36, 0.9);
+  box-shadow: inset 0 0 0 2px #2a2b36;
+  color: var(--parchment, #e7dfce);
+  font: 600 0.625rem/1 var(--font-pixel);
+  cursor: pointer;
+}
+.g-slot[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--gold, #c5a46d);
+}
+.g-slot-key {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  opacity: 0.55;
+}
+.g-slot b {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+}
+.g-slot-icon {
+  display: inline-block;
+  image-rendering: pixelated;
+  flex: none;
+}
+.g-bag-list,
+.g-craft-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.g-bag-item,
+.g-craft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  white-space: normal;
+}
+.g-craft {
+  width: 100%;
+  justify-content: flex-start;
+}
+.g-craft[aria-disabled='true'] {
+  opacity: 0.6;
+}
+.g-bag-sub {
+  margin: 14px 0 6px;
+  font: 600 0.8125rem/1 var(--font-pixel);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ember);
+}
+@media (pointer: coarse) {
+  .g-hotbar {
+    display: none;
+  }
+}

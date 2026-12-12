@@ -127,7 +127,10 @@ test('in play X strikes, A jumps, B, RB and RT dash, LB and LT cast the class sk
     ['rt', 'dash'],
     ['view', 'map'],
     ['lb', 'skill'],
-    ['lt', 'skill'],
+    ['lt', 'use'],
+    ['up', 'slotPrev'],
+    ['down', 'slotNext'],
+    ['rs', 'bag'],
     ['left', 'left'],
     ['right', 'right'],
   ];
@@ -136,8 +139,8 @@ test('in play X strikes, A jumps, B, RB and RT dash, LB and LT cast the class sk
     assert.deepEqual([...out.held], [a], `${b} holds ${a}`);
     assert.deepEqual(out.pressed, [a], `${b} presses ${a}`);
   }
-  // Menu is the game's own (pause); up and down do nothing in play, so ↑ never jumps by accident.
-  for (const b of ['menu', 'ls', 'rs', 'up', 'down'] as PadButton[]) {
+  // Menu is the game's own (pause); the D-pad's ↑ and ↓ step through the hotbar (T-055), so ↑ never jumps by accident.
+  for (const b of ['menu', 'ls'] as PadButton[]) {
     const out = act(b);
     assert.equal(out.held.size + out.pressed.length, 0, `${b} does nothing in play`);
   }

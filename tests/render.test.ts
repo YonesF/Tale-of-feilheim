@@ -78,6 +78,8 @@ interface FakeCtx {
   save(): void;
   restore(): void;
   translate(x: number, y: number): void;
+  setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void;
+  clearRect(x: number, y: number, w: number, h: number): void;
   rotate(a: number): void;
   scale(x: number, y: number): void;
   createLinearGradient(x0: number, y0: number, x1: number, y1: number): FakeGradient;
@@ -189,6 +191,12 @@ function makeFakeCtx(sharedLog?: string[], prefix = ''): FakeCtx {
     },
     translate(x, y) {
       emit(`translate(${x},${y})`);
+    },
+    setTransform(a, b, c, d, e, f) {
+      emit(`setTransform(${a},${b},${c},${d},${e},${f})`);
+    },
+    clearRect(x, y, w, h) {
+      emit(`clearRect(${x},${y},${w},${h})`);
     },
     rotate(a) {
       emit(`rotate(${a})`);
@@ -2553,4 +2561,39 @@ test('render() paints the chunks it draws, one more ahead each frame, lets far o
   assert.deepEqual(frame(), []);
   assert.deepEqual(blits(), []);
   assert.equal(rig.view.tileChunks.size + rig.view.backChunks.size, 0);
+});
+
+test('an edit repaints only its tiles, clipped, into each painted chunk, with the chunk\'s own offset (T-055, TD-040)', () => {
+  const rig = makeRig();
+  const look = (x: number, y: number) => {
+    rig.state.cam = { x, y };
+    rig.state.prev = { x: rig.body.x, y: rig.body.y, cam: x, camY: y };
+    rig.state.camFollows = false;
+  };
+  const tall = makeArea(Array.from({ length: 80 }, (_, r) => (r >= 76 ? '#' : '.').repeat(100)), { id: 'kingdom', theme: 'kingdom' });
+  rig.state.area = tall;
+  rig.view.buildCaches();
+  look(1280, 1064);
+  for (let i = 0; i < 3; i++) rig.view.render(1);
+  const c22 = rig.view.tileChunks.fresh(2, 2) as unknown as FakeCanvas;
+  const c32 = rig.view.tileChunks.fresh(3, 2) as unknown as FakeCanvas;
+  assert.ok(c22 && c32 && rig.view.tileChunks.fresh(1, 2) === null, 'chunks (2, 2) and (3, 2) are painted, (1, 2) is not');
+  rig.view.invalidateTiles(97, 70, 98, 71);
+  const made = rig.createdCanvases.length;
+  const from22 = c22.ctx.log.length;
+  const from32 = c32.ctx.log.length;
+  // A block set at (64, 70), across the seam of chunk columns 1 and 2: its 3 × 3 tiles.
+  tall.tiles[70] = tall.tiles[70].slice(0, 64) + '#' + tall.tiles[70].slice(65);
+  rig.view.repaintTiles(63, 69, 66, 72);
+  assert.equal(rig.createdCanvases.length, made, 'no canvas is made');
+  assert.equal(rig.view.tileChunks.fresh(2, 2), c22 as unknown as HTMLCanvasElement, 'the chunk stays painted and up to date');
+  assert.equal(c32.ctx.log.length, from32, 'a stale chunk is left to be painted whole');
+  const ops = c22.ctx.log.slice(from22);
+  // An absolute transform: the chunk's context still holds the translate it was first painted with.
+  assert.deepEqual(ops.slice(0, 6), ['save', 'setTransform(1,0,0,1,-1024,-1024)', 'beginPath', 'rect(1024,1104,32,48)', 'clip', 'clearRect(1024,1104,32,48)']);
+  assert.equal(ops.at(-1), 'restore');
+  const whole = makeFakeCtx();
+  (rig.view as unknown as { paintTiles(g: unknown, l: string, c0: number, r0: number, c1: number, r1: number): void }).paintTiles(whole, 'fore', 64, 69, 66, 72);
+  assert.deepEqual(ops.slice(6, -1), whole.log, 'the same tiles as a whole paint of that range');
+  assert.ok(ops.some((o) => o.includes('drawImage')), 'the new block is drawn');
 });

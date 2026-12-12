@@ -1,6 +1,6 @@
 /** World data types for Adventure Mode. */
 
-export type AreaId = 'kingdom' | 'hall' | 'library' | 'guild' | 'crypt' | 'aurelheim';
+export type AreaId = 'kingdom' | 'hall' | 'library' | 'guild' | 'crypt' | 'aurelheim' | 'well';
 
 /** Open foe kind id; entries are registered in FoeRegistry and verified by tests/foe-registry.test.ts (D-025). */
 export type FoeKind = string;
@@ -82,6 +82,15 @@ export interface EntityDef {
   offset?: number;
 }
 
+/** An item lying where the wanderer can pick it up (T-055): a dry root's stick, a loose stone. */
+export interface ForageDef {
+  /** An item id of `systems/craft.ts`. */
+  item: string;
+  /** Position in pixels: x = centre, y = the floor it lies on. */
+  x: number;
+  y: number;
+}
+
 export interface AreaDef {
   id: AreaId;
   name: string;
@@ -92,7 +101,7 @@ export interface AreaDef {
   tiles: string[];
   outdoor: boolean;
   /** Which tile art and backdrop to use. */
-  theme: 'kingdom' | 'interior' | 'crypt' | 'aurelheim';
+  theme: 'kingdom' | 'interior' | 'crypt' | 'aurelheim' | 'cave';
   entities: EntityDef[];
   spawns: Record<string, number>;
   /** Areas taller than the view (T-053): the row from which each spawn looks down for its floor (default: the top). */
@@ -107,4 +116,8 @@ export interface AreaDef {
   sky?: readonly [number, number];
   /** The boss arena: the player crossing `trigger` (px) closes the gates (columns) over `rows`. */
   arena?: { trigger: number; gates: readonly [number, number]; rows: readonly [number, number] };
+  /** The pick and the hand work here (T-055); everywhere else the terrain is warded whole. */
+  editable?: boolean;
+  /** Items lying ready to gather when the area is first entered (T-055). */
+  forage?: ForageDef[];
 }

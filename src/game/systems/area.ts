@@ -57,7 +57,9 @@ export function cellOfTile(
   if (ch === '#' || ch === 'B' || ch === 'F' || ch === 'P' || ch === 'M' || ch === 'R') {
     return theme === 'aurelheim' && ch === 'F' ? Cell.Air : Cell.Solid;
   }
-  if (ch === '=' || ch === 'C') return Cell.OneWay;
+  if (ch === '=' || ch === 'C' || ch === 'p') return Cell.OneWay;
+  // The dig site's soil, rock and ward stone (T-055).
+  if (ch === 'd' || ch === 'r' || ch === 'w') return Cell.Solid;
   if (ch === 'K' || ch === 'T') return Cell.Solid;
   if (ch === 'X') return opts?.crackedBroken ? Cell.Air : Cell.Solid;
   if (ch === 'G') return opts?.gateClosed ? Cell.Solid : Cell.Air;

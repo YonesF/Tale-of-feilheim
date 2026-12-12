@@ -28,6 +28,7 @@ import { UI_ICONS, maskToPath, frameImage, faviconImage } from './art/icons.ts';
 import { heroLookSheet, LOOK_CELL } from './art/hero-look.ts';
 import { paintCapeStall, STALL_H, STALL_W } from './art/cloakwright.ts';
 import { skillFxSprites } from './art/skill-fx.ts';
+import { digSheet } from './art/dig.ts';
 import { arsenal } from '../src/content/arsenal.ts';
 import { skillTree } from '../src/content/skills.ts';
 
@@ -225,6 +226,9 @@ const auAtlasMeta = saveSeparate('aurelheim-atlas.png', auAtlas);
 // ── The wanderer's look layers (T-044): outside the atlas, so no frame moves ──
 const heroLook = heroLookSheet(new Map(sprites.filter((s) => s.name.startsWith('hero.')).map((s) => [s.name, s.img])));
 const heroLookMeta = saveSeparate('hero-look.png', heroLook.img);
+// ── Digging and building (T-055): a sheet of its own, so no atlas frame moves ──
+const dig = digSheet();
+const digMeta = saveSeparate('dig.png', dig.img);
 
 // ── Tab icon: the bonfire as crisp SVG rectangles ─────────────────────────
 const fav = faviconImage();
@@ -280,6 +284,10 @@ writeFileSync(
     null,
     2,
   )} as const;\n`,
+);
+writeFileSync(
+  join(GEN, 'dig.ts'),
+  `${banner}export const DIG_ART = ${JSON.stringify({ ...digMeta, frames: dig.frames }, null, 2)} as const;\n`,
 );
 writeFileSync(
   join(GEN, 'aurelheim-atlas.ts'),

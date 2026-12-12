@@ -10,6 +10,7 @@ import { skillTree } from '../../content/skills.ts';
 import { FACADE_DOOR_X, FRAMES } from '../../generated/atlas.ts';
 import type { AreaDef, AreaId, EntityDef } from './types.ts';
 import { crypt } from './crypt.ts';
+import { well } from './well.ts';
 
 export const T = 16;
 const ROWS = 15;
@@ -159,6 +160,8 @@ function kingdom(): AreaDef {
     { kind: 'decor', ...at(165), sprite: 'prop.deadtree', back: true },
     { kind: 'decor', ...at(168), sprite: 'prop.fern' },
     { kind: 'trigger', x: px(171), y: gy(171), title: 'The Bonfire', subtitle: 'Contact' },
+    // The old well (T-055): the way down to the first dig site.
+    { kind: 'door', ...at(50), sprite: 'dig.well', to: { area: 'well', spawn: 'entry' }, verb: 'Climb down', name: 'The old well' },
     { kind: 'decor', ...at(176), sprite: 'prop.bush' },
     { kind: 'bonfire', ...at(184), panel: { kind: 'contact' }, verb: 'Rest' },
     { kind: 'sign', ...at(190), sprite: 'prop.signpost', name: 'Signpost', verb: 'Read', lines: ['You have reached the end of the road — for now. Rest at the bonfire to send word to Yones.'] },
@@ -185,10 +188,12 @@ function kingdom(): AreaDef {
       cloakwright: px(94),
       road: px(103),
       bonfire: px(181),
+      well: px(50),
     },
     landmarks: [
       { label: 'Awakening', x: px(11) },
       { label: 'Crypt', x: mausoleumX },
+      { label: 'Well', x: px(50) },
       { label: 'Hall', x: px(56) },
       { label: 'Library', x: px(66) },
       { label: 'Guild', x: px(75) },
@@ -279,5 +284,5 @@ function guild(): AreaDef {
 }
 
 export function buildWorld(): Record<Exclude<AreaId, 'aurelheim'>, AreaDef> {
-  return { kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt() };
+  return { kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: well() };
 }

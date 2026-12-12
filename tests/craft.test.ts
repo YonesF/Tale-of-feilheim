@@ -1,0 +1,135 @@
+/**
+ * Node unit tests for gathering, crafting and the dig rules (T-055, D-048): the bag and its hotbar, the recipes made
+ * by hand, which tiles the pick breaks, where blocks may go, the hand's reach and the autotile edge mask.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Bag, HOTBAR_SLOTS, ITEMS, RECIPES } from '../src/game/systems/craft.ts';
+import { DIGGABLE, REACH, canPlace, digInfo, edgeMask, inReach, setTile, tileAt } from '../src/game/systems/dig.ts';
+
+const T = 16;
+const recipe = (id: string) => RECIPES.find((r) => r.id === id)!;
+
+test('the bag counts items, fills the hotbar in order and empties a slot when its item runs out (T-055)', () => {
+  const b = new Bag();
+  assert.equal(HOTBAR_SLOTS, 9);
+  assert.equal(b.add('stick', 2), 2);
+  assert.equal(b.add('stone'), 1);
+  assert.deepEqual(b.hotbar.slice(0, 3), ['stick', 'stone', null]);
+  assert.equal(b.add('stick', 1), 1);
+  assert.equal(b.count('stick'), 3);
+  assert.deepEqual(b.hotbar.slice(0, 3), ['stick', 'stone', null], 'more of an item keeps its slot');
+  assert.equal(b.take('stick', 4), false, 'cannot take more than carried');
+  assert.equal(b.count('stick'), 3);
+  assert.equal(b.take('stick', 3), true);
+  assert.equal(b.count('stick'), 0);
+  assert.equal(b.hotbar[0], null, 'its slot empties');
+  b.add('soil');
+  assert.equal(b.hotbar[0], 'soil', 'the first empty slot is taken again');
+  assert.equal(b.add('stone', 500), 98, 'a stack holds 99');
+  assert.equal(b.count('stone'), 99);
+  assert.equal(b.add('stone'), 0);
+  assert.deepEqual(b.entries().map(([id]) => id), ['stone', 'soil']);
+});
+
+test('the hotbar selection wraps both ways and names the held item (T-055)', () => {
+  const b = new Bag();
+  b.add('stick');
+  assert.equal(b.held, 'stick');
+  b.cycle(-1);
+  assert.equal(b.selected, 8);
+  assert.equal(b.held, null);
+  b.cycle(2);
+  assert.equal(b.selected, 1);
+  b.select(9);
+  assert.equal(b.selected, 0);
+  b.select(-10);
+  assert.equal(b.selected, 8);
+});
+
+test('the stone pick takes 3 sticks and 3 stones, and nothing is spent when short (T-055)', () => {
+  const b = new Bag();
+  const pick = recipe('pick');
+  assert.deepEqual(pick.needs, { stick: 3, stone: 3 });
+  b.add('stick', 3);
+  b.add('stone', 2);
+  assert.equal(b.canCraft(pick), false);
+  assert.equal(b.craft(pick), false);
+  assert.equal(b.count('stick'), 3, 'nothing spent');
+  b.add('stone');
+  assert.equal(b.craft(pick), true);
+  assert.equal(b.count('pick'), 1);
+  assert.equal(b.count('stick'), 0);
+  assert.equal(b.count('stone'), 0);
+  assert.deepEqual(b.hotbar.slice(0, 2), ['pick', null], 'the pick takes the first slot the materials freed');
+  b.add('stick', 3);
+  b.add('stone', 3);
+  assert.equal(b.canCraft(pick), false, 'a tool does not stack, so a second pick does not fit');
+  assert.equal(ITEMS.pick.use, 'tool');
+});
+
+test('a stick makes two planks (T-055)', () => {
+  const b = new Bag();
+  b.add('stick');
+  assert.equal(b.craft(recipe('plank')), true);
+  assert.equal(b.count('plank'), 2);
+  assert.equal(b.count('stick'), 0);
+  assert.equal(ITEMS.plank.places, 'p');
+  assert.equal(ITEMS.soil.places, 'd');
+  assert.equal(ITEMS.stone.places, 'r');
+});
+
+test('the pick breaks soil, rock and planks with their drops, and refuses ward stone and every story tile (T-055)', () => {
+  const map = ['dr.', 'pw#', 'BX='];
+  assert.deepEqual(digInfo(map, 0, 0), { drops: 'soil', time: 0.3 });
+  assert.deepEqual(digInfo(map, 1, 0), { drops: 'stone', time: 0.6 });
+  assert.deepEqual(digInfo(map, 0, 1), { drops: 'plank', time: 0.15 });
+  for (const [c, r] of [[2, 0], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2], [5, 5], [-1, 0]]) assert.equal(digInfo(map, c, r), null, `${c},${r}`);
+  assert.deepEqual(Object.keys(DIGGABLE).sort(), ['d', 'p', 'r']);
+});
+
+test('a block goes only into air that leans on ground or a plank, inside the area, and never into a body (T-055)', () => {
+  const map = ['.....', '..d..', '.....', 'w...p', '.....', '..#..'];
+  assert.equal(canPlace(map, 2, 0, T, []), true, 'above soil');
+  assert.equal(canPlace(map, 1, 1, T, []), true, 'beside soil');
+  assert.equal(canPlace(map, 2, 2, T, []), true, 'below soil');
+  assert.equal(canPlace(map, 1, 3, T, []), true, 'beside ward stone');
+  assert.equal(canPlace(map, 3, 3, T, []), true, 'beside a plank');
+  assert.equal(canPlace(map, 0, 0, T, []), false, 'nothing to lean on');
+  assert.equal(canPlace(map, 1, 0, T, []), false, 'a corner is no footing');
+  assert.equal(canPlace(map, 2, 4, T, []), false, 'story ground (#) is no footing');
+  assert.equal(canPlace(map, 2, 1, T, []), false, 'not into a tile');
+  assert.equal(canPlace(map, 5, 0, T, []), false, 'outside the area');
+  assert.equal(canPlace(map, 2, -1, T, []), false);
+  // A body overlapping the tile by one pixel blocks it; one touching its edge does not.
+  assert.equal(canPlace(map, 2, 0, T, [{ x: 2 * T + 15, y: 0, w: 10, h: 10 }]), false);
+  assert.equal(canPlace(map, 2, 0, T, [{ x: 3 * T, y: 0, w: 10, h: 10 }]), true);
+  assert.equal(canPlace(map, 2, 0, T, [{ x: 0, y: T, w: 100, h: 10 }]), true);
+});
+
+test('the hand reaches 5 tiles across and 4 up or down from the tile at the wanderer centre (T-055)', () => {
+  assert.deepEqual(REACH, { cols: 5, rows: 4 });
+  const cx = 10 * T + 8;
+  const cy = 10 * T + 8;
+  assert.deepEqual(tileAt(cx, cy, T), { c: 10, r: 10 });
+  assert.equal(inReach(15, 10, cx, cy, T), true);
+  assert.equal(inReach(16, 10, cx, cy, T), false);
+  assert.equal(inReach(5, 14, cx, cy, T), true);
+  assert.equal(inReach(5, 15, cx, cy, T), false);
+  assert.equal(inReach(10, 6, cx, cy, T), true);
+  assert.equal(inReach(10, 5, cx, cy, T), false);
+});
+
+test('setTile edits one tile, and edges open on each side that faces air or a plank (T-055)', () => {
+  const map = ['.....', '.ddr.', '.dw..', '.pd..'];
+  setTile(map, 4, 0, 'd');
+  assert.equal(map[0], '....d');
+  // Bits: 1 top, 2 right, 4 bottom, 8 left.
+  assert.equal(edgeMask(map, 1, 1), 1 | 8);
+  assert.equal(edgeMask(map, 2, 1), 1);
+  assert.equal(edgeMask(map, 3, 1), 1 | 2 | 4);
+  assert.equal(edgeMask(map, 2, 2), 2);
+  assert.equal(edgeMask(map, 1, 2), 8 | 4, 'a plank below opens the bottom edge');
+  assert.equal(edgeMask(map, 2, 3), 8 | 2, "the area's edge stays closed");
+  assert.equal(edgeMask(map, 4, 0), 4 | 8);
+});

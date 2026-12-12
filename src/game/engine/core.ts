@@ -63,7 +63,24 @@ export class Loop {
 }
 
 // ── Input ─────────────────────────────────────────────────────────────────
-export type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'interact' | 'attack' | 'dash' | 'skill' | 'map' | 'help' | 'back';
+export type Action =
+  | 'left'
+  | 'right'
+  | 'up'
+  | 'down'
+  | 'jump'
+  | 'interact'
+  | 'attack'
+  | 'dash'
+  | 'skill'
+  | 'map'
+  | 'help'
+  | 'back'
+  // The hand (T-055): use the held item, open the bag, step through the hotbar.
+  | 'use'
+  | 'bag'
+  | 'slotNext'
+  | 'slotPrev';
 
 const KEYS: Record<string, Action> = {
   ArrowLeft: 'left',
@@ -86,6 +103,8 @@ const KEYS: Record<string, Action> = {
   ShiftLeft: 'dash',
   ShiftRight: 'dash',
   KeyR: 'skill',
+  KeyF: 'use',
+  KeyI: 'bag',
   KeyM: 'map',
   KeyH: 'help',
   Escape: 'back',
@@ -129,14 +148,14 @@ export class Input {
         const typing = target?.closest('input:not([type="range"]), textarea, [contenteditable="true"]');
         if (typing && a !== 'back') return;
         // Held Esc, M or H must not open and close their menu over and over.
-        if (e.repeat && (a === 'back' || a === 'map' || a === 'help')) {
+        if (e.repeat && (a === 'back' || a === 'map' || a === 'help' || a === 'bag')) {
           e.preventDefault();
           return;
         }
         if (this.uiCapture) {
           // Panels and menus handle their own keys (Space scrolls, Enter and Space press buttons
           // and toggle <summary>); only the meta actions are forwarded (TD-031).
-          if (a === 'back' || a === 'map' || a === 'help') {
+          if (a === 'back' || a === 'map' || a === 'help' || a === 'bag') {
             e.preventDefault();
             this.onAction?.(a);
           }

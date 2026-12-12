@@ -137,7 +137,11 @@ export class PadReader {
   }
 }
 
-/** What each button does in play (D-035): X, A and B sit like J, K and L; RB and RT also dash; LB and LT cast the class skill (T-048). */
+/**
+ * What each button does in play (D-035): X, A and B sit like J, K and L; RB and RT also dash; LB casts the class skill
+ * (T-048). The hand (T-055): LT uses the held item, aimed with the right stick, the D-pad's ↑ and ↓ step through the
+ * hotbar, and pressing the right stick opens the bag.
+ */
 export const PAD_ACTIONS: Readonly<Partial<Record<PadButton, Action>>> = Object.freeze({
   a: 'jump',
   b: 'dash',
@@ -146,7 +150,10 @@ export const PAD_ACTIONS: Readonly<Partial<Record<PadButton, Action>>> = Object.
   rb: 'dash',
   rt: 'dash',
   lb: 'skill',
-  lt: 'skill',
+  lt: 'use',
+  up: 'slotPrev',
+  down: 'slotNext',
+  rs: 'bag',
   view: 'map',
   left: 'left',
   right: 'right',

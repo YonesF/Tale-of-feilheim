@@ -6,6 +6,7 @@
  * world/areas.ts; offscreen canvases are created via host.createCanvas().
  */
 import { FRAMES } from '../../generated/atlas.ts';
+import { DIG_ART } from '../../generated/dig.ts';
 import { BLADE } from '../data/player.ts';
 import type { Particles, Renderer } from '../engine/core.ts';
 import type { Body } from '../engine/physics.ts';
@@ -21,6 +22,7 @@ import type { Traps } from './traps.ts';
 import type { BossArena } from './arena.ts';
 import type { AreaGrid } from './area.ts';
 import type { ClassSkills } from './skills.ts';
+import { edgeMask } from './dig.ts';
 import { CHUNK, CHUNK_AHEAD, CHUNK_KEEP, ChunkStore, chunkCols, chunkRows, chunkTiles, forEachChunkIn } from './chunks.ts';
 import type {
   AuBark,
@@ -44,6 +46,8 @@ export interface Images {
   fog: HTMLImageElement;
   /** The gamepad's Y button, shown over what is in reach when a gamepad was used last (T-010). */
   padPrompt: HTMLImageElement;
+  /** The dig site's tiles, items and the town's well (T-055), a sheet of its own. */
+  dig?: HTMLImageElement;
 }
 
 /** Structural entity shape read by rendering (Game's Ent satisfies this directly). */
@@ -90,6 +94,8 @@ export interface WorldRendererHost {
   readonly time: number;
   readonly reduced: boolean;
   readonly near: RenderEntity | null;
+  /** Draws the hand's work over the world (T-055): dropped items, the cursor, a breaking tile's cracks. */
+  drawDig?(camX: number, camY: number, t: number): void;
   readonly uiBusy: boolean;
   readonly isTouch: boolean;
   /** A gamepad was used last: the prompt shows its Y button (D-035). */
@@ -246,6 +252,40 @@ export class WorldRenderer {
   }
 
   /**
+   * Paints again, in place, the tiles of columns [c0, c1) and rows [r0, r1) in every chunk that is painted and up to
+   * date, clipped to those tiles, in both layers (T-055, TD-040): an edit costs the few tiles it changed, not a whole
+   * chunk. Chunks not painted yet, or already stale, are painted whole when next drawn, as before. The caller passes
+   * every tile whose look the edit may change.
+   */
+  repaintTiles(c0: number, r0: number, c1: number, r1: number): void {
+    const a = this.host.area;
+    if (!a) return;
+    const T = this.tileSize;
+    forEachChunkIn(c0 * T, r0 * T, (c1 - c0) * T, (r1 - r0) * T, a.cols, a.rows, T, (cx, cy) => {
+      const ch = chunkTiles(cx, cy, a.cols, a.rows);
+      const x0 = Math.max(c0, ch.c0);
+      const y0 = Math.max(r0, ch.r0);
+      const x1 = Math.min(c1, ch.c1);
+      const y1 = Math.min(r1, ch.r1);
+      for (const [layer, store] of [['fore', this.tileChunks], ['back', this.backChunks]] as const) {
+        const canvas = store.fresh(cx, cy);
+        if (!canvas) continue;
+        const g = canvas.getContext('2d')!;
+        g.save();
+        g.imageSmoothingEnabled = false;
+        // Absolute, not translate(): the chunk's context still holds the offset it was painted with.
+        g.setTransform(1, 0, 0, 1, -ch.c0 * T, -ch.r0 * T);
+        g.beginPath();
+        g.rect(x0 * T, y0 * T, (x1 - x0) * T, (y1 - y0) * T);
+        g.clip();
+        g.clearRect(x0 * T, y0 * T, (x1 - x0) * T, (y1 - y0) * T);
+        this.paintTiles(g, layer, x0, y0, x1, y1);
+        g.restore();
+      }
+    });
+  }
+
+  /**
    * Paints a whole layer of the area into one canvas (for checks and tools; small areas only): in one pass, or
    * (`fromChunks`) chunk by chunk, each painted on its own and drawn into place. Both give the same pixels.
    * The back wall exists only in the crypt; elsewhere there is nothing to paint.
@@ -366,6 +406,24 @@ export class WorldRenderer {
     for (let r = Math.max(0, r0 - 1); r < Math.min(a.rows, r1 + 1); r++)
       for (let c = c0; c < c1; c++) {
         const ch = tiles[r][c];
+        if (ch === 'd' || ch === 'r' || ch === 'w' || ch === 'p') {
+          // The dig site (T-055): a material tile, then an edge on each side open to air.
+          const dig = this.img.dig;
+          if (!dig) continue;
+          const putDig = (key: string) => {
+            const f = DIG_ART.frames[key as keyof typeof DIG_ART.frames];
+            g.drawImage(dig, f[0], f[1], f[2], f[3], c * T, r * T, f[2], f[3]);
+          };
+          if (ch === 'p') {
+            putDig('plank');
+            continue;
+          }
+          const v = tileHash(c, r) % 3;
+          putDig(ch === 'd' ? `soil-${v}` : ch === 'r' ? `rock-${v}` : `ward-${(c + r) & 1}`);
+          const m = edgeMask(tiles, c, r);
+          for (const side of [1, 2, 4, 8]) if (m & side) putDig(`edge-${side}`);
+          continue;
+        }
         if (ch === '.' || ch === 'C' || ch === 'X' || ch === 'G' || ch === 't' || ch === 'I' || ch === 'W' || ch === 'K' || ch === 'T') continue;
         if (isAu && ch === 'F') continue;
         const x = c * T;
@@ -526,6 +584,22 @@ export class WorldRenderer {
     this.backChunks.keepOnly(camX - CHUNK_KEEP, camY - CHUNK_KEEP, w + 2 * CHUNK_KEEP, h + 2 * CHUNK_KEEP, T);
   }
 
+  /** A sprite of the dig sheet stood on its feet (T-055); the rope hangs from the area's top to the floor. */
+  private drawDigSprite(sprite: string, x: number, y: number, feetY: number): void {
+    const { ctx } = this.r;
+    if (sprite === 'dig.rope') {
+      ctx.fillStyle = '#7d6446';
+      ctx.fillRect(Math.round(x), Math.round(y - feetY), 1, Math.round(feetY));
+      ctx.fillStyle = '#4b3a28';
+      for (let k = Math.round(y) - 6; k > Math.round(y - feetY); k -= 6) ctx.fillRect(Math.round(x) - 1, k, 3, 1);
+      return;
+    }
+    const dig = this.img.dig;
+    const f = DIG_ART.frames[sprite.slice(4) as keyof typeof DIG_ART.frames];
+    if (!dig || !f) return;
+    ctx.drawImage(dig, f[0], f[1], f[2], f[3], Math.round(x - f[2] / 2), Math.round(y - f[3]), f[2], f[3]);
+  }
+
   groundScreenY(camY: number): number {
     return 12 * this.tileSize - camY;
   }
@@ -579,6 +653,24 @@ export class WorldRenderer {
       }
     }
     this.drawChunks('back', camX, camY);
+  }
+
+  /** The dig site's far dark (T-055): packed earth behind the caves, with roots and stones slipping by slowly. */
+  drawCaveBackdrop(camX: number, camY: number): void {
+    const { ctx, w, h } = this.r;
+    ctx.fillStyle = '#0f0c0b';
+    ctx.fillRect(0, 0, w, h);
+    // Specks of stone and root at half the camera's speed, from a fixed hash, so they hold still between frames.
+    const ox = Math.floor(camX / 2);
+    const oy = Math.floor(camY / 2);
+    const cell = 24;
+    for (let gy = Math.floor(oy / cell) - 1; gy <= Math.floor((oy + h) / cell) + 1; gy++)
+      for (let gx = Math.floor(ox / cell) - 1; gx <= Math.floor((ox + w) / cell) + 1; gx++) {
+        const k = tileHash(gx, gy);
+        if (k % 4 !== 0) continue;
+        ctx.fillStyle = k % 8 === 0 ? '#2a211c' : '#1d1815';
+        ctx.fillRect(gx * cell + (k % 17) - ox, gy * cell + (k % 13) - oy, 2 + (k % 3), 1 + (k % 2));
+      }
   }
 
   drawInteriorBackdrop(camX: number, camY: number): void {
@@ -635,6 +727,10 @@ export class WorldRenderer {
     const T = this.tileSize;
     const x = e.x - camX;
     const y = e.y - camY;
+    if (e.sprite?.startsWith('dig.')) {
+      this.drawDigSprite(e.sprite, x, y, e.y);
+      return;
+    }
     switch (e.kind) {
       case 'bonfire':
         this.r.drawFeet(`fire.${Math.floor(t * 9 + e.phase) % 8}`, x, y + 1);
@@ -826,6 +922,7 @@ export class WorldRenderer {
     if (isAu) au!.drawBackdrop(this.r, au!.images, camX, camY, t, reduced);
     else if (area.outdoor) this.drawOutdoorBackdrop(camX, camY);
     else if (crypt) this.drawCryptBackdrop(camX, camY);
+    else if (area.theme === 'cave') this.drawCaveBackdrop(camX, camY);
     else this.drawInteriorBackdrop(camX, camY);
 
     const ents = this.host.ents;
@@ -835,6 +932,7 @@ export class WorldRenderer {
     if (isAu) au!.drawDynamicTiles(this.r, area, camX, camY, t, reduced, this.host.auBarricades, this.host.auTimedGate, this.bossArena.gates);
     else this.drawDynamicTiles(camX, camY);
     for (const e of ents) if (!e.back) this.drawEnt(e, camX, camY, t);
+    this.host.drawDig?.(camX, camY, t);
     if (isAu) au!.drawAmbientLife(this.r, camX, camY, t, reduced);
     this.loot.drawPickups(this.r, camX, camY, t);
 
@@ -864,7 +962,7 @@ export class WorldRenderer {
 
     // Light
     const flick = Math.sin(t * 9) * 0.04 + Math.sin(t * 23) * 0.03;
-    if (crypt) this.drawDarkness(camX, camY, px, py, flick);
+    if (crypt || area.theme === 'cave') this.drawDarkness(camX, camY, px, py, flick);
     if (!isAu) this.r.glow('glow.lantern', px + p.w / 2 + this.pc.facing * 7 - camX, py + 16 - camY, 0.55 + flick);
     this.skills?.glows(this.r, camX, camY);
     const portalAppearT = this.host.portalAppearT;

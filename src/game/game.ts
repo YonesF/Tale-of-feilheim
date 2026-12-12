@@ -25,7 +25,11 @@ import { PlayerCombat } from './systems/combat.ts';
 import { Loot } from './systems/pickups.ts';
 import { Traps } from './systems/traps.ts';
 import { BossArena } from './systems/arena.ts';
-import { AreaGrid } from './systems/area.ts';
+import { AreaGrid, cellOfTile } from './systems/area.ts';
+import { Hand, type HandWorld } from './systems/hand.ts';
+import { Hotbar, drawHand, renderBag } from './systems/bag-ui.ts';
+import { ITEMS, RECIPES } from './systems/craft.ts';
+import { setTile } from './systems/dig.ts';
 import { VIEW_ROWS, cameraY, fixedCamY, isTall, type VerticalCam } from './systems/camera.ts';
 import { WorldRenderer, frameKey, type Images } from './systems/render.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
@@ -113,6 +117,14 @@ export class Game {
   private fx: Particles;
   private feel: Feel;
   private lighting = new Lighting();
+  /** The hand (T-055, D-048): the bag and hotbar, the cursor, the tile being broken and the items lying about. */
+  readonly hand = new Hand();
+  private hotbar!: Hotbar;
+  /** The mouse over the game's canvas in view pixels, while it is there (T-055). */
+  private pointer: { x: number; y: number } | null = null;
+  private mouseUse = false;
+  /** The right stick while a gamepad aims the hand. */
+  private padAim: { x: number; y: number } | null = null;
   private areas: Partial<Record<AreaId, AreaDef>> = buildWorld();
   private area!: AreaDef;
   private ents: Ent[] = [];
@@ -172,7 +184,7 @@ export class Game {
   }
   private ac = new AbortController();
   /** Which panel is open, so M and H can close their own panel again. */
-  private panelKind: 'map' | 'help' | 'content' | 'pause' | 'wardrobe' | null = null;
+  private panelKind: 'map' | 'help' | 'content' | 'pause' | 'wardrobe' | 'bag' | null = null;
   /** The images the wanderer is painted from, kept to repaint him when a cape changes (T-046). */
   private readonly art: Images & { heroLook?: HTMLImageElement };
   /** Capes the player owns (D-038): their own key, so a New game keeps them. */
@@ -227,6 +239,7 @@ export class Game {
       help: () => this.openHelp(),
     });
     this.hud = new Hud(this.ui.root);
+    this.hotbar = new Hotbar(this.ui.root);
     this.saves = new SaveManager(createLocalStorageSaveStore());
     this.save = this.saves.save;
     // Storage may have changed while the title/creator was loading its images.
@@ -237,6 +250,7 @@ export class Game {
     this.art = img;
     this.r = new Renderer(this.ui.viewport, paintHeroAtlas(img.atlas, img.heroLook, this.heroLook, FRAMES), FRAMES);
     this.r.prepareTints(HIT_TINTS);
+    this.wireHand(signal);
     this.feel = new Feel(() => !shakeAllowed());
     const lowEnd = (navigator.hardwareConcurrency ?? 8) <= 4 || this.reduced;
     this.fx = new Particles(lowEnd ? 140 : 320);
@@ -376,6 +390,7 @@ export class Game {
         get near() {
           return game.near;
         },
+        drawDig: (camX: number, camY: number, t: number) => game.drawDig(camX, camY, t),
         get uiBusy() {
           return game.ui.busy;
         },
@@ -875,6 +890,7 @@ export class Game {
       if (this.save.progress.flags.guardian) this.spawnCryptPortal(false);
     }
     void spawn;
+    this.hand.enter(this.area);
     this.view.buildCaches();
   }
 
@@ -942,6 +958,7 @@ export class Game {
       else if (a === 'back') this.ui.closePanel();
       else if (a === 'map') this.openMap();
       else if (a === 'help') this.openHelp();
+      else if (a === 'bag' && this.panelKind === 'bag') this.ui.closePanel();
       return;
     }
     if (this.ui.busy) {
@@ -960,6 +977,9 @@ export class Game {
     if (a === 'back') this.openPause();
     else if (a === 'map') this.openMap();
     else if (a === 'help') this.openHelp();
+    else if (a === 'bag') this.openBag();
+    else if (a === 'slotNext') this.hand.bag.cycle(1);
+    else if (a === 'slotPrev') this.hand.bag.cycle(-1);
   }
 
   /** One gamepad frame (T-010, D-035): the open panel's controls, or else play and dialogue. */
@@ -984,6 +1004,7 @@ export class Game {
       this.onAction('back');
       return;
     }
+    this.padAim = f.state.rx !== 0 || f.state.ry !== 0 ? { x: f.state.rx, y: f.state.ry } : null;
     const { held, pressed } = padActions(f);
     this.input.pad(held, pressed);
   }
@@ -1257,6 +1278,16 @@ export class Game {
 
   private onPanelClick(e: MouseEvent): void {
     const t = e.target as HTMLElement;
+    const craft = t.closest<HTMLElement>('[data-craft]');
+    if (craft?.dataset.craft && this.panelKind === 'bag') {
+      const r = RECIPES.find((x) => x.id === craft.dataset.craft);
+      if (!r) return;
+      if (this.hand.bag.craft(r)) {
+        sfx('chime');
+        this.openBag(`Made: ${ITEMS[r.makes].name}${r.count > 1 ? ` × ${r.count}` : ''}.`);
+      } else this.openBag('Not enough for that yet.');
+      return;
+    }
     const cape = t.closest<HTMLElement>('[data-cape]');
     if (cape?.dataset.cape && this.panelKind === 'wardrobe') {
       this.pressCape(cape.dataset.cape);
@@ -1313,6 +1344,127 @@ export class Game {
       !this.sitting &&
       this.resting <= 0
     );
+  }
+
+  /** Mouse, wheel, number keys and the hotbar for the hand (T-055); F, I and the pad come through Input. */
+  private wireHand(signal: AbortSignal): void {
+    const canvas = this.r.canvas;
+    const toView = (e: MouseEvent) => {
+      const b = canvas.getBoundingClientRect();
+      return { x: ((e.clientX - b.left) / b.width) * this.r.w, y: ((e.clientY - b.top) / b.height) * this.r.h };
+    };
+    canvas.addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.pointerType !== 'mouse') return;
+        this.pointer = toView(e);
+        this.input.usingPad = false;
+      },
+      { signal },
+    );
+    canvas.addEventListener(
+      'pointerleave',
+      () => {
+        this.pointer = null;
+        this.mouseUse = false;
+      },
+      { signal },
+    );
+    canvas.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.pointerType !== 'mouse' || e.button !== 0) return;
+        this.pointer = toView(e);
+        this.mouseUse = true;
+      },
+      { signal },
+    );
+    window.addEventListener(
+      'pointerup',
+      (e) => {
+        if (e.button === 0) this.mouseUse = false;
+      },
+      { signal },
+    );
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (this.ui.panelOpen || e.deltaY === 0) return;
+        e.preventDefault();
+        this.hand.bag.cycle(Math.sign(e.deltaY));
+      },
+      { signal, passive: false },
+    );
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (this.input.uiCapture || e.repeat || !/^Digit[1-9]$/.test(e.code)) return;
+        this.hand.bag.select(Number(e.code.slice(5)) - 1);
+      },
+      { signal },
+    );
+    this.hotbar.el.addEventListener(
+      'click',
+      (e) => {
+        const s = (e.target as HTMLElement).closest<HTMLElement>('[data-slot]');
+        if (s) this.hand.bag.select(Number(s.dataset.slot));
+      },
+      { signal },
+    );
+    this.hand.events = {
+      chip: () => sfx('step'),
+      broke: (c, r, ch) => {
+        sfx(ch === 'r' ? 'break' : 'crumble');
+        this.burst(c * T + T / 2, r * T + T / 2, 8, ch === 'r' ? ['#3a3b4c', '#5c5d70'] : ['#3b2a1f', '#5a4030'], 60, 1, 0.4);
+      },
+      placed: () => sfx('land'),
+      took: () => sfx('blip'),
+    };
+  }
+
+  /** What the hand reads of the world this step (T-055). */
+  private handWorld(): HandWorld {
+    const map = this.grid.map;
+    const bodies = [this.player, ...this.foes.map((f) => f.hurtbox()).filter((b): b is Box => b !== null)];
+    return {
+      area: this.area,
+      tileSize: T,
+      player: this.player,
+      facing: this.pc.facing < 0 ? -1 : 1,
+      bodies,
+      floorAt: (c, r) => c >= 0 && c < map.cols && r >= 0 && r < map.rows && map.cell(c, r) !== Cell.Air,
+      editTile: (c, r, ch) => this.editTile(c, r, ch),
+    };
+  }
+
+  /** A tile dug or built (T-055): the map the painter reads, the cell physics reads, and the chunks to paint again. */
+  private editTile(c: number, r: number, ch: string): void {
+    setTile(this.area.tiles, c, r, ch);
+    this.grid.cells[r * this.area.cols + c] = cellOfTile(ch, this.area.theme);
+    // The tile's neighbours change their edges too; only these tiles are painted again (TD-040).
+    this.view.repaintTiles(c - 1, r - 1, c + 2, r + 2);
+  }
+
+  /** The hand's marks over the world: items lying about, the cursor and a breaking tile's cracks. */
+  private drawDig(camX: number, camY: number, t: number): void {
+    drawHand(this.r.ctx, this.art.dig, this.hand, this.hand.dropsIn(this.area.id), camX, camY, t, T);
+  }
+
+  /** The bag and crafting panel (T-055): what is carried, and what can be made from it. */
+  private openBag(note = ''): void {
+    const html = renderBag(this.hand.bag, note);
+    if (this.panelKind === 'bag') {
+      this.ui.replacePanel(html);
+      return;
+    }
+    if (this.ui.panelOpen) return;
+    this.loop.stop();
+    this.input.uiCapture = true;
+    this.input.clear();
+    this.mouseUse = false;
+    this.ui.openPanel(html, () => this.resume());
+    this.panelKind = 'bag';
+    sfx('open');
   }
 
   /** Strikes non-foe breakables (urns, hollow wall, Aurelheim barricades) after foes. */
@@ -1843,6 +1995,22 @@ export class Game {
     this.cam.x += (bounded - this.cam.x) * Math.min(1, dt * 7);
     this.cam.y = this.frameCamY(false, dt);
     if (this.area.outdoor) this.ui.setMinimapPlayer((p.x + p.w / 2) / (this.area.cols * T));
+
+    // The hand (T-055): dig, build and gather while the wanderer is free to act.
+    if (this.playerActive()) {
+      const pointer = this.pointer && !this.input.usingPad ? { x: this.pointer.x + this.cam.x, y: this.pointer.y + this.cam.y } : null;
+      this.hand.update(sdt, this.handWorld(), {
+        pointer,
+        stick: this.input.usingPad ? this.padAim : null,
+        use: this.mouseUse || inp.isDown('use'),
+        up: inp.isDown('up'),
+        down: inp.isDown('down'),
+      });
+    } else {
+      this.hand.cursor = null;
+      this.hand.mining = null;
+    }
+    this.hotbar.update(this.hand.bag, Boolean(this.area.editable) || this.hand.bag.entries().length > 0);
 
     const combatArea = this.area.theme === 'crypt' || this.area.theme === 'aurelheim';
     this.hud.update({

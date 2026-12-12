@@ -1,0 +1,207 @@
+/**
+ * The hand (T-055, D-048): what the wanderer does with the item in the selected hotbar slot. A cursor snaps to the
+ * tile under the mouse, or steps from the wanderer along the right stick, or (keys only) faces ahead; holding Use
+ * with the pick breaks the tile under it, and with a block places one, within reach. Broken tiles and the dig
+ * site's forage drop items that roll to the floor and are pulled in when the wanderer comes close. The blade keeps
+ * its own key: the hotbar holds tools, blocks and materials. No DOM: the host edits tiles and plays sounds.
+ */
+import { Bag, ITEMS, type ItemId } from './craft.ts';
+import { REACH, canPlace, digInfo, inReach, type Body } from './dig.ts';
+import type { AreaDef, AreaId } from '../world/types.ts';
+
+/** How fast placing repeats while Use is held (s), as a held click keeps building in the games this follows. */
+export const PLACE_REPEAT = 0.15;
+/** How close an item must come before it is pulled in, and how close before it is in the bag (px). */
+// Reach is a little more than the hand's, so what the pick breaks at full reach still comes to the bag (T-055 playtest).
+export const PULL = { reach: 88, take: 10, speed: 200 } as const;
+/** An item from a broken tile waits this long before it can be pulled in, so it is seen to fall (s). */
+export const DROP_SETTLE = 0.35;
+
+export interface Drop {
+  item: ItemId;
+  x: number;
+  y: number;
+  vy: number;
+  age: number;
+}
+
+/** What the hand reads of the world each step. */
+export interface HandWorld {
+  readonly area: AreaDef;
+  readonly tileSize: number;
+  readonly player: Body;
+  readonly facing: 1 | -1;
+  /** Everything a new block must not trap: the wanderer and the foes. */
+  readonly bodies: readonly Body[];
+  /** Whether tile (c, r) holds a body up (solid or one-way). */
+  floorAt(c: number, r: number): boolean;
+  /** Writes a tile and its cell, and marks the chunks it changes for painting again. */
+  editTile(c: number, r: number, ch: string): void;
+}
+
+/** What the player is doing with the hand this step. */
+export interface HandInput {
+  /** The pointer over the world in px, when the mouse aims. */
+  pointer: { x: number; y: number } | null;
+  /** The right stick (−1…1), when a gamepad aims. */
+  stick: { x: number; y: number } | null;
+  /** Use held: the mouse button, F, or the left trigger. */
+  use: boolean;
+  /** Keys only: Up or Down held turn the facing aim above or below. */
+  up: boolean;
+  down: boolean;
+}
+
+export interface HandEvents {
+  broke?(c: number, r: number, ch: string, item: ItemId): void;
+  placed?(c: number, r: number, ch: string): void;
+  chip?(c: number, r: number): void;
+  took?(item: ItemId): void;
+}
+
+export class Hand {
+  readonly bag = new Bag();
+  /** The tile the cursor is on, and whether Use would do something there. */
+  cursor: { c: number; r: number; ok: boolean } | null = null;
+  /** The tile being broken and how long it has been struck (s). */
+  mining: { c: number; r: number; t: number; time: number } | null = null;
+  private placeWait = 0;
+  private chipT = 0;
+  private readonly drops = new Map<AreaId, Drop[]>();
+  private readonly gathered = new Set<string>();
+  events: HandEvents = {};
+
+  /** The items lying in `area`. */
+  dropsIn(area: AreaId): readonly Drop[] {
+    return this.drops.get(area) ?? [];
+  }
+
+  /** On entering an area: its forage lies ready, except what was gathered before. */
+  enter(area: AreaDef): void {
+    const list = this.drops.get(area.id) ?? [];
+    area.forage?.forEach((f, i) => {
+      const key = `${area.id}:${i}`;
+      if (this.gathered.has(key)) return;
+      this.gathered.add(key);
+      if (f.item in ITEMS) list.push({ item: f.item as ItemId, x: f.x, y: f.y, vy: 0, age: DROP_SETTLE });
+    });
+    this.drops.set(area.id, list);
+    this.mining = null;
+    this.cursor = null;
+  }
+
+  /** Drops an item at (x, y) in `area`. */
+  drop(area: AreaId, item: ItemId, x: number, y: number): void {
+    const list = this.drops.get(area) ?? [];
+    list.push({ item, x, y, vy: -60, age: 0 });
+    this.drops.set(area, list);
+  }
+
+  /** The tile the cursor names this step, before reach is checked. */
+  aim(w: HandWorld, inp: HandInput): { c: number; r: number } {
+    const T = w.tileSize;
+    const p = w.player;
+    const cx = p.x + p.w / 2;
+    const pc = Math.floor(cx / T);
+    const feet = Math.floor((p.y + p.h - 1) / T);
+    if (inp.pointer) return { c: Math.floor(inp.pointer.x / T), r: Math.floor(inp.pointer.y / T) };
+    if (inp.stick && (inp.stick.x !== 0 || inp.stick.y !== 0)) {
+      const pr = Math.floor((p.y + p.h / 2) / T);
+      return { c: pc + Math.round(inp.stick.x * REACH.cols), r: pr + Math.round(inp.stick.y * REACH.rows) };
+    }
+    // Keys: the tile beneath the feet when Down is held, above the head with Up, else the one ahead at the
+    // wanderer's middle, or at the feet if that one is open.
+    if (inp.down) return { c: pc, r: feet + 1 };
+    if (inp.up) return { c: pc, r: Math.floor(p.y / T) - 1 };
+    const ahead = pc + w.facing;
+    const mid = Math.floor((p.y + p.h / 2) / T);
+    const held = this.bag.held;
+    const wantsTile = held !== null && ITEMS[held].use === 'tool';
+    if (wantsTile && !digInfo(w.area.tiles, ahead, mid) && digInfo(w.area.tiles, ahead, feet)) return { c: ahead, r: feet };
+    return { c: ahead, r: held !== null && ITEMS[held].use === 'block' ? feet : mid };
+  }
+
+  update(dt: number, w: HandWorld, inp: HandInput): void {
+    const T = w.tileSize;
+    const p = w.player;
+    const cx = p.x + p.w / 2;
+    const cy = p.y + p.h / 2;
+    this.placeWait = Math.max(0, this.placeWait - dt);
+    const { c, r } = this.aim(w, inp);
+    const held = this.bag.held;
+    const def = held ? ITEMS[held] : null;
+    const reach = inReach(c, r, cx, cy, T);
+    const editable = Boolean(w.area.editable);
+    let ok = false;
+    if (def?.use === 'tool') ok = editable && reach && digInfo(w.area.tiles, c, r) !== null;
+    else if (def?.use === 'block') ok = editable && reach && canPlace(w.area.tiles, c, r, T, w.bodies);
+    this.cursor = def && def.use !== 'material' ? { c, r, ok } : null;
+
+    if (!inp.use || !ok || !def) {
+      if (!inp.use || !this.mining || this.mining.c !== c || this.mining.r !== r) this.mining = null;
+    } else if (def.use === 'tool') {
+      const info = digInfo(w.area.tiles, c, r)!;
+      if (!this.mining || this.mining.c !== c || this.mining.r !== r) {
+        this.mining = { c, r, t: 0, time: info.time };
+        this.chipT = 0;
+      }
+      this.mining.t += dt;
+      this.chipT -= dt;
+      if (this.chipT <= 0) {
+        this.chipT = 0.12;
+        this.events.chip?.(c, r);
+      }
+      if (this.mining.t >= this.mining.time) {
+        const ch = w.area.tiles[r][c];
+        w.editTile(c, r, '.');
+        this.drop(w.area.id, info.drops, c * T + T / 2, r * T + T / 2);
+        this.events.broke?.(c, r, ch, info.drops);
+        this.mining = null;
+      }
+    } else if (def.use === 'block' && this.placeWait <= 0 && def.places && this.bag.take(def.id)) {
+      w.editTile(c, r, def.places);
+      this.placeWait = PLACE_REPEAT;
+      this.events.placed?.(c, r, def.places);
+    }
+
+    this.updateDrops(dt, w);
+  }
+
+  private updateDrops(dt: number, w: HandWorld): void {
+    const list = this.drops.get(w.area.id);
+    if (!list?.length) return;
+    const T = w.tileSize;
+    const p = w.player;
+    const px = p.x + p.w / 2;
+    const py = p.y + p.h / 2;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const d = list[i];
+      d.age += dt;
+      const dx = px - d.x;
+      const dy = py - (d.y - 4);
+      const dist = Math.hypot(dx, dy);
+      if (d.age >= DROP_SETTLE && dist < PULL.reach && this.bag.room(d.item) > 0) {
+        if (dist < PULL.take) {
+          this.bag.add(d.item);
+          list.splice(i, 1);
+          this.events.took?.(d.item);
+          continue;
+        }
+        d.x += (dx / dist) * PULL.speed * dt;
+        d.y += (dy / dist) * PULL.speed * dt;
+        d.vy = 0;
+        continue;
+      }
+      // Fall to the floor under it.
+      d.vy = Math.min(300, d.vy + 600 * dt);
+      const ny = d.y + d.vy * dt;
+      const c = Math.floor(d.x / T);
+      const below = Math.floor(ny / T);
+      if (d.vy > 0 && w.floorAt(c, below) && Math.floor((d.y - 0.01) / T) < below) {
+        d.y = below * T;
+        d.vy = 0;
+      } else if (!w.floorAt(c, Math.floor((ny - 1) / T))) d.y = ny;
+      else d.vy = 0;
+    }
+  }
+}
