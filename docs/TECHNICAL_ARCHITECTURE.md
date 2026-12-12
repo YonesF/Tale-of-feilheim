@@ -31,7 +31,7 @@ src/game/
   data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables), looks.ts (classes, looks and leans), skills.ts (the class skills)
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
-  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), camera.ts (the camera's height: cameraY, CAM_V, T-053), chunks.ts (the tile world in chunks: CHUNK, ChunkStore, T-054), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v1), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question)
+  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), camera.ts (the camera's height: cameraY, CAM_V, T-053), chunks.ts (the tile world in chunks: CHUNK, ChunkStore, T-054), craft.ts (items, recipes and the bag, T-055), dig.ts (what digs, reach, where a block may go, T-055), hand.ts (Hand: aiming, digging, placing, items pulled in, T-055), bag-ui.ts (the hotbar, the bag panel and the hand's marks, T-055), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v1), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
 src/scripts/             settings.ts (SettingsV1), sound.ts (volume buses), achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
@@ -190,7 +190,14 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
   painted in the area's own coordinates with what reaches into it from around, so the chunks fit without a seam.
   Chunks in view are painted before they are drawn. After drawing, one more within `CHUNK_AHEAD` (128 px) is painted
   ahead, and chunks farther than `CHUNK_KEEP` (384 px) are let go. `invalidateTiles()` makes chunks stale in both
-  layers. The cells stay one flat array per area (`AreaGrid.cells`).
+  layers, and `repaintTiles()` paints a few tiles again in place, clipped, in every chunk that is up to date (T-055).
+  The cells stay one flat array per area (`AreaGrid.cells`).
+- **The hand (D-048, T-055):** `Hand` (`systems/hand.ts`) holds the `Bag` (`systems/craft.ts`), the cursor, the tile
+  being worked and the items lying about per area. Each step `Game` passes it the input (the pointer in world pixels,
+  the right stick, Use, ↑ and ↓) and a `HandWorld`. In an `editable` area a tile it breaks or places goes through
+  `Game.editTile()`: the area's tile string (`setTile()`), the cell (`cellOfTile()`), then
+  `WorldRenderer.repaintTiles()` for the tile and its neighbours. `WorldRenderer` calls the host's `drawDig()` after
+  the entities in front, which draws the items, the cursor and the cracks (`drawHand()` in `systems/bag-ui.ts`).
 - **Hits:**
   - `PlayerCombat.resolveBlade()` checks `this.pc.bladeBox()` against every foe's `hurtbox()` in view and then invokes
     `Game.strikeBreakables()`, a thin dispatch that routes urns to `Loot.strikeUrns()` (T-024, D-028), the hollow wall
@@ -363,7 +370,7 @@ before content is built on it. Design: [design/DIGGING_AND_BUILDING.md](design/D
 | Camera | **Done** (D-046): `cameraY()` in `systems/camera.ts` keeps 15-row areas at the fixed height and frames taller ones; TD-019 paid | Follows the wanderer up and down with a dead zone and look-ahead, clamped to the area; 15-row areas keep today's framing | T-053 |
 | Tile storage | **Kept flat** (D-047): `AreaGrid.cells`, one `Uint8Array` of `cols × rows` per area, plus `dyn`; chunks index into it | Chunks of 32 × 32 tiles as the unit of caching, edits, saving, light and the painter's hashes, over cells kept in one array per area. D-047 departs here from the first proposal, cells and an edit layer in each chunk; the edit layer comes with T-055 and T-056 | T-054 |
 | Tile caches | **Done** (D-047): `WorldRenderer` paints the tiles and the crypt's back wall in chunks of 32 × 32 tiles as they near the view, paints a stale chunk again before drawing it, and lets far ones go | One cache per chunk, painted when it first nears the view and re-painted only when an edit touches it; far chunks are dropped | T-054 |
-| Terrain edits | None: the terrain is fixed | Digging and placing change a chunk's cells, re-autotile the neighbours and mark the chunk for re-painting; ward stone and warded places refuse edits | T-055 |
+| Terrain edits | **Done** (D-048): in an `editable` area the hand digs and places; an edit writes the tile string and `AreaGrid.cells` and re-paints the tile and its neighbours in place; ward stone and every other area refuse edits | Digging and placing change a chunk's cells, re-autotile the neighbours and mark the chunk for re-painting; ward stone and warded places refuse edits | T-055 |
 | Light | `Lighting` (`engine/light.ts`) cuts dithered discs from a darkness layer around each light | A coarse light grid per chunk, filled from torches, glowing tiles and the lantern and drawn with the same dither; foes of the dark read it | T-057 |
 | World data | Tile strings written by hand per area in `world/areas.ts` and the realm folders | Set pieces stay written by hand; the deterministic world painter fills the land around them from a fixed seed, and tests pin each chunk's hash | T-059 |
 | Saves | Save v1: flags, relics, souls, chests and the last shrine | Save v2 adds the player's edits per chunk (run-length encoded), placed light and the map seen, with a migration from v1 | T-056, T-058 |
@@ -371,19 +378,19 @@ before content is built on it. Design: [design/DIGGING_AND_BUILDING.md](design/D
 **Budgets** `[VALIDATE]` in T-060's perf scenes, on the development PC and with its CPU throttled 4×
 ([production/PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md)):
 
-- Re-painting one chunk after an edit takes under 2 ms, and a frame re-paints at most one chunk. A probe in T-054,
-  before anything edits terrain, measured a full chunk at about 1 ms of script at full speed and 5–7 ms with the CPU
-  throttled 4×. An edit at a chunk's corner would re-paint up to four chunks a layer at once (TD-040). Painting ahead
-  stays at one chunk a frame.
+- Re-painting after an edit takes under 2 ms, and a frame re-paints at most one chunk. A probe in T-054 measured a
+  full chunk at about 1 ms of script at full speed and 5–7 ms with the CPU throttled 4×; in T-055 the frame after an
+  edit in the Old Well took 24.6 ms at 4× with whole chunks marked stale, and 1.12 ms (worst 2.7 ms) once only the
+  edited tiles were painted again (TD-040). Painting ahead stays at one chunk a frame.
 - Updating the light grid after an edit takes under 1 ms.
 - The frame budget holds while digging, building and running through the world.
 - A save holding a long session's edits stays under 1 MB in browser storage.
 
 ## Constraints `[LIMITATION]`
 
-- **Whole chunks re-painted after an edit:** since T-054 the tiles are painted in chunks of 32 × 32 tiles near the
-  view (D-047), so one canvas no longer limits an area's size. But an edit makes whole chunks stale, and with the CPU
-  throttled 4× a full chunk takes longer than the 2 ms budget (TD-040). Every area made so far is 15 rows tall.
+- **Edits re-paint a window of tiles:** since T-055 an edit paints again only the tile and its eight neighbours, in
+  place. That is exact for the dig site's tiles, but not for every theme: the crypt's back-wall pillars read their whole
+  column, and Aurelheim's ledge posts and depth shading reach further (TD-040). Those areas are warded today.
 - **One save,** in browser storage.
 - **Canvas 2D on the main thread,** with no workers. T-012 measured every benchmark scene within budget on the
   development PC and with its CPU throttled 4× ([DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md#performance-baseline)),

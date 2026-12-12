@@ -34,6 +34,10 @@ src/main.ts
  │       ├─ systems/render.ts ── generated/atlas.ts, data/player.ts, systems/chunks.ts, engine/core.ts (types), engine/physics.ts (types), engine/feel.ts (types), engine/light.ts (types), combat/foes.ts (types), combat/types.ts (types), world/types.ts (types), systems/player.ts (types), systems/combat.ts (types), systems/pickups.ts (types), systems/traps.ts (types), systems/arena.ts (types), systems/area.ts (types), aurelheim/index.ts (types) (WorldRenderer, frameKey, tileHash, WorldRendererHost; no browser globals)
  │       ├─ systems/camera.ts ── data/freeze.ts (pure: the camera's height, T-053)
  │       ├─ systems/chunks.ts (pure, no imports: the tile world in chunks, T-054)
+ │       ├─ systems/craft.ts (pure, no imports: items, recipes and the bag, T-055)
+ │       ├─ systems/dig.ts ── engine/physics.ts (types), world/types.ts (types) (pure: what digs, reach, where a block goes, T-055)
+ │       ├─ systems/hand.ts ── systems/craft.ts, systems/dig.ts, world/types.ts (types), engine/physics.ts (types) (pure: the hand, T-055)
+ │       ├─ systems/bag-ui.ts ── generated/dig.ts, systems/craft.ts, systems/hand.ts (types) (hotbar DOM, bag panel HTML, the hand's marks, T-055)
  │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types), engine/gamepad.ts, systems/widgets.ts
  │       ├─ systems/hud.ts ── data/relics.ts, generated/atlas.ts
  │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts, systems/prompts.ts
@@ -91,6 +95,9 @@ tests/*.test.ts (incl. rng.test.ts) ── data/*, combat/registry.ts, combat/fo
   `VerticalCam` that `Game` passes in. It takes the area's size, the tile size and the view's height on each call.
 - `systems/chunks.ts` (D-047) is pure: no browser globals and no imports. It knows tile and pixel geometry and which
   chunks of a layer are painted, never a canvas: `WorldRenderer` paints the chunks and hands them in.
+- `systems/craft.ts`, `systems/dig.ts` and `systems/hand.ts` (D-048) are pure: no browser globals. The hand reads the
+  world through `HandWorld` (the area, the wanderer, the bodies, `floorAt()`, `editTile()`) and reports through its
+  `events`; `Game` supplies both and owns the input, sounds and the re-painting.
 - Aurelheim reaches `Game` only through its bundle object and the same `World` API.
 - Area files are pure data builders.
 
@@ -172,7 +179,7 @@ flowchart LR
 | 16 | Desktop packaging spike | Save adapter, input | Proves the Steam path early (M3); the integration itself waits for M9 |
 
 `[PROPOSED]` (D-043, D-044) The open-world re-plan puts the world engine first in M2. The vertical camera (T-053)
-and the chunked tile world (T-054) are done (D-046, D-047); the chunks are needed by digging and placing (T-055), light
+and the chunked tile world (T-054) are done (D-046, D-047), and so is digging and placing (T-055, D-048); the chunks are needed by light
 (T-057) and the world painter (T-059); Save v2 (T-056) needs the edits, and the explored map and travel (T-058) need Save v2. The proving
 ground (T-060) needs them all. Orders 9–12 follow in M2's second stage, where building, homes and the town's services
 also need digging and placing, quests and the item model. Descent assembly (order 13) moves to M5.

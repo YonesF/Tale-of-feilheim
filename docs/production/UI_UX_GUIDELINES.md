@@ -58,7 +58,12 @@ checks: [T-046](../features/T-046-capes.md).
   5 s cooldown. Its `aria-label` reads "Rising Arc ready (R)" or "Rising Arc recharging".
 - **Touch:** a Skill pad named after the skill (Arc, Step, Bolt, Bash) sits left of Strike; it dims while the skill
   recharges. The actions are a 3 × 2 grid; below 420 px wide the pads shrink so the walk pad and the five actions fit.
-- **Prompts:** the Controls lists have a row for the skill (`R`, `LB or LT`, Skill), and the fight tips end with it.
+- **Prompts:** the Controls lists have a row for the skill (`R`, `LB`, Skill), and the fight tips end with it. Since
+  T-055 they also list the hand: use the held item (the left mouse button or F; LT aimed with the right stick), choose a
+  hotbar slot (1–9 or the wheel; the D-pad's ↑ and ↓) and the bag (I; a press of the right stick) (D-048).
+- **The hotbar** (T-055): nine slots centred along the bottom, each with its key number, the item's icon and its count;
+  the slot in hand has a gold edge. It shows in an editable area or once something is carried, and is hidden on touch
+  for now (TD-041).
 - **Creator:** the class caption names its skill.
 
 Existing saves enter play directly, including saves from before appearance choices existed. The start route

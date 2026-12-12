@@ -3,6 +3,44 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: Dig and place v1 (T-055)
+
+### Added
+
+- The Old Well (`src/game/world/well.ts`), down a well in Feilheim's square: the first area that can be dug and built,
+  with sticks and stones to gather, ward stone that never breaks and a sealed Ember Order chamber (D-048).
+- `src/game/systems/craft.ts` (items, recipes, the bag and its 9-slot hotbar), `src/game/systems/dig.ts` (what digs,
+  reach, where a block may go, edges) and `src/game/systems/hand.ts` (aiming, digging, placing, items pulled in), all
+  pure; `src/game/systems/bag-ui.ts` (the hotbar, the bag panel and the hand's marks over the world).
+- The dig site's art in its own sheet: `scripts/art/dig.ts` → `public/art/dig.png` and `src/generated/dig.ts`.
+- New tiles `d`, `r`, `w` and `p`; `editable` and `forage` on an area; the `cave` theme.
+- Controls: hold the left mouse button or F to use the held item, I for the bag, 1–9 and the wheel for the hotbar; on
+  a gamepad LT, the right stick, the D-pad's ↑ and ↓ and a press of the right stick.
+- `WorldRenderer.repaintTiles()`: an edit paints again only its tiles, in place (TD-040).
+- `tests/craft.test.ts` (8), `tests/hand.test.ts` (5) and a repaint test in `tests/render.test.ts`.
+- TD-041 (no hand on touch); T-063 (crafting v2) and T-064 (the hand on touch) in the queue.
+
+### Changed
+
+- The pick is crafted from gathered sticks and stones, and the held item is used at a cursor, as the owner chose
+  (D-048), in place of the design doc's found pick and strike-digging.
+- LT uses the held item instead of casting the class skill, which keeps LB (D-035's layout, changed by D-048). The
+  Controls lists, the gamepad tests and smoke's gamepad list follow.
+- `tests/balance-baseline.json` re-recorded for the kingdom's well door: one more entity and one more roll from the
+  seeded stream. With the door taken out, the old baseline matched exactly.
+- Docs: `docs/features/T-055-dig-and-place.md`, `docs/DECISION_LOG.md` (D-048; D-047's flat cells accepted by the
+  owner), `docs/TECHNICAL_DEBT.md` (TD-040, TD-041), `docs/TECHNICAL_ARCHITECTURE.md`, `docs/SYSTEM_DEPENDENCIES.md`,
+  `docs/production/TESTING_AND_QA.md`, `docs/production/UI_UX_GUIDELINES.md`, `docs/CURRENT_TASKS.md`,
+  `docs/DEVELOPMENT_STATUS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`,
+  `docs/design/DIGGING_AND_BUILDING.md`, `docs/design/CRAFTING_AND_UPGRADES.md`, `docs/design/INVENTORY_SYSTEM.md`,
+  `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+`npm run check` clean; `npm test` 245/245; build OK; smoke 13/13; `measure` exact twice; 5 breaks caught;
+`npm run perf` within budget at 1× and 4×; the frame after an edit 1.12 ms at 4× CPU (24.6 ms before
+`repaintTiles()`); a headless playtest of the whole loop with no errors.
+
 ## 2026-12-12: The chunked tile world (T-054)
 
 ### Added

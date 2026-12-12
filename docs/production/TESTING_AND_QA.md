@@ -172,6 +172,25 @@ The knight barks' only cover: no `npm run measure` trace draws a bark (TD-036, T
 - `keepOnly()` lets go of chunks that do not meet the rectangle, at both edges of a seam, sizing the cut last chunk by
   its own tiles.
 
+**`tests/craft.test.ts`:** (T-055, D-048)
+
+- the items, the recipes and the bag: stacks fill the first empty hotbar slot, the last one empties its slot, the
+  selection wraps, crafting takes the inputs and refuses short of them;
+- `digInfo()`, `inReach()`, `canPlace()` (air inside the area, a neighbour to lean on, never into a body or ward stone)
+  and `edgeMask()` on small maps.
+
+**`tests/hand.test.ts`:** (T-055)
+
+- the pick breaks soil in 0.3 s and rock in 0.6 s while Use is held on one tile, and letting go or moving resets it;
+- nothing breaks out of reach, in ward stone, or in an area that is not `editable`;
+- a block places every 0.15 s, only where it may go, and the slot empties with the last one;
+- the keys aim ahead, below and above, the stick steps out by reach and the mouse wins;
+- items fall to the floor, wait, are pulled in from 88 px and land in the bag; forage lies ready once.
+
+**`tests/render.test.ts`, the repaint (T-055):** `repaintTiles()` makes no canvas, leaves a stale chunk alone, and
+paints the tiles into a painted chunk with an absolute transform, clipped and cleared, with the same draws as a whole
+paint of that range.
+
 **`tests/combat.test.ts`:**
 
 - drives `PlayerCombat` (`src/game/systems/combat.ts`) with a stub `CombatHost`, real `Feel`, real `PlayerController`,

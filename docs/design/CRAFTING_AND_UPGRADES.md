@@ -5,8 +5,11 @@ Single source of truth for upgrading gear, enchanting, crafting and salvaging. C
 
 ## Today `[IMPLEMENTED]`
 
-Nothing. The Blacksmith NPC exists in Feilheim (at the `smith` landmark), but only opens the portfolio arsenal panel.
-Relics cannot be improved.
+Crafting by hand, since T-055 (D-048): the bag makes a stone pick from 3 sticks and 3 stones, and 2 planks from a
+stick (`src/game/systems/craft.ts`, [DIGGING_AND_BUILDING.md](DIGGING_AND_BUILDING.md)). The owner's direction is that
+tools, blocks and items are made from gathered materials, and rare weapons are found in dungeons. Benches and more
+recipes are T-063. Gear is not upgraded yet: the Blacksmith NPC exists in Feilheim (at the `smith` landmark), but only
+opens the portfolio arsenal panel, and relics cannot be improved.
 
 ## Proposed design `[PROPOSED]`
 

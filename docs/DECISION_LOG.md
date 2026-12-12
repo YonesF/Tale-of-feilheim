@@ -61,7 +61,8 @@ owner answers; the linked `Q-###` asks the question.
 | D-044 | 2026-12-12 | Feilheim, far larger, to dig into and build on: the surface grown, strata below, terrain that can be dug and built on except the story's warded places; a vertical camera, a chunked world and Save v2 | Approved |
 | D-045 | 2026-12-12 | The town's buildings become services: the Guild's tasks, the Smithy, the Archive, Memories, a store; the portfolio panels go | Approved |
 | D-046 | 2026-12-12 | The vertical camera: areas one view tall keep the fixed height; taller ones frame the floor underfoot 68% down the view, hold through jumps, follow falls with a look-ahead and keep the wanderer clear of the edges (`systems/camera.ts`, T-053) | Implemented |
-| D-047 | 2026-12-12 | The chunked tile world: the tiles and the crypt's back wall are painted in chunks of 32 × 32 tiles as they near the view; the cells stay one array per area, a departure from the proposed per-chunk storage (`systems/chunks.ts`, T-054) | Implemented |
+| D-047 | 2026-12-12 | The chunked tile world: the tiles and the crypt's back wall are painted in chunks of 32 × 32 tiles as they near the view; the cells stay one array per area, a departure from the proposed per-chunk storage (`systems/chunks.ts`, T-054) | Implemented; the flat cells accepted by the owner |
+| D-048 | 2026-12-12 | Crafting and the hand: tools and building blocks are made from gathered materials, rare weapons are found; the held item is used at a cursor within reach from a hotbar; the first dig site is the Old Well under Feilheim (`systems/craft.ts`, `dig.ts`, `hand.ts`, `world/well.ts`, T-055) | Implemented |
 
 ### D-001: A standalone game project
 
@@ -916,7 +917,9 @@ The places stay; the portfolio panels go.
 ### D-047: The chunked tile world (T-054)
 
 - **Approval:** the owner approved a chunked world as part of D-044 on 2026-12-12. This records how T-054 builds it,
-  with one departure from the design the architecture proposed: the cells stay in one array per area.
+  with one departure from the design the architecture proposed: the cells stay in one array per area. The owner
+  accepted that departure on 2026-12-12, answering "Yes, start T-055" to "Accept keeping the cells flat (D-047) and
+  start T-055?".
 - **What:**
   - `src/game/systems/chunks.ts`, pure: `CHUNK` (32 tiles), `CHUNK_AHEAD` (128 px), `CHUNK_KEEP` (384 px),
     `chunkTiles()`, `forEachChunkIn()` and `ChunkStore`. The store keeps the painted chunks of one layer, each with
@@ -947,6 +950,45 @@ The places stay; the portfolio panels go.
     re-paints up to four chunks a layer in one frame. With the CPU throttled 4×, a full chunk takes longer than the
     2 ms budget (TD-040); T-055 measures real edits.
   - `measure` names each frame's tile draws by chunk, and `browser.chunkTrace` pins the seams and the painting ahead.
+  - *(Updated in T-055: an edit now re-paints only the tiles it touched, in place, with `repaintTiles()`. Marking whole
+    chunks stale cost 25 ms a frame at 4× CPU in the dig site; TD-040.)*
+
+### D-048: Crafting and the hand (T-055)
+
+- **Approval:** the owner's answers to T-055's questions on 2026-12-12, in their words:
+  - Where to dig: "A new dig site (Recommended)": a new pocket of soil and rock under Feilheim, reached through an old
+    well, while the town, the crypt and Aurelheim stay warded. T-060 grows it.
+  - The pick: "There should be a whole build function, so you need to find sticks and stones etc and build an
+    pickaxe, take huge insparation from Minecraft, Corekeeper and especially terarria, The rare weapons you find in
+    the dungeons meanwhile items etc you have to build,"
+  - Placing: "Exactly same as terraria and corekeeper".
+  - Edits before Save v2: "Kept until you reload (Recommended)".
+- **What:**
+  - **Crafting.** Tools, blocks and pieces are made from gathered materials; rare weapons are found in dungeons, not
+    made. v1 has five items (stick, stone, soil, plank, the stone pick) and two hand recipes (the pick from 3 sticks and
+    3 stones; 2 planks from 1 stick) in `systems/craft.ts`. Benches and more recipes are T-063.
+  - **The hand.** The held item is used where a cursor points, within reach (5 columns and 4 rows from the wanderer's
+    middle): a tool works a tile over its time (soil 0.3 s, rock 0.6 s, plank 0.15 s) and drops its material, and a
+    block is placed where it may go, one every 0.15 s while held. Broken tiles and the forage fall, wait 0.35 s and fly
+    to the bag from 88 px. A 9-slot hotbar holds what is carried, stacks of 99.
+  - **Controls.** Mouse: hold the left button at the cursor; the wheel, 1–9 or a click choose a slot. Keys: F uses the
+    item ahead (↑ above the head, ↓ below the feet); I opens the bag. Gamepad: LT uses, aimed with the right stick; the
+    D-pad's ↑ and ↓ step through the hotbar; pressing the right stick opens the bag. This changes D-035's layout: LT no
+    longer casts the class skill, which keeps LB. Touch has no hand yet (TD-041, T-064).
+  - **The dig site.** The Old Well (`world/well.ts`, 64 × 48 tiles, theme `cave`, `editable`) below a well door at
+    column 50 of the town square: soil and rock with caves, a root cave, ward stone around the shaft and landing, and a
+    sealed chamber of the Ember Order deep below. Ten sticks and stones lie on its floors.
+  - **What may change.** Only an area marked `editable` takes edits, and in it ward stone (`w`) never breaks. New
+    tiles: `d` soil, `r` rock, `w` ward stone (solid) and `p` plank (one-way).
+  - **Within the flat cells (D-047).** An edit writes the area's tile strings and `AreaGrid.cells`, and re-paints the
+    tile and its eight neighbours in place (`WorldRenderer.repaintTiles()`).
+  - **Inspiration, not imitation.** The genre's mechanics only; names, art and look are the game's own.
+- **Replaces:** the design doc's "the pick is found in the Awakening Grounds", its digging with the strike and the
+  Plunge, and a building mode on a held button. The blade stays a weapon.
+- **Consequences:**
+  - The bag, the forage taken and every edit last until reload; Save v2 (T-056) keeps them.
+  - `measure`'s baseline was re-recorded for the kingdom's new door, which takes one roll from the seeded stream.
+  - Touch players cannot dig or build yet (TD-041).
 
 ### D-014: Seeded randomness for gameplay (T-011)
 

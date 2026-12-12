@@ -10,10 +10,15 @@ darkness, and the homes of the townsfolk who restore Feilheim. The direction is 
 
 - Terrain is fixed. The only tiles that change are dynamic ones: crumbling slabs, the hollow wall, and Aurelheim's
   barricades and gate (`AreaGrid`, `src/game/systems/area.ts`).
-- Every area is 15 rows tall. Since T-053 the camera follows the wanderer up and down in taller areas (D-046), but
-  none is built yet. Since T-054 the tiles are painted in chunks of 32 × 32 tiles as they near the view, and
-  `WorldRenderer.invalidateTiles()` makes the chunks an edit touches stale, to be painted again (D-047). Nothing edits
-  the terrain yet.
+- Since T-053 the camera follows the wanderer up and down in areas taller than the view (D-046). Since T-054 the tiles
+  are painted in chunks of 32 × 32 tiles as they near the view (D-047).
+- **Since T-055 the wanderer digs and builds in the Old Well** (D-048, [feature doc](../features/T-055-dig-and-place.md)),
+  a pocket of soil and rock reached through a well in Feilheim's square (`src/game/world/well.ts`). Sticks and stones
+  lie on its floors; the bag crafts a stone pick from 3 of each, and 2 planks from a stick. The held item is used at a
+  cursor within reach: the pick breaks soil in 0.3 s and rock in 0.6 s, dropping it, and a block is placed where it
+  may lean on a neighbour. Ward stone frames the shaft, the landing and a sealed Ember Order chamber and never breaks;
+  every other area stays unchangeable. Edits, the bag and the forage last until reload (Save v2 is T-056). An edit
+  re-paints only the tiles it touched (`WorldRenderer.repaintTiles()`).
 - The crypt is dark, cut by the lantern and by dithered discs of light (`Lighting`, `src/game/engine/light.ts`).
 
 ## Principles `[PROPOSED]`
@@ -41,7 +46,11 @@ Few materials, each with a use (R-P1). The strata are in [WORLD_BUILDING.md](WOR
 | Basalt | The Gate Below | 3 | Late building |
 | Ward stone | Around the story's places | Never | — |
 
-## Tools and controls `[PROPOSED]`
+## Tools and controls
+
+*(Superseded in part by D-048: the pick is crafted from gathered sticks and stones, not found; the held item is used
+at a cursor within reach from a hotbar, by the mouse, F, or LT and the right stick, not by the strike or a building
+mode. The tiers and blast powder below stay proposals. What T-055 built is in "Today" above.)*
 
 - **The pick** is found in the Awakening Grounds in the first minutes. The Smithy raises its tier (iron, emberforged,
   gate-steel) with ore and souls; each tier cuts harder rock. Blast powder, sold by the Miner, clears a small area of

@@ -5,8 +5,13 @@ Single source of truth for how items are stored, shown and managed. What items a
 
 ## Today `[IMPLEMENTED]`
 
-There is no inventory. The save keeps three plain lists: `relics` (ids), `chests` (opened) and `read` (lore). The
-HUD shows owned relics as icons. Flasks heal the moment they are picked up, and souls are a counter.
+The save keeps three plain lists: `relics` (ids), `chests` (opened) and `read` (lore). The HUD shows owned relics as
+icons. Flasks heal the moment they are picked up, and souls are a counter.
+
+Since T-055 (D-048) there is a **bag** of materials and tools with a 9-slot **hotbar** (`Bag` in
+`src/game/systems/craft.ts`): stacks of 99, the pick alone in its slot, the first empty slot taking a new item, and
+1–9, the wheel or the D-pad choosing the slot in hand. The bag panel (I) lists what is carried and crafts. It is not
+saved until T-056, and relics, souls and flasks stay outside it.
 
 ## Proposed design `[PROPOSED]`
 
