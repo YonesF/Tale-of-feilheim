@@ -8,8 +8,11 @@
 /** Tiles along each side of a chunk. */
 export const CHUNK = 32;
 
-/** How far beyond the view (px) chunks are painted ahead of need, at most one a frame. */
+/** How far beyond the view (px) chunks are painted ahead of need, a band of rows a frame (T-071). */
 export const CHUNK_AHEAD = 128;
+
+/** Rows of a chunk painted ahead of need in one frame (T-071, TD-043): a chunk takes CHUNK / BAND_ROWS frames. */
+export const BAND_ROWS = 8;
 
 /** How far beyond the view (px) painted chunks are kept; farther ones are let go. */
 export const CHUNK_KEEP = 384;

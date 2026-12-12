@@ -3,6 +3,24 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: Chunks ahead painted a band a frame (T-071, TD-043)
+
+### Changed
+
+- A chunk of tiles nearing the view is painted 8 rows a frame instead of all at once (`src/game/systems/render.ts`,
+  `BAND_ROWS` in `chunks.ts`); one needed before it is whole is finished on the spot. In the Undercroft at 4× CPU the
+  frames over 16.7 ms fell from 7 of 1,800 (worst 40 ms) to 0–1 (worst 10–21 ms).
+- `measure` checks that bands give the same pixels as the whole area; its chunk trace is re-recorded.
+
+### Found
+
+- TD-045: two or three stalls of 100–170 ms per 30 s walking the Wildlands in headless Edge, not garbage collection or
+  canvas churn; open until profiled on a real GPU.
+
+### Verified
+
+- `npm run check` clean; `npm test` 308; build OK; `measure` exact; smoke 13/13; the 4× CPU probe above.
+
 ## 2026-12-12: Pixel type everywhere, the world behind the title (T-070, D-055)
 
 ### Changed

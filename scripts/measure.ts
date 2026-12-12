@@ -4781,6 +4781,9 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
             const hash = hashCanvasPixels(whole);
             const joined = hashCanvasPixels(vw.paintWhole(layer, true));
             if (joined !== hash) throw new Error('renderTrace: ' + key + ' ' + layer + ': chunks ' + joined + ', whole ' + hash);
+            // T-071: and as chunks painted a band of rows at a time, as those ahead of the view are.
+            const banded = hashCanvasPixels(vw.paintWhole(layer, 'bands'));
+            if (banded !== hash) throw new Error('renderTrace: ' + key + ' ' + layer + ': bands ' + banded + ', whole ' + hash);
             return hash;
           };
           const tileStr = layerStr('fore');
@@ -6115,6 +6118,12 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       vw.paintChunk = (layer, cx, cy) => {
         paints.push(frame + ':' + kind + ':' + layer + ' ' + cx + ',' + cy);
         return origPaint(layer, cx, cy);
+      };
+      // T-071: a chunk ahead is painted a band at a time; it counts as painted on the frame its first band is.
+      const origBand = vw.paintBand.bind(vw);
+      vw.paintBand = (layer, cx, cy, canvas, row) => {
+        if (kind === 'a' && row === cy * 32) paints.push(frame + ':' + kind + ':' + layer + ' ' + cx + ',' + cy);
+        return origBand(layer, cx, cy, canvas, row);
       };
       const origTend = vw.tendChunks.bind(vw);
       vw.tendChunks = (x, y) => {

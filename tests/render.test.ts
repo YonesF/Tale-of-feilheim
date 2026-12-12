@@ -2457,7 +2457,7 @@ test('each chunk draws what the whole area draws over it, across both seams, in 
   }
 });
 
-test('render() paints the chunks it draws, one more ahead each frame, lets far ones go and repaints stale ones (T-054)', () => {
+test('render() paints the chunks it draws, one more ahead a band a frame, lets far ones go and repaints stale ones (T-054, T-071)', () => {
   const rig = makeRig(); // a 320 × 216 view
   const body = rig.body;
   const look = (x: number, y: number) => {
@@ -2478,8 +2478,15 @@ test('render() paints the chunks it draws, one more ahead each frame, lets far o
     // Chunk canvases only (they start by moving to the chunk); the vignettes are made on the first frame too.
     return rig.createdCanvases
       .slice(before)
-      .filter((k) => k.ctx.log[0]?.startsWith('translate('))
+      .filter((k) => k.ctx.log[0]?.startsWith('translate(') || (k.ctx.log[0] === 'save' && k.ctx.log.some((e) => e.startsWith('setTransform('))))
       .map((k) => `${k.width}x${k.height}`);
+  };
+  // A chunk ahead is painted a band of rows a frame (T-071): step() runs frames until it is whole and has joined.
+  const pendingOf = () => (rig.view as unknown as { pending: unknown }).pending;
+  const step = () => {
+    const out = frame();
+    for (let i = 0; i < 16 && pendingOf(); i++) out.push(...frame());
+    return out;
   };
   const held = (s: WorldRenderer['tileChunks']) => {
     const out: string[] = [];
@@ -2496,20 +2503,20 @@ test('render() paints the chunks it draws, one more ahead each frame, lets far o
 
   // The view [100, 420) × [200, 416) lies in chunk (0, 0); 128 px ahead it reaches (1, 0), (0, 1) and (1, 1).
   look(100, 200);
-  assert.deepEqual(frame(), ['512x512', '512x512'], 'the chunk in view, then one ahead');
+  assert.deepEqual(step(), ['512x512', '512x512'], 'the chunk in view, then one ahead');
   const first = rig.view.tileChunks.fresh(0, 0) as unknown as FakeCanvas;
   assert.deepEqual(blits(), [`${first.id}:100,200,320,216,0,0`]);
   assert.deepEqual(held(rig.view.tileChunks), ['0,0', '1,0']);
-  assert.deepEqual(frame(), ['512x512']);
-  assert.deepEqual(frame(), ['512x512']);
-  assert.deepEqual(frame(), [], 'nothing left to paint ahead');
+  assert.deepEqual(step(), ['512x512']);
+  assert.deepEqual(step(), ['512x512']);
+  assert.deepEqual(step(), [], 'nothing left to paint ahead');
   assert.deepEqual(held(rig.view.tileChunks), ['0,0', '1,0', '0,1', '1,1']);
   assert.deepEqual(blits(), [`${first.id}:100,200,320,216,0,0`], 'the same canvas is drawn again');
 
   // Far down and right: the view [1280, 1600) × [1064, 1280) meets (2, 2) and the cut (3, 2); chunks more than 384 px
   // away go; (2, 1) is painted ahead.
   look(1280, 1064);
-  assert.deepEqual(frame(), ['512x256', '64x256', '512x512']);
+  assert.deepEqual(step(), ['512x256', '64x256', '512x512']);
   const c22 = rig.view.tileChunks.fresh(2, 2) as unknown as FakeCanvas;
   const c32 = rig.view.tileChunks.fresh(3, 2) as unknown as FakeCanvas;
   assert.deepEqual(blits(), [`${c22.id}:256,40,256,216,0,0`, `${c32.id}:0,40,64,216,256,0`]);
@@ -2518,13 +2525,13 @@ test('render() paints the chunks it draws, one more ahead each frame, lets far o
   // An edit at tile (70, 70) makes (2, 2) stale: it is painted again before it is drawn; (3, 2) is not.
   rig.view.invalidateTiles(70, 70, 71, 71);
   assert.deepEqual(held(rig.view.tileChunks), ['1,1', '2,2!', '3,2', '2,1']);
-  assert.deepEqual(frame(), ['512x256', '64x512'], 'the stale chunk, then (3, 1) ahead');
+  assert.deepEqual(step(), ['512x256', '64x512'], 'the stale chunk, then (3, 1) ahead');
   const c22b = rig.view.tileChunks.fresh(2, 2) as unknown as FakeCanvas;
   assert.notEqual(c22b.id, c22.id);
   assert.deepEqual(blits(), [`${c22b.id}:256,40,256,216,0,0`, `${c32.id}:0,40,64,216,256,0`]);
   // A stale chunk out of view and beyond the look ahead waits until it is needed.
   rig.view.invalidateTiles(40, 40, 41, 41);
-  assert.deepEqual(frame(), []);
+  assert.deepEqual(step(), []);
   assert.deepEqual(held(rig.view.tileChunks), ['1,1!', '2,2', '3,2', '2,1', '3,1']);
 
   // In the crypt the back wall is chunked too: drawn first, painted on demand; ahead, the tiles come before it.
@@ -2533,17 +2540,17 @@ test('render() paints the chunks it draws, one more ahead each frame, lets far o
   rig.view.buildCaches();
   assert.equal(rig.view.tileChunks.size + rig.view.backChunks.size, 0, 'a new area starts empty');
   look(100, 200);
-  assert.deepEqual(frame(), ['512x512', '512x512', '512x512']);
+  assert.deepEqual(step(), ['512x512', '512x512', '512x512']);
   const [b, t] = blits();
   assert.equal(b.split(':')[0], String((rig.view.backChunks.fresh(0, 0) as unknown as FakeCanvas).id));
   assert.equal(t.split(':')[0], String((rig.view.tileChunks.fresh(0, 0) as unknown as FakeCanvas).id));
   assert.deepEqual([held(rig.view.tileChunks), held(rig.view.backChunks)], [['0,0', '1,0'], ['0,0']]);
-  for (let i = 0; i < 6; i++) frame();
+  for (let i = 0; i < 6; i++) step();
   assert.deepEqual([held(rig.view.tileChunks), held(rig.view.backChunks)], [['0,0', '1,0', '0,1', '1,1'], ['0,0', '1,0', '0,1', '1,1']]);
   // An edit there makes its chunk stale in both layers; both are painted again, the back wall first.
   rig.view.invalidateTiles(5, 5, 6, 6);
   assert.deepEqual([held(rig.view.tileChunks), held(rig.view.backChunks)], [['0,0!', '1,0', '0,1', '1,1'], ['0,0!', '1,0', '0,1', '1,1']]);
-  assert.deepEqual(frame(), ['512x512', '512x512']);
+  assert.deepEqual(step(), ['512x512', '512x512']);
   assert.deepEqual([held(rig.view.tileChunks), held(rig.view.backChunks)], [['0,0', '1,0', '0,1', '1,1'], ['0,0', '1,0', '0,1', '1,1']]);
 
   // Outside the crypt there is no back wall; an area whose caches were not readied draws no tiles; nor does any after
@@ -2551,14 +2558,14 @@ test('render() paints the chunks it draws, one more ahead each frame, lets far o
   rig.state.area = tall;
   rig.view.buildCaches();
   look(100, 200);
-  frame();
+  step();
   assert.equal(rig.view.backChunks.size, 0);
   rig.state.area = makeArea(Array.from({ length: 15 }, () => '#'.repeat(40)), { id: 'hall', theme: 'interior' });
-  assert.deepEqual(frame(), []);
+  assert.deepEqual(step(), []);
   assert.deepEqual(blits(), []);
   rig.state.area = tall;
   rig.view.dropCaches();
-  assert.deepEqual(frame(), []);
+  assert.deepEqual(step(), []);
   assert.deepEqual(blits(), []);
   assert.equal(rig.view.tileChunks.size + rig.view.backChunks.size, 0);
 });

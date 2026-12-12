@@ -24,7 +24,7 @@ import type { AreaGrid } from './area.ts';
 import type { ClassSkills } from './skills.ts';
 import { STATIONS, edgeMask } from './dig.ts';
 import { iconFrame } from './bag-ui.ts';
-import { CHUNK, CHUNK_AHEAD, CHUNK_KEEP, ChunkStore, chunkCols, chunkRows, chunkTiles, forEachChunkIn } from './chunks.ts';
+import { BAND_ROWS, CHUNK, CHUNK_AHEAD, CHUNK_KEEP, ChunkStore, chunkCols, chunkRows, chunkTiles, forEachChunkIn } from './chunks.ts';
 import type {
   AuBark,
   AuBarricade,
@@ -221,6 +221,11 @@ export class WorldRenderer {
   readonly backChunks = new ChunkStore<HTMLCanvasElement>();
   /** The area the chunks were readied for: nothing is drawn from them in any other. */
   private chunkArea: AreaDef | null = null;
+  /**
+   * The chunk being painted ahead of the view a band of rows at a time (T-071, TD-043): a chunk full of ground cost up
+   * to 40 ms in one frame at 4× CPU; spread over frames it costs a few each. It joins its store only when whole.
+   */
+  private pending: { layer: ChunkLayer; cx: number; cy: number; canvas: HTMLCanvasElement; row: number } | null = null;
   private ceilGrad: CanvasGradient | null = null;
   private ceilGradY = Number.NaN;
   private vignette: HTMLCanvasElement | null = null;
@@ -249,6 +254,7 @@ export class WorldRenderer {
   /** Releases cached area canvases on teardown. */
   dropCaches(): void {
     this.chunkArea = null;
+    this.pending = null;
     this.tileChunks.reset(0, 0);
     this.backChunks.reset(0, 0);
   }
@@ -269,6 +275,7 @@ export class WorldRenderer {
     const a = this.host.area;
     if (!a) return;
     this.chunkArea = a;
+    this.pending = null;
     this.tileChunks.reset(a.cols, a.rows);
     this.backChunks.reset(a.cols, a.rows);
   }
@@ -278,6 +285,8 @@ export class WorldRenderer {
    * again before it is next drawn. An edit's caller passes every tile whose look it may change (T-055).
    */
   invalidateTiles(c0: number, r0: number, c1: number, r1: number): void {
+    // A half-painted chunk may hold the old tiles: start it again.
+    this.pending = null;
     this.tileChunks.invalidate(c0, r0, c1, r1);
     this.backChunks.invalidate(c0, r0, c1, r1);
   }
@@ -292,6 +301,7 @@ export class WorldRenderer {
     const a = this.host.area;
     if (!a) return;
     const T = this.tileSize;
+    this.pending = null;
     forEachChunkIn(c0 * T, r0 * T, (c1 - c0) * T, (r1 - r0) * T, a.cols, a.rows, T, (cx, cy) => {
       const ch = chunkTiles(cx, cy, a.cols, a.rows);
       const x0 = Math.max(c0, ch.c0);
@@ -318,10 +328,11 @@ export class WorldRenderer {
 
   /**
    * Paints a whole layer of the area into one canvas (for checks and tools; small areas only): in one pass, or
-   * (`fromChunks`) chunk by chunk, each painted on its own and drawn into place. Both give the same pixels.
+   * (`fromChunks`) chunk by chunk, each painted on its own and drawn into place, or (`'bands'`, T-071) chunk by chunk
+   * a band of rows at a time, as chunks ahead of the view are painted. All give the same pixels.
    * The back wall exists only in the crypt; elsewhere there is nothing to paint.
    */
-  paintWhole(layer: ChunkLayer, fromChunks = false): HTMLCanvasElement | null {
+  paintWhole(layer: ChunkLayer, fromChunks: boolean | 'bands' = false): HTMLCanvasElement | null {
     const a = this.host.area;
     if (!a || (layer === 'back' && a.theme !== 'crypt')) return null;
     const T = this.tileSize;
@@ -333,23 +344,57 @@ export class WorldRenderer {
       return c;
     }
     for (let cy = 0; cy < chunkRows(a.rows); cy++) {
-      for (let cx = 0; cx < chunkCols(a.cols); cx++) g.drawImage(this.paintChunk(layer, cx, cy), cx * CHUNK * T, cy * CHUNK * T);
+      for (let cx = 0; cx < chunkCols(a.cols); cx++) g.drawImage(this.paintChunk(layer, cx, cy, fromChunks === 'bands'), cx * CHUNK * T, cy * CHUNK * T);
     }
     return c;
   }
 
-  /** Paints chunk (cx, cy) of a layer into a canvas of its own, cut to the area. */
-  private paintChunk(layer: ChunkLayer, cx: number, cy: number): HTMLCanvasElement {
+  /**
+   * Paints chunk (cx, cy) of a layer into a canvas of its own, cut to the area: whole, or (`bands`, T-071) a band of
+   * BAND_ROWS rows at a time, each clipped to its rows, which gives the same pixels (measure's joined-chunks check).
+   */
+  private paintChunk(layer: ChunkLayer, cx: number, cy: number, bands = false): HTMLCanvasElement {
     const a = this.host.area!;
     const T = this.tileSize;
     const { c0, r0, c1, r1 } = chunkTiles(cx, cy, a.cols, a.rows);
     const c = this.host.createCanvas((c1 - c0) * T, (r1 - r0) * T);
+    if (bands) {
+      for (let row = r0; row < r1; row += BAND_ROWS) this.paintBand(layer, cx, cy, c, row);
+      return c;
+    }
     const g = c.getContext('2d')!;
     g.imageSmoothingEnabled = false;
     // Painted in the area's own coordinates; the canvas keeps only the chunk.
     g.translate(-c0 * T, -r0 * T);
     this.paintTiles(g, layer, c0, r0, c1, r1);
     return c;
+  }
+
+  /** Paints rows [row, row + BAND_ROWS) of chunk (cx, cy) into its canvas, clipped to those rows (T-071). */
+  private paintBand(layer: ChunkLayer, cx: number, cy: number, canvas: HTMLCanvasElement, row: number): void {
+    const a = this.host.area!;
+    const T = this.tileSize;
+    const { c0, r0, c1, r1 } = chunkTiles(cx, cy, a.cols, a.rows);
+    const end = Math.min(r1, row + BAND_ROWS);
+    const g = canvas.getContext('2d')!;
+    g.save();
+    g.imageSmoothingEnabled = false;
+    g.setTransform(1, 0, 0, 1, -c0 * T, -r0 * T);
+    g.beginPath();
+    g.rect(c0 * T, row * T, (c1 - c0) * T, (end - row) * T);
+    g.clip();
+    this.paintTiles(g, layer, c0, row, c1, end);
+    g.restore();
+  }
+
+  /** The pending chunk (T-071) if it is (layer, cx, cy), painted to the end now: it is needed this frame. */
+  private finishPending(layer: ChunkLayer, cx: number, cy: number): HTMLCanvasElement | null {
+    const p = this.pending;
+    if (!p || p.layer !== layer || p.cx !== cx || p.cy !== cy) return null;
+    const { r1 } = chunkTiles(cx, cy, this.host.area!.cols, this.host.area!.rows);
+    for (; p.row < r1; p.row += BAND_ROWS) this.paintBand(layer, cx, cy, p.canvas, p.row);
+    this.pending = null;
+    return p.canvas;
   }
 
   /**
@@ -597,7 +642,7 @@ export class WorldRenderer {
     const T = this.tileSize;
     const span = CHUNK * T;
     forEachChunkIn(camX, camY, w, h, a.cols, a.rows, T, (cx, cy) => {
-      const chunk = store.fresh(cx, cy) ?? store.put(cx, cy, this.paintChunk(layer, cx, cy));
+      const chunk = store.fresh(cx, cy) ?? store.put(cx, cy, this.finishPending(layer, cx, cy) ?? this.paintChunk(layer, cx, cy));
       const x0 = cx * span;
       const y0 = cy * span;
       const sx = Math.max(0, camX - x0);
@@ -618,15 +663,35 @@ export class WorldRenderer {
     if (!a || a !== this.chunkArea) return;
     const { w, h } = this.r;
     const T = this.tileSize;
-    let painted = false;
-    const ahead = (layer: ChunkLayer, store: ChunkStore<HTMLCanvasElement>) =>
-      forEachChunkIn(camX - CHUNK_AHEAD, camY - CHUNK_AHEAD, w + 2 * CHUNK_AHEAD, h + 2 * CHUNK_AHEAD, a.cols, a.rows, T, (cx, cy) => {
-        if (painted || store.fresh(cx, cy)) return;
-        store.put(cx, cy, this.paintChunk(layer, cx, cy));
-        painted = true;
-      });
-    ahead('fore', this.tileChunks);
-    if (a.theme === 'crypt') ahead('back', this.backChunks);
+    // One band of the pending chunk a frame (T-071); a chunk is whole after CHUNK / BAND_ROWS frames, then joins.
+    const p = this.pending;
+    if (p) {
+      const store = p.layer === 'fore' ? this.tileChunks : this.backChunks;
+      if (store.fresh(p.cx, p.cy)) this.pending = null;
+      else {
+        this.paintBand(p.layer, p.cx, p.cy, p.canvas, p.row);
+        p.row += BAND_ROWS;
+        if (p.row >= chunkTiles(p.cx, p.cy, a.cols, a.rows).r1) {
+          store.put(p.cx, p.cy, p.canvas);
+          this.pending = null;
+        }
+      }
+    } else {
+      let started = false;
+      const ahead = (layer: ChunkLayer, store: ChunkStore<HTMLCanvasElement>) =>
+        forEachChunkIn(camX - CHUNK_AHEAD, camY - CHUNK_AHEAD, w + 2 * CHUNK_AHEAD, h + 2 * CHUNK_AHEAD, a.cols, a.rows, T, (cx, cy) => {
+          if (started || store.fresh(cx, cy)) return;
+          const { c0, r0, c1, r1 } = chunkTiles(cx, cy, a.cols, a.rows);
+          const canvas = this.host.createCanvas((c1 - c0) * T, (r1 - r0) * T);
+          // Its first band now, the rest on the frames after.
+          this.paintBand(layer, cx, cy, canvas, r0);
+          if (r0 + BAND_ROWS >= r1) store.put(cx, cy, canvas);
+          else this.pending = { layer, cx, cy, canvas, row: r0 + BAND_ROWS };
+          started = true;
+        });
+      ahead('fore', this.tileChunks);
+      if (a.theme === 'crypt') ahead('back', this.backChunks);
+    }
     this.tileChunks.keepOnly(camX - CHUNK_KEEP, camY - CHUNK_KEEP, w + 2 * CHUNK_KEEP, h + 2 * CHUNK_KEEP, T);
     this.backChunks.keepOnly(camX - CHUNK_KEEP, camY - CHUNK_KEEP, w + 2 * CHUNK_KEEP, h + 2 * CHUNK_KEEP, T);
   }
