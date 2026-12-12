@@ -31,7 +31,7 @@ src/game/
   data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables), looks.ts (classes, looks and leans), skills.ts (the class skills)
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
-  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v1), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question)
+  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), camera.ts (the camera's height: cameraY, CAM_V, T-053), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v1), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
 src/scripts/             settings.ts (SettingsV1), sound.ts (volume buses), achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
@@ -106,11 +106,11 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
 ## World data model (`src/game/world/types.ts`)
 
 - **`AreaDef`** fields:
-  - `id`, `name`, `subtitle`, and `cols` × `rows` (every area has 15 rows);
+  - `id`, `name`, `subtitle`, and `cols` × `rows` (every area made so far has 15 rows; taller ones scroll, T-053);
   - `tiles`: one ASCII string per row;
   - `outdoor`, `theme` (`kingdom`, `interior`, `crypt`, `aurelheim`);
   - `entities`: a list of `EntityDef`;
-  - `spawns`: named x positions;
+  - `spawns`: named x positions, and optional `spawnRows`: the row each spawn looks down from for its floor (T-053);
   - optional: `landmarks`, `dark`, `groups` (how many members of each random group appear), `sky`, and `arena`
     (trigger x, gate columns, rows).
 - **`EntityDef`**:
@@ -178,6 +178,12 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
   text), behind a Node-safe `WorldRendererHost` (injecting canvas creation) and `WorldRendererDeps` (sharing `Game`'s
   live engine and system instances). `Game.render(alpha = 1)` delegates to `this.view.render(alpha)`, and `resize()`,
   `enter()` and `destroy()` call `dropVignettes()`, `dropCeilingGradient()` and `dropCaches()` at their exact hooks.
+- **Camera height:** pure `cameraY()` and its parts in `src/game/systems/camera.ts` (D-046, T-053). Areas one view tall
+  (`VIEW_ROWS`, 15) keep the fixed height (`fixedCamY()`). In taller ones the camera frames the floor the wanderer
+  stood on (`VerticalCam.anchor`) at `CAM_V.feetAt`, holds still through jumps, follows falls with a look-ahead, keeps
+  its margins and stays inside `camYBounds()`. `Game` holds `camV`, calls `frameCamY()` in `enter()`, `resize()` and
+  every step, and keeps `prev.camY` for `WorldRenderer`'s interpolation; foes more than 200 px above or below a tall
+  area's view rest.
 - **Hits:**
   - `PlayerCombat.resolveBlade()` checks `this.pc.bladeBox()` against every foe's `hurtbox()` in view and then invokes
     `Game.strikeBreakables()`, a thin dispatch that routes urns to `Loot.strikeUrns()` (T-024, D-028), the hollow wall
@@ -346,7 +352,7 @@ before content is built on it. Design: [design/DIGGING_AND_BUILDING.md](design/D
 
 | Part | Today | Target | Task |
 | --- | --- | --- | --- |
-| Camera | `cam.y` fixed per area by `camY()`; 15 rows (TD-019) | Follows the wanderer up and down with a dead zone and look-ahead, clamped to the area; 15-row areas keep today's framing | T-053 |
+| Camera | **Done** (D-046): `cameraY()` in `systems/camera.ts` keeps 15-row areas at the fixed height and frames taller ones; TD-019 paid | Follows the wanderer up and down with a dead zone and look-ahead, clamped to the area; 15-row areas keep today's framing | T-053 |
 | Tile storage | `AreaGrid.cells`, one `Uint8Array` of `cols × rows` per area, plus `dyn` | Chunks of 32 × 32 tiles, each with its cells and an edit layer; an area is a grid of chunks | T-054 |
 | Tile caches | `WorldRenderer.buildCaches()` paints one canvas `cols × 16` px wide per area (tiles and back wall) | One cache per chunk, painted when it first nears the view and re-painted only when an edit touches it; far chunks are dropped | T-054 |
 | Terrain edits | None: the terrain is fixed | Digging and placing change a chunk's cells, re-autotile the neighbours and mark the chunk for re-painting; ward stone and warded places refuse edits | T-055 |
@@ -364,7 +370,9 @@ before content is built on it. Design: [design/DIGGING_AND_BUILDING.md](design/D
 
 ## Constraints `[LIMITATION]`
 
-- **Areas are one screen tall** (15 rows) and the camera never scrolls vertically (TD-019; D-044 lifts it in T-053).
+- **One tile cache per area:** since T-053 an area may be taller than the view, but its tiles and its back wall are
+  each still painted into one canvas as large as the area until the chunked world (T-054), so tall areas stay small
+  until then. Every area made so far is 15 rows tall.
 - **One save,** in browser storage.
 - **Canvas 2D on the main thread,** with no workers. T-012 measured every benchmark scene within budget on the
   development PC and with its CPU throttled 4× ([DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md#performance-baseline)),

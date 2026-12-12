@@ -62,7 +62,7 @@ realm framework is in [REALM_DESIGN.md](REALM_DESIGN.md); lore and characters in
 | ID | Rule | Status |
 | --- | --- | --- |
 | W-1 | Each realm is a unique destination (R-W1). Aurelheim shows the standard: its own palette, tiles, foes, music, traversal pieces and boss | `[APPROVED]` |
-| W-2 | Every area is 15 tiles tall and is read horizontally (TD-019) | `[LIMITATION]` today. Lifting it is approved (D-044, T-053) |
+| W-2 | Every area is 15 tiles tall and is read horizontally (TD-019) | `[PARTIAL]`: the engine scrolls taller areas since T-053 (D-046; TD-019 paid), but every area built so far is 15 tiles tall; the first tall ones come with the proving ground (T-060) |
 | W-3 | Secrets are hinted from inside the world: the crow points at the illusory wall; a cracked wall glints | `[IMPLEMENTED]` |
 | W-4 | Shrines are the realm's rest points: they heal, set the respawn and anchor descents | `[IMPLEMENTED]` |
 | W-5 | The world is handcrafted and the same in every game; randomness lives in descents, loot and events (R-R2) | `[APPROVED]` (D-043) |

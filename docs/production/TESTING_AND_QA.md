@@ -11,7 +11,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1, player settings, gamepad input, control prompts, seeded RNG, font licences, Aurelheim's knight barks, one-way platforms | `[IMPLEMENTED]`, 154 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, the character creator (T-045), the main menu (T-047), the Cloakwright's stall (T-046), every class skill (T-048), movement, Map/Esc panel, Esc pause menu → Return to title → second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + 4 pause views + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), pause menu / settings / persistence / live reduced-motion & screen-shake / panel-key & held-Esc checks, and full gamepad play/menus/prompts/focus-rings/disconnect, no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008, T-009, T-010, T-045, T-047 |
-| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames), seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes), 6-segment seeded obstacle trace (`372` frames), 8-segment seeded interaction trace (`81` frames) and full-descent seed replay (`browser.seedTrace`, 3 fresh pages) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-011, T-023–T-028, T-032, T-033 |
+| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames), seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes), 6-segment seeded obstacle trace (`372` frames), 8-segment seeded interaction trace (`81` frames), full-descent seed replay (`browser.seedTrace`, 3 fresh pages) and the camera trace in a 48-row cavern (`browser.cameraTrace`) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-011, T-023–T-028, T-032, T-033, T-053 |
 | Performance benchmark | `npm run perf` (`scripts/perf.ts`, headless Chromium/Edge over CDP) | Frame rate, update and render times and the worst frame in the five benchmark scenes at 1× and 4× CPU, a save write's time, and `loop.perf` against the frames' own timings | `[IMPLEMENTED]` (T-012); budgets reported, not enforced |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
 | Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
@@ -49,6 +49,8 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
     `crypt()`);
   - `groundBelow()`, `solidAt()` and `groundAt()` across ceilings, `OneWay`, `Solid`, `Air`, fallthrough (`rows × T`),
     all four corners and all four out-of-bounds edges (including `x`-edge checks winning over `r < 0`);
+  - `groundBelow(x, fromRow)` looking down from a spawn row in a 30-row area, taller than the view, and from rows `0`,
+    `3` and `5` (T-053);
   - hollow wall reset from `flags.ossuary`, one hit per swing via `atk.hit` holding `cracked`, all four strict
     `overlap()` edges of a single `'X'` tile pinned to `1 px`, each of rows `3`, `4` and `5` hittable on its own, all
     9 `hitWall()` effects in exact order with exact arguments, shatter at `BLADE.crackedWallHits` (3), and
@@ -142,6 +144,21 @@ The knight barks' only cover: no `npm run measure` trace draws a bark (TD-036, T
 - `drawAurelheimCombatFx()` on a recording fake 195 art pixels wide (a portrait phone) wraps King Aldric's longest
   bark onto two lines one `BARK_LINE` apart, on one pill that grows by a line and stays inside the view; 421 px wide,
   the same bark stays one line on a `BARK_PILL_H` pill.
+
+**`tests/camera.test.ts`:** (T-053)
+
+- areas one view tall keep the fixed height the game used before, at four view heights, indoors and outdoors, and
+  `cameraY()` keeps them there whatever the wanderer does;
+- a tall area's bounds run from its top (a strip of sky outdoors) down to the fixed height; an area one view tall
+  pins both;
+- a snap frames the floor 68% down the view on a whole pixel (317 px for a floor at row 30 in a 240 px view), and the
+  bounds win near the top and bottom;
+- an ordinary jump (`PHYS.jump`, `PHYS.gravity`) never moves the camera;
+- landing on a higher floor eases the camera up without overshooting and settles exactly on the new framing;
+- a fall is followed: the anchor follows the feet, the feet stay above the bottom margin, and the look-ahead reaches
+  `leadMax` at `PHYS.maxFall`;
+- 200 random runs keep the camera inside its bounds, the head below the top margin and the feet above the bottom
+  margin, unless the area's own top or bottom is in view.
 
 **`tests/combat.test.ts`:**
 
@@ -282,10 +299,12 @@ One-way platforms (`Cell.OneWay`) under bodies, foes and dropped souls, through 
 - drives `WorldRenderer`, `frameKey()` and `tileHash()` (`src/game/systems/render.ts`) with a stub `WorldRendererHost`,
   real `Feel`, shared `Body`, recording fakes for `Renderer`/`CanvasRenderingContext2D`, `Lighting`, `Particles`,
   `PlayerController`, `Loot`, `Traps`, `BossArena`, `AreaGrid` and offscreen canvas creation, using hand-made `AreaDef`s
-  and real `crypt()` (`src/game/world/crypt.ts`) with atlas rects taken from `FRAMES` (25 tests):
+  and real `crypt()` (`src/game/world/crypt.ts`) with atlas rects taken from `FRAMES` (26 tests):
   - early return before the first area, pass ordering across all four themes and `isAu` gating (`au !== null`);
   - camera `alpha` clamping (`[0, 1]`), interpolation, both rounding modes (`camFollows` true vs false) and `Feel`
     shake offset;
+  - the camera's height eased between steps from `prev.camY`, and held at the current height when a harness's `prev`
+    has no `camY` (T-053);
   - gating for lantern, fog, dark vignette, interaction prompt (`near`, `uiBusy`, `isTouch`, `usingPad` drawing
     `pad-prompt.png` even when `isTouch` is true and hiding under `uiBusy`, door vs non-door offset,
     and bob speed at `t = 0.6` distinguishing `sin(t × 5)` from `sin(t × 4)`), wound sting (`hurtFlash`, `dying`
@@ -596,6 +615,13 @@ exiting non-zero on any mismatch:
   every pre-arena foe, remaining urns, trial relic chest, Guardian through both phases). Fails unless `g.seed` equals
   `?seed=`, zero draws strayed, cosmetic `Math.random()` was exercised, runs A and B match in every field, and run C's
   trace differs from A's; records `replay` (A) and `otherSeed` (C) in `tests/balance-baseline.json`.
+- **Camera trace (browser, a fresh page after the seed replay; T-053, D-046):** `browser.cameraTrace` builds a 50 × 48
+  crypt cavern through the dev harness (it never ships): a top floor with a shaft, a plank ledge at row 20 and a
+  skeleton on the floor 36 rows down. The wanderer enters at the top, walks into the shaft and falls, waits, jumps, is
+  set on the ledge and enters again from row 20 (`spawnRows`), and the view is resized. It records the camera at each
+  phase, the closest the head and feet came to the view's edges, whether `prev.camY` tracked the camera every step,
+  and whether the skeleton changed at all, its state timer included, during the `345` steps it was more than 200 px
+  below the view.
 
 - `[PROPOSED]` Run `npm run measure` before and after every change to gameplay code (refactors such as T-006 and
   T-023–T-028 should keep an exact match; intentional balance changes update `tests/balance-baseline.json` via

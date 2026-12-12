@@ -22,7 +22,7 @@ for the crypt's back wall), T-041 (tests for Aurelheim's tiles, posts and shadin
 measured), T-043 (Aurelheim's sky, mountains, soil and walls repainted), T-044 (classes and the wanderer's look), T-045
 (the "Start your adventure" screen), T-047 (the main menu), T-046 (capes bought with souls), T-048 (a skill for
 each class), T-049 (Aurelheim's characters, effects and props repainted), T-050 (Aurelheim's backdrops repainted), T-051 ("Start your adventure" redrawn in pixels) and T-052 (the open-world direction recorded; D-043–D-045) are done, so M1's acceptance criteria are met and its P2 clean-ups are finished.
-**Next: Stage 4, T-053, the start of M2's world engine.** Q-004, Q-005 and Q-016 in Stage 2 come before M2's second
+**Stage 4 has begun: T-053, the vertical camera (D-046), is done. Next: T-054, the chunked tile world.** Q-004, Q-005 and Q-016 in Stage 2 come before M2's second
 stage; T-014 and T-017 in Stage 3 wait on Q-013 and TD-014.
 Update this line when a stage or a milestone is done.
 

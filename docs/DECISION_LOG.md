@@ -60,6 +60,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-043 | 2026-12-12 | The open-world direction: one handcrafted, interconnected Feilheim opened by abilities and knowledge, with seeded descents kept for later behind the Gate Below; the roadmap re-planned | Approved |
 | D-044 | 2026-12-12 | Feilheim, far larger, to dig into and build on: the surface grown, strata below, terrain that can be dug and built on except the story's warded places; a vertical camera, a chunked world and Save v2 | Approved |
 | D-045 | 2026-12-12 | The town's buildings become services: the Guild's tasks, the Smithy, the Archive, Memories, a store; the portfolio panels go | Approved |
+| D-046 | 2026-12-12 | The vertical camera: areas one view tall keep the fixed height; taller ones frame the floor underfoot 68% down the view, hold through jumps, follow falls with a look-ahead and keep the wanderer clear of the edges (`systems/camera.ts`, T-053) | Implemented |
 
 ### D-001: A standalone game project
 
@@ -889,6 +890,27 @@ The places stay; the portfolio panels go.
   - The CV and portrait files stay in the repository until the owner decides about them (D-024).
   - The stores need the item model and an inventory (T-021); the Guild's tasks need quests v1
     ([design/QUEST_SYSTEM.md](design/QUEST_SYSTEM.md)).
+
+### D-046: The vertical camera (T-053)
+
+- **Approval:** the owner approved a vertical camera and taller areas on 2026-12-12 as the world engine's first step
+  (D-044, answering Q-008). The framing below is how T-053 carries that out; the owner judges its feel in the proving
+  ground (T-060) `[VALIDATE]`.
+- **What:** `src/game/systems/camera.ts`, pure, with every number in `CAM_V`:
+  - Areas one view tall (15 rows, `VIEW_ROWS`) keep the fixed height exactly. Only taller areas get the vertical
+    camera.
+  - It frames the floor the wanderer last stood on 68% down the view (`feetAt`), so a third of the view shows what
+    lies below.
+  - Jumps do not move it: the floor it frames changes only on landing, or when the wanderer drops below it.
+  - A fall past that floor is followed, with up to 48 px of look-ahead at full fall speed.
+  - The head never comes within 56 px of the top, nor the feet within 40 px of the bottom.
+  - It eases at 6 per second and settles within 0.25 px; entering, respawning and resizing snap it.
+  - In tall areas, foes more than 200 px above or below the view rest, as foes 200 px to the side always have.
+  - `AreaDef.spawnRows` gives a spawn the row it looks down from for its floor.
+- **Consequences:**
+  - TD-019 is paid. `measure`'s earlier traces are unchanged, and `browser.cameraTrace` pins the framing.
+  - Tuning the feel changes `CAM_V` and re-records `browser.cameraTrace`.
+  - Tile caches stay one canvas per area until T-054, so tall areas stay small until then.
 
 ### D-014: Seeded randomness for gameplay (T-011)
 

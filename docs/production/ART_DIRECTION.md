@@ -59,7 +59,7 @@ New realms add a palette of their own, but keep these meanings.
 
 | Thing | Size |
 | --- | --- |
-| Tile | 16×16 px; every area is 15 tiles tall |
+| Tile | 16×16 px; a view is at most 15 tiles tall, and areas may be taller (T-053) |
 | Hero | 20×24 px frame; 10×22 px collision body |
 | Bonfire | 32×36 px |
 | Items and icons | Inventory items 16×16; journey landmarks 24×24 |

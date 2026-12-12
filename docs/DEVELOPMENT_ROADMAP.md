@@ -85,7 +85,7 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 | Field | Content |
 | --- | --- |
 | Status | **In progress** (T-001, T-015, T-002–T-013, T-016, T-018–T-020, T-023–T-051 done; M1 criteria 1–9 met, with real controller `[VALIDATE]` on 6–7) |
-| Next tasks | M2 starts with T-053 (D-043, D-044), in [CURRENT_TASKS.md](CURRENT_TASKS.md); T-014 waits on Q-013 and T-017 on the owner (TD-014) |
+| Next tasks | M2 has started: T-053 is done and T-054 is next (D-043, D-044), in [CURRENT_TASKS.md](CURRENT_TASKS.md); T-014 waits on Q-013 and T-017 on the owner (TD-014) |
 
 ## M2: Vertical slice, Feilheim complete (Phase 2)
 
@@ -98,7 +98,7 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 
 **Deliverables, first stage: the world engine** ([TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#open-world-engine-proposed-d-044)):
 
-- T-053 a vertical camera and areas taller than 15 rows (Q-008, TD-019).
+- T-053 a vertical camera and areas taller than 15 rows (Q-008, TD-019). **Done** 2026-12-12 (D-046).
 - T-054 a chunked tile world, with render caches per chunk.
 - T-055 digging and placing v1: ward stone, autotiled edges, a materials bag.
 - T-056 Save v2: the player's terrain edits, with a migration from v1.
@@ -143,8 +143,8 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 | Field | Content |
 | --- | --- |
 | Risks | Canvas 2D cost of re-painting chunks on edits; the save's size in browser storage; edits that break the fairness rules (R-C5, R-C6); scope (hold the slice to the town, its surface and one stratum); art throughput for tiles and their edges (Q-012); the economy of souls and materials |
-| Status | Not started |
-| Next tasks (at the start) | T-053, then T-054–T-060 in [CURRENT_TASKS.md](CURRENT_TASKS.md); the slice's tasks are defined once the proving ground stands |
+| Status | In progress: T-053 done 2026-12-12 |
+| Next tasks | T-054, then T-055–T-060 in [CURRENT_TASKS.md](CURRENT_TASKS.md); the slice's tasks are defined once the proving ground stands |
 
 ## M3: RPG progression depth (Phase 3)
 

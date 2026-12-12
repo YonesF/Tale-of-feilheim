@@ -30,7 +30,8 @@ before building anything.
 | | | | | |
 
 - A sketch of the route, with an ASCII map like the one in WORLD_BUILDING.
-- Areas may be taller than 15 rows once T-053 lands (D-044); until then they are 15 rows tall.
+- Areas may be taller than 15 rows (T-053, D-046). Give each spawn in a tall area a `spawnRows` entry, so it looks
+  for its floor below that row, and keep tall areas small until the chunked world (T-054).
 
 ## 4. Components checklist (REALM_DESIGN)
 

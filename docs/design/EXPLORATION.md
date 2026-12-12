@@ -7,7 +7,8 @@ digging, building and light are in [DIGGING_AND_BUILDING.md](DIGGING_AND_BUILDIN
 
 ## Today `[IMPLEMENTED]`
 
-- Every area is one screen tall and read left to right (TD-019). The kingdom and the crypt are mostly flat.
+- Every area is one screen tall and read left to right. The engine scrolls taller areas since T-053 (D-046), but none
+  is built yet. The kingdom and the crypt are mostly flat.
 - **Secrets:** the illusory wall (the crow hints at it) and the hollow wall to the ossuary.
 - **Rewards off the path:** the `secret` chest, three relic chests, 5 lore tablets in the crypt and 8 in Aurelheim.
 - **Movement:** run, jump, one air dash and the class skill. Nothing new is learned, so nothing opens up.

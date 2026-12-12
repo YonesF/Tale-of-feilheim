@@ -3,6 +3,37 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: The vertical camera and taller areas (T-053)
+
+### Added
+
+- `src/game/systems/camera.ts`: the camera's height (D-046). Areas one view tall keep the fixed height; in taller
+  areas the camera frames the floor the wanderer stands on, holds still through jumps, follows falls with a
+  look-ahead and keeps the wanderer clear of the view's edges.
+- `AreaDef.spawnRows` (`src/game/world/types.ts`): the row a spawn in a tall area looks down from for its floor.
+- `tests/camera.test.ts` (8 tests), and `browser.cameraTrace` in `scripts/measure.ts`: a 50 × 48 cavern built
+  through the dev harness.
+
+### Changed
+
+- `src/game/game.ts`: the camera's height comes from `cameraY()` on entering, resizing and every step; `prev.camY`;
+  the view is capped at `VIEW_ROWS`; foes far above or below a tall area's view rest.
+- `src/game/systems/render.ts` eases the camera's height between steps; `src/game/systems/area.ts` adds
+  `groundBelow(x, fromRow)`.
+- `tests/area.test.ts` and `tests/render.test.ts` (one test each), `tests/balance-baseline.json` (`browser.cameraTrace`
+  added, nothing else changed).
+- Docs: `docs/features/T-053-vertical-camera.md`, `docs/DECISION_LOG.md` (D-046), `docs/TECHNICAL_DEBT.md` (TD-019
+  paid), `docs/TECHNICAL_ARCHITECTURE.md`, `docs/SYSTEM_DEPENDENCIES.md`, `docs/production/TESTING_AND_QA.md`,
+  `docs/production/ART_DIRECTION.md`, `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, the design docs `EXPLORATION`, `DIGGING_AND_BUILDING`
+  and `WORLD_BUILDING`, `docs/templates/REALM_TEMPLATE.md`, `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 224/224 pass; each of the 12 breaks `C1`–`C12` fails a test.
+- `npm run measure`: exact match, with `browser.cameraTrace` the only addition; each of the 6 breaks `G1`–`G6` fails
+  it. `npm run smoke`: 13/13 pass. `npm run build`: OK.
+
 ## 2026-12-12: The open-world direction (T-052)
 
 ### Added
