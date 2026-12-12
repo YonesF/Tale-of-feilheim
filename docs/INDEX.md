@@ -20,6 +20,7 @@ during each milestone, and what to look up only when needed. Every session also 
 | --- | --- |
 | [PROJECT_VISION.md](PROJECT_VISION.md) | Mission, the identity of the game, design pillars, genre position, target audience |
 | [PROJECT_AUDIT.md](PROJECT_AUDIT.md) | The audit of 2026-12-07: what exists, strengths, weaknesses, what to keep and what to change. A dated snapshot, never updated |
+| [PLAYER_EXPERIENCE_AUDIT.md](PLAYER_EXPERIENCE_AUDIT.md) | The player-experience audit of 2026-12-12: what holds a player from the first minute to a hundred hours, each finding tested or assumed. A dated snapshot, never updated |
 | [CORE_DESIGN_RULES.md](CORE_DESIGN_RULES.md) | Non-negotiable design rules every feature must follow |
 | [GAME_DESIGN_DOCUMENT.md](GAME_DESIGN_DOCUMENT.md) | The game as a whole: core loop, structure, how the systems fit together (links to the system docs) |
 | [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) | Phases, milestones M0–M9, their acceptance criteria and dependencies |

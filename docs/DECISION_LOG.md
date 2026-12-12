@@ -975,6 +975,7 @@ The places stay; the portfolio panels go.
 | Q-013 | **The 3 portfolio achievements** (`cartographer`, `eclipse`, `old-words`). | Re-create `eclipse` and `old-words` as secrets inside the game; drop `cartographer` or redefine it as "visit every region" | T-014; M9 achievements |
 | Q-015 | **Assists.** Offer accessibility assists (game speed, longer invulnerability, less damage) without locking content or achievements? | Yes, in M8 | M8 |
 | Q-016 | **Growth** (D-022, D-043). Should the wanderer grow from what they find and master (techniques, tools, heart shards, ember vessels, relics) instead of Kindling, levels bought with souls? | Yes: growth from discovery, with souls spent on goods, services and upgrades ([design/PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md#growth-in-the-open-world-proposed-d-043-q-016)) | M2 progression |
+| Q-017 | **The Old Wanderer's first lines** (D-045). Rewrite them now, ahead of the services, so that the first words a player reads point into the world (the light under the mausoleum, what sleeps below) instead of introducing the developer? | Yes, now, with the owner approving the words ([PLAYER_EXPERIENCE_AUDIT.md](PLAYER_EXPERIENCE_AUDIT.md#proposals-for-the-owner)) | Nothing; the first minute |
 
 ### Answered questions
 

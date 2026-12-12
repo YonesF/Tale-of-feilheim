@@ -69,6 +69,7 @@ recommendation; the docs beside it give the background.
 | Q-004 Death in the open world (D-009) | [ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md#death-in-the-open-world-proposed-q-004) | M2's slice and economy |
 | Q-005 The number scale (D-010) | [DIFFICULTY_AND_BALANCE.md](design/DIFFICULTY_AND_BALANCE.md#proposed-curves), [COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md) | M2 balance |
 | Q-016 Growth from discovery, or Kindling (D-022) | [PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md#growth-in-the-open-world-proposed-d-043-q-016) | M2's slice |
+| Q-017 Rewrite the Old Wanderer's first lines now (D-045) | [PLAYER_EXPERIENCE_AUDIT.md](PLAYER_EXPERIENCE_AUDIT.md#proposals-for-the-owner) | The first minute; T-062 goes with Q-013 |
 | Q-012 How art and audio are made | [ART_DIRECTION.md](production/ART_DIRECTION.md), [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md) | M2 art throughput |
 | Q-010 Keep the browser and touch builds? | [DECISION_LOG.md](DECISION_LOG.md#open-questions) | What M1's tests cover |
 | Q-001 The name, Q-009 languages, Q-007 Aurelheim's role | [STORY_AND_LORE.md](design/STORY_AND_LORE.md), [BOSS_DESIGN.md](design/BOSS_DESIGN.md) | M2 string tables; Aurelheim's keepsake |

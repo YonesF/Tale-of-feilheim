@@ -15,6 +15,7 @@ These decisions shape later work. Their details and recommendations are in
 | Question | Needed before |
 | --- | --- |
 | **Q-004** Death in the open world (D-009) · **Q-005** number scale (D-010) · **Q-016** growth from discovery or Kindling | M2's second stage (the slice) |
+| **Q-017** Rewrite the Old Wanderer's first lines now, ahead of the services ([audit](PLAYER_EXPERIENCE_AUDIT.md#proposals-for-the-owner)) | Nothing; it improves the first minute |
 | Q-001, Q-007, Q-009–Q-013, Q-015 | Listed per milestone in the decision log |
 
 ## The next tasks
@@ -34,6 +35,7 @@ These decisions shape later work. Their details and recommendations are in
 | ID | Task | Priority | Notes |
 | --- | --- | --- | --- |
 | T-014 | Resolve BUG-004: remove, hide or reimplement the 3 portfolio achievements | P3 | Q-013 |
+| T-062 | Earn "The Awakening" in play (for example by kindling the first shrine) or retire it; today it unlocks on Begin ([audit](PLAYER_EXPERIENCE_AUDIT.md#proposals-for-the-owner)) | P3 | Proposed: needs the owner, with Q-013 |
 | T-017 | Remove the dead portfolio code (`initAchievementsUI`, `wireDialog`, `initSoundToggles`) or keep it for the achievements screen | P3 | TD-014 |
 
 ## Next up in M2's second stage
@@ -99,3 +101,4 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 | T-051 | Redraw "Start your adventure" in pixels (D-042) | 2026-12-12 | The owner found the screen not good and asked for a clean, dark fantasy look; a quiz chose an altar beside one panel, no boxed panel (like the main menu), a very pixel design and trimmed text. `systems/creator-view.ts` (the markup, pixel icons and the altar's pixels) and a rewritten `src/styles/creator.css`: pixel tiles and swatches, each field naming its choice, locked capes with a padlock; it fits 1280 × 720 without scrolling. `tests/creator.test.ts` (7), smoke step 2 (now waiting two frames after each resize; TD-039 for step 12), 17 breaks |
 | T-052 | Record the open-world direction (D-043–D-045) | 2026-12-12 | The owner asked to turn the game into a deeply immersive, rewarding 2D pixel-art open-world adventure; a quiz chose one handcrafted world first with descents later, abilities and knowledge as what opens it, Feilheim far larger to dig into and build on, and the buildings turned into stores and the Guild's tasks. Docs only: two new design docs (`design/EXPLORATION.md`, `design/DIGGING_AND_BUILDING.md`), the vision's thirteen philosophies and genre position, rules R-E1–R-E7, the world's strata, the roadmap re-planned (M2 builds the world engine in T-053–T-060, then the slice); Q-002, Q-003 and Q-008 answered, Q-016 asked. No code changed |
 | T-053 | Vertical camera and taller areas (D-046) | 2026-12-12 | `src/game/systems/camera.ts`, pure: areas one view tall (15 rows) keep the fixed height; taller areas frame the floor the wanderer stands on 68% down the view, hold still through jumps, follow falls with up to 48 px of look-ahead, keep the head 56 px below the top and the feet 40 px above the bottom, snap on entering, respawning and resizing, and ease between steps (`prev.camY`). `AreaDef.spawnRows` and `groundBelow(x, fromRow)` let a spawn find its floor deep in a tall area, and foes far above or below the view rest. TD-019 paid. Verified: `npm test` 224/224 (8 camera tests, 1 area and 1 render test new), smoke 13/13, `measure` exact with only `browser.cameraTrace` added (a 50 × 48 cavern built through the dev harness), and 18 breaks caught (`C1`–`C12`, `G1`–`G6`). [Feature doc](features/T-053-vertical-camera.md) |
+| T-061 | Player-experience audit, from the first minute to a hundred hours | 2026-12-12 | Played the first minute in headless Edge and read the later horizons from the code and from earlier bot playtests, marking each finding tested, from the code, measured before or assumed. The build starts at once and plays well, but its first line speaks as a portfolio, its rewards have little to buy, death costs nothing and nothing opens after the first hour. Each finding is mapped to a planned task or an owner question; it proposes T-062 and Q-017. Docs only. [Audit](PLAYER_EXPERIENCE_AUDIT.md) |

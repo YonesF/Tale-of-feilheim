@@ -3,6 +3,27 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: A player-experience audit (T-061)
+
+### Added
+
+- `docs/PLAYER_EXPERIENCE_AUDIT.md`: how the build holds a player at the first minute, five minutes, thirty minutes,
+  an hour, and 10, 50 and 100 hours. Each finding is marked tested, from the code, measured before or assumed, and
+  mapped to a planned task or an owner question. It names what to protect: the instant start, the feel, fair fights
+  and secrets hinted from inside the world.
+- T-062, proposed: earn "The Awakening" in play or retire it. Q-017: rewrite the Old Wanderer's first lines ahead of
+  the services.
+
+### Changed
+
+- Docs: `docs/INDEX.md`, `docs/CURRENT_TASKS.md`, `docs/DECISION_LOG.md` (Q-017), `docs/DEVELOPMENT_STATUS.md`,
+  `docs/READING_ROADMAP.md`, `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- Docs only. The first minute was played in headless Edge at 1280 × 720 with sound off; the later horizons come from
+  the code, from bot playtests of 2026-12-02 and 2026-12-03, and from estimates, as the audit marks them.
+
 ## 2026-12-12: The vertical camera and taller areas (T-053)
 
 ### Added
