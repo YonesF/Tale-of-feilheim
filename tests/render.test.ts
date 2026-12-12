@@ -40,6 +40,7 @@ import {
   WorldRenderer,
   frameKey,
   tileHash,
+  type ChunkLayer,
   type Images,
   type RenderEntity,
   type WorldRendererHost,
@@ -699,7 +700,7 @@ test('render() early-returns before first area and executes every pass in exact 
   const backEnt = makeEnt({ kind: 'decor', x: 64, y: 12 * T, sprite: 'prop.bones', back: true });
   const frontEnt = makeEnt({ kind: 'torch', x: 96, y: 10 * T, back: false });
 
-  // 1. Kingdom (outdoor): outdoor backdrop -> backEnt -> tileCache -> dynamic tiles -> frontEnt -> pickups -> foes -> shocks -> pc -> fx -> lantern -> ent glows -> loot glows -> fog -> prompt -> vignette -> hurt -> flash -> fade -> echo
+  // 1. Kingdom (outdoor): outdoor backdrop -> backEnt -> tile chunks -> dynamic tiles -> frontEnt -> pickups -> foes -> shocks -> pc -> fx -> lantern -> ent glows -> loot glows -> fog -> prompt -> vignette -> hurt -> flash -> fade -> echo
   rig.state.area = makeArea(sampleTiles, { id: 'kingdom', theme: 'kingdom', outdoor: true });
   rig.view.buildCaches();
   rig.state.ents = [backEnt, frontEnt];
@@ -721,7 +722,7 @@ test('render() early-returns before first area and executes every pass in exact 
   const order = [
     idxOf('ctx.fillStyle=#0a0b11'), // 1. outdoor backdrop
     idxOf('r.drawFeet(prop.bones.0'), // 2. back entity
-    idxOf('canvas#1('), // 3. tileCache blit
+    idxOf('canvas#1('), // 3. the tile chunk in view
     idxOf('grid.drawDynamicTiles'), // 4a. grid dynamic tiles
     idxOf('traps.drawSlabs'), // 4b. slabs
     idxOf('bossArena.drawGates'), // 4c. gates
@@ -747,7 +748,7 @@ test('render() early-returns before first area and executes every pass in exact 
   }
   assert.equal(rig.lightCalls.length, 0, 'kingdom does not run crypt darkness');
 
-  // 2. Crypt: crypt backdrop (moon/backCache) + darkness BEFORE lantern glow, no fog.
+  // 2. Crypt: crypt backdrop (moon, then the back wall's chunk) + darkness BEFORE lantern glow, no fog.
   rig.state.area = makeArea(sampleTiles, { id: 'crypt', theme: 'crypt', outdoor: false, dark: 0.66 });
   rig.view.buildCaches();
   rig.state.overwhelmFlash = 0;
@@ -1297,7 +1298,7 @@ test('drawDarkness() emits sky shafts, player/entity/foe/loot/shock/swing/wall l
   }
 });
 
-test('buildCaches() and tileHash() cover skipped tiles, every theme, tufts, edges/drips, Aurelheim posts/shading and crypt backCache', () => {
+test('paintWhole() and tileHash() cover skipped tiles, every theme, tufts, edges/drips, Aurelheim posts/shading and the crypt back wall', () => {
   // Pin tileHash() for a few cells.
   assert.equal(tileHash(0, 0), 0);
   assert.equal(tileHash(1, 0), 2182377942);
@@ -1306,7 +1307,7 @@ test('buildCaches() and tileHash() cover skipped tiles, every theme, tufts, edge
 
   const rig = makeRig();
 
-  // Kingdom: skipped dynamic/air tiles, tufts with above === '.' && (c*13+r)%4 !== 0, backCache null.
+  // Kingdom: skipped dynamic/air tiles, tufts with above === '.' && (c*13+r)%4 !== 0, no back wall.
   rig.state.area = makeArea(
     [
       '.CXGtIWKT',
@@ -1317,10 +1318,9 @@ test('buildCaches() and tileHash() cover skipped tiles, every theme, tufts, edge
     ],
     { id: 'kingdom', theme: 'kingdom', outdoor: true },
   );
-  rig.view.buildCaches();
-  assert.ok(rig.view.tileCache);
-  assert.equal(rig.view.backCache, null);
-  const kCtx = rig.createdCanvases[0].ctx;
+  const kFore = rig.view.paintWhole('fore') as unknown as FakeCanvas;
+  assert.equal(rig.view.paintWhole('back'), null);
+  const kCtx = kFore.ctx;
   assert.equal(kCtx.imageSmoothingEnabled, false);
   // Row 0 has only skipped chars -> zero draws at y=0.
   assert.equal(kCtx.log.some((s) => s.includes(',0,16,16)')), false, 'skipped tiles draw nothing');
@@ -1328,11 +1328,10 @@ test('buildCaches() and tileHash() cover skipped tiles, every theme, tufts, edge
   const tuftDraws = kCtx.log.filter((s) => s.startsWith('drawImage(atlas.png,') && s.includes(',25,'));
   assert.equal(tuftDraws.length, 3, 'kingdom tufts obey above === "." && (c * 13 + r) % 4 !== 0');
 
-  // Interior: 'F' floor + 'B' block + '=' plank, backCache null.
+  // Interior: 'F' floor + 'B' block + '=' plank, no back wall.
   rig.state.area = makeArea(['....', 'F#B=', 'F...'], { id: 'hall', theme: 'interior' });
-  rig.view.buildCaches();
-  assert.equal(rig.view.backCache, null);
-  const iCtx = rig.createdCanvases[1].ctx;
+  const iCtx = (rig.view.paintWhole('fore') as unknown as FakeCanvas).ctx;
+  assert.equal(rig.view.paintWhole('back'), null);
   const fFloor = FRAMES['tile.floor'];
   assert.ok(iCtx.log.some((s) => s.includes(`drawImage(atlas.png,${fFloor[0]},${fFloor[1]},${fFloor[2]},${fFloor[3]},0,16,`)));
 
@@ -1350,21 +1349,18 @@ test('buildCaches() and tileHash() cover skipped tiles, every theme, tufts, edge
     ],
     { id: 'aurelheim', theme: 'aurelheim', outdoor: true },
   );
-  rig.view.buildCaches();
-  assert.equal(rig.view.backCache, null);
-  const auCtx = rig.createdCanvases[2].ctx;
+  const auCtx = (rig.view.paintWhole('fore') as unknown as FakeCanvas).ctx;
+  assert.equal(rig.view.paintWhole('back'), null);
   assert.ok(auCtx.log.some((s) => s.includes('drawImage(au-atlas.png,')), 'uses Aurelheim atlas');
   assert.ok(auCtx.log.includes('fillStyle=#C6BFA9'), 'draws ivory ledge posts');
   assert.ok(auCtx.log.includes('gco=source-atop'), 'applies depth shading');
   assert.ok(auCtx.log.includes('fillStyle=rgba(52, 40, 46, 0.070)'));
   assert.ok(auCtx.log.includes('fillStyle=rgba(52, 40, 46, 0.140)'));
 
-  // Real Hollow Crypt: tileCache has hard #08090d edges + crypt-under overhangs, and backCache has moon lip, pillars, niches, vault gradient.
+  // Real Hollow Crypt: the tiles have hard #08090d edges + crypt-under overhangs, and the back wall has moon lip, pillars, niches, vault gradient.
   rig.state.area = crypt();
-  rig.view.buildCaches();
-  assert.ok(rig.view.tileCache && rig.view.backCache);
-  const cryptFore = rig.createdCanvases[3].ctx;
-  const cryptBack = rig.createdCanvases[4].ctx;
+  const cryptFore = (rig.view.paintWhole('fore') as unknown as FakeCanvas).ctx;
+  const cryptBack = (rig.view.paintWhole('back') as unknown as FakeCanvas).ctx;
   const fUnder = FRAMES['tile.crypt-under'];
   assert.ok(cryptFore.log.includes('fillStyle=#08090d'));
   assert.ok(cryptFore.log.some((s) => s.includes(`${fUnder[0]},${fUnder[1]},${fUnder[2]},${fUnder[3]}`)), 'crypt draws overhang drips');
@@ -1373,10 +1369,6 @@ test('buildCaches() and tileHash() cover skipped tiles, every theme, tufts, edge
   assert.ok(cryptBack.log.some((s) => s.includes(`${fPillar[0]},${fPillar[1]},${fPillar[2]},${fPillar[3]}`)), 'crypt back wall draws pillars');
   assert.equal(cryptBack.gradients.length, 1);
   assert.deepEqual(cryptBack.gradients[0].args, [0, 0, 0, 8 * T]);
-
-  rig.view.dropCaches();
-  assert.equal(rig.view.tileCache, null);
-  assert.equal(rig.view.backCache, null);
 });
 
 test('backdrops and vignettes cover parallax factors, moon clip, interior beams/ceilGrad caching, and lazy vignette resize resets', () => {
@@ -1393,7 +1385,7 @@ test('backdrops and vignettes cover parallax factors, moon clip, interior beams/
   assert.ok(rig.events.includes(`ctx.drawImage(far-lights.png,${Math.round(-(100 * 0.12))},${top})`));
   assert.ok(rig.events.includes('ctx.alpha=0.9') && rig.events.includes(`ctx.drawImage(mid.png,${Math.round(-(100 * 0.32))},${top})`));
 
-  // Crypt backdrop: moon clipped to [max(0, x0), min(w, x1)], no mid layer, then backCache blitted AFTER moon.
+  // Crypt backdrop: moon clipped to [max(0, x0), min(w, x1)], no mid layer, then the back wall's chunk blitted AFTER moon.
   rig.state.area = makeArea(['..........', '##########'], { id: 'crypt', theme: 'crypt', sky: [2, 5] });
   rig.view.buildCaches();
   rig.clearLogs();
@@ -1403,7 +1395,8 @@ test('backdrops and vignettes cover parallax factors, moon clip, interior beams/
   const clipIdx = rig.events.indexOf(`ctx.rect(${x0},0,${x1 - x0},200)`);
   const clipCallIdx = rig.events.indexOf('ctx.clip');
   const restoreIdx = rig.events.indexOf('ctx.restore');
-  const backBlitIdx = rig.events.findIndex((e) => e.includes(`canvas#${(rig.view.backCache as unknown as FakeCanvas).id}(`));
+  const backChunk = rig.view.backChunks.fresh(0, 0) as unknown as FakeCanvas;
+  const backBlitIdx = rig.events.findIndex((e) => e.includes(`canvas#${backChunk.id}(`));
   assert.ok(clipIdx >= 0 && clipCallIdx > clipIdx && restoreIdx > clipCallIdx && backBlitIdx > restoreIdx);
   assert.equal(rig.events.some((e) => e.includes('mid.png')), false, 'crypt sky omits mid layer');
 
@@ -2101,19 +2094,17 @@ test('the crypt moon clips to both screen edges; interior bricks and pillars rep
   });
 });
 
-test('buildCaches() picks each tile in the kingdom, crypt and interior, with crypt edges and drips (T-039)', () => {
+test('paintWhole() picks each tile in the kingdom, crypt and interior, with crypt edges and drips (T-039)', () => {
   const rig = makeRig();
-  // Atlas rects back to frame names, so each drawImage on the tile cache reads as `key@x,y`.
+  // Atlas rects back to frame names, so each drawImage on the painted tiles reads as `key@x,y`.
   const byRect = new Map<string, string>();
   for (const [key, f] of Object.entries(FRAMES)) byRect.set(f.slice(0, 4).join(','), key);
   const build = (tiles: string[], theme: 'kingdom' | 'crypt' | 'interior'): string[] => {
     const id = theme === 'interior' ? 'hall' : theme;
     rig.state.area = makeArea(tiles, { id, theme, outdoor: theme === 'kingdom' });
-    const first = rig.createdCanvases.length;
-    rig.view.buildCaches();
     const out: string[] = [];
     let style = '';
-    for (const s of rig.createdCanvases[first].ctx.log) {
+    for (const s of (rig.view.paintWhole('fore') as unknown as FakeCanvas).ctx.log) {
       const m = /^drawImage\(atlas\.png,(\d+),(\d+),(\d+),(\d+),(-?\d+),(-?\d+),/.exec(s);
       if (m) out.push(`${byRect.get(m.slice(1, 5).join(',')) ?? '?'}@${m[5]},${m[6]}`);
       else if (s.startsWith('fillStyle=')) style = s.slice(10);
@@ -2213,10 +2204,7 @@ test("the crypt's back wall: ragged top, lit lip, pillars, cobwebs, niches and v
   );
   const byRect = new Map<string, string>();
   for (const [key, f] of Object.entries(FRAMES)) byRect.set(f.slice(0, 4).join(','), key);
-  const first = rig.createdCanvases.length;
-  rig.view.buildCaches();
-  const back = rig.createdCanvases[first + 1];
-  assert.equal(rig.view.backCache, back as unknown as HTMLCanvasElement);
+  const back = rig.view.paintWhole('back') as unknown as FakeCanvas;
   const walls = new Map<number, number[]>(); // column -> rows of its wall stones
   const wallKeys: string[] = [];
   const rest: string[] = [];
@@ -2275,7 +2263,7 @@ test("the crypt's back wall: ragged top, lit lip, pillars, cobwebs, niches and v
   ]);
 });
 
-test("buildCaches() in Aurelheim: each tile, the ledge posts and the depth shading (T-041)", () => {
+test("paintWhole() in Aurelheim: each tile, the ledge posts and the depth shading (T-041)", () => {
   const rig = makeRig();
   rig.state.au = rig.makeAuBundle();
   // Ledges at row 1 (columns 1–3: two posts; 9–10: one post in the middle; 12: over an 8-row drop, none), row 2
@@ -2299,10 +2287,8 @@ test("buildCaches() in Aurelheim: each tile, the ledge posts and the depth shadi
   );
   const byRect = new Map<string, string>();
   for (const [key, f] of Object.entries(AU_FRAMES_FAKE)) byRect.set(f.join(','), key);
-  const first = rig.createdCanvases.length;
-  rig.view.buildCaches();
-  assert.equal(rig.view.backCache, null);
-  const log = rig.createdCanvases[first].ctx.log;
+  assert.equal(rig.view.paintWhole('back'), null);
+  const log = (rig.view.paintWhole('fore') as unknown as FakeCanvas).ctx.log;
   const tiles: string[] = [];
   const posts: string[] = [];
   const shade = new Map<string, string[]>(); // alpha -> cells as column,row
@@ -2358,4 +2344,213 @@ test("buildCaches() in Aurelheim: each tile, the ledge posts and the depth shadi
   });
   assert.deepEqual(other, ['save', 'gco=source-atop', 'restore']);
   assert.ok(log.findLastIndex((s) => s.startsWith('drawImage(')) < p && p < log.indexOf('save'));
+});
+
+/**
+ * The drawing ops of a fake canvas in area pixels, each with the fill, alpha and composite it was drawn with and
+ * the rectangle it covers; gradients are named by their arguments and stops, which do not depend on the canvas.
+ */
+function paintOps(c: FakeCanvas): Array<{ op: string; x: number; y: number; w: number; h: number }> {
+  let fill = '#000';
+  let alpha = '1';
+  let gco = 'source-over';
+  const saved: Array<[string, string, string]> = [];
+  const out: Array<{ op: string; x: number; y: number; w: number; h: number }> = [];
+  for (const s of c.ctx.log) {
+    if (s.startsWith('fillStyle=')) {
+      fill = s.slice(10);
+      const m = /^(?:linear|radial)Grad#(\d+)$/.exec(fill);
+      if (m) {
+        const gr = c.ctx.gradients[Number(m[1]) - 1];
+        fill = JSON.stringify([gr.args, gr.stops]);
+      }
+    } else if (s.startsWith('alpha=')) alpha = s.slice(6);
+    else if (s.startsWith('gco=')) gco = s.slice(4);
+    else if (s === 'save') saved.push([fill, alpha, gco]);
+    else if (s === 'restore') [fill, alpha, gco] = saved.pop()!;
+    else {
+      const d = /^drawImage\(([^,]+),(-?\d+),(-?\d+),(\d+),(\d+),(-?\d+),(-?\d+),(\d+),(\d+)\)$/.exec(s);
+      const f = /^fillRect\((-?\d+),(-?\d+),(\d+),(\d+)\)$/.exec(s);
+      if (d) out.push({ op: `${s} a${alpha} ${gco}`, x: +d[6], y: +d[7], w: +d[8], h: +d[9] });
+      else if (f) out.push({ op: `${s} ${fill} a${alpha} ${gco}`, x: +f[1], y: +f[2], w: +f[3], h: +f[4] });
+      else assert.ok(/^translate\(|^createLinearGradient\(|^stop\(/.test(s), `unexpected op ${s}`);
+    }
+  }
+  return out;
+}
+
+test('each chunk draws what the whole area draws over it, across both seams, in every theme (T-054)', () => {
+  const rig = makeRig();
+  const grid = (fill: (c: number, r: number) => string) =>
+    Array.from({ length: 40 }, (_, r) => Array.from({ length: 40 }, (_, c) => fill(c, r)).join(''));
+  // Ground whose top is row 32 (tufts reach up into chunk row 0) with a gap at column 30, a hill from row 28 at
+  // columns 10–14 whose deep tiles look up across the seam, planks across column 32 and a block below them.
+  const kingdom = grid((c, r) =>
+    (r >= 32 && c >= 20 && c !== 30) || (r >= 28 && c >= 10 && c <= 14) ? '#' : r === 31 && c >= 31 && c <= 33 ? '=' : c === 32 && r === 35 ? 'B' : '.');
+  // Floors stacked across row 32 ('F' under 'F' turns deep), a plank row and a ground step with tufts.
+  const interior = grid((c, r) =>
+    r >= 31 && c <= 33 ? 'F' : r === 20 && c >= 28 && c <= 35 ? '=' : r >= 32 && c >= 36 ? '#' : c === 31 && r === 25 ? 'B' : '.');
+  // A vault with the moon over 16–20, pillar columns 4, 13, 22 and 31 open from row 2 to 37 (31's cobweb reaches past
+  // column 32), a shelf at row 31 whose drips hang into row 32, spikes and ledges at the seams.
+  const crypt = grid((c, r) =>
+    r < 2 || r >= 38 ? '#' : r === 31 && c >= 26 && c <= 36 && c !== 31 ? '#' : r === 37 && c === 33 ? '^' : r === 32 && (c === 31 || c === 32) ? '=' : '.');
+  // Ledges at row 20 across column 32 (and one starting at 26, left of chunk 1's look), a two-tile ledge with its
+  // post on the seam, one over a drop, a ledge at 29 whose post crosses row 32, ground and masonry deepening below.
+  const aurelheim = grid((c, r) => {
+    if (r === 20 && ((c >= 28 && c <= 36) || (c >= 5 && c <= 7))) return '=';
+    if (r === 26 && c >= 26 && c <= 33) return '=';
+    if (r === 12 && (c === 31 || c === 32)) return '=';
+    if (r === 29 && c === 2) return '=';
+    if (r === 10 && c === 38) return '=';
+    if (r >= 24 && c >= 20 && c <= 39) return r === 24 && c === 30 ? 'R' : c >= 34 ? (r < 27 ? 'P' : r < 30 ? 'M' : 'B') : '#';
+    if (r === 15 && (c === 31 || c === 32)) return '#';
+    if (r >= 34 && c <= 19) return c === 3 ? 'F' : '#';
+    return '.';
+  });
+  rig.state.au = rig.makeAuBundle();
+  const cases: Array<[AreaDef, ChunkLayer[]]> = [
+    [makeArea(kingdom, { id: 'kingdom', theme: 'kingdom', outdoor: true }), ['fore']],
+    [makeArea(interior, { id: 'hall', theme: 'interior' }), ['fore']],
+    [makeArea(crypt, { id: 'crypt', theme: 'crypt', sky: [16, 20] }), ['fore', 'back']],
+    [makeArea(aurelheim, { id: 'aurelheim', theme: 'aurelheim', outdoor: true }), ['fore']],
+  ];
+  for (const [area, layers] of cases) {
+    rig.state.area = area;
+    for (const layer of layers) {
+      const whole = paintOps(rig.view.paintWhole(layer) as unknown as FakeCanvas);
+      const first = rig.createdCanvases.length;
+      const joined = rig.view.paintWhole(layer, true) as unknown as FakeCanvas;
+      const chunks = rig.createdCanvases.slice(first + 1);
+      // Four chunks: 512 px and 128 px each way, drawn into place.
+      assert.deepEqual(
+        joined.ctx.log,
+        chunks.map((k, i) => `drawImage(canvas#${k.id}(${k.width}x${k.height}),${(i % 2) * 512},${Math.floor(i / 2) * 512})`),
+        `${area.theme} ${layer}`,
+      );
+      assert.deepEqual(chunks.map((k) => `${k.width}x${k.height}`), ['512x512', '128x512', '512x128', '128x128']);
+      let crossing = 0;
+      chunks.forEach((k, i) => {
+        const x0 = (i % 2) * 512;
+        const y0 = Math.floor(i / 2) * 512;
+        assert.equal(k.ctx.log[0], `translate(${-x0},${-y0})`);
+        assert.equal(k.ctx.imageSmoothingEnabled, false);
+        const meets = (o: { x: number; y: number; w: number; h: number }) =>
+          o.x < x0 + k.width && o.x + o.w > x0 && o.y < y0 + k.height && o.y + o.h > y0;
+        const own = paintOps(k).filter(meets).map((o) => o.op);
+        assert.deepEqual(own, whole.filter(meets).map((o) => o.op), `${area.theme} ${layer} chunk ${i}`);
+        crossing += whole.filter((o) => meets(o) && (o.x < x0 || o.x + o.w > x0 + k.width || o.y < y0 || o.y + o.h > y0 + k.height)).length;
+      });
+      if (area.theme === 'crypt' && layer === 'fore') {
+        // Nothing in the crypt's tiles crosses a seam, but the shelf at row 31 hangs its drips into chunk row 1.
+        const under = FRAMES['tile.crypt-under'];
+        assert.ok(paintOps(chunks[2]).some((o) => o.y === 512 && o.op.startsWith(`drawImage(atlas.png,${under.join(',')},`)));
+      } else assert.ok(crossing > 0, `${area.theme} ${layer}: something crosses a seam`);
+    }
+  }
+});
+
+test('render() paints the chunks it draws, one more ahead each frame, lets far ones go and repaints stale ones (T-054)', () => {
+  const rig = makeRig(); // a 320 × 216 view
+  const body = rig.body;
+  const look = (x: number, y: number) => {
+    rig.state.cam = { x, y };
+    rig.state.prev = { x: body.x, y: body.y, cam: x, camY: y };
+    rig.state.camFollows = false;
+  };
+  /** Tile blits this frame as "canvas id:sx,sy,sw,sh,dx,dy". */
+  const blits = (): string[] =>
+    rig.events
+      .map((e) => /^ctx\.drawImage\(canvas#(\d+)\((\d+)x(\d+)\),(-?\d+),(-?\d+),(\d+),(\d+),(-?\d+),(-?\d+),\d+,\d+\)$/.exec(e))
+      .filter((m): m is RegExpExecArray => m !== null)
+      .map((m) => `${m[1]}:${m.slice(4, 10).join(',')}`);
+  const frame = () => {
+    const before = rig.createdCanvases.length;
+    rig.clearLogs();
+    rig.view.render(1);
+    // Chunk canvases only (they start by moving to the chunk); the vignettes are made on the first frame too.
+    return rig.createdCanvases
+      .slice(before)
+      .filter((k) => k.ctx.log[0]?.startsWith('translate('))
+      .map((k) => `${k.width}x${k.height}`);
+  };
+  const held = (s: WorldRenderer['tileChunks']) => {
+    const out: string[] = [];
+    s.forEach((cx, cy, _item, fresh) => out.push(`${cx},${cy}${fresh ? '' : '!'}`));
+    return out;
+  };
+
+  // 100 × 80 tiles: chunk columns 0–3 (the last 4 tiles wide) and rows 0–2 (the last 16 tiles tall).
+  const tall = makeArea(Array.from({ length: 80 }, (_, r) => (r >= 76 ? '#' : '.').repeat(100)), { id: 'kingdom', theme: 'kingdom' });
+  rig.state.area = tall;
+  const made = rig.createdCanvases.length;
+  rig.view.buildCaches();
+  assert.equal(rig.createdCanvases.length, made, 'nothing is painted before it is needed');
+
+  // The view [100, 420) × [200, 416) lies in chunk (0, 0); 128 px ahead it reaches (1, 0), (0, 1) and (1, 1).
+  look(100, 200);
+  assert.deepEqual(frame(), ['512x512', '512x512'], 'the chunk in view, then one ahead');
+  const first = rig.view.tileChunks.fresh(0, 0) as unknown as FakeCanvas;
+  assert.deepEqual(blits(), [`${first.id}:100,200,320,216,0,0`]);
+  assert.deepEqual(held(rig.view.tileChunks), ['0,0', '1,0']);
+  assert.deepEqual(frame(), ['512x512']);
+  assert.deepEqual(frame(), ['512x512']);
+  assert.deepEqual(frame(), [], 'nothing left to paint ahead');
+  assert.deepEqual(held(rig.view.tileChunks), ['0,0', '1,0', '0,1', '1,1']);
+  assert.deepEqual(blits(), [`${first.id}:100,200,320,216,0,0`], 'the same canvas is drawn again');
+
+  // Far down and right: the view [1280, 1600) × [1064, 1280) meets (2, 2) and the cut (3, 2); chunks more than 384 px
+  // away go; (2, 1) is painted ahead.
+  look(1280, 1064);
+  assert.deepEqual(frame(), ['512x256', '64x256', '512x512']);
+  const c22 = rig.view.tileChunks.fresh(2, 2) as unknown as FakeCanvas;
+  const c32 = rig.view.tileChunks.fresh(3, 2) as unknown as FakeCanvas;
+  assert.deepEqual(blits(), [`${c22.id}:256,40,256,216,0,0`, `${c32.id}:0,40,64,216,256,0`]);
+  assert.deepEqual(held(rig.view.tileChunks), ['1,1', '2,2', '3,2', '2,1']);
+
+  // An edit at tile (70, 70) makes (2, 2) stale: it is painted again before it is drawn; (3, 2) is not.
+  rig.view.invalidateTiles(70, 70, 71, 71);
+  assert.deepEqual(held(rig.view.tileChunks), ['1,1', '2,2!', '3,2', '2,1']);
+  assert.deepEqual(frame(), ['512x256', '64x512'], 'the stale chunk, then (3, 1) ahead');
+  const c22b = rig.view.tileChunks.fresh(2, 2) as unknown as FakeCanvas;
+  assert.notEqual(c22b.id, c22.id);
+  assert.deepEqual(blits(), [`${c22b.id}:256,40,256,216,0,0`, `${c32.id}:0,40,64,216,256,0`]);
+  // A stale chunk out of view and beyond the look ahead waits until it is needed.
+  rig.view.invalidateTiles(40, 40, 41, 41);
+  assert.deepEqual(frame(), []);
+  assert.deepEqual(held(rig.view.tileChunks), ['1,1!', '2,2', '3,2', '2,1', '3,1']);
+
+  // In the crypt the back wall is chunked too: drawn first, painted on demand; ahead, the tiles come before it.
+  const vault = makeArea(Array.from({ length: 80 }, (_, r) => (r >= 76 ? '#' : '.').repeat(100)), { id: 'crypt', theme: 'crypt' });
+  rig.state.area = vault;
+  rig.view.buildCaches();
+  assert.equal(rig.view.tileChunks.size + rig.view.backChunks.size, 0, 'a new area starts empty');
+  look(100, 200);
+  assert.deepEqual(frame(), ['512x512', '512x512', '512x512']);
+  const [b, t] = blits();
+  assert.equal(b.split(':')[0], String((rig.view.backChunks.fresh(0, 0) as unknown as FakeCanvas).id));
+  assert.equal(t.split(':')[0], String((rig.view.tileChunks.fresh(0, 0) as unknown as FakeCanvas).id));
+  assert.deepEqual([held(rig.view.tileChunks), held(rig.view.backChunks)], [['0,0', '1,0'], ['0,0']]);
+  for (let i = 0; i < 6; i++) frame();
+  assert.deepEqual([held(rig.view.tileChunks), held(rig.view.backChunks)], [['0,0', '1,0', '0,1', '1,1'], ['0,0', '1,0', '0,1', '1,1']]);
+  // An edit there makes its chunk stale in both layers; both are painted again, the back wall first.
+  rig.view.invalidateTiles(5, 5, 6, 6);
+  assert.deepEqual([held(rig.view.tileChunks), held(rig.view.backChunks)], [['0,0!', '1,0', '0,1', '1,1'], ['0,0!', '1,0', '0,1', '1,1']]);
+  assert.deepEqual(frame(), ['512x512', '512x512']);
+  assert.deepEqual([held(rig.view.tileChunks), held(rig.view.backChunks)], [['0,0', '1,0', '0,1', '1,1'], ['0,0', '1,0', '0,1', '1,1']]);
+
+  // Outside the crypt there is no back wall; an area whose caches were not readied draws no tiles; nor does any after
+  // a teardown.
+  rig.state.area = tall;
+  rig.view.buildCaches();
+  look(100, 200);
+  frame();
+  assert.equal(rig.view.backChunks.size, 0);
+  rig.state.area = makeArea(Array.from({ length: 15 }, () => '#'.repeat(40)), { id: 'hall', theme: 'interior' });
+  assert.deepEqual(frame(), []);
+  assert.deepEqual(blits(), []);
+  rig.state.area = tall;
+  rig.view.dropCaches();
+  assert.deepEqual(frame(), []);
+  assert.deepEqual(blits(), []);
+  assert.equal(rig.view.tileChunks.size + rig.view.backChunks.size, 0);
 });

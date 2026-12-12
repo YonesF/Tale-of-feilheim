@@ -4534,6 +4534,17 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         nextGradId = 1;
       };
 
+      // T-054: the tile layers are drawn from chunk canvases; each is named by its layer and place.
+      const chunkName = (src) => {
+        let found = null;
+        for (const [layer, store] of [['fore', vw.tileChunks], ['back', vw.backChunks]]) {
+          store.forEach((cx, cy, item) => {
+            if (item === src) found = layer + ':' + cx + ',' + cy;
+          });
+        }
+        return found;
+      };
+
       const nameSource = (src) => {
         if (!src) return 'null';
         if (src instanceof HTMLImageElement) {
@@ -4542,8 +4553,15 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         }
         if (src instanceof HTMLCanvasElement) {
           if (src === g.lighting.canvas) return 'canvas:lighting';
-          if (src === vw.tileCache) return 'canvas:tileCache:' + src.width + 'x' + src.height;
-          if (src === vw.backCache) return 'canvas:backCache:' + src.width + 'x' + src.height;
+          const chunk = chunkName(src);
+          if (chunk) {
+            // The first time a segment draws a chunk, its pixels are hashed too.
+            if (!seenCanvases.has(src)) {
+              seenCanvases.set(src, { id: chunk });
+              ops.push('chunkPx:' + chunk + ':' + hashCanvasPixels(src));
+            }
+            return 'canvas:chunk:' + chunk + ':' + src.width + 'x' + src.height;
+          }
           let info = seenCanvases.get(src);
           if (!info) {
             const id = 'c#' + (nextCanvasId++) + ':' + src.width + 'x' + src.height;
@@ -4743,7 +4761,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
       const pixels = {};
 
       try {
-        // ── Segment 1: builds (pixel hashes of tileCache & backCache across all 7 builds) ──
+        // ── Segment 1: builds (pixel hashes of the tiles and the back wall, each layer painted whole, across all 7 builds) ──
         const builds = {};
         const runBuildCache = (key, seed, setupFn) => {
           seededFn = makeSeeded(seed);
@@ -4756,8 +4774,17 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
           // Pin grounded before setupFn() just as areaTrace does.
           g.player.grounded = true;
           setupFn();
-          const tileStr = vw.tileCache ? hashCanvasPixels(vw.tileCache) : 'null';
-          const backStr = vw.backCache ? hashCanvasPixels(vw.backCache) : 'null';
+          // T-054: a layer painted whole must give the same pixels as its chunks, each painted on its own.
+          const layerStr = (layer) => {
+            const whole = vw.paintWhole(layer);
+            if (!whole) return 'null';
+            const hash = hashCanvasPixels(whole);
+            const joined = hashCanvasPixels(vw.paintWhole(layer, true));
+            if (joined !== hash) throw new Error('renderTrace: ' + key + ' ' + layer + ': chunks ' + joined + ', whole ' + hash);
+            return hash;
+          };
+          const tileStr = layerStr('fore');
+          const backStr = layerStr('back');
           builds[key] = g.area.id + ',' + gr.map.cols + ',' + gr.map.rows + '|' + tileStr + '|' + backStr;
         };
 
@@ -5986,7 +6013,164 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     })()`);
     assertNoErrors('camera trace');
 
-    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace, arenaTrace, areaTrace, renderTrace, obstacleTrace, interactionTrace, seedTrace, cameraTrace };
+    // The chunked tile world (T-054, D-047). On a fresh page: synthetic 40 × 40 areas in every theme, painted whole and
+    // chunk by chunk, must give the same pixels across both seams; then an 80 × 96 crypt cavern (nothing ships) is run
+    // through: along a corridor, down a shaft, back along the floor. Every chunk painted (in view, or ahead) and every
+    // one let go is recorded, and an invalidated chunk in view must be painted again before it is drawn, unchanged.
+    await cdp.send('Page.navigate', { url: baseUrl });
+    await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'fresh title ready for the chunk trace');
+    await cdp.evaluate<void>(`try { localStorage.removeItem('yf:adventure'); localStorage.removeItem('yf:ach'); } catch {}`);
+    await beginFromTitle(cdp, waitFor);
+    await waitFor(`Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`, 'fresh game mounted for the chunk trace');
+    const chunkTrace = await cdp.evaluate<Record<string, unknown>>(`(async () => {
+      const DT = 1 / 60;
+      const T = 16;
+      const g = window.__game;
+      const vw = g.view;
+      g.loop.stop();
+      g.resizeObs.disconnect();
+      const { createRng } = await import('/src/game/engine/rng.ts');
+      g.rng = createRng(54);
+      await g.preloadAurelheim();
+      const hash = (canvas) => {
+        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        let h1 = 0x811c9dc5 >>> 0;
+        let h2 = 0x9e3779b9 >>> 0;
+        for (let i = 0; i < data.length; i++) {
+          const b = data[i];
+          h1 = Math.imul(h1 ^ b, 0x01000193) >>> 0;
+          h2 = Math.imul((h2 + b + ((h2 << 5) >>> 0) + (h2 >>> 3)) >>> 0, 0x85ebca6b) >>> 0;
+        }
+        return canvas.width + ',' + canvas.height + '#' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+      };
+      const opaque = (canvas) => {
+        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        let n = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i] > 0) n++;
+        return n;
+      };
+      const grid = (fill) => Array.from({ length: 40 }, (_, r) => Array.from({ length: 40 }, (_, c) => fill(c, r)).join(''));
+      const area = (id, theme, tiles, extra) => ({ id, name: 'Chunk trace', subtitle: 'T-054', cols: 40, rows: 40, tiles, outdoor: theme === 'kingdom' || theme === 'aurelheim', theme, entities: [], spawns: { start: 32 }, ...extra });
+      const synthetic = {
+        kingdom: area('kingdom', 'kingdom', grid((c, r) => (r >= 32 && c >= 20 && c !== 30) || (r >= 28 && c >= 10 && c <= 14) ? '#' : r === 31 && c >= 31 && c <= 33 ? '=' : c === 32 && r === 35 ? 'B' : '.')),
+        interior: area('hall', 'interior', grid((c, r) => r >= 31 && c <= 33 ? 'F' : r === 20 && c >= 28 && c <= 35 ? '=' : r >= 32 && c >= 36 ? '#' : c === 31 && r === 25 ? 'B' : '.')),
+        crypt: area('crypt', 'crypt', grid((c, r) => r < 2 || r >= 38 ? '#' : r === 31 && c >= 26 && c <= 36 && c !== 31 ? '#' : r === 37 && c === 33 ? '^' : r === 32 && (c === 31 || c === 32) ? '=' : '.'), { sky: [16, 20] }),
+        aurelheim: area('aurelheim', 'aurelheim', grid((c, r) => {
+          if (r === 20 && ((c >= 28 && c <= 36) || (c >= 5 && c <= 7))) return '=';
+          if (r === 26 && c >= 26 && c <= 33) return '=';
+          if (r === 12 && (c === 31 || c === 32)) return '=';
+          if (r === 29 && c === 2) return '=';
+          if (r === 10 && c === 38) return '=';
+          if (r >= 24 && c >= 20 && c <= 39) return r === 24 && c === 30 ? 'R' : c >= 34 ? (r < 27 ? 'P' : r < 30 ? 'M' : 'B') : '#';
+          if (r === 15 && (c === 31 || c === 32)) return '#';
+          if (r >= 34 && c <= 19) return c === 3 ? 'F' : '#';
+          return '.';
+        })),
+      };
+      const seams = {};
+      const home = g.area;
+      try {
+        for (const [key, def] of Object.entries(synthetic)) {
+          g.area = def;
+          for (const layer of def.theme === 'crypt' ? ['fore', 'back'] : ['fore']) {
+            const canvas = vw.paintWhole(layer);
+            const whole = hash(canvas);
+            const joined = hash(vw.paintWhole(layer, true));
+            if (joined !== whole) throw new Error('chunk trace: ' + key + ' ' + layer + ' chunks ' + joined + ' differ from the whole ' + whole);
+            const drawn = opaque(canvas);
+            if (!drawn) throw new Error('chunk trace: ' + key + ' ' + layer + ' painted nothing');
+            seams[key + (layer === 'back' ? 'Back' : '')] = whole + ' ' + drawn + ' px';
+          }
+        }
+      } finally {
+        g.area = home;
+      }
+
+      // The cavern: a corridor floor at rows 8–9 up to column 63, a shaft at 64–68 down to the floor at row 88, a ledge
+      // and a shelf on the way: three chunks across, three down.
+      const COLS = 80;
+      const ROWS = 96;
+      const tiles = [];
+      for (let r = 0; r < ROWS; r++) {
+        let s = '';
+        for (let c = 0; c < COLS; c++) {
+          let ch = '.';
+          if (c === 0 || c === COLS - 1 || r < 2 || r >= 88) ch = r >= 88 && c > 0 && c < COLS - 1 ? '#' : 'B';
+          else if ((r === 8 || r === 9) && c < 64) ch = '#';
+          else if (r === 40 && c >= 44 && c <= 54) ch = '=';
+          else if (r === 64 && c >= 20 && c <= 34) ch = '#';
+          s += ch;
+        }
+        tiles.push(s);
+      }
+      g.areas.cavern = {
+        id: 'cavern', name: 'Chunk trace', subtitle: 'T-054', cols: COLS, rows: ROWS, tiles, outdoor: false, theme: 'crypt', dark: 0.55, sky: [40, 44],
+        entities: [], spawns: { top: 4 * T + 8 }, spawnRows: { top: 2 },
+      };
+      const settle = () => { g.fade = { a: 0, dir: 0, then: null }; g.transitioning = false; };
+      const paints = [];
+      let kind = 'd';
+      let frame = 0;
+      const origPaint = vw.paintChunk.bind(vw);
+      vw.paintChunk = (layer, cx, cy) => {
+        paints.push(frame + ':' + kind + ':' + layer + ' ' + cx + ',' + cy);
+        return origPaint(layer, cx, cy);
+      };
+      const origTend = vw.tendChunks.bind(vw);
+      vw.tendChunks = (x, y) => {
+        kind = 'a';
+        try { origTend(x, y); } finally { kind = 'd'; }
+      };
+      const held = () => {
+        const out = [];
+        vw.tileChunks.forEach((cx, cy) => out.push('f' + cx + ',' + cy));
+        vw.backChunks.forEach((cx, cy) => out.push('b' + cx + ',' + cy));
+        return out.sort().join(' ');
+      };
+      const drops = [];
+      let last = '';
+      let maxHeld = 0;
+      let maxPerFrame = 0;
+      const step = (held2) => {
+        g.input.down.clear();
+        for (const a of held2) g.input.down.add(a);
+        g.update(DT);
+        const before = paints.length;
+        g.render(1);
+        maxPerFrame = Math.max(maxPerFrame, paints.length - before);
+        const now = held();
+        const gone = last.split(' ').filter((k) => k && !now.split(' ').includes(k));
+        if (gone.length) drops.push(frame + ':' + gone.join(' '));
+        last = now;
+        maxHeld = Math.max(maxHeld, now.split(' ').length);
+        frame++;
+      };
+      g.enter('cavern', 'top', false);
+      settle();
+      const entry = { camX: g.cam.x, camY: g.cam.y, feet: g.player.y + g.player.h };
+      // Along the corridor and into the shaft, down to the floor, then back west along it.
+      while (frame < 1200 && !(g.player.grounded && g.player.y > 80 * T)) step(g.player.x < 66 * T ? ['right'] : []);
+      const landed = { frame, x: Math.round(g.player.x), camY: Math.round(g.cam.y * 10) / 10 };
+      while (frame < 2400 && g.player.x > 10 * T) step(['left']);
+      const end = { frame, x: Math.round(g.player.x), camX: Math.round(g.cam.x), camY: Math.round(g.cam.y * 10) / 10 };
+      // An edit in view: the chunk is painted again before it is drawn, and the frame does not change.
+      const c = Math.floor((g.player.x + g.player.w / 2) / T);
+      const r = Math.floor((g.player.y + g.player.h) / T);
+      g.render(1);
+      const before = hash(g.r.canvas);
+      const n = paints.length;
+      vw.invalidateTiles(c, r, c + 1, r + 1);
+      frame = -1;
+      g.render(1);
+      const repaint = { tile: c + ',' + r, paints: paints.slice(n), same: hash(g.r.canvas) === before };
+      delete vw.paintChunk;
+      delete vw.tendChunks;
+      delete g.areas.cavern;
+      return { seams, entry, landed, end, paints, drops, maxHeld, maxPerFrame, held: last, repaint };
+    })()`);
+    assertNoErrors('chunk trace');
+
+    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace, arenaTrace, areaTrace, renderTrace, obstacleTrace, interactionTrace, seedTrace, cameraTrace, chunkTrace };
   });
 }
 
@@ -6369,9 +6553,9 @@ function diffAreaTraceFrame(path: string, expected: string, actual: string, out:
 
 function diffRenderBuild(path: string, expected: string, actual: string, out: string[]): void {
   const parse = (s: string) => {
-    const [areaPart = '', tileCache = '', backCache = ''] = s.split('|');
+    const [areaPart = '', tiles = '', backWall = ''] = s.split('|');
     const [areaId = '', cols = '', rows = ''] = areaPart.split(',');
-    return { areaId, cols, rows, tileCache, backCache };
+    return { areaId, cols, rows, tiles, backWall };
   };
   const exp = parse(expected);
   const act = parse(actual);

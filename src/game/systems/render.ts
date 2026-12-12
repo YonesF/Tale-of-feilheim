@@ -1,5 +1,5 @@
 /**
- * World renderer (T-028, D-032): owns tile and back-wall caches, the four
+ * World renderer (T-028, D-032): owns the tile and back-wall caches (in chunks since T-054), the four
  * backdrops, entity drawing, crypt darkness, glows and screen overlays behind
  * a narrow, Node-safe interface.
  * No browser globals at import time; no runtime imports from Aurelheim or
@@ -21,6 +21,7 @@ import type { Traps } from './traps.ts';
 import type { BossArena } from './arena.ts';
 import type { AreaGrid } from './area.ts';
 import type { ClassSkills } from './skills.ts';
+import { CHUNK, CHUNK_AHEAD, CHUNK_KEEP, ChunkStore, chunkCols, chunkRows, chunkTiles, forEachChunkIn } from './chunks.ts';
 import type {
   AuBark,
   AuBarricade,
@@ -58,6 +59,9 @@ export interface RenderEntity extends EntityDef {
 }
 
 export type CanvasFactory = (width: number, height: number) => HTMLCanvasElement;
+
+/** The cached tile layers: the tiles in front of the back entities, and the crypt's back wall. */
+export type ChunkLayer = 'fore' | 'back';
 
 /** Shared engine and system instances owned by Game and read directly by WorldRenderer. */
 export interface WorldRendererDeps {
@@ -174,8 +178,12 @@ export class WorldRenderer {
   readonly tileSize: number;
   readonly host: WorldRendererHost;
 
-  tileCache: HTMLCanvasElement | null = null;
-  backCache: HTMLCanvasElement | null = null;
+  /** The tiles, painted in chunks of 32 × 32 tiles as they near the view (T-054). */
+  readonly tileChunks = new ChunkStore<HTMLCanvasElement>();
+  /** The crypt's back wall, in chunks like the tiles. */
+  readonly backChunks = new ChunkStore<HTMLCanvasElement>();
+  /** The area the chunks were readied for: nothing is drawn from them in any other. */
+  private chunkArea: AreaDef | null = null;
   private ceilGrad: CanvasGradient | null = null;
   private ceilGradY = Number.NaN;
   private vignette: HTMLCanvasElement | null = null;
@@ -203,8 +211,9 @@ export class WorldRenderer {
 
   /** Releases cached area canvases on teardown. */
   dropCaches(): void {
-    this.tileCache = null;
-    this.backCache = null;
+    this.chunkArea = null;
+    this.tileChunks.reset(0, 0);
+    this.backChunks.reset(0, 0);
   }
 
   /** Drops the cached interior ceiling gradient on area entry. */
@@ -218,19 +227,70 @@ export class WorldRenderer {
     this.hurtVignette = null;
   }
 
-  /** Paints every static tile (and the crypt's back wall) once per area visit. */
+  /** Readies the tile caches for the area just entered: its chunks are painted as they near the view (T-054). */
   buildCaches(): void {
     const a = this.host.area;
     if (!a) return;
+    this.chunkArea = a;
+    this.tileChunks.reset(a.cols, a.rows);
+    this.backChunks.reset(a.cols, a.rows);
+  }
+
+  /**
+   * Marks stale, in both layers, every chunk holding a tile of columns [c0, c1) and rows [r0, r1): each is painted
+   * again before it is next drawn. An edit's caller passes every tile whose look it may change (T-055).
+   */
+  invalidateTiles(c0: number, r0: number, c1: number, r1: number): void {
+    this.tileChunks.invalidate(c0, r0, c1, r1);
+    this.backChunks.invalidate(c0, r0, c1, r1);
+  }
+
+  /**
+   * Paints a whole layer of the area into one canvas (for checks and tools; small areas only): in one pass, or
+   * (`fromChunks`) chunk by chunk, each painted on its own and drawn into place. Both give the same pixels.
+   * The back wall exists only in the crypt; elsewhere there is nothing to paint.
+   */
+  paintWhole(layer: ChunkLayer, fromChunks = false): HTMLCanvasElement | null {
+    const a = this.host.area;
+    if (!a || (layer === 'back' && a.theme !== 'crypt')) return null;
+    const T = this.tileSize;
+    const c = this.host.createCanvas(a.cols * T, a.rows * T);
+    const g = c.getContext('2d')!;
+    g.imageSmoothingEnabled = false;
+    if (!fromChunks) {
+      this.paintTiles(g, layer, 0, 0, a.cols, a.rows);
+      return c;
+    }
+    for (let cy = 0; cy < chunkRows(a.rows); cy++) {
+      for (let cx = 0; cx < chunkCols(a.cols); cx++) g.drawImage(this.paintChunk(layer, cx, cy), cx * CHUNK * T, cy * CHUNK * T);
+    }
+    return c;
+  }
+
+  /** Paints chunk (cx, cy) of a layer into a canvas of its own, cut to the area. */
+  private paintChunk(layer: ChunkLayer, cx: number, cy: number): HTMLCanvasElement {
+    const a = this.host.area!;
+    const T = this.tileSize;
+    const { c0, r0, c1, r1 } = chunkTiles(cx, cy, a.cols, a.rows);
+    const c = this.host.createCanvas((c1 - c0) * T, (r1 - r0) * T);
+    const g = c.getContext('2d')!;
+    g.imageSmoothingEnabled = false;
+    // Painted in the area's own coordinates; the canvas keeps only the chunk.
+    g.translate(-c0 * T, -r0 * T);
+    this.paintTiles(g, layer, c0, r0, c1, r1);
+    return c;
+  }
+
+  /**
+   * Paints the tiles of columns [c0, c1) and rows [r0, r1) onto `g`, in area coordinates, with everything that
+   * reaches into them from around: tufts from the row below, drips from the row above, Aurelheim's ledge posts and
+   * depth shading, and the crypt's pillars and cobwebs. Each tile is drawn as if the whole area were painted at
+   * once, in the same order, so the chunks of a layer fit together without a seam (T-054).
+   */
+  private paintTiles(g: CanvasRenderingContext2D, layer: ChunkLayer, c0: number, r0: number, c1: number, r1: number): void {
+    const a = this.host.area!;
     const T = this.tileSize;
     const W = a.cols * T;
-    const H = a.rows * T;
-    const make = () => {
-      const c = this.host.createCanvas(W, H);
-      const g = c.getContext('2d')!;
-      g.imageSmoothingEnabled = false;
-      return { c, g };
-    };
     const au = this.host.au;
     const isAu = a.theme === 'aurelheim' && Boolean(au);
     const atlas = isAu ? au!.images.atlas : this.img.atlas;
@@ -246,9 +306,65 @@ export class WorldRenderer {
     const at = (c: number, r: number) => tiles[r]?.[c] ?? (r < 0 ? '.' : 'B');
     const solid = (ch: string) => ch === '#' || ch === 'B' || ch === 'F' || ch === 'X' || ch === 'I' || ch === 'P' || ch === 'M' || ch === 'R';
 
-    const fore = make();
-    for (let r = 0; r < a.rows; r++)
-      for (let c = 0; c < a.cols; c++) {
+    if (layer === 'back') {
+      // The crypt's far wall: big worn stones, pillars, ossuary niches, cobwebs.
+      const [sky0, sky1] = a.sky ?? [-1, -2];
+      // In the cloister the wall has fallen: a ragged top edge per column.
+      const brokenTop = (c: number) => (c < sky0 || c > sky1 ? 0 : 3 + ((c * 7) % 5 === 0 ? 2 : (c * 3) % 4 === 0 ? 1 : 0) + Math.round(Math.sin(c * 0.7) * 1.2));
+      for (let c = c0; c < c1; c++)
+        for (let r = Math.max(r0, brokenTop(c)); r < r1; r++) put(g, `tile.crypt-wall-0-${(r & 1) * 2 + (c & 1)}`, c * T, r * T);
+      for (let c = Math.max(sky0, c0); c <= Math.min(sky1, c1 - 1); c++) {
+        // Broken wall top: a lit lip catching the moon.
+        const r = brokenTop(c);
+        if (r < r0 || r >= r1) continue;
+        g.fillStyle = '#2e2f3c';
+        g.fillRect(c * T, r * T, T, 1);
+        g.fillStyle = '#14151d';
+        g.fillRect(c * T, r * T + 1, T, 1);
+      }
+      // Pillars every 9 columns where the wall stands to the vault: the cap and base reach 2 px left of the column,
+      // the cobweb 28 px right of its edge.
+      const shaft = FRAMES['prop.pillar-shaft.0'];
+      for (let c = 4; c < a.cols - 2; c += 9) {
+        if (c >= sky0 - 1 && c <= sky1 + 1) continue;
+        const x = c * T;
+        if (x - 2 >= c1 * T || x + 28 <= c0 * T) continue;
+        let top = 0;
+        while (top < a.rows && solid(at(c, top))) top++;
+        let bottom = top;
+        while (bottom < a.rows && !solid(at(c, bottom))) bottom++;
+        if (bottom - top < 4 || !shaft) continue;
+        if (top >= r1 || bottom <= r0) continue;
+        for (let y = top * T; y < bottom * T; y += T) put(g, 'prop.pillar-shaft.0', x, y);
+        put(g, 'prop.pillar-cap.0', x - 2, top * T);
+        put(g, 'prop.pillar-base.0', x - 2, bottom * T - 8);
+        put(g, 'prop.cobweb.0', x + 14, top * T);
+      }
+      // Ossuary niches in the corridors.
+      for (let c = Math.max(2, c0); c < Math.min(a.cols - 2, c1); c++) {
+        if (c >= sky0 - 1 && c <= sky1 + 1) continue;
+        if ((c * 5) % 7 > 1 || (c + 4) % 9 < 2) continue;
+        for (const r of [7, 9]) {
+          if (r < r0 || r >= r1) continue;
+          if (solid(at(c, r)) || solid(at(c, r + 1)) || solid(at(c, r - 1))) continue;
+          if (r === 7 && (c * 3) % 5 === 0) continue;
+          put(g, `prop.niche.${(c + r) % 2}`, c * T, r * T);
+        }
+      }
+      // Shadow gathers under the vault.
+      if (r0 < 8) {
+        const shade = g.createLinearGradient(0, 0, 0, 8 * T);
+        shade.addColorStop(0, 'rgba(5,6,9,0.7)');
+        shade.addColorStop(1, 'rgba(5,6,9,0)');
+        g.fillStyle = shade;
+        g.fillRect(0, 0, W, 8 * T);
+      }
+      return;
+    }
+
+    // A tuft reaches 7 px into the row above its tile, and a drip hangs in the row below: paint one row more each way.
+    for (let r = Math.max(0, r0 - 1); r < Math.min(a.rows, r1 + 1); r++)
+      for (let c = c0; c < c1; c++) {
         const ch = tiles[r][c];
         if (ch === '.' || ch === 'C' || ch === 'X' || ch === 'G' || ch === 't' || ch === 'I' || ch === 'W' || ch === 'K' || ch === 'T') continue;
         if (isAu && ch === 'F') continue;
@@ -263,12 +379,12 @@ export class WorldRenderer {
             const left = at(c - 1, r) === '.';
             const right = at(c + 1, r) === '.';
             const key = open ? (left ? 'au.grass-l' : right ? 'au.grass-r' : `au.grass-${v}`) : `au.earth-${v}`;
-            put(fore.g, key, x, y);
-          } else if (ch === 'P') put(fore.g, open ? `au.cobble-${v}` : `au.wall-${q}`, x, y);
-          else if (ch === 'M') put(fore.g, open ? `au.marble-${v}` : `au.wall-${q}`, x, y);
-          else if (ch === 'B') put(fore.g, `au.wall-${q}`, x, y);
-          else if (ch === 'R') put(fore.g, 'au.bridge', x, y);
-          else if (ch === '=') put(fore.g, 'au.ledge', x, y);
+            put(g, key, x, y);
+          } else if (ch === 'P') put(g, open ? `au.cobble-${v}` : `au.wall-${q}`, x, y);
+          else if (ch === 'M') put(g, open ? `au.marble-${v}` : `au.wall-${q}`, x, y);
+          else if (ch === 'B') put(g, `au.wall-${q}`, x, y);
+          else if (ch === 'R') put(g, 'au.bridge', x, y);
+          else if (ch === '=') put(g, 'au.ledge', x, y);
         } else if (a.theme === 'kingdom') {
           if (ch === '#') {
             const left = at(c - 1, r) === '.';
@@ -282,34 +398,33 @@ export class WorldRenderer {
               while (depth < 3 && at(c, r - depth - 1) === '#') depth++;
               key = depth >= 2 ? `tile.ground-deep-${v}` : tileHash(r, c) % 17 === 0 ? 'tile.ground-bone' : `tile.ground-${v}`;
             }
-            put(fore.g, key, x, y);
-            if (above === '.' && (c * 13 + r) % 4 !== 0) put(fore.g, `tile.tuft-${(c * 5) % 3}`, x, y - 7);
-          } else if (ch === 'B') put(fore.g, open ? `tile.crypt-floor-${v}` : `tile.crypt-wall-2-${q}`, x, y);
-          else if (ch === '=') put(fore.g, 'tile.plank', x, y);
+            put(g, key, x, y);
+            if (above === '.' && (c * 13 + r) % 4 !== 0) put(g, `tile.tuft-${(c * 5) % 3}`, x, y - 7);
+          } else if (ch === 'B') put(g, open ? `tile.crypt-floor-${v}` : `tile.crypt-wall-2-${q}`, x, y);
+          else if (ch === '=') put(g, 'tile.plank', x, y);
         } else if (a.theme === 'crypt') {
           if (ch === '#' || ch === 'B') {
-            put(fore.g, open ? `tile.crypt-floor-${v}` : ch === 'B' ? `tile.crypt-wall-2-${q}` : `tile.crypt-wall-1-${q}`, x, y);
+            put(g, open ? `tile.crypt-floor-${v}` : ch === 'B' ? `tile.crypt-wall-2-${q}` : `tile.crypt-wall-1-${q}`, x, y);
             // Exposed faces get a hard edge; overhangs a shadow and drips.
-            fore.g.fillStyle = '#08090d';
-            if (!solid(at(c - 1, r))) fore.g.fillRect(x, y + (open ? 2 : 0), 1, T - (open ? 2 : 0));
-            if (!solid(at(c + 1, r))) fore.g.fillRect(x + T - 1, y + (open ? 2 : 0), 1, T - (open ? 2 : 0));
-            if (r + 1 < a.rows && !solid(at(c, r + 1))) put(fore.g, 'tile.crypt-under', x, y + T);
-          } else if (ch === '=') put(fore.g, 'tile.ledge', x, y);
-          else if (ch === '^') put(fore.g, 'tile.spikes-2', x, y + T - 12);
+            g.fillStyle = '#08090d';
+            if (!solid(at(c - 1, r))) g.fillRect(x, y + (open ? 2 : 0), 1, T - (open ? 2 : 0));
+            if (!solid(at(c + 1, r))) g.fillRect(x + T - 1, y + (open ? 2 : 0), 1, T - (open ? 2 : 0));
+            if (r + 1 < a.rows && !solid(at(c, r + 1))) put(g, 'tile.crypt-under', x, y + T);
+          } else if (ch === '=') put(g, 'tile.ledge', x, y);
+          else if (ch === '^') put(g, 'tile.spikes-2', x, y + T - 12);
         } else {
           // Under a hall's floor: plain foundation, no buried bones or roots.
-          if (ch === '#') put(fore.g, open ? `tile.ground-top-${v}` : `tile.ground-deep-${v}`, x, y);
-          else if (ch === 'F') put(fore.g, at(c, r - 1) === 'F' ? `tile.ground-deep-${v}` : 'tile.floor', x, y);
-          else if (ch === 'B') put(fore.g, 'tile.block', x, y);
-          else if (ch === '=') put(fore.g, 'tile.plank', x, y);
-          if (ch === '#' && above === '.' && (c * 13 + r) % 4 !== 0) put(fore.g, `tile.tuft-${(c * 5) % 3}`, x, y - 7);
+          if (ch === '#') put(g, open ? `tile.ground-top-${v}` : `tile.ground-deep-${v}`, x, y);
+          else if (ch === 'F') put(g, at(c, r - 1) === 'F' ? `tile.ground-deep-${v}` : 'tile.floor', x, y);
+          else if (ch === 'B') put(g, 'tile.block', x, y);
+          else if (ch === '=') put(g, 'tile.plank', x, y);
+          if (ch === '#' && above === '.' && (c * 13 + r) % 4 !== 0) put(g, `tile.tuft-${(c * 5) % 3}`, x, y - 7);
         }
       }
     if (isAu) {
       // Supports: every one-way ledge stands on slender ivory posts down to the ground below,
       // so pergolas, balconies and court platforms read as built, not as floating planks.
       const post = (x: number, y0: number, y1: number) => {
-        const g = fore.g;
         g.fillStyle = '#C6BFA9';
         g.fillRect(x - 2, y0, 4, y1 - y0);
         g.fillStyle = '#F5F1E3';
@@ -322,103 +437,93 @@ export class WorldRenderer {
         g.fillStyle = '#7B7463';
         g.fillRect(x - 3, y0 + 2, 6, 1);
       };
-      for (let r = 0; r < a.rows; r++)
-        for (let c = 0; c < a.cols; c++) {
-          if (tiles[r][c] !== '=' || tiles[r][c - 1] === '=') continue;
+      // A post stands at most 6 rows above its ground, within its ledge's columns: at an end, or under the middle of
+      // a short ledge. Look at ledges from 6 rows above the rectangle, starting with one already under way at its
+      // left edge.
+      for (let r = Math.max(0, r0 - 6); r < r1; r++)
+        for (let c = c0; c < c1; c++) {
+          if (tiles[r][c] !== '=') continue;
+          let start = c;
+          if (tiles[r][c - 1] === '=') {
+            if (c !== c0) continue;
+            while (tiles[r][start - 1] === '=') start--;
+          }
           let end = c;
           while (tiles[r][end + 1] === '=') end++;
-          const xs = end - c >= 2 ? [c * T + 4, (end + 1) * T - 4] : [((c + end + 1) * T) / 2];
+          const xs = end - start >= 2 ? [start * T + 4, (end + 1) * T - 4] : [((start + end + 1) * T) / 2];
           for (const x of xs) {
             const col = Math.floor(x / T);
             let ground = r + 1;
             while (ground < a.rows && !solid(at(col, ground))) ground++;
             if (ground >= a.rows || ground - r > 6) continue; // over water or a drop: leave it bracketed
+            if (x + 3 <= c0 * T || x - 3 >= c1 * T || ground <= r0 || r * T + 8 >= r1 * T) continue; // not here
             post(x, r * T + 8, ground * T);
           }
+          c = end;
         }
 
       // Depth shading: masonry and earth darken one step per row below the walkable surface,
       // so the foundations read as mass instead of one flat, endlessly repeating sheet.
-      fore.g.save();
-      fore.g.globalCompositeOperation = 'source-atop';
-      for (let c = 0; c < a.cols; c++) {
+      g.save();
+      g.globalCompositeOperation = 'source-atop';
+      for (let c = c0; c < c1; c++) {
         let depth = -1;
-        for (let r = 0; r < a.rows; r++) {
+        for (let r = 0; r < r1; r++) {
           const ch = tiles[r][c];
           if (ch === '#' || ch === 'B' || ch === 'M' || ch === 'P') {
             depth++;
-            if (depth > 0) {
-              fore.g.fillStyle = `rgba(52, 40, 46, ${Math.min(0.36, 0.07 * depth).toFixed(3)})`;
-              fore.g.fillRect(c * T, r * T, T, T);
+            if (depth > 0 && r >= r0) {
+              g.fillStyle = `rgba(52, 40, 46, ${Math.min(0.36, 0.07 * depth).toFixed(3)})`;
+              g.fillRect(c * T, r * T, T, T);
             }
           } else depth = -1;
         }
       }
-      fore.g.restore();
+      g.restore();
     }
-    this.tileCache = fore.c;
-
-    this.backCache = null;
-    if (a.theme !== 'crypt') return;
-    // The crypt's far wall: big worn stones, pillars, ossuary niches, cobwebs.
-    const back = make();
-    const g = back.g;
-    const [sky0, sky1] = a.sky ?? [-1, -2];
-    // In the cloister the wall has fallen: a ragged top edge per column.
-    const brokenTop = (c: number) => (c < sky0 || c > sky1 ? 0 : 3 + ((c * 7) % 5 === 0 ? 2 : (c * 3) % 4 === 0 ? 1 : 0) + Math.round(Math.sin(c * 0.7) * 1.2));
-    for (let c = 0; c < a.cols; c++)
-      for (let r = brokenTop(c); r < a.rows; r++) put(g, `tile.crypt-wall-0-${(r & 1) * 2 + (c & 1)}`, c * T, r * T);
-    for (let c = sky0; c <= sky1; c++) {
-      // Broken wall top: a lit lip catching the moon.
-      const r = brokenTop(c);
-      g.fillStyle = '#2e2f3c';
-      g.fillRect(c * T, r * T, T, 1);
-      g.fillStyle = '#14151d';
-      g.fillRect(c * T, r * T + 1, T, 1);
-    }
-    // Pillars every 9 columns where the wall stands to the vault.
-    const shaft = FRAMES['prop.pillar-shaft.0'];
-    for (let c = 4; c < a.cols - 2; c += 9) {
-      if (c >= sky0 - 1 && c <= sky1 + 1) continue;
-      let r0 = 0;
-      while (r0 < a.rows && solid(at(c, r0))) r0++;
-      let r1 = r0;
-      while (r1 < a.rows && !solid(at(c, r1))) r1++;
-      if (r1 - r0 < 4 || !shaft) continue;
-      const x = c * T;
-      for (let y = r0 * T; y < r1 * T; y += T) put(g, 'prop.pillar-shaft.0', x, y);
-      put(g, 'prop.pillar-cap.0', x - 2, r0 * T);
-      put(g, 'prop.pillar-base.0', x - 2, r1 * T - 8);
-      put(g, 'prop.cobweb.0', x + 14, r0 * T);
-    }
-    // Ossuary niches in the corridors.
-    for (let c = 2; c < a.cols - 2; c++) {
-      if (c >= sky0 - 1 && c <= sky1 + 1) continue;
-      if ((c * 5) % 7 > 1 || (c + 4) % 9 < 2) continue;
-      for (const r of [7, 9]) {
-        if (solid(at(c, r)) || solid(at(c, r + 1)) || solid(at(c, r - 1))) continue;
-        if (r === 7 && (c * 3) % 5 === 0) continue;
-        put(g, `prop.niche.${(c + r) % 2}`, c * T, r * T);
-      }
-    }
-    // Shadow gathers under the vault.
-    const shade = g.createLinearGradient(0, 0, 0, 8 * T);
-    shade.addColorStop(0, 'rgba(5,6,9,0.7)');
-    shade.addColorStop(1, 'rgba(5,6,9,0)');
-    g.fillStyle = shade;
-    g.fillRect(0, 0, W, 8 * T);
-    this.backCache = back.c;
   }
 
-  /** Copies the visible part of a world-sized cache to the screen. */
-  blitCache(cache: HTMLCanvasElement, camX: number, camY: number): void {
+  /** Draws the chunks of a layer that meet the view, painting first any that are missing or stale (T-054). */
+  private drawChunks(layer: ChunkLayer, camX: number, camY: number): void {
+    const a = this.host.area;
+    if (!a || a !== this.chunkArea || (layer === 'back' && a.theme !== 'crypt')) return;
+    const store = layer === 'fore' ? this.tileChunks : this.backChunks;
     const { ctx, w, h } = this.r;
-    const sx = Math.max(0, camX);
-    const sy = Math.max(0, camY);
-    const sw = Math.min(cache.width, camX + w) - sx;
-    const sh = Math.min(cache.height, camY + h) - sy;
-    if (sw <= 0 || sh <= 0) return;
-    ctx.drawImage(cache, sx, sy, sw, sh, sx - camX, sy - camY, sw, sh);
+    const T = this.tileSize;
+    const span = CHUNK * T;
+    forEachChunkIn(camX, camY, w, h, a.cols, a.rows, T, (cx, cy) => {
+      const chunk = store.fresh(cx, cy) ?? store.put(cx, cy, this.paintChunk(layer, cx, cy));
+      const x0 = cx * span;
+      const y0 = cy * span;
+      const sx = Math.max(0, camX - x0);
+      const sy = Math.max(0, camY - y0);
+      const sw = Math.min(chunk.width, camX + w - x0) - sx;
+      const sh = Math.min(chunk.height, camY + h - y0) - sy;
+      if (sw <= 0 || sh <= 0) return;
+      ctx.drawImage(chunk, sx, sy, sw, sh, x0 + sx - camX, y0 + sy - camY, sw, sh);
+    });
+  }
+
+  /**
+   * Once a frame, after drawing: paints one chunk that is about to come into view (CHUNK_AHEAD), and lets go of
+   * chunks the view has left far behind (CHUNK_KEEP), so a large area holds only the chunks around the wanderer.
+   */
+  private tendChunks(camX: number, camY: number): void {
+    const a = this.host.area;
+    if (!a || a !== this.chunkArea) return;
+    const { w, h } = this.r;
+    const T = this.tileSize;
+    let painted = false;
+    const ahead = (layer: ChunkLayer, store: ChunkStore<HTMLCanvasElement>) =>
+      forEachChunkIn(camX - CHUNK_AHEAD, camY - CHUNK_AHEAD, w + 2 * CHUNK_AHEAD, h + 2 * CHUNK_AHEAD, a.cols, a.rows, T, (cx, cy) => {
+        if (painted || store.fresh(cx, cy)) return;
+        store.put(cx, cy, this.paintChunk(layer, cx, cy));
+        painted = true;
+      });
+    ahead('fore', this.tileChunks);
+    if (a.theme === 'crypt') ahead('back', this.backChunks);
+    this.tileChunks.keepOnly(camX - CHUNK_KEEP, camY - CHUNK_KEEP, w + 2 * CHUNK_KEEP, h + 2 * CHUNK_KEEP, T);
+    this.backChunks.keepOnly(camX - CHUNK_KEEP, camY - CHUNK_KEEP, w + 2 * CHUNK_KEEP, h + 2 * CHUNK_KEEP, T);
   }
 
   groundScreenY(camY: number): number {
@@ -473,7 +578,7 @@ export class WorldRenderer {
         ctx.restore();
       }
     }
-    if (this.backCache) this.blitCache(this.backCache, camX, camY);
+    this.drawChunks('back', camX, camY);
   }
 
   drawInteriorBackdrop(camX: number, camY: number): void {
@@ -726,7 +831,7 @@ export class WorldRenderer {
     const ents = this.host.ents;
     // Back entities (facades, shelves, windows, Aurelheim houses/trees/pillars…)
     for (const e of ents) if (e.back) this.drawEnt(e, camX, camY, t);
-    if (this.tileCache) this.blitCache(this.tileCache, camX, camY);
+    this.drawChunks('fore', camX, camY);
     if (isAu) au!.drawDynamicTiles(this.r, area, camX, camY, t, reduced, this.host.auBarricades, this.host.auTimedGate, this.bossArena.gates);
     else this.drawDynamicTiles(camX, camY);
     for (const e of ents) if (!e.back) this.drawEnt(e, camX, camY, t);
@@ -855,6 +960,7 @@ export class WorldRenderer {
       ctx.fillText(echoText, Math.round(w / 2), Math.round(h / 2));
       ctx.restore();
     }
+    this.tendChunks(camX, camY);
   }
 
   private makeVignette(w: number, h: number, inner: string, outer: string): HTMLCanvasElement {
