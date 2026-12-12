@@ -38,10 +38,10 @@ test('the Undercroft is 512 by 192, under the kingdom, and keeps the Old Well id
 
 test('pinned: a change to the painted land is deliberate (bump PAINTER_VERSION; saved edits of changed chunks are skipped)', () => {
   const digest = createHash('sha256').update(area.tiles.join('\n')).digest('hex').slice(0, 16);
-  assert.equal(PAINTER_VERSION, 1);
+  assert.equal(PAINTER_VERSION, 2);
   assert.equal(digest, PINNED);
 });
-const PINNED = '4a3a4dfcb1e66357';
+const PINNED = '5eabdeed58ed3e22';
 
 test('the frame is ward stone; only the well shaft opens at the top', () => {
   const shaft = 50 + UNDERCROFT_OFFSET;
@@ -89,26 +89,29 @@ test('ores lie at their depths: copper from the blend, iron in the middle, silve
   for (const ch of 'okuive') assert.ok(area.tiles.some((row) => row.includes(ch)), `some ${ch}`);
 });
 
-test('forage lies on a floor in open air, never inside ground or ward stone', () => {
-  assert.ok(area.forage!.length >= 120, `${area.forage!.length} pieces`);
-  const keys = new Set<string>();
-  for (const f of area.forage!) {
-    const c = Math.floor(f.x / T);
-    const r = f.y / T;
-    assert.ok(Number.isInteger(r), 'feet on a tile edge');
-    assert.ok(['.', ':'].includes(at(c, r - 1)), `open at ${c},${r - 1}: '${at(c, r - 1)}'`);
-    assert.ok(!['.', ':', ''].includes(at(c, r)), `floor under ${c},${r}`);
-    const k = `${f.x},${f.y}`;
-    assert.ok(!keys.has(k), `one piece per place (${k}): forage is saved by place`);
-    keys.add(k);
-  }
+test('forage is set into the ground on open floors: twigs and half-sunk stones, never in rock or ward (T-068)', () => {
+  let n = 0;
+  for (let r = 0; r < area.rows; r++)
+    for (let c = 0; c < area.cols; c++) {
+      const ch = at(c, r);
+      if (ch !== 'q' && ch !== 'b') continue;
+      n++;
+      assert.ok(!['.', ':', 'p', 'q', 'b', ''].includes(at(c, r + 1)), `ground under the piece at ${c},${r}`);
+      assert.notEqual(at(c, r + 1), 'w', `not on ward stone at ${c},${r}`);
+    }
+  assert.ok(n >= 120, `${n} pieces`);
+  assert.equal(area.forage, undefined, 'nothing lies loose as an item');
 });
 
-test('before the pick the landing offers at least three sticks and three stones without digging', () => {
-  const shaft = 50 + UNDERCROFT_OFFSET;
-  const near = area.forage!.filter((f) => f.y <= 14 * T && Math.abs(f.x / T - shaft) <= 36);
-  assert.ok(near.filter((f) => f.item === 'stick').length >= 3);
-  assert.ok(near.filter((f) => f.item === 'stone').length >= 3);
+test('before the pick the root cave holds three twigs and three stones that regrow, all within reach on foot (T-068, R-E2)', () => {
+  const regrow = area.regrow!;
+  assert.ok(regrow.filter(([, , ch]) => ch === 'q').length >= 3);
+  assert.ok(regrow.filter(([, , ch]) => ch === 'b').length >= 3);
+  const reach = walkable([50 + UNDERCROFT_OFFSET, 11]);
+  for (const [c, r, ch] of regrow) {
+    assert.equal(at(c, r), ch, `painted at ${c},${r}`);
+    assert.ok(reach.has(`${c},${r + 1}`), `stood by on foot at ${c},${r + 1}`);
+  }
 });
 
 test('painting is quick enough to run when the game starts', () => {
@@ -141,7 +144,7 @@ test('every foe and every sign, tablet and urn stands on a floor in open air', (
 });
 
 test('every tile the Undercroft holds is one the game knows: ground the pick breaks, ward, air or plank', () => {
-  const known = new Set([...'.:wdrpokuive']);
+  const known = new Set([...'.:wdrpokuiveqb']);
   const seen = new Set(area.tiles.join(''));
   assert.deepEqual([...seen].filter((ch) => !known.has(ch)), []);
 });
@@ -168,7 +171,7 @@ test('each place’s title card keeps to its box, and the boxes do not overlap',
  * it; walk or step up one; drop down any open column; jump up to two rows and three columns across open air.
  */
 function walkable(from: [number, number]): Set<string> {
-  const passable = (c: number, r: number) => ['.', ':', 'p'].includes(at(c, r));
+  const passable = (c: number, r: number) => ['.', ':', 'p', 'q', 'b'].includes(at(c, r));
   const floor = (c: number, r: number) => at(c, r) !== '' && !['.', ':'].includes(at(c, r));
   const stand = (c: number, r: number) => floor(c, r) && passable(c, r - 1) && passable(c, r - 2);
   const seen = new Set<string>([from.join(',')]);

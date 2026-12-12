@@ -132,6 +132,64 @@ function timberBlock(): Pixmap {
   return img;
 }
 
+/**
+ * Forage set into the ground (T-068, D-053): a twig stuck in a little mound of soil with moss at its foot, standing on
+ * the tile below. It is drawn on open air and breaks by hand into a stick.
+ */
+function twig(v: number): Pixmap {
+  const img = new Pixmap(TILE, TILE);
+  const pal = { a: P.wood4, b: P.wood3, c: P.wood2, d: P.wood1, s: P.wood0, g: P.moss0, m: P.moss1, n: P.moss2 };
+  img.ascii(
+    [
+      '................',
+      '................',
+      '...........a....',
+      '..........ab....',
+      '....a.....b.....',
+      '....ab...ab.....',
+      '.....b..ab......',
+      '.....bbab.......',
+      '......ab........',
+      '......ab........',
+      '......ab........',
+      '.....cab........',
+      '....nmab.m......',
+      '...gnmabmnm.....',
+      '..ddsdcbdsdd....',
+      '.dsssssssssd....',
+    ],
+    pal,
+    v === 0 ? 1 : 3,
+    0,
+    v === 1,
+  );
+  return img;
+}
+
+/** A stone half sunk in the soil (T-068): lit from the upper right, with a pebble beside it. It breaks by hand. */
+function pebble(v: number): Pixmap {
+  const img = new Pixmap(TILE, TILE);
+  const s = RAMPS.stone;
+  const pal = { e: s[4], a: s[3], b: s[2], c: s[1], k: s[0], d: P.wood1, o: P.wood0, m: P.moss1 };
+  img.ascii(
+    [
+      '......caae......',
+      '.....cbbaaae....',
+      '....cbbbbbaae...',
+      '...cbbbbbbbbae..',
+      '..mcbbbbbbbbbam.',
+      '..dckbbbbbbbkcdd',
+      '.dooddddddddddoo',
+    ],
+    pal,
+    v === 0 ? 0 : -1,
+    9,
+    v === 1,
+  );
+  img.ascii(['.ca', 'kcc'], pal, v === 0 ? 1 : 12, 13);
+  return img;
+}
+
 function ward(v: number): Pixmap {
   const img = new Pixmap(TILE, TILE);
   img.rect(0, 0, TILE, TILE, P.st3);
@@ -274,6 +332,8 @@ export function digSheet(): { img: Pixmap; frames: Record<string, [number, numbe
   // What the wanderer builds (T-063).
   parts.push(['block-timber', timberBlock()]);
   for (const m of ['stone', 'bone', 'copper', 'iron', 'silver', 'ember'] as const) parts.push([`bricks-${m}`, bricks(RAMPS[m])]);
+  // Forage set into the ground (T-068).
+  for (let v = 0; v < 2; v++) parts.push([`twig-${v}`, twig(v)], [`pebble-${v}`, pebble(v)]);
   const W = 256;
   const frames: Record<string, [number, number, number, number]> = {};
   let x = 0;

@@ -898,6 +898,9 @@ export class Game {
     }
     void spawn;
     this.hand.enter(this.area);
+    // Before the first pick, the landing's forage grows back if what is carried cannot make one (T-068, R-E2).
+    if (this.area.regrow && this.hand.needsFirstPick())
+      for (const [c, r, ch] of this.area.regrow) if (this.area.tiles[r]?.[c] === '.') this.editTile(c, r, ch);
     this.view.buildCaches();
   }
 

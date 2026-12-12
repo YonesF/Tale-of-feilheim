@@ -232,3 +232,39 @@ test('an item saved where the ground has since changed is lifted out of it, neve
   h.unbury('well', () => false, T);
   assert.equal(h.dropsIn('well').length, 0, 'nowhere open: let go');
 });
+
+test('forage set into the ground breaks under any hand, even an empty one, falls with the ground under it, and the keys reach for it (T-068)', () => {
+  const rows = MAP();
+  rows[5] = 'd...qb...d';
+  const w = world(rows);
+  const h = new Hand();
+  // Nothing in hand: the twig at the feet ahead breaks in 0.2 s and drops a stick.
+  w.player.x = 3 * T + 2;
+  step(h, w, idle({ use: true }), 0.3);
+  assert.equal(w.area.tiles[5][4], '.', 'the keys aimed at the twig ahead and broke it');
+  assert.deepEqual(h.dropsIn('well').map((d) => d.item), ['stick']);
+  // A block in hand does not build into a stone: it breaks it.
+  h.bag.add('stone', 2);
+  step(h, w, idle({ pointer: at(5, 5), use: true }), 0.27);
+  assert.equal(w.area.tiles[5][5], '.');
+  // Forage on ground that is dug comes away into the bag's reach.
+  const w2 = world(['dddddddddd', 'd........d', 'd........d', 'd........d', 'd........d', 'd.....q..d', 'dddddrrrrd', 'dddddddddd']);
+  const h2 = new Hand();
+  h2.bag.add('stone-pick');
+  step(h2, w2, idle({ pointer: at(6, 6), use: true }), 0.7);
+  assert.equal(w2.area.tiles[5][6], '.', 'the twig fell with the rock under it');
+  assert.deepEqual(h2.dropsIn('well').map((d) => d.item).sort(), ['stick', 'stone']);
+});
+
+test('the first pick: the landing regrows only while there is no pick and not enough to make one (T-068, R-E2)', () => {
+  const h = new Hand();
+  assert.ok(h.needsFirstPick());
+  h.bag.add('stick', 3);
+  h.bag.add('stone', 2);
+  assert.ok(h.needsFirstPick(), 'one stone short');
+  h.bag.add('stone', 1);
+  assert.equal(h.needsFirstPick(), false, 'enough to make it');
+  h.bag.take('stick', 3);
+  h.bag.add('stone-pick');
+  assert.equal(h.needsFirstPick(), false, 'a pick is carried');
+});

@@ -231,7 +231,7 @@ export function drawHand(
   drops: readonly Drop[],
   camX: number,
   camY: number,
-  t: number,
+  _t: number,
   T: number,
 ): void {
   if (!sheet) return;
@@ -245,8 +245,8 @@ export function drawHand(
       if (sx < -T || sx > vw + T || sy < -T || sy > vh + T * 2) continue;
       const f = iconFrame(d.item);
       if (!f) continue;
-      const bob = d.vy === 0 ? Math.round(Math.sin(t * 3 + d.x * 0.1)) : 0;
-      ctx.drawImage(items, f[0], f[1], f[2], f[3], Math.round(d.x - f[2] / 2 - camX), Math.round(d.y - f[3] + 1 + bob - camY), f[2], f[3]);
+      // An item rests where it fell (T-068): no bobbing, so it reads as lying on the ground.
+      ctx.drawImage(items, f[0], f[1], f[2], f[3], Math.round(d.x - f[2] / 2 - camX), Math.round(d.y - f[3] + 1 - camY), f[2], f[3]);
     }
   const m = hand.mining;
   if (m) {

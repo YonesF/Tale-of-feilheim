@@ -59,6 +59,8 @@ const DIG_TILE: Readonly<Record<string, (v: number) => string>> = {
   n: () => '',
   f: () => '',
   a: () => '',
+  q: (v) => `twig-${v % 2}`,
+  b: (v) => `pebble-${v % 2}`,
 };
 
 /** The item a station tile shows. */
@@ -454,6 +456,11 @@ export class WorldRenderer {
             continue;
           }
           const v = tileHash(c, r) % 3;
+          // Forage set into the ground (T-068) stands on open air: no edges.
+          if (ch === 'q' || ch === 'b') {
+            putDig(DIG_TILE[ch](v));
+            continue;
+          }
           putDig(ch === 'w' ? `ward-${(c + r) & 1}` : DIG_TILE[ch](v));
           const m = edgeMask(tiles, c, r);
           for (const side of [1, 2, 4, 8]) if (m & side) putDig(`edge-${side}`);

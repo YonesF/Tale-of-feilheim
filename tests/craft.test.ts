@@ -88,7 +88,7 @@ test('the pick breaks soil, rock and planks with their drops, and refuses ward s
   assert.equal(digInfo(map, 1, 0, 0), null);
   assert.deepEqual(digInfo(map, 1, 0, 1)?.drops, 'stone');
   for (const [c, r] of [[2, 0], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2], [5, 5], [-1, 0]]) assert.equal(digInfo(map, c, r), null, `${c},${r}`);
-  assert.deepEqual(Object.keys(DIGGABLE).sort(), [...'acdefhijknoprsuvxyz'].sort());
+  assert.deepEqual(Object.keys(DIGGABLE).sort(), [...'abcdefhijknopqrsuvxyz'].sort());
 });
 
 test('a block goes only into air that leans on ground or a plank, inside the area, and never into a body (T-055)', () => {

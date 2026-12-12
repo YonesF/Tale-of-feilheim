@@ -125,4 +125,9 @@ export interface AreaDef {
   editable?: boolean;
   /** Items lying ready to gather when the area is first entered (T-055). */
   forage?: ForageDef[];
+  /**
+   * Forage set into the ground that grows back on entering while the wanderer has no pick and not enough to make one
+   * (T-068): [column, row, tile]. It keeps the first pick within reach whatever was spent before it (R-E2).
+   */
+  regrow?: ReadonlyArray<readonly [number, number, string]>;
 }

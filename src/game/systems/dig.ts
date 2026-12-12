@@ -33,7 +33,16 @@ export const DIGGABLE: Readonly<Record<string, { readonly drops: ItemId; readonl
   n: { drops: 'timber-station', time: 0.4, hard: 1 },
   f: { drops: 'stone-station', time: 0.6, hard: 1 },
   a: { drops: 'copper-station', time: 0.8, hard: 1 },
+  // Forage set into the ground (T-068, D-053): a twig and a half-sunk stone, broken by any hand, a pick or none.
+  q: { drops: 'stick', time: 0.2, hard: 0 },
+  b: { drops: 'stone', time: 0.25, hard: 0 },
 });
+
+/** Forage set into the ground (T-068): open tiles standing on the ground below, broken by hand into an item. */
+export const LOOSE = 'qb';
+
+/** Whether tile `ch` is forage set into the ground. */
+export const isLoose = (ch: string | undefined): boolean => ch !== undefined && ch.length === 1 && LOOSE.includes(ch);
 
 /** The stations (T-063): standing tiles, open to walk through, that let the bag make their recipes nearby. */
 export const STATIONS: Readonly<Record<string, 'workbench' | 'furnace' | 'anvil'>> = Object.freeze({ n: 'workbench', f: 'furnace', a: 'anvil' });

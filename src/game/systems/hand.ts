@@ -5,13 +5,13 @@
  * site's forage drop items that roll to the floor and are pulled in when the wanderer comes close. The blade keeps
  * its own key: the hotbar holds tools, blocks and materials. No DOM: the host edits tiles and plays sounds.
  */
-import { Bag, ITEMS, type ItemId } from './craft.ts';
-import { DIGGABLE, REACH, STATIONS, canPlace, digInfo, digTime, inReach, type Body } from './dig.ts';
+import { ALL_RECIPES, Bag, ITEMS, type ItemId } from './craft.ts';
+import { DIGGABLE, REACH, STATIONS, canPlace, digInfo, digTime, inReach, isLoose, type Body } from './dig.ts';
 
-/** The item a station at (c, r) gives back, or null if no station stands there. */
+/** The item a station or forage at (c, r) gives back when the ground under it goes, or null if none stands there. */
 const DIGGABLE_AT = (tiles: readonly string[], c: number, r: number): ItemId | null => {
   const ch = tiles[r]?.[c] ?? '';
-  return ch in STATIONS ? DIGGABLE[ch].drops : null;
+  return ch in STATIONS || isLoose(ch) ? DIGGABLE[ch].drops : null;
 };
 import type { AreaDef, AreaId } from '../world/types.ts';
 
@@ -84,6 +84,12 @@ export class Hand {
   /** Forage laid out this session, picked up or not (so entering again does not lay it twice). */
   private readonly laid = new Set<string>();
   events: HandEvents = {};
+
+  /** Whether the wanderer has no pick and cannot make the first one from what is carried (T-068). */
+  needsFirstPick(): boolean {
+    const pick = ALL_RECIPES.find((r) => r.makes === 'stone-pick');
+    return !this.hasPick() && !(pick && this.bag.canCraft(pick));
+  }
 
   /** Whether the bag holds a pick. */
   private hasPick(): boolean {
@@ -179,6 +185,9 @@ export class Hand {
     if (inp.down) return { c: pc, r: feet + 1 };
     if (inp.up) return { c: pc, r: Math.floor(p.y / T) - 1 };
     const ahead = pc + w.facing;
+    // Forage at the feet, ahead or underfoot, is what the hand reaches for first (T-068).
+    if (isLoose(w.area.tiles[feet]?.[ahead])) return { c: ahead, r: feet };
+    if (isLoose(w.area.tiles[feet]?.[pc])) return { c: pc, r: feet };
     const mid = Math.floor((p.y + p.h / 2) / T);
     const held = this.bag.held;
     const wantsTile = held !== null && ITEMS[held].use === 'tool';
@@ -198,20 +207,24 @@ export class Hand {
     const reach = inReach(c, r, cx, cy, T);
     const editable = Boolean(w.area.editable);
     let ok = false;
-    // Only a pick digs (an axe fells, T-063), and only ground no harder than its power.
+    // Only a pick digs (an axe fells, T-063), and only ground no harder than its power; forage set into the ground
+    // breaks under any hand, a pick, a block or none (T-068).
     const digs = def?.use === 'tool' && def.family === 'pick';
-    if (digs) ok = editable && reach && digInfo(w.area.tiles, c, r, def.power ?? 0) !== null;
+    const power = digs ? (def.power ?? 0) : 0;
+    const breaks = digs || isLoose(w.area.tiles[r]?.[c]);
+    if (breaks) ok = editable && reach && digInfo(w.area.tiles, c, r, power) !== null;
     // Anything that names a tile is built with: blocks, bricks and the stations (T-063).
     else if (def?.places) ok = editable && reach && canPlace(w.area.tiles, c, r, T, w.bodies, def.places);
-    this.cursor = def && (digs || def.places) ? { c, r, ok } : null;
+    this.cursor = breaks || def?.places ? { c, r, ok } : null;
 
-    if (!inp.use || !ok || !def) {
+    if (!inp.use || !ok) {
       if (!inp.use || !this.mining || this.mining.c !== c || this.mining.r !== r) this.mining = null;
-    } else if (digs) {
-      const info = digInfo(w.area.tiles, c, r, def.power ?? 0)!;
+    } else if (breaks) {
+      const info = digInfo(w.area.tiles, c, r, power)!;
+      const by = def?.id ?? 'hand';
       // A new tile, or another pick in hand, starts the strike again at that pick's pace.
-      if (!this.mining || this.mining.c !== c || this.mining.r !== r || this.mining.pick !== def.id) {
-        this.mining = { c, r, t: 0, time: digTime(info, def.power ?? 0), pick: def.id };
+      if (!this.mining || this.mining.c !== c || this.mining.r !== r || this.mining.pick !== by) {
+        this.mining = { c, r, t: 0, time: digTime(info, power), pick: by };
         this.chipT = 0;
       }
       this.mining.t += dt;
@@ -233,7 +246,7 @@ export class Hand {
         }
         this.mining = null;
       }
-    } else if (def.places && this.placeWait <= 0 && this.bag.take(def.id)) {
+    } else if (def?.places && this.placeWait <= 0 && this.bag.take(def.id)) {
       w.editTile(c, r, def.places);
       this.placeWait = PLACE_REPEAT;
       this.events.placed?.(c, r, def.places);

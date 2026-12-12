@@ -12,7 +12,7 @@
  *   d soil   r rock   o roots in soil (sticks)   k bone deposit   u copper ore   i iron ore   v silver ore
  *   e emberstone   w ward stone (never yields)   : warded air (open; takes no block)   p plank (one-way)
  */
-import type { AreaDef, EntityDef, ForageDef } from './types.ts';
+import type { AreaDef, EntityDef } from './types.ts';
 import { Grid, Mask, WORLD_SEED, fbm, hash32, rand01 } from './paint.ts';
 
 const T = 16;
@@ -21,7 +21,7 @@ export const UNDERCROFT_ROWS = 192;
 /** Kingdom column k lies over Undercroft column k + OFFSET. */
 export const UNDERCROFT_OFFSET = 156;
 /** The painter's version: a change to its output is deliberate, and its chunk hashes are pinned in tests. */
-export const PAINTER_VERSION = 1;
+export const PAINTER_VERSION = 2;
 
 /** Each layer's salt, so changing one leaves the others' streams alone. */
 const SALT = { band: 1, lens: 2, pocket: 3, root: 4, cave: 5, worm: 6, vein: 7, forage: 8, mix: 9 } as const;
@@ -253,9 +253,11 @@ const PIECES: readonly Piece[] = [
   },
 ];
 
-/** Forage on open floors: per chunk, the floor tiles ranked by hash; sticks high up where the roots are. */
-function forage(g: Grid, mask: Mask): ForageDef[] {
-  const out: ForageDef[] = [];
+/**
+ * Forage set into the ground on open floors (T-068): per chunk, the floor tiles ranked by hash take a twig `q` (high
+ * up, where the roots are) or a half-sunk stone `b`. They are tiles, so a broken one is a terrain edit in the save.
+ */
+function forage(g: Grid, mask: Mask): void {
   for (let cy = 0; cy < ROWS / 32; cy++)
     for (let cx = 0; cx < COLS / 32; cx++) {
       const spots: Array<{ c: number; r: number; h: number }> = [];
@@ -266,10 +268,21 @@ function forage(g: Grid, mask: Mask): ForageDef[] {
         }
       spots.sort((a, b) => a.h - b.h || a.r - b.r || a.c - b.c);
       const take = cy < 2 ? 3 : cy < 4 ? 2 : 1;
-      for (const s of spots.slice(0, take)) out.push({ item: s.r < 60 && (s.h & 3) !== 0 ? 'stick' : 'stone', x: px(s.c), y: feet(s.r + 1) });
+      for (const s of spots.slice(0, take)) g.set(s.c, s.r, s.r < 60 && (s.h & 3) !== 0 ? 'q' : 'b');
     }
-  return out;
 }
+
+/** The root cave's forage (T-068): the first pick's sticks and stones, a short walk from the rope; it regrows (R-E2). */
+const FIRST: ReadonlyArray<readonly [number, number, string]> = [
+  [DX + 28, 12, 'q'],
+  [DX + 30, 12, 'b'],
+  [DX + 32, 12, 'q'],
+  [DX + 34, 12, 'b'],
+  [DX + 36, 12, 'q'],
+  [DX + 38, 12, 'b'],
+  [DX + 39, 12, 'q'],
+  [DX + 31, 12, 'b'],
+];
 
 export function undercroft(): AreaDef {
   const g = new Grid(COLS, ROWS, 'd');
@@ -357,18 +370,8 @@ export function undercroft(): AreaDef {
       lines: ['Here the Order laid its deepest stone. What it holds back is below, and the way down is not yet yours.'],
     },
   ];
-  const handmade: ForageDef[] = [
-    { item: 'stick', x: px(DX + 4), y: feet(11) },
-    { item: 'stone', x: px(DX + 15), y: feet(11) },
-    { item: 'stick', x: px(DX + 22), y: feet(12) },
-    { item: 'stone', x: px(DX + 26), y: feet(12) },
-    { item: 'stick', x: px(DX + 31), y: feet(13) },
-    { item: 'stick', x: px(DX + 36), y: feet(13) },
-    { item: 'stone', x: px(DX + 39), y: feet(13) },
-    { item: 'stone', x: px(DX + 33), y: feet(13) },
-    { item: 'stick', x: px(306), y: feet(128) },
-    { item: 'stick', x: px(309), y: feet(128) },
-  ];
+  forage(g, mask);
+  for (const [c, r, ch] of FIRST) g.set(c, r, ch);
   return {
     id: 'well',
     name: 'The Undercroft',
@@ -381,7 +384,7 @@ export function undercroft(): AreaDef {
     dark: 0.62,
     editable: true,
     entities,
-    forage: [...handmade, ...forage(g, mask)],
+    regrow: FIRST,
     spawns: { entry: px(SHAFT), mine: px(125) },
     spawnRows: { entry: 6, mine: 58 },
   };
