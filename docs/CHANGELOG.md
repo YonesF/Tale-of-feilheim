@@ -3,6 +3,33 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: Aurelheim's backdrops repainted (T-050)
+
+### Added
+
+- `tests/aurelheim-scenes.test.ts` (7 tests).
+
+### Changed
+
+- `scripts/art/aurelheim-scenes.ts`: the sky, far layer, mid layer and Royal Palace repainted in the same positions
+  and sizes (D-041). The wide layers wrap without a seam; the peaks are faceted under a smooth snow line with a hazed
+  range behind; the far cliff is limestone with two waterfalls and the Sun Cathedral in place of a second palace; the
+  sun is in view (`AU_SUN`); the palace's banners, pennants and carpet are sky blue.
+- `public/art/aurelheim-sky.png`, `aurelheim-far.png`, `aurelheim-mid.png`, `aurelheim-palace.png` and their URLs in
+  `src/generated/aurelheim-atlas.ts`: rebuilt.
+- `tests/balance-baseline.json`: `npm run measure -- --update` changed two values, the `aurelheimApproach` and
+  `defeatHaze` pixel hashes in `browser.renderTrace.pixels`.
+- Docs: `docs/features/T-050-aurelheim-backdrops.md`, `docs/DECISION_LOG.md` (D-041),
+  `docs/production/ART_DIRECTION.md`, `docs/production/TESTING_AND_QA.md`, `docs/TECHNICAL_ARCHITECTURE.md`,
+  `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`,
+  `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 207/207 pass; each of the 11 breaks `R1`–`R11` fails a test.
+- `npm run measure`: exactly the two expected values changed, then an exact match; break `R12` fails it.
+  `npm run smoke` (13/13), `npm run build` and `npm run perf`: OK.
+
 ## 2026-12-12: Aurelheim's characters, effects and props repainted (T-049)
 
 ### Added

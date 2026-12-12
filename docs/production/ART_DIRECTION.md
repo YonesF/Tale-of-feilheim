@@ -39,8 +39,8 @@ There are ramps for the night sky (8 steps), moonlit clouds and the moon. The sa
 Ivory stone `#E8E3D1` · royal gold `#D4AF58` · sunlight `#F5DDA0` · sky blue `#83B8D5` · emerald grass `#547B43` ·
 deep forest `#294C35` · water blue `#659DB6` · silver steel `#A7B3BD` · the Order's sky-blue cloth `#3C74A6` to
 `#E2F0FA` (`CLOTH` in `aurelheim-paint.ts`, T-049) · **corrupted crimson `#A51F32`, used selectively**. Royal
-burgundy `#733841` stays in the palette for the backdrops, but no sprite uses it since T-049. The characters, effects
-and props have coloured outlines: each part is edged in the darkest shade of its own ramp (`selout()`), not in the
+burgundy `#733841` stays in the palette, but no sprite uses it since T-049 and no backdrop since T-050. The
+characters, effects and props have coloured outlines: each part is edged in the darkest shade of its own ramp (`selout()`), not in the
 charcoal-indigo ink `#1C1A24` they used before.
 
 ### Colour language
@@ -101,6 +101,8 @@ King Aldric much taller. A new enemy fits this scale.
 7. Large areas stay calm. A gradient holds each colour as a solid band and dithers into the next only at the band's
    edge; light and haze are even translucent washes, not dot screens; and a tile's texture has no high-contrast mark
    that repeats in a visible grid. Aurelheim's sky, mountains, soil, road and walls follow this (T-043).
+8. A parallax layer that repeats as the camera scrolls is painted on a canvas that wraps, so nothing is cut where one
+   copy meets the next (`Wrap` in `scripts/art/aurelheim-scenes.ts`, T-050).
 
 ## Pipeline `[IMPLEMENTED]`
 
@@ -135,6 +137,14 @@ Armour is steel, ivory and gold; cloth is sky blue; blades are two-tone with a l
 kept T-016's size, name and pose, so the atlas layout and every hitbox are unchanged. Crimson is the corruption's
 alone: the knights' visor glints, Aldric's eyes, jewel and Phase II magic, and the king's clues among the props.
 `tests/aurelheim-art.test.ts` checks these rules.
+
+Aurelheim's backdrops (T-050, D-041) share that light. The six snow peaks are planes fanning down from each summit, lit
+on the right and shaded on the left, under a snow cap with a smooth lower edge that runs further down the sunlit side
+and along the ridges; a paler range stands behind them, and the valley air hazes every base in flat steps. The far
+cliff at x = 676 is upright limestone with ledges and ferns; it carries the Sun Cathedral (a gilded dome between two
+bell towers), so it never reads as a second palace beside the close-up one. The sun stands at x 340 of the sky, in
+view from the first screen. `tests/aurelheim-scenes.test.ts` checks the sizes, the summits, the seam, the snow line,
+the landmark, the sun and the palette.
 
 `[OPEN]` (Q-012) Painting every sprite in code is slow for large volumes of content. The proposal is to also accept
 hand-made PNG sprite sheets (the repository already has a PNG decoder, `scripts/lib/png-decode.ts`), as long as they

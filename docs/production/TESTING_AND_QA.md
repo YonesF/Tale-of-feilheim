@@ -113,6 +113,17 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 - crimson is on every frame of Aldric and on the corrupted effects, never on the radiant ones, and among the props
   only on the decree, the note, the portrait and the broken statue.
 
+**`tests/aurelheim-scenes.test.ts`:** (T-050)
+
+- the sky, far and mid layers are 960 × 270 and the palace 480 × 224, as `src/generated/aurelheim-atlas.ts` records,
+  and each of the six peaks tops out within two rows of its summit;
+- the far and mid skylines meet across the seam, and no layer changes more across the seam than beside it;
+- each peak's snow ends in a smooth line, not in teeth;
+- the gilded building on the far layer is one landmark, at most 90 px wide and centred on the cliff at x = 676;
+- the sun's core is centred on `AU_SUN`, inside the first screen and above the peaks;
+- no backdrop uses burgundy, and the palace carries sky-blue cloth;
+- no backdrop pixel is near-black.
+
 **`tests/balance.test.ts`:**
 
 - pins every value in `src/game/data/` (`player.ts`, `relics.ts`, `drops.ts`, `feilheim.ts`, `aurelheim.ts`), checks

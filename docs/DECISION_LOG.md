@@ -55,6 +55,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-038 | 2026-12-11 | The Cloakwright's stall: a stand at the end of the Smith's row sells the five capes for souls; one press buys and wears, owned capes are free to swap, and bought capes live in `yf:capes`, outside the journey, so a New game keeps them for the creator | Implemented (T-046) |
 | D-039 | 2026-12-11 | A signature skill for each class on `R`, `LB` or `LT` and a touch pad, on a 5 s cooldown and ready from the start: Rising Arc (Blade), Phantom Step (Wind), Ember Bolt (Ember) and Shield Bash (Bulwark); full damage on bosses, who are never staggered or stunned | Implemented (T-048) |
 | D-040 | 2026-12-11 | Aurelheim's five foes, their effects and its props repainted in the same sizes and frames: bright ivory, gold and sky-blue cloth in place of burgundy, coloured outlines in place of black, crimson kept for the corruption; the backdrops stay | Implemented (T-049) |
+| D-041 | 2026-12-12 | Aurelheim's backdrops repainted in the same positions and sizes: layers that wrap without a seam, faceted peaks under a smooth snow line with a hazed range behind, the Sun Cathedral on the far cliff instead of a second palace, the sun in view, sky-blue cloth on the palace | Implemented (T-050) |
 
 ### D-001: A standalone game project
 
@@ -767,6 +768,24 @@ The places stay; the portfolio panels go.
   - `tests/aurelheim-art.test.ts` (6) guards the frames, the outlines and the palette rules (breaks `R1`–`R14`).
   - `tests/balance-baseline.json` was re-recorded: the `aurelheimApproach` and `defeatHaze` pixel hashes.
   - The `A.ink` outline colour is no longer used by Aurelheim's sprites; the backdrops never used it.
+
+### D-041: Aurelheim's backdrops repainted (T-050)
+
+- **Approval:** on 2026-12-12 the owner called Aurelheim's background very buggy and asked for the mountains, the castle
+  and the rest to be remade in the same positions, so that it looks professional. In a quiz the owner chose: the far
+  layer's copy of the palace becomes a different landmark on the same cliff (art only, no renderer change); the
+  palace's banners and carpet turn sky blue; the sun moves into view; a hazy back range is added behind the peaks.
+- **What:** `scripts/art/aurelheim-scenes.ts` rewritten. The sky, far and mid layers paint through `Wrap`, a canvas
+  that wraps at x = 960, so the layers tile without a seam. The six peaks keep their summits, now faceted and lit from
+  the upper right under a smooth snow line, with a hazed back range behind; the cliff at x = 676 is limestone, its
+  waterfalls run from lip to foot, and it carries the Sun Cathedral; the sun is at `AU_SUN` (x 340, y 62), in view
+  from the first screen. The mid layer and the palace keep their layout and are repainted, with sky-blue cloth.
+- **Consequences:**
+  - The renderer, the scroll factors and the palace's rise are unchanged; only the four PNGs and their URLs change.
+  - `tests/aurelheim-scenes.test.ts` (7) guards the sizes and summits, the seam, the snow line, the single landmark,
+    the sun and the palette (breaks `R1`–`R12`).
+  - `tests/balance-baseline.json` was re-recorded: the `aurelheimApproach` and `defeatHaze` pixel hashes.
+  - Burgundy (`A.burg*`) is no longer used anywhere in Aurelheim's art.
 
 ### D-014: Seeded randomness for gameplay (T-011)
 
