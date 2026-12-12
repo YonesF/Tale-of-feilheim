@@ -3,6 +3,39 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: The chunked tile world (T-054)
+
+### Added
+
+- `src/game/systems/chunks.ts`: chunks of 32 × 32 tiles (D-047). It finds which chunks meet a rectangle, and keeps a
+  store of one layer's painted chunks that makes them stale on an edit and lets far ones go.
+- `WorldRenderer.invalidateTiles()` for T-055's edits, and `paintWhole()`, which paints a whole layer for checks.
+- `tests/chunks.test.ts` (5 tests), 2 chunk tests in `tests/render.test.ts`, and `browser.chunkTrace` in
+  `scripts/measure.ts`: the seams in every theme, and a run through an 80 × 96 cavern built through the dev harness.
+- TD-040: an edit re-paints whole chunks, and a full chunk is over the 2 ms budget at 4× CPU.
+
+### Changed
+
+- `src/game/systems/render.ts`: the tiles and the crypt's back wall are painted in chunks as they near the view, in
+  place of one canvas per area (`tileCache`, `backCache` and `blitCache()` are gone). The painter itself is unchanged.
+  The cells stay one array per area, a departure from the proposed per-chunk storage (D-047).
+- `scripts/measure.ts` names tile draws by chunk and checks that every cache build's chunks give the same pixels as
+  the whole layer; `tests/render.test.ts` reads the painter through `paintWhole()`; `tests/balance-baseline.json`
+  re-records the draw lists of the 75 `browser.renderTrace` frames and adds `browser.chunkTrace`.
+- Docs: `docs/features/T-054-chunked-tile-world.md`, `docs/DECISION_LOG.md` (D-047), `docs/TECHNICAL_DEBT.md` (TD-040),
+  `docs/TECHNICAL_ARCHITECTURE.md`, `docs/SYSTEM_DEPENDENCIES.md`, `docs/production/TESTING_AND_QA.md`,
+  `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`,
+  `docs/design/DIGGING_AND_BUILDING.md`, `docs/features/T-053-vertical-camera.md`, `docs/templates/REALM_TEMPLATE.md`,
+  `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 231/231 pass. `npm run build`: OK. `npm run smoke`: 13/13 pass.
+- `npm run measure`: exact match after re-recording. Every cache build and full-canvas pixel hash is unchanged, and
+  the 75 re-recorded frames draw the same as before once each frame's tile draws are merged into one rect per layer.
+- 28 breaks, each applied on its own: the tests caught all 28 and `measure` 24.
+- `npm run perf`: exit 0, every scene within budget at 1× and 4×. Run back to back with the code from before T-054, and the two crypt scenes again in the other order, render times at 4× stayed within run-to-run noise; at 1× the crypt scenes drew about 0.05 ms more, from drawing two chunks a layer where one canvas was drawn.
+
 ## 2026-12-12: A player-experience audit (T-061)
 
 ### Added

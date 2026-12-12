@@ -11,7 +11,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1, player settings, gamepad input, control prompts, seeded RNG, font licences, Aurelheim's knight barks, one-way platforms | `[IMPLEMENTED]`, 154 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, the character creator (T-045), the main menu (T-047), the Cloakwright's stall (T-046), every class skill (T-048), movement, Map/Esc panel, Esc pause menu → Return to title → second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + 4 pause views + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), pause menu / settings / persistence / live reduced-motion & screen-shake / panel-key & held-Esc checks, and full gamepad play/menus/prompts/focus-rings/disconnect, no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008, T-009, T-010, T-045, T-047 |
-| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames), seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes), 6-segment seeded obstacle trace (`372` frames), 8-segment seeded interaction trace (`81` frames), full-descent seed replay (`browser.seedTrace`, 3 fresh pages) and the camera trace in a 48-row cavern (`browser.cameraTrace`) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-011, T-023–T-028, T-032, T-033, T-053 |
+| Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames), seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes), 6-segment seeded obstacle trace (`372` frames), 8-segment seeded interaction trace (`81` frames), full-descent seed replay (`browser.seedTrace`, 3 fresh pages), the camera trace in a 48-row cavern (`browser.cameraTrace`) and the chunk trace (`browser.chunkTrace`: seams in every theme and a 96-row cavern) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-011, T-023–T-028, T-032, T-033, T-053, T-054 |
 | Performance benchmark | `npm run perf` (`scripts/perf.ts`, headless Chromium/Edge over CDP) | Frame rate, update and render times and the worst frame in the five benchmark scenes at 1× and 4× CPU, a save write's time, and `loop.perf` against the frames' own timings | `[IMPLEMENTED]` (T-012); budgets reported, not enforced |
 | Regression checklist | A person or an agent, by hand | The whole game, before a task counts as done | `[PROPOSED]` below |
 | Playtests | The harness (internal); people (from M2) | Feel, fairness, balance, clarity | `[PARTIAL]` |
@@ -160,6 +160,18 @@ The knight barks' only cover: no `npm run measure` trace draws a bark (TD-036, T
 - 200 random runs keep the camera inside its bounds, the head below the top margin and the feet above the bottom
   margin, unless the area's own top or bottom is in view.
 
+**`tests/chunks.test.ts`:** (T-054)
+
+- `CHUNK`, `CHUNK_AHEAD` and `CHUNK_KEEP` pinned as numbers;
+- chunk counts round up, and the last chunk of a row or column is cut to the area;
+- `forEachChunkIn()` finds the chunks a view meets: one px either side of a seam, a view taller than a chunk meeting
+  four, a rectangle ending exactly on a seam, rectangles wholly outside the area on each side, an empty one, and one
+  partly outside;
+- `ChunkStore`: a painted chunk is fresh until an edit touches one of its tiles, an edit on column 32 touches only the
+  chunk right of the seam, edits outside the area touch nothing, two edits need one paint, and `reset()` empties it;
+- `keepOnly()` lets go of chunks that do not meet the rectangle, at both edges of a seam, sizing the cut last chunk by
+  its own tiles.
+
 **`tests/combat.test.ts`:**
 
 - drives `PlayerCombat` (`src/game/systems/combat.ts`) with a stub `CombatHost`, real `Feel`, real `PlayerController`,
@@ -299,7 +311,7 @@ One-way platforms (`Cell.OneWay`) under bodies, foes and dropped souls, through 
 - drives `WorldRenderer`, `frameKey()` and `tileHash()` (`src/game/systems/render.ts`) with a stub `WorldRendererHost`,
   real `Feel`, shared `Body`, recording fakes for `Renderer`/`CanvasRenderingContext2D`, `Lighting`, `Particles`,
   `PlayerController`, `Loot`, `Traps`, `BossArena`, `AreaGrid` and offscreen canvas creation, using hand-made `AreaDef`s
-  and real `crypt()` (`src/game/world/crypt.ts`) with atlas rects taken from `FRAMES` (26 tests):
+  and real `crypt()` (`src/game/world/crypt.ts`) with atlas rects taken from `FRAMES` (28 tests):
   - early return before the first area, pass ordering across all four themes and `isAu` gating (`au !== null`);
   - camera `alpha` clamping (`[0, 1]`), interpolation, both rounding modes (`camFollows` true vs false) and `Feel`
     shake offset;
@@ -348,30 +360,43 @@ One-way platforms (`Cell.OneWay`) under bodies, foes and dropped souls, through 
     interior's brick columns (`c0` to `c1`, clamped to the area), its 4 dark and 8 light brick rows, and pillars
     every 8 columns up to `c1 + 1`, each a shaft on rows 2–11 with its cap and base 2 px to the left, at five
     cameras including one past the area's right end and one left of its start;
-  - every tile `buildCaches()` draws into the tile cache of a small kingdom, crypt and interior map (T-039), read
+  - every tile the painter draws for a small kingdom, crypt and interior map, painted whole (`paintWhole()`, T-039), read
     back from the atlas rects as `key@x,y` in draw order: kingdom tops with their left and right ends, side faces,
     plain and deep ground, a bone, open and buried `'B'`, planks and tufts; crypt floors, both walls, `'B'` open and
     buried, ledges, spikes, the `#08090d` edges (2 px down on open tiles) and the drips under overhangs; and interior
     tops, deep foundation, floors over floors, blocks, planks and tufts;
-  - the crypt's back wall (`backCache`, T-040) for a map with a sky gap: the top row of each column's wall stones and
+  - the crypt's back wall (`paintWhole('back')`, T-040) for a map with a sky gap: the top row of each column's wall stones and
     their variants, the lit lip on each broken top, pillars only where the wall reaches the vault and stands 4 rows
     clear (shafts, cap, base and cobweb), the niches each column and row allows, and the vault shade's gradient;
-  - every tile `buildCaches()` draws in Aurelheim (T-041), read back from the bundle's atlas rects: grass with its
+  - every tile the painter draws in Aurelheim (T-041), read back from the bundle's atlas rects: grass with its
     ends, earth, open and buried cobble and marble, walls, the bridge and ledges, and no `'F'`; the ivory posts under
     each ledge run (where they stand, how far they reach, which drops they skip, and one post's every rect); and the
     depth shading, cell by cell, from 0.07 a row down to its 0.36 cap, restarting below a gap;
   - `drawDarkness()` exact call order and arguments (sky shafts, player, entities, foes, pickups, shocks, swing light
     inside/outside its active window, hollow-wall glint, and both rim passes with `RIM = 0.55`);
-  - `buildCaches()` and pinned `tileHash()` (`(0,0)`, `(1,0)`, `(3,5)`, `(12,11)`): skipped row-0 dynamic/air tiles,
+  - the painter (`paintWhole()`) and pinned `tileHash()` (`(0,0)`, `(1,0)`, `(3,5)`, `(12,11)`): skipped row-0 dynamic/air tiles,
     kingdom grass tuft count under `above === '.' && (c × 13 + r) % 4 !== 0`, interior `'F'` floor draw, Aurelheim
     atlas usage, `#C6BFA9` post fill and `source-atop` `0.070`/`0.140` depth-shade fills, crypt `#08090d` edge fill,
-    overhang drip rect and `backCache` presence (only in crypt, with `#2e2f3c`/`#14151d` moon-lip fills, pillar-cap
-    rect and `[0, 0, 0, 8 × T]` vault gradient) on real `crypt()`, and `dropCaches()`;
+    overhang drip rect and the back wall (only in crypt, with `#2e2f3c`/`#14151d` moon-lip fills, pillar-cap
+    rect and `[0, 0, 0, 8 × T]` vault gradient) on real `crypt()`;
   - backdrops (outdoor parallax factors and `drawSky()` window-light flicker outside and inside the `sin(t × 2.1) > 0.97`
-    `−0.3` dip, bounded tightly at `t = 0.6` (`sin ≈ 0.952`) and `t = 0.65` (`sin ≈ 0.979`); crypt moon `rect`/`clip`/`restore` before `backCache` and omission of `mid.png`; interior window-beam
+    `−0.3` dip, bounded tightly at `t = 0.6` (`sin ≈ 0.952`) and `t = 0.65` (`sin ≈ 0.979`); crypt moon `rect`/`clip`/`restore` before the back wall's chunk and omission of `mid.png`; interior window-beam
     culling count, `ceilGrad` geometry/stops/caching on `camY` and `dropCeilingGradient()`) and lazy vignettes (radial
     gradient geometry and stops, reuse across frames, and `dropVignettes()` rebuild at a new size);
-  - zero `Math.random()` draws across `buildCaches()` + `render()` in all four themes.
+  - zero `Math.random()` draws across `buildCaches()` + `render()` in all four themes, painting the chunks in view
+    included (T-054);
+  - the chunks (T-054): on maps of 40 × 40 tiles in all four themes, every chunk of a layer draws over its own pixels
+    exactly what painting the whole layer draws there, in the same order and with the same fill, alpha and composite.
+    The maps put on the seams tufts reaching up across row 32, drips hanging into it, a pillar and cobweb across
+    column 32, ledge posts on and across both seams, ledges begun left of a chunk, and depth shading carried down
+    across row 32. Each chunk is moved to its place and painted with smoothing off, and cut chunks are sized to the
+    area;
+  - the chunks' life in `render()` (T-054): `buildCaches()` paints nothing; the chunk in view is painted before it is
+    drawn, with the exact source and destination rects; one chunk more within 128 px is painted ahead each frame,
+    and none once all are; chunks more than 384 px away are let go; an edit (`invalidateTiles()`) makes its chunk
+    stale, and it is painted again before it is next drawn, while a stale chunk out of reach waits; the back wall is
+    chunked in the crypt only and drawn first; and nothing is drawn for an area whose chunks were not readied, or
+    after `dropCaches()`.
   *(The visual details TD-013 listed as covered only by `browser.renderTrace` are all pinned here now, T-035–T-041.)*
 
 **`tests/rng.test.ts`:**
@@ -576,11 +601,12 @@ exiting non-zero on any mismatch:
   `browser.renderTrace` preloads Aurelheim, disconnects `ResizeObserver` after `g.loop.stop()` and gates recording to
   synchronous `g.render(alpha)` calls so asynchronous resizes never pollute the log. It records `7` seeded cache builds
   (`kingdom`, `hall`, `library`, `guild`, `cryptUnbeaten`, `cryptBeaten`, `aurelheim` via `g.enterAurelheim()`, pinning
-  `g.player.grounded = true` before each build) with sizes and `getImageData` pixel hashes of `g.view.tileCache` and
-  `g.view.backCache`, `75` frames across `6` segments (`backdrops` 11, `alphaAndShake` 7, `entitiesAndCulling` 22,
+  `g.player.grounded = true` before each build) with sizes and `getImageData` pixel hashes of each layer painted whole
+  (`g.view.paintWhole()`), which must equal the same layer put together from its chunks (T-054), `75` frames across
+  `6` segments (`backdrops` 11, `alphaAndShake` 7, `entitiesAndCulling` 22,
   `darknessAndGlows` 6, `promptAndVignettes` 12, `overlaysAndBlink` 17) hashing the wrapped `g.r.ctx` display list
-  (naming images by URL filename, known caches by role+size, other canvases by first-seen order with first-draw pixel
-  hash, gradients by creation order, skipping `Lighting`'s own canvas while recording all `g.lighting` calls) plus
+  (naming images by URL filename, tile chunks by layer and chunk with the chunk's pixel hash the first time a segment
+  draws it (T-054), other canvases by first-seen order with first-draw pixel hash, gradients by creation order, skipping `Lighting`'s own canvas while recording all `g.lighting` calls) plus
   per-frame `Math.random()` count (`0` in render), and `5` full main-canvas pixel hashes (`kingdomTown`, `hall`,
   `cryptCloister`, `aurelheimApproach`, `defeatHaze`).
 - **Seeded obstacle trace (browser, fresh page after the render trace; T-032):** `browser.obstacleTrace` enters
@@ -622,6 +648,14 @@ exiting non-zero on any mismatch:
   phase, the closest the head and feet came to the view's edges, whether `prev.camY` tracked the camera every step,
   and whether the skeleton changed at all, its state timer included, during the `345` steps it was more than 200 px
   below the view.
+- **Chunk trace (browser, a fresh page after the camera trace; T-054, D-047):** `browser.chunkTrace` first paints the
+  40 × 40 maps of `tests/render.test.ts` in all four themes whole and chunk by chunk. It fails unless both give the
+  same pixels and something was painted, and records each layer's hash and how many pixels it covers. Then it builds
+  an 80 × 96 crypt cavern through the dev harness (it never ships): a corridor, a shaft down to a floor 88 rows below,
+  and a walk back west along that floor. It records every chunk painted, in view or ahead, with the frame it was
+  painted in; every chunk let go; the most chunks held and the most painted in one frame (3, on entering: two in view
+  and one ahead); and, after an edit under the wanderer's feet, that its chunk is painted again in both layers before
+  it is drawn, with the frame unchanged.
 
 - `[PROPOSED]` Run `npm run measure` before and after every change to gameplay code (refactors such as T-006 and
   T-023–T-028 should keep an exact match; intentional balance changes update `tests/balance-baseline.json` via
@@ -771,8 +805,9 @@ g.loop.start();                             // hand the clock back
   `g.traps` (`safe`, `returning`, `crumbles`, `spikes`; T-025, D-029). Shared arena state and Forgotten Guardian boss
   flow live on `g.bossArena` (`arena`, `gates`, `boss`, `shocks`; T-026, D-030). The current area's tile grid, dynamic
   tiles, hollow wall, crypt rims, illusory wall and ground queries live on `g.grid` (`cells`, `map`, `dyn`, `cracked`,
-  `rims`, `illusoryFound`, `groundBelow()`, `solidAt()`, `groundAt()`; T-027, D-031). World-render offscreen caches live
-  on `g.view` (`tileCache`, `backCache`; T-028, D-032).
+  `rims`, `illusoryFound`, `groundBelow()`, `solidAt()`, `groundAt()`; T-027, D-031). World-render caches live on
+  `g.view` (T-028, D-032): the tile and back-wall chunks (`tileChunks`, `backChunks`; T-054, D-047), and
+  `paintWhole()` paints a whole layer for a check.
 - **To drive a gamepad by hand:** replace `navigator.getGamepads` before load (as `scripts/smoke.ts` step 9 does via
   `Page.addScriptToEvaluateOnNewDocument`) so it reads `window.__pad` (`{ buttons: number[17], axes: number[4] } | null`)
   with `mapping: 'standard'`, then dispatch `new Event('gamepadconnected')` once `window.__pad` is set.

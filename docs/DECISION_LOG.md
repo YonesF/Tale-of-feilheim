@@ -61,6 +61,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-044 | 2026-12-12 | Feilheim, far larger, to dig into and build on: the surface grown, strata below, terrain that can be dug and built on except the story's warded places; a vertical camera, a chunked world and Save v2 | Approved |
 | D-045 | 2026-12-12 | The town's buildings become services: the Guild's tasks, the Smithy, the Archive, Memories, a store; the portfolio panels go | Approved |
 | D-046 | 2026-12-12 | The vertical camera: areas one view tall keep the fixed height; taller ones frame the floor underfoot 68% down the view, hold through jumps, follow falls with a look-ahead and keep the wanderer clear of the edges (`systems/camera.ts`, T-053) | Implemented |
+| D-047 | 2026-12-12 | The chunked tile world: the tiles and the crypt's back wall are painted in chunks of 32 × 32 tiles as they near the view; the cells stay one array per area, a departure from the proposed per-chunk storage (`systems/chunks.ts`, T-054) | Implemented |
 
 ### D-001: A standalone game project
 
@@ -910,7 +911,42 @@ The places stay; the portfolio panels go.
 - **Consequences:**
   - TD-019 is paid. `measure`'s earlier traces are unchanged, and `browser.cameraTrace` pins the framing.
   - Tuning the feel changes `CAM_V` and re-records `browser.cameraTrace`.
-  - Tile caches stay one canvas per area until T-054, so tall areas stay small until then.
+  - Tile caches stayed one canvas per area until T-054 (D-047), so tall areas had to stay small until then.
+
+### D-047: The chunked tile world (T-054)
+
+- **Approval:** the owner approved a chunked world as part of D-044 on 2026-12-12. This records how T-054 builds it,
+  with one departure from the design the architecture proposed: the cells stay in one array per area.
+- **What:**
+  - `src/game/systems/chunks.ts`, pure: `CHUNK` (32 tiles), `CHUNK_AHEAD` (128 px), `CHUNK_KEEP` (384 px),
+    `chunkTiles()`, `forEachChunkIn()` and `ChunkStore`. The store keeps the painted chunks of one layer, each with
+    the version it was painted at, so `invalidate()` makes chunks stale and `keepOnly()` lets far ones go.
+  - `WorldRenderer` paints the tiles (`tileChunks`) and the crypt's back wall (`backChunks`) in chunks of 32 × 32
+    tiles, with the same painter as before. A chunk is painted in the area's own coordinates, together with what
+    reaches into it from around: tufts and drips from one row away, ledge posts from up to six rows above, and the
+    crypt's pillars and cobwebs. So the chunks of a layer fit together without a seam.
+  - Chunks in view are painted before they are drawn, so the view never shows a hole. After drawing, at most one more
+    chunk within 128 px of the view is painted ahead, and chunks more than 384 px from it are let go.
+  - `buildCaches()` paints nothing now. `invalidateTiles(c0, r0, c1, r1)` makes the chunks holding those tiles stale
+    in both layers; T-055 will call it. `paintWhole()` paints a whole layer for checks and tools.
+- **Departure from the proposal:** the architecture proposed chunks that each hold their own cells and an edit layer.
+  The cells stay one flat `Uint8Array` per area (`AreaGrid.cells`):
+  - Feilheim is bounded. At about 1,024 × 384 tiles, one byte a tile comes to some 384 KB, which fits in memory
+    whole. Storing cells per chunk pays off for a world that streams from disk or has no edge, and this one does
+    neither.
+  - A flat array keeps a tile lookup to one multiply and an add, and leaves physics, traps, arenas, Aurelheim and
+    `measure` unchanged.
+  - Chunks are still the unit for everything else: caching and invalidation now; the saved edits (T-056), the light
+    grid (T-057) and the painter's hashes (T-059) later. The edit layer comes with T-055 and T-056, keyed by chunk.
+  - If the world ever has to stream, `AreaGrid` can move its cells into chunks behind the same queries.
+- **Consequences:**
+  - One canvas no longer limits an area's size. Memory holds only the chunks around the view: at most 12 a layer for
+    a view up to 768 px wide.
+  - Entering an area paints the chunks in view instead of the whole area.
+  - An edit makes whole chunks stale, and a stale chunk in view is painted again at once. An edit at a chunk's corner
+    re-paints up to four chunks a layer in one frame. With the CPU throttled 4×, a full chunk takes longer than the
+    2 ms budget (TD-040); T-055 measures real edits.
+  - `measure` names each frame's tile draws by chunk, and `browser.chunkTrace` pins the seams and the painting ahead.
 
 ### D-014: Seeded randomness for gameplay (T-011)
 

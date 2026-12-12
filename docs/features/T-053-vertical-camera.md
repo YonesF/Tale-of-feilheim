@@ -46,8 +46,8 @@ view, without changing how the existing areas look or play.
   traces needed no change. `Game.camY()` stays as the fixed height that `measure` places its camera with.
 - **Pit returns** move the wanderer within an area without a snap. In a tall area the margins keep the wanderer in
   view and the camera eases from there. Respawns go through `enter()` and are framed at once.
-- **Memory:** until T-054 an area's tiles and back wall are each painted into one canvas as large as the area, so tall
-  areas stay small until then.
+- **Memory:** until T-054 an area's tiles and back wall were each painted into one canvas as large as the area, so tall
+  areas had to stay small. T-054 paints them in chunks near the view (D-047).
 - **Feel not judged yet:** the framing numbers live in `CAM_V` and get tuned in the proving ground (T-060)
   `[VALIDATE]`.
 - **Perf:** not run. The camera adds a few sums per step, and no benchmark scene has a tall area.

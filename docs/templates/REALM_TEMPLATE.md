@@ -31,7 +31,8 @@ before building anything.
 
 - A sketch of the route, with an ASCII map like the one in WORLD_BUILDING.
 - Areas may be taller than 15 rows (T-053, D-046). Give each spawn in a tall area a `spawnRows` entry, so it looks
-  for its floor below that row, and keep tall areas small until the chunked world (T-054).
+  for its floor below that row. The tiles are painted in chunks near the view (T-054, D-047), so one canvas no longer
+  limits an area's size.
 
 ## 4. Components checklist (REALM_DESIGN)
 

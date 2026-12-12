@@ -11,8 +11,9 @@ darkness, and the homes of the townsfolk who restore Feilheim. The direction is 
 - Terrain is fixed. The only tiles that change are dynamic ones: crumbling slabs, the hollow wall, and Aurelheim's
   barricades and gate (`AreaGrid`, `src/game/systems/area.ts`).
 - Every area is 15 rows tall. Since T-053 the camera follows the wanderer up and down in taller areas (D-046), but
-  none is built yet. Each area's tiles are painted once into a cache as
-  wide as the area (`WorldRenderer.buildCaches()`).
+  none is built yet. Since T-054 the tiles are painted in chunks of 32 × 32 tiles as they near the view, and
+  `WorldRenderer.invalidateTiles()` makes the chunks an edit touches stale, to be painted again (D-047). Nothing edits
+  the terrain yet.
 - The crypt is dark, cut by the lantern and by dithered discs of light (`Lighting`, `src/game/engine/light.ts`).
 
 ## Principles `[PROPOSED]`

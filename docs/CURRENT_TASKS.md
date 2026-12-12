@@ -4,7 +4,8 @@ The ordered task queue. Work from the top: the first open, approved task whose d
 by marking it done with the date and moving it to the bottom section. Never delete an entry, and never reuse an ID.
 
 **Milestone: M1, Core foundation** ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m1-core-foundation-phase-1)).
-M2's first stage, the world engine, is under way: T-053 is done, and T-054–T-060 are queued below (D-043, D-044).
+M2's first stage, the world engine, is under way: T-053 and T-054 are done, and T-055–T-060 are queued below (D-043,
+D-044).
 Updated 2026-12-12.
 
 ## Waiting on the owner
@@ -22,13 +23,12 @@ These decisions shape later work. Their details and recommendations are in
 
 | # | ID | Task | Priority | Depends on |
 | ---: | --- | --- | --- | --- |
-| 1 | T-054 | Chunked tile world: tiles stored and cached in 32 × 32 chunks instead of one canvas per area | P1 | T-053 |
-| 2 | T-055 | Dig and place v1: the strike digs, blocks can be placed, ward stone protects the story's places, edges autotile, a bag holds materials | P1 | T-054 |
-| 3 | T-056 | Save v2: the player's terrain edits saved per chunk, with a tested migration from v1 | P1 | T-055 |
-| 4 | T-057 | Light and darkness: a light grid, torches, and foes of the dark that wake only in unlit places | P1 | T-054 |
-| 5 | T-058 | The explored map and travel: the map shows only what was seen, travel between kindled shrines, the return to the last shrine | P1 | T-056 |
-| 6 | T-059 | The world painter: deterministic strata, caves and veins around hand-placed set pieces, with chunk hashes pinned in tests | P1 | T-054 |
-| 7 | T-060 | The proving ground: the Undercroft's first cut beneath Feilheim, with perf scenes at 1× and 4× CPU | P1 | T-055–T-059 |
+| 1 | T-055 | Dig and place v1: the strike digs, blocks can be placed, ward stone protects the story's places, edges autotile, a bag holds materials | P1 | T-054 |
+| 2 | T-056 | Save v2: the player's terrain edits saved per chunk, with a tested migration from v1 | P1 | T-055 |
+| 3 | T-057 | Light and darkness: a light grid, torches, and foes of the dark that wake only in unlit places | P1 | T-054 |
+| 4 | T-058 | The explored map and travel: the map shows only what was seen, travel between kindled shrines, the return to the last shrine | P1 | T-056 |
+| 5 | T-059 | The world painter: deterministic strata, caves and veins around hand-placed set pieces, with chunk hashes pinned in tests | P1 | T-054 |
+| 6 | T-060 | The proving ground: the Undercroft's first cut beneath Feilheim, with perf scenes at 1× and 4× CPU | P1 | T-055–T-059 |
 
 ## Backlog (M1, after the ten above)
 
@@ -102,3 +102,4 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 | T-052 | Record the open-world direction (D-043–D-045) | 2026-12-12 | The owner asked to turn the game into a deeply immersive, rewarding 2D pixel-art open-world adventure; a quiz chose one handcrafted world first with descents later, abilities and knowledge as what opens it, Feilheim far larger to dig into and build on, and the buildings turned into stores and the Guild's tasks. Docs only: two new design docs (`design/EXPLORATION.md`, `design/DIGGING_AND_BUILDING.md`), the vision's thirteen philosophies and genre position, rules R-E1–R-E7, the world's strata, the roadmap re-planned (M2 builds the world engine in T-053–T-060, then the slice); Q-002, Q-003 and Q-008 answered, Q-016 asked. No code changed |
 | T-053 | Vertical camera and taller areas (D-046) | 2026-12-12 | `src/game/systems/camera.ts`, pure: areas one view tall (15 rows) keep the fixed height; taller areas frame the floor the wanderer stands on 68% down the view, hold still through jumps, follow falls with up to 48 px of look-ahead, keep the head 56 px below the top and the feet 40 px above the bottom, snap on entering, respawning and resizing, and ease between steps (`prev.camY`). `AreaDef.spawnRows` and `groundBelow(x, fromRow)` let a spawn find its floor deep in a tall area, and foes far above or below the view rest. TD-019 paid. Verified: `npm test` 224/224 (8 camera tests, 1 area and 1 render test new), smoke 13/13, `measure` exact with only `browser.cameraTrace` added (a 50 × 48 cavern built through the dev harness), and 18 breaks caught (`C1`–`C12`, `G1`–`G6`). [Feature doc](features/T-053-vertical-camera.md) |
 | T-061 | Player-experience audit, from the first minute to a hundred hours | 2026-12-12 | Played the first minute in headless Edge and read the later horizons from the code and from earlier bot playtests, marking each finding tested, from the code, measured before or assumed. The build starts at once and plays well, but its first line speaks as a portfolio, its rewards have little to buy, death costs nothing and nothing opens after the first hour. Each finding is mapped to a planned task or an owner question; it proposes T-062 and Q-017. Docs only. [Audit](PLAYER_EXPERIENCE_AUDIT.md) |
+| T-054 | Chunked tile world (D-047) | 2026-12-12 | `src/game/systems/chunks.ts`, pure, and `WorldRenderer`: the tiles and the crypt's back wall are painted in chunks of 32 × 32 tiles, those in view before drawing, one more ahead each frame within 128 px, and let go beyond 384 px; `invalidateTiles()` makes chunks stale for T-055's edits. The cells stay one array per area, a departure from the proposed per-chunk storage (D-047). Every area looks as before: `measure`'s cache builds and full-canvas pixel hashes are unchanged, the 75 render frames' draw lists were re-recorded, and `browser.chunkTrace` was added. Verified: `npm test` 231/231 (5 chunk tests and 2 render tests new), smoke 13/13, `measure` exact, 28 breaks caught, `npm run perf` exit 0 with every scene within budget, render times within run-to-run noise of the code before. A full chunk is over the 2 ms edit budget at 4× CPU (TD-040). [Feature doc](features/T-054-chunked-tile-world.md) |
