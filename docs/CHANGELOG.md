@@ -3,6 +3,23 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: The dig cursor (T-073, D-056)
+
+### Fixed
+
+- The box over the tile in hand no longer sits a tile off the mouse while the camera eases (it was found through the
+  step's camera, not the one drawn), and no longer trails the mouse over the sky or past reach.
+
+### Changed
+
+- Past reach, the mouse aims along the way toward it: the first ground for the pick, the air before it for a block.
+- The box shows only where it means something, and is drawn as pixel corners instead of a thin outline.
+
+### Verified
+
+- `npm run check` clean; `npm test` 311 (3 new in `tests/hand.test.ts`); build OK; `measure` exact; smoke 13/13; a
+  headless probe of the box against a still mouse while walking and turning; zoomed screenshots.
+
 ## 2026-12-12: Dark under the Wildlands (T-072)
 
 ### Changed

@@ -229,6 +229,11 @@ export class WorldRenderer {
    * to 40 ms in one frame at 4× CPU; spread over frames it costs a few each. It joins its store only when whole.
    */
   private pending: { layer: ChunkLayer; cx: number; cy: number; canvas: HTMLCanvasElement; row: number } | null = null;
+  /**
+   * The camera the last frame was drawn with (whole px, without the shake), or null before the first: the mouse finds
+   * its tile through what is on screen, not the camera the step moved on to (D-056).
+   */
+  drawnCam: { x: number; y: number } | null = null;
   private ceilGrad: CanvasGradient | null = null;
   private ceilGradY = Number.NaN;
   private vignette: HTMLCanvasElement | null = null;
@@ -1070,6 +1075,7 @@ export class WorldRenderer {
     // The vertical camera (T-053) moves between steps too; a `prev` without camY (as harnesses set it) holds still.
     const camYF = prev.camY === undefined ? cam.y : prev.camY + (cam.y - prev.camY) * a;
     const camY = Math.round(camYF) + sy;
+    this.drawnCam = { x: camX - sx, y: camY - sy };
     const crypt = area.theme === 'crypt';
     const au = this.host.au;
     const isAu = area.theme === 'aurelheim' && Boolean(au);

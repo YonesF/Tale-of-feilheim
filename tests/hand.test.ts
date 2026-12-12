@@ -268,3 +268,71 @@ test('the first pick: the landing regrows only while there is no pick and not en
   h.bag.add('stone-pick');
   assert.equal(h.needsFirstPick(), false, 'a pick is carried');
 });
+
+test('past reach the mouse aims along the way: the first ground for the pick, the air before it for a block (D-056)', () => {
+  const wide = () => world(['d'.repeat(16), ...MAP().slice(1).map((r) => r + 'dddddd')]);
+  const w = wide();
+  const h = new Hand();
+  h.bag.add('stone-pick');
+  // The wanderer's middle is (4, 5); the mouse is ten columns east, past the wall at column 9.
+  assert.deepEqual(h.aim(w, idle({ pointer: at(14, 5) })), { c: 9, r: 5 });
+  h.update(1 / 60, w, idle({ pointer: at(14, 5) }));
+  assert.deepEqual(h.cursor, { c: 9, r: 5, ok: true });
+  const w2 = wide();
+  const h2 = new Hand();
+  h2.bag.add('soil', 2);
+  assert.deepEqual(h2.aim(w2, idle({ pointer: at(14, 5) })), { c: 8, r: 5 });
+  h2.update(1 / 60, w2, idle({ pointer: at(14, 5), use: true }));
+  assert.equal(w2.area.tiles[5][8], 'd', 'the block goes on the face pointed at');
+  // In reach the tile under the mouse is the one, even behind another.
+  assert.deepEqual(h.aim(w, idle({ pointer: at(9, 7) })), { c: 9, r: 7 });
+});
+
+test('no box trails the mouse over open air, past reach, or in a warded area; refused ground shows one (D-056)', () => {
+  const open = ['d'.repeat(16), ...Array.from({ length: 5 }, () => 'd' + '.'.repeat(14) + 'd'), 'd'.repeat(16), 'd'.repeat(16)];
+  const w = world(open);
+  const h = new Hand();
+  h.bag.add('stone-pick');
+  h.update(1 / 60, w, idle({ pointer: at(6, 3) }));
+  assert.equal(h.cursor, null, 'air in reach');
+  h.update(1 / 60, w, idle({ pointer: at(14, 1) }));
+  assert.equal(h.cursor, null, 'sky past reach: the way meets no ground');
+  h.update(1 / 60, w, idle({ pointer: at(5, 6) }));
+  assert.deepEqual(h.cursor, { c: 5, r: 6, ok: true });
+  const ward = world(open.map((r, i) => (i === 6 ? 'ddddwddddddddddd' : r)));
+  const hw = new Hand();
+  hw.bag.add('stone-pick');
+  hw.update(1 / 60, ward, idle({ pointer: at(4, 6) }));
+  assert.deepEqual(hw.cursor, { c: 4, r: 6, ok: false }, 'ward stone in reach is marked, refused');
+  const locked = world(MAP(), false);
+  const hl = new Hand();
+  hl.bag.add('stone-pick');
+  hl.update(1 / 60, locked, idle({ pointer: at(4, 6) }));
+  assert.equal(hl.cursor, null, 'nothing is marked where nothing can be dug');
+  const hb = new Hand();
+  hb.bag.add('soil', 1);
+  hb.update(1 / 60, w, idle({ pointer: at(6, 3) }));
+  assert.deepEqual(hb.cursor, { c: 6, r: 3, ok: false }, 'a block over air with nothing to lean on is refused, and shown');
+  hb.update(1 / 60, w, idle({ pointer: at(6, 6) }));
+  assert.equal(hb.cursor, null, 'a block over ground: nothing to mark');
+});
+
+test('a block past reach over the sky marks nothing, and one aimed at a corner goes beside the ground (D-056 review)', () => {
+  const open = ['d'.repeat(16), ...Array.from({ length: 5 }, () => 'd' + '.'.repeat(14) + 'd'), 'd'.repeat(16), 'd'.repeat(16)];
+  const w = world(open);
+  const h = new Hand();
+  h.bag.add('soil', 2);
+  for (const p of [at(14, 1), at(15, 2)]) {
+    h.update(1 / 60, w, idle({ pointer: p }));
+    assert.equal(h.cursor, null, `nothing slides along the edge of the reach (${p.x}, ${p.y})`);
+  }
+  // A lone block at (8, 2) in the air, met diagonally from the wanderer's middle (4, 5) toward (12, -1).
+  const lone = world(open.map((r, i) => (i === 2 ? 'd.......d......d' : r)));
+  const hl = new Hand();
+  hl.bag.add('soil', 2);
+  const aim = hl.aim(lone, idle({ pointer: { x: 12 * T + 5, y: -1 * T + 5 } }));
+  assert.ok(
+    (aim.c === 8 && aim.r === 3) || (aim.c === 7 && aim.r === 2),
+    `the open tile beside the block, not its corner: ${JSON.stringify(aim)}`,
+  );
+});

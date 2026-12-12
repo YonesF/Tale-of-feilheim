@@ -255,10 +255,32 @@ export function drawHand(
   }
   const c = hand.cursor;
   if (c) {
-    const x = c.c * T - camX;
-    const y = c.r * T - camY;
-    ctx.strokeStyle = c.ok ? 'rgba(243, 236, 220, 0.85)' : 'rgba(135, 56, 56, 0.6)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, T - 1, T - 1);
+    // Pixel corners on a dark rim (D-056), as the games this follows mark the tile in hand: whole pixels, so the box
+    // sits on the tile's edges and never blurs between them.
+    const x = Math.round(c.c * T - camX);
+    const y = Math.round(c.r * T - camY);
+    if (c.ok) {
+      ctx.fillStyle = 'rgba(243, 236, 220, 0.1)';
+      ctx.fillRect(x, y, T, T);
+    }
+    // Opaque, so the corners' overlapping arms do not darken where they meet.
+    ctx.fillStyle = '#0b0c13';
+    corners(ctx, x - 1, y - 1, T + 2, 6, 3);
+    ctx.fillStyle = c.ok ? '#f3ecdc' : '#c0524a';
+    corners(ctx, x, y, T, 4, 1);
   }
+}
+
+/** The four corners of a square at (x, y) of side `s`: arms `len` long and `w` thick. */
+function corners(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, len: number, w: number): void {
+  const e = s - len;
+  const f = s - w;
+  ctx.fillRect(x, y, len, w);
+  ctx.fillRect(x, y, w, len);
+  ctx.fillRect(x + e, y, len, w);
+  ctx.fillRect(x + f, y, w, len);
+  ctx.fillRect(x, y + f, len, w);
+  ctx.fillRect(x, y + e, w, len);
+  ctx.fillRect(x + e, y + f, len, w);
+  ctx.fillRect(x + f, y + e, w, len);
 }

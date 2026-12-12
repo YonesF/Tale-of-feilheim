@@ -68,6 +68,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-051 | 2026-12-12 | The Undercroft: about 512 × 192 tiles, grown from the Old Well by the world painter (T-059) after Save v2 (T-056) | Implemented (T-059) |
 | D-052 | 2026-12-12 | Crafting v2 and the Undercroft as built: three stations set down as tiles (workbench, stone furnace, copper anvil), ores by depth gated by pick power, bricks of six materials, and a 512 × 192 Undercroft painted from a fixed seed around handmade pieces under the kingdom (`systems/craft.ts`, `dig.ts`, `world/paint.ts`, `world/undercroft.ts`, T-063, T-059) | Implemented; Claude's calls for the owner to confirm |
 | D-053 | 2026-12-12 | Polish toward the genre's look and feel: a pixel game UI with no scrolling, forage set into the ground, a surface open world like Feilheim's with biomes, and a smoothness pass (T-067–T-071) | Approved by the owner; T-067, T-068 and T-069 implemented |
+| D-056 | 2026-12-12 | The dig cursor stays on the mouse's tile within reach, aims toward the mouse past it, and shows only where it means something, as pixel corners (T-073) | Claude's call, on the owner's report |
 | D-055 | 2026-12-12 | Every word in the pixel type, and the world behind the title screen (T-070) | Claude's call under D-053 |
 | D-054 | 2026-12-12 | The Wildlands: the surface world joined east of the town by the East Road, 1280 × 112 tiles in the kingdom's art, three biomes (the Reach, the Ashwood, Frostfell) (T-069) | Claude's call under D-053 |
 
@@ -1311,6 +1312,28 @@ The places stay; the portfolio panels go.
 - **Fit:** the pixel face runs wider; the creator's look panel came out 8 px too tall, and its gaps and note shrank to
   fit (no scrolling at 1280 × 720 or 1920 × 1080, checked).
 - **Undo:** one token and one CSS block.
+
+### D-056: The dig cursor (Claude, 2026-12-12)
+
+- **Why:** the owner, 2026-12-12: "its very buggy now, the square block to destroy a block follows the cursor". A
+  headless probe found it. The mouse found its tile through the step's camera, which runs ahead of the camera drawn
+  while it eases, so on turning the box sat a whole tile (16–17 px) off the mouse on 5 of 60 frames held still. The box
+  also followed the mouse anywhere on screen, red over the sky and far past reach, as a thin 1 px outline.
+- **What:**
+  - The mouse picks its tile through the camera the last frame was drawn with (`WorldRenderer.drawnCam`). Since then
+    a box seen off the mouse was one frame of camera movement (3 px once, at a tile edge, during a turn).
+  - In reach, the tile under the mouse is the one, as before.
+  - Past reach, the hand looks a tile at a time from the wanderer's middle toward the mouse: the first ground on the
+    way for the pick, the open tile before it for a block (beside the ground, not at its corner), else the last tile
+    still in reach, shown there only if Use would act. The cursor never leaves the reach.
+  - The box shows only where Use would act, on ground in reach that refuses (ward stone, rock too hard), or on air a
+    block cannot lean on. It never shows over the sky, past reach, or in an area that is not editable (the town).
+  - It is drawn as pixel corners on a dark rim with a faint fill when Use would act, in whole pixels.
+- **Review:** two independent reviewers read the change; a block past reach over the sky still slid a red box along
+  the edge of the reach, a block aimed at a ground corner diagonally landed where it could not lean, and the rim's
+  see-through corners doubled up. All three were fixed before the commit, with a test.
+- **Undo:** `aimPointer` and the `shown` rule in `src/game/systems/hand.ts`, `drawnCam` (render.ts, game.ts),
+  and `corners` in `bag-ui.ts`.
 
 ## Open questions
 

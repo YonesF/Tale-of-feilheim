@@ -39,7 +39,7 @@ look are the game's own (D-048).
 
 | Device | Use the held item | Choose a slot | Bag and crafting |
 | --- | --- | --- | --- |
-| Keyboard and mouse | Hold the left mouse button where the cursor points; or F, aimed ahead (↑ above the head, ↓ below the feet) | 1–9, the mouse wheel, or a click on the hotbar | I |
+| Keyboard and mouse | Hold the left mouse button where the cursor points (past reach, the first ground toward the mouse, D-056); or F, aimed ahead (↑ above the head, ↓ below the feet) | 1–9, the mouse wheel, or a click on the hotbar | I |
 | Gamepad | LT, aimed with the right stick (ahead when it is centred) | D-pad ↑ and ↓ | Press the right stick |
 | Touch | Not yet (TD-041) | — | — |
 

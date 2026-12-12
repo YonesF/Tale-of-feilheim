@@ -898,6 +898,8 @@ export class Game {
     }
     void spawn;
     this.hand.enter(this.area);
+    // The last frame's camera was another area's: the mouse waits for this one's first frame (D-056).
+    this.view.drawnCam = null;
     // Before the first pick, the landing's forage grows back if what is carried cannot make one (T-068, R-E2).
     if (this.area.regrow && this.hand.needsFirstPick())
       for (const [c, r, ch] of this.area.regrow) if (this.area.tiles[r]?.[c] === '.') this.editTile(c, r, ch);
@@ -2137,7 +2139,10 @@ export class Game {
 
     // The hand (T-055): dig, build and gather while the wanderer is free to act.
     if (this.playerActive()) {
-      const pointer = this.pointer && !this.input.usingPad ? { x: this.pointer.x + this.cam.x, y: this.pointer.y + this.cam.y } : null;
+      // Through the camera the last frame was drawn with (D-056): the step's camera runs ahead of the screen while it
+      // eases, and the box then sat a tile off the mouse on turning.
+      const seen = this.view.drawnCam ?? { x: Math.round(this.cam.x), y: Math.round(this.cam.y) };
+      const pointer = this.pointer && !this.input.usingPad ? { x: this.pointer.x + seen.x, y: this.pointer.y + seen.y } : null;
       this.hand.update(sdt, this.handWorld(), {
         pointer,
         stick: this.input.usingPad ? this.padAim : null,

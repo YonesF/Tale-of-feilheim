@@ -1,6 +1,7 @@
 /**
  * The hand (T-055, D-048): what the wanderer does with the item in the selected hotbar slot. A cursor snaps to the
- * tile under the mouse, or steps from the wanderer along the right stick, or (keys only) faces ahead; holding Use
+ * tile under the mouse within reach, or past reach to the first ground on the way toward it (D-056), or steps from
+ * the wanderer along the right stick, or (keys only) faces ahead; holding Use
  * with the pick breaks the tile under it, and with a block places one, within reach. Broken tiles and the dig
  * site's forage drop items that roll to the floor and are pulled in when the wanderer comes close. The blade keeps
  * its own key: the hotbar holds tools, blocks and materials. No DOM: the host edits tiles and plays sounds.
@@ -72,7 +73,10 @@ export interface HandEvents {
 
 export class Hand {
   readonly bag = new Bag();
-  /** The tile the cursor is on, and whether Use would do something there. */
+  /**
+   * The tile the cursor is on, and whether Use would do something there; null when there is nothing to mark (open
+   * air, out of reach, an area that is not editable), so no box trails the mouse about the screen (D-056).
+   */
   cursor: { c: number; r: number; ok: boolean } | null = null;
   /** The tile being broken and how long it has been struck (s). */
   mining: { c: number; r: number; t: number; time: number; pick: ItemId } | null = null;
@@ -169,13 +173,13 @@ export class Hand {
   }
 
   /** The tile the cursor names this step, before reach is checked. */
-  aim(w: HandWorld, inp: HandInput): { c: number; r: number } {
+  aim(w: HandWorld, inp: HandInput): { c: number; r: number; past?: true } {
     const T = w.tileSize;
     const p = w.player;
     const cx = p.x + p.w / 2;
     const pc = Math.floor(cx / T);
     const feet = Math.floor((p.y + p.h - 1) / T);
-    if (inp.pointer) return { c: Math.floor(inp.pointer.x / T), r: Math.floor(inp.pointer.y / T) };
+    if (inp.pointer) return this.aimPointer(w, inp.pointer);
     if (inp.stick && (inp.stick.x !== 0 || inp.stick.y !== 0)) {
       const pr = Math.floor((p.y + p.h / 2) / T);
       return { c: pc + Math.round(inp.stick.x * REACH.cols), r: pr + Math.round(inp.stick.y * REACH.rows) };
@@ -195,13 +199,55 @@ export class Hand {
     return { c: ahead, r: held !== null && ITEMS[held].places ? feet : mid };
   }
 
+  /**
+   * The mouse's tile (D-056): the tile under it when that is in reach, as in the games this follows; past reach, a
+   * step at a time from the wanderer's middle toward it, the first ground on the way (the pick's face to dig, or the
+   * open tile beside it for a block), else the last tile still in reach, marked `past`: only shown if Use would act
+   * there, so no box slides along the edge of the reach over the sky. The cursor never leaves the reach.
+   */
+  private aimPointer(w: HandWorld, pointer: { x: number; y: number }): { c: number; r: number; past?: true } {
+    const T = w.tileSize;
+    const p = w.player;
+    const cx = p.x + p.w / 2;
+    const cy = p.y + p.h / 2;
+    const tc = Math.floor(pointer.x / T);
+    const tr = Math.floor(pointer.y / T);
+    if (inReach(tc, tr, cx, cy, T)) return { c: tc, r: tr };
+    const pc = Math.floor(cx / T);
+    const pr = Math.floor(cy / T);
+    const dc = tc - pc;
+    const dr = tr - pr;
+    const steps = Math.max(Math.abs(dc), Math.abs(dr));
+    const held = this.bag.held;
+    const places = held !== null && Boolean(ITEMS[held].places);
+    let last = { c: pc, r: pr };
+    for (let i = 1; i <= steps; i++) {
+      const c = pc + Math.round((dc * i) / steps);
+      const r = pr + Math.round((dr * i) / steps);
+      if (!inReach(c, r, cx, cy, T)) break;
+      const ch = w.area.tiles[r]?.[c] ?? '';
+      if (ch === '') break;
+      if (ch !== '.' && (w.floorAt(c, r) || digInfo(w.area.tiles, c, r) !== null)) {
+        if (!places || i === 1) return { c, r };
+        // A diagonal step meets the ground only at a corner, where a block has nothing to lean on: take the open
+        // tile beside the ground instead, which shares an edge with it.
+        if (last.c !== c && last.r !== r)
+          for (const n of [{ c: last.c, r }, { c, r: last.r }])
+            if (w.area.tiles[n.r]?.[n.c] === '.' && inReach(n.c, n.r, cx, cy, T)) return n;
+        return last;
+      }
+      last = { c, r };
+    }
+    return { ...last, past: true };
+  }
+
   update(dt: number, w: HandWorld, inp: HandInput): void {
     const T = w.tileSize;
     const p = w.player;
     const cx = p.x + p.w / 2;
     const cy = p.y + p.h / 2;
     this.placeWait = Math.max(0, this.placeWait - dt);
-    const { c, r } = this.aim(w, inp);
+    const { c, r, past } = this.aim(w, inp);
     const held = this.bag.held;
     const def = held ? ITEMS[held] : null;
     const reach = inReach(c, r, cx, cy, T);
@@ -215,7 +261,16 @@ export class Hand {
     if (breaks) ok = editable && reach && digInfo(w.area.tiles, c, r, power) !== null;
     // Anything that names a tile is built with: blocks, bricks and the stations (T-063).
     else if (def?.places) ok = editable && reach && canPlace(w.area.tiles, c, r, T, w.bodies, def.places);
-    this.cursor = breaks || def?.places ? { c, r, ok } : null;
+    // A box only where it means something (D-056): a refusal is shown on ground the pick meets in reach (ward stone,
+    // rock too hard) and on open air a block cannot lean on, never over the sky, past reach, or in a warded area.
+    const ch = w.area.tiles[r]?.[c] ?? '';
+    const shown =
+      ok ||
+      (!past &&
+        editable &&
+        reach &&
+        (breaks ? ch !== '.' && ch !== '' && (digInfo(w.area.tiles, c, r) !== null || w.floorAt(c, r)) : Boolean(def?.places) && ch === '.'));
+    this.cursor = shown ? { c, r, ok } : null;
 
     if (!inp.use || !ok) {
       if (!inp.use || !this.mining || this.mining.c !== c || this.mining.r !== r) this.mining = null;
