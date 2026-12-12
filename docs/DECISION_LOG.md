@@ -1298,7 +1298,7 @@ The places stay; the portfolio panels go.
   fallback.
 - **Measure:** the gate is one more kingdom entity, so one more roll from the seeded stream; the baseline was
   re-recorded (as for the well door), and with the gate taken out the old baseline matched exactly.
-- **Not done yet:** caves under the Wildlands are lit like the surface (no darkness until T-057); no foes there yet;
+- **Not done yet:** no foes there yet (the caves below have been dark since T-072);
   no day and night; three biomes, where more (a marsh, a desert of ash) can follow the same pattern.
 
 ### D-055: Pixel type for reading text, and the world behind the title (Claude, 2026-12-12)

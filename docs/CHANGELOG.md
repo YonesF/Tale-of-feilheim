@@ -3,6 +3,17 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: Dark under the Wildlands (T-072)
+
+### Changed
+
+- The Wildlands' caves are dark, lit by the lantern and the lit lips of ledges as the crypt is; the sky and the first
+  rows under the grass stay lit, fading over six rows (`Lighting.skyColumn` in `src/game/engine/light.ts`).
+
+### Verified
+
+- `npm run check` clean; `npm test` 308; build OK; `measure` exact; smoke 13/13; screenshots of a cave and the surface.
+
 ## 2026-12-12: The place plaque (T-070, D-055)
 
 ### Changed

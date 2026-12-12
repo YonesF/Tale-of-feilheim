@@ -158,6 +158,9 @@ const SKY_TOP = '#0a0b11';
 const ANIMATED = new Set(['prop.mushroom', 'prop.runestone', 'prop.candles', 'prop.tablet']);
 /** How much of the crypt's darkness lifts along the edges you can stand on. */
 const RIM = 0.55;
+/** Open land (T-072): rows under the ground's top that stay fully lit, then rows over which the sky's light fades. */
+const SKY_LIT_ROWS = 2;
+const SKY_FADE_ROWS = 6;
 /**
  * The "Wake up." echo's font: the game's pixel font (`--font-pixel`, src/styles/tokens.css). Its 114% size-adjust
  * (src/styles/fonts.css) makes 14px its 16px design size, the size it draws sharpest at (T-018).
@@ -993,6 +996,15 @@ export class WorldRenderer {
     const L = this.lighting;
     const p = this.body;
     L.begin(w, h, area.dark ?? 0.8);
+    // Open land (T-072): the sky and the first rows under the ground's top stay lit; the caves below are dark.
+    const top = area.horizon;
+    if (top) {
+      const c0 = Math.floor(camX / T);
+      for (let c = c0; c <= c0 + Math.ceil(w / T); c++) {
+        const r = top[Math.max(0, Math.min(top.length - 1, c))];
+        L.skyColumn(c * T - camX, T, (r + SKY_LIT_ROWS) * T - camY, SKY_FADE_ROWS * T);
+      }
+    }
     if (area.sky) {
       const x0 = area.sky[0] * T - camX;
       const x1 = (area.sky[1] + 1) * T - camX;
@@ -1106,7 +1118,7 @@ export class WorldRenderer {
 
     // Light
     const flick = Math.sin(t * 9) * 0.04 + Math.sin(t * 23) * 0.03;
-    if (crypt || area.theme === 'cave') this.drawDarkness(camX, camY, px, py, flick);
+    if (crypt || area.theme === 'cave' || area.horizon) this.drawDarkness(camX, camY, px, py, flick);
     if (!isAu) this.r.glow('glow.lantern', px + p.w / 2 + this.pc.facing * 7 - camX, py + 16 - camY, 0.55 + flick);
     this.skills?.glows(this.r, camX, camY);
     const portalAppearT = this.host.portalAppearT;

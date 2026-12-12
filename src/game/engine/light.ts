@@ -70,6 +70,22 @@ export class Lighting {
     g.fillRect(Math.round(x), Math.round(y), Math.round(w), 1);
   }
 
+  /**
+   * Open sky over one column of the view (T-072): lit from the top down to `y`, then fading over `fade` px in four
+   * pixel bands, so the ground just under the grass is lit and the dark deepens below it.
+   */
+  skyColumn(x: number, w: number, y: number, fade: number): void {
+    const g = this.g;
+    g.fillStyle = '#000';
+    g.globalAlpha = 1;
+    if (y > 0) g.fillRect(Math.round(x), 0, Math.round(w), Math.round(y));
+    const step = fade / 4;
+    for (let i = 0; i < 4; i++) {
+      g.globalAlpha = 0.8 - i * 0.2;
+      g.fillRect(Math.round(x), Math.round(y + i * step), Math.round(w), Math.ceil(step));
+    }
+  }
+
   /** A soft vertical shaft (moonlight through a broken ceiling). */
   shaft(x0: number, x1: number, strength: number): void {
     const g = this.g;
