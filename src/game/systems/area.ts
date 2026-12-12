@@ -154,11 +154,11 @@ export class AreaGrid {
     return area.entities.filter((e) => !e.group || keep.has(e));
   }
 
-  /** Top of the first floor beneath open air (skips ceilings). */
-  groundBelow(x: number): number {
+  /** Top of the first floor beneath open air (skips ceilings), looking down from `fromRow` (T-053: tall areas). */
+  groundBelow(x: number, fromRow = 1): number {
     const T = this.tileSize;
     const col = Math.floor(x / T);
-    for (let r = 1; r < this.map.rows; r++) {
+    for (let r = Math.max(1, fromRow); r < this.map.rows; r++) {
       if (this.map.cell(col, r) === Cell.Solid && this.map.cell(col, r - 1) !== Cell.Solid) return r * T;
     }
     return this.map.rows * T;

@@ -470,6 +470,18 @@ test('random groups draw (members - 1) rolls in Object.entries order, keep first
   }
 });
 
+test('groundBelow() from a spawn row finds the floor beneath it in an area taller than the view (T-053)', () => {
+  const rows = ['....', '....', '....', '####'];
+  for (let r = 4; r < 30; r++) rows.push(r === 24 ? '####' : r > 24 ? '####' : '....');
+  const rig = makeRig();
+  rig.grid.build(makeArea(rows));
+  assert.equal(rig.grid.map.rows, 30);
+  assert.equal(rig.grid.groundBelow(T + 4), 3 * T, 'from the top: the first floor');
+  assert.equal(rig.grid.groundBelow(T + 4, 4), 24 * T, 'from row 4: the floor 20 rows lower');
+  assert.equal(rig.grid.solidAt(T + 4, 29 * T + 2), true);
+  assert.equal(rig.grid.solidAt(T + 4, 20 * T), false);
+});
+
 test('groundBelow(), solidAt() and groundAt() handle ceilings, OneWay, edges, corners and fallthrough', () => {
   const area = makeArea([
     '####.#', // r=0: solid ceiling on cols 0..3, 5; air at col 4
@@ -489,6 +501,10 @@ test('groundBelow(), solidAt() and groundAt() handle ceilings, OneWay, edges, co
   assert.equal(rig.grid.groundBelow(3 * T + 4), 4 * T, 'finds Solid beneath OneWay at r=3');
   assert.equal(rig.grid.groundBelow(4 * T + 4), 6 * T, 'all-air column returns rows * T');
   assert.equal(rig.grid.groundBelow(5 * T + 4), 6 * T, 'solid wall returns rows * T');
+  // T-053: looking down from a given row (the spawn rows of tall areas); rows below 1 start at 1, as before.
+  assert.equal(rig.grid.groundBelow(2 * T + 4, 3), 4 * T, 'from row 3 the same floor');
+  assert.equal(rig.grid.groundBelow(2 * T + 4, 5), 6 * T, 'from below the floor, none');
+  assert.equal(rig.grid.groundBelow(2 * T + 4, 0), 4 * T, 'row 0 starts at row 1');
 
   const cols = area.cols;
   const rows = area.rows;

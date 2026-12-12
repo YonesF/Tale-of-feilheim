@@ -4185,6 +4185,66 @@
         "frames": 1357,
         "trace": "1357#bdfe6f6cf5610e50"
       }
+    },
+    "cameraTrace": {
+      "top": {
+        "viewH": 235,
+        "camY": 0,
+        "feet": 128
+      },
+      "samples": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10.1,
+        91.8,
+        180.4,
+        270.1,
+        360,
+        450,
+        514.5
+      ],
+      "landed": {
+        "frame": 241,
+        "camY": 514.5
+      },
+      "settled": 533,
+      "jumpMove": 0,
+      "ledge": [
+        242,
+        188.6,
+        170,
+        163.5,
+        161.2,
+        160.4,
+        160,
+        160,
+        160,
+        160,
+        160,
+        160,
+        160,
+        160,
+        160
+      ],
+      "ledgeEnd": 160,
+      "afterResize": 160,
+      "prevTracksCam": true,
+      "low": {
+        "feet": 704,
+        "camY": 533
+      },
+      "headMin": 56,
+      "feetMax": 189.5,
+      "foeWokeFar": false,
+      "farSteps": 345
     }
   }
 }

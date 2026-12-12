@@ -95,6 +95,8 @@ export interface AreaDef {
   theme: 'kingdom' | 'interior' | 'crypt' | 'aurelheim';
   entities: EntityDef[];
   spawns: Record<string, number>;
+  /** Areas taller than the view (T-053): the row from which each spawn looks down for its floor (default: the top). */
+  spawnRows?: Record<string, number>;
   /** Locations for the minimap / fast travel (outdoor only). */
   landmarks?: Array<{ label: string; x: number }>;
   /** Darkness of the lighting overlay (0 = none). */

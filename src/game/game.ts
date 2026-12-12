@@ -26,6 +26,7 @@ import { Loot } from './systems/pickups.ts';
 import { Traps } from './systems/traps.ts';
 import { BossArena } from './systems/arena.ts';
 import { AreaGrid } from './systems/area.ts';
+import { VIEW_ROWS, cameraY, fixedCamY, isTall, type VerticalCam } from './systems/camera.ts';
 import { WorldRenderer, frameKey, type Images } from './systems/render.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
 import { getSettings, reducedMotion, shakeAllowed } from '../scripts/settings.ts';
@@ -145,7 +146,9 @@ export class Game {
   private player: Body = { x: 0, y: 0, w: PLAYER_BODY.width, h: PLAYER_BODY.height, vx: 0, vy: 0, grounded: false };
   private pc: PlayerController;
   /** State at the previous physics step, for render interpolation. */
-  private prev = { x: 0, y: 0, cam: 0 };
+  private prev = { x: 0, y: 0, cam: 0, camY: 0 };
+  /** The vertical camera's memory in areas taller than the view (T-053). */
+  private camV: VerticalCam = { anchor: 0 };
   private look = 24;
   private sitting = false;
   private resting = 0;
@@ -607,21 +610,30 @@ export class Game {
     const vp = this.ui.viewport;
     const portrait = vp.clientHeight > vp.clientWidth * 1.15;
     const h = this.ui.isTouch && portrait ? vp.clientHeight * 0.66 : vp.clientHeight;
-    // Every area is the same height (15 rows), so that is the tallest view worth drawing.
-    this.r.resize(vp.clientWidth, h, portrait, this.areas.kingdom!.rows * T);
+    // One view is at most 15 rows tall; taller areas scroll (T-053).
+    this.r.resize(vp.clientWidth, h, portrait, VIEW_ROWS * T);
     this.view.dropVignettes();
     // Re-frame at once: the loop may be paused under a panel, and a stale camera would misplace the scene.
     if (this.area) {
-      this.cam.y = this.camY();
+      this.cam.y = this.frameCamY(true);
       this.cam.x = this.clampCam(this.cam.x);
       this.prev.cam = this.cam.x;
+      this.prev.camY = this.cam.y;
     }
     this.render();
   }
 
-  /** The camera's height: the ground near the bottom of the view (outdoors a strip of sky above the world's top). */
-  private camY(): number {
-    return this.area.rows * T - this.r.h - (this.area.outdoor ? 8 : 0);
+  /**
+   * The fixed height of areas one view tall: the ground near the bottom of the view (outdoors a strip of sky above the
+   * world's top). The game frames with frameCamY(); scripts/measure.ts places its camera with this.
+   */
+  camY(): number {
+    return fixedCamY(this.area.rows * T, this.area.outdoor, this.r.h);
+  }
+
+  /** The camera's height (T-053): fixed in areas one view tall, framing the wanderer in taller ones. */
+  private frameCamY(snap: boolean, dt = 0): number {
+    return cameraY(this.area, T, this.r.h, this.cam.y, this.camV, this.player, snap, dt);
   }
 
   /** Stores the loaded Aurelheim bundle and registers its foe entries idempotently. */
@@ -761,15 +773,15 @@ export class Game {
       const x = this.area.spawns[spawn] ?? this.area.spawns.start ?? this.area.spawns.entry ?? 48;
       const p = this.player;
       p.x = x - p.w / 2;
-      p.y = this.grid.groundBelow(x) - p.h;
+      p.y = this.grid.groundBelow(x, this.area.spawnRows?.[spawn]) - p.h;
       p.vx = 0;
       p.vy = 0;
       this.traps.setSafeOnEnter(p.x, p.y);
       this.sitting = false;
       this.resting = 0;
       this.cam.x = this.clampCam(p.x - this.r.w / 2);
-      this.cam.y = this.camY();
-      this.prev = { x: p.x, y: p.y, cam: this.cam.x };
+      this.cam.y = this.frameCamY(true);
+      this.prev = { x: p.x, y: p.y, cam: this.cam.x, camY: this.cam.y };
       this.look = this.pc.facing * 24;
       this.view.dropCeilingGradient();
       this.ui.setArea(this.area.name);
@@ -1649,11 +1661,13 @@ export class Game {
       this.prev.x = p.x;
       this.prev.y = p.y;
       this.prev.cam = this.cam.x;
+      this.prev.camY = this.cam.y;
       return;
     }
     this.prev.x = p.x;
     this.prev.y = p.y;
     this.prev.cam = this.cam.x;
+    this.prev.camY = this.cam.y;
     const sdt = dt * this.feel.timeScale;
     this.time += sdt;
     this.feel.update(dt);
@@ -1787,9 +1801,14 @@ export class Game {
     this.updateAurelheimSystems(sdt);
     const awakeL = this.cam.x - 200;
     const awakeR = this.cam.x + this.r.w + 200;
+    // In areas taller than the view, foes far above or below it rest as well (T-053).
+    const tall = isTall(this.area.rows);
+    const awakeT = this.cam.y - 200;
+    const awakeB = this.cam.y + this.r.h + 200;
     for (const f of this.foes) {
       // Only foes near the screen think; active bosses always do once awake.
-      if ((f.x < awakeL || f.x > awakeR) && !(f.isBoss && this.bossArena.arena === 'fight')) continue;
+      const far = f.x < awakeL || f.x > awakeR || (tall && (f.y < awakeT || f.y > awakeB));
+      if (far && !(f.isBoss && this.bossArena.arena === 'fight')) continue;
       if (this.defeatSeq && f === this.aldric && this.defeatSeq.stage !== 'overwhelm') continue;
       if (f.stunT > 0 && !f.dead) {
         // Stunned by a Shield Bash: it neither moves nor attacks until the stars clear.
@@ -1822,7 +1841,7 @@ export class Game {
     const bounded = this.clampCam(target);
     this.camFollows = bounded === target;
     this.cam.x += (bounded - this.cam.x) * Math.min(1, dt * 7);
-    this.cam.y = this.camY();
+    this.cam.y = this.frameCamY(false, dt);
     if (this.area.outdoor) this.ui.setMinimapPlayer((p.x + p.w / 2) / (this.area.cols * T));
 
     const combatArea = this.area.theme === 'crypt' || this.area.theme === 'aurelheim';

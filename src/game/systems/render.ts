@@ -91,7 +91,7 @@ export interface WorldRendererHost {
   /** A gamepad was used last: the prompt shows its Y button (D-035). */
   readonly usingPad: boolean;
   readonly cam: { readonly x: number; readonly y: number };
-  readonly prev: { readonly x: number; readonly y: number; readonly cam: number };
+  readonly prev: { readonly x: number; readonly y: number; readonly cam: number; readonly camY?: number };
   readonly camFollows: boolean;
   readonly portalAppearT: number;
   readonly au: AurelheimBundle | null;
@@ -710,7 +710,9 @@ export class WorldRenderer {
     // position; rounded separately the two drift apart and the sprite shivers a pixel
     // every other frame. Against a bound it simply rounds.
     const camX = (this.host.camFollows ? Math.round(px) - Math.round(px - camF) : Math.round(camF)) + sx;
-    const camY = Math.round(cam.y) + sy;
+    // The vertical camera (T-053) moves between steps too; a `prev` without camY (as harnesses set it) holds still.
+    const camYF = prev.camY === undefined ? cam.y : prev.camY + (cam.y - prev.camY) * a;
+    const camY = Math.round(camYF) + sy;
     const crypt = area.theme === 'crypt';
     const au = this.host.au;
     const isAu = area.theme === 'aurelheim' && Boolean(au);

@@ -5880,7 +5880,113 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
     if (replayC.trace === replayA.trace) throw new Error(`seed replay: seeds ${SEED} and ${OTHER_SEED} played out the same`);
     const seedTrace = { replay: replayOf(replayA), otherSeed: replayOf(replayC) };
 
-    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace, arenaTrace, areaTrace, renderTrace, obstacleTrace, interactionTrace, seedTrace };
+    // The vertical camera (T-053, D-046). A 50 × 48 crypt cavern built here (nothing ships) is entered at its top; the
+    // wanderer walks into its shaft, falls to the floor, jumps there, stands on a high ledge, and is spawned again from
+    // row 20. A skeleton waits on the floor, far below the view at first. One record per phase, so a change to the
+    // framing, the look-ahead, the spawn rows or the foes' wake band shows here; areas one view tall are not involved.
+    await cdp.send('Page.navigate', { url: baseUrl });
+    await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'fresh title ready for the camera trace');
+    await cdp.evaluate<void>(`try { localStorage.removeItem('yf:adventure'); localStorage.removeItem('yf:ach'); } catch {}`);
+    await beginFromTitle(cdp, waitFor);
+    await waitFor(`Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`, 'fresh game mounted for the camera trace');
+    const cameraTrace = await cdp.evaluate<Record<string, unknown>>(`(async () => {
+      const DT = 1 / 60;
+      const T = 16;
+      const g = window.__game;
+      g.loop.stop();
+      g.resizeObs.disconnect();
+      const { createRng } = await import('/src/game/engine/rng.ts');
+      g.rng = createRng(53);
+      const COLS = 50;
+      const ROWS = 48;
+      const tiles = [];
+      for (let r = 0; r < ROWS; r++) {
+        let s = '';
+        for (let c = 0; c < COLS; c++) {
+          let ch = '.';
+          if (c === 0 || c === COLS - 1) ch = 'B';
+          else if (r >= 44) ch = '#';
+          else if ((r === 8 || r === 9) && (c < 19 || c > 23)) ch = '#';
+          else if (r === 20 && c >= 36 && c <= 41) ch = '=';
+          s += ch;
+        }
+        tiles.push(s);
+      }
+      const px = (c) => c * T + T / 2;
+      g.areas.shaft = {
+        id: 'shaft', name: 'Camera trace', subtitle: 'T-053', cols: COLS, rows: ROWS, tiles, outdoor: false, theme: 'crypt', dark: 0.55,
+        entities: [{ kind: 'torch', x: px(8), y: 7 * T }, { kind: 'torch', x: px(12), y: 43 * T - 8 }, { kind: 'foe', foe: 'skeleton', x: px(44), y: 44 * T }],
+        spawns: { top: px(6), low: px(10) },
+        spawnRows: { top: 0, low: 20 },
+      };
+      const settle = () => { g.fade = { a: 0, dir: 0, then: null }; g.transitioning = false; };
+      g.enter('shaft', 'top', false);
+      settle();
+      const foe = g.foes[0];
+      // The state timer as well: an idle skeleton that is updated stands still, but its timer runs.
+      const foeSig = () => foe.x + ',' + foe.y + ',' + foe.state + ',' + foe.t;
+      // game.ts wakes foes by the camera of the step before: it updates them before the camera moves.
+      const farBelow = (camY) => camY + g.r.h + 200 < foe.y;
+      let foeWokeFar = false;
+      let farSteps = 0;
+      let headMin = 1e9;
+      let feetMax = -1e9;
+      const samples = [];
+      let prevTracksCam = true;
+      const step = (held) => {
+        g.input.down.clear();
+        for (const a of held) g.input.down.add(a);
+        const before = g.cam.y;
+        const sig0 = foeSig();
+        g.update(DT);
+        if (g.prev.camY !== before) prevTracksCam = false;
+        if (farBelow(before)) {
+          farSteps++;
+          if (foeSig() !== sig0) foeWokeFar = true;
+        }
+        const sy = g.player.y - g.cam.y;
+        headMin = Math.min(headMin, sy);
+        feetMax = Math.max(feetMax, sy + g.player.h);
+      };
+      const top = { viewH: g.r.h, camY: g.cam.y, feet: g.player.y + g.player.h };
+      let frames = 0;
+      while (frames < 400 && !(g.player.grounded && g.player.y > 40 * T)) {
+        step(g.player.x < 21 * T ? ['right'] : []);
+        if (frames % 15 === 0) samples.push(Math.round(g.cam.y * 10) / 10);
+        frames++;
+      }
+      const landed = { frame: frames, camY: Math.round(g.cam.y * 10) / 10 };
+      for (let i = 0; i < 120; i++) step([]);
+      const settled = g.cam.y;
+      const y0 = g.cam.y;
+      let jumpMove = 0;
+      for (let i = 0; i < 60; i++) {
+        g.input.down.clear();
+        if (i === 0) g.input.pressed.add('jump');
+        if (i < 14) g.input.down.add('jump');
+        g.update(DT);
+        jumpMove = Math.max(jumpMove, Math.abs(g.cam.y - y0));
+      }
+      g.player.x = 38 * T;
+      g.player.y = 20 * T - g.player.h;
+      g.player.vy = 0;
+      const ledge = [];
+      for (let i = 0; i < 150; i++) {
+        step([]);
+        if (i % 10 === 0) ledge.push(Math.round(g.cam.y * 10) / 10);
+      }
+      const ledgeEnd = g.cam.y;
+      g.resize();
+      const afterResize = g.cam.y;
+      g.enter('shaft', 'low', false);
+      settle();
+      const low = { feet: g.player.y + g.player.h, camY: g.cam.y };
+      delete g.areas.shaft;
+      return { top, samples, landed, settled, jumpMove, ledge, ledgeEnd, afterResize, prevTracksCam, low, headMin: Math.round(headMin * 10) / 10, feetMax: Math.round(feetMax * 10) / 10, foeWokeFar, farSteps };
+    })()`);
+    assertNoErrors('camera trace');
+
+    return { ...result, spawns, trace, combatTrace, lootTrace, trapTrace, arenaTrace, areaTrace, renderTrace, obstacleTrace, interactionTrace, seedTrace, cameraTrace };
   });
 }
 

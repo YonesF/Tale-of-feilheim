@@ -314,7 +314,7 @@ interface RenderRig {
     isTouch: boolean;
     usingPad: boolean;
     cam: { x: number; y: number };
-    prev: { x: number; y: number; cam: number };
+    prev: { x: number; y: number; cam: number; camY?: number };
     camFollows: boolean;
     portalAppearT: number;
     au: AurelheimBundle | null;
@@ -849,6 +849,26 @@ test('camera interpolation clamps alpha to [0, 1], honours both rounding modes a
   rig.view.render(0.5);
   assert.equal(rig.pcState.drawCalls[0][0], 49 + sx);
   assert.equal(rig.pcState.drawCalls[0][1], Math.round(24.4) + sy);
+});
+
+test('the vertical camera eases between steps, and a prev without camY holds the current height (T-053)', () => {
+  const rig = makeRig();
+  rig.state.area = makeArea(['....', '####'], { id: 'kingdom', theme: 'kingdom', outdoor: true });
+  rig.body.x = 100;
+  rig.body.y = 150;
+  rig.state.camFollows = false;
+  rig.state.prev = { x: 100, y: 150, cam: 40, camY: 100 };
+  rig.state.cam = { x: 40, y: 110 };
+  rig.clearLogs();
+  rig.view.render(0.5);
+  assert.equal(rig.pcState.drawCalls[0][1], 105, 'halfway between the two steps');
+  rig.clearLogs();
+  rig.view.render(0.24);
+  assert.equal(rig.pcState.drawCalls[0][1], 102, 'a quarter of the way, rounded');
+  rig.state.prev = { x: 100, y: 150, cam: 40 };
+  rig.clearLogs();
+  rig.view.render(0.5);
+  assert.equal(rig.pcState.drawCalls[0][1], 110, 'without camY: the current height');
 });
 
 test('gating covers prompt, wound sting sources, defeat haze/Aldric eyes, flash cap, fade, echo threshold and blink', () => {
