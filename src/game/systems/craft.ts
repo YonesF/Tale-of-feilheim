@@ -2,43 +2,30 @@
  * Gathering and crafting (T-055, D-048): the items the wanderer carries, the bag that holds them, the hotbar that
  * puts nine of them one press away, and the recipes made by hand. Tools and building pieces are made, never found;
  * rare weapons stay the dungeons' rewards. Pure and Node-safe: no DOM, no canvas.
+ *
+ * T-065 (D-050): the items are the catalogue's (`data/catalogue.ts`), every one of them; only the live ones can be
+ * gathered or made, and a recipe is offered here only when what it makes is live and needs no station.
  */
+import { CATALOGUE, CATALOGUE_RECIPES, ITEM_ALIASES, type CatalogueItem } from '../data/catalogue.ts';
 
-export type ItemId = 'stick' | 'stone' | 'soil' | 'plank' | 'pick';
+/** An item's id in the catalogue. */
+export type ItemId = string;
 
-export interface ItemDef {
-  readonly id: ItemId;
-  readonly name: string;
-  /** What the item does in the hand: a tool digs, a block is placed, a material only crafts. */
-  readonly use: 'tool' | 'block' | 'material';
-  /** The tile a block places (see `systems/dig.ts`). */
-  readonly places?: string;
-  /** How many fit in one slot; tools never stack. */
-  readonly stack: number;
-  /** One line for the bag. */
-  readonly note: string;
-}
+export type ItemDef = CatalogueItem;
 
-export const ITEMS: Readonly<Record<ItemId, ItemDef>> = Object.freeze({
-  stick: { id: 'stick', name: 'Stick', use: 'material', stack: 99, note: 'Dry wood from old roots. Shafts and planks.' },
-  stone: { id: 'stone', name: 'Stone', use: 'block', places: 'r', stack: 99, note: 'Loose stone and quarried rock. Builds solid walls.' },
-  soil: { id: 'soil', name: 'Soil', use: 'block', places: 'd', stack: 99, note: 'Packed earth. Fills a gap or builds a step.' },
-  plank: { id: 'plank', name: 'Plank', use: 'block', places: 'p', stack: 99, note: 'A thin platform: stand on it, or drop through it.' },
-  pick: { id: 'pick', name: 'Stone pick', use: 'tool', stack: 1, note: 'Breaks soil and rock. Ward stone does not yield.' },
-});
+export const ITEMS: Readonly<Record<ItemId, ItemDef>> = Object.freeze(Object.fromEntries(CATALOGUE.map((it) => [it.id, it])));
 
 export interface Recipe {
   readonly id: string;
   readonly makes: ItemId;
   readonly count: number;
-  readonly needs: Readonly<Partial<Record<ItemId, number>>>;
+  readonly needs: Readonly<Record<ItemId, number>>;
 }
 
-/** Made by hand, anywhere (v1; benches come later). */
-export const RECIPES: readonly Recipe[] = Object.freeze([
-  { id: 'pick', makes: 'pick', count: 1, needs: { stick: 3, stone: 3 } },
-  { id: 'plank', makes: 'plank', count: 2, needs: { stick: 1 } },
-]);
+/** Made by hand, anywhere: the catalogue's recipes for live items that need no station (benches are T-063). */
+export const RECIPES: readonly Recipe[] = Object.freeze(
+  CATALOGUE_RECIPES.filter((r) => r.at === 'hand' && ITEMS[r.makes]?.status === 'live').map(({ id, makes, count, needs }) => ({ id, makes, count, needs })),
+);
 
 export const HOTBAR_SLOTS = 9;
 
@@ -72,13 +59,17 @@ export class Bag {
   restore(s: BagState): void {
     this.counts.clear();
     this.hotbar.fill(null);
-    for (const [id, n] of s.counts) {
-      if (!(id in ITEMS) || this.counts.has(id as ItemId)) continue;
-      const fit = Math.min(Math.floor(n), ITEMS[id as ItemId].stack);
-      if (fit >= 1) this.counts.set(id as ItemId, fit);
+    // An id renamed since the save was written comes back as its new item (T-065).
+    const real = (id: string) => ITEM_ALIASES[id] ?? id;
+    for (const [old, n] of s.counts) {
+      const id = real(old);
+      if (!(id in ITEMS) || this.counts.has(id)) continue;
+      const fit = Math.min(Math.floor(n), ITEMS[id].stack);
+      if (fit >= 1) this.counts.set(id, fit);
     }
-    s.hotbar.slice(0, HOTBAR_SLOTS).forEach((id, i) => {
-      if (id !== null && this.counts.has(id as ItemId) && !this.hotbar.includes(id as ItemId)) this.hotbar[i] = id as ItemId;
+    s.hotbar.slice(0, HOTBAR_SLOTS).forEach((old, i) => {
+      const id = old === null ? null : real(old);
+      if (id !== null && this.counts.has(id) && !this.hotbar.includes(id)) this.hotbar[i] = id;
     });
     this.selected = 0;
     this.select(Number.isFinite(s.selected) ? s.selected : 0);

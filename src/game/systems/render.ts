@@ -48,6 +48,8 @@ export interface Images {
   padPrompt: HTMLImageElement;
   /** The dig site's tiles, items and the town's well (T-055), a sheet of its own. */
   dig?: HTMLImageElement;
+  /** Every item's icon (T-065), in catalogue order. */
+  items?: HTMLImageElement;
 }
 
 /** Structural entity shape read by rendering (Game's Ent satisfies this directly). */

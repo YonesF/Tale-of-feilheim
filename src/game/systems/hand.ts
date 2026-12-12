@@ -81,7 +81,7 @@ export class Hand {
 
   /** Whether the bag holds a pick. */
   private hasPick(): boolean {
-    return this.bag.count('pick') > 0;
+    return this.bag.entries().some(([id]) => ITEMS[id]?.family === 'pick');
   }
 
   /** The forage picked up, for the save. */
@@ -174,14 +174,16 @@ export class Hand {
     const reach = inReach(c, r, cx, cy, T);
     const editable = Boolean(w.area.editable);
     let ok = false;
-    if (def?.use === 'tool') ok = editable && reach && digInfo(w.area.tiles, c, r) !== null;
+    // Only a pick digs (an axe fells, T-063), and only ground no harder than its power.
+    const digs = def?.use === 'tool' && def.family === 'pick';
+    if (digs) ok = editable && reach && digInfo(w.area.tiles, c, r, def.power ?? 0) !== null;
     else if (def?.use === 'block') ok = editable && reach && canPlace(w.area.tiles, c, r, T, w.bodies);
-    this.cursor = def && def.use !== 'material' ? { c, r, ok } : null;
+    this.cursor = def && (digs || def.use === 'block') ? { c, r, ok } : null;
 
     if (!inp.use || !ok || !def) {
       if (!inp.use || !this.mining || this.mining.c !== c || this.mining.r !== r) this.mining = null;
-    } else if (def.use === 'tool') {
-      const info = digInfo(w.area.tiles, c, r)!;
+    } else if (digs) {
+      const info = digInfo(w.area.tiles, c, r, def.power ?? 0)!;
       if (!this.mining || this.mining.c !== c || this.mining.r !== r) {
         this.mining = { c, r, t: 0, time: info.time };
         this.chipT = 0;

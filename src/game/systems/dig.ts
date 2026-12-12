@@ -6,11 +6,14 @@
  */
 import { ITEMS, type ItemId } from './craft.ts';
 
-/** The tiles the pick breaks: what each drops and how long it takes to break (s). */
-export const DIGGABLE: Readonly<Record<string, { readonly drops: ItemId; readonly time: number }>> = Object.freeze({
-  d: { drops: 'soil', time: 0.3 },
-  r: { drops: 'stone', time: 0.6 },
-  p: { drops: 'plank', time: 0.15 },
+/**
+ * The tiles the pick breaks: what each drops, how long it takes to break (s), and how hard it is: a pick breaks
+ * ground no harder than its power (T-065; the Undercroft's veins come with T-059/T-060).
+ */
+export const DIGGABLE: Readonly<Record<string, { readonly drops: ItemId; readonly time: number; readonly hard: number }>> = Object.freeze({
+  d: { drops: 'soil', time: 0.3, hard: 1 },
+  r: { drops: 'stone', time: 0.6, hard: 1 },
+  p: { drops: 'plank', time: 0.15, hard: 1 },
 });
 
 /** The tiles an item places (stone, soil, plank, ...), read from the items. */
@@ -56,9 +59,13 @@ export function inReach(c: number, r: number, cx: number, cy: number, tile: numb
   return Math.abs(c - pc) <= REACH.cols && Math.abs(r - pr) <= REACH.rows;
 }
 
-/** What the pick does to tile (c, r): null if it refuses (ward stone, air, or anything the area's story needs). */
-export function digInfo(tiles: readonly string[], c: number, r: number): { drops: ItemId; time: number } | null {
-  return DIGGABLE[at(tiles, c, r)] ?? null;
+/**
+ * What a pick of `power` does to tile (c, r): null if it refuses (ward stone, air, anything the area's story needs,
+ * or ground harder than the pick).
+ */
+export function digInfo(tiles: readonly string[], c: number, r: number, power = Infinity): { drops: ItemId; time: number; hard: number } | null {
+  const d = DIGGABLE[at(tiles, c, r)];
+  return d && d.hard <= power ? d : null;
 }
 
 /**

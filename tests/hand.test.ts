@@ -40,7 +40,7 @@ const step = (h: Hand, w: HandWorld, inp: HandInput, seconds: number) => {
 test('the pick breaks soil in 0.3 s and rock in 0.6 s, dropping what it was, only while Use is held on one tile (T-055)', () => {
   const w = world(MAP());
   const h = new Hand();
-  h.bag.add('pick');
+  h.bag.add('stone-pick');
   step(h, w, idle({ pointer: at(4, 6), use: true }), 0.25);
   assert.equal(w.area.tiles[6][4], 'd', 'not yet');
   assert.ok(h.mining && h.mining.t > 0.2);
@@ -63,7 +63,7 @@ test('nothing breaks out of reach, in ward stone, or anywhere in an area that is
   rows[6] = 'ddddwddddd';
   const w = world(rows);
   const h = new Hand();
-  h.bag.add('pick');
+  h.bag.add('stone-pick');
   step(h, w, idle({ pointer: at(4, 6), use: true }), 2);
   assert.equal(w.area.tiles[6][4], 'w');
   assert.equal(h.cursor?.ok, false);
@@ -71,12 +71,12 @@ test('nothing breaks out of reach, in ward stone, or anywhere in an area that is
   assert.equal(w.area.tiles[7][9], '.', '5 columns across and 2 rows down is in reach');
   const far = world(['d'.repeat(16), ...MAP().slice(1).map((r) => r + 'dddddd')]);
   const h2 = new Hand();
-  h2.bag.add('pick');
+  h2.bag.add('stone-pick');
   step(h2, far, idle({ pointer: at(10, 6), use: true }), 2);
   assert.equal(far.area.tiles[6][10], 'd', '6 columns away is out of reach');
   const locked = world(MAP(), false);
   const h3 = new Hand();
-  h3.bag.add('pick');
+  h3.bag.add('stone-pick');
   step(h3, locked, idle({ pointer: at(4, 6), use: true }), 2);
   assert.equal(locked.area.tiles[6][4], 'd');
   assert.deepEqual(locked.edits, []);
@@ -111,7 +111,7 @@ test('a held block places one tile every 0.15 s while Use is held, and only wher
 test('the keys aim ahead at the middle or the feet, below with Down and above with Up; the stick steps out by reach (T-055)', () => {
   const w = world(MAP());
   const h = new Hand();
-  h.bag.add('pick');
+  h.bag.add('stone-pick');
   // Column 5 ahead is open at rows 4 and 5, so the pick looks for the tile ahead and finds none: it aims at the middle.
   assert.deepEqual(h.aim(w, idle()), { c: 5, r: 5 });
   assert.deepEqual(h.aim(w, idle({ down: true })), { c: 4, r: 6 });
@@ -147,7 +147,7 @@ test('items fall to the floor, wait, are pulled in and land in the bag; forage l
 test('forage counts as gathered only once picked up, by its place, and comes back from a save (T-056)', () => {
   const w = world(MAP());
   const h = new Hand();
-  h.bag.add('pick');
+  h.bag.add('stone-pick');
   const area = { ...w.area, forage: [{ item: 'stick', x: 8 * T, y: 6 * T }, { item: 'stone', x: 2 * T, y: 6 * T }] } as AreaDef;
   h.enter(area);
   assert.deepEqual(h.gatheredKeys(), [], 'laid out is not gathered');
@@ -185,7 +185,7 @@ test('before there is a pick, forage taken comes back on the next visit, so it c
   step(h, w, idle(), 1);
   assert.equal(h.bag.count('stone'), 2);
   // With a pick, what is taken stays taken.
-  h.bag.add('pick');
+  h.bag.add('stone-pick');
   h.enter(area);
   step(h, w, idle(), 1);
   assert.equal(h.bag.count('stone'), 3);

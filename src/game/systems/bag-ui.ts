@@ -4,18 +4,29 @@
  * cursor and a breaking tile's cracks) drawn on the game's canvas.
  */
 import { DIG_ART } from '../../generated/dig.ts';
+import { ITEM_ICONS } from '../../generated/item-icons.ts';
+import { ICON_INDEX } from '../data/catalogue.ts';
 import { HOTBAR_SLOTS, ITEMS, RECIPES, type Bag, type ItemId } from './craft.ts';
 import type { Drop, Hand } from './hand.ts';
 
 type FrameKey = keyof typeof DIG_ART.frames;
 const frame = (key: string) => DIG_ART.frames[key as FrameKey] as readonly [number, number, number, number] | undefined;
 
+/** An item's cell in the icon sheet (T-065): its place in the catalogue, 32 to a row. */
+export function iconFrame(id: ItemId): readonly [number, number, number, number] | undefined {
+  const i = ICON_INDEX.get(id);
+  if (i === undefined) return undefined;
+  const s = ITEM_ICONS.cell;
+  return [(i % ITEM_ICONS.cols) * s, Math.floor(i / ITEM_ICONS.cols) * s, s, s];
+}
+
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-/** An item's icon as a styled element, scaled from the dig sheet. */
+/** An item's icon as a styled element, scaled from the item sheet. */
 function iconStyle(id: ItemId, scale: number): string {
-  const f = frame(`item.${id}`)!;
-  return `width:${f[2] * scale}px;height:${f[3] * scale}px;background-image:url("${DIG_ART.url}");background-position:${-f[0] * scale}px ${-f[1] * scale}px;background-size:${DIG_ART.w * scale}px auto`;
+  const f = iconFrame(id);
+  if (!f) return '';
+  return `width:${f[2] * scale}px;height:${f[3] * scale}px;background-image:url("${ITEM_ICONS.url}");background-position:${-f[0] * scale}px ${-f[1] * scale}px;background-size:${ITEM_ICONS.w * scale}px auto`;
 }
 
 export class Hotbar {
@@ -93,14 +104,25 @@ export function renderBag(bag: Bag, note = ''): string {
 }
 
 /** Dropped items, the cursor and the cracks of a breaking tile, over the world. */
-export function drawHand(ctx: CanvasRenderingContext2D, sheet: HTMLImageElement | undefined, hand: Hand, drops: readonly Drop[], camX: number, camY: number, t: number, T: number): void {
+export function drawHand(
+  ctx: CanvasRenderingContext2D,
+  sheet: HTMLImageElement | undefined,
+  items: HTMLImageElement | undefined,
+  hand: Hand,
+  drops: readonly Drop[],
+  camX: number,
+  camY: number,
+  t: number,
+  T: number,
+): void {
   if (!sheet) return;
-  for (const d of drops) {
-    const f = frame(`item.${d.item}`);
-    if (!f) continue;
-    const bob = d.vy === 0 ? Math.round(Math.sin(t * 3 + d.x * 0.1)) : 0;
-    ctx.drawImage(sheet, f[0], f[1], f[2], f[3], Math.round(d.x - f[2] / 2 - camX), Math.round(d.y - f[3] - 1 + bob - camY), f[2], f[3]);
-  }
+  if (items)
+    for (const d of drops) {
+      const f = iconFrame(d.item);
+      if (!f) continue;
+      const bob = d.vy === 0 ? Math.round(Math.sin(t * 3 + d.x * 0.1)) : 0;
+      ctx.drawImage(items, f[0], f[1], f[2], f[3], Math.round(d.x - f[2] / 2 - camX), Math.round(d.y - f[3] + 1 + bob - camY), f[2], f[3]);
+    }
   const m = hand.mining;
   if (m) {
     const f = frame(`crack-${Math.min(3, Math.floor((m.t / m.time) * 4))}`);

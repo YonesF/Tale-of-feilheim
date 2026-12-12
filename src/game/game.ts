@@ -1487,7 +1487,7 @@ export class Game {
 
   /** The hand's marks over the world: items lying about, the cursor and a breaking tile's cracks. */
   private drawDig(camX: number, camY: number, t: number): void {
-    drawHand(this.r.ctx, this.art.dig, this.hand, this.hand.dropsIn(this.area.id), camX, camY, t, T);
+    drawHand(this.r.ctx, this.art.dig, this.art.items, this.hand, this.hand.dropsIn(this.area.id), camX, camY, t, T);
   }
 
   /** The bag and crafting panel (T-055): what is carried, and what can be made from it. */

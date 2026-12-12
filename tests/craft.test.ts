@@ -26,8 +26,8 @@ test('the bag counts items, fills the hotbar in order and empties a slot when it
   assert.equal(b.hotbar[0], null, 'its slot empties');
   b.add('soil');
   assert.equal(b.hotbar[0], 'soil', 'the first empty slot is taken again');
-  assert.equal(b.add('stone', 500), 98, 'a stack holds 99');
-  assert.equal(b.count('stone'), 99);
+  assert.equal(b.add('stone', 5000), 998, 'a stack of blocks holds 999 (T-065)');
+  assert.equal(b.count('stone'), 999);
   assert.equal(b.add('stone'), 0);
   assert.deepEqual(b.entries().map(([id]) => id), ['stone', 'soil']);
 });
@@ -58,14 +58,14 @@ test('the stone pick takes 3 sticks and 3 stones, and nothing is spent when shor
   assert.equal(b.count('stick'), 3, 'nothing spent');
   b.add('stone');
   assert.equal(b.craft(pick), true);
-  assert.equal(b.count('pick'), 1);
+  assert.equal(b.count('stone-pick'), 1);
   assert.equal(b.count('stick'), 0);
   assert.equal(b.count('stone'), 0);
-  assert.deepEqual(b.hotbar.slice(0, 2), ['pick', null], 'the pick takes the first slot the materials freed');
+  assert.deepEqual(b.hotbar.slice(0, 2), ['stone-pick', null], 'the pick takes the first slot the materials freed');
   b.add('stick', 3);
   b.add('stone', 3);
   assert.equal(b.canCraft(pick), false, 'a tool does not stack, so a second pick does not fit');
-  assert.equal(ITEMS.pick.use, 'tool');
+  assert.equal(ITEMS['stone-pick'].use, 'tool');
 });
 
 test('a stick makes two planks (T-055)', () => {
@@ -81,9 +81,12 @@ test('a stick makes two planks (T-055)', () => {
 
 test('the pick breaks soil, rock and planks with their drops, and refuses ward stone and every story tile (T-055)', () => {
   const map = ['dr.', 'pw#', 'BX='];
-  assert.deepEqual(digInfo(map, 0, 0), { drops: 'soil', time: 0.3 });
-  assert.deepEqual(digInfo(map, 1, 0), { drops: 'stone', time: 0.6 });
-  assert.deepEqual(digInfo(map, 0, 1), { drops: 'plank', time: 0.15 });
+  assert.deepEqual(digInfo(map, 0, 0), { drops: 'soil', time: 0.3, hard: 1 });
+  assert.deepEqual(digInfo(map, 1, 0), { drops: 'stone', time: 0.6, hard: 1 });
+  assert.deepEqual(digInfo(map, 0, 1), { drops: 'plank', time: 0.15, hard: 1 });
+  // A pick breaks only ground no harder than its power (T-065).
+  assert.equal(digInfo(map, 1, 0, 0), null);
+  assert.deepEqual(digInfo(map, 1, 0, 1)?.drops, 'stone');
   for (const [c, r] of [[2, 0], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2], [5, 5], [-1, 0]]) assert.equal(digInfo(map, c, r), null, `${c},${r}`);
   assert.deepEqual(Object.keys(DIGGABLE).sort(), ['d', 'p', 'r']);
 });
@@ -137,18 +140,18 @@ test('setTile edits one tile, and edges open on each side that faces air or a pl
 test('the bag saves and restores; a stale or forged save cannot break its rules (T-056)', () => {
   const b = new Bag();
   b.add('stick', 4);
-  b.add('pick');
+  b.add('stone-pick');
   b.select(1);
   const state = b.toState();
-  assert.deepEqual(state, { counts: [['stick', 4], ['pick', 1]], hotbar: ['stick', 'pick', null, null, null, null, null, null, null], selected: 1 });
+  assert.deepEqual(state, { counts: [['stick', 4], ['stone-pick', 1]], hotbar: ['stick', 'stone-pick', null, null, null, null, null, null, null], selected: 1 });
   const c = new Bag();
   c.restore(state);
   assert.deepEqual(c.toState(), state);
-  assert.equal(c.held, 'pick');
+  assert.equal(c.held, 'stone-pick');
   // Unknown items go, counts are cut to a stack, a slot may only name a carried item once.
-  c.restore({ counts: [['stone', 500], ['dragonglass', 3], ['pick', 4], ['soil', 0]], hotbar: ['pick', 'pick', 'dragonglass', 'stone', 'soil'], selected: -3 });
-  assert.deepEqual(c.entries(), [['stone', ITEMS.stone.stack], ['pick', 1]]);
-  assert.deepEqual(c.hotbar.slice(0, 5), ['pick', null, null, 'stone', null]);
+  c.restore({ counts: [['stone', 5000], ['dragonglass', 3], ['pick', 4], ['soil', 0]], hotbar: ['pick', 'pick', 'dragonglass', 'stone', 'soil'], selected: -3 });
+  assert.deepEqual(c.entries(), [['stone', ITEMS.stone.stack], ['stone-pick', 1]]);
+  assert.deepEqual(c.hotbar.slice(0, 5), ['stone-pick', null, null, 'stone', null]);
   assert.equal(c.selected, HOTBAR_SLOTS - 3);
 });
 
@@ -160,7 +163,7 @@ test('the bag says when it changes, so the game saves it (T-056)', () => {
   b.take('stick');
   b.select(2);
   b.select(2);
-  b.add('pick');
-  b.add('pick');
+  b.add('stone-pick');
+  b.add('stone-pick');
   assert.equal(n, 4, 'added, taken, chosen, added; choosing the same slot or a full stack is no change');
 });

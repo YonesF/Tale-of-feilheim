@@ -29,6 +29,8 @@ import { heroLookSheet, LOOK_CELL } from './art/hero-look.ts';
 import { paintCapeStall, STALL_H, STALL_W } from './art/cloakwright.ts';
 import { skillFxSprites } from './art/skill-fx.ts';
 import { digSheet } from './art/dig.ts';
+import { itemSheet, SHEET_COLS } from './art/icons/index.ts';
+import { CATALOGUE } from '../src/game/data/catalogue.ts';
 import { arsenal } from '../src/content/arsenal.ts';
 import { skillTree } from '../src/content/skills.ts';
 
@@ -229,6 +231,10 @@ const heroLookMeta = saveSeparate('hero-look.png', heroLook.img);
 // ── Digging and building (T-055): a sheet of its own, so no atlas frame moves ──
 const dig = digSheet();
 const digMeta = saveSeparate('dig.png', dig.img);
+// ── Item icons (T-065, D-050): every catalogue item at its index, 32 to a row; a sheet of its own ──
+const itemIcons = itemSheet(CATALOGUE);
+const itemIconsMeta = saveSeparate('item-icons.png', itemIcons);
+const catalogueHash = createHash('sha1').update(CATALOGUE.map((it) => `${it.id}:${it.icon.t}`).join(',')).digest('hex').slice(0, 8);
 
 // ── Tab icon: the bonfire as crisp SVG rectangles ─────────────────────────
 const fav = faviconImage();
@@ -288,6 +294,10 @@ writeFileSync(
 writeFileSync(
   join(GEN, 'dig.ts'),
   `${banner}export const DIG_ART = ${JSON.stringify({ ...digMeta, frames: dig.frames }, null, 2)} as const;\n`,
+);
+writeFileSync(
+  join(GEN, 'item-icons.ts'),
+  `${banner}/** The item icon sheet (T-065): cell i is CATALOGUE[i]; \`catalogue\` is a hash of the ids it was painted for. */\nexport const ITEM_ICONS = ${JSON.stringify({ ...itemIconsMeta, cell: 16, cols: SHEET_COLS, count: CATALOGUE.length, catalogue: catalogueHash })} as const;\n`,
 );
 writeFileSync(
   join(GEN, 'aurelheim-atlas.ts'),
