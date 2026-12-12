@@ -28,21 +28,21 @@ src/game/
   game.ts                class Game: loop, simulation orchestration, camera, buildArea()/enter(), Aldric/Aurelheim glue, UI glue
   game.css               styles for the game's DOM layer
   engine/                core.ts (Loop, Input, Renderer, Particles, loadImage), gamepad.ts (readPads, PadReader, padActions, usePads), rng.ts (Rng, createRng, randomSeed, parseSeed), physics.ts, feel.ts, light.ts
-  data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables), looks.ts (classes, looks and leans), skills.ts (the class skills)
+  data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables), looks.ts (classes, looks and leans), skills.ts (the class skills), catalogue.ts (the item catalogue: MATERIALS, FAMILIES, CATALOGUE, CATALOGUE_RECIPES, ITEM_ALIASES, item(), ICON_INDEX, T-065) with items-rare.ts and items-misc.ts
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
-  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), camera.ts (the camera's height: cameraY, CAM_V, T-053), chunks.ts (the tile world in chunks: CHUNK, ChunkStore, T-054), craft.ts (items, recipes and the bag, T-055), dig.ts (what digs, reach, where a block may go, T-055), hand.ts (Hand: aiming, digging, placing, items pulled in, T-055; the forage taken and items lying saved, T-056), edits.ts (the terrain edits a save holds, per chunk: chunkHash, encodeChunk, applyChunk, T-056), bag-ui.ts (the hotbar, the bag panel and the hand's marks, T-055), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v2, T-056; v1 from T-003), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question)
+  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), camera.ts (the camera's height: cameraY, CAM_V, T-053), chunks.ts (the tile world in chunks: CHUNK, ChunkStore, T-054), craft.ts (the bag and the hand recipes, T-055; its items are the catalogue's since T-065), dig.ts (what digs, reach, where a block may go, T-055), hand.ts (Hand: aiming, digging, placing, items pulled in, T-055; the forage taken and items lying saved, T-056), edits.ts (the terrain edits a save holds, per chunk: chunkHash, encodeChunk, applyChunk, T-056), bag-ui.ts (the hotbar, the bag panel and the hand's marks, T-055), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v2, T-056; v1 from T-003), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
 src/scripts/             settings.ts (SettingsV1), sound.ts (volume buses), achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
 src/lib/url.ts           base-URL helpers, PORTFOLIO_URL
 src/styles/              tokens.css, fonts.css (+ fonts/*.woff2), base.css, creator.css
-src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas.ts, hero-look.ts, ui-icons.ts
-scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, perf.ts, art/* (painters, palettes), lib/* (pixmap, PNG, CDP)
+src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas.ts, hero-look.ts, ui-icons.ts, item-icons.ts (T-065)
+scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, perf.ts, art/* (painters, palettes; art/icons/* the item icons, T-065), lib/* (pixmap, PNG, CDP)
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
 public/licenses/         the fonts' licence texts and README.txt, copied into every build
-tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, aurelheim-art.test.ts, aurelheim-scenes.test.ts, balance.test.ts, barks.test.ts, combat.test.ts, creator.test.ts, edits.test.ts, foe-registry.test.ts, gamepad.test.ts, licenses.test.ts, looks.test.ts, oneway.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, title.test.ts, wardrobe.test.ts, skills.test.ts, traps.test.ts, balance-baseline.json
+tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, aurelheim-art.test.ts, aurelheim-scenes.test.ts, balance.test.ts, barks.test.ts, catalogue.test.ts, combat.test.ts, creator.test.ts, edits.test.ts, foe-registry.test.ts, gamepad.test.ts, item-icons.test.ts, licenses.test.ts, looks.test.ts, oneway.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, title.test.ts, wardrobe.test.ts, skills.test.ts, traps.test.ts, balance-baseline.json
 ```
 
 ## Runtime flow
@@ -198,6 +198,13 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
   `Game.editTile()`: the area's tile string (`setTile()`), the cell (`cellOfTile()`), then
   `WorldRenderer.repaintTiles()` for the tile and its neighbours. `WorldRenderer` calls the host's `drawDig()` after
   the entities in front, which draws the items, the cursor and the cracks (`drawHand()` in `systems/bag-ui.ts`).
+- **The item catalogue (D-050, T-065):** every item and recipe is data in `src/game/data/catalogue.ts` (with
+  `items-rare.ts` and `items-misc.ts`), pure and Node-safe. `ITEMS` in `systems/craft.ts` is the whole catalogue; an
+  item is `live` once a system uses it and `planned` until then, and the bag offers only the hand recipes whose output
+  is live. A pick digs only ground whose hardness (`DIGGABLE`'s `hard`) is no higher than its `power`
+  (`digInfo(tiles, c, r, power)`). A renamed id goes in `ITEM_ALIASES`, which `Bag.restore()` follows. An item's
+  icon is cell `ICON_INDEX.get(id)` of the item sheet, 32 to a row (`iconFrame()` in `systems/bag-ui.ts`); the sheet
+  is loaded at start and drawn as `Images.items`.
 - **Hits:**
   - `PlayerCombat.resolveBlade()` checks `this.pc.bladeBox()` against every foe's `hurtbox()` in view and then invokes
     `Game.strikeBreakables()`, a thin dispatch that routes urns to `Loot.strikeUrns()` (T-024, D-028), the hollow wall
@@ -317,7 +324,8 @@ interface SaveV2 {                     // src/game/systems/save.ts
   air `.`, and the new tile `.` or one an item places (`PLACEABLE`). A stale or hand-edited save can never open
   ward stone or fill warded air (`:`, `world/well.ts`).
 - **The bag:** ids are plain strings, so a new item never breaks a save; `Bag.restore()` drops an unknown id and cuts
-  a count to its stack. The hotbar is 9 slots (`SAVE_HOTBAR_SLOTS`); a different size would need v3.
+  a count to its stack. A renamed id loads as its new item through `ITEM_ALIASES` (T-065: `pick` → `stone-pick`).
+  The hotbar is 9 slots (`SAVE_HOTBAR_SLOTS`); a different size would need v3.
 - **Migration:** `migrate()` goes v0 → v1 → v2. `migrateV1ToV2` adds an empty bag, `gathered: []` and
   `world: { edits: {}, drops: {} }`. `normalizeV2` cleans field by field (`cleanBag`, `cleanWorld`); only a wrong
   type at the root or of a whole field makes a save corrupted.
@@ -381,9 +389,13 @@ interface SaveV1 {                     // src/game/systems/save.ts
 - `npm run art`, and therefore `dev` and `build`, runs `scripts/build-art.ts`. It writes:
   - in `public/art/`: the atlases, parallax layers, frames and item icons;
   - in `src/generated/`: `art.ts` (URLs with `?v=<hash>` cache-busting), `atlas.ts` (`ATLAS_URL`, `FRAMES`,
-    `FACADE_DOOR_X`), `aurelheim-atlas.ts`, `hero-look.ts` (the look layers' rows and columns, T-044) and
-    `ui-icons.ts`;
+    `FACADE_DOOR_X`), `aurelheim-atlas.ts`, `hero-look.ts` (the look layers' rows and columns, T-044),
+    `ui-icons.ts` and `item-icons.ts` (`ITEM_ICONS`, T-065);
   - `public/favicon.svg`.
+- **The item icons (T-065):** `itemSheet(CATALOGUE)` (`scripts/art/icons/index.ts`) paints every catalogue item at
+  its index into `public/art/item-icons.png`, 32 columns of 16 × 16 cells, an indexed PNG. `ITEM_ICONS` holds its
+  URL, size, `cell`, `cols`, `count` and `catalogue`, a hash of the ids and templates it was painted for, which
+  `tests/item-icons.test.ts` checks against the catalogue.
 - The output is deterministic: the same code produces the same bytes.
 - Vite's `base: './'` keeps every URL relative, so `dist/` runs from any folder or host path.
 

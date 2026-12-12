@@ -3,6 +3,48 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: The item catalogue and 500+ icons (T-065)
+
+### Added
+
+- The item catalogue (D-050): `src/game/data/catalogue.ts` (`MATERIALS`, `FAMILIES`, `CATALOGUE`, `CATALOGUE_RECIPES`,
+  `ITEM_ALIASES`, `item()`, `ICON_INDEX`), `items-rare.ts` and `items-misc.ts`. 530 items: 336 from twelve material
+  tiers × 29 families (not every family fits every tier), soil, 53 rare weapons found only in dungeons and from bosses,
+  and 140 misc items; 324 recipes (hand 3, workbench 249, furnace 6, anvil 66). 5 items are live (stick, stone, soil,
+  plank, the stone pick); 525 are `planned`, with notes, recipes and icons, and nothing offers or drops them yet.
+- 530 item icons, 16 × 16, painted by `scripts/art/icons/core.ts` from 85 templates in
+  `scripts/art/icons/{gear,wear,build,home,rare,misc}.ts`: three grades by tier, 12 material ramps and 17 support
+  ramps, light from the upper right and a selective outline. `npm run art` writes `public/art/item-icons.png`
+  (512 × 272, indexed, 31 KB) and `src/generated/item-icons.ts` (`ITEM_ICONS`).
+- `scripts/art/icons/preview.ts`: contact sheets of the templates and items at 4× on a dark and a light ground.
+- `tests/catalogue.test.ts` (6) and `tests/item-icons.test.ts` (4).
+
+### Changed
+
+- `systems/craft.ts`: `ITEMS` is the whole catalogue, and the hand `RECIPES` are the catalogue's hand recipes whose
+  output is live. Blocks and materials stack to 999 (was 99).
+- The stone pick's id is `stone-pick` (was `pick`); a save holding `pick` gets the stone pick on load
+  (`ITEM_ALIASES`, `Bag.restore()`).
+- `systems/dig.ts` and `hand.ts`: a pick breaks ground no harder than its power (`DIGGABLE`'s `hard`, `digInfo(…,
+  power)`); only a pick digs, and the cursor shows for digging and blocks only.
+- The bag, the hotbar and items lying draw their icons from the new sheet (`iconFrame()` in `systems/bag-ui.ts`), not
+  from T-055's 12 × 12 frames on the dig sheet, which stay there unused (TD-042).
+- The craft and hand tests use `stone-pick`, stacks of 999, and hardness and power.
+- D-050's open points (light, outline, tier names) decided as Claude's calls for the owner to confirm, with four more
+  (D-050).
+- Docs: `docs/features/T-065-item-catalogue.md`, `docs/DECISION_LOG.md` (D-050), `docs/CURRENT_TASKS.md`,
+  `docs/DEVELOPMENT_STATUS.md`, `docs/TECHNICAL_ARCHITECTURE.md`, `docs/SYSTEM_DEPENDENCIES.md`,
+  `docs/TECHNICAL_DEBT.md` (TD-042), `docs/production/ART_DIRECTION.md`, `docs/production/ASSET_MANAGEMENT.md`,
+  `docs/production/PERFORMANCE_STANDARDS.md`, `docs/production/TESTING_AND_QA.md`,
+  `docs/design/DIGGING_AND_BUILDING.md`, `docs/design/CRAFTING_AND_UPGRADES.md`, `docs/design/INVENTORY_SYSTEM.md`,
+  `docs/design/WEAPONS_AND_ARMOR.md`, `docs/design/ITEMIZATION_AND_LOOT.md`.
+
+### Verified
+
+- `npm run check` clean; `npm test` 270 pass (was 260), run without the T-059 painter test file that is in the working
+  tree; `npm run build` OK; `npm run measure` exact; `npm run smoke` 13/13; a headless playtest showed the 16 × 16
+  icons in the bag, the crafting list and the hotbar, with 0 errors.
+
 ## 2026-12-12: Save v2 (T-056)
 
 ### Added

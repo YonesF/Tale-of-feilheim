@@ -30,7 +30,7 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
   (tests for Aurelheim's tiles, posts and shading), T-042 (the art build's time, measured), T-043 (Aurelheim's sky,
   mountains, soil and walls repainted), T-044 (classes and the wanderer's look, D-036), T-045 (the
   "Start your adventure" screen), T-047 (the main menu, D-037), T-046 (capes bought with souls, D-038), T-048
-  (a skill for each class, D-039), T-049 (Aurelheim's characters, effects and props repainted, D-040), T-050 (Aurelheim's backdrops repainted, D-041), T-051 ("Start your adventure" redrawn in pixels, D-042), T-052 (the open-world direction recorded, D-043–D-045), T-053 (the vertical camera and taller areas, D-046; TD-019 paid), T-061 (a player-experience audit) and T-054 (the tile world painted in chunks, D-047), T-055 (digging, placing and crafting in the Old Well, D-048) and T-056 (Save v2: the terrain, the bag and the forage kept, D-049) are done; remaining open questions in
+  (a skill for each class, D-039), T-049 (Aurelheim's characters, effects and props repainted, D-040), T-050 (Aurelheim's backdrops repainted, D-041), T-051 ("Start your adventure" redrawn in pixels, D-042), T-052 (the open-world direction recorded, D-043–D-045), T-053 (the vertical camera and taller areas, D-046; TD-019 paid), T-061 (a player-experience audit) and T-054 (the tile world painted in chunks, D-047), T-055 (digging, placing and crafting in the Old Well, D-048) T-056 (Save v2: the terrain, the bag and the forage kept, D-049) and T-065 (the item catalogue: 530 items with 16 × 16 icons painted by code, 5 of them live, D-050) are done; remaining open questions in
   [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
@@ -103,7 +103,7 @@ and the sound is synthesised with WebAudio. Full picture: [docs/TECHNICAL_ARCHIT
 | `src/game/index.ts` | `startAdventure()`: loads the art, creates the `Game`, returns its teardown |
 | `src/game/game.ts` | `Game`: loop, simulation orchestration, camera, `buildArea()`/`enter()`, Aldric/Aurelheim glue, UI/gamepad glue (1,789 lines; TD-001 paid) |
 | `src/game/engine/` | Fixed-step loop, input, renderer, particles (`core.ts`); gamepad reading (`gamepad.ts`); seeded gameplay randomness (`rng.ts`); tile physics (`physics.ts`); hitstop and shake (`feel.ts`); lighting (`light.ts`) |
-| `src/game/data/` | Typed, deep-frozen balance tables: `player.ts`, `relics.ts`, `drops.ts`, `feilheim.ts`, `aurelheim.ts` (lazy-loaded), `freeze.ts` |
+| `src/game/data/` | Typed, deep-frozen balance tables: `player.ts`, `relics.ts`, `drops.ts`, `feilheim.ts`, `aurelheim.ts` (lazy-loaded), `freeze.ts`; the item catalogue `catalogue.ts` with `items-rare.ts` and `items-misc.ts` (T-065) |
 | `src/game/world/` | Areas as data: `areas.ts` (kingdom and interiors), `crypt.ts` (the Hollow Crypt), `types.ts` |
 | `src/game/combat/` | `FoeRegistry` (`registry.ts`), the `Foe` base class, Feilheim foes and `FEILHEIM_FOES` (`foes.ts`), hit boxes and the `World` API (`types.ts`) |
 | `src/game/aurelheim/` | Realm II, loaded lazily: world, foes (`+ AURELHEIM_FOES`), King Aldric, render, music |

@@ -146,6 +146,36 @@ bell towers), so it never reads as a second palace beside the close-up one. The 
 view from the first screen. `tests/aurelheim-scenes.test.ts` checks the sizes, the summits, the seam, the snow line,
 the landmark, the sun and the palette.
 
+### Item icons `[IMPLEMENTED]` (T-065, D-050)
+
+Every item in the catalogue has a 16 × 16 icon, painted in code by `scripts/art/icons/core.ts` from a template mask
+and the ramps of its materials. The light direction and the outline are Claude's calls in D-050, for the owner to
+confirm.
+
+- **Light from the upper right**, as Aurelheim's ramps are lit.
+- **A selective outline (`selout()`):** every clear pixel beside the icon takes the darkest step of its neighbour's
+  ramp; where two parts meet, the darker one wins. No black ink line, no anti-aliasing on the outer edge and no
+  dithering at this size.
+- **A 1 px clear margin** all round the mask, which the outline fills.
+- **Masks:** 16 rows of 16 characters: `0`–`4` the primary ramp (step 0 the darkest, for lines inside the shape, to
+  4, kept for the lit edge), `a`–`e` the secondary, `A`–`E` the accent, `*` a white-hot glint (`#fffdf4`, one or two
+  pixels at most), `.` clear.
+- **Three grades by tier:** basic (tiers 1–4), fine (5–8) and ornate (9–12). A higher grade keeps the silhouette and
+  adds one or two details (a gem, a guard, a rim), so a tier reads as the same object, better.
+- **Ramps (`RAMPS`):** five steps each, shadows cooler and lights warmer. One per material tier, in tier order
+  (timber, stone, bone, copper, iron, silver, ember, gilded, crimson, basalt, obsidian, gatesteel), and 17 support
+  ramps for parts (leather, soil, parchment, fire, glass, soul, red, blue, green, violet, white, ruby, sapphire,
+  emerald, amethyst, topaz, diamond). An icon uses only these colours and the glint, so the sheet stays one indexed
+  palette of at most 256 colours.
+- **A part in the item's own material** takes a darker ramp so it does not blur into it: leather for timber,
+  otherwise basalt.
+- **Templates:** 85, grouped in `scripts/art/icons/{gear,wear,build,home,rare,misc}.ts`. Review them with
+  `node scripts/art/icons/preview.ts <out-dir> [group ... | items]`, which writes contact sheets at 4× on a dark and a
+  light ground.
+
+`tests/item-icons.test.ts` checks the colours, the palette size, that each icon fills its cell, that painting is
+deterministic and that the generated sheet matches the catalogue.
+
 `[OPEN]` (Q-012) Painting every sprite in code is slow for large volumes of content. The proposal is to also accept
 hand-made PNG sprite sheets (the repository already has a PNG decoder, `scripts/lib/png-decode.ts`), as long as they
 are checked against the palette and the scale rules above.

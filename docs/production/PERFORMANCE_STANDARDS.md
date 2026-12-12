@@ -32,6 +32,9 @@ habits: [../CODING_STANDARDS.md](../CODING_STANDARDS.md#performance-habits-imple
   | Generated art (`public/art`, 15 PNGs) | 139 KB |
   | `dist/` total | 1.1 MB; 626 KB of it is the portfolio images and the CV PDF (`dist/assets`) |
 
+  Added since (2026-12-12, T-065): the item icon sheet, `public/art/item-icons.png`, 31 KB (31,452 bytes), loaded
+  with the other images when the adventure starts. The totals above were not measured again.
+
 - **Build times measured on 2026-12-11** (T-042, TD-015): on the development PC (Intel Core i5-10400), the median of
   5 runs (3 for the npm scripts) on a copy of the project, each run as its own process:
 

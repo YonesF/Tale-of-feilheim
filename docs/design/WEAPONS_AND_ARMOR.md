@@ -13,6 +13,14 @@ The Blacksmith in Feilheim opens the "arsenal" panel, which lists the developer'
 `src/content/arsenal.ts`). The item icons drawn for that panel (`scripts/art/items.ts`) are technology artifacts, not
 game items.
 
+Since T-065 (D-050) the item catalogue lists weapons and armour as `planned` data with icons, nothing more: no stats,
+movesets or slots, and nothing gives them out ([feature doc](../features/T-065-item-catalogue.md)). Every one of the
+twelve material tiers has a sword, spear, bow, hammer, arrows and shield, and every tier but timber a helm, cuirass and
+greaves, all crafted (`src/game/data/catalogue.ts`). 53 named rare weapons, in fifteen families (dagger, greatsword,
+rapier, scythe, sickle, staff, wand, crossbow, flail, mace, halberd, glaive, twinblades, tome, orb), come only from
+dungeons and bosses and are never crafted (`src/game/data/items-rare.ts`); their names and lore are Claude's, for the
+owner to confirm. The families below stay proposals.
+
 ## Constraints that shape the design
 
 - The hero is a **20×24 px** sprite. Helmets, gloves and boots as separate visible slots would be nearly invisible,

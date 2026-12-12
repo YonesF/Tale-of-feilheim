@@ -30,6 +30,12 @@ D-028).
 
 There are no item instances, rarity, modifiers or loot tables yet.
 
+Since T-065 (D-050) the item catalogue (`src/game/data/catalogue.ts`, with `items-rare.ts` and `items-misc.ts`;
+[feature doc](../features/T-065-item-catalogue.md)) defines 530 items, each with a use, a family, a source (gather 32,
+craft 392, dungeon 66, boss 21, merchant 5, drop 14), a stack, a note and an icon. Only 5 are `live` (stick, stone,
+soil, plank, the stone pick); the other 525 are `planned` and nothing drops or sells them yet. Named and rare weapons
+come only from dungeons and bosses, never from a recipe. The catalogue has no rarity, modifiers or loot tables.
+
 ## Item categories `[PROPOSED]`
 
 | Category | Examples | Owner doc |

@@ -15,6 +15,13 @@ Since T-055 (D-048) there is a **bag** of materials and tools with a 9-slot **ho
 Ids are plain strings, so new items need no save change; an unknown id is dropped and a count cut to its stack on load.
 Relics, souls and flasks stay outside it.
 
+Since T-065 (D-050) the items are the item catalogue's (`src/game/data/catalogue.ts`,
+[feature doc](../features/T-065-item-catalogue.md)): each has an id, a name, a use, a family, a stack, a source, a
+status (`live` or `planned`), a note for the bag and a 16 × 16 icon. Blocks and materials now stack to 999 (the 99
+above was T-055's), and tools, weapons (arrows excepted), armour, trinkets and keys to 1. The bag, the hotbar and
+items lying draw their icons from `public/art/item-icons.png`. A renamed id loads as its new item (`ITEM_ALIASES`:
+the T-055 `pick` is the `stone-pick`).
+
 ## Proposed design `[PROPOSED]`
 
 ### Structure

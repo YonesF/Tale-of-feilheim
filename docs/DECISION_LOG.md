@@ -64,7 +64,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-047 | 2026-12-12 | The chunked tile world: the tiles and the crypt's back wall are painted in chunks of 32 × 32 tiles as they near the view; the cells stay one array per area, a departure from the proposed per-chunk storage (`systems/chunks.ts`, T-054) | Implemented; the flat cells accepted by the owner |
 | D-048 | 2026-12-12 | Crafting and the hand: tools and building blocks are made from gathered materials, rare weapons are found; the held item is used at a cursor within reach from a hotbar; the first dig site is the Old Well under Feilheim (`systems/craft.ts`, `dig.ts`, `hand.ts`, `world/well.ts`, T-055) | Implemented |
 | D-049 | 2026-12-12 | Save v2: the bag and hotbar, the forage picked up (by place), the items left lying and the player's terrain edits per area and chunk, encoded against the area as built with a hash of the chunk; a v1 save backed up under `backup:v1`; timestamped backups pruned to 3; warded air in the Old Well (`systems/save.ts`, `edits.ts`, T-056) | Implemented; four details are Claude's calls for the owner to confirm |
-| D-050 | 2026-12-12 | The item catalogue and its art: about 12 material tiers × families of items, common weapons crafted and rare ones found, 16 × 16 icons painted by code | Approved |
+| D-050 | 2026-12-12 | The item catalogue and its art: about 12 material tiers × families of items, common weapons crafted and rare ones found, 16 × 16 icons painted by code; built as data and art: 530 items, 5 live and 525 planned, 530 icons (`data/catalogue.ts`, `scripts/art/icons/`, T-065) | Implemented as data and art; seven details are Claude's calls for the owner to confirm |
 | D-051 | 2026-12-12 | The Undercroft: about 512 × 192 tiles, grown from the Old Well by the world painter (T-059) after Save v2 (T-056) | Approved |
 
 ### D-001: A standalone game project
@@ -1065,14 +1065,48 @@ The places stay; the portfolio panels go.
   - Art: "Painted by code (Recommended)": 16 × 16 icons painted by TypeScript in `scripts/art/` from the palettes;
     research on other games informs the technique only.
 - **Status:** approved, not built. No task holds it yet.
+  *(Updated in T-065, 2026-12-12: built as data and art ([feature doc](features/T-065-item-catalogue.md)). 530 items in
+  `src/game/data/catalogue.ts`, `items-rare.ts` and `items-misc.ts`; only 5 are live (stick, stone, soil, plank, the
+  stone pick) and 525 are `planned`: listed with notes, recipes and icons, not yet obtainable. The stations (workbench,
+  furnace, anvil) and their recipes come with T-063 (crafting v2); ores with T-059 and T-060. 530 icons in
+  `public/art/item-icons.png`, painted from 85 templates in `scripts/art/icons/`.)*
+- **What (T-065):** 336 items from twelve material tiers (`MATERIALS`) × 29 families (`FAMILIES`), as each family fits a
+  tier, plus soil, 53 rare weapons and 140 misc items (potions, gems, trinkets, keys, writs, drops, dyes, decor); 324
+  recipes (hand 3, workbench 249, furnace 6, anvil 66), of which the bag offers the two hand recipes whose output is
+  live. Every tier crafts a sword, spear, bow and hammer; the rare weapons come only from dungeons and bosses, stack to
+  1 and have no recipe.
+- **Claude's calls in T-065, made without the owner and reversible, listed for the owner to confirm:**
+  1. **Light from the upper right** for icons, the direction Aurelheim's ramps already use.
+  2. **A selective outline ("selout"):** each icon's outline is the darkest step of the neighbouring part's ramp; where
+     two parts meet, the darker one wins. No black outline.
+  3. **The tier names** build on DIGGING_AND_BUILDING's nouns: 12 materials in order (tier = position): Timber, Stone,
+     Bone, Copper, Iron, Silver, Emberforged, Gilded, Crimson, Basalt, Obsidian, Gate-steel. Timber and stone are the
+     surface's; bone, copper, iron and silver the Undercroft's; emberforged, gilded and crimson the Buried Kingdom's;
+     basalt, obsidian and gate-steel the Gate's.
+  4. **A part in the item's own material takes a darker ramp** so it does not blur: a timber pick's haft takes
+     leather; otherwise basalt.
+  5. **Pick power:** a pick breaks ground no harder than its power. The stone pick has power 2, every other pick its
+     tier; today's soil, rock and plank are hardness 1. The axe does not dig.
+  6. **The old id `pick` became `stone-pick`;** a save holding `pick` gets the stone pick (`ITEM_ALIASES`). The hand
+     recipe keeps the id `pick`.
+  7. **Invented lore** in the misc and rare items: the red vault, brewing at the furnace, writs that teach recipes, the
+     drawback of the Signet of the false sun, and the 53 rare weapons' names, which tie to the docs' places (the
+     Ossuary, the Guardian, the Ember Order, Aldric, the Gilded Champion, the Dawn Archer, the Royal Sentinel, the
+     Undercroft, the Buried Kingdom, the Gate Below, the Bell Spire, the Barrow Moor, the Ashen Wood).
 - **Consequences:**
   - T-055's dig icons are 12 × 12, a deviation from the 16 × 16 icons to fix when the catalogue is built.
+    *(Fixed in T-065: the bag, the hotbar and items lying draw from the 16 × 16 sheet. The 12 × 12 `item.*` frames
+    still sit on the dig sheet, unused: TD-042.)*
   - The save already takes any item id (D-049).
+  - *(T-065)* Blocks and materials stack to 999 (was 99). Only a pick digs, and only ground no harder than its power
+    (`DIGGABLE`'s `hard`, `digInfo()`).
+  - *(T-065)* One more image loads at start, `public/art/item-icons.png` (31 KB).
 - **Open, not decided here:**
   - The light direction for icons: ART_DIRECTION's palette rules against Aurelheim's ramps lit from the upper right.
   - The outline style for icons.
   - The tier names. DIGGING_AND_BUILDING already names materials (iron ore, emberstone, gilded stone, crimson
     crystal, basalt); the catalogue must build on those nouns.
+  - *(Decided in T-065 as Claude's calls 1–3 above, for the owner to confirm.)*
 
 ### D-051: The Undercroft: size and order
 

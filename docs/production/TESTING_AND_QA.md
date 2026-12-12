@@ -180,7 +180,9 @@ The knight barks' only cover: no `npm run measure` trace draws a bark (TD-036, T
   counts cut to the stack); `onChange` fires on adding, taking and choosing a different slot (not the same slot or a
   full stack), so the game saves it;
 - `digInfo()`, `inReach()`, `canPlace()` (air inside the area, a neighbour to lean on, never into a body or ward stone)
-  and `edgeMask()` on small maps.
+  and `edgeMask()` on small maps;
+- (T-065) the pick is `stone-pick`, a stack of blocks holds 999, `digInfo()` gives each tile's hardness and refuses
+  ground harder than the pick's power, and a save's old `pick` restores as the stone pick.
 
 **`tests/hand.test.ts`:** (T-055)
 
@@ -204,6 +206,30 @@ paint of that range.
 - edits on a chunk whose ground has changed, or that do not parse or fit, are skipped;
 - a chunk dug to a checkerboard, the worst case (the Old Well's lower right chunk, 32 × 16 tiles), stays under 5,000
   characters.
+
+**`tests/catalogue.test.ts`:** (T-065, D-050)
+
+- the catalogue holds at least 500 items, each id once and kebab-case, in the order `ICON_INDEX` (and so the icon
+  sheet) follows;
+- the twelve tiers each give exactly one item of every family that fits them, at their tier; every tier crafts a
+  sword, a spear, a bow and a hammer; pick power never falls from one tier to the next;
+- every item has a name and a note of at least 12 characters (R-P1), a whole stack from 1 to 999 and a grade of 0–2;
+  weapons, armour, tools and trinkets stack to 1, arrows excepted;
+- at least 40 items come from dungeons and bosses, and none of them has a recipe;
+- the live items are exactly stick, stone, soil, plank and the stone pick; every recipe names real items; the bag's
+  hand recipes are exactly `pick` and `plank`, made from live items; what the ground drops is live, and only `d`, `p`
+  and `r` are placed;
+- `pick` is an alias of `stone-pick`, every alias points at a real item and none is an item itself, and the save's
+  hotbar is as long as the bag's.
+
+**`tests/item-icons.test.ts`:** (T-065, D-050)
+
+- every item paints from the ramps and the glint alone, with no half-transparent pixel, into at most 256 colours;
+- every template is used, and every icon has at least 24 pixels and spans at least 8 in width or height;
+- the sheet paints the same bytes twice, and two items look exactly alike only when their template, ramps and grade
+  are the same;
+- the generated `ITEM_ICONS` matches the catalogue (count, hash, columns, size) and `public/art/item-icons.png` is an
+  indexed PNG.
 
 **`tests/combat.test.ts`:**
 

@@ -34,10 +34,10 @@ src/main.ts
  │       ├─ systems/render.ts ── generated/atlas.ts, data/player.ts, systems/chunks.ts, engine/core.ts (types), engine/physics.ts (types), engine/feel.ts (types), engine/light.ts (types), combat/foes.ts (types), combat/types.ts (types), world/types.ts (types), systems/player.ts (types), systems/combat.ts (types), systems/pickups.ts (types), systems/traps.ts (types), systems/arena.ts (types), systems/area.ts (types), aurelheim/index.ts (types) (WorldRenderer, frameKey, tileHash, WorldRendererHost; no browser globals)
  │       ├─ systems/camera.ts ── data/freeze.ts (pure: the camera's height, T-053)
  │       ├─ systems/chunks.ts (pure, no imports: the tile world in chunks, T-054)
- │       ├─ systems/craft.ts (pure, no imports: items, recipes and the bag, T-055)
+ │       ├─ systems/craft.ts ── data/catalogue.ts (── data/items-rare.ts, data/items-misc.ts; T-065) (pure: the items, the hand recipes and the bag, T-055)
  │       ├─ systems/dig.ts ── systems/craft.ts (ITEMS, for PLACEABLE since T-056), engine/physics.ts (types), world/types.ts (types) (pure: what digs, reach, where a block goes, which saved edits are allowed, T-055, T-056)
  │       ├─ systems/hand.ts ── systems/craft.ts, systems/dig.ts, world/types.ts (types), engine/physics.ts (types) (pure: the hand, T-055)
- │       ├─ systems/bag-ui.ts ── generated/dig.ts, systems/craft.ts, systems/hand.ts (types) (hotbar DOM, bag panel HTML, the hand's marks, T-055)
+ │       ├─ systems/bag-ui.ts ── generated/dig.ts, generated/item-icons.ts, data/catalogue.ts (ICON_INDEX), systems/craft.ts, systems/hand.ts (types) (hotbar DOM, bag panel HTML, the hand's marks, T-055)
  │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types), engine/gamepad.ts, systems/widgets.ts
  │       ├─ systems/hud.ts ── data/relics.ts, generated/atlas.ts
  │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts, systems/prompts.ts
@@ -54,7 +54,7 @@ src/main.ts
  │           ├─ aurelheim/render.ts, audio.ts (── scripts/sound.ts audioGraph)
  │           └─ generated/aurelheim-atlas.ts
  └─ engine/gamepad.ts, engine/rng.ts, scripts/settings.ts, scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
-scripts/build-art.ts ── scripts/art/*, scripts/lib/*  →  writes public/art/*, src/generated/*, public/favicon.svg
+scripts/build-art.ts ── scripts/art/*, scripts/lib/*, src/game/data/catalogue.ts (the item icons, T-065)  →  writes public/art/*, src/generated/*, public/favicon.svg
 scripts/smoke.ts, scripts/measure.ts, scripts/perf.ts ── scripts/lib/cdp.ts (headless Chromium/Edge over CDP)
 tests/*.test.ts (incl. rng.test.ts) ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, engine/gamepad.ts, engine/rng.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/traps.ts, systems/arena.ts, systems/area.ts, systems/render.ts, systems/camera.ts, systems/chunks.ts, systems/prompts.ts, systems/save.ts, scripts/settings.ts, scripts/sound.ts, generated/atlas.ts, scripts/lib/png-decode.ts
 ```

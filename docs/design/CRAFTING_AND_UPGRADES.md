@@ -11,6 +11,15 @@ tools, blocks and items are made from gathered materials, and rare weapons are f
 recipes are T-063. Gear is not upgraded yet: the Blacksmith NPC exists in Feilheim (at the `smith` landmark), but only
 opens the portfolio arsenal panel, and relics cannot be improved.
 
+Since T-065 (D-050) the recipes are data in the item catalogue (`CATALOGUE_RECIPES` in `src/game/data/catalogue.ts`,
+[feature doc](../features/T-065-item-catalogue.md)): 324 recipes, 3 by hand, 249 at a workbench, 6 at a furnace and 66
+at an anvil. A bar takes two ore at a furnace; a metal tier's tools, weapons and armour are made from bars (and sticks
+for hafts) at an anvil; everything else from the material (a metal tier's bars) at a workbench. The bag offers only the
+hand recipes whose output is live, which today are the stone pick (recipe id `pick`) and planks; the third hand recipe,
+the timber workbench, and every station recipe stay `planned` until the stations come in T-063. Every tier crafts a
+sword, spear, bow and hammer; the 53 rare weapons have no recipe.
+
+
 ## Proposed design `[PROPOSED]`
 
 ### Upgrading at the Blacksmith (M2 minimum, M3 full)

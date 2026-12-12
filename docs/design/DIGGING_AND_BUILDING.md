@@ -22,6 +22,11 @@ darkness, and the homes of the townsfolk who restore Feilheim. The direction is 
   [feature doc](../features/T-056-save-v2.md)): the edits per chunk against the area as built, with a hash so edits on
   ground a later world repaints are skipped. The Old Well's landing, its shaft and the first passage east are **warded
   air** (`:`): open, but no block goes there, so the way out cannot be walled off before there is a pick (R-E2).
+- **Since T-065 the items come from the item catalogue** (D-050, `src/game/data/catalogue.ts`,
+  [feature doc](../features/T-065-item-catalogue.md)): 530 items with 16 × 16 icons, of which the Old Well's five are
+  live and the rest planned. Only a pick digs, and only ground no harder than its power: the stone pick (id
+  `stone-pick`, was `pick`) has power 2, and soil, rock and planks are hardness 1 (`DIGGABLE`'s `hard`). Blocks stack
+  to 999.
 - The crypt is dark, cut by the lantern and by dithered discs of light (`Lighting`, `src/game/engine/light.ts`).
 
 ## Principles `[PROPOSED]`
@@ -48,6 +53,13 @@ Few materials, each with a use (R-P1). The strata are in [WORLD_BUILDING.md](WOR
 | Crimson crystal | The Buried Kingdom, the Gate Below | 3 | Strong upgrades with a drawback; breaking it spills false light |
 | Basalt | The Gate Below | 3 | Late building |
 | Ward stone | Around the story's places | Never | — |
+
+*(T-065, D-050: the item catalogue builds its twelve material tiers on these nouns, in order (tier = position): Timber,
+Stone, Bone, Copper, Iron, Silver, Emberforged, Gilded, Crimson, Basalt, Obsidian, Gate-steel. Timber and stone are
+the surface's; bone, copper, iron and silver the Undercroft's; emberforged, gilded and crimson the Buried Kingdom's;
+basalt, obsidian and gate-steel the Gate Below's. Each tier has a pick, `planned` except the stone pick, whose power
+is its tier (the stone pick 2). These are Claude's calls for the owner to confirm. The pick tiers in the table above
+stay proposals: no vein has a hardness yet (T-059, T-060).)*
 
 ## Tools and controls
 
