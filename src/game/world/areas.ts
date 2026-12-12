@@ -11,6 +11,7 @@ import { FACADE_DOOR_X, FRAMES } from '../../generated/atlas.ts';
 import type { AreaDef, AreaId, EntityDef } from './types.ts';
 import { crypt } from './crypt.ts';
 import { undercroft } from './undercroft.ts';
+import { wilds } from './wilds.ts';
 
 export const T = 16;
 const ROWS = 15;
@@ -164,8 +165,10 @@ function kingdom(): AreaDef {
     { kind: 'door', ...at(50), sprite: 'dig.well', to: { area: 'well', spawn: 'entry' }, verb: 'Climb down', name: 'The old well' },
     { kind: 'decor', ...at(176), sprite: 'prop.bush' },
     { kind: 'bonfire', ...at(184), panel: { kind: 'contact' }, verb: 'Rest' },
-    { kind: 'sign', ...at(190), sprite: 'prop.signpost', name: 'Signpost', verb: 'Read', lines: ['You have reached the end of the road — for now. Rest at the bonfire to send word to Yones.'] },
+    { kind: 'sign', ...at(190), sprite: 'prop.signpost', name: 'Signpost', verb: 'Read', lines: ['The road runs on east, out of the town and into the Wildlands. Rest at the bonfire to send word to Yones.'] },
     { kind: 'decor', ...at(195), sprite: 'prop.cross' },
+    // The East Road (T-069): out of the town into the Wildlands.
+    { kind: 'door', ...at(197), sprite: 'prop.gate', to: { area: 'wilds', spawn: 'west' }, verb: 'Travel', name: 'The East Road' },
   ];
 
   return {
@@ -189,6 +192,7 @@ function kingdom(): AreaDef {
       road: px(103),
       bonfire: px(181),
       well: px(50),
+      east: px(194),
     },
     landmarks: [
       { label: 'Awakening', x: px(11) },
@@ -200,6 +204,7 @@ function kingdom(): AreaDef {
       { label: 'Smith', x: px(87) },
       { label: 'Road', x: px(105) },
       { label: 'Bonfire', x: px(184) },
+      { label: 'East Road', x: px(197) },
     ],
   };
 }
@@ -284,5 +289,5 @@ function guild(): AreaDef {
 }
 
 export function buildWorld(): Record<Exclude<AreaId, 'aurelheim'>, AreaDef> {
-  return { kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: undercroft() };
+  return { kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: undercroft(), wilds: wilds() };
 }

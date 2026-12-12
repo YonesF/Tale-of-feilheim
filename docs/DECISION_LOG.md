@@ -67,7 +67,8 @@ owner answers; the linked `Q-###` asks the question.
 | D-050 | 2026-12-12 | The item catalogue and its art: about 12 material tiers × families of items, common weapons crafted and rare ones found, 16 × 16 icons painted by code; built as data and art: 530 items, 5 live and 525 planned, 530 icons (`data/catalogue.ts`, `scripts/art/icons/`, T-065) | Implemented as data and art; seven details are Claude's calls for the owner to confirm |
 | D-051 | 2026-12-12 | The Undercroft: about 512 × 192 tiles, grown from the Old Well by the world painter (T-059) after Save v2 (T-056) | Implemented (T-059) |
 | D-052 | 2026-12-12 | Crafting v2 and the Undercroft as built: three stations set down as tiles (workbench, stone furnace, copper anvil), ores by depth gated by pick power, bricks of six materials, and a 512 × 192 Undercroft painted from a fixed seed around handmade pieces under the kingdom (`systems/craft.ts`, `dig.ts`, `world/paint.ts`, `world/undercroft.ts`, T-063, T-059) | Implemented; Claude's calls for the owner to confirm |
-| D-053 | 2026-12-12 | Polish toward the genre's look and feel: a pixel game UI with no scrolling, forage set into the ground, a surface open world like Feilheim's with biomes, and a smoothness pass (T-067–T-071) | Approved by the owner; T-067 and T-068 implemented |
+| D-053 | 2026-12-12 | Polish toward the genre's look and feel: a pixel game UI with no scrolling, forage set into the ground, a surface open world like Feilheim's with biomes, and a smoothness pass (T-067–T-071) | Approved by the owner; T-067, T-068 and T-069 implemented |
+| D-054 | 2026-12-12 | The Wildlands: the surface world joined east of the town by the East Road, 1280 × 112 tiles in the kingdom's art, three biomes (the Reach, the Ashwood, Frostfell) (T-069) | Claude's call under D-053 |
 
 ### D-001: A standalone game project
 
@@ -1275,6 +1276,29 @@ The places stay; the portfolio panels go.
 - **Consequences:** T-068 changes how forage is saved (gathered places become terrain edits or a new field: a save
   change needs a version bump and a migration, decided in T-068). T-069 changes the world's layout and the save's
   areas; the owner approved the direction here, and its size and biome list are Claude's calls recorded in T-069.
+
+### D-054: The Wildlands, the surface world east of the town (Claude, 2026-12-12)
+
+- **Under:** D-053 item 4, which left the size and biomes to Claude.
+- **What:** a new area, `wilds` (`src/game/world/wilds.ts`), painted from the fixed seed in the kingdom's own art: the
+  same ground, red grass, night sky and backdrops (theme `kingdom`). 1280 × 112 tiles, the ground resting near row 40,
+  with soil, rock, caves and copper, iron and silver below it. Three biomes west to east: the Feilheim Reach (graves,
+  dead trees, crosses, as in the town), the Ashwood (a dense dead wood, ferns and mushrooms, more twigs) and Frostfell
+  (mountains to 20 rows above the rest, snow over the grass, falling snow, a colder sky, silver only here). Each biome
+  names itself on entry (`box` triggers).
+- **Joined, not stacked:** the East Road, a gate at the kingdom's col 197, leads to the Wildlands' west end, and a
+  signpost there leads back (spawn `east`). D-053 said "above the Undercroft"; the Undercroft stays its own area under
+  the well, because joining two areas vertically needs streaming that the engine does not have (TD-043). The kingdom
+  keeps its fixed size, so its coordinates, tests and the measure snapshots that depend on them hold.
+- **The kingdom's ground can be dug where an area allows it:** `#` is in `DIGGABLE` (soil, hardness 1) and is footing
+  for blocks. The town itself is not editable, so nothing there changes.
+- **The sky follows the land:** `AreaDef.horizon` (the ground row per column) sets the horizon to the average ground
+  across and beyond the view, so the backdrops rise with hills and mountains and never jump. `AreaDef.skyRow` is the
+  fallback.
+- **Measure:** the gate is one more kingdom entity, so one more roll from the seeded stream; the baseline was
+  re-recorded (as for the well door), and with the gate taken out the old baseline matched exactly.
+- **Not done yet:** caves under the Wildlands are lit like the surface (no darkness until T-057); no foes there yet;
+  no day and night; three biomes, where more (a marsh, a desert of ash) can follow the same pattern.
 
 ## Open questions
 

@@ -500,7 +500,11 @@ export class WorldRenderer {
               key = depth >= 2 ? `tile.ground-deep-${v}` : tileHash(r, c) % 17 === 0 ? 'tile.ground-bone' : `tile.ground-${v}`;
             }
             put(g, key, x, y);
-            if (above === '.' && (c * 13 + r) % 4 !== 0) put(g, `tile.tuft-${(c * 5) % 3}`, x, y - 7);
+            // Frostfell (T-069): snow lies on the ground top instead of the red grass.
+            if (a.biomes?.[c] === 's') {
+              const f = open && this.img.dig ? DIG_ART.frames[(key.endsWith('-l') ? 'snowcap-l' : key.endsWith('-r') ? 'snowcap-r' : `snowcap-${v}`) as keyof typeof DIG_ART.frames] : undefined;
+              if (f) g.drawImage(this.img.dig!, f[0], f[1], f[2], f[3], x, y - 3, f[2], f[3]);
+            } else if (above === '.' && (c * 13 + r) % 4 !== 0) put(g, `tile.tuft-${(c * 5) % 3}`, x, y - 7);
           } else if (ch === 'B') put(g, open ? `tile.crypt-floor-${v}` : `tile.crypt-wall-2-${q}`, x, y);
           else if (ch === '=') put(g, 'tile.plank', x, y);
         } else if (a.theme === 'crypt') {
@@ -643,8 +647,34 @@ export class WorldRenderer {
     ctx.drawImage(dig, f[0], f[1], f[2], f[3], Math.round(x - f[2] / 2), Math.round(y - f[3]), f[2], f[3]);
   }
 
+  /**
+   * Where the outdoor horizon sits on screen: on rolling land (T-069) the average ground row across the view and well
+   * beyond it, so it rises with the hills and mountains and never jumps; else the area's sky row, or the kingdom's
+   * ground at row 12.
+   */
   groundScreenY(camY: number): number {
-    return 12 * this.tileSize - camY;
+    const a = this.host.area;
+    const T = this.tileSize;
+    const h = a?.horizon;
+    if (!h?.length) return (a?.skyRow ?? 12) * T - camY;
+    const mid = (this.host.cam.x + this.r.w / 2) / T;
+    let sum = 0;
+    let n = 0;
+    for (let c = Math.round(mid) - 64; c <= Math.round(mid) + 64; c += 4, n++) sum += h[Math.max(0, Math.min(h.length - 1, c))];
+    return (sum / n) * T - camY;
+  }
+
+  /** How much of the view is Frostfell (T-069), 0 to 1, sampled across the screen so the change fades as one walks. */
+  private snowInView(camX: number): number {
+    const b = this.host.area?.biomes;
+    if (!b) return 0;
+    const T = this.tileSize;
+    const c0 = Math.floor(camX / T);
+    const n = Math.ceil(this.r.w / T);
+    let s = 0;
+    let k = 0;
+    for (let c = c0 - 24; c <= c0 + n + 24; c += 4, k++) if (b[Math.max(0, Math.min(b.length - 1, c))] === 's') s++;
+    return k ? s / k : 0;
   }
 
   drawOutdoorBackdrop(camX: number, camY: number): void {
@@ -669,7 +699,13 @@ export class WorldRenderer {
     const t = this.host.time;
     const flicker = 0.85 + (Math.sin(t * 2.1) > 0.97 ? -0.3 : 0) + Math.sin(t * 7) * 0.05;
     layer(this.img.lights, 0.12, flicker);
-    if (withMid) layer(this.img.mid, 0.32, 0.9);
+    // Frostfell (T-069): the town's red trees and graves fade from the middle distance, and the night turns colder.
+    const snow = this.snowInView(camX);
+    if (withMid && snow < 0.98) layer(this.img.mid, 0.32, 0.9 * (1 - snow * 0.9));
+    if (snow > 0) {
+      ctx.fillStyle = `rgba(150, 172, 214, ${(0.1 * snow).toFixed(3)})`;
+      ctx.fillRect(0, 0, w, this.r.h);
+    }
   }
 
   drawCryptBackdrop(camX: number, camY: number): void {

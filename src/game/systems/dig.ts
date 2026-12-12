@@ -36,6 +36,8 @@ export const DIGGABLE: Readonly<Record<string, { readonly drops: ItemId; readonl
   // Forage set into the ground (T-068, D-053): a twig and a half-sunk stone, broken by any hand, a pick or none.
   q: { drops: 'stick', time: 0.2, hard: 0 },
   b: { drops: 'stone', time: 0.25, hard: 0 },
+  // The kingdom's ground, where an area may be dug (the Wildlands, T-069): it gives soil.
+  '#': { drops: 'soil', time: 0.3, hard: 1 },
 });
 
 /** Forage set into the ground (T-068): open tiles standing on the ground below, broken by hand into an item. */
@@ -85,7 +87,7 @@ export function editAllowed(was: string, now: string): boolean {
 }
 
 /** Tiles that count as solid ground for an edge and for a new block's footing. */
-export const GROUND = 'drwokuivehsjcxyz';
+export const GROUND = 'drwokuivehsjcxyz#B';
 
 /** How far the hand reaches, in tiles from the tile at the wanderer's centre. */
 export const REACH = { cols: 5, rows: 4 } as const;

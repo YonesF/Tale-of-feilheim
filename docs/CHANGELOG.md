@@ -3,6 +3,28 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: The Wildlands, a surface world with biomes (T-069, D-054)
+
+### Added
+
+- The owner asked for a big open world that looks like the town, not only caves (D-053). The East Road (a gate at the
+  kingdom's east end) leads to the Wildlands: 1280 × 112 tiles in the kingdom's own art, painted from the fixed seed
+  (`src/game/world/wilds.ts`). Three biomes: the Feilheim Reach, the Ashwood and Frostfell, with snow caps over the
+  grass (`scripts/art/dig.ts`, frames added after every older one), falling snow and a colder sky. Hills and mountains
+  can be walked; soil, rock, caves and ore lie below, to be dug and built on.
+- `AreaDef.horizon`, `skyRow` and `biomes`; the kingdom's ground `#` can be dug in an editable area.
+- The map lists the East Road.
+
+### Changed
+
+- The signpost at the road's end now points east. `tests/balance-baseline.json` re-recorded for the gate: one more
+  entity and one more roll; with the gate taken out the old baseline matched exactly.
+
+### Verified
+
+- `npm run check` clean; `npm test` 308 (8 new); build OK; `measure` exact; smoke 13/13; a headless playtest from the
+  gate through all three biomes, on the ground at each, a frame in about 0.1 ms, 0 errors.
+
 ## 2026-12-12: Forage set into the ground (T-068, D-053)
 
 ### Changed

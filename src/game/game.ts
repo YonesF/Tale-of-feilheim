@@ -1210,6 +1210,7 @@ export class Game {
       { label: 'Cloakwright · Capes', spawn: 'cloakwright' },
       { label: 'Forgotten Road · Experience', spawn: 'road' },
       { label: 'Bonfire · Contact', spawn: 'bonfire' },
+      { label: 'East Road · The Wildlands', spawn: 'east' },
       { label: 'Mausoleum · Hollow Crypt (optional)', spawn: 'crypt' },
     ].filter((m) => m.spawn in k.spawns);
     const rooms: Array<{ label: string; area: string; spawn?: string }> = [
@@ -2244,6 +2245,10 @@ export class Game {
       if (Math.random() < dt * 2.8 * rate) {
         this.fx.emit(this.cam.x + Math.random() * this.r.w, this.cam.y + this.r.h * (0.2 + Math.random() * 0.55), 5, 2, 4.5 + Math.random() * 3, Math.random() > 0.3 ? '#F5DDA0' : '#FFFDF6', 1, 2);
       }
+    } else if (this.area.biomes?.[Math.floor((this.cam.x + this.r.w / 2) / T)] === 's') {
+      // Frostfell (T-069): snow drifting down across the whole view, slow and a little sideways.
+      if (Math.random() < dt * 9 * rate)
+        this.fx.emit(this.cam.x + Math.random() * (this.r.w + 60) - 30, this.cam.y - 4, -6 - Math.random() * 6, 14 + Math.random() * 12, 7 + Math.random() * 3, Math.random() > 0.35 ? '#d8e1ef' : '#aab8d0', 1, 2);
     } else if (this.area.outdoor && Math.random() < dt * 1.5 * rate) {
       this.fx.emit(this.cam.x + Math.random() * this.r.w, this.cam.y + this.r.h * (0.45 + Math.random() * 0.35), 0, 0, 5 + Math.random() * 4, '#e3c891', 1, 2);
     }

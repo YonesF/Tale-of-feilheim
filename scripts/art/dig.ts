@@ -3,7 +3,7 @@
  * placed planks, the cracks of a tile breaking, the items' icons and the old well in the town. It is a sheet of
  * its own (`public/art/dig.png`), so no frame of the main atlas moves.
  */
-import { Pixmap, bayer, rng, type Color } from '../lib/pixmap.ts';
+import { Pixmap, bayer, hex, rng, type Color } from '../lib/pixmap.ts';
 import { P } from './palette.ts';
 import { RAMPS } from './icons/core.ts';
 
@@ -190,6 +190,30 @@ function pebble(v: number): Pixmap {
   return img;
 }
 
+/** Frostfell's snow (T-069): a cool ramp for a moonlit night, never paper white. */
+const SNOW = { deep: hex('#4c5876'), shade: hex('#7a89a8'), mid: hex('#aab8d0'), lit: hex('#d8e1ef'), glint: hex('#eef3fa') } as const;
+
+/**
+ * A cap of snow laid over the kingdom's grassy ground top (T-069): 16 × 8, drawn 3 px above the tile so it sits on the
+ * ground, with a few drips into the soil. `side` rounds it off where the ground drops away to the left or right.
+ */
+function snowcap(v: number, side: '' | 'l' | 'r'): Pixmap {
+  const img = new Pixmap(TILE, 8);
+  const r = rng(860 + v * 3 + (side === 'l' ? 1 : side === 'r' ? 2 : 0));
+  for (let x = 0; x < TILE; x++) {
+    // A bumpy top: rows 0–2 vary by column; the body runs to row 5, drips go lower.
+    let y0 = 1 + Math.floor(r() * 2);
+    if (side === 'l' && x < 3) y0 = 3 - x + 1;
+    if (side === 'r' && x > 12) y0 = x - 12 + 1;
+    const y1 = 5 + (r() < 0.25 ? 1 + Math.floor(r() * 2) : 0);
+    for (let y = y0; y <= y1; y++) img.set(x, y, y === y0 ? SNOW.lit : y >= y1 - 1 ? SNOW.shade : SNOW.mid);
+    if (y1 > 5) img.set(x, y1, SNOW.deep);
+    // Light from the upper right: a glint on the right of each bump.
+    if (r() < 0.2) img.set(x, y0, SNOW.glint);
+  }
+  return img;
+}
+
 function ward(v: number): Pixmap {
   const img = new Pixmap(TILE, TILE);
   img.rect(0, 0, TILE, TILE, P.st3);
@@ -334,6 +358,9 @@ export function digSheet(): { img: Pixmap; frames: Record<string, [number, numbe
   for (const m of ['stone', 'bone', 'copper', 'iron', 'silver', 'ember'] as const) parts.push([`bricks-${m}`, bricks(RAMPS[m])]);
   // Forage set into the ground (T-068).
   for (let v = 0; v < 2; v++) parts.push([`twig-${v}`, twig(v)], [`pebble-${v}`, pebble(v)]);
+  // Frostfell's snow over the kingdom's ground (T-069).
+  for (let v = 0; v < 3; v++) parts.push([`snowcap-${v}`, snowcap(v, '')]);
+  parts.push(['snowcap-l', snowcap(0, 'l')], ['snowcap-r', snowcap(1, 'r')]);
   const W = 256;
   const frames: Record<string, [number, number, number, number]> = {};
   let x = 0;

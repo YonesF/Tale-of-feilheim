@@ -87,8 +87,10 @@ test('the pick breaks soil, rock and planks with their drops, and refuses ward s
   // A pick breaks only ground no harder than its power (T-065).
   assert.equal(digInfo(map, 1, 0, 0), null);
   assert.deepEqual(digInfo(map, 1, 0, 1)?.drops, 'stone');
-  for (const [c, r] of [[2, 0], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2], [5, 5], [-1, 0]]) assert.equal(digInfo(map, c, r), null, `${c},${r}`);
-  assert.deepEqual(Object.keys(DIGGABLE).sort(), [...'abcdefhijknopqrsuvxyz'].sort());
+  // The kingdom's ground breaks to a pick where an area may be dug (the Wildlands, T-069); the hand checks that first.
+  assert.deepEqual(digInfo(map, 2, 1)?.drops, 'soil');
+  for (const [c, r] of [[2, 0], [1, 1], [0, 2], [1, 2], [2, 2], [5, 5], [-1, 0]]) assert.equal(digInfo(map, c, r), null, `${c},${r}`);
+  assert.deepEqual(Object.keys(DIGGABLE).sort(), [...'#abcdefhijknopqrsuvxyz'].sort());
 });
 
 test('a block goes only into air that leans on ground or a plank, inside the area, and never into a body (T-055)', () => {
@@ -100,7 +102,7 @@ test('a block goes only into air that leans on ground or a plank, inside the are
   assert.equal(canPlace(map, 3, 3, T, []), true, 'beside a plank');
   assert.equal(canPlace(map, 0, 0, T, []), false, 'nothing to lean on');
   assert.equal(canPlace(map, 1, 0, T, []), false, 'a corner is no footing');
-  assert.equal(canPlace(map, 2, 4, T, []), false, 'story ground (#) is no footing');
+  assert.equal(canPlace(map, 2, 4, T, []), true, 'the kingdom ground (#) is footing, for the Wildlands (T-069)');
   assert.equal(canPlace(map, 2, 1, T, []), false, 'not into a tile');
   assert.equal(canPlace(map, 5, 0, T, []), false, 'outside the area');
   assert.equal(canPlace(map, 2, -1, T, []), false);
