@@ -68,7 +68,7 @@ recommendation; the docs beside it give the background.
 | Q-003 *(answered, D-043)* The genre position: one open world first, descents later | [PROJECT_VISION.md](PROJECT_VISION.md#genre-position-approved-d-043-d-044), [EXPLORATION.md](design/EXPLORATION.md) | Unblocked M2 |
 | Q-004 Death in the open world (D-009) | [ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md#death-in-the-open-world-proposed-q-004) | M2's slice and economy |
 | Q-005 The number scale (D-010) | [DIFFICULTY_AND_BALANCE.md](design/DIFFICULTY_AND_BALANCE.md#proposed-curves), [COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md) | M2 balance |
-| Q-016 Growth from discovery, or Kindling (D-022) | [PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md#growth-in-the-open-world-proposed-d-043-q-016) | M2's slice |
+| Q-016 *(answered, D-058)* Growth by XP and levels, with a skill tree | [SKILL_TREE.md](design/SKILL_TREE.md#the-tree-final-spec-embers-of-craft-d-058), [PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md#xp-and-levels-implemented-d-058-t-075) | Step A done (T-075); T-076, T-077 |
 | Q-017 Rewrite the Old Wanderer's first lines now (D-045) | [PLAYER_EXPERIENCE_AUDIT.md](PLAYER_EXPERIENCE_AUDIT.md#proposals-for-the-owner) | The first minute; T-062 goes with Q-013 |
 | Q-012 How art and audio are made | [ART_DIRECTION.md](production/ART_DIRECTION.md), [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md) | M2 art throughput |
 | Q-010 Keep the browser and touch builds? | [DECISION_LOG.md](DECISION_LOG.md#open-questions) | What M1's tests cover |

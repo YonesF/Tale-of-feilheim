@@ -1,9 +1,10 @@
 /**
- * Tests for the save (D-016, T-003; v2 in T-056): v0 -> v1 -> v2 migration, backups, corrupted and
+ * Tests for the save (D-016, T-003; v2 in T-056; v3 in T-075): v0 -> v1 -> v2 -> v3 migration, backups, corrupted and
  * newer-version protection, storage error safety, debounced writes and round trips.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { UNDERCROFT_OFFSET } from '../src/game/world/undercroft.ts';
 import {
   CORRUPTED_SAVE_BACKUP_FAILED_NOTICE,
   CORRUPTED_SAVE_NOTICE,
@@ -13,7 +14,9 @@ import {
   SAVE_BACKUP_REPLACED_PREFIX,
   SAVE_BACKUP_V0_KEY,
   SAVE_BACKUP_V1_KEY,
+  SAVE_BACKUP_V2_KEY,
   SAVE_BACKUPS_KEPT,
+  SAVE_V2_WELL_SHIFT_PX,
   SAVE_DROPS_PER_AREA,
   SAVE_HOTBAR_SLOTS,
   cleanBag,
@@ -27,6 +30,10 @@ import {
   migrate,
   parseSave,
   emptyBag,
+  emptyTree,
+  emptyXp,
+  cleanTree,
+  cleanXp,
   type Save,
   type StorageLike,
 } from '../src/game/systems/save.ts';
@@ -87,7 +94,7 @@ test('an empty version 0 save migrates to the current version with defaults and 
   assert.equal(result.notice, null);
   assert.equal(result.backedUp, true);
   assert.deepEqual(result.save, {
-    version: 2,
+    version: 3,
     createdAt: now,
     updatedAt: now,
     progress: {
@@ -100,11 +107,13 @@ test('an empty version 0 save migrates to the current version with defaults and 
         aurelheimCompleted: false,
       },
       gathered: [],
+      xp: emptyXp(),
     },
     character: {
       relics: [],
       souls: 0,
       bag: emptyBag(),
+      tree: emptyTree(),
     },
     world: { edits: {}, drops: {} },
   });
@@ -133,7 +142,7 @@ test('a partial version 0 save keeps its fields and fills missing ones with defa
     aurelheimEntered: false,
     aurelheimCompleted: false,
   });
-  assert.deepEqual(result.save.character, { relics: [], souls: 19, bag: emptyBag() });
+  assert.deepEqual(result.save.character, { relics: [], souls: 19, bag: emptyBag(), tree: emptyTree() });
   assert.equal(mem.data.get(SAVE_BACKUP_V0_KEY), rawV0);
 });
 
@@ -156,7 +165,7 @@ test('a full version 0 save migrates every field and preserves the first v0 back
   assert.equal(first.status, 'migrated');
   assert.equal(first.backedUp, true);
   assert.deepEqual(first.save, {
-    version: 2,
+    version: 3,
     createdAt: t1,
     updatedAt: t1,
     progress: {
@@ -169,11 +178,13 @@ test('a full version 0 save migrates every field and preserves the first v0 back
         aurelheimCompleted: true,
       },
       gathered: [],
+      xp: emptyXp(),
     },
     character: {
       relics: ['emberheart', 'bloodstone', 'phantom-sigil'],
       souls: 145,
       bag: emptyBag(),
+      tree: emptyTree(),
     },
     world: { edits: {}, drops: {} },
   });
@@ -345,7 +356,7 @@ test('saving and reloading a fresh save round-trips every field cleanly', () => 
   assert.equal(reader.readOnly, false);
   assert.equal(reader.notice, null);
   const expected: Save = {
-    version: 2,
+    version: 3,
     createdAt: '2026-12-07T18:10:00.000Z',
     updatedAt: '2026-12-07T18:12:34.000Z',
     progress: {
@@ -358,11 +369,13 @@ test('saving and reloading a fresh save round-trips every field cleanly', () => 
         aurelheimCompleted: true,
       },
       gathered: [],
+      xp: emptyXp(),
     },
     character: {
       relics: ['emberheart', 'wanderers-grace'],
       souls: 77,
       bag: emptyBag(),
+      tree: emptyTree(),
     },
     world: { edits: {}, drops: {} },
   };
@@ -516,7 +529,7 @@ const V1_TEXT = JSON.stringify({
   character: { relics: ['emberheart'], souls: 12, look: { cls: 'wind', hair: 'long', hairColour: 'ash', skin: 'fair', face: 'plain', cape: 'none', helm: false } },
 });
 
-test('a v1 save upgrades to v2 with an empty bag and an unchanged world, kept once under backup:v1 (T-056)', () => {
+test('a v1 save upgrades through v2 to v3 with an empty bag, no XP and an unchanged world, kept once under backup:v1 (T-056, T-075)', () => {
   const mem = makeMemoryStorage({ [SAVE_KEY]: V1_TEXT, [SAVE_BACKUP_V0_KEY]: '{"souls":1}' });
   const now = '2026-12-12T09:00:00.000Z';
   const r = loadSave(createLocalStorageSaveStore(mem), now);
@@ -528,18 +541,20 @@ test('a v1 save upgrades to v2 with an empty bag and an unchanged world, kept on
   const v1 = JSON.parse(V1_TEXT);
   assert.deepEqual(r.save, {
     ...v1,
-    version: 2,
-    progress: { ...v1.progress, gathered: [] },
-    character: { ...v1.character, bag: { counts: [], hotbar: Array(SAVE_HOTBAR_SLOTS).fill(null), selected: 0 } },
+    version: 3,
+    progress: { ...v1.progress, gathered: [], xp: emptyXp() },
+    character: { ...v1.character, bag: { counts: [], hotbar: Array(SAVE_HOTBAR_SLOTS).fill(null), selected: 0 }, tree: emptyTree() },
     world: { edits: {}, drops: {} },
   });
   assert.deepEqual(JSON.parse(mem.data.get(SAVE_KEY)!), r.save);
-  // A v0 save still upgrades through v1 to v2 and is filed under v0.
+  assert.equal(mem.data.has(SAVE_BACKUP_V2_KEY), false, 'a v1 save is filed under v1 only');
+  // A v0 save still upgrades through v1 and v2 to v3 and is filed under v0.
   const mem0 = makeMemoryStorage({ [SAVE_KEY]: '{"souls":5}' });
   const r0 = loadSave(createLocalStorageSaveStore(mem0), now);
-  assert.equal(r0.save.version, 2);
+  assert.equal(r0.save.version, 3);
   assert.equal(mem0.data.get(SAVE_BACKUP_V0_KEY), '{"souls":5}');
   assert.equal(mem0.data.has(SAVE_BACKUP_V1_KEY), false);
+  assert.equal(mem0.data.has(SAVE_BACKUP_V2_KEY), false);
 });
 
 test('a failed v1 backup leaves the v1 save untouched until a retry succeeds (T-056)', () => {
@@ -563,10 +578,10 @@ test('a failed v1 backup leaves the v1 save untouched until a retry succeeds (T-
   fail = false;
   assert.equal(mgr.flush(), true);
   assert.equal(stored.get(SAVE_BACKUP_V1_KEY), V1_TEXT);
-  assert.equal(JSON.parse(stored.get(SAVE_KEY)!).version, 2);
+  assert.equal(JSON.parse(stored.get(SAVE_KEY)!).version, 3);
 });
 
-test('a v2 save round-trips the bag, the forage gathered, the edits and the items lying about (T-056)', () => {
+test('a v3 save round-trips the bag, the forage gathered, the edits, the items lying about, the XP and the tree (T-056, T-075)', () => {
   const mem = makeMemoryStorage();
   const store = createLocalStorageSaveStore(mem);
   const clock = makeFakeClock();
@@ -579,13 +594,19 @@ test('a v2 save round-trips the bag, the forage gathered, the edits and the item
     writer.save.world.drops = { well: [['soil', 320, 96]] };
   };
   writer.save.world.edits = { well: { '1,0': 'deadbeef|3,2.' } };
+  const xp = { total: 137, ledger: { 'crypt:skeleton': 4, 'well:skeleton': 1 }, firstKills: ['skeleton', 'crow'], seenRegions: ['crypt:The Ossuary'] };
+  const tree = { ranks: { 'keen-edge': 2 }, slots: ['rising-arc', null] as [string | null, string | null], respecs: 1, bonusPoints: ['guardian'] };
+  writer.save.progress.xp = structuredClone(xp);
+  writer.save.character.tree = structuredClone(tree);
   writer.markDirty();
   assert.equal(writer.flush(), true);
   const reader = new SaveManager(store, { now: () => '2026-12-12T10:00:00.000Z', schedule: clock.schedule, cancel: clock.cancel });
   assert.equal(reader.loadResult.status, 'ok');
   assert.deepEqual(reader.save.character.bag, bag);
   assert.deepEqual(reader.save.progress.gathered, ['well:40,160']);
-  assert.deepEqual(reader.save.world, { edits: { well: { '1,0': 'deadbeef|3,2.' } }, drops: { well: [['soil', 320, 96]] } });
+  assert.deepEqual(reader.save.world, { edits: { well: { '1,0': 'deadbeef|3,2.' } }, drops: { well: [['soil', 320, 96]] } }, 'a v3 save is not shifted again');
+  assert.deepEqual(reader.save.progress.xp, xp);
+  assert.deepEqual(reader.save.character.tree, tree);
 });
 
 test('a v2 save with a damaged bag or world is cleaned field by field, not thrown away (T-056)', () => {
@@ -600,14 +621,16 @@ test('a v2 save with a damaged bag or world is cleaned field by field, not throw
   assert.equal(w.drops.well.length, SAVE_DROPS_PER_AREA);
   assert.deepEqual(w.drops.well[0], ['stone', 5, 0], 'the newest are kept');
   // Only the root's shape decides corruption, as in v1.
-  const ok = parseSave(JSON.stringify({ version: 2, progress: {}, character: { bag: 'x' }, world: { edits: 3 } }));
+  const ok = parseSave(JSON.stringify({ version: 3, progress: {}, character: { bag: 'x' }, world: { edits: 3 } }));
   assert.equal(ok.status, 'ok');
+  assert.equal(parseSave(JSON.stringify({ version: 2, progress: {}, character: { bag: 'x' }, world: { edits: 3 } })).status, 'migrated');
   assert.equal(parseSave(JSON.stringify({ version: 2, progress: {}, character: {}, world: 'flat' })).status, 'corrupted');
-  assert.equal(parseSave(JSON.stringify({ version: 3, progress: {}, character: {} })).status, 'newer-version');
+  assert.equal(parseSave(JSON.stringify({ version: 3, progress: {}, character: {}, world: 'flat' })).status, 'corrupted');
+  assert.equal(parseSave(JSON.stringify({ version: CURRENT_SAVE_VERSION + 1, progress: {}, character: {} })).status, 'newer-version');
 });
 
-test('timestamped backups are pruned to the newest few of each kind; the v0 and v1 copies stay (T-056)', () => {
-  const s = makeFullStorage({ [SAVE_BACKUP_V0_KEY]: 'v0', [SAVE_BACKUP_V1_KEY]: 'v1', [SAVE_KEY]: 'live' });
+test('timestamped backups are pruned to the newest few of each kind; the v0, v1 and v2 copies stay (T-056, T-075)', () => {
+  const s = makeFullStorage({ [SAVE_BACKUP_V0_KEY]: 'v0', [SAVE_BACKUP_V1_KEY]: 'v1', [SAVE_BACKUP_V2_KEY]: 'v2', [SAVE_KEY]: 'live' });
   const store = createLocalStorageSaveStore(s);
   for (let i = 0; i < 6; i++) {
     assert.equal(store.backup('replaced', `r${i}`, `2026-12-12T09:0${i}:00.000Z`), true);
@@ -619,6 +642,10 @@ test('timestamped backups are pruned to the newest few of each kind; the v0 and 
   assert.equal(s.data.get(of(SAVE_BACKUP_REPLACED_PREFIX)[0]), 'r3');
   assert.equal(s.data.get(SAVE_BACKUP_V0_KEY), 'v0');
   assert.equal(s.data.get(SAVE_BACKUP_V1_KEY), 'v1');
+  assert.equal(s.data.get(SAVE_BACKUP_V2_KEY), 'v2');
+  // A second v2 backup never overwrites the first untouched copy.
+  assert.equal(store.backup('v2', 'v2-later'), true);
+  assert.equal(s.data.get(SAVE_BACKUP_V2_KEY), 'v2');
   assert.equal(s.data.get(SAVE_KEY), 'live');
   // A storage without key()/removeItem() is left as it is.
   assert.equal(pruneBackups(makeMemoryStorage(), SAVE_BACKUP_REPLACED_PREFIX), 0);
@@ -636,4 +663,112 @@ test('items lying about are capped to the newest few per area when written, not 
   const stored = JSON.parse(mem.data.get(SAVE_KEY)!) as Save;
   assert.equal(stored.world.drops.well.length, SAVE_DROPS_PER_AREA);
   assert.deepEqual(stored.world.drops.well[0], ['stone', 50, 0]);
+});
+
+const V2_TEXT = JSON.stringify({
+  version: 2,
+  createdAt: '2026-12-10T10:00:00.000Z',
+  updatedAt: '2026-12-11T10:00:00.000Z',
+  progress: { chests: ['secret'], read: ['m1'], flags: { guardian: true, ossuary: true, aurelheimEntered: false, aurelheimCompleted: false, illusory: true }, gathered: ['well:40,160'] },
+  character: { relics: ['emberheart'], souls: 21, bag: { counts: [['stone', 4]], hotbar: ['stone', null, null, null, null, null, null, null, null], selected: 0 } },
+  world: { edits: { well: { '1,0': 'deadbeef|3,2.' } }, drops: { well: [['soil', 320, 96], ['stone', 0, 48]], kingdom: [['stick', 100, 50]] } },
+});
+
+test('the v2 -> v3 shift for items lying in the old Old Well is the Undercroft offset in pixels (TD-044)', () => {
+  assert.equal(SAVE_V2_WELL_SHIFT_PX, UNDERCROFT_OFFSET * 16);
+  assert.equal(SAVE_V2_WELL_SHIFT_PX, 2496);
+});
+
+test('a v2 save upgrades to v3 with no XP and an untouched tree, kept once under backup:v2 (T-075)', () => {
+  const mem = makeMemoryStorage({ [SAVE_KEY]: V2_TEXT, [SAVE_BACKUP_V1_KEY]: 'old v1' });
+  const now = '2026-12-12T12:00:00.000Z';
+  const r = loadSave(createLocalStorageSaveStore(mem), now);
+  assert.equal(r.status, 'migrated');
+  assert.equal(r.fromVersion, 2);
+  assert.equal(r.backedUp, true);
+  assert.equal(mem.data.get(SAVE_BACKUP_V2_KEY), V2_TEXT);
+  assert.equal(mem.data.get(SAVE_BACKUP_V1_KEY), 'old v1', 'the v1 copy is left alone');
+  const v2 = JSON.parse(V2_TEXT);
+  assert.deepEqual(r.save, {
+    ...v2,
+    version: 3,
+    progress: { ...v2.progress, xp: emptyXp() },
+    character: { ...v2.character, tree: emptyTree() },
+    world: { edits: v2.world.edits, drops: { well: [['soil', 320 + 2496, 96], ['stone', 2496, 48]], kingdom: [['stick', 100, 50]] } },
+  });
+  assert.equal(r.save.progress.flags.illusory, true, 'unknown flags are kept');
+  assert.deepEqual(JSON.parse(mem.data.get(SAVE_KEY)!), r.save);
+  // Loading again reads v3 as it is: nothing is shifted twice and the backup stays the first copy.
+  const again = loadSave(createLocalStorageSaveStore(mem), '2026-12-12T13:00:00.000Z');
+  assert.equal(again.status, 'ok');
+  assert.deepEqual(again.save, r.save);
+  assert.equal(mem.data.get(SAVE_BACKUP_V2_KEY), V2_TEXT);
+});
+
+test('the v2 -> v3 step moves only the old Old Well\'s items, by the offset, and keeps their order (TD-044)', () => {
+  const v3 = migrate(JSON.parse(V2_TEXT), '2026-12-12T12:00:00.000Z');
+  assert.deepEqual(v3.world.drops.well, [['soil', 2816, 96], ['stone', 2496, 48]]);
+  assert.deepEqual(v3.world.drops.kingdom, [['stick', 100, 50]]);
+  // A v2 save with nothing lying in the well gets no 'well' entry.
+  const bare = migrate({ version: 2, progress: {}, character: {}, world: { drops: { kingdom: [['stone', 1, 2]] } } });
+  assert.equal('well' in bare.world.drops, false);
+  // A v1 save goes through the same step, with nothing to move.
+  assert.deepEqual(migrate({ version: 1, progress: {}, character: {} }).world, { edits: {}, drops: {} });
+});
+
+test('a failed v2 backup leaves the v2 save untouched until a retry succeeds (T-075)', () => {
+  const stored = new Map<string, string>([[SAVE_KEY, V2_TEXT]]);
+  let fail = true;
+  const flaky: StorageLike = {
+    getItem: (k) => stored.get(k) ?? null,
+    setItem: (k, v) => {
+      if (k === SAVE_BACKUP_V2_KEY && fail) throw new Error('QuotaExceededError');
+      stored.set(k, v);
+    },
+  };
+  const clock = makeFakeClock();
+  const mgr = new SaveManager(createLocalStorageSaveStore(flaky), { now: () => '2026-12-12T12:00:00.000Z', schedule: clock.schedule, cancel: clock.cancel });
+  assert.equal(mgr.loadResult.status, 'migrated');
+  assert.equal(mgr.loadResult.backedUp, false);
+  assert.deepEqual(mgr.loadResult.pendingBackup, { reason: 'v2', raw: V2_TEXT });
+  assert.equal(stored.get(SAVE_KEY), V2_TEXT, 'never overwritten while its backup fails');
+  mgr.save.progress.xp.total = 25;
+  mgr.markDirty();
+  assert.equal(mgr.flush(), false);
+  assert.equal(stored.get(SAVE_KEY), V2_TEXT);
+  fail = false;
+  assert.equal(mgr.flush(), true);
+  assert.equal(stored.get(SAVE_BACKUP_V2_KEY), V2_TEXT);
+  const v3 = JSON.parse(stored.get(SAVE_KEY)!) as Save;
+  assert.equal(v3.version, 3);
+  assert.equal(v3.progress.xp.total, 25);
+  assert.deepEqual(v3.world.drops.well[0], ['soil', 2816, 96]);
+});
+
+test('a v3 save with damaged XP or tree fields is cleaned field by field, not thrown away (T-075)', () => {
+  assert.deepEqual(
+    cleanXp({ total: 41.9, ledger: { 'crypt:skeleton': 2.5, 'crypt:crow': 0, 'well:skeleton': 'x', 'a:b': -3 }, firstKills: ['skeleton', 3, 'skeleton', 'crow'], seenRegions: 'nope' }),
+    { total: 41, ledger: { 'crypt:skeleton': 2 }, firstKills: ['skeleton', 'crow'], seenRegions: [] },
+  );
+  assert.deepEqual(cleanXp({ total: -5 }), emptyXp());
+  assert.deepEqual(cleanXp({ total: Infinity }), emptyXp());
+  assert.deepEqual(cleanXp(null), emptyXp());
+  assert.deepEqual(
+    cleanTree({ ranks: { 'keen-edge': 2.2, 'stout-heart': 0, bad: 'x' }, slots: ['iron-gyre', 'iron-gyre', 'extra'], respecs: 3.7, bonusPoints: ['guardian', 'guardian', 1] }),
+    { ranks: { 'keen-edge': 2 }, slots: ['iron-gyre', null], respecs: 3, bonusPoints: ['guardian'] },
+  );
+  assert.deepEqual(cleanTree({ slots: [7, 'ember-bolt'], respecs: -1 }), { ranks: {}, slots: [null, 'ember-bolt'], respecs: 0, bonusPoints: [] });
+  assert.deepEqual(cleanTree('flat'), emptyTree());
+  // Damaged sub-fields are cleaned; a container of the wrong type makes the save corrupt, as for the bag's world.
+  const r = parseSave(JSON.stringify({ version: 3, progress: { xp: { total: '9', firstKills: ['crow'] } }, character: { tree: { slots: 'x', respecs: 2 } } }));
+  assert.equal(r.status, 'ok');
+  assert.deepEqual(r.save.progress.xp, { total: 0, ledger: {}, firstKills: ['crow'], seenRegions: [] });
+  assert.deepEqual(r.save.character.tree, { ranks: {}, slots: [null, null], respecs: 2, bonusPoints: [] });
+  // Absent fields take their defaults.
+  const bare = parseSave(JSON.stringify({ version: 3, progress: {}, character: {} }));
+  assert.equal(bare.status, 'ok');
+  assert.deepEqual(bare.save.progress.xp, emptyXp());
+  assert.deepEqual(bare.save.character.tree, emptyTree());
+  assert.equal(parseSave(JSON.stringify({ version: 3, progress: { xp: [1] }, character: {} })).status, 'corrupted');
+  assert.equal(parseSave(JSON.stringify({ version: 3, progress: {}, character: { tree: 5 } })).status, 'corrupted');
 });

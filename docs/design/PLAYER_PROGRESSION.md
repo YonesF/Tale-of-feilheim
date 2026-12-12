@@ -6,8 +6,8 @@ Per-run boons: [ROGUELIKE_SYSTEMS.md](ROGUELIKE_SYSTEMS.md). Currency: [ECONOMY_
 
 ## Today `[IMPLEMENTED]`
 
-The only lasting progression is **four relics**: passive upgrades kept in the save (`relics`). There are no
-experience points, levels, attributes, skills or equipment.
+The lasting progression is **four relics**, passive upgrades kept in the save (`relics`), and since T-075 **XP and
+levels** (below). There are no attributes or equipment yet; skill points bank until the tree (T-076) spends them.
 
 | Relic | Effect (code) | Source |
 | --- | --- | --- |
@@ -23,6 +23,28 @@ experience points, levels, attributes, skills or equipment.
 - Owning all four unlocks the `relics` achievement.
 - `[LIMITATION]` Relics cannot be lost, swapped or upgraded. Every relic is always active, so there is no build
   choice.
+
+### XP and levels `[IMPLEMENTED]` (D-058, T-075)
+
+The owner chose growth by XP and levels on 2026-12-12 (D-058, which supersedes D-022 and answers Q-016). The numbers
+are in `src/game/data/xp.ts` and the rules in `src/game/systems/growth.ts`; the full spec is
+[SKILL_TREE.md](SKILL_TREE.md#2-xp-sources-dataxpts-implemented-t-075).
+
+- **XP** comes from foes (by kind, +8 for the first of each kind, with a per-area ledger: kills 1–3 of a kind full,
+  4–6 half rounded up, then 0, all reset on a level-up), from digging bone and ore (1–10; never placeable ground or
+  forage), and from discoveries, each once per save (chests 15, milestones 10, relics 30, the ossuary 25, the illusory
+  wall 15, Aurelheim 40, each region title 10). The Guardian gives 120 and King Aldric 200, each with a bonus skill
+  point, once per save. Achievements never give XP. XP is never lost.
+- **Levels** come from the total: `xpToNext(L) = round(20 + 12(L−1) + 1.5(L−1)²)`, so level 2 at 20, level 10 at 920,
+  the cap of 30 at 17,030. XP keeps counting at the cap.
+- **Skill points** = (level − 1) + bonus points − points spent. Nothing spends them until T-076.
+- **A level-up** restores one heart (never above the maximum, not while dying), and shows the `fx.kindleup` column at
+  the feet with a light and a few embers, the `levelup` chime, a flash of the HUD's XP bar and the line "Level N · a
+  skill point" for 2.5 s. It never pauses, shakes or stops the game.
+- **The HUD:** a 64 × 4 px XP bar under the hearts in the place plate, with the level beside it, shown once any XP is
+  earned, and a gold pip while points are unspent.
+- `[LIMITATION]` A save from before v3 starts at 0 XP: chests, relics and a Guardian beaten before then pay nothing.
+  King Aldric's XP and point are paid on the next completion of his memory.
 
 ## Achievements `[PARTIAL]`
 
@@ -52,11 +74,15 @@ experience points, levels, attributes, skills or equipment.
 
 ## Proposed progression framework `[PROPOSED]`
 
+> **Superseded in part by D-058 (2026-12-12):** growth comes from XP and levels that give skill points (above), not
+> from souls (Kindling) or attributes. The souls-as-experience and attribute sections below are kept for the record;
+> the "Other growth" table still holds, with attributes replaced by the tree's stat nodes.
+
 The directive asks for experience, levels, skill points, attributes, abilities, mastery, and both permanent and
 per-run growth, but only where each has a purpose (R-P1). The proposal below keeps the number of separate
 currencies and systems small and ties each one to a verb the player already uses.
 
-### Souls as experience (D-011, D-022)
+### Souls as experience (D-011, D-022) `[SUPERSEDED]` (D-058)
 
 - **Souls stay the single earned resource.** They are spent both on growing the character and on goods. Every
   purchase is then a real trade-off ("level now or buy that blade?"), and souls finally have a sink (R-P4).
@@ -65,7 +91,7 @@ currencies and systems small and ties each one to a verb the player already uses
 - **The alternative,** separate experience that levels you automatically, is simpler but leaves souls as a currency
   alone and removes the trade-off. It stays recorded as an option in D-022.
 
-### Attributes: four, one per verb (D-022)
+### Attributes: four, one per verb (D-022) `[SUPERSEDED]` (D-058)
 
 | Attribute | Verb | Effect | Why it exists |
 | --- | --- | --- | --- |
@@ -96,6 +122,9 @@ behave (all are always active today), so it needs the owner's approval: D-021.
 
 ## Growth in the open world `[PROPOSED]` (D-043, Q-016)
 
+> **Q-016 answered by D-058 (2026-12-12):** the owner chose XP and levels with a skill tree. Found growth below
+> (techniques, heart shards, vessels, tools, relics, the lantern) can still sit beside it; it no longer replaces levels.
+
 Under D-043 the wanderer grows mainly from what they find and master, not from souls spent on levels. Every kind of
 growth shows in how the wanderer moves, fights or lights the dark (R-P5), and every source is placed by hand and
 finite (R-E5). Where each is found: [EXPLORATION.md](EXPLORATION.md#what-rewards-curiosity-proposed).
@@ -118,7 +147,5 @@ finite (R-E5). Where each is found: [EXPLORATION.md](EXPLORATION.md#what-rewards
 
 ## Open questions
 
-- Q-016: growth from discovery (above) or Kindling (D-022).
 - Q-005: the number scale. Hearts, heart fragments and the Vigor values depend on it.
-- D-022: souls as experience, or separate experience.
 - Q-013: what to do with the three portfolio achievements.

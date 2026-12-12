@@ -20,7 +20,7 @@ import {
   type HeroLook,
 } from '../src/game/data/looks.ts';
 import { isRecoloured, lookLayers, lookRecolour } from '../src/game/systems/look.ts';
-import { emptyBag, emptySave, migrate } from '../src/game/systems/save.ts';
+import { emptyBag, emptySave, emptyTree, migrate } from '../src/game/systems/save.ts';
 import { HERO_LOOK } from '../src/generated/hero-look.ts';
 import { FRAMES } from '../src/generated/atlas.ts';
 
@@ -60,11 +60,11 @@ test('the save keeps a cleaned look, leaves it out until a character is made, an
   const base = { version: 1, createdAt: '2026-12-11T00:00:00Z', updatedAt: '2026-12-11T00:00:00Z', progress: {}, character: { relics: [], souls: 4 } };
   assert.equal('look' in migrate(base).character, false);
   const kept = migrate({ ...base, character: { ...base.character, look: { cls: 'wind', hair: 'long', cape: 'gilded', helm: false } } });
-  assert.deepEqual(kept.character, { relics: [], souls: 4, look: { ...DEFAULT_LOOK, cls: 'wind', hair: 'long', helm: false }, bag: emptyBag() });
+  assert.deepEqual(kept.character, { relics: [], souls: 4, look: { ...DEFAULT_LOOK, cls: 'wind', hair: 'long', helm: false }, bag: emptyBag(), tree: emptyTree() });
   const dropped = migrate({ ...base, character: { ...base.character, look: 'wind' } });
-  assert.deepEqual(dropped.character, { relics: [], souls: 4, bag: emptyBag() });
+  assert.deepEqual(dropped.character, { relics: [], souls: 4, bag: emptyBag(), tree: emptyTree() });
   // A save from before T-044 loads as before: no look, so the game draws today's wanderer.
-  assert.deepEqual(migrate({ souls: 3, relics: ['emberheart'] }, '2026-12-11T00:00:00Z').character, { relics: ['emberheart'], souls: 3, bag: emptyBag() });
+  assert.deepEqual(migrate({ souls: 3, relics: ['emberheart'] }, '2026-12-11T00:00:00Z').character, { relics: ['emberheart'], souls: 3, bag: emptyBag(), tree: emptyTree() });
 });
 
 test('a look stacks its layers back to front: cape, body, helm or head, face and hair, then the raised blade', () => {

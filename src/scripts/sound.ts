@@ -46,6 +46,8 @@ export type Sfx =
   | 'kindle'
   | 'flare'
   | 'guard'
+  // Growth (T-075)
+  | 'levelup'
   // Realm II — Aurelheim
   | 'portal'
   | 'portalEnter'
@@ -323,6 +325,12 @@ export function sfx(name: Sfx): void {
     case 'guard':
       tone(523, 0.1, 'square', 0.03, 0, 523);
       tone(784, 0.14, 'triangle', 0.03, 0.03);
+      break;
+    case 'levelup':
+      // A level gained (T-075): three rising notes, a warm ember crackle under them and a soft high shimmer.
+      [523.25, 659.25, 987.77].forEach((f, i) => tone(f, 0.3, 'triangle', 0.05, i * 0.09));
+      tone(1975.5, 0.45, 'sine', 0.018, 0.27);
+      noise(0.35, 0.05, 'bandpass', 1800, 0.05, 3600);
       break;
     case 'relic':
       [659, 784, 988, 1318, 1568].forEach((f, i) => tone(f, 0.35, 'triangle', 0.045, i * 0.08));

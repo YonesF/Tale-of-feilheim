@@ -3,6 +3,43 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: XP, levels and Save v3 (T-075, D-058)
+
+### Added
+
+- XP and levels, step A of the skill tree the owner chose (D-058, superseding D-022 and answering Q-016): XP from foes
+  (by kind, +8 for the first of each kind, a per-area ledger that runs dry and refills on each level-up), from digging
+  bone and ore (never placeable ground or forage), and from discoveries once each (chests, milestones, relics, the
+  ossuary and illusory walls, Aurelheim, region titles); the Guardian gives 120 and King Aldric 200, each with a bonus
+  skill point. Levels run to 30 and bank a skill point each for the tree (T-076). `data/xp.ts`, `systems/growth.ts`.
+- The level-up: `fx.kindleup` (3 frames, `scripts/art/growth-fx.ts`) at the feet with a light and a few embers, a
+  `levelup` chime, and one heart restored. Nothing pauses or shakes.
+- The HUD: an XP bar with the level under the hearts, a flash and the line "Level N · a skill point" on a level-up,
+  and a pip while points are unspent; calm under reduced motion.
+
+### Changed
+
+- Save v3: `progress.xp` and `character.tree`; a v2 save is upgraded with a `backup:v2` copy, and its items lying in
+  the old Old Well are moved to where they lay (TD-044 paid).
+- The atlas is 512 × 648 (was 512 × 620); no existing frame moved.
+- The `measure` baseline was re-recorded: 659 values, every one traced to the XP grants and the bigger atlas (D-058).
+
+### Verified
+
+- `npm run art`; `npm run check` clean; `npm test` 327/327; build OK; `measure` matched the old baseline exactly with
+  the XP grants off and the old atlas, then re-recorded and exact; smoke 13/13; a headless playtest of kills, digging,
+  a region and a forced level-up ([feature doc](features/T-075-xp-and-levels.md)).
+
+### Fixed (after review)
+
+- A damaged save naming an inherited key such as `toString` in `tree.bonusPoints` made the skill points `NaN`;
+  `bonusPoints()` now counts only the boss table's own keys (`Object.hasOwn`), with a test.
+- The level-up line was hidden from screen readers by the row's `role="img"`; the role and label moved to the bar
+  alone, and a headless check found the line's `role="status"` node in the accessibility tree.
+- The level digit's stamp now moves in whole pixels (-1 px, then back), not through -0.5 px.
+- The render trace clears a passing level-up like the echo; `measure` was re-recorded (42 render-trace values, D-058)
+  and then matched exactly. `grantXp()`'s comment no longer says it draws no `Math.random()`.
+
 ## 2026-12-12: The hotbar only where the hand works (T-074, D-057)
 
 ### Changed

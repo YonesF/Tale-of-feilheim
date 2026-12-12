@@ -10,6 +10,7 @@ import {
   SAVE_KEY,
   createLocalStorageSaveStore,
   emptyBag,
+  emptyTree,
   parseSave,
   startOver,
   type StorageLike,
@@ -62,7 +63,7 @@ test('startOver backs the journey up, then writes a fresh save with the new look
   assert.equal(storage.data.get(`${SAVE_BACKUP_REPLACED_PREFIX}${NOW}`), old);
   const fresh = parseSave(storage.data.get(SAVE_KEY)!, NOW);
   assert.equal(fresh.status, 'ok');
-  assert.deepEqual(fresh.save.character, { relics: [], souls: 0, look: LOOK, bag: emptyBag() });
+  assert.deepEqual(fresh.save.character, { relics: [], souls: 0, look: LOOK, bag: emptyBag(), tree: emptyTree() });
   assert.equal(fresh.save.progress.flags.guardian, false);
   assert.deepEqual(fresh.save.progress.chests, []);
 });

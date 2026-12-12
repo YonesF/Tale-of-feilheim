@@ -40,6 +40,9 @@ import { applySettingChange, renderControls, renderPause, renderSettings, type P
 import type { WidgetChange } from './systems/widgets.ts';
 import { unlock } from '../scripts/achievements.ts';
 import { createLocalStorageSaveStore, SaveManager, type Save } from './systems/save.ts';
+import { grant, pointsAvailable, xpProgress, type XpSource } from './systems/growth.ts';
+import { LEVELUP_FX } from './data/xp.ts';
+import { XP_BAR_W } from './systems/hud.ts';
 import { FRAMES } from '../generated/atlas.ts';
 import { CLASS_LEANS, DEFAULT_LOOK, type ClassLean, type HeroLook } from './data/looks.ts';
 import { paintHeroAtlas } from './systems/look.ts';
@@ -210,6 +213,10 @@ export class Game {
   private tried = { interact: false, strike: false, dash: false, skill: false, crypt: false };
   /** The class skill's hits, bolts and effects (T-048, D-039). */
   private skills: ClassSkills;
+  /** Foes whose death has been paid in XP (T-075), or that were built dead (the Guardian once beaten). */
+  private rewarded = new WeakSet<Foe>();
+  /** Seconds since the last level-up while its effect plays (T-075), else null. */
+  private levelUpT: number | null = null;
 
   constructor(stage: HTMLElement, img: Images & { heroLook?: HTMLImageElement }, opts: GameOptions) {
     this.opts = opts;
@@ -312,6 +319,7 @@ export class Game {
       get rng() {
         return game.rng;
       },
+      relicClaimed: () => this.grantXp({ kind: 'discovery', what: 'relic' }),
     });
     this.traps = new Traps(this.player, this.combat, T, {
       sfx: (name) => sfx(name),
@@ -337,6 +345,7 @@ export class Game {
       hideBoss: () => this.hud.hideBoss(),
       writeSave: () => this.writeSave(),
       unlockGuardian: () => unlock('guardian'),
+      bossWon: () => this.grantXp({ kind: 'boss', boss: 'guardian' }),
       relicFrom: (x, y) => this.loot.relicFrom(x, y),
       later: (fn, ms) => this.later(fn, ms),
       spawnCryptPortal: (animate) => this.spawnCryptPortal(animate),
@@ -351,8 +360,16 @@ export class Game {
       stoneBurst: (x, y, n, speed, kind, life) => this.burst(x, y, n, STONE, speed, kind, life),
       emitParticle: (x, y, vx, vy, life, color, size, kind) => this.fx.emit(x, y, vx, vy, life, color, size, kind),
       writeSave: () => this.writeSave(),
-      unlockOssuary: () => unlock('ossuary'),
-      unlockIllusory: () => unlock('illusory'),
+      // The hollow wall breaks once per save (its flag keeps it broken), so its XP is paid once (T-075).
+      unlockOssuary: () => {
+        unlock('ossuary');
+        this.grantXp({ kind: 'discovery', what: 'ossuary' });
+      },
+      // The illusory wall is found once per visit; its XP is paid once per save, by its own flag (T-075).
+      unlockIllusory: () => {
+        unlock('illusory');
+        this.grantXp({ kind: 'discovery', what: 'illusory' });
+      },
       addCrumble: (c, r) => this.traps.addCrumble(c, r),
       addSpike: (c, r, timed) => this.traps.addSpike(c, r, timed),
       spikePhase: (c) => this.traps.spikePhase(c),
@@ -463,6 +480,9 @@ export class Game {
         },
         get echoAlpha() {
           return game.echoAlpha;
+        },
+        get levelUpT() {
+          return game.levelUpT;
         },
         createCanvas: (width, height) => {
           const c = document.createElement('canvas');
@@ -722,11 +742,13 @@ export class Game {
           wantAmbient(false);
           if (!this.auAudio) this.auAudio = bundle.createAudio();
           this.auAudio.setMood('peaceful');
+          const firstEntry = !this.save.progress.flags.aurelheimEntered;
           this.save.progress.flags.aurelheimEntered = true;
           this.writeSave();
           this.ui.setRealmTheme('aurelheim');
           this.enter('aurelheim', 'crossing', false);
           this.ui.showTitle('AURELHEIM', 'The Kingdom Before the Fall', 'REALM II');
+          if (firstEntry) this.grantXp({ kind: 'discovery', what: 'aurelheim' });
           this.transitioning = false;
           this.fade = { a: 1, dir: -1, then: null };
         };
@@ -946,6 +968,8 @@ export class Game {
       rng: this.rng,
     });
     if (!foe) return;
+    // A foe built dead (the Guardian once beaten) was paid for long ago (T-075).
+    if (foe.dead) this.rewarded.add(foe);
     this.wireBoss(foe);
     this.foes.push(foe);
   }
@@ -1054,7 +1078,7 @@ export class Game {
         if (!e.opened) {
           e.opened = true;
           e.openT = 0;
-          if (e.id) this.persist('chests', e.id);
+          if (e.id && this.persist('chests', e.id)) this.grantXp({ kind: 'discovery', what: 'chest' });
           sfx('chest');
           unlock('treasure');
           for (let i = 0; i < 18; i++)
@@ -1099,7 +1123,7 @@ export class Game {
       case 'milestone':
         if (!e.read && e.id) {
           e.read = true;
-          this.persist('read', e.id);
+          if (this.persist('read', e.id)) this.grantXp({ kind: 'discovery', what: 'milestone' });
         }
         sfx('select');
         if (e.panel) this.openContent(e.panel);
@@ -1152,15 +1176,54 @@ export class Game {
     }
   }
 
-  private persist(key: 'chests' | 'read', id: string): void {
-    if (!this.save.progress[key].includes(id)) {
-      this.save.progress[key].push(id);
-      this.writeSave();
-    }
+  /** Records a chest opened or a milestone read; true only the first time (T-075 pays its XP then). */
+  private persist(key: 'chests' | 'read', id: string): boolean {
+    if (this.save.progress[key].includes(id)) return false;
+    this.save.progress[key].push(id);
+    this.writeSave();
+    return true;
   }
 
   private writeSave(): void {
     this.saves.markDirty();
+  }
+
+  /**
+   * Pays an XP source (T-075, D-058): `grant()` decides what it is worth and records it in the save, which is then
+   * marked dirty; a level gained plays the level-up moment. What is paid is deterministic (no rng); only the
+   * level-up's cosmetic embers in `levelUp()` draw from `Math.random()`, which shifts measure's seeded stream.
+   */
+  private grantXp(source: XpSource): void {
+    const g = grant(this.save, source);
+    if (g.gained <= 0) return;
+    this.writeSave();
+    if (g.levelsUp > 0) this.levelUp(g.level, g.levelsUp);
+  }
+
+  /**
+   * The level-up moment (T-075, spec §7): `fx.kindleup` at the feet with a small disc of light, a few embers, the
+   * `levelup` chime, a heart back per level up to the maximum, and the HUD's flash and line. No hitstop, slow motion,
+   * shake or pause, so it never costs a dodge. The ledger was already cleared by `grant()`.
+   */
+  private levelUp(level: number, levels: number): void {
+    this.levelUpT = 0;
+    sfx('levelup');
+    if (!this.combat.dying && !this.defeatSeq && this.combat.hp > 0)
+      this.combat.hp = Math.min(this.maxHp, this.combat.hp + LEVELUP_FX.hearts * levels);
+    const p = this.player;
+    const x = p.x + p.w / 2;
+    const y = p.y + p.h - 2;
+    const n = this.reduced ? Math.ceil(LEVELUP_FX.embers / 2) : LEVELUP_FX.embers;
+    for (let i = 0; i < n; i++)
+      this.fx.emit(x + (Math.random() - 0.5) * 16, y - Math.random() * 6, (Math.random() - 0.5) * 14, -28 - Math.random() * 26, 1 + Math.random() * 0.5, i % 2 ? '#fff6dc' : '#f6b462', 1, 0);
+    this.hud.levelUp(level, levels, LEVELUP_FX.note * 1000);
+  }
+
+  /** The XP bar's state (T-075): null until any XP has been earned. */
+  private xpHud(): { level: number; fill: number; points: number } | null {
+    if (this.save.progress.xp.total <= 0) return null;
+    const x = xpProgress(this.save);
+    return { level: x.level, fill: Math.floor(x.frac * XP_BAR_W), points: pointsAvailable(this.save) };
   }
 
   private openContent(req: PanelRequest, onClose?: () => void): void {
@@ -1483,6 +1546,8 @@ export class Game {
     this.hand.events = {
       chip: () => sfx('step'),
       broke: (c, r, ch) => {
+        // Bone and ore pay XP (T-075); placeable tiles and forage pay none (data/xp.ts, checked by a test).
+        this.grantXp({ kind: 'dig', tile: ch });
         sfx(ch === 'r' ? 'break' : 'crumble');
         this.burst(c * T + T / 2, r * T + T / 2, 8, ch === 'r' ? ['#3a3b4c', '#5c5d70'] : ['#3b2a1f', '#5a4030'], 60, 1, 0.4);
       },
@@ -1809,6 +1874,8 @@ export class Game {
     this.fadeColor = '#050609';
     this.enter('kingdom', 'start', false);
     this.combat.hp = this.maxHp;
+    // King Aldric never dies; the memory's end pays his XP and bonus point, once per save (T-075).
+    this.grantXp({ kind: 'boss', boss: 'aldric' });
     this.awakeningT = 1.25;
     this.pc.facing = 1;
     this.fade = { a: 1, dir: -1, then: null };
@@ -1952,6 +2019,10 @@ export class Game {
     const sdt = dt * this.feel.timeScale;
     this.time += sdt;
     this.feel.update(dt);
+    if (this.levelUpT !== null) {
+      this.levelUpT += sdt;
+      if (this.levelUpT >= LEVELUP_FX.frame * LEVELUP_FX.frames) this.levelUpT = null;
+    }
     const inp = this.input;
 
     // Fade transitions
@@ -2076,6 +2147,7 @@ export class Game {
         if (!e.seen) {
           e.seen = true;
           this.ui.showTitle(e.title ?? '', e.subtitle ?? '');
+          this.regionSeen(e.title);
         }
         continue;
       }
@@ -2083,6 +2155,7 @@ export class Game {
       if (!e.seen && Math.abs(p.x + p.w / 2 - e.x) < 20) {
         e.seen = true;
         this.ui.showTitle(e.title ?? '', e.subtitle ?? '');
+        this.regionSeen(e.title);
       }
     }
     this.ui.setArea(region);
@@ -2113,6 +2186,13 @@ export class Game {
       f.update(sdt, this.api);
       const hit = f.attackBox();
       if (hit && overlap(hit, this.combat.hurtBox())) this.combat.hurtPlayer(f.damage, f.x);
+    }
+    // Kill XP (T-075): one scan after every way a foe can die this frame (blade, skills, bolts, hazards), each foe
+    // paid once. The table is keyed by the foe's kind, so this never reads Aurelheim's data.
+    for (const f of this.foes) {
+      if (!f.dead || this.rewarded.has(f)) continue;
+      this.rewarded.add(f);
+      this.grantXp({ kind: 'kill', foe: f.kind, area: this.area.id });
     }
     if (this.foes.some((f) => f.gone)) this.foes = this.foes.filter((f) => !f.gone);
     this.bossArena.blockByBoss();
@@ -2168,12 +2248,18 @@ export class Game {
       souls: this.save.character.souls,
       relics: this.save.character.relics,
       skill: combatArea ? this.skillHud() : null,
+      xp: this.xpHud(),
     });
     this.ui.setSkill(SKILLS[this.skillId].short, this.pc.skillCd <= 0);
 
     this.emitAmbient(sdt);
     this.fx.update(sdt, this.time);
     inp.endFrame();
+  }
+
+  /** A region's title card seen (T-075): its XP is paid the first time per save, keyed by area and title. */
+  private regionSeen(title: string | undefined): void {
+    if (title) this.grantXp({ kind: 'discovery', what: 'region', key: `${this.area.id}:${title}` });
   }
 
   /** The class skill's HUD chip: its name, its key on the device used last, and how much cooldown is left. */

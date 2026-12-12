@@ -1,6 +1,11 @@
 /**
- * Save persistence (D-016, T-003): schema, v0 -> v1 -> v2 migration, storage
+ * Save persistence (D-016, T-003): schema, v0 -> v1 -> v2 -> v3 migration, storage
  * adapter, backups and debounced writes.
+ *
+ * T-075 (D-058) made Save v3: experience (`progress.xp`: the total, the anti-grind ledger, the first kills and the
+ * regions seen) and the skill tree's state (`character.tree`: ranks, the two ability slots, respecs and the bosses'
+ * bonus points; nothing spends points before T-076). A v2 save is backed up once under `backup:v2` before it is
+ * upgraded, and its items lying in the old Old Well are moved 156 columns east, into the Undercroft (TD-044).
  *
  * T-056 (D-049) made Save v2: the bag (`character.bag`), the forage gathered (`progress.gathered`), and the world the
  * player changed (`world.edits`, per area and chunk, encoded against the area's original tiles by `systems/edits.ts`,
@@ -18,11 +23,19 @@
 
 import { cleanLook, type HeroLook } from '../data/looks.ts';
 
-export const CURRENT_SAVE_VERSION = 2;
+export const CURRENT_SAVE_VERSION = 3;
 export const SAVE_KEY = 'yf:adventure';
 export const SAVE_BACKUP_V0_KEY = 'yf:adventure:backup:v0';
 /** The untouched v1 text, kept once when a v1 save is first upgraded to v2 (T-056). */
 export const SAVE_BACKUP_V1_KEY = 'yf:adventure:backup:v1';
+/** The untouched v2 text, kept once when a v2 save is first upgraded to v3 (T-075). */
+export const SAVE_BACKUP_V2_KEY = 'yf:adventure:backup:v2';
+/**
+ * How far the v2 -> v3 step moves the items a v2 save left lying in `well` (px, TD-044): the Undercroft's column
+ * offset (`UNDERCROFT_OFFSET`, 156 in `world/undercroft.ts`) times the 16 px tile. A local copy keeps this module free
+ * of the world painter; a test checks the two agree.
+ */
+export const SAVE_V2_WELL_SHIFT_PX = 156 * 16;
 /** How many timestamped backups of each kind (corrupted, replaced) are kept; older ones are removed (T-056). */
 export const SAVE_BACKUPS_KEPT = 3;
 /** The hotbar's length in a save; matches `HOTBAR_SLOTS` in `systems/craft.ts` (checked by a test). */
@@ -106,10 +119,52 @@ export interface SaveV2 {
   world: SaveWorld;
 }
 
-/** The live save shape. */
-export type Save = SaveV2;
+/**
+ * Experience (T-075, D-058). Only the total is kept; the level is derived from it by `levelFromTotal()` in
+ * `data/xp.ts`. Foe kinds, area ids and region keys are plain strings, so a save survives content changes.
+ */
+export interface SaveXp {
+  /** Every XP point earned (whole, at least 0); it keeps counting past the level cap. */
+  total: number;
+  /** Kills per `"areaId:kind"` since the last level-up (the anti-grind ledger; cleared on every level-up). */
+  ledger: Record<string, number>;
+  /** Foe kinds killed at least once (the first-kill bonus is paid once per kind per save). */
+  firstKills: string[];
+  /** Region title cards seen at least once, as `"areaId:title"`. */
+  seenRegions: string[];
+}
 
-export type BackupReason = 'v0' | 'v1' | 'corrupted' | 'replaced';
+/**
+ * The skill tree (T-075 stores it; T-076 spends it). Node ids are kebab-case strings, so a save survives the tree
+ * changing; ids the game no longer knows are dropped and refunded when it restores the tree (T-076).
+ */
+export interface SaveTree {
+  /** Ranks learned per node id (each at least 1). Empty until T-076. */
+  ranks: Record<string, number>;
+  /** The two ability slots; `null` in slot 1 means the class's own skill (the default). */
+  slots: [string | null, string | null];
+  /** Respecs paid for, which sets the next respec's price (whole, at least 0). */
+  respecs: number;
+  /** Bosses whose bonus skill point has been earned (`'guardian'`, `'aldric'`), each once per save. */
+  bonusPoints: string[];
+}
+
+/** Version 3 adventure save format (D-058, T-075): v2 plus experience and the skill tree's state. */
+export interface SaveV3 {
+  version: 3;
+  createdAt: string;
+  updatedAt: string;
+  progress: SaveV2['progress'] & { xp: SaveXp };
+  character: SaveV2['character'] & { tree: SaveTree };
+  world: SaveWorld;
+}
+
+/** The live save shape. */
+export type Save = SaveV3;
+
+export type BackupReason = 'v0' | 'v1' | 'v2' | 'corrupted' | 'replaced';
+/** The older versions whose untouched text is kept once, under its own key, when first upgraded. */
+export type UpgradeBackupReason = 'v0' | 'v1' | 'v2';
 
 /** Minimal key-value storage subset matching localStorage (injectable for tests). */
 export interface StorageLike {
@@ -147,8 +202,8 @@ export interface SaveLoadResult {
   foundVersion?: number;
   /** True when a backup was written during load (first v0 migration or corrupted save). */
   backedUp: boolean;
-  /** The untouched older save, kept for retry if its backup on upgrade failed (`v0` or `v1`, by `fromVersion`). */
-  pendingBackup?: { reason: 'v0' | 'v1'; raw: string };
+  /** The untouched older save, kept for retry if its backup on upgrade failed (`v0`, `v1` or `v2`, by `fromVersion`). */
+  pendingBackup?: { reason: UpgradeBackupReason; raw: string };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -197,10 +252,20 @@ export function emptyBag(): SaveBag {
   return { counts: [], hotbar: Array.from({ length: SAVE_HOTBAR_SLOTS }, () => null), selected: 0 };
 }
 
+/** No experience yet (T-075). */
+export function emptyXp(): SaveXp {
+  return { total: 0, ledger: {}, firstKills: [], seenRegions: [] };
+}
+
+/** An untouched skill tree (T-075): nothing learned, the class's own skill in slot 1, no respecs, no bonus points. */
+export function emptyTree(): SaveTree {
+  return { ranks: {}, slots: [null, null], respecs: 0, bonusPoints: [] };
+}
+
 /** Creates a fresh, empty save with ISO timestamps. */
 export function emptySave(now = new Date().toISOString()): Save {
   return {
-    version: 2,
+    version: 3,
     createdAt: now,
     updatedAt: now,
     progress: {
@@ -208,11 +273,13 @@ export function emptySave(now = new Date().toISOString()): Save {
       read: [],
       flags: makeFlags(),
       gathered: [],
+      xp: emptyXp(),
     },
     character: {
       relics: [],
       souls: 0,
       bag: emptyBag(),
+      tree: emptyTree(),
     },
     world: { edits: {}, drops: {} },
   };
@@ -346,6 +413,49 @@ export function cleanWorld(raw: unknown): SaveWorld {
   return world;
 }
 
+/** A whole number of at least 0, or 0 (T-075). */
+function cleanCount(value: unknown): number {
+  return finiteNumber(value) ? Math.max(0, Math.floor(value)) : 0;
+}
+
+/** A record of whole counts of at least 1 under string keys; other entries are dropped (T-075). */
+function cleanCounts(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!isRecord(raw)) return out;
+  for (const [key, n] of Object.entries(raw)) if (finiteNumber(n) && Math.floor(n) >= 1) out[key] = Math.floor(n);
+  return out;
+}
+
+/** Experience, cleaned field by field (T-075): a damaged field falls back to its default, the rest is kept. */
+export function cleanXp(raw: unknown): SaveXp {
+  if (!isRecord(raw)) return emptyXp();
+  return {
+    total: cleanCount(raw.total),
+    ledger: cleanCounts(raw.ledger),
+    firstKills: cleanStringList(raw.firstKills),
+    seenRegions: cleanStringList(raw.seenRegions),
+  };
+}
+
+/**
+ * The skill tree, cleaned field by field (T-075): ranks are whole and at least 1, the slots exactly two ids or
+ * nulls (an id at most once), respecs whole and at least 0, bonus points a list of distinct ids. Whether an id still
+ * names a node is the game's to check, since only it knows the tree (T-076).
+ */
+export function cleanTree(raw: unknown): SaveTree {
+  const tree = emptyTree();
+  if (!isRecord(raw)) return tree;
+  tree.ranks = cleanCounts(raw.ranks);
+  if (Array.isArray(raw.slots)) {
+    const a = typeof raw.slots[0] === 'string' ? raw.slots[0] : null;
+    const b = typeof raw.slots[1] === 'string' && raw.slots[1] !== a ? raw.slots[1] : null;
+    tree.slots = [a, b];
+  }
+  tree.respecs = cleanCount(raw.respecs);
+  tree.bonusPoints = cleanStringList(raw.bonusPoints);
+  return tree;
+}
+
 /** Validates and normalises a parsed v2 object, returning null if its shape is corrupt. */
 function normalizeV2(raw: Record<string, unknown>, now: string): SaveV2 | null {
   const v1 = normalizeV1(raw, now);
@@ -361,6 +471,42 @@ function normalizeV2(raw: Record<string, unknown>, now: string): SaveV2 | null {
     progress: { ...v1.progress, gathered: cleanStringList(progress.gathered) },
     character: { ...v1.character, bag: cleanBag(character.bag) },
     world: cleanWorld(raw.world),
+  };
+}
+
+/**
+ * Upgrades a normalised v2 save to v3 (T-075): every v2 field kept, no experience and an untouched tree added, and
+ * the items lying in `well` moved SAVE_V2_WELL_SHIFT_PX east (TD-044): they were saved in the small Old Well's
+ * columns, which lie 156 columns west of the same place in the Undercroft.
+ */
+function migrateV2ToV3(v2: SaveV2): SaveV3 {
+  const drops = { ...v2.world.drops };
+  if (drops.well) drops.well = drops.well.map(([id, x, y]): [string, number, number] => [id, x + SAVE_V2_WELL_SHIFT_PX, y]);
+  return {
+    version: 3,
+    createdAt: v2.createdAt,
+    updatedAt: v2.updatedAt,
+    progress: { ...v2.progress, xp: emptyXp() },
+    character: { ...v2.character, tree: emptyTree() },
+    world: { edits: v2.world.edits, drops },
+  };
+}
+
+/** Validates and normalises a parsed v3 object, returning null if its shape is corrupt. */
+function normalizeV3(raw: Record<string, unknown>, now: string): SaveV3 | null {
+  const v2 = normalizeV2(raw, now);
+  if (!v2) return null;
+  const progress = raw.progress as Record<string, unknown>;
+  const character = raw.character as Record<string, unknown>;
+  if (progress.xp !== undefined && !isRecord(progress.xp)) return null;
+  if (character.tree !== undefined && !isRecord(character.tree)) return null;
+  return {
+    version: 3,
+    createdAt: v2.createdAt,
+    updatedAt: v2.updatedAt,
+    progress: { ...v2.progress, xp: cleanXp(progress.xp) },
+    character: { ...v2.character, tree: cleanTree(character.tree) },
+    world: v2.world,
   };
 }
 
@@ -395,11 +541,17 @@ export function migrate(raw: unknown, now = new Date().toISOString()): Save {
   if (version === 1 && isRecord(current)) {
     const valid = normalizeV1(current, now);
     if (!valid) throw new Error('Save data has an invalid structure.');
-    return migrateV1ToV2(valid);
+    return migrateV2ToV3(migrateV1ToV2(valid));
   }
 
   if (version === 2 && isRecord(current)) {
     const valid = normalizeV2(current, now);
+    if (!valid) throw new Error('Save data has an invalid structure.');
+    return migrateV2ToV3(valid);
+  }
+
+  if (version === 3 && isRecord(current)) {
+    const valid = normalizeV3(current, now);
     if (valid) return valid;
   }
   throw new Error('Save data has an invalid structure.');
@@ -463,7 +615,7 @@ export function parseSave(raw: string | null, now = new Date().toISOString()): S
 
 /**
  * Loads the adventure save through a SaveStore:
- * - On upgrading an older save (v0 or v1), backs up the untouched text under that version's key before
+ * - On upgrading an older save (v0, v1 or v2), backs up the untouched text under that version's key before
  *   persisting the current version. If the backup fails, the old save is left untouched and pendingBackup is set so SaveManager
  *   retries the backup before any write.
  * - On corrupted data, backs up the untouched raw text under a timestamped key; if that
@@ -476,8 +628,8 @@ export function loadSave(store: SaveStore, now = new Date().toISOString()): Save
   const result = parseSave(raw, now);
 
   if (result.status === 'migrated' && raw !== null) {
-    // The untouched older text is kept under its own version's key (T-056 fixed v1 being filed as v0).
-    const reason = result.fromVersion === 0 ? 'v0' : 'v1';
+    // The untouched older text is kept under its own version's key (T-056 fixed v1 being filed as v0; T-075 added v2).
+    const reason: UpgradeBackupReason = result.fromVersion === 0 ? 'v0' : result.fromVersion === 1 ? 'v1' : 'v2';
     const backedUp = store.backup(reason, raw, now);
     result.backedUp = backedUp;
     // Never overwrite the older save unless its backup is safely stored.
@@ -546,9 +698,16 @@ export function createLocalStorageSaveStore(storage?: StorageLike): SaveStore {
     backup(reason: BackupReason, raw: string, timestamp?: string): boolean {
       const s = resolveStorage();
       if (!s) return false;
-      const once = reason === 'v0' || reason === 'v1';
+      const once = reason === 'v0' || reason === 'v1' || reason === 'v2';
       const prefix = reason === 'replaced' ? SAVE_BACKUP_REPLACED_PREFIX : SAVE_BACKUP_CORRUPTED_PREFIX;
-      const key = reason === 'v0' ? SAVE_BACKUP_V0_KEY : reason === 'v1' ? SAVE_BACKUP_V1_KEY : `${prefix}${timestamp ?? new Date().toISOString()}`;
+      const key =
+        reason === 'v0'
+          ? SAVE_BACKUP_V0_KEY
+          : reason === 'v1'
+            ? SAVE_BACKUP_V1_KEY
+            : reason === 'v2'
+              ? SAVE_BACKUP_V2_KEY
+              : `${prefix}${timestamp ?? new Date().toISOString()}`;
       try {
         // Keep the first untouched copy of an older version permanently once recorded.
         if (once && s.getItem(key) !== null) return true;
@@ -632,7 +791,7 @@ export class SaveManager {
   private dirty = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
-  private pendingBackup: { reason: 'v0' | 'v1'; raw: string } | null = null;
+  private pendingBackup: { reason: UpgradeBackupReason; raw: string } | null = null;
 
   constructor(store: SaveStore, opts: SaveManagerOptions = {}) {
     this.store = store;

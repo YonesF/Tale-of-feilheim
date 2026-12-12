@@ -11,6 +11,8 @@ import { PHYS as PHYSICS_PHYS } from '../src/game/engine/physics.ts';
 import { BLADE, DASH, PHYS, PLAYER_BODY, PLAYER_HEALTH, PLAYER_MOVEMENT } from '../src/game/data/player.ts';
 import { BLESSINGS, BLESSING_LIST, RELICS, RELIC_IDS } from '../src/game/data/relics.ts';
 import { DROPS } from '../src/game/data/drops.ts';
+import { LEVELUP_FX, LEVEL_CAP, XP, XP_CURVE, levelFromTotal, xpForLevel, xpToNext } from '../src/game/data/xp.ts';
+import { DIGGABLE, LOOSE, PLACEABLE } from '../src/game/systems/dig.ts';
 import { CROW, DUMMY, GUARDIAN, SKELETON } from '../src/game/data/feilheim.ts';
 import {
   ALDRIC,
@@ -476,4 +478,48 @@ test('the header of aldric.ts names the phase thresholds the code uses (BUG-003)
   assert.equal(at(/Phase I {3}\(hp > (\d+)\)/), ALDRIC_PHASE2_HP, 'Phase I lasts while hp is above ALDRIC.phase2Hp');
   assert.equal(at(/Phase II {2}\(hp <= (\d+)\)/), ALDRIC_PHASE2_HP, 'Phase II starts at ALDRIC.phase2Hp');
   assert.equal(at(/Phase III \(hp <= (\d+)\)/), ALDRIC_FINAL_HP, 'Phase III starts at ALDRIC.finalHp');
+});
+
+test('the XP curve, sources, ledger, bosses and level-up moment match the approved spec and are deep-frozen (T-075, D-058)', () => {
+  assertDeepFrozen(XP_CURVE, 'XP_CURVE');
+  assertDeepFrozen(XP, 'XP');
+  assertDeepFrozen(LEVELUP_FX, 'LEVELUP_FX');
+  assert.deepEqual(XP_CURVE, { base: 20, linear: 12, quad: 1.5, levelCap: 30 });
+  assert.equal(LEVEL_CAP, 30);
+  assert.deepEqual(XP, {
+    kills: { crow: 2, skeleton: 5, rarch: 6, rsword: 7, rsent: 9, rchamp: 16, dummy: 0, guardian: 0, aldric: 0 },
+    firstKill: 8,
+    ledger: { full: 3, half: 6 },
+    dig: { k: 1, u: 2, i: 4, v: 6, e: 10 },
+    discovery: { chest: 15, milestone: 10, relic: 30, ossuary: 25, illusory: 15, aurelheim: 40, region: 10 },
+    bosses: { guardian: { xp: 120, points: 1 }, aldric: { xp: 200, points: 1 } },
+  });
+  assert.deepEqual(LEVELUP_FX, { frame: 0.15, frames: 3, light: 0.3, lightRadius: 28, lightStrength: 0.7, embers: 6, hearts: 1, note: 2.5 });
+  // The spec's table (computed exactly): XP for each level and the running total, levels 1 -> 30.
+  const steps = Array.from({ length: 29 }, (_, i) => xpToNext(i + 1));
+  assert.deepEqual(steps, [20, 34, 50, 70, 92, 118, 146, 178, 212, 250, 290, 334, 380, 430, 482, 538, 596, 658, 722, 790, 860, 934, 1010, 1090, 1172, 1258, 1346, 1438, 1532]);
+  assert.equal(xpForLevel(1), 0);
+  assert.equal(xpForLevel(2), 20);
+  assert.equal(xpForLevel(10), 920);
+  assert.equal(xpForLevel(30), 17030);
+  // The level from a total: each threshold exactly, the cap, and XP counting on past it.
+  assert.equal(levelFromTotal(0), 1);
+  assert.equal(levelFromTotal(19), 1);
+  assert.equal(levelFromTotal(20), 2);
+  assert.equal(levelFromTotal(53), 2);
+  assert.equal(levelFromTotal(54), 3);
+  for (let l = 1; l <= LEVEL_CAP; l++) assert.equal(levelFromTotal(xpForLevel(l)), l, `level ${l}`);
+  assert.equal(levelFromTotal(17029), 29);
+  assert.equal(levelFromTotal(10 ** 9), LEVEL_CAP);
+});
+
+test('digging pays XP only for bone and ore: never for a tile an item places, nor for forage (T-075, R-P4)', () => {
+  for (const ch of PLACEABLE) assert.equal(XP.dig[ch] ?? 0, 0, `placeable tile ${ch}`);
+  for (const ch of LOOSE) assert.equal(XP.dig[ch] ?? 0, 0, `forage tile ${ch}`);
+  // Every tile that pays is one the pick breaks, and none of them can be placed back.
+  for (const ch of Object.keys(XP.dig)) {
+    assert.ok(DIGGABLE[ch], `${ch} is diggable`);
+    assert.equal(PLACEABLE.includes(ch), false, `${ch} is not placeable`);
+  }
+  assert.deepEqual(Object.keys(XP.dig).map((ch) => DIGGABLE[ch].drops), ['bone-raw', 'copper-raw', 'iron-raw', 'silver-raw', 'ember-raw']);
 });

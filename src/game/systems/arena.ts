@@ -48,6 +48,8 @@ export interface ArenaHost {
   hideBoss(): void;
   writeSave(): void;
   unlockGuardian(): void;
+  /** The Guardian was beaten in a fight (T-075: its lump XP and bonus point, paid once per save). */
+  bossWon?(): void;
   relicFrom(x: number, y: number): void;
   later(fn: () => void, ms: number): void;
   spawnCryptPortal(animate: boolean): void;
@@ -215,6 +217,7 @@ export class BossArena {
     this.save.progress.flags.guardian = true;
     this.host.writeSave();
     this.host.unlockGuardian();
+    this.host.bossWon?.();
     this.feel.slowmo(0.9, 0.35);
     this.host.showTitle('Rest now, Guardian', 'The gate is open');
     if (a) {

@@ -929,6 +929,112 @@ dl.g-stats dd {
 .g-relic {
   filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.6));
 }
+/*
+ * The XP bar (T-075, D-058): the level, a slim 64 × 4 bar that fills in steps, a gold pip while skill points wait and
+ * a status line on a level-up. Its own rule shows it whenever any XP has been earned, in every area.
+ */
+.g-xp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 2px;
+}
+.g-xp[hidden],
+.g-xp-pip[hidden],
+.g-xp-note[hidden] {
+  display: none;
+}
+.g-xp-level {
+  min-width: 2ch;
+  font: 600 0.875rem/1 var(--font-pixel);
+  color: var(--gold);
+  text-shadow:
+    -1px 0 0 #08090d,
+    1px 0 0 #08090d,
+    0 -1px 0 #08090d,
+    0 1px 0 #08090d;
+}
+.g-xp-bar {
+  position: relative;
+  width: 64px;
+  height: 4px;
+  background: #0c0d12;
+  box-shadow:
+    0 0 0 1px #07080c,
+    0 0 0 2px #2a2b36;
+}
+.g-xp-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: linear-gradient(#e3c891 50%, #c5a46d 50%);
+  transition: width 240ms steps(4);
+}
+/* The level-up flash: par4, then gold4, then empty, one 0.1 s step each. */
+.g-xp-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.g-xp.is-up .g-xp-bar::after {
+  animation: g-xp-flash 300ms steps(1, end) both;
+}
+@keyframes g-xp-flash {
+  0% {
+    opacity: 1;
+    background: #f6f1e6;
+  }
+  33.333% {
+    opacity: 1;
+    background: #e3c891;
+  }
+  66.667%,
+  100% {
+    opacity: 0;
+  }
+}
+/* The level stamps: a 1 px bounce in two whole-pixel steps, -1 px for 0.1 s and then back. */
+.g-xp.is-up .g-xp-level {
+  animation: g-xp-stamp 200ms steps(1, end) both;
+}
+@keyframes g-xp-stamp {
+  0% {
+    transform: translateY(-1px);
+  }
+  50%,
+  100% {
+    transform: none;
+  }
+}
+/* The skill points waiting: a gold 6 × 6 pip, blinking in two steps for 6 s after a level-up, then steady. */
+.g-xp-pip {
+  width: 6px;
+  height: 6px;
+  background: var(--gold);
+  box-shadow:
+    0 0 0 1px #08090d,
+    inset -1px -1px 0 #97794a;
+}
+.g-xp-pip.is-up {
+  animation: g-xp-blink 500ms steps(2, jump-none) 12;
+}
+@keyframes g-xp-blink {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.25;
+  }
+}
+.g-xp-note {
+  flex-basis: 100%;
+  font: 600 0.875rem/1.1 var(--font-pixel);
+  color: var(--parchment);
+  text-shadow: 0 2px 0 #08090d;
+}
 
 /* Boss bar */
 .g-boss {
@@ -1071,12 +1177,29 @@ dl.g-stats dd {
   :root:not([data-motion='full']) .g-boss-chip {
     transition: none;
   }
+  :root:not([data-motion='full']) .g-xp-fill {
+    transition: none;
+  }
+  :root:not([data-motion='full']) .g-xp.is-up .g-xp-bar::after,
+  :root:not([data-motion='full']) .g-xp.is-up .g-xp-level,
+  :root:not([data-motion='full']) .g-xp-pip.is-up {
+    animation: none;
+  }
 }
 :root[data-motion='reduce'] .g-hearts.is-hurt {
   animation: none;
 }
 :root[data-motion='reduce'] .g-boss-chip {
   transition: none;
+}
+/* The XP bar under reduced motion (T-075): no stepped fill, flash, bounce or blink; the line still shows. */
+:root[data-motion='reduce'] .g-xp-fill {
+  transition: none;
+}
+:root[data-motion='reduce'] .g-xp.is-up .g-xp-bar::after,
+:root[data-motion='reduce'] .g-xp.is-up .g-xp-level,
+:root[data-motion='reduce'] .g-xp-pip.is-up {
+  animation: none;
 }
 
 /* The Cloakwright's stall (T-046): a preview, the purse and one row per cape. */

@@ -31,7 +31,7 @@ src/game/
   data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables), looks.ts (classes, looks and leans), skills.ts (the class skills), catalogue.ts (the item catalogue: MATERIALS, FAMILIES, CATALOGUE, CATALOGUE_RECIPES, ITEM_ALIASES, item(), ICON_INDEX, T-065) with items-rare.ts and items-misc.ts
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts, paint.ts (the world painter: WORLD_SEED, hash32, noise, fbm, Grid, Mask, T-059), undercroft.ts (the Undercroft, built as `well`, T-059), well.ts (the 64 × 48 Old Well, kept for the tests since T-059)
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
-  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), camera.ts (the camera's height: cameraY, CAM_V, T-053), chunks.ts (the tile world in chunks: CHUNK, ChunkStore, T-054), craft.ts (the bag and the hand recipes, T-055; its items are the catalogue's since T-065; the station recipes, recipesAt(), T-063), dig.ts (what digs, reach, where a block may go, T-055; the stations, stationsNear(), digTime(), T-063), hand.ts (Hand: aiming, digging, placing, items pulled in, T-055; the forage taken and items lying saved, T-056), edits.ts (the terrain edits a save holds, per chunk: chunkHash, encodeChunk, applyChunk, T-056), bag-ui.ts (the hotbar, the bag panel and the hand's marks, T-055), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v2, T-056; v1 from T-003), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question)
+  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), camera.ts (the camera's height: cameraY, CAM_V, T-053), chunks.ts (the tile world in chunks: CHUNK, ChunkStore, T-054), craft.ts (the bag and the hand recipes, T-055; its items are the catalogue's since T-065; the station recipes, recipesAt(), T-063), dig.ts (what digs, reach, where a block may go, T-055; the stations, stationsNear(), digTime(), T-063), hand.ts (Hand: aiming, digging, placing, items pulled in, T-055; the forage taken and items lying saved, T-056), edits.ts (the terrain edits a save holds, per chunk: chunkHash, encodeChunk, applyChunk, T-056), bag-ui.ts (the hotbar, the bag panel and the hand's marks, T-055), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v3, T-075; v2 from T-056, v1 from T-003), growth.ts (XP, levels and skill points: grant(), T-075), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
 src/scripts/             settings.ts (SettingsV1), sound.ts (volume buses), achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
@@ -156,14 +156,14 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
 - **Pickups, drops and urns:** `Loot` (`src/game/systems/pickups.ts`, D-028, T-024) owns pickups (souls, ember flasks,
   relics), `drop()`, `relicFrom()` (which saves the relic as it appears, T-019), `grant()` (`claim()` then
   `reveal()`), `updatePickups()`, pickup drawing/glows/lights and `strikeUrns()` behind a Node-safe `LootHost`, sharing
-  `Game.player`, `PlayerCombat`, `Feel` and the save (`Save`, `SaveV2` since T-056).
+  `Game.player`, `PlayerCombat`, `Feel` and the save (`Save`, `SaveV3` since T-075).
 - **Level traps, pit return and safe footing:** `Traps` (`src/game/systems/traps.ts`, D-029, T-025) owns crumbling
   slabs, spike pits, timed spikes, pendulum helpers (`bladeHead()`), safe-footing capture, `pitReturn()` and
   slab/crypt-rim drawing behind a Node-safe `TrapsHost`, sharing `Game.player` and `PlayerCombat`.
 - **Arena and Guardian boss flow:** `BossArena` (`src/game/systems/arena.ts`, D-030, T-026) owns the shared arena
   phase (`arena`), portcullis gate map (`gates`), `boss` (`Guardian`), `shocks`, `setGate()`, `updateGates()`,
   `updateGuardian()`, `blockByBoss()`, `updateShocks()`, `winBoss()` and portcullis/shock drawing and lights behind a
-  Node-safe `ArenaHost`, sharing `Game.player`, `PlayerController`, `PlayerCombat`, `Feel` and the save (`Save`, `SaveV2` since T-056). King Aldric's
+  Node-safe `ArenaHost`, sharing `Game.player`, `PlayerController`, `PlayerCombat`, `Feel` and the save (`Save`, `SaveV3` since T-075). King Aldric's
   half of `updateArena()`, the defeat sequence and `au.drawDynamicTiles()` stay in `Game` for `RealmModule` (T-022,
   D-015) and reach `arena`, `gates` and `setGate()` through `Game.bossArena`.
 - **Area grid and dynamic tiles:** `AreaGrid` and pure `cellOfTile()` (`src/game/systems/area.ts`, D-031, T-027) own
@@ -171,7 +171,7 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
   ground queries (`groundBelow()`, `solidAt()`, `groundAt()`), the hollow wall (`strikeHollowWall()`, `hitWall()`,
   `tickWallShake()`, `emitHollowWallDust()`, `addWallLight()`), the kingdom's illusory wall (`checkIllusoryWall()`),
   and dynamic-tile/rim drawing (`drawDynamicTiles()`, `drawRims()`) behind a Node-safe `AreaHost`, sharing
-  `Game.player`, `Feel` and the save (`Save`, `SaveV2` since T-056). `Game.buildArea()` (order of calls), `enter()`, `ents`/`foes` instantiation,
+  `Game.player`, `Feel` and the save (`Save`, `SaveV3` since T-075). `Game.buildArea()` (order of calls), `enter()`, `ents`/`foes` instantiation,
   `spawnCryptPortal()`/`portalAppearT`, and Aurelheim's barricades and timed gate stay in `Game`.
 - **World rendering:** `WorldRenderer`, pure `frameKey()` and `tileHash()` (`src/game/systems/render.ts`, D-032, T-028)
   own the tile and back-wall caches, painted in chunks since T-054 (`tileChunks`, `backChunks`, `buildCaches()`,
@@ -301,9 +301,10 @@ update code and its defeat sequence still live in `Game` (TD-005).
 
 | Key | Owner | Content |
 | --- | --- | --- |
-| `yf:adventure` | `SaveManager` (`src/game/systems/save.ts`) | The adventure save, JSON (`SaveV2`, below) |
+| `yf:adventure` | `SaveManager` (`src/game/systems/save.ts`) | The adventure save, JSON (`SaveV3`, below) |
 | `yf:adventure:backup:v0` | `SaveStore` (`src/game/systems/save.ts`) | Untouched copy of the legacy v0 save, kept on its first migration; written once, never pruned |
 | `yf:adventure:backup:v1` | `SaveStore` (`src/game/systems/save.ts`) | Untouched copy of a v1 save, kept on its first v1 → v2 migration (T-056); written once, never pruned |
+| `yf:adventure:backup:v2` | `SaveStore` (`src/game/systems/save.ts`) | Untouched copy of a v2 save, kept on its first v2 → v3 migration (T-075); written once, never pruned |
 | `yf:adventure:backup:corrupted:<ISO>` | `SaveStore` (`src/game/systems/save.ts`) | Timestamped untouched copy of each unreadable save; the newest 3 kept (`pruneBackups()`, T-056) |
 | `yf:adventure:backup:replaced:<ISO>` | `startOver()` (`src/game/systems/save.ts`) | Timestamped untouched copy of a journey that New game replaced (T-047); the newest 3 kept (`pruneBackups()`, T-056) |
 | `yf:capes` | `systems/wardrobe.ts` | A JSON array of the cape ids bought at the Cloakwright's stall; outside the journey, so a New game keeps them (T-046) |
@@ -314,6 +315,39 @@ update code and its defeat sequence still live in `Game` (TD-005).
 All storage access never throws: `SaveStore` (`src/game/systems/save.ts`) wraps `localStorage` for the adventure save
 and `store` (`src/scripts/storage.ts`) wraps it for achievements, settings and the legacy sound key. Unavailable or full
 storage simply means progress stays in memory for this visit.
+
+### Save v3 `[IMPLEMENTED]` (D-058, T-075)
+
+`CURRENT_SAVE_VERSION = 3`. `Save` is `SaveV3`: v2's fields, unchanged except the TD-044 shift below, plus XP and the
+skill tree. Feature doc: [features/T-075-xp-and-levels.md](features/T-075-xp-and-levels.md).
+
+```ts
+interface SaveV3 {                     // src/game/systems/save.ts
+  version: 3;
+  // … every SaveV2 field, plus:
+  progress: { …; xp: { total: number;                    // all XP ever earned; the level is derived from it
+                       ledger: Record<"areaId:kind", n>; // kills per area and kind since the last level-up
+                       firstKills: string[];             // foe kinds killed at least once
+                       seenRegions: string[] } };        // `${areaId}:${title}` region titles seen
+  character: { …; tree: { ranks: Record<nodeId, n>;      // learned nodes (T-076); {} until then
+                          slots: [id | null, id | null]; // ability slots; null in slot 1 = the class's own skill
+                          respecs: number;               // respecs bought, for the price (T-076)
+                          bonusPoints: string[] } };     // bosses whose skill point was paid: 'guardian', 'aldric'
+}
+```
+
+- **Migration:** `migrate()` goes v0 → v1 → v2 → v3. `migrateV2ToV3` adds `emptyXp()` and `emptyTree()` and moves
+  every item lying in `world.drops.well` `SAVE_V2_WELL_SHIFT_PX` (2,496 px = `UNDERCROFT_OFFSET` 156 × 16, pinned by
+  a test) east, paying TD-044. A save that is already v3 is never shifted again. `normalizeV3` cleans the new fields
+  one by one (`cleanXp`, `cleanTree`: counts must be whole and ≥ 0, unknown kinds are kept, a slot that repeats the
+  other is dropped); only a wrong type of the whole `xp` or `tree` makes a save corrupted.
+- **Backups:** a v2 save is copied untouched to `backup:v2` once, with the same retry through `pendingBackup` as v0
+  and v1; the v2 copy is never pruned.
+- **XP in the save:** the illusory wall's discovery is kept once per save by a new flag, `progress.flags.illusory`
+  (flags already kept unknown names). Achievements never give XP: they are per browser (`yf:ach`).
+- **Newer saves:** a save with `version > 3` is left untouched and read-only.
+- `[LIMITATION]` The TD-044 shift applies to every v2 save's `well` items, including a v2 written after T-059 (no
+  released save is v2, so no player is affected).
 
 ### Save v2 `[IMPLEMENTED]` (D-049, T-056)
 
@@ -366,8 +400,8 @@ interface SaveV2 {                     // src/game/systems/save.ts
   The 512 × 192 Undercroft (T-059) has not been measured; measuring it is planned for T-060 (queued).
 - **The Old Well grown into the Undercroft (T-059):** edits saved in the old 64 × 48 Old Well fail their chunk hash and
   are skipped. Items saved lying inside ground are lifted to the first open tile above on load (`Hand.unbury()`), or
-  let go. Items lying in the old Old Well keep their old coordinates, 156 columns west; no version bump was made, as no
-  player's save holds them, and a release needs a v2 → v3 migration first (D-052, TD-044).
+  let go. Items lying in the old Old Well kept their old coordinates, 156 columns west, until Save v3's migration
+  moved them (T-075, TD-044 closed).
 
 ### Save v1 `[IMPLEMENTED]` (D-016, T-003)
 
@@ -442,7 +476,7 @@ approval where rule 2 of CLAUDE.md applies.
 | Systems split out of `Game`: player controller, combat resolution, pickups and economy, traps, arena and boss flow, area grid and dynamic tiles, world renderer | Smaller files with clear owners (TD-001) | `[IMPLEMENTED]` All seven splits done (TD-001 paid; `game.ts` is 1,789 lines after T-009, T-010 and T-011): player controller (`src/game/systems/player.ts`, T-006, D-026), combat resolution (`src/game/systems/combat.ts`, T-023, D-027), pickups, drops and urns (`src/game/systems/pickups.ts`, T-024, D-028), traps (`src/game/systems/traps.ts`, T-025, D-029), arena and boss flow (`src/game/systems/arena.ts`, T-026, D-030), area grid and dynamic tiles (`src/game/systems/area.ts`, T-027, D-031) and world renderer (`src/game/systems/render.ts`, T-028, D-032) |
 | `RealmModule` interface: `load()`, `onEnter()`, `update()`, `render()`, `onLeave()`, plus its own state | Realm III and later plug in without touching `Game` (D-015) | Move Aurelheim's arrays and systems behind it |
 | Seeded RNG (`createRng(seed)`), passed down instead of calling `Math.random()` | Reproducible descents and deterministic tests (D-014) | `[IMPLEMENTED]` T-011 (D-014: `src/game/engine/rng.ts`, one stream per game injected via live getters on `World`/`LootHost`/`AreaHost` and `FoeSpawnContext`; `Math.random()` kept only for cosmetics); a stream per descent still to come with the descents in M5 (TD-035) |
-| Save v1 and the storage adapter | Safety for saves; Steam Cloud later (D-016) | `[IMPLEMENTED]` T-003 (`src/game/systems/save.ts`); Save v2 in T-056 (D-049) |
+| Save v1 and the storage adapter | Safety for saves; Steam Cloud later (D-016) | `[IMPLEMENTED]` T-003 (`src/game/systems/save.ts`); Save v2 in T-056 (D-049); Save v3 in T-075 (D-058) |
 | Input sources (keyboard, gamepad, touch) feeding one action map, with rebinding | Controller support and configurable controls | `[IMPLEMENTED]` T-010 (D-035: keyboard, touch and standard gamepad feed `Input`'s action map via `engine/gamepad.ts`); rebinding still to come (M8) |
 | Small DOM UI components (list, slider, switch, choice, tabs, focus navigation; grid later) | Inventory, shop and settings screens usable with a controller | `[IMPLEMENTED]` T-009 (`src/game/systems/widgets.ts`, D-034) except the grid (M2 inventory) |
 | String tables (`src/game/i18n/en.ts`) | Localisation-ready (TD-007) | New text first, then a migration pass |

@@ -8,6 +8,7 @@
 import { FRAMES } from '../../generated/atlas.ts';
 import { DIG_ART } from '../../generated/dig.ts';
 import { BLADE } from '../data/player.ts';
+import { LEVELUP_FX } from '../data/xp.ts';
 import type { Particles, Renderer } from '../engine/core.ts';
 import type { Body } from '../engine/physics.ts';
 import type { Feel } from '../engine/feel.ts';
@@ -150,6 +151,8 @@ export interface WorldRendererHost {
   readonly fadeColor: string;
   readonly echoText: string;
   readonly echoAlpha: number;
+  /** Seconds since the last level-up while its effect plays (T-075), else null; left out in tests that need none. */
+  readonly levelUpT?: number | null;
   createCanvas: CanvasFactory;
 }
 
@@ -992,6 +995,21 @@ export class WorldRenderer {
     }
   }
 
+  /**
+   * The level-up (T-075): `fx.kindleup`'s 3 frames at the wanderer's feet, 0.15 s each, following him. Its ring sits
+   * two rows above the frame's bottom, on the feet; reduced motion keeps it (R-V4).
+   */
+  drawLevelUp(camX: number, camY: number, px: number, py: number): void {
+    const lu = this.host.levelUpT;
+    if (lu == null || lu < 0) return;
+    const i = Math.floor(lu / LEVELUP_FX.frame);
+    if (i >= LEVELUP_FX.frames) return;
+    const key = `fx.kindleup.${i}`;
+    const f = this.r.size(key);
+    const p = this.body;
+    this.r.draw(key, Math.round(px + p.w / 2 - f[2] / 2 - camX), Math.round(py + p.h + 2 - f[3] - camY));
+  }
+
   /** The crypt's darkness with every light cut out of it. */
   drawDarkness(camX: number, camY: number, px: number, py: number, flick: number): void {
     const area = this.host.area;
@@ -1035,6 +1053,9 @@ export class WorldRenderer {
     this.loot.addLights(L, camX, camY);
     this.bossArena.addShockLights(L, camX, camY);
     this.skills?.addLights(L, camX, camY);
+    // A level-up (T-075): a small disc of light at the feet for its first 0.3 s.
+    const lu = this.host.levelUpT;
+    if (lu != null && lu < LEVELUP_FX.light) L.light(px + p.w / 2 - camX, py + p.h - 12 - camY, LEVELUP_FX.lightRadius, LEVELUP_FX.lightStrength);
     if (this.pc.atk && this.pc.atk.t >= BLADE.activeStart && this.pc.atk.t < BLADE.activeEnd)
       L.light(px + p.w / 2 + this.pc.atk.dir * 16 - camX, py + 10 - camY, 40, 0.6);
     this.grid.addWallLight(L, camX, camY);
@@ -1119,6 +1140,7 @@ export class WorldRenderer {
     const blink = this.combat.inv > 0 && !this.combat.dying && !defeatSeq && Math.floor(this.combat.inv * 14) % 2 === 0;
     this.pc.draw(this.r, camX, camY, px, py, blink, this.combat.hurtT > 0.12);
     this.skills?.draw(this.r, camX, camY, px, py, this.host.foes, t);
+    this.drawLevelUp(camX, camY, px, py);
 
     this.fx.draw(ctx, camX, camY, t);
 

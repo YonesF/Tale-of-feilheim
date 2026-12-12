@@ -36,7 +36,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-019 | 2026-12-07 | The vertical slice is Realm I: Feilheim and the Hollow Crypt | Superseded by D-043 |
 | D-020 | 2026-12-07 | Ember is the ability resource (ember arts) | Proposed |
 | D-021 | 2026-12-07 | Equipment slots, and relics in limited slots | Proposed |
-| D-022 | 2026-12-07 | Souls double as experience (Kindling) with four attributes | Proposed |
+| D-022 | 2026-12-07 | Souls double as experience (Kindling) with four attributes | Superseded by D-058 |
 | D-023 | 2026-12-07 | Version control: local git repo on `main`, English imperative commits, one logical change per commit, no remote | Implemented |
 | D-024 | 2026-12-07 | Proprietary licence (`LICENSE`, Yones Feili, all rights reserved); CV and portrait stay committed until Q-002 | Implemented |
 | D-025 | 2026-12-08 | Foe registry: stateless `{ def: { kind }, create(x, y, ctx) }` entries per realm, open `FoeKind`, boss wiring kept in `Game` until D-015 | Implemented |
@@ -72,6 +72,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-056 | 2026-12-12 | The dig cursor stays on the mouse's tile within reach, aims toward the mouse past it, and shows only where it means something, as pixel corners (T-073) | Claude's call, on the owner's report |
 | D-055 | 2026-12-12 | Every word in the pixel type, and the world behind the title screen (T-070) | Claude's call under D-053 |
 | D-054 | 2026-12-12 | The Wildlands: the surface world joined east of the town by the East Road, 1280 × 112 tiles in the kingdom's art, three biomes (the Reach, the Ashwood, Frostfell) (T-069) | Claude's call under D-053 |
+| D-058 | 2026-12-12 | Growth by XP and levels, and the skill tree: XP from foes, digging, ore and discoveries; a skill point per level and per boss; the four class skills are the tree's roots; respec costs souls; Save v3 (supersedes D-022, answers Q-016) | The owner's call; step A implemented (T-075), steps B and C approved (T-076, T-077) |
 
 ### D-001: A standalone game project
 
@@ -204,6 +205,8 @@ The places stay; the portfolio panels go.
   - [design/PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md).
   - **Since D-043:** the open-world design proposes growth from what is found and mastered instead, with souls spent
     on goods and services; Q-016 asks the owner.
+  - **Superseded by [D-058](#d-058-growth-by-xp-and-levels-and-the-skill-tree-owner-2026-12-12) (2026-12-12):** the
+    owner chose separate XP and levels that give skill points; souls are not spent on levels.
 
 ### D-023: Version control and commit conventions (answers Q-006)
 
@@ -1344,6 +1347,72 @@ The places stay; the portfolio panels go.
   number keys and the mouse wheel leave the held slot alone. The bag (I) still opens anywhere, with its own hotbar row.
 - **Undo:** one condition in `Game.update` and two in `wireHand`.
 
+### D-058: Growth by XP and levels, and the skill tree (owner, 2026-12-12)
+
+- **Approval:** the owner answered a quiz on 2026-12-12. In the owner's words:
+  - "skill points come from XP and levels (XP from foes, digging, ore and discoveries)"
+  - "the four class skills are the roots of the tree"
+  - "respec costs souls"
+  - "effects follow pixelfx's principles" (D-039 and [production/ART_DIRECTION.md](production/ART_DIRECTION.md))
+  - "the tree should be clean, fun and addicting, with stats like damage and HP"
+- **Supersedes D-022** (Kindling: souls as experience) and **answers Q-016**: growth comes from XP earned in play, by
+  fighting, digging ore and discovering, not from souls spent at shrines. Souls stay a currency; a respec costs souls.
+- **What:** the approved design is the final spec in [design/SKILL_TREE.md](design/SKILL_TREE.md) ("Embers of Craft"),
+  built in three steps:
+  - **A. XP, levels, Save v3, the HUD bar and the level-up** (T-075, implemented): `src/game/data/xp.ts` (the curve
+    `xpToNext(L) = round(20 + 12(L−1) + 1.5(L−1)²)`, level cap 30, kill XP by foe kind, a first-kill bonus of 8, the
+    per-area anti-grind ledger cleared on every level-up, dig XP for bone and ore only, discovery XP, the Guardian's
+    120 and Aldric's 200 with a bonus point each, once per save), `src/game/systems/growth.ts` (pure `grant()`,
+    levels and points), the grant hooks in `Game`, `fx.kindleup` (3 frames, `scripts/art/growth-fx.ts`), the
+    `levelup` sound, +1 heart per level, and the XP bar in the HUD's place plate.
+  - **B. The tree's data, modifiers, stat and keystone nodes, the tree screen and respec** (T-076, approved, not built).
+  - **C. The four new abilities, their effects and the second slot** (T-077, approved, not built).
+- **Save v3** (CLAUDE.md rule 5): `progress.xp = { total, ledger, firstKills, seenRegions }` and
+  `character.tree = { ranks, slots, respecs, bonusPoints }`; `migrate()` chains v0 → v1 → v2 → v3; a v2 save is kept
+  once under `yf:adventure:backup:v2`; each new field is cleaned on its own. The v2 → v3 step pays TD-044: items a v2
+  save left lying in `well` move 2,496 px (156 columns) east. The illusory wall's XP is kept once per save by a new
+  boolean flag, `progress.flags.illusory` (unknown flags were already kept, so no shape change beyond v3).
+- **Calls made in step A** (Claude's, within the spec):
+  - Slot 1 is stored as `null`, meaning the class's own skill; the save does not name the class skill until T-076
+    lets the slots change.
+  - The first-kill bonus is paid only for kinds worth XP (not the dummy, and not the bosses, whose lump is separate).
+  - XP starts at 0 for an older save: no XP is paid back for chests, relics or bosses earned before v3. King Aldric's
+    lump and point are paid on the next completion of the memory, guarded by `bonusPoints`; the Guardian's only in a
+    fight (a Guardian beaten before v3 is built already dead and pays nothing).
+  - The spec's first-level line "Skill point! Press P" waits for T-076, which adds P; until then every level-up reads
+    "Level N · a skill point" and the pip's tooltip says the tree comes soon.
+  - Respec's counter decay on level-up (spec §5) is left to T-076 with the rest of respec.
+- **Measure** (re-recorded 2026-12-12, `npm run measure -- --update`): the Node part did not change. The browser part
+  changed in 659 values, every one explained by two causes:
+  - **The atlas grew** from 512 × 620 to 512 × 648 (`fx.kindleup`'s 3 frames below the class skills' frames; no
+    frame moved). The tinted copies of the atlas are named by their size in the render trace, so
+    `renderTrace.overlaysAndBlink[0–1].ops` changed (2 values). Proof: with every XP grant turned off and the atlas
+    as before, `measure` matched exactly; with XP off and the new atlas, only these 2 values differed.
+  - **XP grants and level-ups in the traced frames** (the rest): the loot trace's skeleton (13 XP), relic chest (15),
+    relic (30) and Guardian (120) and the area, arena and combat traces' kills, walls and keepsake chest add save writes
+    (`saveWrites`: lootTrace 4 segments, areaTrace hollowWall and illusoryWall, arenaTrace guardianVictoryAndReload);
+    each level-up adds its 6 embers through `Math.random()` (`fxEmits`, `rngCalls` in lootTrace, arenaTrace and
+    combatTrace), its disc of light (`lights`) and its frame (`draws`), and restores a heart (`hp`). The harness's
+    gameplay rng is the same seeded stream as `Math.random()`, so those embers also change which relic and drops come
+    next (`lootTrace.relics`/`blessingAndCompaction`: `relics`, `pickups`, `maxHp` through Emberheart, and the
+    relic's `title`). In the render trace, Aurelheim's first entry (40 XP) levels up just before the trace stops
+    stepping the game, so `fx.kindleup.0` and its light are drawn in every later traced frame: one more op in each
+    `renderTrace` frame (`backdrops`, `alphaAndShake`, `entitiesAndCulling`), one more light in the dark ones, and
+    the 4 pixel hashes. Counts by field: lootTrace blessingAndCompaction relics/pickups/maxHp/hp 55 each, lights/draws
+    52 each, rngCalls/fxEmits 5 each, title 3, saveWrites 1; lootTrace relics lights 33, relics/pickups/maxHp/hp 16 each,
+    draws 9, title 7, rngCalls/fxEmits 6 each, saveWrites 4; lootTrace dropsAndMotion lights 23, rngCalls/fxEmits 14
+    each, saveWrites 1; lootTrace aurelheimKeepsake saveWrites 1; arenaTrace guardianVictoryAndReload lights 52,
+    rngCalls/fxEmits 15/14, saveWrites 1; combatTrace bladeAndBreakables rngCalls 5, cryptHazards rngCalls 4; areaTrace
+    hollowWall saveWrites 3, illusoryWall saveWrites 1; renderTrace entitiesAndCulling ops 14 and lighting 4, backdrops
+    ops 11 and lighting 2, alphaAndShake ops 7, overlaysAndBlink ops 2, pixels 4.
+  - **After review (2026-12-12, re-recorded again):** the render trace now clears `levelUpT` in `resetRenderSeg` and
+    after `enterAurelheimNow()`'s entry, as it already clears the echo, so no traced frame keeps a frozen level-up.
+    Before that second re-record `measure` differed in exactly 42 values, all in `browser.renderTrace`: 32 `ops`
+    (backdrops 11, alphaAndShake 7, entitiesAndCulling 14) and 6 `lighting` (backdrops 2, entitiesAndCulling 4), each
+    exactly one fewer, plus the 4 pixel hashes. No other trace changed. A following `npm run measure` matched exactly.
+- **Undo:** a level-up and every grant go through `Game.grantXp()`; turning it off restores the old play exactly
+  (shown above). Save v3 stays (a later version would migrate from it).
+
 ## Open questions
 
 | ID | Question | Recommendation | Blocks |
@@ -1358,7 +1427,6 @@ The places stay; the portfolio panels go.
 | Q-012 | **Production method.** Code-painted art only, or hand-made PNG sheets too? Procedural audio only, or recorded music too? | Allow hand-made PNGs through a palette and scale check; keep audio procedural unless the owner wants recorded music | M2 art throughput |
 | Q-013 | **The 3 portfolio achievements** (`cartographer`, `eclipse`, `old-words`). | Re-create `eclipse` and `old-words` as secrets inside the game; drop `cartographer` or redefine it as "visit every region" | T-014; M9 achievements |
 | Q-015 | **Assists.** Offer accessibility assists (game speed, longer invulnerability, less damage) without locking content or achievements? | Yes, in M8 | M8 |
-| Q-016 | **Growth** (D-022, D-043). Should the wanderer grow from what they find and master (techniques, tools, heart shards, ember vessels, relics) instead of Kindling, levels bought with souls? | Yes: growth from discovery, with souls spent on goods, services and upgrades ([design/PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md#growth-in-the-open-world-proposed-d-043-q-016)) | M2 progression |
 | Q-017 | **The Old Wanderer's first lines** (D-045). Rewrite them now, ahead of the services, so that the first words a player reads point into the world (the light under the mausoleum, what sleeps below) instead of introducing the developer? | Yes, now, with the owner approving the words ([PLAYER_EXPERIENCE_AUDIT.md](PLAYER_EXPERIENCE_AUDIT.md#proposals-for-the-owner)) | Nothing; the first minute |
 
 ### Answered questions
@@ -1370,3 +1438,4 @@ The places stay; the portfolio panels go.
 | Q-002 | **Portfolio content.** What happens to the CV, portrait, logos, panels, the Old Wanderer's introduction and the website links? | 2026-12-12 | [D-045](#d-045-the-towns-buildings-become-services-t-052): the buildings become stores, the Guild's tasks and other services |
 | Q-003 | Approve the genre position (D-008)? | 2026-12-12 | [D-043](#d-043-the-open-world-direction-t-052): an open world first, with descents later |
 | Q-008 | **Taller areas.** Lift the 15-row limit with a vertical camera? | 2026-12-12 | [D-044](#d-044-feilheim-far-larger-to-dig-into-and-build-on-t-052): yes, in M2 |
+| Q-016 | **Growth** (D-022, D-043). Grow from what is found and mastered, or from Kindling (levels bought with souls)? | 2026-12-12 | [D-058](#d-058-growth-by-xp-and-levels-and-the-skill-tree-owner-2026-12-12): neither; XP from foes, digging, ore and discoveries gives levels and skill points |

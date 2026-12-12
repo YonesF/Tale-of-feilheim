@@ -28,6 +28,7 @@ import { UI_ICONS, maskToPath, frameImage, faviconImage } from './art/icons.ts';
 import { heroLookSheet, LOOK_CELL } from './art/hero-look.ts';
 import { paintCapeStall, STALL_H, STALL_W } from './art/cloakwright.ts';
 import { skillFxSprites } from './art/skill-fx.ts';
+import { growthFxSprites } from './art/growth-fx.ts';
 import { digSheet } from './art/dig.ts';
 import { itemSheet, SHEET_COLS } from './art/icons/index.ts';
 import { CATALOGUE } from '../src/game/data/catalogue.ts';
@@ -153,8 +154,9 @@ for (const s of sprites) {
 // The Cloakwright's stall (T-046) gets a row of its own below every packed frame, so none of them moves.
 const stallY = cy + rowH + 1;
 frames['prop.capestall.0'] = [0, stallY, STALL_W, STALL_H];
-// The class skills' effects and icons (T-048) are packed in rows of their own below the stall, so none above moves.
-const skillFx = skillFxSprites();
+// The class skills' effects and icons (T-048) are packed in rows of their own below the stall, so none above moves;
+// the level-up's frames (T-075) come after them, so none of theirs moves either.
+const skillFx = [...skillFxSprites(), ...growthFxSprites()];
 let fxX = 0;
 let fxY = stallY + STALL_H + 1;
 let fxRowH = 0;

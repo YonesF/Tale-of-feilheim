@@ -3,6 +3,11 @@
  * boss bar that only exists during the fight. It is DOM (crisp at any size,
  * readable by assistive tech) drawn with the game's own atlas sprites, and it
  * only touches the DOM when a value actually changes.
+ *
+ * T-075 (D-058) added the XP bar under it: the level, a slim pixel bar that fills in steps, a gold pip while skill
+ * points wait, and on a level-up a flash and the line "Level N · a skill point" for 2.5 s (never a toast, TD-032).
+ * It has its own rule: shown whenever any XP has been earned, in every area. Being DOM, it leaves the canvas that
+ * `measure` records alone.
  */
 import { ATLAS_URL, FRAMES } from '../../generated/atlas.ts';
 import { RELICS } from '../data/relics.ts';
@@ -39,7 +44,15 @@ export interface HudState {
   relics: readonly string[];
   /** The class skill (T-048), where it can be used: its key on the device used last ('' on touch), and the share of its cooldown left. */
   skill?: { id: SkillId; name: string; key: string; left: number } | null;
+  /**
+   * Experience (T-075), once any has been earned: the level, the bar's fill in whole pixels (0 to XP_BAR_W) and the
+   * skill points waiting; null or left out hides the bar.
+   */
+  xp?: { level: number; fill: number; points: number } | null;
 }
+
+/** The XP bar's width (px); its fill is given in whole pixels of it. */
+export const XP_BAR_W = 64;
 
 export const RELIC_NAMES: Record<string, string> = {
   emberheart: RELICS.emberheart.name,
@@ -62,6 +75,13 @@ export class Hud {
   private bossName: HTMLElement;
   private bossFill: HTMLElement;
   private bossChip: HTMLElement;
+  private xp: HTMLElement;
+  private xpLevel: HTMLElement;
+  private xpBar: HTMLElement;
+  private xpFill: HTMLElement;
+  private xpPip: HTMLElement;
+  private xpNote: HTMLElement;
+  private noteTimer: ReturnType<typeof setTimeout> | null = null;
   private key = '';
 
   constructor(root: HTMLElement) {
@@ -89,6 +109,20 @@ export class Hud {
     this.stats.append(this.hearts, this.skill, this.souls, this.relics);
     root.querySelector('.g-area')?.append(this.stats);
 
+    // The XP bar (T-075): its own row in the place plate, under the hearts. The bar alone carries role="img" and the
+    // label: on the row it would make the level-up note, a role="status" child, presentational and never read out.
+    this.xp = document.createElement('div');
+    this.xp.className = 'g-xp';
+    this.xp.hidden = true;
+    this.xp.innerHTML =
+      '<b class="g-xp-level" aria-hidden="true"></b><span class="g-xp-bar" role="img"><i class="g-xp-fill"></i></span><i class="g-xp-pip" hidden></i><span class="g-xp-note" role="status" hidden></span>';
+    this.xpLevel = this.xp.querySelector('.g-xp-level')!;
+    this.xpBar = this.xp.querySelector('.g-xp-bar')!;
+    this.xpFill = this.xp.querySelector('.g-xp-fill')!;
+    this.xpPip = this.xp.querySelector('.g-xp-pip')!;
+    this.xpNote = this.xp.querySelector('.g-xp-note')!;
+    root.querySelector('.g-area')?.append(this.xp);
+
     this.boss = document.createElement('div');
     this.boss.className = 'g-boss';
     this.boss.hidden = true;
@@ -102,9 +136,11 @@ export class Hud {
   update(s: HudState): void {
     const sk = s.skill;
     // The cooldown redraws in twentieths, so the DOM changes four times a second while it drains.
-    const key = `${s.visible}|${s.hearts}|${s.hp}|${s.maxHp}|${s.ward}|${s.souls}|${s.relics.join(',')}|${sk ? `${sk.id},${sk.key},${Math.ceil(sk.left * 20)}` : ''}`;
+    const xp = s.xp ?? null;
+    const key = `${s.visible}|${s.hearts}|${s.hp}|${s.maxHp}|${s.ward}|${s.souls}|${s.relics.join(',')}|${sk ? `${sk.id},${sk.key},${Math.ceil(sk.left * 20)}` : ''}|${xp ? `${xp.level},${xp.fill},${xp.points}` : ''}`;
     if (key === this.key) return;
     this.key = key;
+    this.updateXp(xp);
     this.stats.hidden = !s.visible;
     if (!s.visible) return;
     this.hearts.hidden = !s.hearts;
@@ -149,6 +185,42 @@ export class Hud {
       );
       this.relics.setAttribute('aria-label', s.relics.length ? `Relics: ${s.relics.map((r) => RELIC_NAMES[r] ?? r).join(', ')}` : '');
     }
+  }
+
+  /** The XP bar (T-075): shown whenever any XP has been earned, in any area. */
+  private updateXp(xp: HudState['xp']): void {
+    this.xp.hidden = !xp;
+    if (!xp) return;
+    const level = String(xp.level);
+    if (this.xpLevel.textContent !== level) this.xpLevel.textContent = level;
+    const w = `${Math.max(0, Math.min(XP_BAR_W, Math.round(xp.fill)))}px`;
+    if (this.xpFill.style.width !== w) this.xpFill.style.width = w;
+    this.xpPip.hidden = xp.points <= 0;
+    const pts = xp.points === 1 ? 'a skill point' : `${xp.points} skill points`;
+    this.xpBar.setAttribute(
+      'aria-label',
+      `Level ${xp.level}, ${Math.round((xp.fill / XP_BAR_W) * 100)}% to the next${xp.points > 0 ? `, ${pts} waiting for the skill tree` : ''}`,
+    );
+    this.xpPip.title = xp.points > 0 ? `${pts} waiting: the skill tree comes soon` : '';
+  }
+
+  /**
+   * A level gained (T-075): the bar flashes in three steps, the level stamps, the pip blinks for 6 s, and the plate
+   * reads "Level N · a skill point" for 2.5 s. Reduced motion keeps the line and drops the flash and blink (CSS).
+   */
+  levelUp(level: number, gained = 1, noteMs = 2500): void {
+    for (const el of [this.xp, this.xpPip]) {
+      el.classList.remove('is-up');
+      void el.offsetWidth;
+      el.classList.add('is-up');
+    }
+    this.xpNote.textContent = `Level ${level} · ${gained === 1 ? 'a skill point' : `${gained} skill points`}`;
+    this.xpNote.hidden = false;
+    if (this.noteTimer !== null) clearTimeout(this.noteTimer);
+    this.noteTimer = setTimeout(() => {
+      this.noteTimer = null;
+      this.xpNote.hidden = true;
+    }, noteMs);
   }
 
   /** Shakes the hearts when the player is hurt. */

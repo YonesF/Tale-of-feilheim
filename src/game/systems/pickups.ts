@@ -57,6 +57,8 @@ export interface LootHost {
   flaskBonus?(): number;
   /** Gameplay randomness (T-011): urn souls, where drops fly, flask rolls and which relic comes. */
   readonly rng: Rng;
+  /** A relic was claimed for the first time (T-075: its discovery XP). */
+  relicClaimed?(id: string): void;
 }
 
 export class Loot {
@@ -129,6 +131,7 @@ export class Loot {
     this.host.writeSave();
     if (id === 'emberheart') this.combat.hp = Math.min(this.host.maxHp, this.combat.hp + RELICS.emberheart.extraHearts);
     if (RELIC_IDS.every((r) => this.host.hasRelic(r))) this.host.unlockRelicsAchievement();
+    this.host.relicClaimed?.(id);
     return true;
   }
 

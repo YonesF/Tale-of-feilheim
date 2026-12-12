@@ -4704,6 +4704,8 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.overwhelmFlash = 0;
         g.echoText = '';
         g.echoAlpha = 0;
+        // The level-up moment is a passing overlay like the echo: never let it freeze into a traced frame (T-075).
+        g.levelUpT = null;
         g.player.grounded = true;
         if (opts.area && opts.area !== 'aurelheim') {
           g.enter(opts.area, opts.spawn ?? 'entry', false);
@@ -4756,6 +4758,8 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         if (g.area.id !== 'aurelheim') throw new Error('renderTrace: failed to enter aurelheim');
         g.fade = { a: 0, dir: 0, then: null };
         g.transitioning = false;
+        // The first entry pays discovery XP and can level up (T-075); drop that passing ring and light from the trace.
+        g.levelUpT = null;
       };
 
       const pixels = {};

@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FRAMES } from '../src/generated/atlas.ts';
 import { BLADE, PLAYER_BODY } from '../src/game/data/player.ts';
+import { LEVELUP_FX } from '../src/game/data/xp.ts';
 import { Feel } from '../src/game/engine/feel.ts';
 import type { Particles, Renderer } from '../src/game/engine/core.ts';
 import type { Body } from '../src/game/engine/physics.ts';
@@ -341,6 +342,7 @@ interface RenderRig {
     fadeColor: string;
     echoText: string;
     echoAlpha: number;
+    levelUpT: number | null;
   };
   makeAuBundle(): AurelheimBundle;
   clearLogs(): void;
@@ -371,6 +373,9 @@ function makeRig(opts?: { w?: number; h?: number; reduced?: boolean }): RenderRi
     hasKeys,
     has(k: string) {
       return hasKeys.has(k);
+    },
+    size(k: string) {
+      return FRAMES[k] ?? [0, 0, 0, 0];
     },
     draw(key: string, x: number, y: number, flip?: boolean, alpha?: number, tint?: string) {
       draws.push({ kind: 'draw', key, args: [x, y, flip, alpha, tint] });
@@ -546,6 +551,7 @@ function makeRig(opts?: { w?: number; h?: number; reduced?: boolean }): RenderRi
     fadeColor: '#050609',
     echoText: '',
     echoAlpha: 0,
+    levelUpT: null,
   };
 
   let nextCanvasId = 1;
@@ -594,6 +600,7 @@ function makeRig(opts?: { w?: number; h?: number; reduced?: boolean }): RenderRi
     get fadeColor() { return state.fadeColor; },
     get echoText() { return state.echoText; },
     get echoAlpha() { return state.echoAlpha; },
+    get levelUpT() { return state.levelUpT; },
     createCanvas,
   };
 
@@ -2603,4 +2610,34 @@ test('an edit repaints only its tiles, clipped, into each painted chunk, with th
   (rig.view as unknown as { paintTiles(g: unknown, l: string, c0: number, r0: number, c1: number, r1: number): void }).paintTiles(whole, 'fore', 64, 69, 66, 72);
   assert.deepEqual(ops.slice(6, -1), whole.log, 'the same tiles as a whole paint of that range');
   assert.ok(ops.some((o) => o.includes('drawImage')), 'the new block is drawn');
+});
+
+test('a level-up draws fx.kindleup 0, 1, 2 at the feet, 0.15 s each, with a disc of light for its first 0.3 s (T-075)', () => {
+  const rig = makeRig({ w: 300, h: 200 });
+  rig.state.area = makeArea(['....', '####'], { id: 'crypt', theme: 'crypt' });
+  const px = 50;
+  const py = 90;
+  const kindle = () => rig.draws.filter((d) => d.key.startsWith('fx.kindleup'));
+  for (const [t, key] of [[0, 'fx.kindleup.0'], [0.149, 'fx.kindleup.0'], [0.15, 'fx.kindleup.1'], [0.31, 'fx.kindleup.2'], [0.449, 'fx.kindleup.2']] as const) {
+    rig.state.levelUpT = t;
+    rig.clearLogs();
+    rig.view.drawLevelUp(10, 5, px, py);
+    const f = FRAMES[key];
+    assert.deepEqual(kindle().map((d) => [d.key, ...d.args.slice(0, 2)]), [[key, Math.round(px + rig.body.w / 2 - f[2] / 2 - 10), Math.round(py + rig.body.h + 2 - f[3] - 5)]], `t=${t}`);
+  }
+  // Done after its three frames, and nothing at all when no level-up plays.
+  for (const t of [LEVELUP_FX.frame * LEVELUP_FX.frames, null]) {
+    rig.state.levelUpT = t;
+    rig.clearLogs();
+    rig.view.drawLevelUp(10, 5, px, py);
+    assert.equal(kindle().length, 0, `t=${t}`);
+  }
+  // The light: r 28 at the feet while t < 0.3, then gone.
+  const disc = `L.light(${px + rig.body.w / 2 - 10},${py + rig.body.h - 12 - 5},${LEVELUP_FX.lightRadius},${LEVELUP_FX.lightStrength})`;
+  for (const [t, on] of [[0, true], [0.299, true], [0.3, false], [null, false]] as const) {
+    rig.state.levelUpT = t;
+    rig.clearLogs();
+    rig.view.drawDarkness(10, 5, px, py, 0);
+    assert.equal(rig.lightCalls.includes(disc), on, `t=${t}`);
+  }
 });
