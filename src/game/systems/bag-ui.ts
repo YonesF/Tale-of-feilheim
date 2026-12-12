@@ -137,8 +137,14 @@ export function drawHand(
   T: number,
 ): void {
   if (!sheet) return;
+  // Only what is on screen: the Undercroft lays out a couple of hundred pieces of forage (T-059).
+  const vw = ctx.canvas.width;
+  const vh = ctx.canvas.height;
   if (items)
     for (const d of drops) {
+      const sx = d.x - camX;
+      const sy = d.y - camY;
+      if (sx < -T || sx > vw + T || sy < -T || sy > vh + T * 2) continue;
       const f = iconFrame(d.item);
       if (!f) continue;
       const bob = d.vy === 0 ? Math.round(Math.sin(t * 3 + d.x * 0.1)) : 0;

@@ -10,7 +10,7 @@ import { skillTree } from '../../content/skills.ts';
 import { FACADE_DOOR_X, FRAMES } from '../../generated/atlas.ts';
 import type { AreaDef, AreaId, EntityDef } from './types.ts';
 import { crypt } from './crypt.ts';
-import { well } from './well.ts';
+import { undercroft } from './undercroft.ts';
 
 export const T = 16;
 const ROWS = 15;
@@ -284,5 +284,5 @@ function guild(): AreaDef {
 }
 
 export function buildWorld(): Record<Exclude<AreaId, 'aurelheim'>, AreaDef> {
-  return { kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: well() };
+  return { kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: undercroft() };
 }

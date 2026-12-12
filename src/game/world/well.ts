@@ -2,7 +2,11 @@
  * The Old Well (T-055, D-048): the first dig site, under Feilheim's square. A warded landing at the foot of the
  * well's shaft, a cave of soil around it with dry roots and loose stones to gather, rock below, and a sealed
  * chamber of the Ember Order deep in the rock that only a pick reaches. It is the first cut of the Undercroft,
- * which the proving ground (T-060) grows. Tile legend (in addition to areas.ts):
+ * which the proving ground (T-060) grows.
+ *
+ * Since T-059 the game no longer builds this map: the Undercroft (`undercroft.ts`) is the area `well` and keeps
+ * this landing, passage, root cave and sealed chamber inside it. This 64 × 48 map stays as the T-055/T-056 tests'
+ * small dig site (`tests/edits.test.ts`). Tile legend (in addition to areas.ts):
  *   d  soil     r  rock     w  ward stone (never yields)     p  a placed plank (one-way)
  *   :  warded air: open like '.', but nothing can be placed in it (T-056), so the way from the rope to the root
  *      cave can never be walled off before there is a pick (R-E2)

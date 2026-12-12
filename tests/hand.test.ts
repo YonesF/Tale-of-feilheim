@@ -220,3 +220,15 @@ test('another pick taken up mid-strike starts the strike again at its own pace (
   assert.ok(h.mining!.t < 0.05, 'started again');
   assert.equal(h.mining!.time, 0.6);
 });
+
+test('an item saved where the ground has since changed is lifted out of it, never lost in the rock (T-059)', () => {
+  const h = new Hand();
+  h.restore([], { well: [['stone', 3 * T + 8, 7 * T], ['soil', 3 * T + 8, 3 * T], ['stick', 3 * T + 8, 2 * T]] });
+  const tiles = ['ddddd', 'd...d', 'd...d', 'd...d', 'ddddd', 'ddddd', 'ddddd', 'ddddd'];
+  h.unbury('well', (c, r) => tiles[r]?.[c] === '.', T);
+  const ys = h.dropsIn('well').map((d) => [d.item, d.y / T]);
+  assert.deepEqual(ys, [['stone', 4], ['soil', 3], ['stick', 2]]);
+  h.restore([], { well: [['stone', 3 * T + 8, 2 * T]] });
+  h.unbury('well', () => false, T);
+  assert.equal(h.dropsIn('well').length, 0, 'nowhere open: let go');
+});

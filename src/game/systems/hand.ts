@@ -118,6 +118,24 @@ export class Hand {
     }
   }
 
+  /**
+   * Lifts each item lying inside ground to the first open tile above it, or lets it go if none (T-059): an item
+   * saved where the ground has since changed (the Old Well grew into the Undercroft) is never lost in the rock.
+   */
+  unbury(area: AreaId, open: (c: number, r: number) => boolean, tile: number): void {
+    const list = this.drops.get(area);
+    if (!list) return;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const d = list[i];
+      const c = Math.floor(d.x / tile);
+      let r = Math.floor((d.y - 1) / tile);
+      if (open(c, r)) continue;
+      while (r >= 0 && !open(c, r)) r--;
+      if (r < 0) list.splice(i, 1);
+      else d.y = (r + 1) * tile;
+    }
+  }
+
   /** The items lying in `area`. */
   dropsIn(area: AreaId): readonly Drop[] {
     return this.drops.get(area) ?? [];

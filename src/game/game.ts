@@ -1465,6 +1465,8 @@ export class Game {
     }
     this.hand.bag.restore(this.save.character.bag);
     this.hand.restore(this.save.progress.gathered, this.save.world.drops);
+    for (const [id, a] of Object.entries(this.areas) as Array<[AreaId, AreaDef | undefined]>)
+      if (a?.editable) this.hand.unbury(id, (c, r) => cellOfTile(a.tiles[r]?.[c] ?? 'w', a.theme) === Cell.Air, T);
     this.hand.bag.onChange = () => this.saves.markDirty();
     this.saves.beforeWrite = () => {
       this.save.character.bag = this.hand.bag.toState();
@@ -1988,8 +1990,21 @@ export class Game {
 
     // Title-card triggers, and the region name in the HUD.
     let region = this.area.name;
+    const feetCol = Math.floor((p.x + p.w / 2) / T);
+    const feetRow = Math.floor((p.y + p.h - 1) / T);
     for (const e of this.ents) {
       if (e.kind !== 'trigger') continue;
+      // In a tall, wide area a trigger keeps to its box: a place is named only while the wanderer is in it (T-059).
+      if (e.box) {
+        const [c0, r0, c1, r1] = e.box;
+        if (feetCol < c0 || feetCol > c1 || feetRow < r0 || feetRow > r1) continue;
+        region = e.title ?? region;
+        if (!e.seen) {
+          e.seen = true;
+          this.ui.showTitle(e.title ?? '', e.subtitle ?? '');
+        }
+        continue;
+      }
       if (p.x + p.w / 2 >= e.x) region = e.title ?? region;
       if (!e.seen && Math.abs(p.x + p.w / 2 - e.x) < 20) {
         e.seen = true;

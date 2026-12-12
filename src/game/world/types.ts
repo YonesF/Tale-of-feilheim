@@ -61,6 +61,11 @@ export interface EntityDef {
   /** Title card text for triggers. */
   title?: string;
   subtitle?: string;
+  /**
+   * A trigger with a box (T-059) names its place and shows its card only while the wanderer's feet are inside these
+   * tiles, inclusive: columns c0..c1, rows r0..r1. Without one, a trigger fires on passing its x, at any height.
+   */
+  box?: readonly [c0: number, r0: number, c1: number, r1: number];
   /** Interaction verb shown in the hint. */
   verb?: string;
   flip?: boolean;
