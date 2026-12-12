@@ -20,7 +20,7 @@ What changed, newest first. Every session that changes the project adds an entry
   so the way out cannot be walled off before there is a pick (R-E2).
 - `Bag.toState()`, `Bag.restore()` and `Bag.onChange`; `Hand.gatheredKeys()`, `dropsState()` and `restore()`;
   `SaveManager.beforeWrite`.
-- `tests/edits.test.ts` (5), 6 save tests, 2 craft tests and 1 hand test.
+- `tests/edits.test.ts` (5), 6 save tests, 2 craft tests and 2 hand tests.
 
 ### Changed
 
@@ -42,7 +42,7 @@ What changed, newest first. Every session that changes the project adds an entry
 
 ### Verified
 
-`npm run check` clean; `npm test` 259/259; build OK; smoke 13/13 (22.86 s); `measure` exact; 5 injected faults each
+`npm run check` clean; `npm test` 260/260; build OK; smoke 13/13 (22.86 s); `measure` exact; 5 injected faults each
 caught by a test; a headless Edge playtest: a v1 save upgraded with `backup:v1`, digging, placing and gathering kept
 identical across a page reload, warded air refusing a block, no console errors. `npm run perf` not run: no render path
 changed but the painter skipping `:`.

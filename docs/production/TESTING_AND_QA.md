@@ -460,6 +460,7 @@ One-way platforms (`Cell.OneWay`) under bodies, foes and dropped souls, through 
   cleaned field by field, not thrown away;
 - (T-056) timestamped backups are pruned to the newest 3 of each kind, and the v0 and v1 copies stay.
 - (T-056) the items lying about are capped to the newest 200 an area when a save is written, not only when read.
+- (T-056) before there is a pick, forage taken comes back on the next visit (R-E2); with a pick, it stays taken.
 
 T-056 proved these tests with five injected faults, each caught by at least one test, the files then restored
 byte-identical: no edit rule check, a v1 save filed as v0, no pruning, forage never recorded, and no stack clamp. Its

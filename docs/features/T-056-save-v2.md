@@ -1,6 +1,6 @@
 # T-056: Save v2
 
-**Status:** Done 2026-12-12. **Decisions:** D-049 (Save v2, four details Claude's calls for the owner to confirm),
+**Status:** Done 2026-12-12. **Decisions:** D-049 (Save v2, six details Claude's calls for the owner to confirm),
 D-051 (Save v2 first, then the Undercroft). **Code:** `fa59d89`.
 
 ## What the player gets
@@ -35,7 +35,9 @@ The last answer put this task first and approves the change to the save's shape 
 
 **Claude's calls, made without the owner and reversible** (D-049 lists them for the owner to confirm): forage counts
 as taken when picked up, keyed by place; items left lying are saved, up to 200 an area; a chunk whose ground has
-changed is skipped and its edits kept in the save; and warded air in the Old Well.
+changed is skipped and its edits kept in the save; warded air in the Old Well; backups pruned to three; and forage that
+lies there again on the next visit until the wanderer has a pick (R-E2: before the pick, the Old Well offers 4 sticks
+and 4 stones within reach, so blocks placed first could leave too few for the pick).
 
 ## How it is built
 
@@ -89,7 +91,7 @@ origin, counted in UTF-16.
 | Check | Result |
 | --- | --- |
 | `npm run check` | Clean |
-| `npm test` | 259/259 (was 245): `tests/edits.test.ts` (5) new; 6 new save tests (the v1 upgrade with `backup:v1` and v0 untouched, a failed v1 backup retried, a v2 round trip of the bag, forage, edits and drops, a damaged bag and world cleaned, pruning, drops capped on write); 2 new craft tests (the bag's state and restore, `onChange`); 1 new hand test (forage gathered only on pickup, restored). The save, look and title tests updated to the v2 shape; the area, arena and pickups tests name `Save` in place of `SaveV1` |
+| `npm test` | 260/260 (was 245): `tests/edits.test.ts` (5) new; 6 new save tests (the v1 upgrade with `backup:v1` and v0 untouched, a failed v1 backup retried, a v2 round trip of the bag, forage, edits and drops, a damaged bag and world cleaned, pruning, drops capped on write); 2 new craft tests (the bag's state and restore, `onChange`); 2 new hand tests (forage gathered only on pickup, restored; forage renews before the pick, R-E2). The save, look and title tests updated to the v2 shape; the area, arena and pickups tests name `Save` in place of `SaveV1` |
 | Breaks | Five faults, each caught by at least one test, the files then restored byte-identical: no edit rule check, v1 filed as v0, no pruning, forage never recorded, no stack clamp |
 | `npm run build` | OK |
 | `npm run smoke` | 13/13 in 22.86 s |

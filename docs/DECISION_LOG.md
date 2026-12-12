@@ -1038,6 +1038,10 @@ The places stay; the portfolio panels go.
      rows 6–10), the shaft (columns 7–9, rows 0–5) and the first passage east (columns 17–27, rows 8–11). Without it
      a player could wall the way off before having a pick (R-E2), and saving would make that soft-lock permanent.
   5. **Pruning to three.** Only the newest three timestamped backups of each kind are kept (above).
+  6. **Forage renews before the pick.** Until the bag holds a pick, forage taken is not counted as gathered and lies
+     there again on the next visit. Before the pick the Old Well offers 4 sticks and 4 stones within reach, so stones
+     placed or planks made first could leave too few for the 3 + 3 pick; saved, that would be a permanent soft-lock
+     (R-E2). Sticks and stones can be farmed this way only until the pick is made.
 - **Every saved change is checked.** `editAllowed(was, now)` in `systems/dig.ts`: the tile as built must be one the
   pick breaks (`DIGGABLE`) or open air `.`, and the new tile must be `.` or one an item places (`PLACEABLE`). A stale
   or hand-edited save can never open ward stone or fill warded air.

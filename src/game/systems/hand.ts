@@ -79,6 +79,11 @@ export class Hand {
   private readonly laid = new Set<string>();
   events: HandEvents = {};
 
+  /** Whether the bag holds a pick. */
+  private hasPick(): boolean {
+    return this.bag.count('pick') > 0;
+  }
+
   /** The forage picked up, for the save. */
   gatheredKeys(): string[] {
     return [...this.gathered];
@@ -219,7 +224,12 @@ export class Hand {
       if (d.age >= DROP_SETTLE && dist < PULL.reach && this.bag.room(d.item) > 0) {
         if (dist < PULL.take) {
           this.bag.add(d.item);
-          if (d.forage) this.gathered.add(d.forage);
+          // Before there is a pick, forage taken is not counted, so it lies there again on the next visit: stones
+          // or sticks spent on blocks before the pick can never leave the wanderer short of one (R-E2, T-056).
+          if (d.forage) {
+            if (this.hasPick()) this.gathered.add(d.forage);
+            else this.laid.delete(d.forage);
+          }
           list.splice(i, 1);
           this.events.took?.(d.item);
           continue;

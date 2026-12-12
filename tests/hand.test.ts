@@ -147,6 +147,7 @@ test('items fall to the floor, wait, are pulled in and land in the bag; forage l
 test('forage counts as gathered only once picked up, by its place, and comes back from a save (T-056)', () => {
   const w = world(MAP());
   const h = new Hand();
+  h.bag.add('pick');
   const area = { ...w.area, forage: [{ item: 'stick', x: 8 * T, y: 6 * T }, { item: 'stone', x: 2 * T, y: 6 * T }] } as AreaDef;
   h.enter(area);
   assert.deepEqual(h.gatheredKeys(), [], 'laid out is not gathered');
@@ -168,4 +169,27 @@ test('forage counts as gathered only once picked up, by its place, and comes bac
   again.enter(area);
   assert.deepEqual(again.dropsIn('well').map((d) => d.item).sort(), ['soil', 'stick']);
   assert.equal(again.dropsIn('nowhere' as never).length, 0);
+});
+
+test('before there is a pick, forage taken comes back on the next visit, so it can never run short (R-E2, T-056)', () => {
+  const w = world(MAP());
+  const h = new Hand();
+  const area = { ...w.area, forage: [{ item: 'stone', x: 2 * T, y: 6 * T }] } as AreaDef;
+  w.player.x = 1 * T + 2;
+  h.enter(area);
+  step(h, w, idle(), 1);
+  assert.equal(h.bag.count('stone'), 1);
+  assert.deepEqual(h.gatheredKeys(), [], 'not counted without a pick');
+  h.enter(area);
+  assert.equal(h.dropsIn('well').length, 1, 'it lies there again');
+  step(h, w, idle(), 1);
+  assert.equal(h.bag.count('stone'), 2);
+  // With a pick, what is taken stays taken.
+  h.bag.add('pick');
+  h.enter(area);
+  step(h, w, idle(), 1);
+  assert.equal(h.bag.count('stone'), 3);
+  assert.deepEqual(h.gatheredKeys(), [`well:${2 * T},${6 * T}`]);
+  h.enter(area);
+  assert.equal(h.dropsIn('well').length, 0);
 });

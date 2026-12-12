@@ -19,7 +19,7 @@ These decisions shape later work. Their details and recommendations are in
 | --- | --- |
 | **Q-004** Death in the open world (D-009) · **Q-005** number scale (D-010) · **Q-016** growth from discovery or Kindling | M2's second stage (the slice) |
 | **Q-017** Rewrite the Old Wanderer's first lines now, ahead of the services ([audit](PLAYER_EXPERIENCE_AUDIT.md#proposals-for-the-owner)) | Nothing; it improves the first minute |
-| Confirm D-049's four calls made without the owner: forage saved by place, items lying saved, stale chunks skipped, warded air ([D-049](DECISION_LOG.md#d-049-save-v2-t-056)) | Nothing; each is reversible |
+| Confirm D-049's six calls made without the owner: forage saved by place, items lying saved, stale chunks skipped, warded air, backups pruned to three, forage renewing before the pick ([D-049](DECISION_LOG.md#d-049-save-v2-t-056)) | Nothing; each is reversible |
 | D-050's open points: the icons' light direction and outline, the tier names on DIGGING_AND_BUILDING's materials | The item catalogue's task |
 | Q-001, Q-007, Q-009–Q-013, Q-015 | Listed per milestone in the decision log |
 
