@@ -48,8 +48,8 @@ interface UpgradeStep { tier: number; level: number; souls: number; material: st
 
 ## Dependencies
 
-The item model and inventory (M2), realm materials (economy), status effects (M3 combat), and the Blacksmith service
-in the hub (D-012).
+The item model and inventory (M2), realm materials (economy), status effects (M3 combat), and the Smithy service
+in the hub (D-045).
 
 ## Open questions
 

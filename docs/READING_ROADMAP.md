@@ -4,7 +4,7 @@ Which docs to read and follow, and in what order: now, and at each milestone. [I
 which doc owns which topic; this file is the route through them. It follows
 [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md): when the milestones change, change this route to match.
 
-**You are here (2026-12-10):** M0 is delivered, Q-006, Q-014, D-014, D-016 and D-025–D-035 are decided (D-023, D-024,
+**You are here (2026-12-12):** M0 is delivered, Q-006, Q-014, D-014, D-016 and D-025–D-035 are decided (D-023, D-024,
 D-014, D-016, D-025–D-035), and M1 is underway. T-001 (version control), T-015 (`.editorconfig`), T-002 (browser smoke
 test), T-003 (Save v1), T-004 (balance data tables), T-005 (foe registry), T-006 (Split `game.ts`, step 1: player
 controller), T-023 (Split `game.ts`, step 2: combat resolution), T-024 (Split `game.ts`, step 3: pickups and economy),
@@ -21,18 +21,19 @@ for the crypt moon and the interior backdrop), T-039 (tests for the tiles `build
 for the crypt's back wall), T-041 (tests for Aurelheim's tiles, posts and shading), T-042 (the art build's time,
 measured), T-043 (Aurelheim's sky, mountains, soil and walls repainted), T-044 (classes and the wanderer's look), T-045
 (the "Start your adventure" screen), T-047 (the main menu), T-046 (capes bought with souls), T-048 (a skill for
-each class), T-049 (Aurelheim's characters, effects and props repainted), T-050 (Aurelheim's backdrops repainted) and T-051 ("Start your adventure" redrawn in pixels) are done, so M1's acceptance criteria are met and its P2 clean-ups are finished.
-**Next: Stage 2 (Q-002–Q-005) before M2**; T-014 and T-017 in Stage 3 wait on Q-013 and TD-014.
+each class), T-049 (Aurelheim's characters, effects and props repainted), T-050 (Aurelheim's backdrops repainted), T-051 ("Start your adventure" redrawn in pixels) and T-052 (the open-world direction recorded; D-043–D-045) are done, so M1's acceptance criteria are met and its P2 clean-ups are finished.
+**Next: Stage 4, T-053, the start of M2's world engine.** Q-004, Q-005 and Q-016 in Stage 2 come before M2's second
+stage; T-014 and T-017 in Stage 3 wait on Q-013 and TD-014.
 Update this line when a stage or a milestone is done.
 
 ```mermaid
 flowchart LR
-  S1["1 · Get your bearings<br/>CLAUDE.md, status,<br/>vision, audit"] --> S2["2 · Decide<br/>Q-002 to Q-005<br/>before M2"]
+  S1["1 · Get your bearings<br/>CLAUDE.md, status,<br/>vision, audit"] --> S2["2 · Decide<br/>Q-004, Q-005, Q-016<br/>before the slice"]
   S2 --> S3["3 · Build M1<br/>the clean-ups next,<br/>and each task's docs"]
-  S3 --> S4["4 · Design M2<br/>the whole game first,<br/>then each system"]
+  S3 --> S4["4 · Build M2<br/>the world engine,<br/>then the slice"]
   S4 --> S5["5 · Later<br/>one set of docs<br/>per milestone"]
   style S2 stroke-width:3px
-  style S3 stroke-width:3px
+  style S4 stroke-width:3px
 ```
 
 ## Stage 1: Get your bearings (now)
@@ -43,7 +44,7 @@ Four docs, in this order. Together they give the rules, the state, the goal and 
 | ---: | --- | --- |
 | 1 | [CLAUDE.md](../CLAUDE.md) | The rules every session follows, the status tags used in every doc, the Definition of Done |
 | 2 | [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) | One page on where things stand: what works, what is missing, the known bugs |
-| 3 | [PROJECT_VISION.md](PROJECT_VISION.md) | What the game should become: the pillars, the identity to keep, the genre proposal waiting for approval |
+| 3 | [PROJECT_VISION.md](PROJECT_VISION.md) | What the game should become: the design philosophies, the identity to keep, the open-world genre position (D-043) |
 | 4 | [PROJECT_AUDIT.md](PROJECT_AUDIT.md) | The game as it is today: strengths, weaknesses, and what to keep, improve or change |
 
 ## Stage 2: Decide what unblocks the work (now, the owner)
@@ -59,21 +60,23 @@ recommendation; the docs beside it give the background.
 | Q-014 *(answered, D-024)* Proprietary `LICENSE` ("All rights reserved", Yones Feili) | [ASSET_MANAGEMENT.md](production/ASSET_MANAGEMENT.md#licences-and-provenance) | Unblocked T-001; portfolio repo provenance still `[VALIDATE]` |
 | D-016 *(approved & implemented, T-003)* The new save format (save v1) | [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#save-v1-implemented-d-016-t-003) | Unblocked T-003 |
 
-**During M1, because M2 cannot start without them:**
+**During M1, because M2's slice cannot start without them:**
 
 | Decision | Read first | Unblocks |
 | --- | --- | --- |
-| Q-002 The portfolio content: CV, portrait, logos, panels (with D-012, the hub services) | [PROJECT_AUDIT.md](PROJECT_AUDIT.md#portfolio-heritage), [ASSET_MANAGEMENT.md](production/ASSET_MANAGEMENT.md#licences-and-provenance) | M2 hub work; the release |
-| Q-003 The genre position (D-008) | [PROJECT_VISION.md](PROJECT_VISION.md#genre-position-proposed-d-008-waiting-for-approval), [ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md) | M2 design |
-| Q-004 The death model (D-009) | [ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md#death-in-a-descent-d-009-waiting-for-q-004) | M2 descents and economy |
+| Q-002 *(answered, D-045)* The portfolio content: the buildings become stores, the Guild's tasks and other services | [DECISION_LOG.md](DECISION_LOG.md#d-045-the-towns-buildings-become-services-t-052), [ASSET_MANAGEMENT.md](production/ASSET_MANAGEMENT.md#licences-and-provenance) | M2's town services; the release |
+| Q-003 *(answered, D-043)* The genre position: one open world first, descents later | [PROJECT_VISION.md](PROJECT_VISION.md#genre-position-approved-d-043-d-044), [EXPLORATION.md](design/EXPLORATION.md) | Unblocked M2 |
+| Q-004 Death in the open world (D-009) | [ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md#death-in-the-open-world-proposed-q-004) | M2's slice and economy |
 | Q-005 The number scale (D-010) | [DIFFICULTY_AND_BALANCE.md](design/DIFFICULTY_AND_BALANCE.md#proposed-curves), [COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md) | M2 balance |
+| Q-016 Growth from discovery, or Kindling (D-022) | [PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md#growth-in-the-open-world-proposed-d-043-q-016) | M2's slice |
 | Q-012 How art and audio are made | [ART_DIRECTION.md](production/ART_DIRECTION.md), [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md) | M2 art throughput |
 | Q-010 Keep the browser and touch builds? | [DECISION_LOG.md](DECISION_LOG.md#open-questions) | What M1's tests cover |
 | Q-001 The name, Q-009 languages, Q-007 Aurelheim's role | [STORY_AND_LORE.md](design/STORY_AND_LORE.md), [BOSS_DESIGN.md](design/BOSS_DESIGN.md) | M2 string tables; Aurelheim's keepsake |
-| The other proposals: D-007, D-011, D-015, D-018 to D-022 | [DECISION_LOG.md](DECISION_LOG.md#decisions) | M2's scope and design |
+| The other proposals: D-007, D-011, D-015, D-020 to D-022 | [DECISION_LOG.md](DECISION_LOG.md#decisions) | M2's scope and design |
 
-**Later, each before its milestone:** Q-008 taller areas (M4), Q-011 the scope of 1.0 (after the M2 playtests),
-Q-013 the portfolio achievements (T-014), Q-015 assists (M8), D-013 the desktop wrapper (the M3 spike).
+**Later, each before its milestone:** Q-011 the scope of 1.0 (after the M2 playtests), Q-013 the portfolio
+achievements (T-014), Q-015 assists (M8), D-013 the desktop wrapper (the M3 spike). Q-008, taller areas, is answered
+(D-044).
 
 ## Stage 3: Build M1, the core foundation (after Q-006)
 
@@ -107,25 +110,34 @@ M1 makes the code safe to grow without changing how the game plays
 | T-012 Performance baseline *(done 2026-12-10)* | [PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md#how-to-measure) |
 | T-013 to T-020 Clean-ups | The doc named in each task's notes in [CURRENT_TASKS.md](CURRENT_TASKS.md#backlog-m1-after-the-ten-above) |
 
-## Stage 4: Design M2, the vertical slice (before M2 starts)
+## Stage 4: Build M2, the world engine, then the slice
 
-M2 makes Feilheim complete: quests, gear, an economy with sinks, descents, elites and a mini-boss
-([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-slice-feilheim-complete-phase-2)). Read the docs about the
-whole game first, then the system docs, roughly in the order the systems get built
+M2 first gives the engine what a world to dig into and build on needs (T-053–T-060), then proves the open-world loop
+in Feilheim above and below ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-slice-feilheim-complete-phase-2)).
+Read the docs about the whole game first, then the system docs, roughly in the order the systems get built
 ([SYSTEM_DEPENDENCIES.md](SYSTEM_DEPENDENCIES.md#build-order-for-planned-systems)).
+
+**The world engine (T-053–T-060):**
 
 | # | Docs | Read them for |
 | ---: | --- | --- |
-| 1 | [GAME_DESIGN_DOCUMENT.md](GAME_DESIGN_DOCUMENT.md) | How the systems fit together, and what persists or resets |
-| 2 | [CORE_DESIGN_RULES.md](CORE_DESIGN_RULES.md) | The rules every new feature has to pass |
-| 3 | [ITEMIZATION_AND_LOOT.md](design/ITEMIZATION_AND_LOOT.md), [INVENTORY_SYSTEM.md](design/INVENTORY_SYSTEM.md), [WEAPONS_AND_ARMOR.md](design/WEAPONS_AND_ARMOR.md) | The item and effect model (T-021), the inventory and the equipment |
-| 4 | [ECONOMY_AND_MERCHANTS.md](design/ECONOMY_AND_MERCHANTS.md), [CRAFTING_AND_UPGRADES.md](design/CRAFTING_AND_UPGRADES.md), [PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md) | Merchants, upgrades +0 to +3, salvage, and what souls are spent on |
-| 5 | [QUEST_SYSTEM.md](design/QUEST_SYSTEM.md), [STORY_AND_LORE.md](design/STORY_AND_LORE.md) | Quests v1, the first main-story step, the writing rules |
-| 6 | [REALM_DESIGN.md](design/REALM_DESIGN.md), [WORLD_BUILDING.md](design/WORLD_BUILDING.md) | The realm module interface (T-022), and Feilheim as a hub |
-| 7 | [ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md) | Descent v1: chambers, blessings, the death rules |
-| 8 | [ENEMY_DESIGN.md](design/ENEMY_DESIGN.md), [BOSS_DESIGN.md](design/BOSS_DESIGN.md) | New crypt enemies, elites and the mini-boss |
-| 9 | [DIFFICULTY_AND_BALANCE.md](design/DIFFICULTY_AND_BALANCE.md) | The targets and the tuning method for the playtest round |
-| 10 | [ART_DIRECTION.md](production/ART_DIRECTION.md), [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md), [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md) | New art, Feilheim's music, the main menu, the inventory and shop screens |
+| 1 | [PROJECT_VISION.md](PROJECT_VISION.md), [GAME_DESIGN_DOCUMENT.md](GAME_DESIGN_DOCUMENT.md) | The open-world direction (D-043, D-044), how the systems fit together, and what persists or resets |
+| 2 | [CORE_DESIGN_RULES.md](CORE_DESIGN_RULES.md) | The rules every new feature has to pass, the open world's R-E1–R-E7 among them |
+| 3 | [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#open-world-engine-proposed-d-044) | The camera, the chunks, light and Save v2, with their budgets |
+| 4 | [DIGGING_AND_BUILDING.md](design/DIGGING_AND_BUILDING.md), [EXPLORATION.md](design/EXPLORATION.md) | What the engine has to carry: materials, edits, light, the map and travel |
+| 5 | [WORLD_BUILDING.md](design/WORLD_BUILDING.md) | Feilheim far larger: the strata, the regions, the proving ground |
+
+**The slice (after the proving ground):**
+
+| # | Docs | Read them for |
+| ---: | --- | --- |
+| 6 | [ITEMIZATION_AND_LOOT.md](design/ITEMIZATION_AND_LOOT.md), [INVENTORY_SYSTEM.md](design/INVENTORY_SYSTEM.md), [WEAPONS_AND_ARMOR.md](design/WEAPONS_AND_ARMOR.md) | The item and effect model (T-021), the inventory and the equipment |
+| 7 | [ECONOMY_AND_MERCHANTS.md](design/ECONOMY_AND_MERCHANTS.md), [CRAFTING_AND_UPGRADES.md](design/CRAFTING_AND_UPGRADES.md), [PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md) | The town's services (D-045), pick tiers and upgrades, what souls are spent on, and growth (Q-016) |
+| 8 | [QUEST_SYSTEM.md](design/QUEST_SYSTEM.md), [STORY_AND_LORE.md](design/STORY_AND_LORE.md) | The Guild's tasks, the first main-story step, the writing rules |
+| 9 | [REALM_DESIGN.md](design/REALM_DESIGN.md) | The realm module interface (T-022) |
+| 10 | [ENEMY_DESIGN.md](design/ENEMY_DESIGN.md), [BOSS_DESIGN.md](design/BOSS_DESIGN.md) | Foes of the dark, elites and the mini-boss |
+| 11 | [DIFFICULTY_AND_BALANCE.md](design/DIFFICULTY_AND_BALANCE.md) | The targets and the tuning method for the playtest round |
+| 12 | [ART_DIRECTION.md](production/ART_DIRECTION.md), [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md), [UI_UX_GUIDELINES.md](production/UI_UX_GUIDELINES.md) | Tiles and their edges, Feilheim's music, the build mode, the inventory and shop screens |
 
 To add a piece of content, copy its template from [templates/](templates/): enemy, boss, item, quest or feature.
 

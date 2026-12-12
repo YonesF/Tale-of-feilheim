@@ -62,42 +62,60 @@ realm framework is in [REALM_DESIGN.md](REALM_DESIGN.md); lore and characters in
 | ID | Rule | Status |
 | --- | --- | --- |
 | W-1 | Each realm is a unique destination (R-W1). Aurelheim shows the standard: its own palette, tiles, foes, music, traversal pieces and boss | `[APPROVED]` |
-| W-2 | Every area is 15 tiles tall and is read horizontally (TD-019) | `[LIMITATION]`. Q-008 asks whether to lift it |
+| W-2 | Every area is 15 tiles tall and is read horizontally (TD-019) | `[LIMITATION]` today. Lifting it is approved (D-044, T-053) |
 | W-3 | Secrets are hinted from inside the world: the crow points at the illusory wall; a cracked wall glints | `[IMPLEMENTED]` |
 | W-4 | Shrines are the realm's rest points: they heal, set the respawn and anchor descents | `[IMPLEMENTED]` |
-| W-5 | The world is handcrafted; randomness lives in descents (R-R2) | `[PROPOSED]` |
+| W-5 | The world is handcrafted and the same in every game; randomness lives in descents, loot and events (R-R2) | `[APPROVED]` (D-043) |
 
-## Target world structure `[PROPOSED]` (D-008; waits for Q-003 and Q-007)
+## Target world: Feilheim, far larger `[APPROVED]` direction (D-043, D-044), details `[PROPOSED]`
 
-The existing content suggests two kinds of journey. The proposal makes both explicit:
+The owner chose one world: Feilheim, far larger, that the player can dig into and build on. How it opens up is in
+[EXPLORATION.md](EXPLORATION.md); how it is changed is in [DIGGING_AND_BUILDING.md](DIGGING_AND_BUILDING.md).
 
-1. **The present: roads and depths.**
-   - Feilheim is the hub.
-   - Present-day realms lie along the Forgotten Road (its signpost already promises more road) and beneath the
-     crypt (the "gate below" that the Ember Order swore to hold).
-   - These realms are persistent: a settlement, wilds and a dungeon with roguelite descents.
-2. **The past: memories.**
-   - Golden memories appear where something remembers the wanderer, as the portal did after the Guardian.
-   - Each memory is a fallen kingdom as it was before its fall. It is handcrafted, story-led and ends in a
-     revelation, as Aurelheim does today.
-   - Each memory changes something in the present: an NPC, a service, a road, a new piece of the main story.
+### Deeper is older
+
+The world reads in two directions. Across the surface lies Feilheim as it is now. Down through the earth lie the
+eras before it, each stratum older than the one above. Digging down is remembering.
 
 ```text
-                    Memories (the past: handcrafted, story)
-          Aurelheim ◄────── golden memory ──────┐
-                                                │
- Present:  Feilheim (hub) ── Forgotten Road ──► Realm III … (settlement, wilds, dungeon)
-               │
-               └── Hollow Crypt ── the gate below ──► the depths (descents)
+ The Heights   · the Bell Spire and the crags (climb or build up)
+ ───────────────────────────────────────────────────────────────────────────────────────────
+ The surface   · Ashen Wood · Awakening Grounds · Feilheim (hub) · Forgotten Road · Barrow Moor
+ (now)                          │ the mausoleum stair, wells, mine heads, sinkholes
+ ───────────────────────────────────────────────────────────────────────────────────────────
+ Stratum I     · The Undercroft: cellars, wells, old mines, and the Hollow Crypt within them
+ Stratum II    · The Buried Kingdom: Aurelheim's streets and Sun Cathedral, fallen and buried
+ Stratum III   · The Gate Below: the gate the Ember Order held, with the descents behind it
+ ───────────────────────────────────────────────────────────────────────────────────────────
+ Memories      · each era as it was: Aurelheim today; later the Ember Order's last stand and
+                 Feilheim's founding
 ```
 
-- **Interconnection:**
-  - Realms trade with Feilheim: merchants and materials.
-  - Each realm boss unlocks a road or a memory.
-  - Earlier realms keep reasons to return: bounties, secrets reachable only with later abilities, and descents that
-    scale through optional modifiers, not through level scaling (R-D2).
-- **Travel:** shrine-to-shrine fast travel inside a realm after kindling, and hub-to-realm travel from Feilheim.
-  Today's "nothing is locked" map becomes "everything you have reached" (R-W4).
+| Layer | Region | Identity | Its own mechanic |
+| --- | --- | --- | --- |
+| The Heights | The Bell Spire | A ruined bell tower on the crags above the town; wind; bells that never ring | Wind gusts; bells rung in an order learned elsewhere |
+| Surface | The Ashen Wood (west, past the illusory wall) | A burned forest; timber; the first lost townsfolk | Fallen trunks to climb and cut |
+| Surface | The Awakening Grounds, Feilheim, the Forgotten Road | Today's kingdom, kept as it is and grown at both ends | The town the player restores |
+| Surface | The Barrow Moor (east, past "the end of the road — for now") | Fog, standing stones, the graves of old kings | Barrows to dig into, some of them warded |
+| Stratum I: Feilheim's founding and the Ember Order | The Undercroft | Wells, cellars and the mines under the town, with the Hollow Crypt kept as it is | The first ores; darkness |
+| Stratum II: Aurelheim's fall | The Buried Kingdom | Aurelheim's gilded streets in the rock, veined with crimson | False light: crimson light that wounds |
+| Stratum III: before the kingdoms | The Gate Below | Basalt and red light; the source of the crimson radiance | The deepest dark wounds; the descents begin |
+
+- **Size** `[VALIDATE]` (Q-011): about 1,024 columns by 384 rows, some 38 screens across and 25 down, cut into chunks
+  of 32 × 32 tiles. M2 builds the first part and measures how long content takes before the rest is planned.
+- **Painted by code, the same for everyone.** A deterministic world painter lays the strata, caves and ore veins
+  around handcrafted set pieces (the town, shrines, arenas, story rooms), as the art painters make the art. The world
+  is the same in every game (R-R2); the save keeps only what the player changed.
+- **The existing areas stay as they are.** The kingdom strip becomes the heart of the surface, the crypt keeps its
+  rooms (its walls are ward stone), and the interiors and Aurelheim keep their doors. New land grows around them:
+  first as new areas joined by doors and edges, then as one map once the chunked world is proven (decided in M2).
+- **Connections:** the mausoleum stair, wells, mine heads and sinkholes join the surface to the strata; lifts the
+  player repairs become shortcuts; and the player digs their own ways down, except through ward stone.
+- **Memories:** a golden memory opens where something remembers the wanderer. Each shows a stratum's era as it was;
+  each is handcrafted and story-led, and teaches something that opens the present (Memory Sight, decrees, hidden
+  ways). Aurelheim is the first: the Buried Kingdom before its fall.
+- **Travel:** between kindled shrines, and back to the last shrine from anywhere
+  ([EXPLORATION.md](EXPLORATION.md#the-map-and-travel-proposed)).
 
 ## Atlas maintenance
 

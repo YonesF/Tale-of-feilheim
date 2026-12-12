@@ -4,7 +4,7 @@ The ordered task queue. Work from the top: the first open, approved task whose d
 by marking it done with the date and moving it to the bottom section. Never delete an entry, and never reuse an ID.
 
 **Milestone: M1, Core foundation** ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m1-core-foundation-phase-1)).
-Updated 2026-12-10.
+M2's first stage, the world engine, is queued below (D-043, D-044). Updated 2026-12-12.
 
 ## Waiting on the owner
 
@@ -13,15 +13,21 @@ These decisions shape later work. Their details and recommendations are in
 
 | Question | Needed before |
 | --- | --- |
-| **Q-002** Portfolio content: what happens to the CV, portrait, logos and portfolio panels? | M2 hub work |
-| **Q-003** Genre position (D-008) · **Q-004** death model (D-009) · **Q-005** number scale (D-010) | M2 design |
-| Q-001, Q-007–Q-013, Q-015 | Listed per milestone in the decision log |
+| **Q-004** Death in the open world (D-009) · **Q-005** number scale (D-010) · **Q-016** growth from discovery or Kindling | M2's second stage (the slice) |
+| Q-001, Q-007, Q-009–Q-013, Q-015 | Listed per milestone in the decision log |
 
 ## The next tasks
 
 | # | ID | Task | Priority | Depends on |
 | ---: | --- | --- | --- | --- |
-| — | — | None queued: T-014 waits on Q-013 and T-017 on the owner (TD-014); M2 waits on Q-002–Q-005 | — | — |
+| 1 | T-053 | Vertical camera and taller areas: the camera follows the wanderer up and down, areas may be taller than 15 rows, and the existing areas play exactly as before (`measure` exact). Pays TD-019 | P1 | D-044 |
+| 2 | T-054 | Chunked tile world: tiles stored and cached in 32 × 32 chunks instead of one canvas per area | P1 | T-053 |
+| 3 | T-055 | Dig and place v1: the strike digs, blocks can be placed, ward stone protects the story's places, edges autotile, a bag holds materials | P1 | T-054 |
+| 4 | T-056 | Save v2: the player's terrain edits saved per chunk, with a tested migration from v1 | P1 | T-055 |
+| 5 | T-057 | Light and darkness: a light grid, torches, and foes of the dark that wake only in unlit places | P1 | T-054 |
+| 6 | T-058 | The explored map and travel: the map shows only what was seen, travel between kindled shrines, the return to the last shrine | P1 | T-056 |
+| 7 | T-059 | The world painter: deterministic strata, caves and veins around hand-placed set pieces, with chunk hashes pinned in tests | P1 | T-054 |
+| 8 | T-060 | The proving ground: the Undercroft's first cut beneath Feilheim, with perf scenes at 1× and 4× CPU | P1 | T-055–T-059 |
 
 ## Backlog (M1, after the ten above)
 
@@ -30,7 +36,10 @@ These decisions shape later work. Their details and recommendations are in
 | T-014 | Resolve BUG-004: remove, hide or reimplement the 3 portfolio achievements | P3 | Q-013 |
 | T-017 | Remove the dead portfolio code (`initAchievementsUI`, `wireDialog`, `initSoundToggles`) or keep it for the achievements screen | P3 | TD-014 |
 
-## Next up at the start of M2
+## Next up in M2's second stage
+
+After the proving ground stands. The slice's other tasks (the services of D-045, tools, building, homes, techniques)
+are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-slice-feilheim-complete-phase-2)).
 
 | ID | Task | Priority |
 | --- | --- | --- |
@@ -88,3 +97,4 @@ These decisions shape later work. Their details and recommendations are in
 | T-049 | Repaint Aurelheim's characters, effects and props (D-040) | 2026-12-12 | The owner asked for cleaner, more detailed light-fantasy art and chose the scope and look in a quiz. `scripts/art/aurelheim-paint.ts` (ramps, shading, `selout()`); the five foes and their effects in `aurelheim-actors.ts` and every prop and the portal in `aurelheim-world.ts` redrawn in the same sizes and frames: sky-blue cloth, coloured outlines, crimson only for the corruption. The baseline was re-recorded in two pixel hashes. `tests/aurelheim-art.test.ts` (6), 14 breaks |
 | T-050 | Repaint Aurelheim's backdrops (D-041) | 2026-12-12 | The owner called the background very buggy and asked for it remade in the same positions; a quiz settled the landmark, the cloth, the sun and the back range. `aurelheim-scenes.ts` rewritten: layers that wrap without a seam, faceted peaks with a smooth snow line and a hazed range behind, a limestone cliff with the Sun Cathedral, the sun in view, a repainted mid layer and palace with sky-blue cloth. The baseline was re-recorded in two pixel hashes. `tests/aurelheim-scenes.test.ts` (7), 12 breaks |
 | T-051 | Redraw "Start your adventure" in pixels (D-042) | 2026-12-12 | The owner found the screen not good and asked for a clean, dark fantasy look; a quiz chose an altar beside one panel, no boxed panel (like the main menu), a very pixel design and trimmed text. `systems/creator-view.ts` (the markup, pixel icons and the altar's pixels) and a rewritten `src/styles/creator.css`: pixel tiles and swatches, each field naming its choice, locked capes with a padlock; it fits 1280 × 720 without scrolling. `tests/creator.test.ts` (7), smoke step 2 (now waiting two frames after each resize; TD-039 for step 12), 17 breaks |
+| T-052 | Record the open-world direction (D-043–D-045) | 2026-12-12 | The owner asked to turn the game into a deeply immersive, rewarding 2D pixel-art open-world adventure; a quiz chose one handcrafted world first with descents later, abilities and knowledge as what opens it, Feilheim far larger to dig into and build on, and the buildings turned into stores and the Guild's tasks. Docs only: two new design docs (`design/EXPLORATION.md`, `design/DIGGING_AND_BUILDING.md`), the vision's thirteen philosophies and genre position, rules R-E1–R-E7, the world's strata, the roadmap re-planned (M2 builds the world engine in T-053–T-060, then the slice); Q-002, Q-003 and Q-008 answered, Q-016 asked. No code changed |

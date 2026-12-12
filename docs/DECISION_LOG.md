@@ -22,18 +22,18 @@ owner answers; the linked `Q-###` asks the question.
 | D-005 | 2026-12-07 | The art build paints only the game's art | Implemented |
 | D-006 | 2026-12-07 | The owner's directive is the project's direction | Approved |
 | D-007 | 2026-12-07 | Keep TypeScript, Canvas 2D and Vite; no engine switch | Proposed |
-| D-008 | 2026-12-07 | Genre position: an action-platformer RPG with roguelite descents | Proposed (Q-003) |
+| D-008 | 2026-12-07 | Genre position: an action-platformer RPG with roguelite descents | Superseded by D-043 |
 | D-009 | 2026-12-07 | Death model: the persistent world stays forgiving; descents put run rewards at risk | Proposed (Q-004) |
 | D-010 | 2026-12-07 | Combat numbers ×10, hearts kept in the UI | Proposed (Q-005) |
 | D-011 | 2026-12-07 | Three currencies: souls, realm materials, memory shards | Proposed |
-| D-012 | 2026-12-07 | Feilheim's buildings become game services | Proposed (needs Q-002) |
+| D-012 | 2026-12-07 | Feilheim's buildings become game services | Superseded by D-045 |
 | D-013 | 2026-12-07 | Desktop wrapper: Electron with steamworks.js as the candidate, tested by a spike in M3 | Proposed |
 | D-014 | 2026-12-07 | Seeded randomness for gameplay | Implemented |
 | D-015 | 2026-12-07 | A realm module interface | Proposed |
 | D-016 | 2026-12-07 | Save v1: versioning, migrations, adapter, backups, debounced writes | Implemented |
 | D-017 | 2026-12-07 | The documentation system and its conventions | Implemented |
-| D-018 | 2026-12-07 | Roadmap adaptation: v1 RPG systems in M2, depth in M3, the desktop spike in M3 | Proposed |
-| D-019 | 2026-12-07 | The vertical slice is Realm I: Feilheim and the Hollow Crypt | Proposed |
+| D-018 | 2026-12-07 | Roadmap adaptation: v1 RPG systems in M2, depth in M3, the desktop spike in M3 | Superseded by D-043 |
+| D-019 | 2026-12-07 | The vertical slice is Realm I: Feilheim and the Hollow Crypt | Superseded by D-043 |
 | D-020 | 2026-12-07 | Ember is the ability resource (ember arts) | Proposed |
 | D-021 | 2026-12-07 | Equipment slots, and relics in limited slots | Proposed |
 | D-022 | 2026-12-07 | Souls double as experience (Kindling) with four attributes | Proposed |
@@ -57,6 +57,9 @@ owner answers; the linked `Q-###` asks the question.
 | D-040 | 2026-12-11 | Aurelheim's five foes, their effects and its props repainted in the same sizes and frames: bright ivory, gold and sky-blue cloth in place of burgundy, coloured outlines in place of black, crimson kept for the corruption; the backdrops stay | Implemented (T-049) |
 | D-041 | 2026-12-12 | Aurelheim's backdrops repainted in the same positions and sizes: layers that wrap without a seam, faceted peaks under a smooth snow line with a hazed range behind, the Sun Cathedral on the far cliff instead of a second palace, the sun in view, sky-blue cloth on the palace | Implemented (T-050) |
 | D-042 | 2026-12-12 | "Start your adventure" redrawn in pixels: no boxed panel, the wanderer on a lit altar beside one panel of pixel tiles, every field naming its choice, trimmed text, fitting 1280 × 720 | Implemented (T-051) |
+| D-043 | 2026-12-12 | The open-world direction: one handcrafted, interconnected Feilheim opened by abilities and knowledge, with seeded descents kept for later behind the Gate Below; the roadmap re-planned | Approved |
+| D-044 | 2026-12-12 | Feilheim, far larger, to dig into and build on: the surface grown, strata below, terrain that can be dug and built on except the story's warded places; a vertical camera, a chunked world and Save v2 | Approved |
+| D-045 | 2026-12-12 | The town's buildings become services: the Guild's tasks, the Smithy, the Archive, Memories, a store; the portfolio panels go | Approved |
 
 ### D-001: A standalone game project
 
@@ -98,6 +101,9 @@ owner answers; the linked `Q-###` asks the question.
 The persistent, handcrafted world keeps today's rules. Each realm's dungeon becomes replayable descents assembled from
 handcrafted chambers. Details: [PROJECT_VISION.md](PROJECT_VISION.md) and [design/ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md).
 
+**Superseded** on 2026-12-12 by [D-043](#d-043-the-open-world-direction-t-052): the open world is the game, and the
+descents become its optional layer behind the Gate Below.
+
 ### D-009: Death model (Q-004)
 
 - **Persistent world:** respawn at the last shrine, nothing lost. This is today's behaviour.
@@ -105,6 +111,9 @@ handcrafted chambers. Details: [PROJECT_VISION.md](PROJECT_VISION.md) and [desig
   at a shrine secures them.
 - **Two options for souls:** A, an Ember Remnant you can recover (recommended), or B, a fixed share is lost.
 - [design/ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md#death-in-a-descent-d-009-waiting-for-q-004).
+- **Since D-043** the open world is most of the game, so Q-004 now asks about death there: the Ember Remnant for the
+  souls the wanderer carries ([design/ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md#death-in-the-open-world-proposed-q-004)).
+  The descent rules above wait for M5.
 
 ### D-010: Number scale (Q-005)
 
@@ -131,6 +140,8 @@ shards" (a placeholder name). [design/ECONOMY_AND_MERCHANTS.md](design/ECONOMY_A
 | — (new) | General store |
 
 The places stay; the portfolio panels go.
+
+**Superseded** on 2026-12-12 by [D-045](#d-045-the-towns-buildings-become-services-t-052), which the owner approved.
 
 ### D-013: Desktop wrapper
 
@@ -167,6 +178,8 @@ The places stay; the portfolio panels go.
   retire risk.
 - **D-019:** Realm I has the hub, the dungeon and the boss. Aurelheim is a memory realm without a settlement, so it
   cannot carry the slice.
+- **Both superseded** on 2026-12-12 by [D-043](#d-043-the-open-world-direction-t-052): M2 builds the world engine
+  first and then the slice in Feilheim above and below; the desktop spike stays in M3.
 
 ### D-020 to D-022: Progression
 
@@ -177,6 +190,8 @@ The places stay; the portfolio panels go.
 - **D-022:** Kindling spends souls at shrines on Vigor, Might, Grace and Ember.
   - The alternative is separate experience that levels you automatically.
   - [design/PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md).
+  - **Since D-043:** the open-world design proposes growth from what is found and mastered instead, with souls spent
+    on goods and services; Q-016 asks the owner.
 
 ### D-023: Version control and commit conventions (answers Q-006)
 
@@ -805,6 +820,76 @@ The places stay; the portfolio panels go.
     the fit, the altar's scale and crispness, the caption and the value labels (`S1`–`S8`).
   - Smoke step 2 waits two frames after each resize before measuring; step 12 does not yet (TD-039).
 
+### D-043: The open-world direction (T-052)
+
+- **Approval:** on 2026-12-12 the owner gave an open-world directive: a deeply immersive, rewarding 2D pixel-art
+  open-world adventure that players want to return to, drawing on atmospheric Metroidvanias, open-world sandbox
+  adventures and exploration-driven indie games, with an identity of its own, intrinsic motivation over retention
+  tricks, and quality over quantity. In a quiz the owner chose **one handcrafted, interconnected world first, with
+  seeded descents kept as an optional replay layer for later**, and **abilities and knowledge** as what opens the
+  world. It answers Q-003.
+- **What:**
+  - The genre position becomes an open-world Metroidvania you can dig into and build on
+    ([PROJECT_VISION.md](PROJECT_VISION.md#genre-position-approved-d-043-d-044)). The directive's thirteen design
+    philosophies become the pillars.
+  - The world is Feilheim, far larger (D-044), handcrafted and the same in every game (R-R2, now approved).
+  - It opens through remembered techniques and knowledge, and each gate has more than one key
+    ([design/EXPLORATION.md](design/EXPLORATION.md)).
+  - The descents move behind the Gate Below, as the optional replay layer (M5).
+  - The roadmap is re-planned ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#how-the-phases-were-adapted)): M2 first
+    builds the world engine (T-053–T-060) and then proves the loop in Feilheim above and below; M3 deepens builds and
+    adds techniques; M4 builds the rest of the map; M5 makes the descents.
+- **Consequences:**
+  - D-008, D-018 and D-019 are superseded. REALM_DESIGN's chain of realms becomes the regions and strata of one
+    Feilheim; Aurelheim stays a memory realm.
+  - New rules R-E1–R-E7 are proposed ([CORE_DESIGN_RULES.md](CORE_DESIGN_RULES.md#9-the-open-world)).
+  - Everything else in the new design is a proposal for the owner: the techniques, the rewards, the strata's eras,
+    the death rule (Q-004) and growth from discovery in place of Kindling (Q-016).
+
+### D-044: Feilheim, far larger, to dig into and build on (T-052)
+
+- **Approval:** in the same quiz the owner answered "It should be Feilheim just a way larger version, and it should
+  be Dig and build", choosing breakable terrain and building anywhere, knowing it is a large engine change. It answers
+  Q-008: taller areas, now.
+- **What:**
+  - One far larger Feilheim: the surface grown west, east and up, with strata below it, each an older era
+    ([design/WORLD_BUILDING.md](design/WORLD_BUILDING.md#target-world-feilheim-far-larger-approved-direction-d-043-d-044-details-proposed)).
+  - The terrain can be dug through and built on everywhere but the story's warded places. Light claims the dark, and
+    townsfolk move into homes the player builds ([design/DIGGING_AND_BUILDING.md](design/DIGGING_AND_BUILDING.md)).
+  - The engine gains a vertical camera, a chunked and editable tile world, a light grid, a deterministic world painter
+    and Save v2 for the player's changes
+    ([TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#open-world-engine-proposed-d-044)).
+- **Consequences:**
+  - T-053 pays TD-019. Every change to the save's shape goes through Save v2 with a migration (rule 5).
+  - The existing areas stay as they are, and `measure` proves it; new land grows around them.
+  - Performance and the save's size are the main risks, so M2's proving ground measures both before content is
+    built on the engine.
+  - Not planned: survival meters, a falling-sand simulation, or digging and building in the story's places.
+
+### D-045: The town's buildings become services (T-052)
+
+- **Approval:** asked what should happen to the portfolio in Feilheim's buildings, the owner answered "change the
+  buildings into stores, quest where you get tasks, etc". It answers Q-002 and replaces D-012.
+- **What:**
+
+  | Building | Service |
+  | --- | --- |
+  | Guild Hall, the Guild Master and the board | **The Guild:** tasks and bounties, taken from the board |
+  | Blacksmith | **The Smithy:** pick tiers, weapons and armour, upgrades |
+  | Ancient Library, the Archivist | **The Archive:** region maps, lore, training |
+  | Hall of Memories | **Memories:** memories replayed, keepsakes, the journal |
+  | The Cloakwright's stall | Capes, as today (D-038) |
+  | — (new) | **A store** for everyday goods, run by the first townsperson brought home |
+
+  More services arrive with the townsfolk
+  ([design/DIGGING_AND_BUILDING.md](design/DIGGING_AND_BUILDING.md#homes-and-feilheims-restoration-proposed)).
+- **Consequences:**
+  - The portfolio panels leave each building as its service arrives (M2), together with the Old Wanderer's portfolio
+    introduction and the HUD's "Adventure Mode" label. The credits stay.
+  - The CV and portrait files stay in the repository until the owner decides about them (D-024).
+  - The stores need the item model and an inventory (T-021); the Guild's tasks need quests v1
+    ([design/QUEST_SYSTEM.md](design/QUEST_SYSTEM.md)).
+
 ### D-014: Seeded randomness for gameplay (T-011)
 
 - **Approval:** the owner chose the T-011 prompt on 2026-12-10, approving D-014 with three points: (1) one gameplay
@@ -858,18 +943,16 @@ The places stay; the portfolio panels go.
 | ID | Question | Recommendation | Blocks |
 | --- | --- | --- | --- |
 | Q-001 | **Name.** The game is *Tale of Feiliheim* (the folder); the kingdom in the game is *Feilheim*. Both come from the developer's surname. Keep both, or make them match, and which way? | Use one spelling for both, whichever the owner prefers | Store page (M9); string tables (M2) |
-| Q-002 | **Portfolio content.** What happens to the CV, portrait, third-party logos, project screenshots, the portfolio panels, the Old Wanderer's introduction and the links to the website? | Remove them from the game, turn the buildings into services (D-012), and optionally keep a small "developer's hall" credit with no trademarks or personal data. Keeping everything as it is blocks a commercial release (trademarks) | M2 hub work; release |
-| Q-003 | Approve the genre position (D-008)? | Yes | M2 design |
-| Q-004 | Approve the death model (D-009), choose Ember Remnant (A) or share lost (B), and decide whether flasks become carried items (belt) instead of healing on pickup | D-009 with option A; carried flasks | M2 descent and economy |
+| Q-004 | **Death in the open world** (D-009, D-043). Do the souls the wanderer carries fall as an ember where they die, to take back (the Ember Remnant), or stay with them as today? Should flasks become carried items (a belt) instead of healing on pickup? | The Ember Remnant, with an assist that keeps souls (Q-015); carried flasks | M2 economy |
 | Q-005 | Approve the ×10 number scale (D-010)? Should there also be random critical hits, beside the positional ones? | Yes to ×10; positional crits only at first | M2 balance; M3 |
-| Q-007 | **Aurelheim's role.** Does it stay a one-time memory with a scripted defeat (a prologue or flashback)? Should it leave a keepsake reward? Will a present-day Aurelheim come later? | Keep it a memory; add a small keepsake reward; decide on a present-day realm in M4 | M2 (reward), M4 |
-| Q-008 | **Taller areas.** Lift the 15-row limit with a vertical camera? | Yes, before M4, as a tested engine extension that leaves existing areas unchanged | M4 level design |
+| Q-007 | **Aurelheim's role.** Does it stay a one-time memory with a scripted defeat (a prologue or flashback)? Should it leave a keepsake reward? Will a present-day Aurelheim come later? | Keep it a memory with a small keepsake reward. Its kingdom lies buried beneath Feilheim as the Buried Kingdom, a present-day region in M4 (D-044) | M2 (reward), M4 |
 | Q-009 | **Languages.** English only at launch? Which languages later? | English at launch; string tables from M2 | M2, M8 |
 | Q-010 | **The browser and touch builds.** Keep them maintained (a web demo, the portfolio)? | Keep the browser build (it is the same code) as the dev and demo target; keep touch working, but not as a release target | M1 onwards (testing scope) |
-| Q-011 | **Scope of 1.0.** How many realms, and how many hours? | Decide after the M2 playtests, with real throughput numbers | M4 planning |
+| Q-011 | **Scope of 1.0.** How large a world, and how many hours? | About 1,024 × 384 tiles `[VALIDATE]`; decide after the M2 playtests, with real throughput numbers | M4 planning |
 | Q-012 | **Production method.** Code-painted art only, or hand-made PNG sheets too? Procedural audio only, or recorded music too? | Allow hand-made PNGs through a palette and scale check; keep audio procedural unless the owner wants recorded music | M2 art throughput |
 | Q-013 | **The 3 portfolio achievements** (`cartographer`, `eclipse`, `old-words`). | Re-create `eclipse` and `old-words` as secrets inside the game; drop `cartographer` or redefine it as "visit every region" | T-014; M9 achievements |
 | Q-015 | **Assists.** Offer accessibility assists (game speed, longer invulnerability, less damage) without locking content or achievements? | Yes, in M8 | M8 |
+| Q-016 | **Growth** (D-022, D-043). Should the wanderer grow from what they find and master (techniques, tools, heart shards, ember vessels, relics) instead of Kindling, levels bought with souls? | Yes: growth from discovery, with souls spent on goods, services and upgrades ([design/PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md#growth-in-the-open-world-proposed-d-043-q-016)) | M2 progression |
 
 ### Answered questions
 
@@ -877,3 +960,6 @@ The places stay; the portfolio panels go.
 | --- | --- | --- | --- |
 | Q-006 | **Version control.** Git initialisation, remote, identity, commit conventions, and portfolio assets at baseline | 2026-12-07 | [D-023](#d-023-version-control-and-commit-conventions-answers-q-006) |
 | Q-014 | **Licence and IP.** Project licence notice for the standalone repository (portfolio repo Apache-2.0 scope remains `[VALIDATE]`) | 2026-12-07 | [D-024](#d-024-project-licence-answers-q-014) |
+| Q-002 | **Portfolio content.** What happens to the CV, portrait, logos, panels, the Old Wanderer's introduction and the website links? | 2026-12-12 | [D-045](#d-045-the-towns-buildings-become-services-t-052): the buildings become stores, the Guild's tasks and other services |
+| Q-003 | Approve the genre position (D-008)? | 2026-12-12 | [D-043](#d-043-the-open-world-direction-t-052): an open world first, with descents later |
+| Q-008 | **Taller areas.** Lift the 15-row limit with a vertical camera? | 2026-12-12 | [D-044](#d-044-feilheim-far-larger-to-dig-into-and-build-on-t-052): yes, in M2 |

@@ -30,7 +30,7 @@ before building anything.
 | | | | | |
 
 - A sketch of the route, with an ASCII map like the one in WORLD_BUILDING.
-- Areas are 15 rows tall unless Q-008 changes that.
+- Areas may be taller than 15 rows once T-053 lands (D-044); until then they are 15 rows tall.
 
 ## 4. Components checklist (REALM_DESIGN)
 

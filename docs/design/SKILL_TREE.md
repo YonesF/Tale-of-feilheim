@@ -8,8 +8,8 @@ There is no skill tree. Every class has the blade chain, the dash, jumping and i
 ([COMBAT_SYSTEM.md](COMBAT_SYSTEM.md)), plus one signature skill of its own (below). Relics are the only modifiers.
 
 The Ancient Library has six lecterns, the "Six tomes for six branches of craft". They show the developer's
-professional skills (portfolio content), not game skills. They are the natural place for a skill trainer once
-Q-002 is decided.
+professional skills (portfolio content), not game skills. They become the Archive's training once the portfolio
+panels go (D-045).
 
 ### Classes `[IMPLEMENTED]` (D-036, T-044)
 
@@ -33,6 +33,19 @@ for 5 s from the cast and is ready from the start; a press up to 0.12 s early is
 
 Bosses take full damage but are never thrown back or stunned. A wall ends the Phantom Step and the Shield Bash. The
 skills are a first step: the tree below can add slots and more skills per branch.
+
+### Class skills as tools `[PROPOSED]` (D-043)
+
+In the open world each signature skill also opens the way, so each class finds its own shortcuts and a few secrets of
+its own. No required path needs a class skill (R-E1); the techniques are in
+[EXPLORATION.md](EXPLORATION.md#remembered-techniques-proposed).
+
+| Class | Skill | Also a tool for |
+| --- | --- | --- |
+| Blade | Rising Arc | Striking switches and cracked stone overhead |
+| Wind | Phantom Step | Slipping through spectral bars, which stop everything else |
+| Ember | Ember Bolt | Lighting far braziers and torches, and burning ropes |
+| Bulwark | Shield Bash | Breaking cracked walls and shoving heavy blocks |
 
 ## Proposed design `[PROPOSED]`
 
@@ -95,6 +108,7 @@ UI components for the tree screen (TD-010) and save v1. Planned for M3 ([../DEVE
 
 ## Open questions
 
-- D-022: where skill points come from.
+- D-022: where skill points come from. Q-016 asks whether growth comes from discovery instead, which would make the
+  tree the place to spend found growth rather than levels.
 - The respec cost.
 - Whether Ranged deserves a fifth branch, or stays inside Ember and the bow weapon family.

@@ -1,0 +1,124 @@
+# Digging and building
+
+Single source of truth for changing the world's terrain (digging and building), materials and tools, light and
+darkness, and the homes of the townsfolk who restore Feilheim. The direction is D-044
+([../DECISION_LOG.md](../DECISION_LOG.md)). The engine work it needs is in
+[../TECHNICAL_ARCHITECTURE.md](../TECHNICAL_ARCHITECTURE.md#open-world-engine-proposed-d-044); how the world opens is in
+[EXPLORATION.md](EXPLORATION.md).
+
+## Today `[IMPLEMENTED]`
+
+- Terrain is fixed. The only tiles that change are dynamic ones: crumbling slabs, the hollow wall, and Aurelheim's
+  barricades and gate (`AreaGrid`, `src/game/systems/area.ts`).
+- Every area is 15 rows tall with a fixed camera height (TD-019). Each area's tiles are painted once into a cache as
+  wide as the area (`WorldRenderer.buildCaches()`).
+- The crypt is dark, cut by the lantern and by dithered discs of light (`Lighting`, `src/game/engine/light.ts`).
+
+## Principles `[PROPOSED]`
+
+- **Digging is a way through, not a chore.** A block breaks in one to three strikes with the right pick, with dust,
+  chips, a sound and a touch of hitstop.
+- **Building serves exploring and home.** Out in the world: ladders, platforms, bridges and torches. In Feilheim:
+  homes and their furnishings.
+- **The story's places are warded** (R-E3). Nothing is dug or built into them.
+- **Light is the only pressure.** There is no hunger, no thirst and no tool wear.
+
+## Materials `[PROPOSED]`
+
+Few materials, each with a use (R-P1). The strata are in [WORLD_BUILDING.md](WORLD_BUILDING.md).
+
+| Material | Where | Pick tier | Used for |
+| --- | --- | --- | --- |
+| Soil | The surface, the Undercroft | 1 | Blocks, filling |
+| Timber | Dead trees, old beams | 1 | Platforms, ladders, doors, furniture |
+| Stone | The Undercroft, the Buried Kingdom | 1 | Blocks, walls, homes |
+| Iron ore | The Undercroft | 1 | Tools, chains, lifts, upgrades |
+| Emberstone | The Undercroft's deep veins, the Buried Kingdom | 2 | Torches that never go out; the lantern's growth |
+| Gilded stone | The Buried Kingdom | 2 | Fine blocks, relic work |
+| Crimson crystal | The Buried Kingdom, the Gate Below | 3 | Strong upgrades with a drawback; breaking it spills false light |
+| Basalt | The Gate Below | 3 | Late building |
+| Ward stone | Around the story's places | Never | — |
+
+## Tools and controls `[PROPOSED]`
+
+- **The pick** is found in the Awakening Grounds in the first minutes. The Smithy raises its tier (iron, emberforged,
+  gate-steel) with ore and souls; each tier cuts harder rock. Blast powder, sold by the Miner, clears a small area of
+  any rock but ward stone.
+- **Digging uses the strike.** A strike that meets a tile ahead or above (up + strike) digs it, and down + strike digs
+  the tile underfoot. A swing digs only when it hits no foe. Once learned, the Plunge is down + strike in the air.
+- **Building has its own mode,** held on one button. A cursor snaps to the tile grid within 4 tiles of the wanderer:
+  the mouse aims it anywhere in reach, and the keys, the D-pad or the right stick move it a tile at a time. The last
+  four pieces used are one press away. It works from the keyboard, the mouse and a gamepad (R-V5), and the game keeps
+  running.
+
+## Digging rules `[PROPOSED]`
+
+- Natural terrain and everything the player built can be dug.
+- **Ward stone cannot.** It surrounds shrines and the ground they stand on, boss arenas, doors and their frames,
+  memories, the old town's buildings, and the set pieces the story needs. The Ember Order laid it to hold the gate; it
+  reads as carved stone with a faint ember rune.
+- A dug tile drops its material, which is pulled in as souls are.
+- Blocks do not fall and loose soil does not flow: there is no falling-sand simulation.
+- Digging out the ground under a foe or the wanderer lets them fall. Nothing is ever left inside a tile (R-C6).
+
+## Building `[PROPOSED]`
+
+| Piece | Made from | Does |
+| --- | --- | --- |
+| Block | Any material | Solid ground and walls |
+| Platform | Timber | One-way ground, like `Cell.OneWay` today |
+| Ladder | Timber | Climbable |
+| Torch | Timber and emberstone | Lasting light (below) |
+| Door | Timber | Opens for the wanderer and the townsfolk; keeps foes out |
+| Chest | Timber | Stores materials |
+| Furniture: bed, table, hearth | Timber, stone, iron | Makes a room a home |
+| Lift | Iron and timber | A shortcut between two stops |
+
+- A piece needs a neighbour: terrain, a block or a ladder. Nothing floats in mid-air.
+- A piece is never placed into a body, a door's swing, a shrine's space or a warded place (R-C6, R-E3).
+
+## Light and darkness `[PROPOSED]`
+
+- **The surface is moonlit; the strata are dark,** darker the deeper they go.
+- **Light lasts where it is placed.** The lantern lights a circle around the wanderer that grows with lost embers.
+  Torches and emberstone light their place until they are dug up. Light is held as a grid of tile light levels and
+  drawn in the game's dithered style.
+- **Foes of the dark wake only in the dark** (R-E7). A lit tunnel stays safe, so lighting the world is how the
+  wanderer claims it. Foes placed by hand in set pieces stay where they are.
+- **The deepest dark wounds.** In the Gate Below, total darkness away from any placed light wounds the wanderer every
+  few seconds. The way through is preparation, not a bigger number: a brighter lantern and a trail of torches.
+
+## Homes and Feilheim's restoration `[PROPOSED]`
+
+The long goal the player sees every time they come home.
+
+- **The Bonfire's light.** Lost embers carried home raise it through five levels. Each level spreads its light
+  further over the town, lights windows, brings people out of doors, adds to the music and opens new building plots.
+- **Townsfolk.** People are lost all over the world: a miner trapped below a well, a map-maker on the Bell Spire, a
+  mason in the Buried Kingdom. Found and helped, each walks home to Feilheim once a home is ready.
+- **A home** is a closed room with a door, a light and a bed, checked with a flood fill. Each townsperson wishes for
+  one thing more, such as a window or a hearth; granting it brings a small bonus, such as a better price.
+- **Services.** The old buildings become the town's first services (D-045,
+  [ECONOMY_AND_MERCHANTS.md](ECONOMY_AND_MERCHANTS.md#merchants-and-services-approved-d-045-details-proposed)), and the
+  townsfolk bring the rest: the Trader, the Map-maker, the Miner, the Mason and more.
+
+## Fairness and safety `[PROPOSED]`
+
+- **No self-trap** (R-E2): the wanderer can always dig or build out, and can always return to the last shrine from
+  the pause menu.
+- **Shrines stand on ward stone,** so R-C5 holds however the land around them changes.
+- **Boss arenas are warded:** no wall is built against a boss and no tunnel leads into its room.
+- Walling off ordinary foes is allowed. It is the player's freedom.
+
+## Persistence `[PROPOSED]`
+
+- The world is painted the same for every player ([WORLD_BUILDING.md](WORLD_BUILDING.md)). The save keeps only what
+  the player changed: dug and placed tiles per chunk, placed light, homes, townsfolk and the map seen.
+- That needs Save v2 with a migration from v1 (rule 5 in `CLAUDE.md`) and a size budget, since browser storage is
+  small ([../TECHNICAL_ARCHITECTURE.md](../TECHNICAL_ARCHITECTURE.md#open-world-engine-proposed-d-044)).
+
+## Open questions
+
+- Q-011: the world's size for 1.0.
+- The build mode's gamepad layout, to settle with [../production/UI_UX_GUIDELINES.md](../production/UI_UX_GUIDELINES.md).
+- Whether any foe ever digs.

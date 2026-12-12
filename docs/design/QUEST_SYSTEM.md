@@ -53,7 +53,8 @@ type Objective =
 | --- | --- | --- |
 | Main | Moves the story of memory and false light | Learn what the Ember Order guarded |
 | Side (3–5 per realm) | Characters, world and secrets; rewards gear and services | Help the Blacksmith relight the forge (unlocks upgrades) |
-| Bounty (Guild) | Repeatable descent contracts with a modifier and a reward | "Clear the Bone Corridor without resting" |
+| Task (the Guild) | Jobs from the Guild's board that send the wanderer into the world to find, dig, build, clear or escort; each pays once and opens something (D-045, R-E5) | "Light the old well shaft so the miners dare go down" |
+| Bounty (the Guild, M5) | Repeatable descent contracts with a modifier and a reward, once the descents exist | "Clear the Bone Corridor without resting" |
 
 ### Rules
 
@@ -65,4 +66,5 @@ type Objective =
 ## Dependencies
 
 Save v1 (flags and quest state), the event hooks that come with the `game.ts` split, string tables, UI components
-for the quest log, and the Q-002 decision on the hub NPCs.
+for the quest log, and the town's services (D-045). The Guild's tasks also need digging and building (T-055) and
+homes.

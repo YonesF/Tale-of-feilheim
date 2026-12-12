@@ -47,30 +47,36 @@ endgame.
   buying and reselling never makes a profit.
 - **Stock is fixed per realm,** with one rotating rare slot that refreshes per descent, not per area entry.
 
-## Merchants and services `[PROPOSED]` (D-012, depends on Q-002)
+## Merchants and services `[APPROVED]` (D-045), details `[PROPOSED]`
 
-Feilheim's existing buildings and characters turn into services. The places and faces stay; what they offer changes.
+The owner approved turning Feilheim's buildings into services: "change the buildings into stores, quest where you get
+tasks, etc" (D-045, answering Q-002). The places and faces stay; what they offer changes, and the portfolio panels go.
 
-| Today (portfolio) | Proposed service | Offers |
+| Today (portfolio) | Service | Offers |
 | --- | --- | --- |
-| Blacksmith (arsenal panel) | **Blacksmith** | Weapons and armour of the realm tier; upgrades; salvage |
-| Guild Hall, Guild Master, quest board (case studies) | **Guild** | Quests and repeatable descent bounties (contracts) |
-| Ancient Library, Archivist, 6 lecterns (skills) | **Library** | Skill respec; lore archive; later an ember-arts trainer |
-| Hall of Memories, memory wisp, portrait (About) | **Hall of Memories** | Memories replayed (boss rematches, P3); the journal of the main story |
-| The Bonfire (contact panel) | **Bonfire** | Kindling (levels); rest |
-| The Old Wanderer | **Travelling merchant** | Rare stock that rotates with your progress; also appears inside descents |
-| — (new) | **General store** in town | Consumables, satchel upgrades, storage |
+| Blacksmith (arsenal panel) | **The Smithy** | Pick tiers, weapons and armour; upgrades; salvage |
+| Guild Hall, Guild Master, quest board (case studies) | **The Guild** | Tasks from the board ([QUEST_SYSTEM.md](QUEST_SYSTEM.md)); descent bounties later (M5) |
+| Ancient Library, Archivist, 6 lecterns (skills) | **The Archive** | Region maps, lore, training; later an ember-arts trainer |
+| Hall of Memories, memory wisp, portrait (About) | **Memories** | Memories replayed (boss rematches, P3), keepsakes, the journal of the main story |
+| The Bonfire (contact panel) | **The Bonfire** | Rest; lost embers raise its light (Kindling only if Q-016 keeps it) |
+| The Cloakwright's stall | **Capes** | As today (D-038) |
+| The Old Wanderer | **Travelling merchant** | Rare stock that rotates with your progress; later also inside the descents |
+| — (new) | **The store** | Everyday goods, building pieces, satchel upgrades, storage; run by the first townsperson brought home |
 
-Other realms bring their own merchants with realm inventories and shop unlocks tied to progress (the directive's
-"progression-based shop unlocks").
+Townsfolk brought home open more services, each in a home the player builds
+([DIGGING_AND_BUILDING.md](DIGGING_AND_BUILDING.md#homes-and-feilheims-restoration-proposed)). Stock unlocks with
+progress (the directive's "progression-based shop unlocks"): each stratum brings new materials and goods.
 
 ## Death and the economy
 
 What is lost on death (unsecured souls, unsecured items) is defined in [ROGUELIKE_SYSTEMS.md](ROGUELIKE_SYSTEMS.md)
-(D-009). The economy assumes the souls you have secured are safe.
+(D-009). The economy assumes the souls you have secured are safe. In the open world, carried souls may fall as an
+Ember Remnant (Q-004, [ROGUELIKE_SYSTEMS.md](ROGUELIKE_SYSTEMS.md#death-in-the-open-world-proposed-q-004)); souls
+already spent are never at risk.
 
 ## Open questions
 
 - D-011: approval of the three currencies.
-- D-012 and Q-002: approval of the hub conversion.
+- The services' details, the store's stock and its prices (D-045 approved the conversion).
+- Q-016: whether souls also buy levels (Kindling), or only goods, upgrades and services.
 - The choice of anti-farming rule, to be validated in M2.

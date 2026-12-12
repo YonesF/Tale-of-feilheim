@@ -331,16 +331,40 @@ approval where rule 2 of CLAUDE.md applies.
 | Registries: `FoeKind` → factory, entity kind → handler | New content without editing the core (TD-004) | `[PARTIAL]` Foe registry & open `FoeKind` `[IMPLEMENTED]` in T-005 (D-025); entity-kind handlers, area registration, `AreaId` and boss wiring remain open |
 | Systems split out of `Game`: player controller, combat resolution, pickups and economy, traps, arena and boss flow, area grid and dynamic tiles, world renderer | Smaller files with clear owners (TD-001) | `[IMPLEMENTED]` All seven splits done (TD-001 paid; `game.ts` is 1,789 lines after T-009, T-010 and T-011): player controller (`src/game/systems/player.ts`, T-006, D-026), combat resolution (`src/game/systems/combat.ts`, T-023, D-027), pickups, drops and urns (`src/game/systems/pickups.ts`, T-024, D-028), traps (`src/game/systems/traps.ts`, T-025, D-029), arena and boss flow (`src/game/systems/arena.ts`, T-026, D-030), area grid and dynamic tiles (`src/game/systems/area.ts`, T-027, D-031) and world renderer (`src/game/systems/render.ts`, T-028, D-032) |
 | `RealmModule` interface: `load()`, `onEnter()`, `update()`, `render()`, `onLeave()`, plus its own state | Realm III and later plug in without touching `Game` (D-015) | Move Aurelheim's arrays and systems behind it |
-| Seeded RNG (`createRng(seed)`), passed down instead of calling `Math.random()` | Reproducible descents and deterministic tests (D-014) | `[IMPLEMENTED]` T-011 (D-014: `src/game/engine/rng.ts`, one stream per game injected via live getters on `World`/`LootHost`/`AreaHost` and `FoeSpawnContext`; `Math.random()` kept only for cosmetics); a stream per descent still to come in M2 (TD-035) |
+| Seeded RNG (`createRng(seed)`), passed down instead of calling `Math.random()` | Reproducible descents and deterministic tests (D-014) | `[IMPLEMENTED]` T-011 (D-014: `src/game/engine/rng.ts`, one stream per game injected via live getters on `World`/`LootHost`/`AreaHost` and `FoeSpawnContext`; `Math.random()` kept only for cosmetics); a stream per descent still to come with the descents in M5 (TD-035) |
 | Save v1 and the storage adapter | Safety for saves; Steam Cloud later (D-016) | `[IMPLEMENTED]` T-003 (`src/game/systems/save.ts`) |
 | Input sources (keyboard, gamepad, touch) feeding one action map, with rebinding | Controller support and configurable controls | `[IMPLEMENTED]` T-010 (D-035: keyboard, touch and standard gamepad feed `Input`'s action map via `engine/gamepad.ts`); rebinding still to come (M8) |
 | Small DOM UI components (list, slider, switch, choice, tabs, focus navigation; grid later) | Inventory, shop and settings screens usable with a controller | `[IMPLEMENTED]` T-009 (`src/game/systems/widgets.ts`, D-034) except the grid (M2 inventory) |
 | String tables (`src/game/i18n/en.ts`) | Localisation-ready (TD-007) | New text first, then a migration pass |
 | A desktop wrapper (Electron is the candidate) with a Steamworks bridge | Steam release (D-013) | The M3 packaging spike; integration in M9 |
 
+### Open-world engine `[PROPOSED]` (D-044)
+
+What a far larger Feilheim to dig into and build on needs from the engine. Each step keeps the existing areas playing
+exactly as before (`npm run measure` exact, the smoke test passing) and is proven in the proving ground (T-060)
+before content is built on it. Design: [design/DIGGING_AND_BUILDING.md](design/DIGGING_AND_BUILDING.md).
+
+| Part | Today | Target | Task |
+| --- | --- | --- | --- |
+| Camera | `cam.y` fixed per area by `camY()`; 15 rows (TD-019) | Follows the wanderer up and down with a dead zone and look-ahead, clamped to the area; 15-row areas keep today's framing | T-053 |
+| Tile storage | `AreaGrid.cells`, one `Uint8Array` of `cols × rows` per area, plus `dyn` | Chunks of 32 × 32 tiles, each with its cells and an edit layer; an area is a grid of chunks | T-054 |
+| Tile caches | `WorldRenderer.buildCaches()` paints one canvas `cols × 16` px wide per area (tiles and back wall) | One cache per chunk, painted when it first nears the view and re-painted only when an edit touches it; far chunks are dropped | T-054 |
+| Terrain edits | None: the terrain is fixed | Digging and placing change a chunk's cells, re-autotile the neighbours and mark the chunk for re-painting; ward stone and warded places refuse edits | T-055 |
+| Light | `Lighting` (`engine/light.ts`) cuts dithered discs from a darkness layer around each light | A coarse light grid per chunk, filled from torches, glowing tiles and the lantern and drawn with the same dither; foes of the dark read it | T-057 |
+| World data | Tile strings written by hand per area in `world/areas.ts` and the realm folders | Set pieces stay written by hand; the deterministic world painter fills the land around them from a fixed seed, and tests pin each chunk's hash | T-059 |
+| Saves | Save v1: flags, relics, souls, chests and the last shrine | Save v2 adds the player's edits per chunk (run-length encoded), placed light and the map seen, with a migration from v1 | T-056, T-058 |
+
+**Budgets** `[VALIDATE]` in T-060's perf scenes, on the development PC and with its CPU throttled 4×
+([production/PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md)):
+
+- Re-painting one chunk after an edit takes under 2 ms, and a frame re-paints at most one chunk.
+- Updating the light grid after an edit takes under 1 ms.
+- The frame budget holds while digging, building and running through the world.
+- A save holding a long session's edits stays under 1 MB in browser storage.
+
 ## Constraints `[LIMITATION]`
 
-- **Areas are one screen tall** (15 rows) and the camera never scrolls vertically (Q-008).
+- **Areas are one screen tall** (15 rows) and the camera never scrolls vertically (TD-019; D-044 lifts it in T-053).
 - **One save,** in browser storage.
 - **Canvas 2D on the main thread,** with no workers. T-012 measured every benchmark scene within budget on the
   development PC and with its CPU throttled 4× ([DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md#performance-baseline)),

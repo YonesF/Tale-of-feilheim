@@ -47,12 +47,14 @@ The tag says where each rule comes from:
 | ID | Rule | Source |
 | --- | --- | --- |
 | R-R1 | Randomness must not break the story, fairness or meaningful progression | `[APPROVED]` |
-| R-R2 | The persistent world (towns, story areas, key items, bosses) is handcrafted and the same every time. Randomness lives in descents | `[PROPOSED]` (D-008) |
+| R-R2 | The world (towns, story areas, key items, bosses, the terrain itself) is handcrafted and the same in every game. Randomness lives in descents, loot and events | `[APPROVED]` (D-043: one handcrafted world first) |
 | R-R3 | Randomness picks from handcrafted pieces (chambers, encounter groups, blessings); it never builds geometry tile by tile | `[PROPOSED]`. Extends today's random spawn `groups` |
-| R-R4 | Random content runs on a seeded generator, so any run can be replayed for testing | `[IMPLEMENTED]` for today's content (T-011, D-014: one seeded gameplay stream per game in `src/game/engine/rng.ts`); per-descent seeds arrive with M2's descents (TD-035) |
+| R-R4 | Random content runs on a seeded generator, so any run can be replayed for testing | `[IMPLEMENTED]` for today's content (T-011, D-014: one seeded gameplay stream per game in `src/game/engine/rng.ts`); per-descent seeds arrive with the descents in M5 (TD-035) |
 | R-R5 | A run can never become unwinnable. Every random layout keeps a path to the exit and safe respawn points (R-C5) | `[PROPOSED]` |
 
 ## 5. Every realm is a destination
+
+Under D-043 the realms are the regions and strata of one far larger Feilheim; these rules apply to each of them.
 
 | ID | Rule | Source |
 | --- | --- | --- |
@@ -89,3 +91,18 @@ The tag says where each rule comes from:
 | R-X2 | Menus and panels pause the game, and so does a hidden tab | `[IMPLEMENTED]` |
 | R-X3 | Teach by doing: a control tip appears once and disappears when the move has been used | `[IMPLEMENTED]` the `tip` with its `done()` check in `game.ts` |
 | R-X4 | Loading and failures are visible and recoverable. A load error offers a way back | `[IMPLEMENTED]` `src/main.ts` |
+
+## 9. The open world
+
+The rules of a world that is explored, dug into and built on (D-043, D-044). Details:
+[design/EXPLORATION.md](design/EXPLORATION.md) and [design/DIGGING_AND_BUILDING.md](design/DIGGING_AND_BUILDING.md).
+
+| ID | Rule | Source |
+| --- | --- | --- |
+| R-E1 | Every gate has more than one key: a technique or tool, digging or building, or knowledge. Only the story's wards have one key, and the world names it | `[PROPOSED]` (D-043; the directive's player freedom) |
+| R-E2 | No self-trap: from anywhere the wanderer can dig or build out, or return to the last shrine | `[PROPOSED]` (D-044) |
+| R-E3 | The story's places are warded: shrines and their ground, boss arenas, doors, memories, the old town's buildings and the story's set pieces are never dug or built into | `[PROPOSED]` (D-044) |
+| R-E4 | Every screen gives the eye something: a reward, a hint, or a view of somewhere not yet reached | `[PROPOSED]` (the directive's exploration and curiosity) |
+| R-E5 | No upgrade needs repeated content: rewards are placed by hand and finite | `[PROPOSED]`, extends R-P4 |
+| R-E6 | The map shows only what the wanderer has seen, and travel reaches only kindled shrines. Tightens R-W4 | `[PROPOSED]` (D-043) |
+| R-E7 | Foes of the dark wake only in the dark, and light the player places stays lit, so a lit place is safe | `[PROPOSED]` (D-044) |

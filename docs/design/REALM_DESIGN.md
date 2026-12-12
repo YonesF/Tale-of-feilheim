@@ -9,6 +9,11 @@ realms sit in the world: [WORLD_BUILDING.md](WORLD_BUILDING.md). For a new realm
 A **realm** is a themed region with a settlement, wilds, a dungeon and a boss. A **memory realm** (like Aurelheim) is
 a shorter, story-led variant without a settlement economy.
 
+Under D-043 and D-044 the realms become the regions and strata of one far larger Feilheim
+([WORLD_BUILDING.md](WORLD_BUILDING.md#target-world-feilheim-far-larger-approved-direction-d-043-d-044-details-proposed)).
+Each region keeps the components below, except that Feilheim is the settlement for all of them; Aurelheim stays a
+memory realm `[PROPOSED]`.
+
 ### Required components
 
 | Component | Full realm | Memory realm | Notes |
@@ -60,11 +65,12 @@ realm: enemies do not scale to the player (R-D2).
 
 ### Realm I: Feilheim and the Hollow Crypt `[PARTIAL]`
 
-The candidate for the vertical slice (D-019).
+The vertical slice (D-019). Under D-043 the slice is Feilheim above and below: the town, its surface and the
+Undercroft around the crypt.
 
 | Component | State |
 | --- | --- |
-| Settlement | `[PARTIAL]` The town exists (4 buildings, 3 NPCs, a crow), but its services are portfolio panels (Q-002) |
+| Settlement | `[PARTIAL]` The town exists (4 buildings, 3 NPCs, a crow), but its services are portfolio panels; D-045 turns them into services |
 | Identity | `[IMPLEMENTED]` Moonlit dark fantasy, fog, parallax, dithered crypt light |
 | Lore | `[IMPLEMENTED]` The Ember Order and the Guardian (5 tablets) |
 | Enemies | `[PARTIAL]` 2 types (Restless Skeleton, Cursed Crow) and a training dummy. No elites |
@@ -93,7 +99,9 @@ The candidate for the vertical slice (D-019).
 
 ### Future realm seeds `[PROPOSED]` (names are placeholders)
 
-These seeds come from hooks already in the game. None of them is approved content.
+These seeds come from hooks already in the game. None of them is approved content. Under D-043 each has a place in
+the one world `[PROPOSED]`: the Gate Below is the deepest stratum, the land beyond the Forgotten Road is the Barrow
+Moor, and the Crimson Court's question, where the corruption came from, is answered in the Gate Below.
 
 | Seed | Hook in the existing game | Kind |
 | --- | --- | --- |

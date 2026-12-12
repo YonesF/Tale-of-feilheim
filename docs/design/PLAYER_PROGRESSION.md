@@ -94,8 +94,31 @@ Relics become items with **limited relic slots** (two at first, a third later). 
 then becomes a build decision (R-P3). The four existing relics keep their effects. This changes how existing relics
 behave (all are always active today), so it needs the owner's approval: D-021.
 
+## Growth in the open world `[PROPOSED]` (D-043, Q-016)
+
+Under D-043 the wanderer grows mainly from what they find and master, not from souls spent on levels. Every kind of
+growth shows in how the wanderer moves, fights or lights the dark (R-P5), and every source is placed by hand and
+finite (R-E5). Where each is found: [EXPLORATION.md](EXPLORATION.md#what-rewards-curiosity-proposed).
+
+| Growth | Found | What it gives | Takes the place of |
+| --- | --- | --- | --- |
+| **Remembered techniques** | Memories, bosses, story places | New ways to move and fight: Wall Leap, Plunge, Ember Leap, Chain Hook, Ember Glide, Memory Sight | Grace |
+| **Heart shards** | Hidden across the world; four make a heart | Max health | Vigor |
+| **Ember vessels** | Hidden, often in dark or deep places | Ember for skills and ember arts (D-020) | Ember |
+| **Tools and weapons** | The Smithy, from found ore and materials | Pick tiers that dig harder rock; weapon upgrades | Might |
+| **Relics** | Chests, bosses, secrets | Passives in limited slots (D-021) | — |
+| **The lantern's flame** | Lost embers carried home to the Bonfire | A wider light, then light that holds foes of the dark back | — |
+
+- **Souls** buy goods, upgrades, building pieces and services in Feilheim; they stop being experience. Purchases are
+  still trade-offs, and souls keep their sinks (R-P4).
+- **Why:** growth that is found rewards exploring, not grinding (R-E5), and it shows in play rather than in the HUD
+  (R-P5). Kindling would make souls the fastest way to power and send players back over cleared ground to farm them.
+- **Kept from the framework above:** relics, gear and mastery. The per-run row moves to the descents (M5). The
+  attributes and Kindling stay recorded in D-022 in case the owner prefers them (Q-016).
+
 ## Open questions
 
+- Q-016: growth from discovery (above) or Kindling (D-022).
 - Q-005: the number scale. Hearts, heart fragments and the Vigor values depend on it.
 - D-022: souls as experience, or separate experience.
 - Q-013: what to do with the three portfolio achievements.

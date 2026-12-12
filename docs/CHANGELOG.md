@@ -3,6 +3,42 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: The open-world direction (T-052)
+
+### Added
+
+- `docs/design/EXPLORATION.md`: the exploration cycle, three keys to every lock, the remembered techniques, what
+  rewards curiosity, secrets in layers, the map and travel, surprise, loops, replay, what the game takes from
+  successful games, and how to tell that it works.
+- `docs/design/DIGGING_AND_BUILDING.md`: materials and pick tiers, tools and controls, the digging rules, building,
+  light and darkness, homes and Feilheim's restoration, fairness and safety, and what is saved.
+- D-043 (the open-world direction), D-044 (Feilheim far larger, to dig into and build on) and D-045 (the town's
+  buildings become services), from the owner's directive and quiz of 2026-12-12. They answer Q-003, Q-008 and Q-002.
+  Q-016 asks about growth from discovery in place of Kindling.
+- Rules R-E1–R-E7 for the open world (`docs/CORE_DESIGN_RULES.md`, section 9).
+
+### Changed
+
+- `docs/PROJECT_VISION.md`: the directive's thirteen philosophies as the pillars; the genre position, approved, as an
+  open-world Metroidvania you can dig into and build on; the player fantasy, audience, non-goals and technical vision.
+- `docs/GAME_DESIGN_DOCUMENT.md`: the high concept, world structure, loops, systems map, what persists, UI,
+  onboarding and scope guard for the open world.
+- `docs/design/WORLD_BUILDING.md`: the target world, Feilheim far larger in strata where deeper is older; W-2 and W-5.
+- `docs/DEVELOPMENT_ROADMAP.md` and `docs/CURRENT_TASKS.md`: re-planned (D-043). M2 first builds the world engine
+  (T-053–T-060, queued), then the slice; M3–M6 re-scoped. D-008, D-012, D-018 and D-019 superseded.
+- Docs: `docs/DECISION_LOG.md`, `docs/CORE_DESIGN_RULES.md` (R-R2 approved), `docs/TECHNICAL_ARCHITECTURE.md` (the
+  open-world engine), `docs/TECHNICAL_DEBT.md` (TD-019 approved for T-053), `docs/SYSTEM_DEPENDENCIES.md`,
+  `docs/DEVELOPMENT_STATUS.md`, `docs/READING_ROADMAP.md`, `docs/INDEX.md`, `docs/templates/REALM_TEMPLATE.md`,
+  the design docs `ROGUELIKE_SYSTEMS` (death in the open world), `REALM_DESIGN`, `PLAYER_PROGRESSION` (growth in the
+  open world), `SKILL_TREE` (class skills as tools), `STORY_AND_LORE` (deeper is older), `ECONOMY_AND_MERCHANTS`,
+  `QUEST_SYSTEM` and `CRAFTING_AND_UPGRADES`, `CLAUDE.md` and `docs/CHANGELOG.md`.
+
+### Verified
+
+- Docs only: `git diff --stat` lists 26 Markdown files and nothing else.
+- `npm run check`: clean. `npm test`: 214/214 pass.
+- Markdown links: all 495 local links, 159 of them to anchors, resolve.
+
 ## 2026-12-12: "Start your adventure" redrawn in pixels (T-051)
 
 ### Added

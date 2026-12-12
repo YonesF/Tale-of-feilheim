@@ -43,6 +43,8 @@ during each milestone, and what to look up only when needed. Every session also 
 | Document | Single source of truth for |
 | --- | --- |
 | [WORLD_BUILDING.md](design/WORLD_BUILDING.md) | World structure, how places connect, the atlas of existing areas |
+| [EXPLORATION.md](design/EXPLORATION.md) | Exploring the open world: gates and their keys, remembered techniques, rewards, secrets, the map and travel, loops and replay |
+| [DIGGING_AND_BUILDING.md](design/DIGGING_AND_BUILDING.md) | Digging and building: materials, tools, the rules, light and darkness, homes and the town's restoration, fairness, what is saved |
 | [REALM_DESIGN.md](design/REALM_DESIGN.md) | The reusable realm framework, the realm roster and how complete each realm is |
 | [COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md) | Player combat: moves, timings, damage, hit rules, game feel |
 | [PLAYER_PROGRESSION.md](design/PLAYER_PROGRESSION.md) | Relics, levels, attributes, permanent progression, achievements |

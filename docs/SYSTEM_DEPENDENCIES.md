@@ -165,6 +165,12 @@ flowchart LR
 | 15 | Crafting and materials | Upgrades, loot | Deepens the economy after it is proven in M2 |
 | 16 | Desktop packaging spike | Save adapter, input | Proves the Steam path early (M3); the integration itself waits for M9 |
 
+`[PROPOSED]` (D-043, D-044) The open-world re-plan puts the world engine first in M2. The vertical camera (T-053)
+comes first; the chunked tile world (T-054) is needed by digging and placing (T-055), light (T-057) and the world
+painter (T-059); Save v2 (T-056) needs the edits, and the explored map and travel (T-058) need Save v2. The proving
+ground (T-060) needs them all. Orders 9–12 follow in M2's second stage, where building, homes and the town's services
+also need digging and placing, quests and the item model. Descent assembly (order 13) moves to M5.
+
 ## External dependencies
 
 | Dependency | Used for | Status |

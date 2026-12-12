@@ -3,38 +3,38 @@
 The live state of the project. Update it at the end of every session that changes something. The dated audit of the
 starting point is [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 
-**Last updated: 2026-12-10**
+**Last updated: 2026-12-12**
 
 ## Where we are
 
 | Item | State |
 | --- | --- |
-| Current phase | **Phase 1 (M1, Core foundation) in progress.** T-001, T-015, T-002–T-012, T-013, T-016, T-018, T-019, T-020 and T-023–T-051 done (TD-001/TD-006/TD-018/TD-021/TD-022/TD-031/TD-036 paid, BUG-001, BUG-002, BUG-003 and BUG-005 fixed, D-014, D-034, D-035 and D-036 implemented), and all nine M1 acceptance criteria are met; M1's P2 clean-ups are done, and the two P3 tasks left (T-014, T-017) wait on the owner |
-| Last change | T-051: "Start your adventure" redrawn in pixels: no boxed panel, the wanderer on a lit altar beside one panel of pixel tiles, every field naming its choice, fitting 1280 × 720 (D-042, [feature doc](features/T-051-start-screen.md)) |
-| Before that | T-050: Aurelheim's backdrops repainted in the same positions: seamless layers, faceted snow peaks, the Sun Cathedral on the far cliff, the sun in view, a sky-blue palace (D-041, [feature doc](features/T-050-aurelheim-backdrops.md)) |
+| Current phase | **Phase 1 (M1, Core foundation) in progress.** T-001, T-015, T-002–T-012, T-013, T-016, T-018, T-019, T-020 and T-023–T-052 done (TD-001/TD-006/TD-018/TD-021/TD-022/TD-031/TD-036 paid, BUG-001, BUG-002, BUG-003 and BUG-005 fixed, D-014, D-034, D-035 and D-036 implemented), and all nine M1 acceptance criteria are met; M1's P2 clean-ups are done, and the two P3 tasks left (T-014, T-017) wait on the owner. The open-world direction is approved (D-043–D-045), and M2's first stage is queued |
+| Last change | T-052: the open-world direction recorded: one far larger Feilheim to explore, dig into and build on, opened by abilities and knowledge, with descents later behind the Gate Below; the town's buildings become services; the roadmap re-planned (D-043–D-045, [design/EXPLORATION.md](design/EXPLORATION.md), [design/DIGGING_AND_BUILDING.md](design/DIGGING_AND_BUILDING.md)). Docs only |
+| Before that | T-051: "Start your adventure" redrawn in pixels: no boxed panel, the wanderer on a lit altar beside one panel of pixel tiles, every field naming its choice, fitting 1280 × 720 (D-042, [feature doc](features/T-051-start-screen.md)) |
 | Version control | **Local git repository on `main`** (D-023; no remote). `.gitattributes` enforces LF in the index and marks binary files |
-| Waiting on the owner | Q-001–Q-005, Q-007–Q-013, Q-015 in [DECISION_LOG.md](DECISION_LOG.md#open-questions) (Q-006, Q-014, D-014, D-016 and D-025–D-035 resolved). Urgent: Q-002–Q-005 before M2. In order: [READING_ROADMAP.md](READING_ROADMAP.md#stage-2-decide-what-unblocks-the-work-now-the-owner) |
-| Next task | None queued in M1: T-014 waits on Q-013 and T-017 on the owner's choice (TD-014), in [CURRENT_TASKS.md](CURRENT_TASKS.md); M2 waits on Q-002–Q-005 |
+| Waiting on the owner | Q-001, Q-004, Q-005, Q-007, Q-009–Q-013, Q-015 and Q-016 in [DECISION_LOG.md](DECISION_LOG.md#open-questions) (Q-002, Q-003, Q-006, Q-008, Q-014, D-014, D-016 and D-025–D-035 resolved). Urgent: Q-004, Q-005 and Q-016 before M2's second stage. In order: [READING_ROADMAP.md](READING_ROADMAP.md#stage-2-decide-what-unblocks-the-work-now-the-owner) |
+| Next task | T-053, the vertical camera and taller areas (D-044), then T-054–T-060, M2's first stage, in [CURRENT_TASKS.md](CURRENT_TASKS.md). T-014 waits on Q-013 and T-017 on the owner's choice (TD-014) |
 
 ## System status
 
 | System | Status | Changes in |
 | --- | --- | --- |
-| Engine (loop, input, gamepad, rng, renderer, physics, feel, light, particles) | `[IMPLEMENTED]`, keyboard, touch and standard gamepad input sources (T-010, D-035) and seeded gameplay RNG (`engine/rng.ts`, T-011, D-014) done | M2: per-descent RNG stream (TD-035); M8: rebinding |
+| Engine (loop, input, gamepad, rng, renderer, physics, feel, light, particles) | `[IMPLEMENTED]`, keyboard, touch and standard gamepad input sources (T-010, D-035) and seeded gameplay RNG (`engine/rng.ts`, T-011, D-014) done | M2: vertical camera, chunked world, light grid (T-053, T-054, T-057); M5: per-descent RNG stream (TD-035); M8: rebinding |
 | Player combat and movement | `[IMPLEMENTED]`, data in `src/game/data/` (T-004), `PlayerController` in `systems/player.ts` (T-006, D-026), `PlayerCombat` in `systems/combat.ts` (T-023, D-027), `Traps` in `systems/traps.ts` (T-025, D-029), `BossArena` in `systems/arena.ts` (T-026, D-030), class skills in `systems/skills.ts` (T-048, D-039) | M3: abilities |
 | Enemies (6 types) and bosses (2) | `[IMPLEMENTED]`, `FoeRegistry` in `combat/registry.ts` (T-005, D-025), Guardian flow in `BossArena` (`systems/arena.ts`, T-026, D-030) | M2: elites, mini-boss, realm modules (Aldric & `wireBoss`) |
-| Areas: kingdom, 3 interiors, crypt, Aurelheim | `[IMPLEMENTED]`, grid and dynamic tiles in `AreaGrid` (`systems/area.ts`, T-027, D-031), world rendering and caches in `WorldRenderer` (`systems/render.ts`, T-028, D-032) | M2: hub services, descent chambers |
-| Shrines, death, respawn, blessings | `[IMPLEMENTED]` | M2: D-009 rules, blessing choice |
+| Areas: kingdom, 3 interiors, crypt, Aurelheim | `[IMPLEMENTED]`, grid and dynamic tiles in `AreaGrid` (`systems/area.ts`, T-027, D-031), world rendering and caches in `WorldRenderer` (`systems/render.ts`, T-028, D-032) | M2: taller areas, digging and building, the proving ground (T-053–T-060), town services (D-045); M5: descent chambers |
+| Shrines, death, respawn, blessings | `[IMPLEMENTED]` | M2: travel between kindled shrines (T-058), death per Q-004; M5: blessing choice |
 | Relics | `[IMPLEMENTED]`, `Loot` in `systems/pickups.ts` (T-024, D-028) | M2: become items |
 | Souls | `[PARTIAL]`, `Loot` in `systems/pickups.ts` (T-024, D-028); first sink: capes at the Cloakwright's stall (`systems/wardrobe.ts`, T-046, D-038) | M2: economy |
-| Saving | `[IMPLEMENTED]`, Save v1 (`systems/save.ts`, D-016) | M2+: version bump & migration for new fields |
+| Saving | `[IMPLEMENTED]`, Save v1 (`systems/save.ts`, D-016) | M2: Save v2 for terrain edits (T-056); later: version bump & migration for new fields |
 | Achievements | `[PARTIAL]`, 3 unreachable | M9: Steam |
 | UI: HUD, dialogue, panels, map, help, pause menu, settings, components, touch, prompts | `[IMPLEMENTED]` (pause menu & settings in `systems/pause.ts`, components in `systems/widgets.ts`, device-aware prompts in `systems/prompts.ts`; gamepad drives every panel and menu via `GameUI.padNav()`; T-009, T-010, D-034, D-035) | M2: inventory grid & main menu; M8: Steam Input glyphs & TD-034 |
 | Audio: effects, wind, Aurelheim music, 4 volume buses | `[PARTIAL]`, four volume sliders (`master`, `music`, `effects`, `ambience`) in `sound.ts` / `settings.ts` (T-009; listening `[VALIDATE]`) | M2: Feilheim music |
 | Pause menu and settings | `[IMPLEMENTED]` (`systems/pause.ts`, `scripts/settings.ts`; T-009, D-034) | M8: text size & rebinding |
 | Gamepad | `[IMPLEMENTED]` (`engine/gamepad.ts`, `systems/prompts.ts`, `GameUI.padNav()`; T-010, D-035; real controller `[VALIDATE]`) | M8: Steam Input glyphs, Steam Deck verification & rebinding |
 | Main menu | `[IMPLEMENTED]` (`index.html`, `src/main.ts`, `systems/title.ts`; T-047, D-037) | M2: save slots |
-| Items, inventory, merchants, upgrades, quests, levels | Missing | M2 |
+| Items, inventory, merchants, upgrades, quests, levels | Missing | M2's second stage (levels: Q-016) |
 | Skills, attributes, crafting | `[PARTIAL]`: one signature skill per class (`data/skills.ts`, `systems/skills.ts`, T-048, D-039); no tree, attributes or crafting | M3 |
 
 ## Last verification

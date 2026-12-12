@@ -20,7 +20,7 @@ says "Wake up."
   Blacksmith.
 - **Portfolio heritage:** the Old Wanderer introduces it as "the realm of Yones Feili", whose houses keep "a part of
   his story". The kingdom's name comes from the developer's surname (Feili + -heim). Whether to keep that frame is
-  Q-001 and Q-002.
+  Q-001; the portfolio introduction goes with the panels (D-045).
 
 ### The Ember Order (the Hollow Crypt)
 
@@ -88,6 +88,32 @@ says "Wake up."
 | I. Embers | Wake in Feilheim; descend; lay the Guardian to rest; the first memory (Aurelheim) shows the wanderer's past and the face of the false light |
 | II. Roads | Restore Feilheim's services. Travel the Forgotten Road to new realms whose rulers bargain with the same crimson radiance; each boss opens a memory that returns a piece of the wanderer |
 | III. The gate below | Learn that the radiance is what the Ember Order held back. Rekindle the Order's flame and descend through the gate to face its source. The ending depends on what the wanderer chose to remember |
+
+## Deeper is older `[PROPOSED]` (D-043, D-044)
+
+The open world puts the story in the ground. Each stratum under Feilheim is an older era, so digging down is the
+wanderer remembering ([WORLD_BUILDING.md](WORLD_BUILDING.md#deeper-is-older)).
+
+| Stratum | Era | What the player learns there |
+| --- | --- | --- |
+| The surface | Now: Feilheim, half buried and half empty | Who is left, and who is lost |
+| The Undercroft | Feilheim's founding and the Ember Order | How the Order came to hold the gate, and how its flame went out |
+| The Buried Kingdom | Aurelheim at its fall | How Aldric's light failed and the kingdom sank, and what its captain did |
+| The Gate Below | Before the kingdoms | What the crimson radiance is, and what it wants |
+
+Proposed answers to four of the open mysteries, for the owner to accept, change or keep open:
+
+- **1, the gate below:** the deepest stratum, where the crimson radiance rises. The Ember Order built the gate to
+  keep it down, and their flame was what held it shut.
+- **2, the crimson corruption:** the radiance from below, which gives light in return for obedience. Aldric drew on
+  it and called it his own.
+- **3, the fall:** when Aldric's borrowed light failed, Aurelheim sank into the earth. Its captain led those who would
+  not kneel; they built Feilheim on the ruin and became the Ember Order, sworn to hold the gate. The captain's flame
+  was the last to go out, and they woke ages later as a wanderer with no past.
+- **5, the memories:** the Order were the captain's own people. Where one of them is laid to rest, what they
+  remembered of the captain is set free.
+- **The acts become a descent:** Act I is the surface and the Undercroft, Act II the Buried Kingdom and the town's
+  restoration, Act III the Gate Below. Mysteries 4 and 6 stay open for the owner.
 
 ## Writing rules
 

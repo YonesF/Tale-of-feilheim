@@ -1,7 +1,7 @@
 # Roguelike systems
 
 Single source of truth for death and respawn, descents (runs), blessings and curses, randomness, and what persists
-across runs. Genre position: [../PROJECT_VISION.md](../PROJECT_VISION.md#genre-position-proposed-d-008-waiting-for-approval).
+across runs. Genre position: [../PROJECT_VISION.md](../PROJECT_VISION.md#genre-position-approved-d-043-d-044).
 Rules: R-R1–R-R5 in [../CORE_DESIGN_RULES.md](../CORE_DESIGN_RULES.md#4-randomness-serves-replay-never-the-story).
 
 ## Today `[IMPLEMENTED]`
@@ -57,16 +57,20 @@ play give the same game. Particles, sound and props' idle animation stay on `Mat
 
 ## Proposed design `[PROPOSED]` (D-008, D-009, D-014)
 
+**Moved to M5 by D-043.** The open world comes first. The descents below become its optional, replayable layer
+behind the Gate Below, reached late in the game, and the crypt stays a handcrafted dungeon inside the Undercroft.
+Death in the open world is [further down](#death-in-the-open-world-proposed-q-004).
+
 ### Two layers
 
 | Layer | What it is | Randomness | Death |
 | --- | --- | --- | --- |
-| **Persistent world** | Towns, wilds, story areas, memories | None (R-R2) | Respawn at the last shrine; **nothing lost** (today's rule, kept) |
-| **Descents** | Each realm's dungeon, run from its first shrine to its boss chamber | Seeded: chambers, encounters, elites, blessings, events, loot | Defined below (D-009, waiting for Q-004) |
+| **Persistent world** | Feilheim above and below: the town, the surface, the strata, memories | None (R-R2) | Respawn at the last shrine; **nothing found is lost**, and carried souls wait as an ember if Q-004 agrees ([further down](#death-in-the-open-world-proposed-q-004)) |
+| **Descents** | Behind the Gate Below (M5), each run from its first shrine to its boss chamber | Seeded: chambers, encounters, elites, blessings, events, loot | Defined below (D-009, waiting for Q-004) |
 
-### Building a descent (M2 v1, M5 depth)
+### Building a descent (M5)
 
-- **The chamber is the unit:** a handcrafted room 1–3 screens wide and 15 rows tall (until Q-008), with marked
+- **The chamber is the unit:** a handcrafted room 1–3 screens wide and 1–2 screens tall (D-044), with marked
   entry and exit connectors, spawn groups and optional reward slots. Chambers come in pools: combat, trap, treasure,
   shrine, event, elite.
 - **Fixed anchors:**
@@ -119,10 +123,29 @@ stay challenging (R-D2).
 
 `[PARTIAL]` Today every game rolls a 32-bit seed (`src/game/engine/rng.ts`, T-011): dev builds can replay one with
 `?seed=`, and `window.__game.seed` shows it. A seed per descent, shown on the end screen and recorded in bug reports,
-comes with M2's descents (TD-035). A seed you can type in yourself, and daily seeds, stay P4.
+comes with the descents in M5 (TD-035). A seed you can type in yourself, and daily seeds, stay P4.
+
+## Death in the open world `[PROPOSED]` (Q-004)
+
+Under D-043 most of the game is the open world, so death there needs the weight the descents were meant to carry,
+without ever costing what the player has found or built. Today death costs only time ([above](#death)).
+
+- **Always kept:** everything found and learned (techniques, tools, heart shards, relics, the materials in the bag),
+  the terrain the player dug and built, placed light, the map, the townsfolk at home and beaten bosses.
+- **The Ember Remnant:** the souls the wanderer carries fall as a glowing ember where they died. Touching it returns
+  them all. Dying again before reaching it lets the old ember fade, with its souls. Souls already spent are never at
+  risk.
+- **Respawn:** at the last shrine rested at, as today, with health refilled; foes placed by hand reset.
+- **Fair to reach:** the ember never falls where it cannot be reached. In a spike pit, a void or a sealed arena it
+  moves to the last safe ground the wanderer stood on. The map marks it, and it glows through the dark.
+- **Assist:** an option keeps souls on death (Q-015), for players who want to explore without the risk. It locks
+  nothing.
+- **Why:** it gives every outing a stake and a reason to go back, fits the ember motif, and only ever costs souls not
+  yet spent: never progress and never building work (R-X1).
+- **Unchanged:** spike pits and Aurelheim's scripted defeat stay as they are today.
 
 ## Dependencies
 
 Seeded RNG is done (T-011, D-014; a stream per descent is TD-035). Still needed: registries (TD-004), the realm module
 interface (D-015), the item model and inventory (for unsecured items), and save v1 (to record descent state for resuming
-after a crash).
+after a crash). Death in the open world needs Save v2 (T-056) to keep the ember's place and the map (T-058) to mark it.

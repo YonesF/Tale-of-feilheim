@@ -11,6 +11,12 @@ RPG adventure for an eventual release on Steam. It should have meaningful progre
 world-building, loot and long-term replayability: a game players spend dozens to hundreds of hours in. This is a
 long-term commercial indie project, not a prototype. It grows step by step from the existing game.
 
+The owner's open-world directive (2026-12-12) set the shape of that game: a deeply immersive, rewarding 2D pixel-art
+open-world adventure that players want to return to. It draws on atmospheric Metroidvanias, open-world sandbox
+adventures and exploration-driven indie games, with an identity of its own; genuine enjoyment and intrinsic
+motivation come before retention tricks, and quality before quantity. In a quiz the owner chose one far larger
+Feilheim to explore, dig into and build on (D-043, D-044).
+
 ## The game today `[IMPLEMENTED]`
 
 A 2D side-scrolling pixel-art action-platformer. A wanderer wakes in the moonlit kingdom of **Feilheim** and walks its
@@ -39,50 +45,53 @@ them.
 
 ## Design pillars `[APPROVED]`
 
-These are the directive's pillars, and what each means for this game. The gaps are tracked in the roadmap.
+The open-world directive (2026-12-12) gives thirteen design philosophies. They replace the pillars of 2026-12-07,
+which they include. What each means for this game, and what already serves it; the gaps are tracked in the roadmap.
 
-| Pillar | In Tale of Feiliheim | Already there |
+| Philosophy | In Tale of Feiliheim | Already there |
 | --- | --- | --- |
-| Deep, rewarding RPG progression | Builds come from equipment, abilities and relics. You can see that you grew stronger in how you fight, not only in the numbers | Four relics. Nothing else persists |
-| Meaningful roguelite replayability | Descents (dungeon runs) change on every run: encounters, boons, layouts and rewards | Random spawn groups, a random blessing and a random relic order per descent |
-| Progressive, interconnected world | Realms are reached through Feilheim and through memories. Each one changes what you know about the others | Feilheim → Crypt → Aurelheim (a memory) → back to Feilheim |
-| Challenging but fair combat | Every attack has a readable wind-up and a punish window. Difficulty grows through mechanics, not just bigger numbers | A rule in `src/game/combat/foes.ts`, enforced by the tests |
-| Rewarding exploration | Secrets, shortcuts, lore and loot off the main path | The illusory wall, the hollow wall, relic chests, lore tablets |
-| Equipment and customisation | Gear and abilities that change how you play, not only your stats | None |
-| Unique environments, enemies, bosses | Each realm has its own palette, tiles, enemies, music and boss | The crypt against Aurelheim; the Guardian against Aldric |
-| Atmosphere and visual consistency | One art direction with a palette per realm, dithered light, procedural sound | Strong. See the production docs |
-| Long-term engagement | Endgame and replay modes on top of a complete core game | None |
-| Commercial quality | Steam features, settings, controller support, stability | The feel is polished; platform features are missing |
-| Player freedom, build diversity | Several viable builds, chosen and changed in the world | None |
+| Exploration and curiosity | Every screen holds something to notice; landmarks seen from afar pull the player on; secrets reward a second look | The illusory wall, the hollow wall, the crow's hint |
+| Meaningful progression | Growth shows in how you move and fight: techniques, tools, a brighter lantern, relics | Four relics, a skill for each class |
+| Player freedom | Three keys to every lock: a technique, digging or building, or knowledge | Four classes, each with its own skill |
+| Rewarding gameplay loops | Short (a find), medium (a shrine, a shortcut, a task) and long (Feilheim restored, the memories recovered) | Shrines, chests, souls, capes |
+| Atmosphere and identity | The moonlit present over the buried past; ember against false light; all of it painted by code | Strong: two realms with their own palettes, light and sound |
+| Discovery and unpredictability | Wanderers, rare foes, crimson tides and secrets in layers, seeded and never against the story | Random spawn groups, the blessing |
+| Satisfying game feel | Tight movement, readable hits, digging that feels good | Hitstop, shake, slow motion, particles, coyote time, a jump buffer |
+| Challenge and mastery | Fair, readable foes; harder optional places and bosses; assists for access | The fairness rules (R-C1–R-C9), two bosses |
+| World depth | Every stratum an era with its own history, people and secrets | Tablets, decrees, the medallion, the Guardian's tragedy |
+| Organic progression | Growth from what you find and master, never from grinding | — |
+| Emotional investment | Townsfolk you bring home, a town that changes, a past you remember | The Guardian, Aldric, the medallion |
+| Replayability | Classes, routes, secrets, New Game Plus and the Gate Below's descents | Four classes, random spawn groups |
+| Quality over quantity | One world, built and proven in slices before it grows | The polish of the existing feel |
 
-## Genre position `[PROPOSED]` (D-008, waiting for approval)
+## Genre position `[APPROVED]` (D-043, D-044)
 
-**An action-platformer RPG with roguelite descents.**
+**An open-world Metroidvania you can dig into and build on.**
 
-- **Persistent, handcrafted world.** Towns, NPCs, quests, story progress and character progression persist. Death
-  sends you back to your last shrine, as it already does.
-- **Roguelite descents.** Each realm has a dungeon assembled from handcrafted chambers. Its encounters, blessings and
-  curses and its rewards vary per run, and it asks for risk-versus-reward choices. What a descent loses on death is
-  defined in [design/ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md).
-- **Why:** it keeps what the game already is (handcrafted areas, scripted story moments, respawning at checkpoints).
-  It puts randomness where it costs the story least, and builds on the descent rules that already exist (a fresh
-  blessing and re-rolled spawn groups on every descent).
-- **Rejected:** a pure roguelike (permadeath, procedural world), because it throws away the handcrafted world and the
-  story. A linear RPG, because it fails the replayability pillar.
+- **One far larger Feilheim.** A handcrafted, interconnected world, the same for every player, opened by remembered
+  techniques and by knowledge ([design/EXPLORATION.md](design/EXPLORATION.md)).
+- **Dig and build.** The land can be dug through and built on, except the story's warded places. Light claims the
+  dark, and homes bring Feilheim's people back ([design/DIGGING_AND_BUILDING.md](design/DIGGING_AND_BUILDING.md)).
+- **Descents later.** Seeded, replayable descents stay as an optional layer behind the Gate Below, reached late in
+  the game ([design/ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md)).
+- **Why:** it keeps what the game already is (handcrafted areas, scripted story moments, shrines, readable combat),
+  gives exploring and freedom the room the directive asks for, and turns the game's motifs into mechanics: the ember
+  lights the dark, and memory is dug up layer by layer.
+- **Replaced:** D-008's position of 2026-12-07, an action-platformer RPG with roguelite descents at its centre.
 
 ## Player fantasy `[PROPOSED]`
 
-You are a wanderer who has forgotten who they were. You rekindle what others let go out: your own past, the faith of
-a broken town, and the memories of the kingdoms that fell before it. One descent at a time, you grow from a lone
-ember into the flame that holds the gate.
+You wake with no past in a dark, half-buried kingdom. With a lantern and a pick you dig down through its layers of
+history, light what was dark, bring its lost people home, and remember who you were. The deeper you dig, the older
+the memory.
 
 ## Audience and platform `[PROPOSED]`
 
 - **Platform:** PC on Steam, keyboard and mouse or controller. Steam Deck is a target device `[VALIDATE]` (input,
   performance, text size).
-- **Players:** fans of 2D Souls-like action games, metroidvanias and action roguelites who like readable, skill-based
-  combat and building a character.
-- **Session shape:** a descent fits in 20–40 minutes; a realm takes a few hours `[VALIDATE]` in vertical-slice
+- **Players:** fans of 2D Souls-like action games, metroidvanias and sandbox games who like readable, skill-based
+  combat, finding things out for themselves, and making a place their own.
+- **Session shape:** an outing from Feilheim and back fits in 20–60 minutes `[VALIDATE]` in vertical-slice
   playtests.
 - **Language:** English at launch, with the text kept localisation-ready (Q-009).
 
@@ -90,7 +99,9 @@ ember into the flame that holds the gate.
 
 - No multiplayer or online services beyond Steam achievements and Steam Cloud.
 - No switch to another engine or to 3D (D-007).
-- No procedural overworld. Procedural generation stays inside descents.
+- No random overworld. The world is the same for every player (R-R2); random generation stays inside descents.
+- No survival meters: no hunger, thirst or tool wear. Darkness is the only pressure, and light answers it.
+- No growth by grinding: no upgrade needs repeated content (R-E5).
 - No monetisation beyond the purchase price.
 - No attribute, currency or item category without a clear gameplay purpose. This is the directive's own rule.
 
@@ -102,13 +113,16 @@ Details and reasons: [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#targe
 - Content as typed data: areas, foes, items, quests and realms live in data modules and are looked up in registries,
   not hard-coded `switch` statements.
 - Each realm is a lazily loaded module behind one realm interface, as Aurelheim already almost is.
+- An open-world engine: a vertical camera, a chunked and editable tile world, a light grid, and saves that keep the
+  player's changes (D-044, [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#open-world-engine-proposed-d-044)).
 - A seeded random number generator for descents, so runs can be reproduced, shared and tested.
 - Versioned saves with migrations, behind a storage adapter: localStorage now, files and Steam Cloud later.
 - A desktop wrapper and Steamworks only in Phase 9, with a packaging spike in M3 to retire the risk early.
 
 ## How we will know it works `[PROPOSED]`
 
-- **Vertical slice (M2):** playtesters finish the Feilheim realm loop and choose to start another descent without
-  being asked. They describe deaths as fair. Measures are defined in M2's acceptance criteria.
+- **Vertical slice (M2):** playtesters leave the main path by choice, come home to Feilheim to spend and build, and
+  want to keep playing without being asked. They describe deaths as fair. Measures are defined in M2's acceptance
+  criteria and in [design/EXPLORATION.md](design/EXPLORATION.md#how-we-will-know-it-works-validate).
 - **Every milestone:** it holds 60 fps on the target hardware ([production/PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md))
   and no save is ever lost.

@@ -5,7 +5,8 @@ It holds the rules and points to the single source of truth for each topic; the 
 
 ## Mission
 
-Grow **Tale of Feiliheim**, a 2D pixel-art action-platformer adventure, into a commercial roguelite RPG for Steam.
+Grow **Tale of Feiliheim**, a 2D pixel-art action-platformer adventure, into a commercial open-world adventure for
+Steam: one far larger Feilheim to explore, dig into and build on (D-043, D-044).
 The existing game is the foundation. Its feel, art direction, ember-and-memory lore and code are kept and extended,
 not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.md).
 
@@ -29,7 +30,7 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
   (tests for Aurelheim's tiles, posts and shading), T-042 (the art build's time, measured), T-043 (Aurelheim's sky,
   mountains, soil and walls repainted), T-044 (classes and the wanderer's look, D-036), T-045 (the
   "Start your adventure" screen), T-047 (the main menu, D-037), T-046 (capes bought with souls, D-038), T-048
-  (a skill for each class, D-039), T-049 (Aurelheim's characters, effects and props repainted, D-040), T-050 (Aurelheim's backdrops repainted, D-041) and T-051 ("Start your adventure" redrawn in pixels, D-042) are done; remaining open questions in
+  (a skill for each class, D-039), T-049 (Aurelheim's characters, effects and props repainted, D-040), T-050 (Aurelheim's backdrops repainted, D-041), T-051 ("Start your adventure" redrawn in pixels, D-042) and T-052 (the open-world direction recorded, D-043–D-045) are done; remaining open questions in
   [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
@@ -108,7 +109,7 @@ and the sound is synthesised with WebAudio. Full picture: [docs/TECHNICAL_ARCHIT
 | `src/game/aurelheim/` | Realm II, loaded lazily: world, foes (`+ AURELHEIM_FOES`), King Aldric, render, music |
 | `src/game/systems/` | Player controller (`player.ts`), combat resolution (`combat.ts`), pickups, drops and urns (`pickups.ts`), level traps (`traps.ts`), arena and Guardian boss flow (`arena.ts`), area grid and dynamic tiles (`area.ts`), world renderer (`render.ts`), DOM UI (`ui.ts`), HUD (`hud.ts`), panels, map and help (`panels.ts`), control names in prompts (`prompts.ts`), menu components (`widgets.ts`), pause menu and settings views (`pause.ts`), Save v1 (`save.ts`) |
 | `src/scripts/` | Player settings (`settings.ts`), sound effects and volume buses (`sound.ts`), achievements, the `yf:` storage wrapper |
-| `src/content/` | Text the town's panels show (portfolio content, see Q-002) |
+| `src/content/` | Text the town's panels show (portfolio content; the panels become services, D-045) |
 | `scripts/` | Art painters (`art/`), PNG & CDP helpers (`lib/`), `build-art.ts`, `smoke.ts`, `measure.ts`, `perf.ts` |
 | `tests/` | Node test runner tests for combat fairness, physics, geometry, balance tables (`balance.test.ts` + `balance-baseline.json`), foe registry (`foe-registry.test.ts`), player controller (`player.test.ts`), combat resolution (`combat.test.ts`), pickups/loot (`pickups.test.ts`), traps (`traps.test.ts`), arena/boss flow (`arena.test.ts`), area grid (`area.test.ts`), world renderer (`render.test.ts`), player settings (`settings.test.ts`), gamepad input (`gamepad.test.ts`), control prompts (`prompts.test.ts`), seeded RNG (`rng.test.ts`), font licences (`licenses.test.ts`) and Save v1 |
 
