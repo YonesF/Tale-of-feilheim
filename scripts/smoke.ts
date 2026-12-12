@@ -1082,6 +1082,8 @@ async function run(): Promise<void> {
         await tapPad('a');
         await waitFor(`Boolean(window.__game?.loop?.isRunning) && !(window.__game.awakeningT > 0)`, 'game running (gamepad)', 8000);
         expect(await game<boolean>(`g.input.usingPad`), 'Begin by gamepad did not start with gamepad prompts');
+        // The tip is set a frame or so after the loop starts: wait for it rather than race it (it once read "").
+        await waitFor(`(document.querySelector('.g-hint')?.textContent ?? '') !== ''`, 'first tip (gamepad)', 3000).catch(() => {});
         expect((await hint()) === 'Left stick or D-pad — Walk · A — Jump · Y — Talk, read, enter', `the first tip reads "${await hint()}"`);
 
         // Play, one update at a time: the left stick walks past the dead zone only.

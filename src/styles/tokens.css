@@ -57,7 +57,8 @@
   /* Type */
   --font-display: 'Jersey 10', 'Pixel Operator', ui-monospace, monospace;
   --font-pixel: 'Pixel Operator', ui-monospace, 'Cascadia Mono', monospace;
-  --font-body: 'Alegreya Sans', 'Alegreya Fallback', system-ui, sans-serif;
+  /* Reading text is pixel type too (T-070, D-055): the genre's look, every word on screen drawn on the pixel grid. */
+  --font-body: 'Pixel Operator', ui-monospace, 'Cascadia Mono', monospace;
 
   /* Small-text floor. Pixel fonts read smaller than their nominal size, so
      labels stay at 14px or more with modest tracking, and secondary body

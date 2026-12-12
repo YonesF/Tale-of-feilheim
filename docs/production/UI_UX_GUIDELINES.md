@@ -106,8 +106,12 @@ the chosen look is kept for this visit. Feature criteria and checks: [T-045](../
 | Use | Font | Token |
 | --- | --- | --- |
 | Display, titles | Jersey 10 (pixel) | `--font-display` |
+
+The title screen stands in front of the kingdom's own backdrop (sky, far hills, middle distance), drawn at whole-pixel
+scale and drifting west at three speeds (T-070); reduced motion stills it.
+
 | Labels, buttons, HUD | Pixel Operator (pixel; 400 and 700) | `--font-pixel` |
-| Reading text (dialogue, panels) | Alegreya Sans (400, 400 italic, 700) | `--font-body` |
+| Reading text (dialogue, panels) | Pixel Operator too, since T-070 (D-055); Alegreya Sans still ships for the credits but is unused | `--font-body` |
 
 The sizes are tokens in `src/styles/tokens.css` (`--fs-label` 14 px, `--fs-meta` 15 px, `--fs-h2` clamped 44–64 px,
 and others).
@@ -179,7 +183,7 @@ and others).
 
 1. **Diegetic first.** Prompts and hints come from inside the world wherever possible (R-W3). The HUD stays small:
    hearts, souls, relics or equipment, and the boss bar.
-2. **One visual language.** Stone panels, gold frames, parchment text, pixel labels and Alegreya for reading. No
+2. **One visual language.** Stone panels, gold frames, parchment text, pixel labels and pixel reading text (D-055). No
    generic web-style controls.
 3. **Controller-first, mouse-friendly.**
    - Every screen works with a gamepad alone: focus rings and shoulder buttons for tabs are met (T-010, D-035); a grid

@@ -179,7 +179,7 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  gap: 10px;
+  gap: 7px;
   padding: 14px 18px 12px;
 }
 .creator-panel::before {
@@ -225,7 +225,7 @@
 .cr-cape-cost { display: inline-flex; align-items: center; gap: 5px; color: var(--text-faint); font-size: 12px; font-weight: 400; }
 .cr-cape[aria-checked='true'] .cr-cape-cost { color: var(--gold-dim); }
 .cr-lock { width: 7px; height: 7px; }
-.creator-note { color: var(--text-faint); font-size: 14px; line-height: 1.3; }
+.creator-note { color: var(--text-faint); font-size: 13px; line-height: 1.25; }
 
 .creator-footer {
   display: flex;

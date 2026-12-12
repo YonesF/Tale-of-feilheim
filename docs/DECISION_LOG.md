@@ -68,6 +68,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-051 | 2026-12-12 | The Undercroft: about 512 × 192 tiles, grown from the Old Well by the world painter (T-059) after Save v2 (T-056) | Implemented (T-059) |
 | D-052 | 2026-12-12 | Crafting v2 and the Undercroft as built: three stations set down as tiles (workbench, stone furnace, copper anvil), ores by depth gated by pick power, bricks of six materials, and a 512 × 192 Undercroft painted from a fixed seed around handmade pieces under the kingdom (`systems/craft.ts`, `dig.ts`, `world/paint.ts`, `world/undercroft.ts`, T-063, T-059) | Implemented; Claude's calls for the owner to confirm |
 | D-053 | 2026-12-12 | Polish toward the genre's look and feel: a pixel game UI with no scrolling, forage set into the ground, a surface open world like Feilheim's with biomes, and a smoothness pass (T-067–T-071) | Approved by the owner; T-067, T-068 and T-069 implemented |
+| D-055 | 2026-12-12 | Every word in the pixel type, and the world behind the title screen (T-070) | Claude's call under D-053 |
 | D-054 | 2026-12-12 | The Wildlands: the surface world joined east of the town by the East Road, 1280 × 112 tiles in the kingdom's art, three biomes (the Reach, the Ashwood, Frostfell) (T-069) | Claude's call under D-053 |
 
 ### D-001: A standalone game project
@@ -1299,6 +1300,17 @@ The places stay; the portfolio panels go.
   re-recorded (as for the well door), and with the gate taken out the old baseline matched exactly.
 - **Not done yet:** caves under the Wildlands are lit like the surface (no darkness until T-057); no foes there yet;
   no day and night; three biomes, where more (a marsh, a desert of ash) can follow the same pattern.
+
+### D-055: Pixel type for reading text, and the world behind the title (Claude, 2026-12-12)
+
+- **Under:** D-053 item 1 ("does not look like a pixel game").
+- **What:** `--font-body` is Pixel Operator, as the labels are, so dialogue, panels, the creator and the notes are all
+  drawn on the pixel grid; Alegreya Sans had been the reading face since the portfolio. The genre's games set every word
+  in pixel type. The title screen, a bonfire on black until now, stands in front of the kingdom's own sky, far hills and
+  middle distance, drifting west at three speeds (CSS only, no game boot), shaded so the menu stays readable.
+- **Fit:** the pixel face runs wider; the creator's look panel came out 8 px too tall, and its gaps and note shrank to
+  fit (no scrolling at 1280 × 720 or 1920 × 1080, checked).
+- **Undo:** one token and one CSS block.
 
 ## Open questions
 

@@ -601,6 +601,45 @@ button {
   padding: 24px;
   text-align: center;
   background: radial-gradient(50% 45% at 50% 40%, rgba(232, 139, 66, 0.1), transparent 70%), var(--abyss);
+  isolation: isolate;
+}
+/*
+ * The world behind the title (T-070, D-055): the kingdom's own sky, far hills and middle distance, drawn at whole-pixel
+ * scale from the bottom and drifting west at three speeds, as the genre's title screens show the world. Each layer
+ * moves a whole number of its own widths per loop, so the loop never jumps. A shade keeps the menu readable.
+ */
+.title-screen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  --tw: 1920px;
+  --th: 540px;
+  background:
+    radial-gradient(42% 46% at 50% 48%, rgba(8, 8, 14, 0.72), rgba(8, 8, 14, 0.25) 70%, transparent),
+    linear-gradient(to top, rgba(8, 8, 14, 0.85), transparent 30%),
+    linear-gradient(#0b0c13 calc(100% - var(--th)), transparent calc(100% - var(--th) + 110px)),
+    var(--art-mid) 0 100% / var(--tw) var(--th) repeat-x,
+    var(--art-far-lights) 0 100% / var(--tw) var(--th) repeat-x,
+    var(--art-far) 0 100% / var(--tw) var(--th) repeat-x,
+    var(--art-sky) 0 100% / var(--tw) var(--th) repeat-x,
+    #0b0c13;
+  image-rendering: pixelated;
+  animation: title-drift 480s linear infinite;
+}
+@media (min-height: 820px) {
+  .title-screen::before {
+    --tw: 2880px;
+    --th: 810px;
+  }
+}
+@keyframes title-drift {
+  from {
+    background-position: 0 0, 0 0, 0 0, 0 100%, 0 100%, 0 100%, 0 100%, 0 0;
+  }
+  to {
+    background-position: 0 0, 0 0, 0 0, calc(var(--tw) * -4) 100%, calc(var(--tw) * -2) 100%, calc(var(--tw) * -2) 100%, calc(var(--tw) * -1) 100%, 0 0;
+  }
 }
 .title-screen[hidden] {
   display: none;

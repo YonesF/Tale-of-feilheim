@@ -3,6 +3,24 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: Pixel type everywhere, the world behind the title (T-070, D-055)
+
+### Changed
+
+- Reading text (dialogue, panels, the creator) is set in Pixel Operator like the labels, not Alegreya Sans, so every
+  word on screen is pixel type (D-055). The creator's look panel was tightened to fit without scrolling again.
+- The title screen shows the kingdom's sky, far hills and middle distance behind the menu, drifting west at three
+  speeds, shaded for reading; reduced motion stills it.
+
+### Fixed
+
+- Smoke's gamepad step read the first tip before the game had set it and once failed on "". It now waits for the tip.
+
+### Verified
+
+- `npm run check` clean; `npm test` 308; build OK; `measure` exact; smoke 13/13 six runs in a row; screenshots of the
+  title, creator, pause and map at 1280 × 720 and 1920 × 1080, none scrolling.
+
 ## 2026-12-12: The Wildlands, a surface world with biomes (T-069, D-054)
 
 ### Added
