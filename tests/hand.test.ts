@@ -143,3 +143,29 @@ test('items fall to the floor, wait, are pulled in and land in the bag; forage l
   h.enter(area);
   assert.equal(h.dropsIn('well').length, 1, 'gathered forage does not come back');
 });
+
+test('forage counts as gathered only once picked up, by its place, and comes back from a save (T-056)', () => {
+  const w = world(MAP());
+  const h = new Hand();
+  const area = { ...w.area, forage: [{ item: 'stick', x: 8 * T, y: 6 * T }, { item: 'stone', x: 2 * T, y: 6 * T }] } as AreaDef;
+  h.enter(area);
+  assert.deepEqual(h.gatheredKeys(), [], 'laid out is not gathered');
+  // Pick up the stone only (the stick is out of reach).
+  w.player.x = 1 * T + 2;
+  step(h, w, idle(), 1);
+  assert.equal(h.bag.count('stone'), 1);
+  assert.equal(h.bag.count('stick'), 0);
+  assert.deepEqual(h.gatheredKeys(), [`well:${2 * T},${6 * T}`]);
+  // A dug tile's item lies there too; forage still lying is not saved as a drop (the area lays it again).
+  h.drop('well', 'soil', 7 * T, 6 * T);
+  step(h, w, idle(), 1);
+  const drops = h.dropsState();
+  assert.equal(drops.well.length, 1);
+  assert.equal(drops.well[0][0], 'soil');
+  // A new session from that save: the stone stays gathered, the stick and the soil lie where they were.
+  const again = new Hand();
+  again.restore(h.gatheredKeys(), { ...drops, nowhere: [['nonsense', 0, 0]] });
+  again.enter(area);
+  assert.deepEqual(again.dropsIn('well').map((d) => d.item).sort(), ['soil', 'stick']);
+  assert.equal(again.dropsIn('nowhere' as never).length, 0);
+});

@@ -1,6 +1,6 @@
 /**
  * Node unit tests for AreaGrid and cellOfTile (T-027, D-031).
- * Drives AreaGrid directly with a stub AreaHost, real Feel, real SaveV1 and
+ * Drives AreaGrid directly with a stub AreaHost, real Feel, real Save and
  * shared Body on hand-made AreaDefs and the real Hollow Crypt (crypt()),
  * asserting exact equality with BLADE and tests/balance-baseline.json.
  */
@@ -15,7 +15,7 @@ import { BLADE, PLAYER_BODY } from '../src/game/data/player.ts';
 import type { AreaDef, EntityDef } from '../src/game/world/types.ts';
 import { crypt } from '../src/game/world/crypt.ts';
 import type { PlayerAttack } from '../src/game/systems/player.ts';
-import { emptySave, type SaveV1 } from '../src/game/systems/save.ts';
+import { emptySave, type Save } from '../src/game/systems/save.ts';
 import { AreaGrid, cellOfTile, type AreaHost } from '../src/game/systems/area.ts';
 import type { Sfx } from '../src/scripts/sound.ts';
 import { createRng, type Rng } from '../src/game/engine/rng.ts';
@@ -111,7 +111,7 @@ function withRolls<R>(rig: AreaRig, values: readonly number[], fn: () => R): { r
 interface AreaRig {
   body: Body;
   feel: Feel;
-  save: SaveV1;
+  save: Save;
   grid: AreaGrid;
   events: string[];
   sfxLog: Sfx[];

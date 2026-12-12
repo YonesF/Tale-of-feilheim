@@ -1,7 +1,7 @@
 /**
  * Node unit tests for Loot (T-024, D-028).
  * Drives Loot directly with a stub LootHost, real Feel, real PlayerCombat,
- * real PlayerController, real SaveV1 and shared Body on a flat TileMap,
+ * real PlayerController, real Save and shared Body on a flat TileMap,
  * asserting exact equality with tests/balance-baseline.json where scenarios match.
  */
 import { test } from 'node:test';
@@ -15,7 +15,7 @@ import { RELICS, RELIC_IDS } from '../src/game/data/relics.ts';
 import { PlayerController, type PlayerAttack, type PlayerHost } from '../src/game/systems/player.ts';
 import { PlayerCombat, type CombatHost } from '../src/game/systems/combat.ts';
 import { Loot, type LootHost, type UrnTarget } from '../src/game/systems/pickups.ts';
-import { emptySave, type SaveV1 } from '../src/game/systems/save.ts';
+import { emptySave, type Save } from '../src/game/systems/save.ts';
 import type { Sfx } from '../src/scripts/sound.ts';
 import type { Rng } from '../src/game/engine/rng.ts';
 
@@ -104,7 +104,7 @@ interface LootRig {
   pc: PlayerController;
   feel: Feel;
   combat: PlayerCombat;
-  save: SaveV1;
+  save: Save;
   loot: Loot;
   sfxLog: Sfx[];
   bursts: Array<{ x: number; y: number; n: number; colors: readonly string[] }>;

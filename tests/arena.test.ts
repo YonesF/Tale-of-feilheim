@@ -1,7 +1,7 @@
 /**
  * Node unit tests for BossArena (T-026, D-030).
  * Drives BossArena directly with a stub ArenaHost, real Guardian, real
- * PlayerController, real PlayerCombat, real Feel, real SaveV1 and shared Body
+ * PlayerController, real PlayerCombat, real Feel, real Save and shared Body
  * on a test-owned TileMap + cell grid, asserting exact equality with GUARDIAN
  * and tests/balance-baseline.json.
  */
@@ -14,7 +14,7 @@ import { PLAYER_BODY } from '../src/game/data/player.ts';
 import { GUARDIAN } from '../src/game/data/feilheim.ts';
 import { Guardian } from '../src/game/combat/foes.ts';
 import { createRng } from '../src/game/engine/rng.ts';
-import { emptySave, type SaveV1 } from '../src/game/systems/save.ts';
+import { emptySave, type Save } from '../src/game/systems/save.ts';
 import { PlayerController, type PlayerHost } from '../src/game/systems/player.ts';
 import { PlayerCombat, type CombatHost } from '../src/game/systems/combat.ts';
 import { BossArena, type ArenaDef, type ArenaHost } from '../src/game/systems/arena.ts';
@@ -58,7 +58,7 @@ interface ArenaRig {
   pc: PlayerController;
   feel: Feel;
   combat: PlayerCombat;
-  save: SaveV1;
+  save: Save;
   bossArena: BossArena;
   sfxLog: Sfx[];
   shakes: number[];

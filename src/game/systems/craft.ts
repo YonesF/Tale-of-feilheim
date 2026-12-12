@@ -42,6 +42,13 @@ export const RECIPES: readonly Recipe[] = Object.freeze([
 
 export const HOTBAR_SLOTS = 9;
 
+/** The bag as a save keeps it (T-056): structurally `SaveBag` in `systems/save.ts`, kept free of that import. */
+export interface BagState {
+  counts: Array<[string, number]>;
+  hotbar: Array<string | null>;
+  selected: number;
+}
+
 /**
  * The bag: counts per item, and a hotbar of nine slots naming items. A new item takes the first empty slot, as
  * the bag's first nine slots do in the games this follows; a slot empties when its last item is used up.
@@ -50,6 +57,32 @@ export class Bag {
   private readonly counts = new Map<ItemId, number>();
   readonly hotbar: Array<ItemId | null> = Array<ItemId | null>(HOTBAR_SLOTS).fill(null);
   selected = 0;
+  /** Called after anything in the bag changes (an item added or used, a slot chosen), so the game can save (T-056). */
+  onChange: (() => void) | null = null;
+
+  /** What a save keeps of the bag. */
+  toState(): BagState {
+    return { counts: this.entries(), hotbar: [...this.hotbar], selected: this.selected };
+  }
+
+  /**
+   * Restores a saved bag. Items the game no longer knows are dropped, counts are cut to each item's stack, and a
+   * slot keeps its item only if it is carried and named in no earlier slot.
+   */
+  restore(s: BagState): void {
+    this.counts.clear();
+    this.hotbar.fill(null);
+    for (const [id, n] of s.counts) {
+      if (!(id in ITEMS) || this.counts.has(id as ItemId)) continue;
+      const fit = Math.min(Math.floor(n), ITEMS[id as ItemId].stack);
+      if (fit >= 1) this.counts.set(id as ItemId, fit);
+    }
+    s.hotbar.slice(0, HOTBAR_SLOTS).forEach((id, i) => {
+      if (id !== null && this.counts.has(id as ItemId) && !this.hotbar.includes(id as ItemId)) this.hotbar[i] = id as ItemId;
+    });
+    this.selected = 0;
+    this.select(Number.isFinite(s.selected) ? s.selected : 0);
+  }
 
   count(id: ItemId): number {
     return this.counts.get(id) ?? 0;
@@ -74,6 +107,7 @@ export class Bag {
       const free = this.hotbar.indexOf(null);
       if (free >= 0) this.hotbar[free] = id;
     }
+    this.onChange?.();
     return fit;
   }
 
@@ -86,6 +120,7 @@ export class Bag {
       const slot = this.hotbar.indexOf(id);
       if (slot >= 0) this.hotbar[slot] = null;
     } else this.counts.set(id, have - n);
+    this.onChange?.();
     return true;
   }
 
@@ -95,7 +130,10 @@ export class Bag {
   }
 
   select(slot: number): void {
-    this.selected = ((Math.trunc(slot) % HOTBAR_SLOTS) + HOTBAR_SLOTS) % HOTBAR_SLOTS;
+    const next = ((Math.trunc(slot) % HOTBAR_SLOTS) + HOTBAR_SLOTS) % HOTBAR_SLOTS;
+    if (next === this.selected) return;
+    this.selected = next;
+    this.onChange?.();
   }
 
   /** Moves the selection by `step` slots, wrapping round. */

@@ -4,6 +4,8 @@
  * chamber of the Ember Order deep in the rock that only a pick reaches. It is the first cut of the Undercroft,
  * which the proving ground (T-060) grows. Tile legend (in addition to areas.ts):
  *   d  soil     r  rock     w  ward stone (never yields)     p  a placed plank (one-way)
+ *   :  warded air: open like '.', but nothing can be placed in it (T-056), so the way from the rope to the root
+ *      cave can never be walled off before there is a pick (R-E2)
  */
 import type { AreaDef, EntityDef, ForageDef } from './types.ts';
 
@@ -39,11 +41,11 @@ export function well(): AreaDef {
 
   // The landing: the shaft comes down at columns 7–9 into a warded room whose floor always holds the rope.
   fill(6, 10, 0, 5, 'w');
-  fill(7, 9, 0, 5, '.');
-  fill(3, 16, 6, 10, '.');
+  fill(7, 9, 0, 5, ':');
+  fill(3, 16, 6, 10, ':');
   fill(2, 17, 11, 11, 'w');
   // A low passage east, one step down, into the root cave: walkable both ways before there is a pick.
-  fill(17, 27, 8, 11, '.');
+  fill(17, 27, 8, 11, ':');
   fill(17, 27, 12, 12, 'd');
   fill(28, 41, 7, 12, '.');
   fill(28, 41, 13, 13, 'd');

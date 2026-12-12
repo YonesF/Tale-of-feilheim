@@ -13,7 +13,7 @@ import { DROPS } from '../data/drops.ts';
 import { overlap, type Box } from '../combat/types.ts';
 import type { PlayerAttack } from './player.ts';
 import type { PlayerCombat } from './combat.ts';
-import type { SaveV1 } from './save.ts';
+import type { Save } from './save.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 import type { Rng } from '../engine/rng.ts';
 
@@ -63,7 +63,7 @@ export class Loot {
   readonly body: Body;
   readonly combat: PlayerCombat;
   readonly feel: Feel;
-  readonly save: SaveV1;
+  readonly save: Save;
   readonly tileSize: number;
   readonly host: LootHost;
 
@@ -71,7 +71,7 @@ export class Loot {
   pickups: Pickup[] = [];
   private soulSfxT = 0;
 
-  constructor(body: Body, combat: PlayerCombat, feel: Feel, save: SaveV1, tileSize: number, host: LootHost) {
+  constructor(body: Body, combat: PlayerCombat, feel: Feel, save: Save, tileSize: number, host: LootHost) {
     this.body = body;
     this.combat = combat;
     this.feel = feel;

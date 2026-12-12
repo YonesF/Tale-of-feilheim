@@ -29,7 +29,9 @@ import { AreaGrid, cellOfTile } from './systems/area.ts';
 import { Hand, type HandWorld } from './systems/hand.ts';
 import { Hotbar, drawHand, renderBag } from './systems/bag-ui.ts';
 import { ITEMS, RECIPES } from './systems/craft.ts';
-import { setTile } from './systems/dig.ts';
+import { editAllowed, setTile } from './systems/dig.ts';
+import { applyEdits, chunkKey, encodeChunk } from './systems/edits.ts';
+import { CHUNK } from './systems/chunks.ts';
 import { VIEW_ROWS, cameraY, fixedCamY, isTall, type VerticalCam } from './systems/camera.ts';
 import { WorldRenderer, frameKey, type Images } from './systems/render.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
@@ -37,7 +39,7 @@ import { getSettings, reducedMotion, shakeAllowed } from '../scripts/settings.ts
 import { applySettingChange, renderControls, renderPause, renderSettings, type PauseView } from './systems/pause.ts';
 import type { WidgetChange } from './systems/widgets.ts';
 import { unlock } from '../scripts/achievements.ts';
-import { createLocalStorageSaveStore, SaveManager, type SaveV1 } from './systems/save.ts';
+import { createLocalStorageSaveStore, SaveManager, type Save } from './systems/save.ts';
 import { FRAMES } from '../generated/atlas.ts';
 import { CLASS_LEANS, DEFAULT_LOOK, type ClassLean, type HeroLook } from './data/looks.ts';
 import { paintHeroAtlas } from './systems/look.ts';
@@ -126,6 +128,8 @@ export class Game {
   /** The right stick while a gamepad aims the hand. */
   private padAim: { x: number; y: number } | null = null;
   private areas: Partial<Record<AreaId, AreaDef>> = buildWorld();
+  /** Each editable area's tiles as built, before the save's edits (T-056): what edits are encoded against. */
+  private originals: Partial<Record<AreaId, readonly string[]>> = {};
   private area!: AreaDef;
   private ents: Ent[] = [];
   private foes: Foe[] = [];
@@ -171,7 +175,7 @@ export class Game {
   private near: Ent | null = null;
   private fade = { a: 1, dir: -1, then: null as null | (() => void) };
   private saves: SaveManager;
-  private save: SaveV1;
+  private save: Save;
   private readBranches = new Set<string>();
   /** Set by test harnesses (`g.reduced = true` in measure.ts); null follows Settings. */
   private reducedPin: boolean | null = null;
@@ -247,6 +251,7 @@ export class Game {
       this.save.character.look = { ...opts.look };
       this.saves.markDirty();
     }
+    this.restoreWorld();
     this.art = img;
     this.r = new Renderer(this.ui.viewport, paintHeroAtlas(img.atlas, img.heroLook, this.heroLook, FRAMES), FRAMES);
     this.r.prepareTints(HIT_TINTS);
@@ -1437,12 +1442,47 @@ export class Game {
     };
   }
 
+  /**
+   * Save v2 (T-056): the editable areas' tiles as built are kept, then the saved edits are laid over them, chunk by
+   * chunk (a chunk whose ground has since changed is left as built, and its edits stay in the save untouched); the
+   * bag, the forage gathered and the items left lying come back; and each write copies them in again.
+   */
+  private restoreWorld(): void {
+    const edits = this.save.world.edits;
+    for (const [id, a] of Object.entries(this.areas) as Array<[AreaId, AreaDef | undefined]>) {
+      if (!a?.editable) continue;
+      const orig = [...a.tiles];
+      this.originals[id] = orig;
+      const chunks = edits[id];
+      if (chunks) applyEdits(a.tiles, orig, a.cols, a.rows, chunks, editAllowed);
+    }
+    this.hand.bag.restore(this.save.character.bag);
+    this.hand.restore(this.save.progress.gathered, this.save.world.drops);
+    this.hand.bag.onChange = () => this.saves.markDirty();
+    this.saves.beforeWrite = () => {
+      this.save.character.bag = this.hand.bag.toState();
+      this.save.progress.gathered = this.hand.gatheredKeys();
+      this.save.world.drops = this.hand.dropsState();
+    };
+  }
+
   /** A tile dug or built (T-055): the map the painter reads, the cell physics reads, and the chunks to paint again. */
   private editTile(c: number, r: number, ch: string): void {
     setTile(this.area.tiles, c, r, ch);
     this.grid.cells[r * this.area.cols + c] = cellOfTile(ch, this.area.theme);
     // The tile's neighbours change their edges too; only these tiles are painted again (TD-040).
     this.view.repaintTiles(c - 1, r - 1, c + 2, r + 2);
+    // Save v2 (T-056): the chunk's edits, encoded again against the area as built.
+    const orig = this.originals[this.area.id];
+    if (!orig) return;
+    const a = this.area;
+    const key = chunkKey(c, r);
+    const s = encodeChunk(orig, a.tiles, a.cols, a.rows, Math.floor(c / CHUNK), Math.floor(r / CHUNK));
+    const chunks = (this.save.world.edits[a.id] ??= {});
+    if (s) chunks[key] = s;
+    else delete chunks[key];
+    if (Object.keys(chunks).length === 0) delete this.save.world.edits[a.id];
+    this.saves.markDirty();
   }
 
   /** The hand's marks over the world: items lying about, the cursor and a breaking tile's cracks. */

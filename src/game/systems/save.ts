@@ -1,6 +1,11 @@
 /**
- * Save v1 persistence (D-016, T-003): schema, v0 -> v1 migration, storage
+ * Save persistence (D-016, T-003): schema, v0 -> v1 -> v2 migration, storage
  * adapter, backups and debounced writes.
+ *
+ * T-056 (D-049) made Save v2: the bag (`character.bag`), the forage gathered (`progress.gathered`), and the world the
+ * player changed (`world.edits`, per area and chunk, encoded against the area's original tiles by `systems/edits.ts`,
+ * and `world.drops`, the items left lying). A v1 save is backed up once under `backup:v1` before it is upgraded, and
+ * the timestamped backups are pruned to the newest few, since a large world makes each copy larger.
  *
  * T-044 added the optional `character.look`: absent until a character is made on the "Start your adventure"
  * screen, dropped when it is not a record, and cleaned field by field otherwise (`cleanLook()`).
@@ -13,9 +18,17 @@
 
 import { cleanLook, type HeroLook } from '../data/looks.ts';
 
-export const CURRENT_SAVE_VERSION = 1;
+export const CURRENT_SAVE_VERSION = 2;
 export const SAVE_KEY = 'yf:adventure';
 export const SAVE_BACKUP_V0_KEY = 'yf:adventure:backup:v0';
+/** The untouched v1 text, kept once when a v1 save is first upgraded to v2 (T-056). */
+export const SAVE_BACKUP_V1_KEY = 'yf:adventure:backup:v1';
+/** How many timestamped backups of each kind (corrupted, replaced) are kept; older ones are removed (T-056). */
+export const SAVE_BACKUPS_KEPT = 3;
+/** The hotbar's length in a save; matches `HOTBAR_SLOTS` in `systems/craft.ts` (checked by a test). */
+export const SAVE_HOTBAR_SLOTS = 9;
+/** Items lying in one area that a save keeps; the rest are dropped oldest first. */
+export const SAVE_DROPS_PER_AREA = 200;
 export const SAVE_BACKUP_CORRUPTED_PREFIX = 'yf:adventure:backup:corrupted:';
 export const SAVE_BACKUP_REPLACED_PREFIX = 'yf:adventure:backup:replaced:';
 /** Minimum delay before a debounced write flushes to storage (at most once per second). */
@@ -54,12 +67,58 @@ export interface SaveV1 {
   };
 }
 
-export type BackupReason = 'v0' | 'corrupted' | 'replaced';
+/** The bag in a save (T-056): what is carried, the hotbar's slots and the slot in hand. Item ids are plain strings,
+ * so a save survives items being added; ids the game no longer knows are dropped when the bag is restored. */
+export interface SaveBag {
+  /** Items carried and how many, in the order first gathered. */
+  counts: Array<[string, number]>;
+  /** SAVE_HOTBAR_SLOTS long; each id at most once, and only ids with a count. */
+  hotbar: Array<string | null>;
+  selected: number;
+}
+
+/** The world as the player changed it (T-056). Only areas marked `editable` take edits. */
+export interface SaveWorld {
+  /** Area id -> chunk key "cx,cy" -> that chunk's edits, encoded by `encodeChunk()` in `systems/edits.ts`. */
+  edits: Record<string, Record<string, string>>;
+  /** Area id -> items left lying there: [item id, x px, y px]. */
+  drops: Record<string, Array<[string, number, number]>>;
+}
+
+/** Version 2 adventure save format (D-049, T-056): v1 plus the bag, the forage gathered and the changed world. */
+export interface SaveV2 {
+  version: 2;
+  createdAt: string;
+  updatedAt: string;
+  progress: {
+    chests: string[];
+    read: string[];
+    flags: SaveFlags;
+    /** Forage picked up, by place: `${areaId}:${x},${y}` (never by list position, so a repainted area keeps them). */
+    gathered: string[];
+  };
+  character: {
+    relics: string[];
+    souls: number;
+    look?: HeroLook;
+    bag: SaveBag;
+  };
+  world: SaveWorld;
+}
+
+/** The live save shape. */
+export type Save = SaveV2;
+
+export type BackupReason = 'v0' | 'v1' | 'corrupted' | 'replaced';
 
 /** Minimal key-value storage subset matching localStorage (injectable for tests). */
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  /** Present on localStorage; used to prune old backups. Optional so simple test stores still work. */
+  removeItem?(key: string): void;
+  readonly length?: number;
+  key?(index: number): string | null;
 }
 
 /**
@@ -77,7 +136,7 @@ export type SaveLoadStatus = 'fresh' | 'ok' | 'migrated' | 'corrupted' | 'newer-
 
 export interface SaveLoadResult {
   status: SaveLoadStatus;
-  save: SaveV1;
+  save: Save;
   /** True when the stored save must not be overwritten (newer version, or corrupted backup failed). */
   readOnly: boolean;
   /** Short player-facing notice when the save could not be loaded normally, else null. */
@@ -88,8 +147,8 @@ export interface SaveLoadResult {
   foundVersion?: number;
   /** True when a backup was written during load (first v0 migration or corrupted save). */
   backedUp: boolean;
-  /** Raw legacy v0 string kept for retry if the initial v0 backup failed. */
-  pendingV0BackupRaw?: string;
+  /** The untouched older save, kept for retry if its backup on upgrade failed (`v0` or `v1`, by `fromVersion`). */
+  pendingBackup?: { reason: 'v0' | 'v1'; raw: string };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -133,28 +192,36 @@ function makeFlags(source?: Record<string, unknown>): SaveFlags {
   return flags;
 }
 
-/** Creates a fresh, empty Save v1 with ISO timestamps. */
-export function emptySave(now = new Date().toISOString()): SaveV1 {
+/** An empty bag: nothing carried, every slot empty, the first in hand. */
+export function emptyBag(): SaveBag {
+  return { counts: [], hotbar: Array.from({ length: SAVE_HOTBAR_SLOTS }, () => null), selected: 0 };
+}
+
+/** Creates a fresh, empty save with ISO timestamps. */
+export function emptySave(now = new Date().toISOString()): Save {
   return {
-    version: CURRENT_SAVE_VERSION,
+    version: 2,
     createdAt: now,
     updatedAt: now,
     progress: {
       chests: [],
       read: [],
       flags: makeFlags(),
+      gathered: [],
     },
     character: {
       relics: [],
       souls: 0,
+      bag: emptyBag(),
     },
+    world: { edits: {}, drops: {} },
   };
 }
 
 /** Upgrades a version 0 save object into Save v1, preserving every field. */
 function migrateV0ToV1(raw: Record<string, unknown>, now: string): SaveV1 {
   return {
-    version: CURRENT_SAVE_VERSION,
+    version: 1,
     createdAt: now,
     updatedAt: now,
     progress: {
@@ -187,7 +254,7 @@ function normalizeV1(raw: Record<string, unknown>, now: string): SaveV1 | null {
   const createdAt = cleanIsoDate(raw.createdAt, now);
   const updatedAt = cleanIsoDate(raw.updatedAt, createdAt);
   return {
-    version: CURRENT_SAVE_VERSION,
+    version: 1,
     createdAt,
     updatedAt,
     progress: {
@@ -209,11 +276,99 @@ function lookField(raw: unknown): { look?: HeroLook } {
   return look ? { look } : {};
 }
 
+/** Upgrades a normalised v1 save to v2 (T-056): every v1 field kept, an empty bag and an unchanged world added. */
+function migrateV1ToV2(v1: SaveV1): SaveV2 {
+  return {
+    version: 2,
+    createdAt: v1.createdAt,
+    updatedAt: v1.updatedAt,
+    progress: { ...v1.progress, gathered: [] },
+    character: { ...v1.character, bag: emptyBag() },
+    world: { edits: {}, drops: {} },
+  };
+}
+
+const finiteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/**
+ * The bag, cleaned field by field: counts are whole and at least 1 (the game clamps them to each item's stack when
+ * it restores the bag, since only it knows the items), each id once, the hotbar exactly SAVE_HOTBAR_SLOTS long with
+ * only carried ids, each once, and the slot in hand within it.
+ */
+export function cleanBag(raw: unknown): SaveBag {
+  const bag = emptyBag();
+  if (!isRecord(raw)) return bag;
+  const seen = new Set<string>();
+  if (Array.isArray(raw.counts)) {
+    for (const e of raw.counts) {
+      if (!Array.isArray(e) || typeof e[0] !== 'string' || !finiteNumber(e[1])) continue;
+      const n = Math.floor(e[1]);
+      if (n < 1 || seen.has(e[0])) continue;
+      seen.add(e[0]);
+      bag.counts.push([e[0], n]);
+    }
+  }
+  if (Array.isArray(raw.hotbar)) {
+    const placed = new Set<string>();
+    for (let i = 0; i < SAVE_HOTBAR_SLOTS; i++) {
+      const id = raw.hotbar[i];
+      if (typeof id === 'string' && seen.has(id) && !placed.has(id)) {
+        bag.hotbar[i] = id;
+        placed.add(id);
+      }
+    }
+  }
+  if (finiteNumber(raw.selected)) bag.selected = Math.min(SAVE_HOTBAR_SLOTS - 1, Math.max(0, Math.floor(raw.selected)));
+  return bag;
+}
+
+/** The changed world, cleaned entry by entry: edits are strings under "cx,cy" keys; drops are [id, x, y] with finite
+ * numbers, the newest SAVE_DROPS_PER_AREA kept. Whether an edit still fits its area is checked when it is applied. */
+export function cleanWorld(raw: unknown): SaveWorld {
+  const world: SaveWorld = { edits: {}, drops: {} };
+  if (!isRecord(raw)) return world;
+  if (isRecord(raw.edits)) {
+    for (const [area, chunks] of Object.entries(raw.edits)) {
+      if (!isRecord(chunks)) continue;
+      const out: Record<string, string> = {};
+      for (const [key, s] of Object.entries(chunks)) if (/^\d+,\d+$/.test(key) && typeof s === 'string' && s.length > 0) out[key] = s;
+      if (Object.keys(out).length) world.edits[area] = out;
+    }
+  }
+  if (isRecord(raw.drops)) {
+    for (const [area, list] of Object.entries(raw.drops)) {
+      if (!Array.isArray(list)) continue;
+      const out: Array<[string, number, number]> = [];
+      for (const d of list) if (Array.isArray(d) && typeof d[0] === 'string' && finiteNumber(d[1]) && finiteNumber(d[2])) out.push([d[0], d[1], d[2]]);
+      if (out.length) world.drops[area] = out.slice(-SAVE_DROPS_PER_AREA);
+    }
+  }
+  return world;
+}
+
+/** Validates and normalises a parsed v2 object, returning null if its shape is corrupt. */
+function normalizeV2(raw: Record<string, unknown>, now: string): SaveV2 | null {
+  const v1 = normalizeV1(raw, now);
+  if (!v1) return null;
+  const progress = raw.progress as Record<string, unknown>;
+  const character = raw.character as Record<string, unknown>;
+  if (progress.gathered !== undefined && !Array.isArray(progress.gathered)) return null;
+  if (raw.world !== undefined && !isRecord(raw.world)) return null;
+  return {
+    version: 2,
+    createdAt: v1.createdAt,
+    updatedAt: v1.updatedAt,
+    progress: { ...v1.progress, gathered: cleanStringList(progress.gathered) },
+    character: { ...v1.character, bag: cleanBag(character.bag) },
+    world: cleanWorld(raw.world),
+  };
+}
+
 /**
  * Migrates any parsed save object up to CURRENT_SAVE_VERSION step by step.
  * Throws if the object is not a valid save or is from a newer version than supported.
  */
-export function migrate(raw: unknown, now = new Date().toISOString()): SaveV1 {
+export function migrate(raw: unknown, now = new Date().toISOString()): Save {
   if (!isRecord(raw)) {
     throw new Error('Save root must be a JSON object.');
   }
@@ -239,6 +394,12 @@ export function migrate(raw: unknown, now = new Date().toISOString()): SaveV1 {
 
   if (version === 1 && isRecord(current)) {
     const valid = normalizeV1(current, now);
+    if (!valid) throw new Error('Save data has an invalid structure.');
+    return migrateV1ToV2(valid);
+  }
+
+  if (version === 2 && isRecord(current)) {
+    const valid = normalizeV2(current, now);
     if (valid) return valid;
   }
   throw new Error('Save data has an invalid structure.');
@@ -315,13 +476,15 @@ export function loadSave(store: SaveStore, now = new Date().toISOString()): Save
   const result = parseSave(raw, now);
 
   if (result.status === 'migrated' && raw !== null) {
-    const backedUp = store.backup('v0', raw, now);
+    // The untouched older text is kept under its own version's key (T-056 fixed v1 being filed as v0).
+    const reason = result.fromVersion === 0 ? 'v0' : 'v1';
+    const backedUp = store.backup(reason, raw, now);
     result.backedUp = backedUp;
-    // Never overwrite the original v0 save unless its backup is safely stored.
+    // Never overwrite the older save unless its backup is safely stored.
     if (backedUp) {
       store.save(JSON.stringify(result.save));
     } else {
-      result.pendingV0BackupRaw = raw;
+      result.pendingBackup = { reason, raw };
     }
   } else if (result.status === 'corrupted' && raw !== null) {
     const backedUp = store.backup('corrupted', raw, now);
@@ -383,21 +546,41 @@ export function createLocalStorageSaveStore(storage?: StorageLike): SaveStore {
     backup(reason: BackupReason, raw: string, timestamp?: string): boolean {
       const s = resolveStorage();
       if (!s) return false;
-      const key =
-        reason === 'v0'
-          ? SAVE_BACKUP_V0_KEY
-          : `${reason === 'replaced' ? SAVE_BACKUP_REPLACED_PREFIX : SAVE_BACKUP_CORRUPTED_PREFIX}${timestamp ?? new Date().toISOString()}`;
+      const once = reason === 'v0' || reason === 'v1';
+      const prefix = reason === 'replaced' ? SAVE_BACKUP_REPLACED_PREFIX : SAVE_BACKUP_CORRUPTED_PREFIX;
+      const key = reason === 'v0' ? SAVE_BACKUP_V0_KEY : reason === 'v1' ? SAVE_BACKUP_V1_KEY : `${prefix}${timestamp ?? new Date().toISOString()}`;
       try {
-        // Keep the first untouched v0 copy permanently once recorded.
-        if (reason === 'v0' && s.getItem(key) !== null) return true;
+        // Keep the first untouched copy of an older version permanently once recorded.
+        if (once && s.getItem(key) !== null) return true;
         s.setItem(key, raw);
-        return true;
       } catch {
         /* backup failed (storage full or disabled): caller avoids overwriting */
         return false;
       }
+      if (!once) pruneBackups(s, prefix);
+      return true;
     },
   };
+}
+
+/** Removes all but the newest SAVE_BACKUPS_KEPT backups under a timestamped prefix (T-056). Never throws. */
+export function pruneBackups(s: StorageLike, prefix: string): number {
+  try {
+    if (typeof s.key !== 'function' || typeof s.removeItem !== 'function' || typeof s.length !== 'number') return 0;
+    const keys: string[] = [];
+    for (let i = 0; i < s.length; i++) {
+      const k = s.key(i);
+      if (k !== null && k.startsWith(prefix)) keys.push(k);
+    }
+    // ISO timestamps sort as text in time order.
+    keys.sort();
+    const old = keys.slice(0, Math.max(0, keys.length - SAVE_BACKUPS_KEPT));
+    for (const k of old) s.removeItem(k);
+    return old.length;
+  } catch {
+    /* pruning is best effort */
+    return 0;
+  }
 }
 
 /**
@@ -409,7 +592,7 @@ export type StartOverResult = 'started' | 'unwritable' | 'kept';
 
 /**
  * New game on the main menu: copies the stored text (any version, readable or not) under a timestamped
- * `replaced` backup key, then writes a fresh Save v1 carrying the chosen look. It never overwrites a
+ * `replaced` backup key, then writes a fresh save carrying the chosen look. It never overwrites a
  * journey it could not back up. Achievements and settings live under other keys and stay.
  */
 export function startOver(store: SaveStore, look: HeroLook, now = new Date().toISOString()): StartOverResult {
@@ -430,12 +613,14 @@ export interface SaveManagerOptions {
 }
 
 /**
- * Owns the live SaveV1 instance for a play session, coalescing writes to at most
+ * Owns the live save for a play session, coalescing writes to at most
  * once per debounceMs and flushing immediately on area changes, exit and page hide.
  */
 export class SaveManager {
   readonly loadResult: SaveLoadResult;
-  readonly save: SaveV1;
+  readonly save: Save;
+  /** Called just before each write, so state kept elsewhere (the bag, items lying about) is copied in (T-056). */
+  beforeWrite: (() => void) | null = null;
   readonly readOnly: boolean;
   readonly notice: string | null;
 
@@ -447,7 +632,7 @@ export class SaveManager {
   private dirty = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
-  private pendingV0Backup: string | null = null;
+  private pendingBackup: { reason: 'v0' | 'v1'; raw: string } | null = null;
 
   constructor(store: SaveStore, opts: SaveManagerOptions = {}) {
     this.store = store;
@@ -460,7 +645,7 @@ export class SaveManager {
     this.save = this.loadResult.save;
     this.readOnly = this.loadResult.readOnly;
     this.notice = this.loadResult.notice;
-    this.pendingV0Backup = this.loadResult.pendingV0BackupRaw ?? null;
+    this.pendingBackup = this.loadResult.pendingBackup ?? null;
   }
 
   /** Marks the save dirty and schedules a debounced write (no-op if read-only). */
@@ -481,11 +666,12 @@ export class SaveManager {
       this.timer = null;
     }
     if (this.readOnly || !this.dirty) return false;
-    if (this.pendingV0Backup !== null) {
-      // Retry the v0 backup before writing; never overwrite the v0 save while backup fails.
-      if (!this.store.backup('v0', this.pendingV0Backup, this.now())) return false;
-      this.pendingV0Backup = null;
+    if (this.pendingBackup !== null) {
+      // Retry the older version's backup before writing; never overwrite it while its backup fails.
+      if (!this.store.backup(this.pendingBackup.reason, this.pendingBackup.raw, this.now())) return false;
+      this.pendingBackup = null;
     }
+    this.beforeWrite?.();
     this.save.updatedAt = this.now();
     const ok = this.store.save(JSON.stringify(this.save));
     if (ok) this.dirty = false;

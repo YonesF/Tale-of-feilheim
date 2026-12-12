@@ -14,7 +14,7 @@ import { overlap } from '../combat/types.ts';
 import type { Guardian } from '../combat/foes.ts';
 import type { PlayerController } from './player.ts';
 import type { PlayerCombat } from './combat.ts';
-import type { SaveV1 } from './save.ts';
+import type { Save } from './save.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 
 export type ArenaPhase = 'idle' | 'intro' | 'fight' | 'won';
@@ -63,7 +63,7 @@ export class BossArena {
   readonly pc: PlayerController;
   readonly combat: PlayerCombat;
   readonly feel: Feel;
-  readonly save: SaveV1;
+  readonly save: Save;
   readonly tileSize: number;
   readonly host: ArenaHost;
 
@@ -77,7 +77,7 @@ export class BossArena {
     pc: PlayerController,
     combat: PlayerCombat,
     feel: Feel,
-    save: SaveV1,
+    save: Save,
     tileSize: number,
     host: ArenaHost,
   ) {

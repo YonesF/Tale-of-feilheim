@@ -133,3 +133,34 @@ test('setTile edits one tile, and edges open on each side that faces air or a pl
   assert.equal(edgeMask(map, 2, 3), 8 | 2, "the area's edge stays closed");
   assert.equal(edgeMask(map, 4, 0), 4 | 8);
 });
+
+test('the bag saves and restores; a stale or forged save cannot break its rules (T-056)', () => {
+  const b = new Bag();
+  b.add('stick', 4);
+  b.add('pick');
+  b.select(1);
+  const state = b.toState();
+  assert.deepEqual(state, { counts: [['stick', 4], ['pick', 1]], hotbar: ['stick', 'pick', null, null, null, null, null, null, null], selected: 1 });
+  const c = new Bag();
+  c.restore(state);
+  assert.deepEqual(c.toState(), state);
+  assert.equal(c.held, 'pick');
+  // Unknown items go, counts are cut to a stack, a slot may only name a carried item once.
+  c.restore({ counts: [['stone', 500], ['dragonglass', 3], ['pick', 4], ['soil', 0]], hotbar: ['pick', 'pick', 'dragonglass', 'stone', 'soil'], selected: -3 });
+  assert.deepEqual(c.entries(), [['stone', ITEMS.stone.stack], ['pick', 1]]);
+  assert.deepEqual(c.hotbar.slice(0, 5), ['pick', null, null, 'stone', null]);
+  assert.equal(c.selected, HOTBAR_SLOTS - 3);
+});
+
+test('the bag says when it changes, so the game saves it (T-056)', () => {
+  const b = new Bag();
+  let n = 0;
+  b.onChange = () => n++;
+  b.add('stick', 3);
+  b.take('stick');
+  b.select(2);
+  b.select(2);
+  b.add('pick');
+  b.add('pick');
+  assert.equal(n, 4, 'added, taken, chosen, added; choosing the same slot or a full stack is no change');
+});

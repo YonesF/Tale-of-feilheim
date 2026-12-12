@@ -4,7 +4,7 @@
  * `editable` can be changed at all; in it, ward stone and every tile not listed here refuse the pick (R-E3).
  * Pure and Node-safe: tiles in, answers out.
  */
-import type { ItemId } from './craft.ts';
+import { ITEMS, type ItemId } from './craft.ts';
 
 /** The tiles the pick breaks: what each drops and how long it takes to break (s). */
 export const DIGGABLE: Readonly<Record<string, { readonly drops: ItemId; readonly time: number }>> = Object.freeze({
@@ -12,6 +12,22 @@ export const DIGGABLE: Readonly<Record<string, { readonly drops: ItemId; readonl
   r: { drops: 'stone', time: 0.6 },
   p: { drops: 'plank', time: 0.15 },
 });
+
+/** The tiles an item places (stone, soil, plank, ...), read from the items. */
+export const PLACEABLE: readonly string[] = Object.freeze(
+  [...new Set(Object.values(ITEMS).flatMap((i) => (i.places ? [i.places] : [])))],
+);
+
+/**
+ * Whether a saved edit may turn tile `was` (as the area was built) into `now` (T-056): only ground the pick breaks,
+ * or open air ('.', never warded air ':'), may change, and only into air or a tile an item places. A stale or
+ * hand-edited save can therefore never open ward stone or fill the warded landing.
+ */
+export function editAllowed(was: string, now: string): boolean {
+  if (was === now) return false;
+  if (!(was in DIGGABLE) && was !== '.') return false;
+  return now === '.' || PLACEABLE.includes(now);
+}
 
 /** Tiles that count as solid ground for an edge and for a new block's footing. */
 export const GROUND = 'drw';

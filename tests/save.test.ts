@@ -1,5 +1,5 @@
 /**
- * Tests for Save v1 (D-016, T-003): v0 -> v1 migration, backups, corrupted and
+ * Tests for the save (D-016, T-003; v2 in T-056): v0 -> v1 -> v2 migration, backups, corrupted and
  * newer-version protection, storage error safety, debounced writes and round trips.
  */
 import { test } from 'node:test';
@@ -10,14 +10,24 @@ import {
   CURRENT_SAVE_VERSION,
   NEWER_SAVE_NOTICE,
   SAVE_BACKUP_CORRUPTED_PREFIX,
+  SAVE_BACKUP_REPLACED_PREFIX,
   SAVE_BACKUP_V0_KEY,
+  SAVE_BACKUP_V1_KEY,
+  SAVE_BACKUPS_KEPT,
+  SAVE_DROPS_PER_AREA,
+  SAVE_HOTBAR_SLOTS,
+  cleanBag,
+  cleanWorld,
+  pruneBackups,
   SAVE_DEBOUNCE_MS,
   SAVE_KEY,
   SaveManager,
   createLocalStorageSaveStore,
   loadSave,
   migrate,
-  type SaveV1,
+  parseSave,
+  emptyBag,
+  type Save,
   type StorageLike,
 } from '../src/game/systems/save.ts';
 
@@ -63,7 +73,7 @@ function makeFakeClock() {
   };
 }
 
-test('an empty version 0 save migrates to version 1 with defaults and keeps a backup', () => {
+test('an empty version 0 save migrates to the current version with defaults and keeps a backup', () => {
   const rawV0 = '{}';
   const mem = makeMemoryStorage({ [SAVE_KEY]: rawV0 });
   const store = createLocalStorageSaveStore(mem);
@@ -77,7 +87,7 @@ test('an empty version 0 save migrates to version 1 with defaults and keeps a ba
   assert.equal(result.notice, null);
   assert.equal(result.backedUp, true);
   assert.deepEqual(result.save, {
-    version: 1,
+    version: 2,
     createdAt: now,
     updatedAt: now,
     progress: {
@@ -89,11 +99,14 @@ test('an empty version 0 save migrates to version 1 with defaults and keeps a ba
         aurelheimEntered: false,
         aurelheimCompleted: false,
       },
+      gathered: [],
     },
     character: {
       relics: [],
       souls: 0,
+      bag: emptyBag(),
     },
+    world: { edits: {}, drops: {} },
   });
   assert.equal(mem.data.get(SAVE_BACKUP_V0_KEY), rawV0);
   assert.deepEqual(JSON.parse(mem.data.get(SAVE_KEY)!), result.save);
@@ -120,7 +133,7 @@ test('a partial version 0 save keeps its fields and fills missing ones with defa
     aurelheimEntered: false,
     aurelheimCompleted: false,
   });
-  assert.deepEqual(result.save.character, { relics: [], souls: 19 });
+  assert.deepEqual(result.save.character, { relics: [], souls: 19, bag: emptyBag() });
   assert.equal(mem.data.get(SAVE_BACKUP_V0_KEY), rawV0);
 });
 
@@ -143,7 +156,7 @@ test('a full version 0 save migrates every field and preserves the first v0 back
   assert.equal(first.status, 'migrated');
   assert.equal(first.backedUp, true);
   assert.deepEqual(first.save, {
-    version: 1,
+    version: 2,
     createdAt: t1,
     updatedAt: t1,
     progress: {
@@ -155,11 +168,14 @@ test('a full version 0 save migrates every field and preserves the first v0 back
         aurelheimEntered: true,
         aurelheimCompleted: true,
       },
+      gathered: [],
     },
     character: {
       relics: ['emberheart', 'bloodstone', 'phantom-sigil'],
       souls: 145,
+      bag: emptyBag(),
     },
+    world: { edits: {}, drops: {} },
   });
   assert.equal(mem.data.get(SAVE_BACKUP_V0_KEY), rawV0);
 
@@ -172,7 +188,7 @@ test('a full version 0 save migrates every field and preserves the first v0 back
   assert.equal(mem.data.get(SAVE_BACKUP_V0_KEY), rawV0);
 });
 
-test('a corrupted save is backed up under a timestamped key, starts a fresh v1 save and resumes saving', () => {
+test('a corrupted save is backed up under a timestamped key, starts a fresh save and resumes saving', () => {
   const cases = ['{not valid json', '[]', 'null', JSON.stringify({ version: 1, progress: 'bad' })];
 
   for (const [i, rawBad] of cases.entries()) {
@@ -191,8 +207,8 @@ test('a corrupted save is backed up under a timestamped key, starts a fresh v1 s
 
     const backupKey = `${SAVE_BACKUP_CORRUPTED_PREFIX}${t1}`;
     assert.equal(mem.data.get(backupKey), rawBad);
-    const freshStored = JSON.parse(mem.data.get(SAVE_KEY)!) as SaveV1;
-    assert.equal(freshStored.version, 1);
+    const freshStored = JSON.parse(mem.data.get(SAVE_KEY)!) as Save;
+    assert.equal(freshStored.version, CURRENT_SAVE_VERSION);
     assert.equal(freshStored.character.souls, 0);
 
     // Reloading without progress sees the fresh v1 save and does NOT create another backup.
@@ -212,7 +228,7 @@ test('a corrupted save is backed up under a timestamped key, starts a fresh v1 s
     mgr.save.character.souls += 10;
     mgr.markDirty();
     clock.runAll();
-    assert.equal((JSON.parse(mem.data.get(SAVE_KEY)!) as SaveV1).character.souls, 10);
+    assert.equal((JSON.parse(mem.data.get(SAVE_KEY)!) as Save).character.souls, 10);
     assert.equal(mem.data.get(backupKey), rawBad);
   }
 
@@ -294,7 +310,7 @@ test('a save from a newer version is left untouched and never overwritten', () =
   assert.equal([...mem.data.keys()].some((k) => k.startsWith(SAVE_BACKUP_CORRUPTED_PREFIX)), false);
 });
 
-test('saving and reloading a version 1 save round-trips every field cleanly', () => {
+test('saving and reloading a fresh save round-trips every field cleanly', () => {
   const mem = makeMemoryStorage();
   const store = createLocalStorageSaveStore(mem);
   let timestamp = '2026-12-07T18:10:00.000Z';
@@ -328,8 +344,8 @@ test('saving and reloading a version 1 save round-trips every field cleanly', ()
   assert.equal(reader.loadResult.status, 'ok');
   assert.equal(reader.readOnly, false);
   assert.equal(reader.notice, null);
-  const expected: SaveV1 = {
-    version: 1,
+  const expected: Save = {
+    version: 2,
     createdAt: '2026-12-07T18:10:00.000Z',
     updatedAt: '2026-12-07T18:12:34.000Z',
     progress: {
@@ -341,11 +357,14 @@ test('saving and reloading a version 1 save round-trips every field cleanly', ()
         aurelheimEntered: true,
         aurelheimCompleted: true,
       },
+      gathered: [],
     },
     character: {
       relics: ['emberheart', 'wanderers-grace'],
       souls: 77,
+      bag: emptyBag(),
     },
+    world: { edits: {}, drops: {} },
   };
   assert.deepEqual(reader.save, expected);
 });
@@ -368,7 +387,7 @@ test('debounced writes coalesce rapid updates into one write and flush immediate
   // Firing the single scheduled timer persists all 20 souls in one write.
   clock.runAll();
   assert.equal(mem.writes.length, 1);
-  assert.equal((JSON.parse(mem.data.get(SAVE_KEY)!) as SaveV1).character.souls, 20);
+  assert.equal((JSON.parse(mem.data.get(SAVE_KEY)!) as Save).character.souls, 20);
 
   // Flushing when clean does nothing.
   assert.equal(mgr.flush(), false);
@@ -381,14 +400,14 @@ test('debounced writes coalesce rapid updates into one write and flush immediate
   assert.equal(mgr.flush(), true);
   assert.equal(clock.tasks.size, 0);
   assert.equal(mem.writes.length, 2);
-  assert.equal((JSON.parse(mem.data.get(SAVE_KEY)!) as SaveV1).character.souls, 25);
+  assert.equal((JSON.parse(mem.data.get(SAVE_KEY)!) as Save).character.souls, 25);
 
   // dispose() flushes pending changes and ignores any later markDirty() calls.
   mgr.save.character.souls += 3;
   mgr.markDirty();
   mgr.dispose();
   assert.equal(mem.writes.length, 3);
-  assert.equal((JSON.parse(mem.data.get(SAVE_KEY)!) as SaveV1).character.souls, 28);
+  assert.equal((JSON.parse(mem.data.get(SAVE_KEY)!) as Save).character.souls, 28);
   mgr.save.character.souls += 1;
   mgr.markDirty();
   assert.equal(clock.tasks.size, 0);
@@ -464,12 +483,143 @@ test('storage errors never throw and a failed v0 backup never overwrites the ori
   assert.equal(backupAttempts, 4);
   assert.equal(saveWrites, 1);
   assert.equal(stored.get(SAVE_BACKUP_V0_KEY), rawV0);
-  const upgraded = JSON.parse(stored.get(SAVE_KEY)!) as SaveV1;
-  assert.equal(upgraded.version, 1);
+  const upgraded = JSON.parse(stored.get(SAVE_KEY)!) as Save;
+  assert.equal(upgraded.version, CURRENT_SAVE_VERSION);
   assert.equal(upgraded.character.souls, 40);
   assert.equal(upgraded.progress.flags.guardian, true);
 
   // migrate() rejects non-objects and newer versions directly.
   assert.throws(() => migrate(null));
   assert.throws(() => migrate({ version: CURRENT_SAVE_VERSION + 1 }));
+});
+
+/** A StorageLike with localStorage's key(), length and removeItem(), so backups can be pruned. */
+function makeFullStorage(initial: Record<string, string> = {}): StorageLike & { data: Map<string, string> } {
+  const data = new Map<string, string>(Object.entries(initial));
+  return {
+    data,
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => void data.set(k, v),
+    removeItem: (k) => void data.delete(k),
+    get length() {
+      return data.size;
+    },
+    key: (i) => [...data.keys()][i] ?? null,
+  };
+}
+
+const V1_TEXT = JSON.stringify({
+  version: 1,
+  createdAt: '2026-12-01T10:00:00.000Z',
+  updatedAt: '2026-12-10T10:00:00.000Z',
+  progress: { chests: ['secret'], read: ['m1'], flags: { guardian: true, ossuary: false, aurelheimEntered: true, aurelheimCompleted: false } },
+  character: { relics: ['emberheart'], souls: 12, look: { cls: 'wind', hair: 'long', hairColour: 'ash', skin: 'fair', face: 'plain', cape: 'none', helm: false } },
+});
+
+test('a v1 save upgrades to v2 with an empty bag and an unchanged world, kept once under backup:v1 (T-056)', () => {
+  const mem = makeMemoryStorage({ [SAVE_KEY]: V1_TEXT, [SAVE_BACKUP_V0_KEY]: '{"souls":1}' });
+  const now = '2026-12-12T09:00:00.000Z';
+  const r = loadSave(createLocalStorageSaveStore(mem), now);
+  assert.equal(r.status, 'migrated');
+  assert.equal(r.fromVersion, 1);
+  assert.equal(r.backedUp, true);
+  assert.equal(mem.data.get(SAVE_BACKUP_V1_KEY), V1_TEXT);
+  assert.equal(mem.data.get(SAVE_BACKUP_V0_KEY), '{"souls":1}', 'the v0 copy is left alone; before T-056 the v1 text was filed as v0');
+  const v1 = JSON.parse(V1_TEXT);
+  assert.deepEqual(r.save, {
+    ...v1,
+    version: 2,
+    progress: { ...v1.progress, gathered: [] },
+    character: { ...v1.character, bag: { counts: [], hotbar: Array(SAVE_HOTBAR_SLOTS).fill(null), selected: 0 } },
+    world: { edits: {}, drops: {} },
+  });
+  assert.deepEqual(JSON.parse(mem.data.get(SAVE_KEY)!), r.save);
+  // A v0 save still upgrades through v1 to v2 and is filed under v0.
+  const mem0 = makeMemoryStorage({ [SAVE_KEY]: '{"souls":5}' });
+  const r0 = loadSave(createLocalStorageSaveStore(mem0), now);
+  assert.equal(r0.save.version, 2);
+  assert.equal(mem0.data.get(SAVE_BACKUP_V0_KEY), '{"souls":5}');
+  assert.equal(mem0.data.has(SAVE_BACKUP_V1_KEY), false);
+});
+
+test('a failed v1 backup leaves the v1 save untouched until a retry succeeds (T-056)', () => {
+  const stored = new Map<string, string>([[SAVE_KEY, V1_TEXT]]);
+  let fail = true;
+  const flaky: StorageLike = {
+    getItem: (k) => stored.get(k) ?? null,
+    setItem: (k, v) => {
+      if (k === SAVE_BACKUP_V1_KEY && fail) throw new Error('QuotaExceededError');
+      stored.set(k, v);
+    },
+  };
+  const clock = makeFakeClock();
+  const mgr = new SaveManager(createLocalStorageSaveStore(flaky), { now: () => '2026-12-12T09:00:00.000Z', schedule: clock.schedule, cancel: clock.cancel });
+  assert.equal(mgr.loadResult.status, 'migrated');
+  assert.deepEqual(mgr.loadResult.pendingBackup, { reason: 'v1', raw: V1_TEXT });
+  mgr.save.character.souls = 13;
+  mgr.markDirty();
+  assert.equal(mgr.flush(), false);
+  assert.equal(stored.get(SAVE_KEY), V1_TEXT);
+  fail = false;
+  assert.equal(mgr.flush(), true);
+  assert.equal(stored.get(SAVE_BACKUP_V1_KEY), V1_TEXT);
+  assert.equal(JSON.parse(stored.get(SAVE_KEY)!).version, 2);
+});
+
+test('a v2 save round-trips the bag, the forage gathered, the edits and the items lying about (T-056)', () => {
+  const mem = makeMemoryStorage();
+  const store = createLocalStorageSaveStore(mem);
+  const clock = makeFakeClock();
+  const writer = new SaveManager(store, { now: () => '2026-12-12T09:00:00.000Z', schedule: clock.schedule, cancel: clock.cancel });
+  // The game copies its live bag and drops in just before each write.
+  const bag = { counts: [['stone', 12], ['pick', 1]] as Array<[string, number]>, hotbar: ['stone', 'pick', null, null, null, null, null, null, null], selected: 1 };
+  writer.beforeWrite = () => {
+    writer.save.character.bag = bag;
+    writer.save.progress.gathered = ['well:40,160'];
+    writer.save.world.drops = { well: [['soil', 320, 96]] };
+  };
+  writer.save.world.edits = { well: { '1,0': 'deadbeef|3,2.' } };
+  writer.markDirty();
+  assert.equal(writer.flush(), true);
+  const reader = new SaveManager(store, { now: () => '2026-12-12T10:00:00.000Z', schedule: clock.schedule, cancel: clock.cancel });
+  assert.equal(reader.loadResult.status, 'ok');
+  assert.deepEqual(reader.save.character.bag, bag);
+  assert.deepEqual(reader.save.progress.gathered, ['well:40,160']);
+  assert.deepEqual(reader.save.world, { edits: { well: { '1,0': 'deadbeef|3,2.' } }, drops: { well: [['soil', 320, 96]] } });
+});
+
+test('a v2 save with a damaged bag or world is cleaned field by field, not thrown away (T-056)', () => {
+  assert.deepEqual(
+    cleanBag({ counts: [['stone', 5.7], ['stone', 2], ['soil', 0], [3, 4], 'x', ['pick', 1]], hotbar: ['pick', 'pick', 'soil', 'stone', 7], selected: 42 }),
+    { counts: [['stone', 5], ['pick', 1]], hotbar: ['pick', null, null, 'stone', null, null, null, null, null], selected: SAVE_HOTBAR_SLOTS - 1 },
+  );
+  assert.deepEqual(cleanBag('nope'), { counts: [], hotbar: Array(SAVE_HOTBAR_SLOTS).fill(null), selected: 0 });
+  const many = Array.from({ length: SAVE_DROPS_PER_AREA + 5 }, (_, i) => ['stone', i, 0]);
+  const w = cleanWorld({ edits: { well: { '0,0': 'a|1,1.', 'x,y': 'a', '1,1': 7 }, kingdom: 'bad' }, drops: { well: [...many, ['soil', 'x', 1]] } });
+  assert.deepEqual(w.edits, { well: { '0,0': 'a|1,1.' } });
+  assert.equal(w.drops.well.length, SAVE_DROPS_PER_AREA);
+  assert.deepEqual(w.drops.well[0], ['stone', 5, 0], 'the newest are kept');
+  // Only the root's shape decides corruption, as in v1.
+  const ok = parseSave(JSON.stringify({ version: 2, progress: {}, character: { bag: 'x' }, world: { edits: 3 } }));
+  assert.equal(ok.status, 'ok');
+  assert.equal(parseSave(JSON.stringify({ version: 2, progress: {}, character: {}, world: 'flat' })).status, 'corrupted');
+  assert.equal(parseSave(JSON.stringify({ version: 3, progress: {}, character: {} })).status, 'newer-version');
+});
+
+test('timestamped backups are pruned to the newest few of each kind; the v0 and v1 copies stay (T-056)', () => {
+  const s = makeFullStorage({ [SAVE_BACKUP_V0_KEY]: 'v0', [SAVE_BACKUP_V1_KEY]: 'v1', [SAVE_KEY]: 'live' });
+  const store = createLocalStorageSaveStore(s);
+  for (let i = 0; i < 6; i++) {
+    assert.equal(store.backup('replaced', `r${i}`, `2026-12-12T09:0${i}:00.000Z`), true);
+    assert.equal(store.backup('corrupted', `c${i}`, `2026-12-12T09:0${i}:00.000Z`), true);
+  }
+  const of = (p: string) => [...s.data.keys()].filter((k) => k.startsWith(p)).sort();
+  assert.equal(of(SAVE_BACKUP_REPLACED_PREFIX).length, SAVE_BACKUPS_KEPT);
+  assert.equal(of(SAVE_BACKUP_CORRUPTED_PREFIX).length, SAVE_BACKUPS_KEPT);
+  assert.equal(s.data.get(of(SAVE_BACKUP_REPLACED_PREFIX)[0]), 'r3');
+  assert.equal(s.data.get(SAVE_BACKUP_V0_KEY), 'v0');
+  assert.equal(s.data.get(SAVE_BACKUP_V1_KEY), 'v1');
+  assert.equal(s.data.get(SAVE_KEY), 'live');
+  // A storage without key()/removeItem() is left as it is.
+  assert.equal(pruneBackups(makeMemoryStorage(), SAVE_BACKUP_REPLACED_PREFIX), 0);
 });

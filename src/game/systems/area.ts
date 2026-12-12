@@ -12,7 +12,7 @@ import { BLADE } from '../data/player.ts';
 import { overlap, type Box } from '../combat/types.ts';
 import type { AreaDef, EntityDef } from '../world/types.ts';
 import type { PlayerAttack } from './player.ts';
-import type { SaveV1 } from './save.ts';
+import type { Save } from './save.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 import type { Rng } from '../engine/rng.ts';
 
@@ -69,7 +69,7 @@ export function cellOfTile(
 export class AreaGrid {
   readonly body: Body;
   readonly feel: Feel;
-  readonly save: SaveV1;
+  readonly save: Save;
   readonly tileSize: number;
   readonly host: AreaHost;
 
@@ -81,7 +81,7 @@ export class AreaGrid {
   rims: Array<[number, number, number]> = [];
   illusoryFound = false;
 
-  constructor(body: Body, feel: Feel, save: SaveV1, tileSize: number, host: AreaHost) {
+  constructor(body: Body, feel: Feel, save: Save, tileSize: number, host: AreaHost) {
     this.body = body;
     this.feel = feel;
     this.save = save;

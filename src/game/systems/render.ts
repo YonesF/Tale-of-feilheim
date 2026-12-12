@@ -424,7 +424,8 @@ export class WorldRenderer {
           for (const side of [1, 2, 4, 8]) if (m & side) putDig(`edge-${side}`);
           continue;
         }
-        if (ch === '.' || ch === 'C' || ch === 'X' || ch === 'G' || ch === 't' || ch === 'I' || ch === 'W' || ch === 'K' || ch === 'T') continue;
+        // ':' is warded air (T-056): nothing to paint.
+        if (ch === '.' || ch === ':' || ch === 'C' || ch === 'X' || ch === 'G' || ch === 't' || ch === 'I' || ch === 'W' || ch === 'K' || ch === 'T') continue;
         if (isAu && ch === 'F') continue;
         const x = c * T;
         const y = r * T;

@@ -23,7 +23,12 @@ export interface Drop {
   y: number;
   vy: number;
   age: number;
+  /** Set on forage: its key, counted as gathered once it is picked up (T-056). */
+  forage?: string;
 }
+
+/** A forage item's key: its area and place, so a repainted or reordered area keeps it (T-056). */
+export const forageKey = (area: AreaId, x: number, y: number): string => `${area}:${x},${y}`;
 
 /** What the hand reads of the world each step. */
 export interface HandWorld {
@@ -68,8 +73,39 @@ export class Hand {
   private placeWait = 0;
   private chipT = 0;
   private readonly drops = new Map<AreaId, Drop[]>();
+  /** Forage picked up (saved). */
   private readonly gathered = new Set<string>();
+  /** Forage laid out this session, picked up or not (so entering again does not lay it twice). */
+  private readonly laid = new Set<string>();
   events: HandEvents = {};
+
+  /** The forage picked up, for the save. */
+  gatheredKeys(): string[] {
+    return [...this.gathered];
+  }
+
+  /** The items lying in every area, for the save: [item, x, y] (forage still lying is laid again from the area). */
+  dropsState(): Record<string, Array<[string, number, number]>> {
+    const out: Record<string, Array<[string, number, number]>> = {};
+    for (const [area, list] of this.drops) {
+      const kept = list.filter((d) => !d.forage).map((d): [string, number, number] => [d.item, Math.round(d.x), Math.round(d.y)]);
+      if (kept.length) out[area] = kept;
+    }
+    return out;
+  }
+
+  /** Restores the forage picked up and the items left lying from a save; unknown items are dropped. */
+  restore(gathered: readonly string[], drops: Readonly<Record<string, ReadonlyArray<readonly [string, number, number]>>>): void {
+    this.gathered.clear();
+    this.laid.clear();
+    this.drops.clear();
+    for (const k of gathered) this.gathered.add(k);
+    for (const [area, list] of Object.entries(drops)) {
+      const out: Drop[] = [];
+      for (const [item, x, y] of list) if (item in ITEMS) out.push({ item: item as ItemId, x, y, vy: 0, age: DROP_SETTLE });
+      if (out.length) this.drops.set(area as AreaId, out);
+    }
+  }
 
   /** The items lying in `area`. */
   dropsIn(area: AreaId): readonly Drop[] {
@@ -79,11 +115,11 @@ export class Hand {
   /** On entering an area: its forage lies ready, except what was gathered before. */
   enter(area: AreaDef): void {
     const list = this.drops.get(area.id) ?? [];
-    area.forage?.forEach((f, i) => {
-      const key = `${area.id}:${i}`;
-      if (this.gathered.has(key)) return;
-      this.gathered.add(key);
-      if (f.item in ITEMS) list.push({ item: f.item as ItemId, x: f.x, y: f.y, vy: 0, age: DROP_SETTLE });
+    area.forage?.forEach((f) => {
+      const key = forageKey(area.id, f.x, f.y);
+      if (this.gathered.has(key) || this.laid.has(key)) return;
+      this.laid.add(key);
+      if (f.item in ITEMS) list.push({ item: f.item as ItemId, x: f.x, y: f.y, vy: 0, age: DROP_SETTLE, forage: key });
     });
     this.drops.set(area.id, list);
     this.mining = null;
@@ -183,6 +219,7 @@ export class Hand {
       if (d.age >= DROP_SETTLE && dist < PULL.reach && this.bag.room(d.item) > 0) {
         if (dist < PULL.take) {
           this.bag.add(d.item);
+          if (d.forage) this.gathered.add(d.forage);
           list.splice(i, 1);
           this.events.took?.(d.item);
           continue;
