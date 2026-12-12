@@ -22,7 +22,8 @@ import type { Traps } from './traps.ts';
 import type { BossArena } from './arena.ts';
 import type { AreaGrid } from './area.ts';
 import type { ClassSkills } from './skills.ts';
-import { edgeMask } from './dig.ts';
+import { STATIONS, edgeMask } from './dig.ts';
+import { iconFrame } from './bag-ui.ts';
 import { CHUNK, CHUNK_AHEAD, CHUNK_KEEP, ChunkStore, chunkCols, chunkRows, chunkTiles, forEachChunkIn } from './chunks.ts';
 import type {
   AuBark,
@@ -36,6 +37,32 @@ import type {
   DefeatSequence,
   KingAldric,
 } from '../aurelheim/index.ts';
+
+/** The dig site's tiles and their art (T-055, T-059, T-063): a frame by the tile's variant (0–2). Every one reads only
+ * its own tile and the four beside it (for edges), so a re-paint after an edit stays exact (TD-040). */
+const DIG_TILE: Readonly<Record<string, (v: number) => string>> = {
+  d: (v) => `soil-${v}`,
+  r: (v) => `rock-${v}`,
+  o: (v) => `roots-${v % 2}`,
+  k: (v) => `bone-${v % 2}`,
+  u: (v) => `copper-${v % 2}`,
+  i: (v) => `iron-${v % 2}`,
+  v: (v) => `silver-${v % 2}`,
+  e: (v) => `ember-${v % 2}`,
+  h: () => 'block-timber',
+  s: () => 'bricks-stone',
+  j: () => 'bricks-bone',
+  c: () => 'bricks-copper',
+  x: () => 'bricks-iron',
+  y: () => 'bricks-silver',
+  z: () => 'bricks-ember',
+  n: () => '',
+  f: () => '',
+  a: () => '',
+};
+
+/** The item a station tile shows. */
+const STATION_ITEM: Readonly<Record<string, string>> = { n: 'timber-station', f: 'stone-station', a: 'copper-station' };
 
 export interface Images {
   atlas: HTMLImageElement;
@@ -408,7 +435,7 @@ export class WorldRenderer {
     for (let r = Math.max(0, r0 - 1); r < Math.min(a.rows, r1 + 1); r++)
       for (let c = c0; c < c1; c++) {
         const ch = tiles[r][c];
-        if (ch === 'd' || ch === 'r' || ch === 'w' || ch === 'p') {
+        if (ch in DIG_TILE || ch === 'w' || ch === 'p') {
           // The dig site (T-055): a material tile, then an edge on each side open to air.
           const dig = this.img.dig;
           if (!dig) continue;
@@ -420,8 +447,14 @@ export class WorldRenderer {
             putDig('plank');
             continue;
           }
+          // A station (T-063) stands drawn from its item's icon, with no edges: it is open ground.
+          if (ch in STATIONS) {
+            const f = iconFrame(STATION_ITEM[ch]);
+            if (f && this.img.items) g.drawImage(this.img.items, f[0], f[1], f[2], f[3], c * T, r * T, f[2], f[3]);
+            continue;
+          }
           const v = tileHash(c, r) % 3;
-          putDig(ch === 'd' ? `soil-${v}` : ch === 'r' ? `rock-${v}` : `ward-${(c + r) & 1}`);
+          putDig(ch === 'w' ? `ward-${(c + r) & 1}` : DIG_TILE[ch](v));
           const m = edgeMask(tiles, c, r);
           for (const side of [1, 2, 4, 8]) if (m & side) putDig(`edge-${side}`);
           continue;

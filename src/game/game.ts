@@ -28,8 +28,8 @@ import { BossArena } from './systems/arena.ts';
 import { AreaGrid, cellOfTile } from './systems/area.ts';
 import { Hand, type HandWorld } from './systems/hand.ts';
 import { Hotbar, drawHand, renderBag } from './systems/bag-ui.ts';
-import { ITEMS, RECIPES } from './systems/craft.ts';
-import { editAllowed, setTile } from './systems/dig.ts';
+import { ALL_RECIPES, ITEMS, type CraftAt } from './systems/craft.ts';
+import { editAllowed, setTile, stationsNear } from './systems/dig.ts';
 import { applyEdits, chunkKey, encodeChunk } from './systems/edits.ts';
 import { CHUNK } from './systems/chunks.ts';
 import { VIEW_ROWS, cameraY, fixedCamY, isTall, type VerticalCam } from './systems/camera.ts';
@@ -1283,11 +1283,18 @@ export class Game {
 
   private onPanelClick(e: MouseEvent): void {
     const t = e.target as HTMLElement;
+    const hold = t.closest<HTMLElement>('[data-hold]');
+    if (hold?.dataset.hold && this.panelKind === 'bag') {
+      const id = hold.dataset.hold;
+      if (this.hand.bag.hold(id)) this.openBag(`${ITEMS[id].name} is in slot ${this.hand.bag.selected + 1}.`);
+      return;
+    }
     const craft = t.closest<HTMLElement>('[data-craft]');
     if (craft?.dataset.craft && this.panelKind === 'bag') {
-      const r = RECIPES.find((x) => x.id === craft.dataset.craft);
+      const r = ALL_RECIPES.find((x) => x.id === craft.dataset.craft);
       if (!r) return;
-      if (this.hand.bag.craft(r)) {
+      if (r.at !== 'hand' && !this.stationsNear().has(r.at)) this.openBag(`Stand by ${r.at === 'anvil' ? 'an' : 'a'} ${r.at} to make that.`);
+      else if (this.hand.bag.craft(r)) {
         sfx('chime');
         this.openBag(`Made: ${ITEMS[r.makes].name}${r.count > 1 ? ` × ${r.count}` : ''}.`);
       } else this.openBag('Not enough for that yet.');
@@ -1490,9 +1497,15 @@ export class Game {
     drawHand(this.r.ctx, this.art.dig, this.art.items, this.hand, this.hand.dropsIn(this.area.id), camX, camY, t, T);
   }
 
+  /** The stations within the hand's reach (T-063): their recipes can be made from the bag. */
+  private stationsNear(): Set<CraftAt> {
+    const p = this.player;
+    return stationsNear(this.area.tiles, p.x + p.w / 2, p.y + p.h / 2, T);
+  }
+
   /** The bag and crafting panel (T-055): what is carried, and what can be made from it. */
   private openBag(note = ''): void {
-    const html = renderBag(this.hand.bag, note);
+    const html = renderBag(this.hand.bag, note, this.stationsNear());
     if (this.panelKind === 'bag') {
       this.ui.replacePanel(html);
       return;

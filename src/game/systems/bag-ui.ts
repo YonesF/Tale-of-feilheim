@@ -6,7 +6,7 @@
 import { DIG_ART } from '../../generated/dig.ts';
 import { ITEM_ICONS } from '../../generated/item-icons.ts';
 import { ICON_INDEX } from '../data/catalogue.ts';
-import { HOTBAR_SLOTS, ITEMS, RECIPES, type Bag, type ItemId } from './craft.ts';
+import { ALL_RECIPES, HOTBAR_SLOTS, ITEMS, type Bag, type CraftAt, type ItemId } from './craft.ts';
 import type { Drop, Hand } from './hand.ts';
 
 type FrameKey = keyof typeof DIG_ART.frames;
@@ -70,8 +70,19 @@ export class Hotbar {
   }
 }
 
-/** The bag and crafting panel: what is carried, and what can be made from it by hand. */
-export function renderBag(bag: Bag, note = ''): string {
+/** The crafting list's groups (T-063): by hand, then at each station, with what to say when none is near. */
+const GROUPS: ReadonlyArray<{ at: CraftAt; title: string; away: string }> = [
+  { at: 'hand', title: 'Make by hand', away: '' },
+  { at: 'workbench', title: 'At a workbench', away: 'No workbench near. Make one by hand, set it down and stand by it.' },
+  { at: 'furnace', title: 'At a furnace', away: 'No furnace near. A workbench makes one from stone.' },
+  { at: 'anvil', title: 'At an anvil', away: 'No anvil near. A workbench makes one from copper bars.' },
+];
+
+/**
+ * The bag and crafting panel: what is carried, and what can be made from it, by hand and at the stations within
+ * reach (`near`). A station's recipes show even when none is near, greyed, so the way ahead can be read.
+ */
+export function renderBag(bag: Bag, note = '', near: ReadonlySet<CraftAt> = new Set()): string {
   const carried = bag.entries();
   const items = carried.length
     ? carried
@@ -79,12 +90,16 @@ export function renderBag(bag: Bag, note = ''): string {
           ([id, n]) =>
             `<li class="g-bag-item"><i class="g-slot-icon" aria-hidden="true" style='${iconStyle(id, 2)}'></i><span><strong>${esc(ITEMS[id].name)}</strong>${
               ITEMS[id].stack > 1 ? ` × ${n}` : ''
-            }<br><span class="g-faint">${esc(ITEMS[id].note)}</span></span></li>`,
+            }<br><span class="g-faint">${esc(ITEMS[id].note)}</span></span>${
+              bag.hotbar[bag.selected] === id
+                ? `<span class="g-faint g-hold">In hand</span>`
+                : `<button type="button" class="btn g-hold" data-hold="${esc(id)}">To slot ${bag.selected + 1}</button>`
+            }</li>`,
         )
         .join('')
     : '<li class="g-faint">Nothing yet. Dry roots drop sticks; loose stones lie on cave floors.</li>';
-  const recipes = RECIPES.map((r) => {
-    const can = bag.canCraft(r);
+  const recipe = (r: (typeof ALL_RECIPES)[number], here: boolean) => {
+    const can = here && bag.canCraft(r);
     const needs = Object.entries(r.needs)
       .map(([id, n]) => `${n} ${esc(ITEMS[id as ItemId].name.toLowerCase())}${(n ?? 0) > 1 ? 's' : ''} (${bag.count(id as ItemId)})`)
       .join(', ');
@@ -92,13 +107,19 @@ export function renderBag(bag: Bag, note = ''): string {
       r.makes,
       2,
     )}'></i><span><strong>${esc(ITEMS[r.makes].name)}${r.count > 1 ? ` × ${r.count}` : ''}</strong><br><span class="g-faint">${needs}</span></span></button></li>`;
+  };
+  const groups = GROUPS.map((g) => {
+    const list = ALL_RECIPES.filter((r) => r.at === g.at);
+    if (!list.length) return '';
+    const here = g.at === 'hand' || near.has(g.at);
+    return `<h3 class="g-bag-sub" id="g-craft-${g.at}">${g.title}</h3>${here ? '' : `<p class="g-faint">${g.away}</p>`}
+    <ul class="g-craft-list" aria-labelledby="g-craft-${g.at}">${list.map((r) => recipe(r, here)).join('')}</ul>`;
   }).join('');
   return `<div class="g-bag" data-bag data-nav="menu">
     <p class="kicker">Gather, craft, dig</p>
     <h2 class="g-panel-title" id="g-bag-h">Your bag</h2>
     <ul class="g-bag-list" aria-labelledby="g-bag-h">${items}</ul>
-    <h3 class="g-bag-sub" id="g-craft-h">Make by hand</h3>
-    <ul class="g-craft-list" aria-labelledby="g-craft-h">${recipes}</ul>
+    ${groups}
     <p class="g-faint g-bag-note" data-bag-note role="status">${esc(note)}</p>
   </div>`;
 }

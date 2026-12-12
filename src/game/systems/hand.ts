@@ -6,7 +6,13 @@
  * its own key: the hotbar holds tools, blocks and materials. No DOM: the host edits tiles and plays sounds.
  */
 import { Bag, ITEMS, type ItemId } from './craft.ts';
-import { REACH, canPlace, digInfo, inReach, type Body } from './dig.ts';
+import { DIGGABLE, REACH, STATIONS, canPlace, digInfo, digTime, inReach, type Body } from './dig.ts';
+
+/** The item a station at (c, r) gives back, or null if no station stands there. */
+const DIGGABLE_AT = (tiles: readonly string[], c: number, r: number): ItemId | null => {
+  const ch = tiles[r]?.[c] ?? '';
+  return ch in STATIONS ? DIGGABLE[ch].drops : null;
+};
 import type { AreaDef, AreaId } from '../world/types.ts';
 
 /** How fast placing repeats while Use is held (s), as a held click keeps building in the games this follows. */
@@ -69,7 +75,7 @@ export class Hand {
   /** The tile the cursor is on, and whether Use would do something there. */
   cursor: { c: number; r: number; ok: boolean } | null = null;
   /** The tile being broken and how long it has been struck (s). */
-  mining: { c: number; r: number; t: number; time: number } | null = null;
+  mining: { c: number; r: number; t: number; time: number; pick: ItemId } | null = null;
   private placeWait = 0;
   private chipT = 0;
   private readonly drops = new Map<AreaId, Drop[]>();
@@ -159,7 +165,7 @@ export class Hand {
     const held = this.bag.held;
     const wantsTile = held !== null && ITEMS[held].use === 'tool';
     if (wantsTile && !digInfo(w.area.tiles, ahead, mid) && digInfo(w.area.tiles, ahead, feet)) return { c: ahead, r: feet };
-    return { c: ahead, r: held !== null && ITEMS[held].use === 'block' ? feet : mid };
+    return { c: ahead, r: held !== null && ITEMS[held].places ? feet : mid };
   }
 
   update(dt: number, w: HandWorld, inp: HandInput): void {
@@ -177,15 +183,17 @@ export class Hand {
     // Only a pick digs (an axe fells, T-063), and only ground no harder than its power.
     const digs = def?.use === 'tool' && def.family === 'pick';
     if (digs) ok = editable && reach && digInfo(w.area.tiles, c, r, def.power ?? 0) !== null;
-    else if (def?.use === 'block') ok = editable && reach && canPlace(w.area.tiles, c, r, T, w.bodies);
-    this.cursor = def && (digs || def.use === 'block') ? { c, r, ok } : null;
+    // Anything that names a tile is built with: blocks, bricks and the stations (T-063).
+    else if (def?.places) ok = editable && reach && canPlace(w.area.tiles, c, r, T, w.bodies, def.places);
+    this.cursor = def && (digs || def.places) ? { c, r, ok } : null;
 
     if (!inp.use || !ok || !def) {
       if (!inp.use || !this.mining || this.mining.c !== c || this.mining.r !== r) this.mining = null;
     } else if (digs) {
       const info = digInfo(w.area.tiles, c, r, def.power ?? 0)!;
-      if (!this.mining || this.mining.c !== c || this.mining.r !== r) {
-        this.mining = { c, r, t: 0, time: info.time };
+      // A new tile, or another pick in hand, starts the strike again at that pick's pace.
+      if (!this.mining || this.mining.c !== c || this.mining.r !== r || this.mining.pick !== def.id) {
+        this.mining = { c, r, t: 0, time: digTime(info, def.power ?? 0), pick: def.id };
         this.chipT = 0;
       }
       this.mining.t += dt;
@@ -199,9 +207,15 @@ export class Hand {
         w.editTile(c, r, '.');
         this.drop(w.area.id, info.drops, c * T + T / 2, r * T + T / 2);
         this.events.broke?.(c, r, ch, info.drops);
+        // A station on the ground just broken has nothing to stand on: it comes away too, into the bag's reach.
+        const above = r > 0 ? DIGGABLE_AT(w.area.tiles, c, r - 1) : null;
+        if (above) {
+          w.editTile(c, r - 1, '.');
+          this.drop(w.area.id, above, c * T + T / 2, (r - 1) * T + T / 2);
+        }
         this.mining = null;
       }
-    } else if (def.use === 'block' && this.placeWait <= 0 && def.places && this.bag.take(def.id)) {
+    } else if (def.places && this.placeWait <= 0 && this.bag.take(def.id)) {
       w.editTile(c, r, def.places);
       this.placeWait = PLACE_REPEAT;
       this.events.placed?.(c, r, def.places);

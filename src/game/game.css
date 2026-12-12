@@ -1290,6 +1290,12 @@ dl.g-stats dd {
   width: 100%;
   justify-content: flex-start;
 }
+/* Put a carried item in the selected hotbar slot (T-063). */
+.g-hold {
+  margin-left: auto;
+  flex: none;
+  font-size: 0.8125rem;
+}
 .g-craft[aria-disabled='true'] {
   opacity: 0.6;
 }

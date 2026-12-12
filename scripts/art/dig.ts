@@ -5,6 +5,7 @@
  */
 import { Pixmap, bayer, rng, type Color } from '../lib/pixmap.ts';
 import { P } from './palette.ts';
+import { RAMPS } from './icons/core.ts';
 
 const TILE = 16;
 
@@ -37,6 +38,97 @@ function rock(seed: number): Pixmap {
     img.vline(seam, y0 + 1, y1 - 1, P.st1);
   }
   for (let i = 0; i < 4; i++) img.set(Math.floor(r() * 16), Math.floor(r() * 16), P.st5);
+  return img;
+}
+
+/** Soil threaded with dry roots (T-059): the sticks of the Undercroft's upper stratum. */
+function roots(seed: number): Pixmap {
+  const r = rng(seed);
+  const img = ground(seed, P.wood0, P.st1, P.wood2, P.wood1);
+  for (let k = 0; k < 2; k++) {
+    let x = 1 + Math.floor(r() * 13);
+    for (let y = 0; y < TILE; y++) {
+      img.set(x, y, y % 4 === 0 ? P.wood4 : P.wood3);
+      if (r() < 0.35) x = Math.max(0, Math.min(15, x + (r() < 0.5 ? -1 : 1)));
+      if (r() < 0.12) img.set(Math.min(15, x + 1), y, P.wood2);
+    }
+  }
+  return img;
+}
+
+/** Soil packed with old bones seeping from the Hollow Crypt (T-059). */
+function bones(seed: number): Pixmap {
+  const r = rng(seed);
+  const img = ground(seed, P.wood0, P.st1, P.wood2, P.wood1);
+  const b = RAMPS.bone;
+  for (let k = 0; k < 3; k++) {
+    const x = 1 + Math.floor(r() * 11);
+    const y = 2 + Math.floor(r() * 12);
+    const long = 2 + Math.floor(r() * 3);
+    img.hline(x, x + long, y, b[3]);
+    img.hline(x, x + long, y + 1, b[1]);
+    img.set(x - 1, y, b[4]);
+    img.set(x + long + 1, y, b[4]);
+  }
+  return img;
+}
+
+/**
+ * Rock with an ore vein (T-059): lumps in the metal's own ramp, each lit on its upper right as ART_DIRECTION asks,
+ * so copper, iron, silver and emberstone read apart at a glance. Ember glows (T-057 lights it).
+ */
+function ore(seed: number, ramp: readonly Color[], glow: boolean): Pixmap {
+  const r = rng(seed);
+  const img = rock(seed);
+  const lumps = 4 + Math.floor(r() * 2);
+  for (let k = 0; k < lumps; k++) {
+    const x = 1 + Math.floor(r() * 12);
+    const y = 1 + Math.floor(r() * 12);
+    img.rect(x, y, 3, 2, ramp[2]);
+    img.set(x, y + 2, ramp[1]);
+    img.set(x + 1, y + 2, ramp[1]);
+    img.set(x + 2, y, ramp[3]);
+    if (glow || k % 2 === 0) img.set(x + 2, y, ramp[4]);
+  }
+  return img;
+}
+
+/**
+ * A built brick wall (T-063) in a material's ramp: courses of two bricks, offset each row, lit on the upper edge and
+ * the right of each brick (light from the upper right), mortar in the darkest step. Tiles side by side join up.
+ */
+function bricks(ramp: readonly Color[]): Pixmap {
+  const img = new Pixmap(TILE, TILE);
+  img.rect(0, 0, TILE, TILE, ramp[0]);
+  for (let row = 0; row < 4; row++) {
+    const y = row * 4;
+    const off = row % 2 === 0 ? 0 : 4;
+    for (let k = -1; k < 2; k++) {
+      const x0 = Math.max(0, off + k * 8);
+      const x1 = Math.min(TILE, off + k * 8 + 7);
+      if (x1 <= x0) continue;
+      img.rect(x0, y, x1 - x0, 3, ramp[2]);
+      img.hline(x0, x1 - 1, y, ramp[3]);
+      img.vline(x1 - 1, y, y + 2, ramp[3]);
+      img.hline(x0, x1 - 1, y + 2, ramp[1]);
+    }
+  }
+  img.set(5, 1, ramp[4]);
+  img.set(13, 9, ramp[4]);
+  return img;
+}
+
+/** A built timber block (T-063): boards with a frame and pegs. */
+function timberBlock(): Pixmap {
+  const t = RAMPS.timber;
+  const img = new Pixmap(TILE, TILE);
+  img.rect(0, 0, TILE, TILE, t[2]);
+  for (const y of [5, 10]) img.hline(1, 14, y, t[1]);
+  img.hline(0, 15, 0, t[3]);
+  img.vline(15, 0, 15, t[3]);
+  img.hline(0, 15, 15, t[0]);
+  img.vline(0, 0, 15, t[1]);
+  for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13]]) img.set(x, y, t[4]);
   return img;
 }
 
@@ -172,6 +264,16 @@ export function digSheet(): { img: Pixmap; frames: Record<string, [number, numbe
   for (let s = 0; s < 4; s++) parts.push([`crack-${s}`, crack(s)]);
   for (const [id, img] of Object.entries(ICONS)) parts.push([`item.${id}`, img]);
   parts.push(['well', well()]);
+  // Added after every earlier frame, so none of them moves on the sheet (T-059, T-063).
+  // The Undercroft's ground: two of each, so a vein does not read as a stamp.
+  for (let v = 0; v < 2; v++) {
+    parts.push([`roots-${v}`, roots(740 + v)], [`bone-${v}`, bones(750 + v)]);
+    parts.push([`copper-${v}`, ore(760 + v, RAMPS.copper, false)], [`iron-${v}`, ore(770 + v, RAMPS.iron, false)]);
+    parts.push([`silver-${v}`, ore(780 + v, RAMPS.silver, false)], [`ember-${v}`, ore(790 + v, RAMPS.ember, true)]);
+  }
+  // What the wanderer builds (T-063).
+  parts.push(['block-timber', timberBlock()]);
+  for (const m of ['stone', 'bone', 'copper', 'iron', 'silver', 'ember'] as const) parts.push([`bricks-${m}`, bricks(RAMPS[m])]);
   const W = 256;
   const frames: Record<string, [number, number, number, number]> = {};
   let x = 0;

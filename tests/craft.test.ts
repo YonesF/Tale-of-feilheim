@@ -88,7 +88,7 @@ test('the pick breaks soil, rock and planks with their drops, and refuses ward s
   assert.equal(digInfo(map, 1, 0, 0), null);
   assert.deepEqual(digInfo(map, 1, 0, 1)?.drops, 'stone');
   for (const [c, r] of [[2, 0], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2], [5, 5], [-1, 0]]) assert.equal(digInfo(map, c, r), null, `${c},${r}`);
-  assert.deepEqual(Object.keys(DIGGABLE).sort(), ['d', 'p', 'r']);
+  assert.deepEqual(Object.keys(DIGGABLE).sort(), [...'acdefhijknoprsuvxyz'].sort());
 });
 
 test('a block goes only into air that leans on ground or a plank, inside the area, and never into a body (T-055)', () => {
@@ -166,4 +166,21 @@ test('the bag says when it changes, so the game saves it (T-056)', () => {
   b.add('stone-pick');
   b.add('stone-pick');
   assert.equal(n, 4, 'added, taken, chosen, added; choosing the same slot or a full stack is no change');
+});
+
+test('anything carried can be put in a hotbar slot, even with all nine full; a held item swaps places (T-063 review)', () => {
+  const b = new Bag();
+  const ids = ['stick', 'stone', 'soil', 'plank', 'stone-pick', 'copper-raw', 'copper-bar', 'iron-raw', 'iron-bar'];
+  for (const id of ids) b.add(id);
+  assert.ok(!b.hotbar.includes(null), 'nine full');
+  b.add('copper-pick');
+  assert.ok(!b.hotbar.includes('copper-pick'), 'no room by itself');
+  b.select(4);
+  assert.equal(b.hold('copper-pick'), true);
+  assert.equal(b.held, 'copper-pick');
+  // Holding something already in another slot swaps the two.
+  assert.equal(b.hold('stick', 4), true);
+  assert.equal(b.hotbar[0], 'copper-pick');
+  assert.equal(b.hotbar[4], 'stick');
+  assert.equal(b.hold('silver-pick'), false, 'not carried');
 });

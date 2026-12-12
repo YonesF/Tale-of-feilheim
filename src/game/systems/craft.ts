@@ -15,17 +15,31 @@ export type ItemDef = CatalogueItem;
 
 export const ITEMS: Readonly<Record<ItemId, ItemDef>> = Object.freeze(Object.fromEntries(CATALOGUE.map((it) => [it.id, it])));
 
+/** Where a recipe is made: by hand anywhere, or beside a station (T-063). */
+export type CraftAt = 'hand' | 'workbench' | 'furnace' | 'anvil';
+
 export interface Recipe {
   readonly id: string;
   readonly makes: ItemId;
   readonly count: number;
   readonly needs: Readonly<Record<ItemId, number>>;
+  readonly at: CraftAt;
 }
 
-/** Made by hand, anywhere: the catalogue's recipes for live items that need no station (benches are T-063). */
-export const RECIPES: readonly Recipe[] = Object.freeze(
-  CATALOGUE_RECIPES.filter((r) => r.at === 'hand' && ITEMS[r.makes]?.status === 'live').map(({ id, makes, count, needs }) => ({ id, makes, count, needs })),
+/** Every recipe the wanderer can use: the catalogue's recipes whose item is live and whose inputs are all live. */
+export const ALL_RECIPES: readonly Recipe[] = Object.freeze(
+  CATALOGUE_RECIPES.filter((r) => ITEMS[r.makes]?.status === 'live' && Object.keys(r.needs).every((id) => ITEMS[id]?.status === 'live')).map(
+    ({ id, makes, count, needs, at }) => ({ id, makes, count, needs, at }),
+  ),
 );
+
+/** Made by hand, anywhere. */
+export const RECIPES: readonly Recipe[] = Object.freeze(ALL_RECIPES.filter((r) => r.at === 'hand'));
+
+/** The recipes that can be made with these stations near (by hand always). */
+export function recipesAt(near: ReadonlySet<CraftAt>): Recipe[] {
+  return ALL_RECIPES.filter((r) => r.at === 'hand' || near.has(r.at));
+}
 
 export const HOTBAR_SLOTS = 9;
 
@@ -125,6 +139,20 @@ export class Bag {
     if (next === this.selected) return;
     this.selected = next;
     this.onChange?.();
+  }
+
+  /**
+   * Puts a carried item in a hotbar slot (the selected one by default), so anything in the bag can be held even when
+   * the nine slots are full (T-063 review). An item already in another slot swaps places with what is here.
+   */
+  hold(id: ItemId, slot = this.selected): boolean {
+    if (!this.counts.has(id) || slot < 0 || slot >= HOTBAR_SLOTS) return false;
+    const was = this.hotbar.indexOf(id);
+    if (was === slot) return true;
+    if (was >= 0) this.hotbar[was] = this.hotbar[slot];
+    this.hotbar[slot] = id;
+    this.onChange?.();
+    return true;
   }
 
   /** Moves the selection by `step` slots, wrapping round. */

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DROP_SETTLE, Hand, PLACE_REPEAT, type HandInput, type HandWorld } from '../src/game/systems/hand.ts';
-import { setTile } from '../src/game/systems/dig.ts';
+import { canPlace, setTile } from '../src/game/systems/dig.ts';
 import type { AreaDef } from '../src/game/world/types.ts';
 
 const T = 16;
@@ -192,4 +192,31 @@ test('before there is a pick, forage taken comes back on the next visit, so it c
   assert.deepEqual(h.gatheredKeys(), [`well:${2 * T},${6 * T}`]);
   h.enter(area);
   assert.equal(h.dropsIn('well').length, 0);
+});
+
+test('a station on the ground the pick breaks comes away with it, and no block is built on a station (T-063 review)', () => {
+  const w = world(MAP());
+  const h = new Hand();
+  h.bag.add('stone-pick');
+  setTile(w.area.tiles, 6, 5, 'n');
+  step(h, w, idle({ pointer: at(6, 6), use: true }), 0.7);
+  assert.equal(w.area.tiles[6][6], '.', 'the rock under it is broken');
+  assert.equal(w.area.tiles[5][6], '.', 'the workbench came away');
+  assert.ok(h.dropsIn('well').some((d) => d.item === 'timber-station'), 'it lies there to be taken');
+  assert.equal(canPlace(['.....', '.n.r.', 'rrrrr'].map((s) => s), 1, 0, T, [], 'h'), false, 'nothing on a station');
+});
+
+test('another pick taken up mid-strike starts the strike again at its own pace (T-063 review)', () => {
+  const w = world(MAP());
+  const h = new Hand();
+  h.bag.add('iron-pick');
+  h.bag.add('stone-pick');
+  h.bag.select(h.bag.hotbar.indexOf('iron-pick'));
+  step(h, w, idle({ pointer: at(6, 6), use: true }), 0.2);
+  assert.equal(h.mining?.pick, 'iron-pick');
+  h.bag.select(h.bag.hotbar.indexOf('stone-pick'));
+  step(h, w, idle({ pointer: at(6, 6), use: true }), 1 / 60);
+  assert.equal(h.mining?.pick, 'stone-pick');
+  assert.ok(h.mining!.t < 0.05, 'started again');
+  assert.equal(h.mining!.time, 0.6);
 });

@@ -49,6 +49,9 @@ export interface AreaHost {
  * Pure tile-to-cell legend shared across every area theme (TD-006).
  * Unknown characters default to Cell.Air.
  */
+/** Solid tiles of the dig site beyond soil, rock and ward stone: ground the pick breaks, and what is built there. */
+const DUG_SOLID = 'okuivehsjcxyz';
+
 export function cellOfTile(
   ch: string,
   theme: AreaDef['theme'],
@@ -60,6 +63,9 @@ export function cellOfTile(
   if (ch === '=' || ch === 'C' || ch === 'p') return Cell.OneWay;
   // The dig site's soil, rock and ward stone (T-055).
   if (ch === 'd' || ch === 'r' || ch === 'w') return Cell.Solid;
+  // The Undercroft's roots, bone and ore veins, and the blocks and bricks built there (T-059, T-063); the stations
+  // (n, f, a) stand open.
+  if (DUG_SOLID.includes(ch)) return Cell.Solid;
   if (ch === 'K' || ch === 'T') return Cell.Solid;
   if (ch === 'X') return opts?.crackedBroken ? Cell.Air : Cell.Solid;
   if (ch === 'G') return opts?.gateClosed ? Cell.Solid : Cell.Air;

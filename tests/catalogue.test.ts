@@ -49,20 +49,24 @@ test('rare weapons are found, never made: only dungeons and bosses give them (T-
   for (const it of rare) assert.equal(CATALOGUE_RECIPES.some((r) => r.makes === it.id), false, `${it.id} has a recipe`);
 });
 
-test('only live items can be had: the live set is the Old Well’s, and every recipe names real items (T-065)', () => {
+test('only live items can be had: the live set is the dig site’s, and every recipe names real items (T-065, T-063)', () => {
   const live = CATALOGUE.filter((it) => it.status === 'live').map((it) => it.id).sort();
-  assert.deepEqual(live, ['plank', 'soil', 'stick', 'stone', 'stone-pick']);
+  assert.deepEqual(live, [
+    ...['plank', 'soil', 'stick', 'stone', 'stone-pick', 'timber-block', 'timber-station', 'stone-brick', 'stone-station'],
+    ...['bone', 'copper', 'iron', 'silver', 'ember'].flatMap((m) => [`${m}-raw`, `${m}-brick`, `${m}-pick`, ...(m === 'bone' ? [] : [`${m}-bar`])]),
+    'copper-station',
+  ].sort());
   for (const r of CATALOGUE_RECIPES) {
     assert.ok(item(r.makes), `${r.id} makes ${r.makes}`);
     for (const id of Object.keys(r.needs)) assert.ok(item(id), `${r.id} needs ${id}`);
     assert.ok(r.count >= 1);
   }
   // What the bag offers by hand makes live items from live items, so nothing offered is out of reach.
-  assert.deepEqual(RECIPES.map((r) => r.id).sort(), ['pick', 'plank']);
+  assert.deepEqual(RECIPES.map((r) => r.id).sort(), ['pick', 'plank', 'timber-station']);
   for (const r of RECIPES) for (const id of Object.keys(r.needs)) assert.equal(ITEMS[id].status, 'live', `${r.id} needs ${id}`);
   // What the ground drops and the blocks place are live and agree with the dig rules.
   for (const d of Object.values(DIGGABLE)) assert.equal(ITEMS[d.drops].status, 'live');
-  assert.deepEqual([...PLACEABLE].sort(), ['d', 'p', 'r']);
+  assert.deepEqual([...PLACEABLE].sort(), [...'acdfhjnprsxyz'].sort());
 });
 
 test('old ids still load: the T-055 pick is the stone pick, and the save keeps the hotbar’s length (T-065)', () => {
