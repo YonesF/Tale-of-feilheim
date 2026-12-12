@@ -3,6 +3,18 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: The hotbar only where the hand works (T-074, D-057)
+
+### Changed
+
+- The hotbar shows only beneath the well and in the Wildlands, not in the town or the crypt, whatever is carried. Its
+  number keys and the mouse wheel do nothing where it is hidden.
+
+### Verified
+
+- `npm run check` clean; `npm test` 311; build OK; `measure` exact; smoke 13/13; a headless probe in the town, the
+  Old Well and the Wildlands.
+
 ## 2026-12-12: The dig cursor (T-073, D-056)
 
 ### Fixed

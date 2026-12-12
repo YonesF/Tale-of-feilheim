@@ -68,6 +68,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-051 | 2026-12-12 | The Undercroft: about 512 × 192 tiles, grown from the Old Well by the world painter (T-059) after Save v2 (T-056) | Implemented (T-059) |
 | D-052 | 2026-12-12 | Crafting v2 and the Undercroft as built: three stations set down as tiles (workbench, stone furnace, copper anvil), ores by depth gated by pick power, bricks of six materials, and a 512 × 192 Undercroft painted from a fixed seed around handmade pieces under the kingdom (`systems/craft.ts`, `dig.ts`, `world/paint.ts`, `world/undercroft.ts`, T-063, T-059) | Implemented; Claude's calls for the owner to confirm |
 | D-053 | 2026-12-12 | Polish toward the genre's look and feel: a pixel game UI with no scrolling, forage set into the ground, a surface open world like Feilheim's with biomes, and a smoothness pass (T-067–T-071) | Approved by the owner; T-067, T-068 and T-069 implemented |
+| D-057 | 2026-12-12 | The hotbar shows only where the hand can work: beneath the well and in the Wildlands (T-074) | The owner's call |
 | D-056 | 2026-12-12 | The dig cursor stays on the mouse's tile within reach, aims toward the mouse past it, and shows only where it means something, as pixel corners (T-073) | Claude's call, on the owner's report |
 | D-055 | 2026-12-12 | Every word in the pixel type, and the world behind the title screen (T-070) | Claude's call under D-053 |
 | D-054 | 2026-12-12 | The Wildlands: the surface world joined east of the town by the East Road, 1280 × 112 tiles in the kingdom's art, three biomes (the Reach, the Ashwood, Frostfell) (T-069) | Claude's call under D-053 |
@@ -1334,6 +1335,14 @@ The places stay; the portfolio panels go.
   see-through corners doubled up. All three were fixed before the commit, with a test.
 - **Undo:** `aimPointer` and the `shown` rule in `src/game/systems/hand.ts`, `drawnCam` (render.ts, game.ts),
   and `corners` in `bag-ui.ts`.
+
+### D-057: The hotbar only where the hand works (owner, 2026-12-12)
+
+- **Why:** the owner, 2026-12-12: "this shouldnt even show until you start the adventure either beneeth the weil or in
+  The feilheim reach". It showed in the town once anything was carried (T-055).
+- **What:** the hotbar shows only in an editable area (the Old Well, the Undercroft, the Wildlands). Elsewhere the
+  number keys and the mouse wheel leave the held slot alone. The bag (I) still opens anywhere, with its own hotbar row.
+- **Undo:** one condition in `Game.update` and two in `wireHand`.
 
 ## Open questions
 

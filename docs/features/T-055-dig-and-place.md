@@ -114,4 +114,4 @@ Fixed during the playtest:
   *(Closed 2026-12-12 by T-056: all three are saved.)*
 - **The strike does not dig.** The design doc's strike-digging and Plunge are replaced by the hand (D-048); the blade
   stays a weapon.
-- **The hotbar shows only in an editable area or once something is carried.** It has no Steam Input glyphs yet (M8).
+- **The hotbar shows only in an editable area** (D-057; before, also anywhere once something was carried). It has no Steam Input glyphs yet (M8).

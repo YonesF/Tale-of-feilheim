@@ -1457,7 +1457,7 @@ export class Game {
     canvas.addEventListener(
       'wheel',
       (e) => {
-        if (this.ui.panelOpen || e.deltaY === 0) return;
+        if (this.ui.panelOpen || e.deltaY === 0 || !this.area.editable) return;
         e.preventDefault();
         this.hand.bag.cycle(Math.sign(e.deltaY));
       },
@@ -1466,7 +1466,8 @@ export class Game {
     window.addEventListener(
       'keydown',
       (e) => {
-        if (this.input.uiCapture || e.repeat || !/^Digit[1-9]$/.test(e.code)) return;
+        // The hotbar is hidden where the hand cannot work, so its keys do nothing there either (D-057).
+        if (this.input.uiCapture || e.repeat || !this.area.editable || !/^Digit[1-9]$/.test(e.code)) return;
         this.hand.bag.select(Number(e.code.slice(5)) - 1);
       },
       { signal },
@@ -2154,7 +2155,8 @@ export class Game {
       this.hand.cursor = null;
       this.hand.mining = null;
     }
-    this.hotbar.update(this.hand.bag, Boolean(this.area.editable) || this.hand.bag.entries().length > 0);
+    // Only where the hand can work (D-057): beneath the well and in the Wildlands, not in the town or the crypt.
+    this.hotbar.update(this.hand.bag, Boolean(this.area.editable));
 
     const combatArea = this.area.theme === 'crypt' || this.area.theme === 'aurelheim';
     this.hud.update({

@@ -1239,7 +1239,7 @@ dl.g-stats dd {
   background: rgba(5, 6, 9, 0.72);
   box-shadow: 0 0 0 2px var(--stone, #1b1c24);
 }
-/* display: flex would override [hidden]: the hotbar shows only in the dig site or once something is carried. */
+/* display: flex would override [hidden]: the hotbar shows only where the hand can work, beneath the well and in the Wildlands (D-057). */
 .g-hotbar[hidden] {
   display: none;
 }
