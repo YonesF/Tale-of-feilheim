@@ -22,6 +22,10 @@ above was T-055's), and tools, weapons (arrows excepted), armour, trinkets and k
 items lying draw their icons from `public/art/item-icons.png`. A renamed id loads as its new item (`ITEM_ALIASES`:
 the T-055 `pick` is the `stone-pick`).
 
+Since T-063 (D-052) each item in the bag has a **"To slot N" button** (`Bag.hold()`), which puts it in the hotbar slot
+in hand, so a new pick can be held even when all nine slots are full; an item already in the hotbar swaps places. The
+bag lists the recipes by hand and by station, greying those of a station that is not near.
+
 ## Proposed design `[PROPOSED]`
 
 ### Structure

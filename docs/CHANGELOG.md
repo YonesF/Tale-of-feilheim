@@ -3,6 +3,74 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: The world painter and the Undercroft (T-059)
+
+### Added
+
+- The world painter (D-051, D-052): `src/game/world/paint.ts` (`WORLD_SEED`, `hash32`, `rand01`, `noise`, `fbm`,
+  `Grid`, `Mask`), pure and Node-safe, never calling `Math.random()`, `Date` or the game's rng.
+- The Undercroft: `src/game/world/undercroft.ts`, 512 × 192 tiles under the kingdom at a column offset of 156, built
+  as the area `well` with the name "The Undercroft". Strata, caves, worm tunnels, a headroom pass, veins of copper,
+  iron, silver and emberstone by depth and bone round the crypt's shell, 178 pieces of forage (8 of them the
+  landing's), a ward-stone frame, around handmade pieces: the Old Well's landing, passage and root cave; the Old Mine with the Shrine of the Old
+  Mine and 4 skeletons; the Smithy's cellar; the Hollow Crypt's ward shell; the Ember Order's chamber; the Seal.
+  `PAINTER_VERSION` 1, the painted land pinned by a hash in tests.
+- `EntityDef.box`: a trigger with a box names its place only while the wanderer's feet are inside it.
+- `Hand.unbury()`: items saved lying inside ground are lifted to the first open tile above on load, or let go.
+- `tests/painter.test.ts` (15) and a hand test for `unbury()`.
+
+### Changed
+
+- `buildWorld()` builds the Undercroft as `well`; `src/game/world/well.ts` is no longer built by the game and stays as
+  the small dig site of the edit tests.
+- `drawHand()` skips items off the screen.
+- Saves: edits in the old 64 × 48 Old Well fail their chunk hash and are skipped, kept in the save (D-049, call 3);
+  the moved forage lies there again once. Items lying there keep their old coordinates, with no version bump, since
+  no player's save holds them (D-052, TD-044).
+- Docs: `docs/features/T-059-world-painter.md`, `docs/DECISION_LOG.md` (D-051 built, D-052),
+  `docs/TECHNICAL_DEBT.md` (TD-043, TD-044), and the task list, status, architecture, dependencies, QA, performance and
+  design docs.
+
+### Verified
+
+- `npm run check` clean; `npm test` 295 (was 279); `npm run build` OK; `npm run measure` exact; `npm run smoke` 13/13;
+  a headless playtest (entry in 4–5 ms, the place names, the mine, the Seal, the shrine, copper dug with the stone pick
+  and iron refused) with 0 errors. A probe at 4× CPU, not `npm run perf`, which does not enter the Undercroft: the
+  painter 251 ms at boot (cold), entry 16 ms, a median frame of 0.7 ms walking and falling, the worst 40 ms when a
+  chunk full of ground is painted (TD-043).
+
+## 2026-12-12: Crafting v2 (T-063)
+
+### Added
+
+- Stations set down as tiles (D-048, D-052): a workbench `n` (10 sticks, by hand), a stone furnace `f` (10 stones) and
+  a copper anvil `a` (10 copper bars), both made at a workbench. `STATIONS` and `stationsNear()` in
+  `systems/dig.ts`; `ALL_RECIPES` (21 recipes today) and `recipesAt()` in `systems/craft.ts`.
+- New ground in `DIGGABLE`: roots `o` (sticks), bone `k`, copper `u`, iron `i`, silver `v` and emberstone `e`, with
+  hardness 1, 2, 2, 4, 5 and 6; and what is built: a timber block `h` and stone, bone, copper, iron, silver and ember
+  bricks (`s`, `j`, `c`, `x`, `y`, `z`), all hardness 1. `digTime()`: a stronger pick digs faster.
+- 24 more live items (29 in all): the stations, the bone to emberforged picks, raw bone and ores, bars, bricks and the
+  timber block.
+- Tile art for the roots, bone, ores, bricks and the timber block in `scripts/art/dig.ts`, added after every older
+  frame.
+- `tests/crafting-v2.test.ts` (6) and 3 hand tests.
+
+### Changed
+
+- The bag lists recipes by hand and by station, greys a station's recipes when none is near, and has a "To slot N"
+  button on each item (`Bag.hold()`).
+- A station stands only on ground, takes no block on top and falls when the ground under it is dug; a pick swapped
+  mid-strike starts the strike again.
+- Stations are open tiles drawn from their item's icon; blocks and bricks are solid (`cellOfTile`).
+- Docs: `docs/features/T-063-crafting-v2.md`, `docs/DECISION_LOG.md` (D-052), and the task list, status,
+  architecture and design docs. The rest of crafting v2 (ladders, platforms, doors, torches) is T-066.
+
+### Verified
+
+- `npm run check` clean; `npm test` 279 (was 270); `npm run build` OK; `npm run measure` exact; `npm run smoke` 13/13;
+  a headless playtest: a workbench, a furnace, 13 copper bars, an anvil, a copper pick and bricks, a furnace dug back,
+  and the save kept the edits. Two reviewers and two verifiers found 4 issues, all fixed.
+
 ## 2026-12-12: The item catalogue and 500+ icons (T-065)
 
 ### Added

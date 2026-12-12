@@ -19,6 +19,15 @@ hand recipes whose output is live, which today are the stone pick (recipe id `pi
 the timber workbench, and every station recipe stay `planned` until the stations come in T-063. Every tier crafts a
 sword, spear, bow and hammer; the 53 rare weapons have no recipe.
 
+Since T-063 (crafting v2, D-048, D-052, [feature doc](../features/T-063-crafting-v2.md)) the stations are live: a
+workbench made by hand from 10 sticks, a stone furnace from 10 stones and a copper anvil from 10 copper bars, both at a
+workbench. Each is set down as a tile, and the bag makes its recipes while the wanderer stands within the hand's reach
+of one (`stationsNear()`, `recipesAt()`); away from it, they show greyed with how to get the station. 21 recipes are
+offered today, those whose output and inputs are live: by hand the stone pick, planks and the workbench; at the
+workbench the furnace, the anvil, a timber block and the bricks (2 stones, 2 raw bone or 2 bars), and the bone pick; at
+the furnace a bar from 2 ore (copper, iron, silver, ember); at the anvil a pick from 3 bars and 2 sticks. 29 items are
+live; ladders, platforms, doors and torches are not made yet (T-066).
+
 
 ## Proposed design `[PROPOSED]`
 

@@ -108,7 +108,8 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 - T-057 light and darkness: a light grid, torches, foes that wake only in the dark.
 - T-058 the explored map, travel between kindled shrines, and the return to the last shrine.
 - T-059 the world painter: deterministic strata, caves and veins around set pieces, with chunk hashes pinned. It grows
-  the Old Well into the Undercroft, about 512 × 192 tiles (D-051, approved 2026-12-12).
+  the Old Well into the Undercroft, about 512 × 192 tiles (D-051, approved 2026-12-12). **Done** 2026-12-12 (D-052:
+  512 × 192 tiles under the kingdom, around handmade places; crafting v2, T-063, gave it stations and ores).
 - T-060 the proving ground: the Undercroft's first cut beneath Feilheim.
 
 **Deliverables, second stage: the slice:**

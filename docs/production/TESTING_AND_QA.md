@@ -231,6 +231,42 @@ paint of that range.
 - the generated `ITEM_ICONS` matches the catalogue (count, hash, columns, size) and `public/art/item-icons.png` is an
   indexed PNG.
 
+**`tests/crafting-v2.test.ts`:** (T-063, D-052)
+
+- every live item can be had: from the ground, from forage, or made from what can be had;
+- each ore needs the pick before it: stone breaks bone and copper, copper iron, iron silver, silver emberstone;
+- a stronger pick digs faster, and the stone pick keeps its T-055 times;
+- what is built comes back to any pick; blocks and bricks are solid ground, stations stand open;
+- a station stands only on ground, while a block may lean on anything;
+- the bag offers a station's recipes only beside one, and the hand recipes always; the furnace smelts.
+
+`tests/hand.test.ts` gained three tests from T-063's review: any carried item can be put in a hotbar slot with all
+nine full; a station on dug ground comes away with it and no block is built on a station; a pick taken up mid-strike
+starts the strike again at its own pace. The catalogue test's live set is now T-063's 29 items. T-063's playtest
+(headless) went from a workbench to a furnace, 13 copper bars, an anvil, a copper pick and bricks, dug a furnace back
+and found the edits kept in the save ([feature doc](../features/T-063-crafting-v2.md)).
+
+**`tests/painter.test.ts`:** (T-059, D-051, D-052)
+
+- the painter is the same every time and never rolls the game's dice (`Math.random` stubbed);
+- the Undercroft is 512 × 192, under the kingdom at its offset, and keeps the id `well`;
+- pinned: the painted land's hash, so a change is deliberate (bump `PAINTER_VERSION`; saved edits of changed chunks
+  are skipped);
+- the frame is ward stone and only the well's shaft opens at the top; no pocket is sealed off from the landing without
+  crossing ward stone;
+- ores lie at their depths; forage lies on a floor in open air, one per place; before the pick the landing offers at
+  least three sticks and three stones without digging;
+- painting is quick enough to run when the game starts;
+- the mine's shrine stands on ward stone under warded air; every foe, sign, tablet and urn stands on a floor in open
+  air; every tile is one the game knows; each place's title box keeps apart from the others;
+- on foot: the Old Mine's shaft is walked down to every gallery and back up, and from the rope a new player walks the
+  landing, the passage and the root cave while the Smithy's cellar stays shut.
+
+`tests/hand.test.ts` also checks that an item saved where the ground has since changed is lifted out of it
+(`Hand.unbury()`). T-059's playtest (headless) entered the Undercroft, read the place names, reached the mine, the Seal
+and the shrine, dug copper with the stone pick and was refused iron, with 0 errors; its 4× CPU probe is in
+[PERFORMANCE_STANDARDS.md](PERFORMANCE_STANDARDS.md). `npm run perf` does not enter the Undercroft yet (T-060).
+
 **`tests/combat.test.ts`:**
 
 - drives `PlayerCombat` (`src/game/systems/combat.ts`) with a stub `CombatHost`, real `Feel`, real `PlayerController`,

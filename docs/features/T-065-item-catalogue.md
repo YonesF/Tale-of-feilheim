@@ -1,7 +1,7 @@
 # T-065: The item catalogue and 500+ icons
 
 **Status:** Done 2026-12-12. **Decisions:** D-050 (the owner's three answers; seven details are Claude's calls for the
-owner to confirm). **Code:** not committed yet.
+owner to confirm). **Code:** `cae1fd9`; docs `bef464e`.
 
 ## What the player gets
 

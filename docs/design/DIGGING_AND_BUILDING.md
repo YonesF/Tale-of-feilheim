@@ -27,6 +27,27 @@ darkness, and the homes of the townsfolk who restore Feilheim. The direction is 
   live and the rest planned. Only a pick digs, and only ground no harder than its power: the stone pick (id
   `stone-pick`, was `pick`) has power 2, and soil, rock and planks are hardness 1 (`DIGGABLE`'s `hard`). Blocks stack
   to 999.
+- **Since T-063 there are stations, ores and bricks** (crafting v2, D-052,
+  [feature doc](../features/T-063-crafting-v2.md)). A workbench (by hand, 10 sticks), a stone furnace (10 stones) and a
+  copper anvil (10 copper bars) are set down as tiles; near one, the bag makes its recipes. The ground today:
+
+  | Tile | Drops | Hardness |
+  | --- | --- | ---: |
+  | Soil `d`, rock `r`, plank `p`, roots `o` (sticks) | soil, stone, plank, stick | 1 |
+  | Bone `k`, copper ore `u` | raw bone, raw copper | 2 |
+  | Iron ore `i` | raw iron | 4 |
+  | Silver ore `v` | raw silver | 5 |
+  | Emberstone `e` | raw ember | 6 |
+  | Built: a timber block, bricks of stone, bone, copper, iron, silver and ember, the three stations | itself | 1 |
+
+  Pick power: stone 2, bone 3, copper 4, iron 5, silver 6, emberforged 7, so bone and copper yield to the stone pick,
+  iron to copper, silver to iron and emberstone to silver. A stronger pick digs a quarter faster per step. Blocks and
+  bricks are solid ground; a station is open, stands only on ground and takes no block on top. Everything built comes
+  back to any pick (R-E2).
+- **Since T-059 the Old Well is the top of the Undercroft** (D-051, D-052,
+  [feature doc](../features/T-059-world-painter.md)): 512 × 192 tiles under the kingdom, painted from a fixed seed by
+  the world painter (`src/game/world/paint.ts`, `undercroft.ts`) around handmade places, framed in ward stone. Its veins
+  lie by depth: copper rows 34–120, iron 80–170, silver 125–184, emberstone 160–185, and bone round the crypt's shell.
 - The crypt is dark, cut by the lantern and by dithered discs of light (`Lighting`, `src/game/engine/light.ts`).
 
 ## Principles `[PROPOSED]`
@@ -60,6 +81,8 @@ the surface's; bone, copper, iron and silver the Undercroft's; emberforged, gild
 basalt, obsidian and gate-steel the Gate Below's. Each tier has a pick, `planned` except the stone pick, whose power
 is its tier (the stone pick 2). These are Claude's calls for the owner to confirm. The pick tiers in the table above
 stay proposals: no vein has a hardness yet (T-059, T-060).)*
+*(T-063 and T-059, D-052: the Undercroft's ores now have a hardness and veins; see "Today" above. Its pick order
+differs from this table, as Claude's call for the owner to confirm.)*
 
 ## Tools and controls
 
@@ -147,7 +170,7 @@ The long goal the player sees every time they come home.
 - `[PROPOSED]` Placed light (T-057), the map seen (T-058), homes and townsfolk, each a later version of the save.
 - Size: the worst case tested, one of the Old Well's chunks (32 × 16 tiles) dug to a checkerboard, is under 5,000
   characters; the whole 64 × 48 Old Well at worst is estimated at about 16 KB; browser storage is about 5 MB, so the
-  Undercroft (D-051) needs its size measured in the proving ground (T-060) `[VALIDATE]`.
+  Undercroft (D-051, built in T-059, 512 × 192) needs its size measured in the proving ground (T-060) `[VALIDATE]`.
 
 ## Open questions
 

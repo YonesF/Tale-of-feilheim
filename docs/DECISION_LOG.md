@@ -65,7 +65,8 @@ owner answers; the linked `Q-###` asks the question.
 | D-048 | 2026-12-12 | Crafting and the hand: tools and building blocks are made from gathered materials, rare weapons are found; the held item is used at a cursor within reach from a hotbar; the first dig site is the Old Well under Feilheim (`systems/craft.ts`, `dig.ts`, `hand.ts`, `world/well.ts`, T-055) | Implemented |
 | D-049 | 2026-12-12 | Save v2: the bag and hotbar, the forage picked up (by place), the items left lying and the player's terrain edits per area and chunk, encoded against the area as built with a hash of the chunk; a v1 save backed up under `backup:v1`; timestamped backups pruned to 3; warded air in the Old Well (`systems/save.ts`, `edits.ts`, T-056) | Implemented; four details are Claude's calls for the owner to confirm |
 | D-050 | 2026-12-12 | The item catalogue and its art: about 12 material tiers × families of items, common weapons crafted and rare ones found, 16 × 16 icons painted by code; built as data and art: 530 items, 5 live and 525 planned, 530 icons (`data/catalogue.ts`, `scripts/art/icons/`, T-065) | Implemented as data and art; seven details are Claude's calls for the owner to confirm |
-| D-051 | 2026-12-12 | The Undercroft: about 512 × 192 tiles, grown from the Old Well by the world painter (T-059) after Save v2 (T-056) | Approved |
+| D-051 | 2026-12-12 | The Undercroft: about 512 × 192 tiles, grown from the Old Well by the world painter (T-059) after Save v2 (T-056) | Implemented (T-059) |
+| D-052 | 2026-12-12 | Crafting v2 and the Undercroft as built: three stations set down as tiles (workbench, stone furnace, copper anvil), ores by depth gated by pick power, bricks of six materials, and a 512 × 192 Undercroft painted from a fixed seed around handmade pieces under the kingdom (`systems/craft.ts`, `dig.ts`, `world/paint.ts`, `world/undercroft.ts`, T-063, T-059) | Implemented; Claude's calls for the owner to confirm |
 
 ### D-001: A standalone game project
 
@@ -993,6 +994,8 @@ The places stay; the portfolio panels go.
   - `measure`'s baseline was re-recorded for the kingdom's new door, which takes one roll from the seeded stream.
   - Touch players cannot dig or build yet (TD-041).
   - *(Updated in T-056: Save v2 now keeps the bag, the forage taken and every edit across reloads (D-049).)*
+  - *(Updated in T-063 and T-059: crafting v2 added a workbench, a stone furnace and a copper anvil set down as tiles,
+    ores, bars, picks and bricks; the world painter grew the Old Well into the Undercroft. Both are D-052.)*
 
 ### D-049: Save v2 (T-056)
 
@@ -1114,9 +1117,90 @@ The places stay; the portfolio panels go.
 - **What:** first Save v2 (T-056, done), then the world painter (T-059) grows the Old Well into the Undercroft, about
   512 × 192 tiles of strata, caves, ores and handmade rooms.
 - **Status:** approved, not built.
+  *(Updated in T-059, 2026-12-12: built ([feature doc](features/T-059-world-painter.md)). The world painter
+  (`src/game/world/paint.ts`) paints the Undercroft (`src/game/world/undercroft.ts`), 512 × 192 tiles under the
+  kingdom, around handmade pieces; the area keeps the id `well`. What was decided without the owner is D-052.)*
 - **Consequences:**
   - The shaft and the chunks' coordinates in today's Old Well will move. Edits made there will then fail their chunk
     hash and be skipped, not misapplied (D-049, call 3).
+    *(T-059: so it proved. Items left lying in the old Old Well keep their old coordinates; see D-052 and TD-044.)*
+
+### D-052: Crafting v2 and the Undercroft as built (T-063, T-059)
+
+- **Approval:** D-048 approved crafting v2 (a workbench and stations, T-063). The owner's request on 2026-12-12
+  ("Polish the build system, add a lot of stuff, create good pixel assets for atleast 500 items ... Also expand the
+  map extraordinarly, follow the MD files") and their answer "Save v2, then a huge Undercroft (Recommended)" approve
+  the Undercroft (D-051). Everything below that the owner did not decide is Claude's call, made without the owner and
+  reversible, listed for the owner to confirm.
+- **What (T-063, crafting v2, `b7a553c`, [feature doc](features/T-063-crafting-v2.md)):**
+  - **Stations are tiles.** A workbench `n` (item `timber-station`, made by hand from 10 sticks), a stone furnace `f`
+    (`stone-station`, 10 stones at a workbench) and a copper anvil `a` (`copper-station`, 10 copper bars at a
+    workbench). They are open tiles (Air) drawn from the item's icon; a station stands on ground, takes no block on top,
+    and falls into the bag's reach when the ground under it is dug. `stationsNear()` (`systems/dig.ts`) finds the
+    stations within the hand's reach (5 columns, 4 rows).
+  - **Recipes.** `ALL_RECIPES` (`systems/craft.ts`) is the catalogue's recipes whose output and inputs are live (21
+    today); `RECIPES` the hand ones (the pick, planks, the workbench); `recipesAt(near)` those the stations near allow.
+    The bag lists them by hand, at a workbench, at a furnace and at an anvil. A station's recipes show greyed, with the
+    way to get it, when none is near, and a click checks for the station again.
+  - **Ground** (`DIGGABLE`): roots `o` give sticks (hardness 1), bone `k` raw bone (2), copper ore `u` (2), iron ore `i`
+    (4), silver ore `v` (5), emberstone `e` (6). Pick power: stone 2, bone 3, copper 4, iron 5, silver 6, emberforged
+    7. A pick digs a quarter faster per step of power above `max(2, hardness)` (`digTime()`), so the stone pick keeps
+    T-055's times.
+  - **Building:** a timber block `h` (1 stick), stone bricks `s` (2 stones), and bone `j`, copper `c`, iron `x`,
+    silver `y` and ember `z` bricks (2 bars, or 2 raw bone, each). All are solid ground (`GROUND`, `cellOfTile`), and
+    everything built comes back to any pick (hardness 1, R-E2).
+  - **Live items: 29** (was 5): the five from T-055, and the three stations, the picks from bone to emberforged, raw
+    bone, copper, iron, silver and emberstone, bars from copper to ember, the six bricks and the timber block. The
+    other 501 stay `planned`.
+  - **The hotbar:** the bag shows a "To slot N" button on each item (`Bag.hold()`), so an item can be held when the nine
+    slots are full. A pick swapped mid-strike starts the strike again at its own pace.
+- **What (T-059, the world painter and the Undercroft, `49437e3`, [feature doc](features/T-059-world-painter.md)):**
+  - **The painter** (`src/game/world/paint.ts`): `WORLD_SEED` (fixed), `hash32` (salted, apart from the renderer's
+    `tileHash`), `noise`, `fbm`, `Grid` and `Mask`. Pure and Node-safe; it never calls `Math.random()`, `Date` or the
+    game's rng.
+  - **The Undercroft** (`src/game/world/undercroft.ts`): 512 × 192 tiles; its columns lie under the kingdom's at an
+    offset of 156, so the well's shaft comes down at column 206. `PAINTER_VERSION` 1; the painted land is pinned in
+    tests by a sha256 prefix (`4a3a4dfcb1e66357`). Strata: soil with rock lenses and roots to about row 40, a blend
+    of soil and rock to about row 56, then rock with soil pockets, the boundaries wandering by noise. Caves, worm
+    tunnels (one a chunk below the soil), a headroom pass (open runs at least 3 tall), veins by depth and bone round
+    the crypt's shell. A frame of ward stone; only the shaft opens at the top. 178 pieces of forage (56 sticks, 122
+    stones), 8 of them the landing's.
+  - **Handmade pieces**, masked from the painter: the Old Well's landing, passage and root cave; the Old Mine (a shaft
+    of short planks two rows apart, left and right in turn, galleries at rows 30, 60 and 92, the Shrine of the Old
+    Mine, 4 skeletons); the Smithy's cellar; the Hollow Crypt's ward shell; the Ember Order's chamber; the Seal at the
+    bottom.
+  - **Place boxes:** a trigger with a `box` (`EntityDef.box`) names its place and shows its card only while the
+    wanderer's feet are inside it.
+  - **Saves:** edits saved in the old 64 × 48 Old Well fail their chunk hash and are skipped, kept in the save (D-049,
+    call 3). Items saved lying inside ground are lifted to the first open tile above (`Hand.unbury()`), or let go if
+    none is open. Forage is keyed by place, so the moved forage lies there again once.
+- **Claude's calls, made without the owner and reversible, listed for the owner to confirm:**
+  1. **The stations and their makers:** stations are tiles; the workbench is made by hand from 10 sticks, the furnace
+     from 10 stones and the anvil from 10 copper bars, both at a workbench.
+  2. **Hardness and the pick order:** bone and copper yield to the stone pick, iron to copper, silver to iron,
+     emberstone to silver.
+  3. **Dig speed by power:** a quarter faster per step above the ground's hardness (at least 2).
+  4. **Bricks for six materials** and a timber block, all coming back to any pick.
+  5. **The "To slot N" button** to hold any carried item.
+  6. **The Undercroft's layout:** the strata, caves and vein depths (copper rows 34–120, iron 80–170, silver 125–184,
+     emberstone 160–185; bone round the crypt's shell) and where each handmade piece lies.
+  7. **The offset 156,** so the Undercroft lies under the kingdom and the well's shaft comes down where the well
+     stands.
+  8. **The id `well` kept,** with the name "The Undercroft", because saves and the kingdom's door name it.
+  9. **The Old Mine's shrine and its 4 skeletons, and the Smithy's cellar** (columns 244–262, under the kingdom's
+     smith at column 88).
+  10. **The tablets' words:** the Miner's tally, the warded wall and the last seal.
+  11. **No save version bump for items lying in the old Old Well.** They keep their old coordinates, 156 columns
+      (2,496 px) west of where they lay. Save v2 was made the same day and the game has never shipped (no remote, no
+      release), so no player's save holds them. A release before this is fixed must add a v2 → v3 migration that
+      shifts the `well` drops by 156 columns (TD-044).
+- **Consequences:**
+  - T-063 and T-059 are done; the proving ground (T-060, queued) keeps the Undercroft's perf scenes still to do.
+  - The painter runs at every boot: about 30 ms in Node, about 250 ms with the CPU throttled 4× (cold). A chunk full
+    of ground costs a frame of up to 40 ms at 4× when it is first painted (TD-043).
+  - Darkness in the Undercroft is one value for the whole area until light (T-057); the map does not yet show what was
+    seen (T-058).
+  - `src/game/world/well.ts` is no longer built by the game; it stays as the small dig site the T-055/T-056 tests use.
 
 ### D-014: Seeded randomness for gameplay (T-011)
 

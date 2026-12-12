@@ -29,9 +29,9 @@ src/game/
   game.css               styles for the game's DOM layer
   engine/                core.ts (Loop, Input, Renderer, Particles, loadImage), gamepad.ts (readPads, PadReader, padActions, usePads), rng.ts (Rng, createRng, randomSeed, parseSeed), physics.ts, feel.ts, light.ts
   data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables), looks.ts (classes, looks and leans), skills.ts (the class skills), catalogue.ts (the item catalogue: MATERIALS, FAMILIES, CATALOGUE, CATALOGUE_RECIPES, ITEM_ALIASES, item(), ICON_INDEX, T-065) with items-rare.ts and items-misc.ts
-  world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
+  world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts, paint.ts (the world painter: WORLD_SEED, hash32, noise, fbm, Grid, Mask, T-059), undercroft.ts (the Undercroft, built as `well`, T-059), well.ts (the 64 × 48 Old Well, kept for the tests since T-059)
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
-  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), camera.ts (the camera's height: cameraY, CAM_V, T-053), chunks.ts (the tile world in chunks: CHUNK, ChunkStore, T-054), craft.ts (the bag and the hand recipes, T-055; its items are the catalogue's since T-065), dig.ts (what digs, reach, where a block may go, T-055), hand.ts (Hand: aiming, digging, placing, items pulled in, T-055; the forage taken and items lying saved, T-056), edits.ts (the terrain edits a save holds, per chunk: chunkHash, encodeChunk, applyChunk, T-056), bag-ui.ts (the hotbar, the bag panel and the hand's marks, T-055), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v2, T-056; v1 from T-003), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question)
+  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), camera.ts (the camera's height: cameraY, CAM_V, T-053), chunks.ts (the tile world in chunks: CHUNK, ChunkStore, T-054), craft.ts (the bag and the hand recipes, T-055; its items are the catalogue's since T-065; the station recipes, recipesAt(), T-063), dig.ts (what digs, reach, where a block may go, T-055; the stations, stationsNear(), digTime(), T-063), hand.ts (Hand: aiming, digging, placing, items pulled in, T-055; the forage taken and items lying saved, T-056), edits.ts (the terrain edits a save holds, per chunk: chunkHash, encodeChunk, applyChunk, T-056), bag-ui.ts (the hotbar, the bag panel and the hand's marks, T-055), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v2, T-056; v1 from T-003), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
 src/scripts/             settings.ts (SettingsV1), sound.ts (volume buses), achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
@@ -106,7 +106,7 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
 ## World data model (`src/game/world/types.ts`)
 
 - **`AreaDef`** fields:
-  - `id`, `name`, `subtitle`, and `cols` × `rows` (every area made so far has 15 rows; taller ones scroll, T-053);
+  - `id`, `name`, `subtitle`, and `cols` × `rows` (every area has 15 rows but the Undercroft, 192 since T-059; taller ones scroll, T-053);
   - `tiles`: one ASCII string per row;
   - `outdoor`, `theme` (`kingdom`, `interior`, `crypt`, `aurelheim`);
   - `entities`: a list of `EntityDef`;
@@ -117,9 +117,12 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
   - 26 kinds (npc, door, chest, shrine, foe, blade, portal, plate…);
   - a position (x is the centre, y the feet);
   - optional fields: sprite, dialogue `lines`, `panel`, a door target `to`, a persistent `id`, `foe` kind, a
-    random `group`, `relic`, `glow`, and the pendulum parameters.
+    random `group`, `relic`, `glow`, the pendulum parameters, and a trigger's `box`, the tiles where it names its place
+    (T-059).
 - **Tile legends** are documented in the headers of `areas.ts` (`.` `#` `B` `=` `F` `I`), `crypt.ts` (`C` `^` `t`
-  `X` `G`) and `aurelheim/world.ts` (`P` `M` `R` `W` `K` `T` `G`…). `T = 16` px.
+  `X` `G`), `undercroft.ts` (`d` `r` `o` `k` `u` `i` `v` `e` `w` `:` `p`, T-059) and `aurelheim/world.ts` (`P` `M` `R`
+  `W` `K` `T` `G`…); what the wanderer builds (`h`, the bricks `s` `j` `c` `x` `y` `z`, the stations `n` `f` `a`) is in
+  `systems/dig.ts` (T-063). `T = 16` px.
 - **Building an area** (`Game.buildArea()`):
   - clears per-area gate, trap and Aurelheim runtime state, configures the boss arena (`BossArena.setupArea()`) and
     Aurelheim's barricades/timed gate;
@@ -130,7 +133,7 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
   - instantiates the kept entities and spawns foes in one pass in `Game` (keeping `ents`, `foes` and RNG order intact),
     adds the crypt's region triggers and the memory portal when the Guardian is beaten;
   - readies the tile caches (`WorldRenderer.buildCaches()`), whose chunks are painted as they near the view (D-047).
-- **`AreaId`** is a closed union: `kingdom`, `hall`, `library`, `guild`, `crypt`, `aurelheim`. Adding an area means
+- **`AreaId`** is a closed union: `kingdom`, `hall`, `library`, `guild`, `crypt`, `aurelheim`, `well` (the Old Well since T-055, the Undercroft since T-059). Adding an area means
   editing it (TD-004).
 
 ## Combat model
@@ -205,6 +208,23 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
   (`digInfo(tiles, c, r, power)`). A renamed id goes in `ITEM_ALIASES`, which `Bag.restore()` follows. An item's
   icon is cell `ICON_INDEX.get(id)` of the item sheet, 32 to a row (`iconFrame()` in `systems/bag-ui.ts`); the sheet
   is loaded at start and drawn as `Images.items`.
+- **Stations (D-052, T-063):** a workbench `n`, a stone furnace `f` and a copper anvil `a` are tiles (`STATIONS` in
+  `systems/dig.ts`), open like air (`cellOfTile`) and drawn from their item's icon. `stationsNear()` finds those within
+  the hand's reach (5 columns, 4 rows); `recipesAt(near)` (`systems/craft.ts`) gives the recipes they allow, and
+  `ALL_RECIPES` is the catalogue's recipes whose output and inputs are live. `canPlace()` stands a station only on
+  solid ground or a plank and puts no block on one; `Hand` lets a station fall when the ground under it is dug
+  (`systems/hand.ts`), and `Game` checks the stations near again when a recipe is clicked. A pick's pace is
+  `digTime()`: a quarter faster per step of power above `max(2, hardness)`.
+- **The world painter (D-051, D-052, T-059):** `src/game/world/paint.ts` is pure and Node-safe: a fixed `WORLD_SEED`,
+  `hash32` (salted, apart from the renderer's `tileHash`), `noise`, `fbm`, `Grid` (a `Uint8Array` of character codes)
+  and `Mask`; it never calls `Math.random()`, `Date` or the game's rng. `undercroft()` (`world/undercroft.ts`) paints
+  512 × 192 tiles (strata, caves, worm tunnels, headroom, veins, forage), each layer from its own range of salts,
+  around handmade pieces masked from the painter, inside a ward-stone frame. Its columns lie under the kingdom's at
+  `UNDERCROFT_OFFSET` (156). `buildWorld()` returns it as the area `well`, so saves and the kingdom's door keep
+  naming it; it is painted at every boot (TD-043). `PAINTER_VERSION` marks a deliberate change to the land, which
+  `tests/painter.test.ts` pins by hash. Feature doc: [features/T-059-world-painter.md](features/T-059-world-painter.md).
+- **Place boxes (T-059):** a trigger with `EntityDef.box` `[c0, r0, c1, r1]` names its place and shows its card only
+  while the wanderer's feet are inside the box.
 - **Hits:**
   - `PlayerCombat.resolveBlade()` checks `this.pc.bladeBox()` against every foe's `hurtbox()` in view and then invokes
     `Game.strikeBreakables()`, a thin dispatch that routes urns to `Loot.strikeUrns()` (T-024, D-028), the hollow wall
@@ -322,7 +342,7 @@ interface SaveV2 {                     // src/game/systems/save.ts
   hash no longer matches (the world was repainted), when it does not parse or fit, or when any change fails
   `editAllowed(was, now)` (`systems/dig.ts`): the tile as built must be one the pick breaks (`DIGGABLE`) or open
   air `.`, and the new tile `.` or one an item places (`PLACEABLE`). A stale or hand-edited save can never open
-  ward stone or fill warded air (`:`, `world/well.ts`).
+  ward stone or fill warded air (`:`, `world/undercroft.ts` since T-059; `world/well.ts` before).
 - **The bag:** ids are plain strings, so a new item never breaks a save; `Bag.restore()` drops an unknown id and cuts
   a count to its stack. A renamed id loads as its new item through `ITEM_ALIASES` (T-065: `pick` → `stone-pick`).
   The hotbar is 9 slots (`SAVE_HOTBAR_SLOTS`); a different size would need v3.
@@ -343,6 +363,11 @@ interface SaveV2 {                     // src/game/systems/save.ts
   untouched and read-only.
 - **Size:** the worst case tested, the Old Well's lower right chunk (32 × 16 tiles) dug to a checkerboard, is under
   5,000 characters; the whole 64 × 48 Old Well at worst is estimated at about 16 KB, not measured. The playtest's save, with one edited chunk, was 718 bytes.
+  The 512 × 192 Undercroft (T-059) has not been measured; measuring it is planned for T-060 (queued).
+- **The Old Well grown into the Undercroft (T-059):** edits saved in the old 64 × 48 Old Well fail their chunk hash and
+  are skipped. Items saved lying inside ground are lifted to the first open tile above on load (`Hand.unbury()`), or
+  let go. Items lying in the old Old Well keep their old coordinates, 156 columns west; no version bump was made, as no
+  player's save holds them, and a release needs a v2 → v3 migration first (D-052, TD-044).
 
 ### Save v1 `[IMPLEMENTED]` (D-016, T-003)
 
@@ -436,7 +461,7 @@ before content is built on it. Design: [design/DIGGING_AND_BUILDING.md](design/D
 | Tile caches | **Done** (D-047): `WorldRenderer` paints the tiles and the crypt's back wall in chunks of 32 × 32 tiles as they near the view, paints a stale chunk again before drawing it, and lets far ones go | One cache per chunk, painted when it first nears the view and re-painted only when an edit touches it; far chunks are dropped | T-054 |
 | Terrain edits | **Done** (D-048): in an `editable` area the hand digs and places; an edit writes the tile string and `AreaGrid.cells` and re-paints the tile and its neighbours in place; ward stone and every other area refuse edits | Digging and placing change a chunk's cells, re-autotile the neighbours and mark the chunk for re-painting; ward stone and warded places refuse edits | T-055 |
 | Light | `Lighting` (`engine/light.ts`) cuts dithered discs from a darkness layer around each light | A coarse light grid per chunk, filled from torches, glowing tiles and the lantern and drawn with the same dither; foes of the dark read it | T-057 |
-| World data | Tile strings written by hand per area in `world/areas.ts` and the realm folders | Set pieces stay written by hand; the deterministic world painter fills the land around them from a fixed seed, and tests pin each chunk's hash | T-059 |
+| World data | **Done for the Undercroft** (D-051, D-052): `world/paint.ts` paints it from a fixed seed around handmade pieces, pinned in tests by one hash of the whole land (not yet a hash per chunk); the other areas are tile strings written by hand in `world/areas.ts` and the realm folders | Set pieces stay written by hand; the deterministic world painter fills the land around them from a fixed seed, and tests pin each chunk's hash | T-059 |
 | Saves | **Save v2** (D-049): v1's flags, relics, souls and chests, plus the player's edits per chunk (run-length encoded against the area as built, with a hash of the chunk), the bag, the forage taken and the items lying, with a tested migration from v1 | The save also keeps placed light and the map seen, each added with a version bump and a migration; those two are still to come with T-057 and T-058 | T-056 (done), T-057, T-058 |
 
 **Budgets** `[VALIDATE]` in T-060's perf scenes, on the development PC and with its CPU throttled 4×

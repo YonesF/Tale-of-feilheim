@@ -7,8 +7,11 @@ digging, building and light are in [DIGGING_AND_BUILDING.md](DIGGING_AND_BUILDIN
 
 ## Today `[IMPLEMENTED]`
 
-- Every area is one screen tall and read left to right. The engine scrolls taller areas since T-053 (D-046), but none
-  is built yet. The kingdom and the crypt are mostly flat.
+- Every area but one is one screen tall and read left to right. The engine scrolls taller areas since T-053 (D-046).
+  The kingdom and the crypt are mostly flat. Since T-059 the well in the town square leads into the Undercroft, 512 ×
+  192 tiles of strata, caves and ore around handmade places (the Old Mine and its shrine, the Smithy's cellar, the
+  Ember Order's chamber, the Seal), to dig and build in (D-048, D-051, D-052,
+  [WORLD_BUILDING.md](WORLD_BUILDING.md#the-world-today-implemented)); a place's name shows while the wanderer is in it.
 - **Secrets:** the illusory wall (the crow hints at it) and the hollow wall to the ossuary.
 - **Rewards off the path:** the `secret` chest, three relic chests, 5 lore tablets in the crypt and 8 in Aurelheim.
 - **Movement:** run, jump, one air dash and the class skill. Nothing new is learned, so nothing opens up.

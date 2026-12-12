@@ -52,6 +52,14 @@ realm framework is in [REALM_DESIGN.md](REALM_DESIGN.md); lore and characters in
   | IV | 183–242 | The Crown's Approach | Stairs, statues, the pressure-plate gate, the Gilded Champion, the last shrine |
   | V | 243–299 | The Sunlit Court | The throne courtyard, King Aldric |
 
+- **The Undercroft** (`well`, since T-059, D-051, D-052; [feature doc](../features/T-059-world-painter.md)) lies under
+  the kingdom, reached down the well in the town square (column 50). It is 512 × 192 tiles, its columns offset by 156
+  from the kingdom's, painted from a fixed seed by the world painter (`src/game/world/paint.ts`, `undercroft.ts`):
+  soil to about row 40, a blend to about 56, then rock; caves and tunnels; ore by depth. Its handmade places: the Old
+  Well's landing and root cave, the Old Mine with the Shrine of the Old Mine (columns about 104–150, down to row ~100),
+  the Smithy's cellar (columns 244–262), the Hollow Crypt's ward shell, the Ember Order's chamber (columns 300–314,
+  rows 120–128) and the Seal at the bottom. Ward stone frames it; only the shaft opens at the top. It is the first
+  area that can be dug and built in (D-048).
 - **Travel:**
   - Doors connect areas.
   - The map (M) fast-travels to any Feilheim landmark or room, and to the memory portal once the Guardian is beaten.

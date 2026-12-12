@@ -35,6 +35,21 @@ habits: [../CODING_STANDARDS.md](../CODING_STANDARDS.md#performance-habits-imple
   Added since (2026-12-12, T-065): the item icon sheet, `public/art/item-icons.png`, 31 KB (31,452 bytes), loaded
   with the other images when the adventure starts. The totals above were not measured again.
 
+- **The Undercroft, a probe** (2026-12-12, T-059): measured once by a script on the development PC with the CPU
+  throttled 4×, not by `npm run perf`, whose scenes do not enter the Undercroft (planned for T-060, queued):
+
+  | What | Time |
+  | --- | --- |
+  | Title screen | 805 ms |
+  | The world painter at boot (cold) | 251 ms (about 30 ms in Node at full speed) |
+  | Entering the Undercroft | 16 ms |
+  | Walking and falling for 30 s | Median frame 0.7 ms; 7 of 1,800 frames over 16.7 ms; the worst 40 ms, when a chunk full of ground was painted |
+  | A teleport (as an entry, behind the fade) | 15–83 ms |
+
+  The 40 ms frame, a chunk full of ground painted in one frame during play, is over the 33 ms worst-frame budget
+  (TD-043); entries and teleports happen behind the fade. The painter runs at every boot, whether or not the wanderer
+  goes below (TD-043).
+
 - **Build times measured on 2026-12-11** (T-042, TD-015): on the development PC (Intel Core i5-10400), the median of
   5 runs (3 for the npm scripts) on a copy of the project, each run as its own process:
 

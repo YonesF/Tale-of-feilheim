@@ -79,7 +79,7 @@ Undercroft around the crypt.
 | Side quests | Missing |
 | Secrets | `[IMPLEMENTED]` The illusory wall with the `secret` chest; the hollow wall to the ossuary (relic) |
 | Dungeon | `[IMPLEMENTED]` The Hollow Crypt: 7 regions, 3 shrines, random spawn groups, a blessing |
-| Material and gear | Missing (4 relics exist) |
+| Material and gear | `[PARTIAL]` 4 relics; since T-063 and T-059 the Undercroft's ores (bone, copper, iron, silver, emberstone), bars, picks and bricks are crafted at stations (D-052); no gear yet |
 | Hazards | `[IMPLEMENTED]` Spikes, timed spikes, crumbling slabs, a pendulum, a breakable wall |
 | Music | `[PARTIAL]` Wind ambience only |
 | Gate and reward | `[IMPLEMENTED]` Beating the Guardian opens the memory portal |

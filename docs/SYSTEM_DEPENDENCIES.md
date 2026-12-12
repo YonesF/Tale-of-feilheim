@@ -21,8 +21,9 @@ src/main.ts
  │       ├─ systems/skills.ts ── data/skills.ts (── data/freeze.ts, data/looks.ts (types)), systems/player.ts, combat/types.ts
  │       ├─ data/player.ts, data/relics.ts, data/drops.ts (── data/freeze.ts; no browser globals)
  │       ├─ engine/core.ts, engine/gamepad.ts (── engine/core.ts (types)), engine/rng.ts (no imports), engine/physics.ts (re-exports PHYS from data/player.ts), engine/feel.ts, engine/light.ts
- │       ├─ world/areas.ts ── world/crypt.ts, generated/atlas.ts,
+ │       ├─ world/areas.ts ── world/crypt.ts, world/undercroft.ts, generated/atlas.ts,
  │       │                    content/journey.ts, content/skills.ts ── lib/url.ts (import.meta.env)
+ │       │   └─ world/undercroft.ts ── world/paint.ts (pure, no imports: the world painter, T-059), world/types.ts (types) (pure: the Undercroft, T-059)
  │       ├─ combat/registry.ts ── engine/rng.ts (types) (FoeRegistry; no browser globals)
  │       ├─ combat/foes.ts ── data/feilheim.ts, combat/registry.ts (types), engine/core.ts (types), engine/physics.ts, engine/rng.ts (types), combat/types.ts (── engine/rng.ts (types))
  │       ├─ systems/player.ts ── engine/physics.ts, data/player.ts, data/relics.ts, engine/core.ts (types), combat/types.ts (types), scripts/sound.ts (types) (PlayerController, PlayerHost; no browser globals)
@@ -35,7 +36,7 @@ src/main.ts
  │       ├─ systems/camera.ts ── data/freeze.ts (pure: the camera's height, T-053)
  │       ├─ systems/chunks.ts (pure, no imports: the tile world in chunks, T-054)
  │       ├─ systems/craft.ts ── data/catalogue.ts (── data/items-rare.ts, data/items-misc.ts; T-065) (pure: the items, the hand recipes and the bag, T-055)
- │       ├─ systems/dig.ts ── systems/craft.ts (ITEMS, for PLACEABLE since T-056), engine/physics.ts (types), world/types.ts (types) (pure: what digs, reach, where a block goes, which saved edits are allowed, T-055, T-056)
+ │       ├─ systems/dig.ts ── systems/craft.ts (ITEMS, for PLACEABLE since T-056), engine/physics.ts (types), world/types.ts (types) (pure: what digs, reach, where a block goes, which saved edits are allowed, the stations near, T-055, T-056, T-063)
  │       ├─ systems/hand.ts ── systems/craft.ts, systems/dig.ts, world/types.ts (types), engine/physics.ts (types) (pure: the hand, T-055)
  │       ├─ systems/bag-ui.ts ── generated/dig.ts, generated/item-icons.ts, data/catalogue.ts (ICON_INDEX), systems/craft.ts, systems/hand.ts (types) (hotbar DOM, bag panel HTML, the hand's marks, T-055)
  │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types), engine/gamepad.ts, systems/widgets.ts
@@ -54,7 +55,7 @@ src/main.ts
  │           ├─ aurelheim/render.ts, audio.ts (── scripts/sound.ts audioGraph)
  │           └─ generated/aurelheim-atlas.ts
  └─ engine/gamepad.ts, engine/rng.ts, scripts/settings.ts, scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
-scripts/build-art.ts ── scripts/art/*, scripts/lib/*, src/game/data/catalogue.ts (the item icons, T-065)  →  writes public/art/*, src/generated/*, public/favicon.svg
+scripts/build-art.ts ── scripts/art/*, scripts/lib/*, src/game/data/catalogue.ts (the item icons, T-065; scripts/art/dig.ts takes the ramps of scripts/art/icons/core.ts since T-063)  →  writes public/art/*, src/generated/*, public/favicon.svg
 scripts/smoke.ts, scripts/measure.ts, scripts/perf.ts ── scripts/lib/cdp.ts (headless Chromium/Edge over CDP)
 tests/*.test.ts (incl. rng.test.ts) ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, engine/gamepad.ts, engine/rng.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/traps.ts, systems/arena.ts, systems/area.ts, systems/render.ts, systems/camera.ts, systems/chunks.ts, systems/prompts.ts, systems/save.ts, scripts/settings.ts, scripts/sound.ts, generated/atlas.ts, scripts/lib/png-decode.ts
 ```
@@ -96,6 +97,8 @@ tests/*.test.ts (incl. rng.test.ts) ── data/*, combat/registry.ts, combat/fo
   `VerticalCam` that `Game` passes in. It takes the area's size, the tile size and the view's height on each call.
 - `systems/chunks.ts` (D-047) is pure: no browser globals and no imports. It knows tile and pixel geometry and which
   chunks of a layer are painted, never a canvas: `WorldRenderer` paints the chunks and hands them in.
+- `world/paint.ts` and `world/undercroft.ts` (T-059) are pure: no browser globals, and no `Math.random()`, `Date` or
+  game rng, so the Undercroft is the same in every game and in Node.
 - `systems/craft.ts`, `systems/dig.ts` and `systems/hand.ts` (D-048) are pure: no browser globals. The hand reads the
   world through `HandWorld` (the area, the wanderer, the bodies, `floorAt()`, `editTile()`) and reports through its
   `events`; `Game` supplies both and owns the input, sounds and the re-painting.
@@ -116,7 +119,9 @@ These links are not visible in the imports, but break things when changed:
 | `content/journey.ts` and `content/skills.ts` | **The kingdom's layout:** one milestone per journey entry along the Forgotten Road, one lectern per skill branch in the Library. Removing portfolio content (Q-002) reshapes these areas |
 | View height (15 rows) | `Game.resize()` caps the view at `VIEW_ROWS` (`systems/camera.ts`). An area 15 rows tall keeps the fixed camera height; a taller one gets the vertical camera (T-053) |
 | Atlas frame names in `scripts/art/*` | `FRAMES` lookups in `game.ts`, `systems/render.ts`, `systems/hud.ts`, `world/areas.ts`, the foes, and the tests that measure the drawn weapons |
-| Tile characters in a legend | `AreaGrid.build()` / `cellOfTile()` (`src/game/systems/area.ts`), `WorldRenderer`'s chunk painter (`paintTiles()` in `src/game/systems/render.ts`), the Aurelheim tile renderer, and the maps in `tests/adventure.test.ts` and `tests/aurelheim.test.ts`, which call `cellOfTile()` (T-016, TD-006 paid) |
+| Tile characters in a legend | `AreaGrid.build()` / `cellOfTile()` (`src/game/systems/area.ts`), `WorldRenderer`'s chunk painter (`paintTiles()` in `src/game/systems/render.ts`), the Aurelheim tile renderer, and the maps in `tests/adventure.test.ts` and `tests/aurelheim.test.ts`, which call `cellOfTile()` (T-016, TD-006 paid), and in the editable areas `DIGGABLE`, `GROUND`, `PLACEABLE` and `STATIONS` (`src/game/systems/dig.ts`, T-055, T-063) |
+| The Undercroft's painted land (`world/paint.ts`, `world/undercroft.ts`, `UNDERCROFT_OFFSET`) | Saved edits: a chunk whose ground changes fails its hash and its edits are skipped (D-049). Items saved lying keep their coordinates (TD-044). `tests/painter.test.ts` pins the land; a deliberate change bumps `PAINTER_VERSION` (T-059) |
+| The area id `well` | The Undercroft keeps it: saves (edits, drops, forage keys) and the kingdom's well door name it (T-059) |
 | `Foe` base class or `World` API | Every foe in both realms, King Aldric, and both test files |
 | `PHYS` (`data/player.ts`, re-exported from `engine/physics.ts`) | Player movement, every walking foe (`walk()`), level geometry the tests assume reachable (jump heights, dash gaps) |
 
@@ -180,8 +185,8 @@ flowchart LR
 | 16 | Desktop packaging spike | Save adapter, input | Proves the Steam path early (M3); the integration itself waits for M9 |
 
 `[PROPOSED]` (D-043, D-044) The open-world re-plan puts the world engine first in M2. The vertical camera (T-053)
-and the chunked tile world (T-054) are done (D-046, D-047), and so are digging and placing (T-055, D-048) and Save v2 (T-056, D-049); the chunks are needed by light
-(T-057) and the world painter (T-059), and the explored map and travel (T-058) build on Save v2. The proving
+and the chunked tile world (T-054) are done (D-046, D-047), and so are digging and placing (T-055, D-048), Save v2 (T-056, D-049), crafting v2 (T-063) and the world painter
+(T-059, D-051, D-052); the chunks are needed by light (T-057), and the explored map and travel (T-058) build on Save v2. The proving
 ground (T-060) needs them all. Orders 9–12 follow in M2's second stage, where building, homes and the town's services
 also need digging and placing, quests and the item model. Descent assembly (order 13) moves to M5.
 
