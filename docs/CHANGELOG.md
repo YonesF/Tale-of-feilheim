@@ -3,6 +3,17 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: The place plaque (T-070, D-055)
+
+### Changed
+
+- The HUD's place name, realm and hearts stand on a small dark plate in the bag's pixel frame. The label reads
+  "Realm I · Feilheim" instead of the portfolio's "Adventure Mode".
+
+### Verified
+
+- `npm run check` clean; `npm test` 308; build OK; `measure` exact; smoke 13/13; screenshots in the town and the crypt.
+
 ## 2026-12-12: Chunks ahead painted a band a frame (T-071, TD-043)
 
 ### Changed

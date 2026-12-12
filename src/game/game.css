@@ -53,10 +53,18 @@
 .g-hud > * {
   pointer-events: auto;
 }
+/*
+ * The place plaque (T-070, D-055): the realm and the place's name on a small dark plate in the bag's frame, so the
+ * HUD reads as one set of pixel panels and the name stands clear of a bright sky.
+ */
 .g-area {
   display: grid;
   gap: 4px;
   min-width: 0;
+  justify-self: start;
+  padding: 7px 12px 8px;
+  background: rgba(16, 17, 24, 0.82);
+  box-shadow: inset 0 0 0 2px #07080c, inset 0 0 0 4px #2a2b36;
 }
 .g-area-kicker {
   font: 600 0.8125rem/1 var(--font-pixel);

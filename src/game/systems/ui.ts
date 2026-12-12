@@ -39,7 +39,7 @@ export class GameUI {
       <div class="g-viewport"></div>
       <div class="g-vignette" aria-hidden="true"></div>
       <header class="g-hud">
-        <div class="g-area"><span class="g-area-kicker">Adventure Mode</span><span class="g-area-name"></span></div>
+        <div class="g-area"><span class="g-area-kicker">Realm I · Feilheim</span><span class="g-area-name"></span></div>
         <div class="g-minimap" aria-hidden="true"><div class="g-mm-track"><i class="g-mm-player"></i></div></div>
         <div class="g-buttons">
           <button type="button" class="btn btn--sm btn--icon" data-g="map" aria-label="Map and fast travel (M)" title="Map (M)">${icon('map')}</button>
@@ -174,7 +174,7 @@ export class GameUI {
   setRealmTheme(realm: 'feilheim' | 'aurelheim'): void {
     this.root.classList.toggle('is-aurelheim', realm === 'aurelheim');
     const kicker = this.root.querySelector<HTMLElement>('.g-area-kicker');
-    if (kicker) kicker.textContent = realm === 'aurelheim' ? 'Realm II · Aurelheim' : 'Adventure Mode';
+    if (kicker) kicker.textContent = realm === 'aurelheim' ? 'Realm II · Aurelheim' : 'Realm I · Feilheim';
   }
 
   setHint(text: string | null): void {
