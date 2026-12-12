@@ -155,6 +155,15 @@ export class Bag {
     return true;
   }
 
+  /** Takes an item off the hotbar (T-067): it stays in the bag, and its slot empties. */
+  unhold(id: ItemId): boolean {
+    const slot = this.hotbar.indexOf(id);
+    if (slot < 0) return false;
+    this.hotbar[slot] = null;
+    this.onChange?.();
+    return true;
+  }
+
   /** Moves the selection by `step` slots, wrapping round. */
   cycle(step: number): void {
     this.select(this.selected + step);

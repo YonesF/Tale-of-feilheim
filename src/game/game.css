@@ -1235,6 +1235,10 @@ dl.g-stats dd {
 .g-hotbar[hidden] {
   display: none;
 }
+/* Behind an open panel the game is paused; the bag screen has its own hotbar row (T-067). */
+.g-root:has(> .g-panel:not([hidden])) .g-hotbar {
+  display: none;
+}
 .g-slot {
   position: relative;
   display: grid;
@@ -1270,41 +1274,263 @@ dl.g-stats dd {
   image-rendering: pixelated;
   flex: none;
 }
-.g-bag-list,
-.g-craft-list {
+/* The bag screen (T-067, D-053): one window, nothing to scroll. Pixel slots: a dark well with a lit lower-right edge. */
+.g-panel-frame:has(.g-inv) {
+  width: min(1060px, 100%);
+}
+.g-panel-body:has(> .g-inv) {
+  overflow: hidden;
+}
+.g-inv {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 14px;
+  font-family: var(--font-pixel);
+  color: var(--parchment);
+}
+.g-inv-side {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 10px;
+  background: #101118;
+  box-shadow: inset 0 0 0 2px #07080c, inset 0 0 0 4px #2a2b36;
+}
+.g-inv-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font: 400 30px/1 var(--font-display);
+  color: var(--gold);
+}
+.g-inv-craft .g-inv-title {
+  padding-right: 44px;
+}
+.g-inv-title span {
+  font: 600 12px/1 var(--font-pixel);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.g-inv-hot,
+.g-inv-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 9), var(--islot, 44px));
+  gap: 4px;
+}
+.g-inv-hot {
+  --cols: 9;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #22232d;
+}
+.g-islot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--islot, 44px);
+  height: var(--islot, 44px);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: #191a23;
+  box-shadow: inset 2px 2px 0 #0b0c11, inset -2px -2px 0 #33343f;
+  color: var(--parchment);
+  font: 700 12px/1 var(--font-pixel);
+  cursor: pointer;
+}
+.g-islot:hover,
+.g-islot:focus-visible {
+  outline: none;
+  background: #23242f;
+  box-shadow: inset 0 0 0 2px #8a7650;
+}
+.g-islot.is-empty {
+  cursor: default;
+  background: #15161d;
+  box-shadow: inset 2px 2px 0 #0b0c11, inset -2px -2px 0 #24252e;
+}
+.g-islot.is-hand {
+  box-shadow: inset 0 0 0 2px var(--gold), inset 0 0 0 4px #3a3020;
+}
+.g-islot.is-picked {
+  background: #2a1d14;
+  box-shadow: inset 0 0 0 2px var(--ember), inset 0 0 0 4px #3b2414;
+}
+.g-islot.is-target {
+  animation: g-target 0.8s steps(2) infinite;
+}
+@keyframes g-target {
+  50% {
+    background: #2e2919;
+  }
+}
+.g-islot b,
+.g-islot-key,
+.g-islot-mark {
+  position: absolute;
+  text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000;
+}
+.g-islot b {
+  right: 3px;
+  bottom: 3px;
+}
+.g-islot-key,
+.g-islot-mark {
+  top: 3px;
+  left: 4px;
+  font-size: 10px;
+}
+.g-islot-key {
+  opacity: 0.6;
+}
+.g-islot-mark {
+  color: var(--gold);
+}
+.g-inv-info {
+  display: grid;
+  gap: 4px;
+  min-height: 56px;
+  padding: 8px 10px;
+  background: #0c0d12;
+  box-shadow: inset 0 0 0 2px #22232d;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.g-inv-info strong {
+  font-size: 15px;
+  color: var(--gold);
+}
+.g-inv-info span {
+  color: var(--text-muted);
+}
+.g-itabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.g-itab {
+  position: relative;
+  display: flex;
+  align-items: center;
   gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  background: #191a23;
+  box-shadow: inset 2px 2px 0 #0b0c11, inset -2px -2px 0 #33343f;
+  color: var(--text-muted);
+  font: 600 13px/1 var(--font-pixel);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.g-itab:hover,
+.g-itab:focus-visible {
+  outline: none;
+  color: var(--parchment);
+  box-shadow: inset 0 0 0 2px #8a7650;
+}
+.g-itab.is-on {
+  background: #2a2618;
+  color: var(--parchment);
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+.g-itab.is-far i {
+  filter: grayscale(1) brightness(0.6);
+}
+.g-itab-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  background: var(--ember);
+}
+.g-irecs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--islot, 44px));
+  gap: 4px;
+  min-height: calc(var(--islot, 44px) * 2 + 4px);
+  align-content: start;
+}
+.g-irecipe.is-cannot i {
+  filter: grayscale(0.8) brightness(0.55);
+}
+.g-irec {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 10px;
+  background: #0c0d12;
+  box-shadow: inset 0 0 0 2px #22232d;
+}
+.g-irec-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.g-islot--big {
+  --islot: 60px;
+  flex: none;
+  cursor: default;
+}
+.g-irec h3 {
+  margin: 0;
+  font: 400 26px/1 var(--font-display);
+  color: var(--parchment);
+}
+.g-irec p {
+  margin: 2px 0 0;
+  font: 13px/1.35 var(--font-pixel);
+  color: var(--text-muted);
+}
+.g-irec-needs {
+  display: grid;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.g-bag-item,
-.g-craft {
+.g-irec-needs li {
   display: flex;
   align-items: center;
-  gap: 10px;
-  text-align: left;
-  white-space: normal;
+  gap: 8px;
+  font: 14px/1 var(--font-pixel);
 }
-.g-craft {
-  width: 100%;
-  justify-content: flex-start;
-}
-/* Put a carried item in the selected hotbar slot (T-063). */
-.g-hold {
+.g-irec-needs b {
   margin-left: auto;
-  flex: none;
-  font-size: 0.8125rem;
 }
-.g-craft[aria-disabled='true'] {
-  opacity: 0.6;
+.g-irec-needs .is-ok b {
+  color: #9fd36b;
 }
-.g-bag-sub {
-  margin: 14px 0 6px;
-  font: 600 0.8125rem/1 var(--font-pixel);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.g-irec-needs .is-short b {
+  color: #e0675a;
+}
+.g-irec .g-irec-away {
   color: var(--ember);
+}
+.g-icraft[aria-disabled='true'] {
+  opacity: 0.5;
+  filter: grayscale(0.6);
+}
+.g-inv-note {
+  grid-column: 1 / -1;
+  min-height: 1.2em;
+  margin: 0;
+  font: 14px/1.2 var(--font-pixel);
+  text-align: center;
+  color: var(--gold) !important;
+}
+@media (max-width: 900px) {
+  .g-inv {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .g-inv {
+    --islot: 34px;
+  }
 }
 @media (pointer: coarse) {
   .g-hotbar {

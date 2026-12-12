@@ -27,7 +27,7 @@ import { Traps } from './systems/traps.ts';
 import { BossArena } from './systems/arena.ts';
 import { AreaGrid, cellOfTile } from './systems/area.ts';
 import { Hand, type HandWorld } from './systems/hand.ts';
-import { Hotbar, drawHand, renderBag } from './systems/bag-ui.ts';
+import { Hotbar, drawHand, newBagView, renderBag, wireBag, type BagView } from './systems/bag-ui.ts';
 import { ALL_RECIPES, ITEMS, type CraftAt } from './systems/craft.ts';
 import { editAllowed, setTile, stationsNear } from './systems/dig.ts';
 import { applyEdits, chunkKey, encodeChunk } from './systems/edits.ts';
@@ -189,6 +189,8 @@ export class Game {
   private ac = new AbortController();
   /** Which panel is open, so M and H can close their own panel again. */
   private panelKind: 'map' | 'help' | 'content' | 'pause' | 'wardrobe' | 'bag' | null = null;
+  /** The bag screen's tab, recipe and picked-up item, kept while it redraws (T-067). */
+  private bagView: BagView = newBagView();
   /** The images the wanderer is painted from, kept to repaint him when a cape changes (T-046). */
   private readonly art: Images & { heroLook?: HTMLImageElement };
   /** Capes the player owns (D-038): their own key, so a New game keeps them. */
@@ -1283,11 +1285,59 @@ export class Game {
 
   private onPanelClick(e: MouseEvent): void {
     const t = e.target as HTMLElement;
-    const hold = t.closest<HTMLElement>('[data-hold]');
-    if (hold?.dataset.hold && this.panelKind === 'bag') {
-      const id = hold.dataset.hold;
-      if (this.hand.bag.hold(id)) this.openBag(`${ITEMS[id].name} is in slot ${this.hand.bag.selected + 1}.`);
-      return;
+    if (this.panelKind === 'bag') {
+      const v = this.bagView;
+      const tab = t.closest<HTMLElement>('[data-tab]')?.dataset.tab;
+      if (tab) {
+        v.tab = tab as CraftAt;
+        v.recipe = null;
+        sfx('select');
+        this.openBag();
+        return;
+      }
+      const recipe = t.closest<HTMLElement>('[data-recipe]')?.dataset.recipe;
+      if (recipe) {
+        v.recipe = recipe;
+        this.openBag();
+        return;
+      }
+      const item = t.closest<HTMLElement>('[data-item]')?.dataset.item;
+      if (item) {
+        v.picked = v.picked === item ? null : item;
+        this.openBag();
+        return;
+      }
+      if (t.closest('[data-unhold]') && v.picked) {
+        const id = v.picked;
+        v.picked = null;
+        if (this.hand.bag.unhold(id)) sfx('select');
+        this.openBag(`${ITEMS[id].name} is back in the bag.`);
+        return;
+      }
+      const hslot = t.closest<HTMLElement>('[data-hslot]')?.dataset.hslot;
+      if (hslot !== undefined) {
+        const slot = Number(hslot);
+        const there = this.hand.bag.hotbar[slot];
+        if (there && v.picked === there) {
+          v.picked = null;
+          this.openBag();
+        } else if (v.picked) {
+          const id = v.picked;
+          v.picked = null;
+          if (this.hand.bag.hold(id, slot)) {
+            sfx('select');
+            this.openBag(`${ITEMS[id].name} is in slot ${slot + 1}.`);
+          } else this.openBag();
+        } else if (there) {
+          // Clicking a held item picks it up to move it; an empty slot is simply chosen.
+          v.picked = there;
+          this.openBag();
+        } else {
+          this.hand.bag.select(slot);
+          this.openBag();
+        }
+        return;
+      }
     }
     const craft = t.closest<HTMLElement>('[data-craft]');
     if (craft?.dataset.craft && this.panelKind === 'bag') {
@@ -1507,18 +1557,35 @@ export class Game {
 
   /** The bag and crafting panel (T-055): what is carried, and what can be made from it. */
   private openBag(note = ''): void {
-    const html = renderBag(this.hand.bag, note, this.stationsNear());
+    const near = this.stationsNear();
+    const wire = () => {
+      const root = document.querySelector<HTMLElement>('[data-bag]');
+      if (root)
+        wireBag(root, (id, slot) => {
+          this.bagView.picked = null;
+          if (this.hand.bag.hold(id, slot)) {
+            sfx('select');
+            this.openBag(`${ITEMS[id].name} is in slot ${slot + 1}.`);
+          }
+        });
+    };
     if (this.panelKind === 'bag') {
-      this.ui.replacePanel(html);
+      this.ui.replacePanel(renderBag(this.hand.bag, note, near, this.bagView));
+      wire();
       return;
     }
     if (this.ui.panelOpen) return;
+    // A fresh look opens on the station stood by, if any, else by hand; nothing stays picked up.
+    const at = (['anvil', 'furnace', 'workbench'] as const).find((s) => near.has(s));
+    this.bagView = { ...newBagView(), tab: at ?? 'hand' };
+    const html = renderBag(this.hand.bag, note, near, this.bagView);
     this.loop.stop();
     this.input.uiCapture = true;
     this.input.clear();
     this.mouseUse = false;
     this.ui.openPanel(html, () => this.resume());
     this.panelKind = 'bag';
+    wire();
     sfx('open');
   }
 
