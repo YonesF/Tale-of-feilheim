@@ -3,6 +3,50 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: Save v2 (T-056)
+
+### Added
+
+- Save v2 (`src/game/systems/save.ts`, D-049): the bag and its 9-slot hotbar (`character.bag`), the forage picked up,
+  keyed by place (`progress.gathered`), the items left lying, up to 200 an area (`world.drops`), and the player's
+  terrain edits per area and chunk (`world.edits`). `migrate()` goes v0 → v1 → v2; a damaged bag or world is cleaned
+  field by field.
+- `src/game/systems/edits.ts`, pure: a chunk's edits as `${hash}|${runs}`, run-length encoded against the area as
+  built, with an FNV-1a hash of the chunk so edits on ground a later world repaints are skipped, never misapplied.
+  Every saved edit passes `editAllowed()` (`systems/dig.ts`), so a stale or hand-edited save never opens ward stone.
+- `yf:adventure:backup:v1`: a v1 save is kept once before its upgrade. `pruneBackups()` keeps the newest 3 timestamped
+  backups of each kind; the v0 and v1 copies are never pruned.
+- Warded air (`:`) in the Old Well's landing, shaft and first passage east: open, but no block can be placed there,
+  so the way out cannot be walled off before there is a pick (R-E2).
+- `Bag.toState()`, `Bag.restore()` and `Bag.onChange`; `Hand.gatheredKeys()`, `dropsState()` and `restore()`;
+  `SaveManager.beforeWrite`.
+- `tests/edits.test.ts` (5), 6 save tests, 2 craft tests and 1 hand test.
+
+### Changed
+
+- The owner answered four questions (D-049–D-051): Save v2 first, then the Undercroft, about 512 × 192 tiles, grown
+  from the Old Well by the world painter (T-059); an item catalogue of about 12 tiers × families, common weapons
+  crafted and rare ones found, with 16 × 16 icons painted by code (approved, no task yet).
+- Fixed: a migrated v1 save would have been backed up under `v0` (or not at all if a v0 copy existed); the backup now
+  follows the version it came from, and a failed one is retried with its own reason.
+- Forage counts as gathered when it is picked up, not when it is laid out, which once saved would have removed forage
+  never taken.
+- The save, look and title tests use the v2 shape; the area, arena and pickups tests name `Save` in place of `SaveV1`.
+- Docs: `docs/features/T-056-save-v2.md`, `docs/DECISION_LOG.md` (D-049, D-050, D-051),
+  `docs/TECHNICAL_ARCHITECTURE.md` (Save v2, the storage keys), `docs/SYSTEM_DEPENDENCIES.md`,
+  `docs/production/TESTING_AND_QA.md`, `docs/CURRENT_TASKS.md`, `docs/DEVELOPMENT_STATUS.md`,
+  `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `docs/CORE_DESIGN_RULES.md` (R-X1),
+  `docs/TECHNICAL_DEBT.md`, `docs/design/DIGGING_AND_BUILDING.md`, `docs/design/INVENTORY_SYSTEM.md`,
+  `docs/design/ROGUELIKE_SYSTEMS.md`, `docs/features/T-055-dig-and-place.md` (a dated note), `CLAUDE.md` and
+  `docs/CHANGELOG.md`.
+
+### Verified
+
+`npm run check` clean; `npm test` 259/259; build OK; smoke 13/13 (22.86 s); `measure` exact; 5 injected faults each
+caught by a test; a headless Edge playtest: a v1 save upgraded with `backup:v1`, digging, placing and gathering kept
+identical across a page reload, warded air refusing a block, no console errors. `npm run perf` not run: no render path
+changed but the painter skipping `:`.
+
 ## 2026-12-12: Dig and place v1 (T-055)
 
 ### Added

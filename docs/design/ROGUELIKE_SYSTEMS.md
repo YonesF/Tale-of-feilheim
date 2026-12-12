@@ -148,4 +148,5 @@ without ever costing what the player has found or built. Today death costs only 
 
 Seeded RNG is done (T-011, D-014; a stream per descent is TD-035). Still needed: registries (TD-004), the realm module
 interface (D-015), the item model and inventory (for unsecured items), and save v1 (to record descent state for resuming
-after a crash). Death in the open world needs Save v2 (T-056) to keep the ember's place and the map (T-058) to mark it.
+after a crash). Death in the open world needs a field in the save to keep the ember's place (a version bump after Save v2, T-056) and
+the map (T-058) to mark it.

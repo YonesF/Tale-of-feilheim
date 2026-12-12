@@ -63,6 +63,9 @@ owner answers; the linked `Q-###` asks the question.
 | D-046 | 2026-12-12 | The vertical camera: areas one view tall keep the fixed height; taller ones frame the floor underfoot 68% down the view, hold through jumps, follow falls with a look-ahead and keep the wanderer clear of the edges (`systems/camera.ts`, T-053) | Implemented |
 | D-047 | 2026-12-12 | The chunked tile world: the tiles and the crypt's back wall are painted in chunks of 32 × 32 tiles as they near the view; the cells stay one array per area, a departure from the proposed per-chunk storage (`systems/chunks.ts`, T-054) | Implemented; the flat cells accepted by the owner |
 | D-048 | 2026-12-12 | Crafting and the hand: tools and building blocks are made from gathered materials, rare weapons are found; the held item is used at a cursor within reach from a hotbar; the first dig site is the Old Well under Feilheim (`systems/craft.ts`, `dig.ts`, `hand.ts`, `world/well.ts`, T-055) | Implemented |
+| D-049 | 2026-12-12 | Save v2: the bag and hotbar, the forage picked up (by place), the items left lying and the player's terrain edits per area and chunk, encoded against the area as built with a hash of the chunk; a v1 save backed up under `backup:v1`; timestamped backups pruned to 3; warded air in the Old Well (`systems/save.ts`, `edits.ts`, T-056) | Implemented; four details are Claude's calls for the owner to confirm |
+| D-050 | 2026-12-12 | The item catalogue and its art: about 12 material tiers × families of items, common weapons crafted and rare ones found, 16 × 16 icons painted by code | Approved |
+| D-051 | 2026-12-12 | The Undercroft: about 512 × 192 tiles, grown from the Old Well by the world painter (T-059) after Save v2 (T-056) | Approved |
 
 ### D-001: A standalone game project
 
@@ -989,6 +992,93 @@ The places stay; the portfolio panels go.
   - The bag, the forage taken and every edit last until reload; Save v2 (T-056) keeps them.
   - `measure`'s baseline was re-recorded for the kingdom's new door, which takes one roll from the seeded stream.
   - Touch players cannot dig or build yet (TD-041).
+  - *(Updated in T-056: Save v2 now keeps the bag, the forage taken and every edit across reloads (D-049).)*
+
+### D-049: Save v2 (T-056)
+
+- **Approval:** on 2026-12-12 the owner asked: "Polish the build system, add a lot of stuff, create good pixel assets
+  for atleast 500 items, do research on good assets. Also expand the map extraordinarly, follow the MD files". Asked
+  four questions, they chose every recommended option, among them "Save v2, then a huge Undercroft (Recommended)":
+  first T-056, so digging, building and the bag survive reloads, then the larger map (D-051). That answer approves this
+  change to the save's shape (CLAUDE.md rule 2). The other answers are D-050 and D-051.
+- **What:** `src/game/systems/save.ts`, `CURRENT_SAVE_VERSION = 2`. `Save` is now `SaveV2`; `SaveV1` stays as the
+  historical type.
+  - `progress.gathered`: the forage picked up, as `${areaId}:${x},${y}` keys, by place rather than by its index in a
+    list.
+  - `character.bag` (`SaveBag`): `counts` as `[id, n]` pairs, a `hotbar` of `SAVE_HOTBAR_SLOTS` (9) ids or `null`, and
+    `selected`. Item ids are plain strings, so a new item never breaks a save; on restore an unknown id is dropped and
+    a count is cut to its stack.
+  - `world.edits`: area → `"cx,cy"` → the chunk's edits as one string, `${hash}|${runs}`
+    (`src/game/systems/edits.ts`, pure). `hash` is 8 hex digits of FNV-1a over the chunk's tiles as `buildWorld()`
+    built them; `runs` are `;`-joined `${skip},${count}${ch}` over the chunk's tiles in row order. A tile set back to
+    what it was is not stored. A chunk is applied whole or not at all.
+  - `world.drops`: area → `[item, x, y]` for each item left lying (forage excepted). The newest `SAVE_DROPS_PER_AREA` (200)
+    are kept, both when a save is written (`SaveManager.flush`) and when one is read (`cleanWorld`).
+  - `migrate()` goes v0 → v1 → v2; `migrateV1ToV2` adds an empty bag, no gathered forage and an empty world.
+    `normalizeV2` cleans field by field (`cleanBag`, `cleanWorld`); only a wrong type at the root or of a whole field
+    (the world not an object, `gathered` not an array) makes a save corrupted, as in v1.
+  - **A fix to v1's backups.** `loadSave` used to back every migrated save up under `v0`, so a v1 text would have
+    been filed as v0, or not backed up at all if a v0 copy already existed. The backup now follows the version it came
+    from: `yf:adventure:backup:v0`, or the new `yf:adventure:backup:v1` (`SAVE_BACKUP_V1_KEY`), each written once.
+    A failed backup is retried with its own reason (`pendingBackup`, `SaveManager.flush`).
+  - **Pruning.** `pruneBackups()` keeps the newest `SAVE_BACKUPS_KEPT` (3) timestamped backups under each prefix
+    (`corrupted:`, `replaced:`) after writing one; the v0 and v1 copies are never pruned. A large world makes each
+    full-copy backup larger, and the browser's storage is about 5 MB per origin, counted in UTF-16. It needs `key()`,
+    `length` and `removeItem()` on the storage (localStorage has them) and is skipped silently otherwise.
+  - `SaveManager.beforeWrite`: the game copies the bag, the gathered keys and the lying items into the save just
+    before each write. `Bag.onChange` and `Game.editTile()` mark the save dirty.
+- **Claude's calls, made without the owner and reversible, listed for the owner to confirm:**
+  1. **Forage counts as taken when it is picked up**, keyed by place. T-055 marked it when it was laid out, which,
+     once saved, would have removed forage the player never took.
+  2. **Items left lying are saved**, the newest 200 an area.
+  3. **A stale chunk is skipped.** When a chunk's hash no longer matches the area as built (the world was repainted,
+     as T-059 and T-060 will do to the Old Well), its saved edits are not applied: the chunk stays as built, and its
+     edits stay in the save untouched until the player edits that chunk again.
+  4. **Warded air.** A new tile `:` in the Old Well is open like `.` but takes no block, over the landing (columns 3–16,
+     rows 6–10), the shaft (columns 7–9, rows 0–5) and the first passage east (columns 17–27, rows 8–11). Without it
+     a player could wall the way off before having a pick (R-E2), and saving would make that soft-lock permanent.
+  5. **Pruning to three.** Only the newest three timestamped backups of each kind are kept (above).
+- **Every saved change is checked.** `editAllowed(was, now)` in `systems/dig.ts`: the tile as built must be one the
+  pick breaks (`DIGGABLE`) or open air `.`, and the new tile must be `.` or one an item places (`PLACEABLE`). A stale
+  or hand-edited save can never open ward stone or fill warded air.
+- **Consequences:**
+  - Rule 5's save is now v2. A v1 save upgrades on load and is kept once under `backup:v1`.
+  - The hotbar is fixed at 9 slots in the save. Ids are strings, so the item catalogue (D-050) needs no save change;
+    changing the hotbar's size or the stacks' meaning would need v3.
+  - The worst case tested, the Old Well's lower right chunk (32 × 16 tiles) dug to a checkerboard, is under 5,000
+    characters; the whole 64 × 48 Old Well at worst is estimated at about 16 KB, not measured.
+  - The edits made in today's Old Well will mostly be skipped once the Undercroft repaints it (D-051).
+  - Placed light and the map seen are not saved yet: T-057 and T-058.
+
+### D-050: The item catalogue and its art
+
+- **Approval:** the owner's answers on 2026-12-12 (see D-049), in their words:
+  - The item mix: "Tiers × families (Recommended)": about 12 material tiers, each giving tools, blocks, walls,
+    platforms, furniture, armour and light, plus ores, bars, potions and decor. Every item must build, dig, fight or
+    light something (R-P1).
+  - Weapons: "Common crafted, rare found (Recommended)": each tier crafts a basic sword, spear, bow and hammer; named
+    and rare weapons drop only in dungeons and from bosses (as D-048).
+  - Art: "Painted by code (Recommended)": 16 × 16 icons painted by TypeScript in `scripts/art/` from the palettes;
+    research on other games informs the technique only.
+- **Status:** approved, not built. No task holds it yet.
+- **Consequences:**
+  - T-055's dig icons are 12 × 12, a deviation from the 16 × 16 icons to fix when the catalogue is built.
+  - The save already takes any item id (D-049).
+- **Open, not decided here:**
+  - The light direction for icons: ART_DIRECTION's palette rules against Aurelheim's ramps lit from the upper right.
+  - The outline style for icons.
+  - The tier names. DIGGING_AND_BUILDING already names materials (iron ore, emberstone, gilded stone, crimson
+    crystal, basalt); the catalogue must build on those nouns.
+
+### D-051: The Undercroft: size and order
+
+- **Approval:** the owner's answer "Save v2, then a huge Undercroft (Recommended)" on 2026-12-12 (see D-049).
+- **What:** first Save v2 (T-056, done), then the world painter (T-059) grows the Old Well into the Undercroft, about
+  512 × 192 tiles of strata, caves, ores and handmade rooms.
+- **Status:** approved, not built.
+- **Consequences:**
+  - The shaft and the chunks' coordinates in today's Old Well will move. Edits made there will then fail their chunk
+    hash and be skipped, not misapplied (D-049, call 3).
 
 ### D-014: Seeded randomness for gameplay (T-011)
 

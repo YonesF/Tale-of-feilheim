@@ -623,3 +623,17 @@ test('timestamped backups are pruned to the newest few of each kind; the v0 and 
   // A storage without key()/removeItem() is left as it is.
   assert.equal(pruneBackups(makeMemoryStorage(), SAVE_BACKUP_REPLACED_PREFIX), 0);
 });
+
+test('items lying about are capped to the newest few per area when written, not only when read (T-056)', () => {
+  const mem = makeMemoryStorage();
+  const clock = makeFakeClock();
+  const mgr = new SaveManager(createLocalStorageSaveStore(mem), { now: () => '2026-12-12T09:00:00.000Z', schedule: clock.schedule, cancel: clock.cancel });
+  mgr.beforeWrite = () => {
+    mgr.save.world.drops = { well: Array.from({ length: SAVE_DROPS_PER_AREA + 50 }, (_, i): [string, number, number] => ['stone', i, 0]) };
+  };
+  mgr.markDirty();
+  assert.equal(mgr.flush(), true);
+  const stored = JSON.parse(mem.data.get(SAVE_KEY)!) as Save;
+  assert.equal(stored.world.drops.well.length, SAVE_DROPS_PER_AREA);
+  assert.deepEqual(stored.world.drops.well[0], ['stone', 50, 0]);
+});

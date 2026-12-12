@@ -21,6 +21,8 @@ town. It is the first place in the game where the world can be changed:
 
 What is dug and built stays until the game is reloaded. The bag and the forage do too. Saving them is T-056.
 
+*(Updated 2026-12-12: T-056 now saves them, Save v2, D-049; see [T-056](T-056-save-v2.md).)*
+
 ## The owner's choices (2026-12-12)
 
 | Question | Answer |
@@ -109,6 +111,7 @@ Fixed during the playtest:
 - **The Old Well is dim** away from the lantern, so soil and rock read poorly at the edge of the light. Torches and
   placed light are T-057, and the crafted pieces T-063.
 - **Nothing is saved** until T-056: edits, the bag and the gathered forage last until reload, as the owner chose.
+  *(Closed 2026-12-12 by T-056: all three are saved.)*
 - **The strike does not dig.** The design doc's strike-digging and Plunge are replaced by the hand (D-048); the blade
   stays a weapon.
 - **The hotbar shows only in an editable area or once something is carried.** It has no Steam Input glyphs yet (M8).

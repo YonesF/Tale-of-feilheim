@@ -463,11 +463,11 @@ export function parseSave(raw: string | null, now = new Date().toISOString()): S
 
 /**
  * Loads the adventure save through a SaveStore:
- * - On first v0 -> v1 migration, backs up the untouched v0 text before persisting v1.
- *   If the backup fails, v0 is left untouched and pendingV0BackupRaw is set so SaveManager
+ * - On upgrading an older save (v0 or v1), backs up the untouched text under that version's key before
+ *   persisting the current version. If the backup fails, the old save is left untouched and pendingBackup is set so SaveManager
  *   retries the backup before any write.
  * - On corrupted data, backs up the untouched raw text under a timestamped key; if that
- *   backup succeeds, immediately writes a fresh v1 save so saving resumes normally. If the
+ *   backup succeeds, immediately writes a fresh save so saving resumes normally. If the
  *   backup fails, stays read-only so the unreadable save is left untouched.
  * - On a newer version, leaves storage completely untouched and marks the session read-only.
  */
@@ -490,7 +490,7 @@ export function loadSave(store: SaveStore, now = new Date().toISOString()): Save
     const backedUp = store.backup('corrupted', raw, now);
     result.backedUp = backedUp;
     if (backedUp) {
-      // Backup is safe: replace the unreadable value with a fresh v1 save so later visits save normally.
+      // Backup is safe: replace the unreadable value with a fresh save so later visits save normally.
       result.readOnly = false;
       result.notice = CORRUPTED_SAVE_NOTICE;
       store.save(JSON.stringify(result.save));
@@ -672,6 +672,9 @@ export class SaveManager {
       this.pendingBackup = null;
     }
     this.beforeWrite?.();
+    // Items lying about are capped on write as on read, so a long session cannot grow the save without bound.
+    for (const [area, list] of Object.entries(this.save.world.drops))
+      if (list.length > SAVE_DROPS_PER_AREA) this.save.world.drops[area] = list.slice(-SAVE_DROPS_PER_AREA);
     this.save.updatedAt = this.now();
     const ok = this.store.save(JSON.stringify(this.save));
     if (ok) this.dirty = false;

@@ -17,8 +17,11 @@ darkness, and the homes of the townsfolk who restore Feilheim. The direction is 
   lie on its floors; the bag crafts a stone pick from 3 of each, and 2 planks from a stick. The held item is used at a
   cursor within reach: the pick breaks soil in 0.3 s and rock in 0.6 s, dropping it, and a block is placed where it
   may lean on a neighbour. Ward stone frames the shaft, the landing and a sealed Ember Order chamber and never breaks;
-  every other area stays unchangeable. Edits, the bag and the forage last until reload (Save v2 is T-056). An edit
-  re-paints only the tiles it touched (`WorldRenderer.repaintTiles()`).
+  every other area stays unchangeable. An edit re-paints only the tiles it touched (`WorldRenderer.repaintTiles()`).
+- **Since T-056 the edits, the bag and the forage taken are saved** (Save v2, D-049,
+  [feature doc](../features/T-056-save-v2.md)): the edits per chunk against the area as built, with a hash so edits on
+  ground a later world repaints are skipped. The Old Well's landing, its shaft and the first passage east are **warded
+  air** (`:`): open, but no block goes there, so the way out cannot be walled off before there is a pick (R-E2).
 - The crypt is dark, cut by the lantern and by dithered discs of light (`Lighting`, `src/game/engine/light.ts`).
 
 ## Principles `[PROPOSED]`
@@ -121,12 +124,18 @@ The long goal the player sees every time they come home.
 - **Boss arenas are warded:** no wall is built against a boss and no tunnel leads into its room.
 - Walling off ordinary foes is allowed. It is the player's freedom.
 
-## Persistence `[PROPOSED]`
+## Persistence `[PARTIAL]`
 
 - The world is painted the same for every player ([WORLD_BUILDING.md](WORLD_BUILDING.md)). The save keeps only what
   the player changed: dug and placed tiles per chunk, placed light, homes, townsfolk and the map seen.
-- That needs Save v2 with a migration from v1 (rule 5 in `CLAUDE.md`) and a size budget, since browser storage is
-  small ([../TECHNICAL_ARCHITECTURE.md](../TECHNICAL_ARCHITECTURE.md#open-world-engine-proposed-d-044)).
+- `[IMPLEMENTED]` Save v2 (T-056, D-049) keeps the dug and placed tiles per chunk, the bag, the forage taken and the
+  items left lying, with a tested migration from v1 (rule 5 in `CLAUDE.md`). A chunk whose ground was repainted is
+  skipped, its edits kept in the save; every saved edit is checked against the dig rules, so ward stone never opens
+  ([../TECHNICAL_ARCHITECTURE.md](../TECHNICAL_ARCHITECTURE.md#save-v2-implemented-d-049-t-056)).
+- `[PROPOSED]` Placed light (T-057), the map seen (T-058), homes and townsfolk, each a later version of the save.
+- Size: the worst case tested, one of the Old Well's chunks (32 × 16 tiles) dug to a checkerboard, is under 5,000
+  characters; the whole 64 × 48 Old Well at worst is estimated at about 16 KB; browser storage is about 5 MB, so the
+  Undercroft (D-051) needs its size measured in the proving ground (T-060) `[VALIDATE]`.
 
 ## Open questions
 

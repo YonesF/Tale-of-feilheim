@@ -85,7 +85,7 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 | Field | Content |
 | --- | --- |
 | Status | **In progress** (T-001, T-015, T-002–T-013, T-016, T-018–T-020, T-023–T-051 done; M1 criteria 1–9 met, with real controller `[VALIDATE]` on 6–7) |
-| Next tasks | M2 has started: T-053, T-054 and T-055 are done and T-056 is next (D-043, D-044, D-048), in [CURRENT_TASKS.md](CURRENT_TASKS.md); T-014 waits on Q-013 and T-017 on the owner (TD-014) |
+| Next tasks | M2 has started: T-053, T-054, T-055 and T-056 are done and T-057 is next (D-043, D-044, D-048, D-049), in [CURRENT_TASKS.md](CURRENT_TASKS.md); T-014 waits on Q-013 and T-017 on the owner (TD-014) |
 
 ## M2: Vertical slice, Feilheim complete (Phase 2)
 
@@ -103,10 +103,12 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
   per area).
 - T-055 digging and placing v1: ward stone, autotiled edges, a materials bag. **Done** 2026-12-12 (D-048: crafting
   from gathered materials and a hotbar with a cursor, in the Old Well under Feilheim).
-- T-056 Save v2: the player's terrain edits, with a migration from v1.
+- T-056 Save v2: the player's terrain edits, with a migration from v1. **Done** 2026-12-12 (D-049: the edits per
+  chunk against the area as built, the bag, the forage taken and the items lying; warded air in the Old Well).
 - T-057 light and darkness: a light grid, torches, foes that wake only in the dark.
 - T-058 the explored map, travel between kindled shrines, and the return to the last shrine.
-- T-059 the world painter: deterministic strata, caves and veins around set pieces, with chunk hashes pinned.
+- T-059 the world painter: deterministic strata, caves and veins around set pieces, with chunk hashes pinned. It grows
+  the Old Well into the Undercroft, about 512 × 192 tiles (D-051, approved 2026-12-12).
 - T-060 the proving ground: the Undercroft's first cut beneath Feilheim.
 
 **Deliverables, second stage: the slice:**
@@ -145,8 +147,8 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 | Field | Content |
 | --- | --- |
 | Risks | Canvas 2D cost of re-painting chunks on edits (a full chunk is over budget at 4× CPU, measured in T-054: TD-040); the save's size in browser storage; edits that break the fairness rules (R-C5, R-C6); scope (hold the slice to the town, its surface and one stratum); art throughput for tiles and their edges (Q-012); the economy of souls and materials |
-| Status | In progress: T-053 and T-054 done 2026-12-12 |
-| Next tasks | T-056–T-060, then T-063 and T-064, in [CURRENT_TASKS.md](CURRENT_TASKS.md); the slice's tasks are defined once the proving ground stands |
+| Status | In progress: T-053, T-054, T-055 and T-056 done 2026-12-12 |
+| Next tasks | T-057–T-060, then T-063 and T-064, in [CURRENT_TASKS.md](CURRENT_TASKS.md); the slice's tasks are defined once the proving ground stands |
 
 ## M3: RPG progression depth (Phase 3)
 

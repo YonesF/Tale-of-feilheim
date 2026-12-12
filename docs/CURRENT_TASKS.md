@@ -4,8 +4,10 @@ The ordered task queue. Work from the top: the first open, approved task whose d
 by marking it done with the date and moving it to the bottom section. Never delete an entry, and never reuse an ID.
 
 **Milestone: M1, Core foundation** ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m1-core-foundation-phase-1)).
-M2's first stage, the world engine, is under way: T-053, T-054 and T-055 are done, and T-056–T-060 are queued below
-(D-043, D-044), with T-063 and T-064 after them (D-048).
+M2's first stage, the world engine, is under way: T-053, T-054, T-055 and T-056 are done, and T-057–T-060 are queued
+below (D-043, D-044), with T-063 and T-064 after them (D-048). The owner chose on 2026-12-12 to grow the Old Well into
+a far larger Undercroft with the world painter (D-051) and approved an item catalogue painted by code (D-050), which no
+task holds yet.
 Updated 2026-12-12.
 
 ## Waiting on the owner
@@ -17,19 +19,20 @@ These decisions shape later work. Their details and recommendations are in
 | --- | --- |
 | **Q-004** Death in the open world (D-009) · **Q-005** number scale (D-010) · **Q-016** growth from discovery or Kindling | M2's second stage (the slice) |
 | **Q-017** Rewrite the Old Wanderer's first lines now, ahead of the services ([audit](PLAYER_EXPERIENCE_AUDIT.md#proposals-for-the-owner)) | Nothing; it improves the first minute |
+| Confirm D-049's four calls made without the owner: forage saved by place, items lying saved, stale chunks skipped, warded air ([D-049](DECISION_LOG.md#d-049-save-v2-t-056)) | Nothing; each is reversible |
+| D-050's open points: the icons' light direction and outline, the tier names on DIGGING_AND_BUILDING's materials | The item catalogue's task |
 | Q-001, Q-007, Q-009–Q-013, Q-015 | Listed per milestone in the decision log |
 
 ## The next tasks
 
 | # | ID | Task | Priority | Depends on |
 | ---: | --- | --- | --- | --- |
-| 1 | T-056 | Save v2: the player's terrain edits saved per chunk, the bag and the forage taken, with a tested migration from v1 | P1 | T-055 |
-| 2 | T-057 | Light and darkness: a light grid, torches, and foes of the dark that wake only in unlit places | P1 | T-054 |
-| 3 | T-058 | The explored map and travel: the map shows only what was seen, travel between kindled shrines, the return to the last shrine | P1 | T-056 |
-| 4 | T-059 | The world painter: deterministic strata, caves and veins around hand-placed set pieces, with chunk hashes pinned in tests | P1 | T-054 |
-| 5 | T-060 | The proving ground: the Undercroft's first cut beneath Feilheim, grown from the Old Well, with perf scenes at 1× and 4× CPU | P1 | T-055–T-059 |
-| 6 | T-063 | Crafting v2 (D-048): a workbench, and ladders, platforms, doors and torches as crafted pieces, with their recipes | P1 | T-055, T-057 for the torches' light |
-| 7 | T-064 | The hand on touch (TD-041): aim and use by tap, a hotbar and a bag button in the touch layout | P2 | T-055 |
+| 1 | T-057 | Light and darkness: a light grid, torches, and foes of the dark that wake only in unlit places | P1 | T-054 |
+| 2 | T-058 | The explored map and travel: the map shows only what was seen, travel between kindled shrines, the return to the last shrine | P1 | T-056 |
+| 3 | T-059 | The world painter: deterministic strata, caves and veins around hand-placed set pieces, with chunk hashes pinned in tests; it grows the Old Well into the Undercroft, about 512 × 192 tiles (D-051) | P1 | T-054 |
+| 4 | T-060 | The proving ground: the Undercroft's first cut beneath Feilheim, grown from the Old Well, with perf scenes at 1× and 4× CPU | P1 | T-055–T-059 |
+| 5 | T-063 | Crafting v2 (D-048): a workbench, and ladders, platforms, doors and torches as crafted pieces, with their recipes | P1 | T-055, T-057 for the torches' light |
+| 6 | T-064 | The hand on touch (TD-041): aim and use by tap, a hotbar and a bag button in the touch layout | P2 | T-055 |
 
 ## Backlog (M1, after the ten above)
 
@@ -105,3 +108,4 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 | T-061 | Player-experience audit, from the first minute to a hundred hours | 2026-12-12 | Played the first minute in headless Edge and read the later horizons from the code and from earlier bot playtests, marking each finding tested, from the code, measured before or assumed. The build starts at once and plays well, but its first line speaks as a portfolio, its rewards have little to buy, death costs nothing and nothing opens after the first hour. Each finding is mapped to a planned task or an owner question; it proposes T-062 and Q-017. Docs only. [Audit](PLAYER_EXPERIENCE_AUDIT.md) |
 | T-054 | Chunked tile world (D-047) | 2026-12-12 | `src/game/systems/chunks.ts`, pure, and `WorldRenderer`: the tiles and the crypt's back wall are painted in chunks of 32 × 32 tiles, those in view before drawing, one more ahead each frame within 128 px, and let go beyond 384 px; `invalidateTiles()` makes chunks stale for T-055's edits. The cells stay one array per area, a departure from the proposed per-chunk storage (D-047). Every area looks as before: `measure`'s cache builds and full-canvas pixel hashes are unchanged, the 75 render frames' draw lists were re-recorded, and `browser.chunkTrace` was added. Verified: `npm test` 231/231 (5 chunk tests and 2 render tests new), smoke 13/13, `measure` exact, 28 breaks caught, `npm run perf` exit 0 with every scene within budget, render times within run-to-run noise of the code before. A full chunk is over the 2 ms edit budget at 4× CPU (TD-040). [Feature doc](features/T-054-chunked-tile-world.md) |
 | T-055 | Dig and place v1 (D-048) | 2026-12-12 | The Old Well under Feilheim's square (`world/well.ts`), the first editable area: gather sticks and stones, craft a stone pick and planks in the bag (`systems/craft.ts`), dig soil and rock and place blocks at a cursor within reach from a 9-slot hotbar (`systems/dig.ts`, `systems/hand.ts`, `systems/bag-ui.ts`), by mouse, F, or LT and the right stick; ward stone never breaks. Crafting replaces the found pick and the strike digs nothing, by the owner's choice (D-048). Edits last until reload. An edit re-paints only its tiles in place (`repaintTiles()`): the frame after an edit went from 24.6 ms to 1.1 ms at 4× CPU (TD-040 paid in part). Verified: `npm test` 245/245 (14 new), smoke 13/13, `measure` re-recorded for the kingdom's well door alone (exact without it) and exact twice, 5 breaks caught, `npm run perf` within budget, a headless playtest of the whole loop. Touch has no hand yet (TD-041). [Feature doc](features/T-055-dig-and-place.md) |
+| T-056 | Save v2 (D-049) | 2026-12-12 | The owner chose "Save v2, then a huge Undercroft (Recommended)". `systems/save.ts` is version 2: the bag and its 9-slot hotbar (`character.bag`), the forage picked up keyed by place (`progress.gathered`), the items left lying (`world.drops`, 200 an area) and the terrain edits per area and chunk (`world.edits`), run-length encoded against the area as built with an FNV-1a hash of the chunk in `systems/edits.ts`, so a chunk whose ground has changed is skipped, never misapplied; every saved edit passes `editAllowed()`, so ward stone never opens. A v1 save upgrades and is kept once under `backup:v1` (a v1 text used to be filed as v0); timestamped backups are pruned to the newest 3. Warded air (`:`) keeps the Old Well's landing and first passage open (R-E2). Verified: `npm test` 258/258 (13 new), 5 breaks caught, smoke 13/13, `measure` exact, a headless Edge playtest of a v1 upgrade and a reload with everything kept; `npm run perf` not run (no render change but skipping `:`). [Feature doc](features/T-056-save-v2.md) |

@@ -10,8 +10,10 @@ icons. Flasks heal the moment they are picked up, and souls are a counter.
 
 Since T-055 (D-048) there is a **bag** of materials and tools with a 9-slot **hotbar** (`Bag` in
 `src/game/systems/craft.ts`): stacks of 99, the pick alone in its slot, the first empty slot taking a new item, and
-1–9, the wheel or the D-pad choosing the slot in hand. The bag panel (I) lists what is carried and crafts. It is not
-saved until T-056, and relics, souls and flasks stay outside it.
+1–9, the wheel or the D-pad choosing the slot in hand. The bag panel (I) lists what is carried and crafts. Since T-056
+(Save v2, D-049) the save keeps it as `character.bag`: the counts by item id, the 9 hotbar slots and the slot in hand.
+Ids are plain strings, so new items need no save change; an unknown id is dropped and a count cut to its stack on load.
+Relics, souls and flasks stay outside it.
 
 ## Proposed design `[PROPOSED]`
 

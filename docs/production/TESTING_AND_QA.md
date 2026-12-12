@@ -8,7 +8,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1, player settings, gamepad input, control prompts, seeded RNG, font licences, Aurelheim's knight barks, one-way platforms | `[IMPLEMENTED]`, 154 tests |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1 and v2 and the saved terrain edits, player settings, gamepad input, control prompts, seeded RNG, font licences, Aurelheim's knight barks, one-way platforms | `[IMPLEMENTED]`, 154 tests |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, the character creator (T-045), the main menu (T-047), the Cloakwright's stall (T-046), every class skill (T-048), movement, Map/Esc panel, Esc pause menu → Return to title → second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + 4 pause views + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), pause menu / settings / persistence / live reduced-motion & screen-shake / panel-key & held-Esc checks, and full gamepad play/menus/prompts/focus-rings/disconnect, no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008, T-009, T-010, T-045, T-047 |
 | Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames), seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes), 6-segment seeded obstacle trace (`372` frames), 8-segment seeded interaction trace (`81` frames), full-descent seed replay (`browser.seedTrace`, 3 fresh pages), the camera trace in a 48-row cavern (`browser.cameraTrace`) and the chunk trace (`browser.chunkTrace`: seams in every theme and a 96-row cavern) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-011, T-023–T-028, T-032, T-033, T-053, T-054 |
@@ -34,7 +34,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 
 **`tests/area.test.ts`:**
 
-- drives `AreaGrid` and `cellOfTile()` (`src/game/systems/area.ts`) with a stub `AreaHost`, real `Feel`, real `SaveV1`
+- drives `AreaGrid` and `cellOfTile()` (`src/game/systems/area.ts`) with a stub `AreaHost`, real `Feel`, real `Save`
   and shared `Body` on hand-made `AreaDef`s and real `crypt()` (`src/game/world/crypt.ts`), asserting exact equality
   with `BLADE` and `tests/balance-baseline.json` (`browser.areaTrace`):
   - `cellOfTile()` across every legend character and all four themes (pinning `'F'` as `Cell.Air` only in Aurelheim,
@@ -67,7 +67,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 **`tests/arena.test.ts`:**
 
 - drives `BossArena` (`src/game/systems/arena.ts`) with a stub `ArenaHost`, real `Guardian`, real `PlayerController`,
-  real `PlayerCombat`, real `Feel`, real `SaveV1` and shared `Body` on a test-owned `TileMap` + `Uint8Array` cells,
+  real `PlayerCombat`, real `Feel`, real `Save` and shared `Body` on a test-owned `TileMap` + `Uint8Array` cells,
   asserting exact equality with `GUARDIAN` and `tests/balance-baseline.json` (`node.guardian`, `browser.health`):
   - `setGate()` ignoring unknown columns and same state, turning cells `Cell.Solid` immediately on close, waiting for
     `k < 0.5` on open, and triggering `'gate'` sfx + exact `0.2` shake both ways;
@@ -176,6 +176,9 @@ The knight barks' only cover: no `npm run measure` trace draws a bark (TD-036, T
 
 - the items, the recipes and the bag: stacks fill the first empty hotbar slot, the last one empties its slot, the
   selection wraps, crafting takes the inputs and refuses short of them;
+- (T-056) the bag's state saves and restores, and a stale or forged state cannot break its rules (unknown ids dropped,
+  counts cut to the stack); `onChange` fires on adding, taking and choosing a different slot (not the same slot or a
+  full stack), so the game saves it;
 - `digInfo()`, `inReach()`, `canPlace()` (air inside the area, a neighbour to lean on, never into a body or ward stone)
   and `edgeMask()` on small maps.
 
@@ -185,11 +188,22 @@ The knight barks' only cover: no `npm run measure` trace draws a bark (TD-036, T
 - nothing breaks out of reach, in ward stone, or in an area that is not `editable`;
 - a block places every 0.15 s, only where it may go, and the slot empties with the last one;
 - the keys aim ahead, below and above, the stick steps out by reach and the mouse wins;
-- items fall to the floor, wait, are pulled in from 88 px and land in the bag; forage lies ready once.
+- items fall to the floor, wait, are pulled in from 88 px and land in the bag; forage lies ready once;
+- (T-056) forage counts as gathered only once it is picked up, keyed by its place; forage still lying is not saved as
+  a drop; a restored hand lays out only the forage not taken and puts the items left lying back.
 
 **`tests/render.test.ts`, the repaint (T-055):** `repaintTiles()` makes no canvas, leaves a stale chunk alone, and
 paints the tiles into a painted chunk with an absolute transform, clipped and cleared, with the same draws as a whole
 paint of that range.
+
+**`tests/edits.test.ts`:** (T-056, D-049)
+
+- a chunk as built has no edits, and a tile changed and changed back is stored as nothing;
+- edits round-trip in every chunk of the Old Well, runs and all;
+- a saved edit can never open ward stone or fill warded air, and a chunk with one bad change changes nothing;
+- edits on a chunk whose ground has changed, or that do not parse or fit, are skipped;
+- a chunk dug to a checkerboard, the worst case (the Old Well's lower right chunk, 32 × 16 tiles), stays under 5,000
+  characters.
 
 **`tests/combat.test.ts`:**
 
@@ -277,7 +291,7 @@ One-way platforms (`Cell.OneWay`) under bodies, foes and dropped souls, through 
 **`tests/pickups.test.ts`:**
 
 - drives `Loot` (`src/game/systems/pickups.ts`) with a stub `LootHost`, real `Feel`, real `PlayerCombat`, real
-  `PlayerController`, real `SaveV1` and shared `Body` on a flat `TileMap`, asserting exact equality against
+  `PlayerController`, real `Save` and shared `Body` on a flat `TileMap`, asserting exact equality against
   `tests/balance-baseline.json` (`browser.drops` and `browser.health.flaskHeal`) where scenarios match:
   - `drop()` base count, Blessing of Souls multiplier applied before the 40-soul cap, flask roll always drawn after
     souls, and exact loot-roll order from `LootHost.rng` (with `Math.random()` throwing);
@@ -439,7 +453,19 @@ One-way platforms (`Cell.OneWay`) under bodies, foes and dropped souls, through 
 - Save v1 round-trips every field cleanly through the storage adapter;
 - debounced writes coalesce rapid updates into one write and flush immediately on request or dispose;
 - storage errors never throw, and `SaveManager` retries a failed v0 backup before any write (skipping writes while it
-  still fails).
+  still fails);
+- (T-056) a v1 save upgrades to v2 with an empty bag and an unchanged world and is kept once under `backup:v1`, with
+  the v0 copy untouched; a failed v1 backup leaves the v1 save untouched until a retry succeeds;
+- (T-056) a v2 save round-trips the bag, the forage gathered, the edits and the items lying; a damaged bag or world is
+  cleaned field by field, not thrown away;
+- (T-056) timestamped backups are pruned to the newest 3 of each kind, and the v0 and v1 copies stay.
+- (T-056) the items lying about are capped to the newest 200 an area when a save is written, not only when read.
+
+T-056 proved these tests with five injected faults, each caught by at least one test, the files then restored
+byte-identical: no edit rule check, a v1 save filed as v0, no pruning, forage never recorded, and no stack clamp. Its
+playtest in headless Edge (1280 × 720) upgraded a seeded v1 save, dug, placed and gathered in the Old Well, flushed
+and reloaded the page, and found the tiles, the bag, the hotbar and its selection, the forage gathered and the items
+lying identical ([feature doc](../features/T-056-save-v2.md)).
 
 **`tests/settings.test.ts`:**
 

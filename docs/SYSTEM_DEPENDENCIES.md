@@ -35,7 +35,7 @@ src/main.ts
  │       ├─ systems/camera.ts ── data/freeze.ts (pure: the camera's height, T-053)
  │       ├─ systems/chunks.ts (pure, no imports: the tile world in chunks, T-054)
  │       ├─ systems/craft.ts (pure, no imports: items, recipes and the bag, T-055)
- │       ├─ systems/dig.ts ── engine/physics.ts (types), world/types.ts (types) (pure: what digs, reach, where a block goes, T-055)
+ │       ├─ systems/dig.ts ── systems/craft.ts (ITEMS, for PLACEABLE since T-056), engine/physics.ts (types), world/types.ts (types) (pure: what digs, reach, where a block goes, which saved edits are allowed, T-055, T-056)
  │       ├─ systems/hand.ts ── systems/craft.ts, systems/dig.ts, world/types.ts (types), engine/physics.ts (types) (pure: the hand, T-055)
  │       ├─ systems/bag-ui.ts ── generated/dig.ts, systems/craft.ts, systems/hand.ts (types) (hotbar DOM, bag panel HTML, the hand's marks, T-055)
  │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types), engine/gamepad.ts, systems/widgets.ts
@@ -44,7 +44,8 @@ src/main.ts
  │       ├─ systems/prompts.ts (control names by device; no imports)
  │       ├─ systems/widgets.ts (menu list, slider, switch, choice, tabs, focus navigation)
  │       ├─ systems/pause.ts ── scripts/settings.ts, systems/panels.ts, systems/prompts.ts (types), systems/widgets.ts
- │       ├─ systems/save.ts (Save v1, SaveStore, SaveManager; no top-level browser globals)
+ │       ├─ systems/save.ts (Save v2, SaveStore, SaveManager; no top-level browser globals; T-056)
+ │       ├─ systems/edits.ts ── systems/chunks.ts (pure: a chunk's saved edits, hash and runs, T-056)
  │       ├─ scripts/settings.ts ── scripts/storage.ts
  │       ├─ scripts/sound.ts (── scripts/settings.ts, scripts/storage.ts), scripts/achievements.ts (── scripts/storage.ts)
  │       └─ aurelheim/index.ts   (type-only import; code loaded by dynamic import())
@@ -71,7 +72,7 @@ tests/*.test.ts (incl. rng.test.ts) ── data/*, combat/registry.ts, combat/fo
   through `CombatHost`.
 - `systems/pickups.ts` (`Loot`, D-028) has no browser globals at import time, imports nothing from `aurelheim/`,
   `data/aurelheim.ts` or `world/areas.ts` (`tileSize` is passed via constructor), shares `Game.player`,
-  `PlayerCombat`, `Feel` and readonly `SaveV1`, and reaches `Game` (including dynamic save writes and particle emits)
+  `PlayerCombat`, `Feel` and readonly `Save` (`SaveV2` since T-056), and reaches `Game` (including dynamic save writes and particle emits)
   only through `LootHost`.
 - `systems/traps.ts` (`Traps`, D-029) has no browser globals at import time, imports nothing from `aurelheim/`,
   `data/aurelheim.ts` or `world/areas.ts` (`tileSize` is passed via constructor), never caches `map`, `cells` or `ents`
@@ -80,11 +81,11 @@ tests/*.test.ts (incl. rng.test.ts) ── data/*, combat/registry.ts, combat/fo
 - `systems/arena.ts` (`BossArena`, D-030) has no browser globals at import time, imports nothing from `aurelheim/`,
   `data/aurelheim.ts` or `world/areas.ts` (`tileSize` is passed via constructor), never caches `area.arena`, `map` or
   `cells` across areas (passed per call or read live via `ArenaHost`), shares `Game.player`, `PlayerController`,
-  `PlayerCombat`, `Feel` and `SaveV1`, and reaches `Game` only through `ArenaHost` (without duplicating `STONE`).
+  `PlayerCombat`, `Feel` and `Save`, and reaches `Game` only through `ArenaHost` (without duplicating `STONE`).
 - `systems/area.ts` (`AreaGrid`, `cellOfTile`, D-031) has no browser globals at import time, imports nothing from
   `aurelheim/`, `data/aurelheim.ts` or `world/areas.ts` (`tileSize` is passed via constructor), never caches `area` or
   `reduced` between calls (passed per call along with `time`, camera, view width, `RIM` and ambient rate), shares
-  `Game.player`, `Feel` and `SaveV1`, and reaches `Game` only through `AreaHost` (without duplicating `STONE` or `RIM`).
+  `Game.player`, `Feel` and `Save`, and reaches `Game` only through `AreaHost` (without duplicating `STONE` or `RIM`).
 - `systems/render.ts` (`WorldRenderer`, `frameKey`, `tileHash`, D-032) has no browser globals at import time (offscreen
   canvas creation is injected via `WorldRendererHost.createCanvas()`), imports nothing at runtime from `aurelheim/`
   (type-only imports only), `data/aurelheim.ts` or `world/areas.ts` (`tileSize` is passed via deps), shares `Game`'s
@@ -179,8 +180,8 @@ flowchart LR
 | 16 | Desktop packaging spike | Save adapter, input | Proves the Steam path early (M3); the integration itself waits for M9 |
 
 `[PROPOSED]` (D-043, D-044) The open-world re-plan puts the world engine first in M2. The vertical camera (T-053)
-and the chunked tile world (T-054) are done (D-046, D-047), and so is digging and placing (T-055, D-048); the chunks are needed by light
-(T-057) and the world painter (T-059); Save v2 (T-056) needs the edits, and the explored map and travel (T-058) need Save v2. The proving
+and the chunked tile world (T-054) are done (D-046, D-047), and so are digging and placing (T-055, D-048) and Save v2 (T-056, D-049); the chunks are needed by light
+(T-057) and the world painter (T-059), and the explored map and travel (T-058) build on Save v2. The proving
 ground (T-060) needs them all. Orders 9–12 follow in M2's second stage, where building, homes and the town's services
 also need digging and placing, quests and the item model. Descent assembly (order 13) moves to M5.
 

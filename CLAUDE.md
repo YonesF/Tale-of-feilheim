@@ -30,7 +30,7 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
   (tests for Aurelheim's tiles, posts and shading), T-042 (the art build's time, measured), T-043 (Aurelheim's sky,
   mountains, soil and walls repainted), T-044 (classes and the wanderer's look, D-036), T-045 (the
   "Start your adventure" screen), T-047 (the main menu, D-037), T-046 (capes bought with souls, D-038), T-048
-  (a skill for each class, D-039), T-049 (Aurelheim's characters, effects and props repainted, D-040), T-050 (Aurelheim's backdrops repainted, D-041), T-051 ("Start your adventure" redrawn in pixels, D-042), T-052 (the open-world direction recorded, D-043–D-045), T-053 (the vertical camera and taller areas, D-046; TD-019 paid), T-061 (a player-experience audit) and T-054 (the tile world painted in chunks, D-047) and T-055 (digging, placing and crafting in the Old Well, D-048) are done; remaining open questions in
+  (a skill for each class, D-039), T-049 (Aurelheim's characters, effects and props repainted, D-040), T-050 (Aurelheim's backdrops repainted, D-041), T-051 ("Start your adventure" redrawn in pixels, D-042), T-052 (the open-world direction recorded, D-043–D-045), T-053 (the vertical camera and taller areas, D-046; TD-019 paid), T-061 (a player-experience audit) and T-054 (the tile world painted in chunks, D-047), T-055 (digging, placing and crafting in the Old Well, D-048) and T-056 (Save v2: the terrain, the bag and the forage kept, D-049) are done; remaining open questions in
   [docs/DECISION_LOG.md](docs/DECISION_LOG.md) are waiting for the owner's answers.
 - Live status: [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md). What to do next: [docs/CURRENT_TASKS.md](docs/CURRENT_TASKS.md).
 - **Version control is active (D-023):** local git repository on `main` (no remote yet), `.gitattributes` enforcing LF
@@ -59,8 +59,8 @@ not replaced. Vision and pillars: [docs/PROJECT_VISION.md](docs/PROJECT_VISION.m
    done, tested or verified unless that was actually done; say what was run.
 4. **Keep changes narrow.** Change what the task names. Write other improvements you notice into
    CURRENT_TASKS.md or TECHNICAL_DEBT.md as proposals instead of doing them on the side.
-5. **Keep saves working.** A player's progress must survive every update. The adventure save is versioned (`SaveV1` in
-   `src/game/systems/save.ts`, D-016). Any change to the save shape needs a version bump, a migration step in
+5. **Keep saves working.** A player's progress must survive every update. The adventure save is versioned (`SaveV2` in
+   `src/game/systems/save.ts`, D-016, D-049). Any change to the save shape needs a version bump, a migration step in
    `migrate()` and tests ([docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md#persistence)).
 6. **Data-driven gameplay.** Gameplay balance numbers live in typed, deep-frozen, unit-commented tables under
    `src/game/data/` (T-004, R-D3), never as inline literals in logic. Keep `src/game/data/aurelheim.ts` imported only
@@ -107,11 +107,11 @@ and the sound is synthesised with WebAudio. Full picture: [docs/TECHNICAL_ARCHIT
 | `src/game/world/` | Areas as data: `areas.ts` (kingdom and interiors), `crypt.ts` (the Hollow Crypt), `types.ts` |
 | `src/game/combat/` | `FoeRegistry` (`registry.ts`), the `Foe` base class, Feilheim foes and `FEILHEIM_FOES` (`foes.ts`), hit boxes and the `World` API (`types.ts`) |
 | `src/game/aurelheim/` | Realm II, loaded lazily: world, foes (`+ AURELHEIM_FOES`), King Aldric, render, music |
-| `src/game/systems/` | Player controller (`player.ts`), combat resolution (`combat.ts`), pickups, drops and urns (`pickups.ts`), level traps (`traps.ts`), arena and Guardian boss flow (`arena.ts`), area grid and dynamic tiles (`area.ts`), world renderer (`render.ts`), DOM UI (`ui.ts`), HUD (`hud.ts`), panels, map and help (`panels.ts`), control names in prompts (`prompts.ts`), menu components (`widgets.ts`), pause menu and settings views (`pause.ts`), Save v1 (`save.ts`) |
+| `src/game/systems/` | Player controller (`player.ts`), combat resolution (`combat.ts`), pickups, drops and urns (`pickups.ts`), level traps (`traps.ts`), arena and Guardian boss flow (`arena.ts`), area grid and dynamic tiles (`area.ts`), world renderer (`render.ts`), DOM UI (`ui.ts`), HUD (`hud.ts`), panels, map and help (`panels.ts`), control names in prompts (`prompts.ts`), menu components (`widgets.ts`), pause menu and settings views (`pause.ts`), Save v2 (`save.ts`) and its terrain edits per chunk (`edits.ts`) |
 | `src/scripts/` | Player settings (`settings.ts`), sound effects and volume buses (`sound.ts`), achievements, the `yf:` storage wrapper |
 | `src/content/` | Text the town's panels show (portfolio content; the panels become services, D-045) |
 | `scripts/` | Art painters (`art/`), PNG & CDP helpers (`lib/`), `build-art.ts`, `smoke.ts`, `measure.ts`, `perf.ts` |
-| `tests/` | Node test runner tests for combat fairness, physics, geometry, balance tables (`balance.test.ts` + `balance-baseline.json`), foe registry (`foe-registry.test.ts`), player controller (`player.test.ts`), combat resolution (`combat.test.ts`), pickups/loot (`pickups.test.ts`), traps (`traps.test.ts`), arena/boss flow (`arena.test.ts`), area grid (`area.test.ts`), world renderer (`render.test.ts`), player settings (`settings.test.ts`), gamepad input (`gamepad.test.ts`), control prompts (`prompts.test.ts`), seeded RNG (`rng.test.ts`), font licences (`licenses.test.ts`) and Save v1 |
+| `tests/` | Node test runner tests for combat fairness, physics, geometry, balance tables (`balance.test.ts` + `balance-baseline.json`), foe registry (`foe-registry.test.ts`), player controller (`player.test.ts`), combat resolution (`combat.test.ts`), pickups/loot (`pickups.test.ts`), traps (`traps.test.ts`), arena/boss flow (`arena.test.ts`), area grid (`area.test.ts`), world renderer (`render.test.ts`), player settings (`settings.test.ts`), gamepad input (`gamepad.test.ts`), control prompts (`prompts.test.ts`), seeded RNG (`rng.test.ts`), font licences (`licenses.test.ts`), the saved terrain edits (`edits.test.ts`) and Save v2 |
 
 ## Commands
 
