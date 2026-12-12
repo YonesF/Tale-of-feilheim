@@ -21,7 +21,7 @@ for the crypt moon and the interior backdrop), T-039 (tests for the tiles `build
 for the crypt's back wall), T-041 (tests for Aurelheim's tiles, posts and shading), T-042 (the art build's time,
 measured), T-043 (Aurelheim's sky, mountains, soil and walls repainted), T-044 (classes and the wanderer's look), T-045
 (the "Start your adventure" screen), T-047 (the main menu), T-046 (capes bought with souls), T-048 (a skill for
-each class), T-049 (Aurelheim's characters, effects and props repainted) and T-050 (Aurelheim's backdrops repainted) are done, so M1's acceptance criteria are met and its P2 clean-ups are finished.
+each class), T-049 (Aurelheim's characters, effects and props repainted), T-050 (Aurelheim's backdrops repainted) and T-051 ("Start your adventure" redrawn in pixels) are done, so M1's acceptance criteria are met and its P2 clean-ups are finished.
 **Next: Stage 2 (Q-002–Q-005) before M2**; T-014 and T-017 in Stage 3 wait on Q-013 and TD-014.
 Update this line when a stage or a milestone is done.
 

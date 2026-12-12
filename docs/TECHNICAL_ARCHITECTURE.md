@@ -31,7 +31,7 @@ src/game/
   data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables), looks.ts (classes, looks and leans), skills.ts (the class skills)
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
-  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v1), look.ts (the wanderer's look), creator.ts (Start your adventure), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question)
+  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v1), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
 src/scripts/             settings.ts (SettingsV1), sound.ts (volume buses), achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
@@ -42,7 +42,7 @@ scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, per
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
 public/licenses/         the fonts' licence texts and README.txt, copied into every build
-tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, aurelheim-art.test.ts, aurelheim-scenes.test.ts, balance.test.ts, barks.test.ts, combat.test.ts, foe-registry.test.ts, gamepad.test.ts, licenses.test.ts, looks.test.ts, oneway.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, title.test.ts, wardrobe.test.ts, skills.test.ts, traps.test.ts, balance-baseline.json
+tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, aurelheim-art.test.ts, aurelheim-scenes.test.ts, balance.test.ts, barks.test.ts, combat.test.ts, creator.test.ts, foe-registry.test.ts, gamepad.test.ts, licenses.test.ts, looks.test.ts, oneway.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, title.test.ts, wardrobe.test.ts, skills.test.ts, traps.test.ts, balance-baseline.json
 ```
 
 ## Runtime flow

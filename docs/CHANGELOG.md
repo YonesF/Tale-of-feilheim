@@ -3,6 +3,36 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: "Start your adventure" redrawn in pixels (T-051)
+
+### Added
+
+- `src/game/systems/creator-view.ts`: the creator's markup (`renderCreator()`, `creatorNote()`), its pixel icons
+  (`pxSvg()`, the class glyphs, a padlock, a diamond, the corner ornament) and the altar's pixels (`altarPixels()`).
+- `tests/creator.test.ts` (7 tests).
+
+### Changed
+
+- `src/styles/creator.css` rewritten and `src/game/systems/creator.ts` rewired (D-042): no boxed panel but a dark
+  field with an ember glow, carved rules and corner ornaments; the wanderer on a lit pixel altar at ×6 beside its
+  class's story, strength and skill; the classes as four tiles with pixel glyphs; one framed panel of pixel tiles and
+  shaded swatches, each field naming its choice; locked capes with a padlock and price; one short note in place of
+  three lines. It fits 1280 × 720 without scrolling.
+- `scripts/smoke.ts` step 2: checks each class's caption, each field's value label, the fit at 1280 × 720, the
+  altar's whole-pixel scale and crisp rendering at three sizes and its place on a phone, and waits two frames after
+  each resize before measuring.
+- Docs: `docs/features/T-051-start-screen.md`, `docs/DECISION_LOG.md` (D-042),
+  `docs/production/UI_UX_GUIDELINES.md`, `docs/production/TESTING_AND_QA.md`, `docs/TECHNICAL_ARCHITECTURE.md`,
+  `docs/SYSTEM_DEPENDENCIES.md`, `docs/TECHNICAL_DEBT.md` (TD-039), `docs/CURRENT_TASKS.md`,
+  `docs/DEVELOPMENT_STATUS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/READING_ROADMAP.md`, `CLAUDE.md` and
+  `docs/CHANGELOG.md`.
+
+### Verified
+
+- `npm run check`: clean. `npm test`: 214/214 pass; each of the 9 breaks `U1`–`U9` fails a test.
+- `npm run smoke`: 13/13 pass; each of the 8 breaks `S1`–`S8` fails it. `npm run build`: OK.
+  `npm run measure`: exact match; the baseline is unchanged.
+
 ## 2026-12-12: Aurelheim's backdrops repainted (T-050)
 
 ### Added

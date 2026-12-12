@@ -161,6 +161,19 @@ The knight barks' only cover: no `npm run measure` trace draws a bark (TD-036, T
     not added to `atk.hit`, view bounds, impact weights (`1`/`0.6`/`0.3`/`0.5`), `struck` (except dummy), grounded-only
     recoil, and `strikeBreakables(box, atk)` running after foes.
 
+**`tests/creator.test.ts`:** (T-051)
+
+- every class and look option is a radio in its own group, in data order, with only the chosen one checked and in
+  the Tab order;
+- the colour swatches carry their names (a spoken label and a tooltip) and their ramp, and each field names its choice;
+- capes not owned are `aria-disabled`, with a padlock and their price; owned ones say Owned or Free;
+- the caption names each class, its blurb, its strength and its skill;
+- the text is trimmed: one note (`creatorNote()`), none of the dropped lines, no gold frame; four corner ornaments
+  and two carved rules;
+- the class glyphs are 9 × 11, distinct, and drawn as whole-pixel rects with crisp edges;
+- the altar's pixels stay in bounds with no black, the wanderer is centred with its feet on the top step and only glow
+  behind it, and both candles are lit.
+
 **`tests/foe-registry.test.ts`:**
 
 - verifies every foe placed in any Feilheim or Aurelheim area (`buildWorld()` via a `url.ts` shim for TD-020, plus
@@ -414,9 +427,12 @@ It fails on any `console.error`, uncaught exception, or failed HTTP/network load
 (budget: under 60 s; runs in ~22 s locally, up from ~21 s for ten steps):
 
 1. The title screen loads cleanly with "Tale of Feiliheim" and its leading menu button (`[data-start]`).
-2. The first Begin opens "Start your adventure" (T-045) without saving; Back returns to Begin; every class and
-   appearance control changes the preview at three viewport sizes; Begin starts play, and a reload keeps a saved
-   Bulwark's look and six hearts.
+2. The first Begin opens "Start your adventure" (T-045) without saving; Back returns to Begin; every class changes
+   the preview and each line of its caption, and every appearance control changes the preview and the name its field
+   shows (T-051). At `1280×720` every choice shows without scrolling; at `1280×720`, `360×640` and `640×360` the
+   altar is scaled by whole pixels (×5 or more on a desktop, ×3 or more elsewhere) and never smoothed, on a phone it
+   comes before the classes, and Back and Begin stay on screen. Each size is measured two frames after the resize.
+   Begin starts play, and a reload keeps a saved Bulwark's look and six hearts.
 3. Holding `right` for 60 fixed steps via `window.__game` moves the player at least 40 px and resumes the loop.
 4. Pressing `M` opens the Map panel (`#g-panel-h`, pausing the loop) and pressing `Esc` closes it and resumes play.
 5. Pressing `Esc` opens the pause menu (stopping the first game's loop and focusing `Resume`), choosing Return to title

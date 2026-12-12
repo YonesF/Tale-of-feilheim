@@ -10,8 +10,9 @@ before changing a system, so the change does not break something downstream. Mod
 src/main.ts
  ├─ src/game/systems/title.ts ── data/looks.ts, systems/save.ts (parseSave), systems/widgets.ts (esc)
  ├─ src/game/systems/pause.ts (renderSettings, applySettingChange) and systems/widgets.ts, for the title's panels
- ├─ src/game/systems/creator.ts ── data/looks.ts, data/skills.ts, systems/look.ts, systems/widgets.ts, engine/gamepad.ts,
- │                               engine/core.ts (loadImage), generated/hero-look.ts, styles/creator.css
+ ├─ src/game/systems/creator.ts ── systems/creator-view.ts, data/looks.ts, systems/look.ts, systems/widgets.ts,
+ │                               engine/gamepad.ts, engine/core.ts (loadImage), generated/hero-look.ts, styles/creator.css
+ │   └─ systems/creator-view.ts ── data/looks.ts, data/skills.ts, systems/widgets.ts (esc); no DOM (T-051)
  ├─ src/game/systems/wardrobe.ts (loadOwnedCapes: the capes the creator unlocks, T-046)
  ├─ src/game/systems/save.ts (read-only start routing; startOver() is New game's one write, Game owns the rest)
  ├─ src/game/index.ts ── game.css, generated/atlas.ts, generated/art.ts, engine/core.ts (loadImage)

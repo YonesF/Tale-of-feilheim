@@ -24,15 +24,23 @@ for M2. Feature criteria and checks: [T-047](../features/T-047-main-menu.md).
 ### Start your adventure (T-045, D-036)
 
 The title's New game opens `src/game/systems/creator.ts` on a fresh adventure. Choose Blade, Wind, Ember or
-Bulwark (each card names its small stat lean), hair style and colour, face, skin tone and the class helm. The
+Bulwark from a row of four tiles, each with its pixel glyph; the caption beside the preview gives the class's story,
+its small stat lean and its skill. Then hair style and colour, skin tone, face, the class helm and a cape. The
 enlarged pixel preview uses the same recoloured hero layers as play. A helm covers hair and face; their choices
 are kept when it is toggled. The Cape choice offers "No cape" and every cape bought at the Cloakwright's stall; the
-others show their price and stay locked (T-046).
+others show a padlock and their price and stay locked (T-046).
 
-The creator uses the game's stone panels, gold frame, pixel headings and reading font, with its own responsive
-stylesheet in `src/styles/creator.css`. Controls scroll above a fixed Back/Begin footer. Keyboard and gamepad use
-the shared widget focus/choice functions; Tab stays inside the creator. Back, Escape or gamepad B return to the
-title without creating a save or unlocking The Awakening. Begin starts play with the chosen look.
+Since T-051 (D-042) the creator looks like the main menu: no boxed panel, but a dark field with an ember glow, carved
+pixel rules and corner ornaments. The wanderer stands on a lit stone altar painted in pixels, at ×6 (×4 on small
+screens), always scaled by whole pixels. One framed panel holds the choices as pixel tiles: words for hair styles and
+faces, shaded swatches for colours, a pixel switch for the helm, two-line tiles for capes. Each field names its
+choice, so a colour is never recognised by sight alone; one short note says what the helm hides and where locked
+capes are sold. The markup, icons and altar are in `src/game/systems/creator-view.ts`, the styles in
+`src/styles/creator.css`. At 1280 × 720 everything fits without scrolling; smaller screens scroll above a fixed
+Back/Begin footer, and on a phone the altar comes first. Keyboard and gamepad use the shared widget focus/choice
+functions, and every tile shows a focus outline; Tab stays inside the creator. Back, Escape or gamepad B return to the
+title without creating a save or unlocking The Awakening. Begin starts play with the chosen look. The redraw's
+criteria and checks: [T-051](../features/T-051-start-screen.md).
 
 ### The Cloakwright's stall (T-046, D-038)
 
@@ -51,7 +59,7 @@ checks: [T-046](../features/T-046-capes.md).
 - **Touch:** a Skill pad named after the skill (Arc, Step, Bolt, Bash) sits left of Strike; it dims while the skill
   recharges. The actions are a 3 × 2 grid; below 420 px wide the pads shrink so the walk pad and the five actions fit.
 - **Prompts:** the Controls lists have a row for the skill (`R`, `LB or LT`, Skill), and the fight tips end with it.
-- **Creator:** each class card names its skill.
+- **Creator:** the class caption names its skill.
 
 Existing saves enter play directly, including saves from before appearance choices existed. The start route
 only reads storage; migrations, corrupted-save backups and newer-save protection remain in `SaveManager`.

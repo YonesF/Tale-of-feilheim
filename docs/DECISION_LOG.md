@@ -56,6 +56,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-039 | 2026-12-11 | A signature skill for each class on `R`, `LB` or `LT` and a touch pad, on a 5 s cooldown and ready from the start: Rising Arc (Blade), Phantom Step (Wind), Ember Bolt (Ember) and Shield Bash (Bulwark); full damage on bosses, who are never staggered or stunned | Implemented (T-048) |
 | D-040 | 2026-12-11 | Aurelheim's five foes, their effects and its props repainted in the same sizes and frames: bright ivory, gold and sky-blue cloth in place of burgundy, coloured outlines in place of black, crimson kept for the corruption; the backdrops stay | Implemented (T-049) |
 | D-041 | 2026-12-12 | Aurelheim's backdrops repainted in the same positions and sizes: layers that wrap without a seam, faceted peaks under a smooth snow line with a hazed range behind, the Sun Cathedral on the far cliff instead of a second palace, the sun in view, sky-blue cloth on the palace | Implemented (T-050) |
+| D-042 | 2026-12-12 | "Start your adventure" redrawn in pixels: no boxed panel, the wanderer on a lit altar beside one panel of pixel tiles, every field naming its choice, trimmed text, fitting 1280 × 720 | Implemented (T-051) |
 
 ### D-001: A standalone game project
 
@@ -786,6 +787,23 @@ The places stay; the portfolio panels go.
     the sun and the palette (breaks `R1`–`R12`).
   - `tests/balance-baseline.json` was re-recorded: the `aurelheimApproach` and `defeatHaze` pixel hashes.
   - Burgundy (`A.burg*`) is no longer used anywhere in Aurelheim's art.
+
+### D-042: "Start your adventure" redrawn in pixels (T-051)
+
+- **Approval:** on 2026-12-12 the owner said the screen was not good and asked for it to be clean, with a dark
+  fantasy look. In a quiz the owner chose: the wanderer on an altar beside one panel of choices, fitting 1280 × 720;
+  no boxed panel, like the main menu; "a very pixel design" for the choices; and trimmed helper text.
+- **What:** `src/game/systems/creator-view.ts` renders the screen (`renderCreator()`), its pixel icons (`pxSvg()`)
+  and the altar's pixels (`altarPixels()`); `creator.ts` mounts and wires it; `src/styles/creator.css` is rewritten.
+  The wanderer stands on a stone altar at ×6 (×4 on small screens); the classes are four tiles with pixel glyphs;
+  the choices are pixel tiles in one framed panel, colours as shaded swatches, and each field names its choice. One
+  note replaces the helm and cape notes; the portrait note and the closing line are gone.
+- **Consequences:**
+  - Behaviour, saving and every `data-` hook are unchanged; the old `.creator-class-*`, `.creator-portrait*`,
+    `.creator-swatch` and `.creator-price` classes are gone.
+  - `tests/creator.test.ts` (7) guards the markup, the icons and the altar (breaks `U1`–`U9`); smoke step 2 guards
+    the fit, the altar's scale and crispness, the caption and the value labels (`S1`–`S8`).
+  - Smoke step 2 waits two frames after each resize before measuring; step 12 does not yet (TD-039).
 
 ### D-014: Seeded randomness for gameplay (T-011)
 
