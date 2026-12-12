@@ -3,6 +3,22 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-12: The bag screen in the pixel style (T-067, D-053)
+
+### Changed
+
+- The owner asked for a pixel game UI like the genre's, with nothing to scroll (D-053). The bag is now one window:
+  the inventory (the hotbar as its first row and a grid of the rest, in bevelled pixel slots) and crafting (a tab per
+  place, recipes as icons, the chosen recipe's needs and a Craft button). It replaces the scrolling list and its
+  "To slot N" buttons; items are put on the hotbar by click, by click on a slot, or by pointing and pressing 1–9.
+- `Bag.unhold()` takes an item off the hotbar. The HUD hotbar hides behind open panels.
+
+### Verified
+
+- `npm run check` clean, `npm test` 298 (3 new), build OK, `measure` exact, smoke 13/13; a headless playtest at
+  1280 × 720 and 1920 × 1080: no scroll, holding by click and by key, taking off the hotbar, tabs and crafting, 0
+  errors.
+
 ## 2026-12-12: The world painter and the Undercroft (T-059)
 
 ### Added

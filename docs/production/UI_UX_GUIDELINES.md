@@ -51,6 +51,21 @@ wanderer, the souls carried and one row per cape, each saying what pressing it d
 confirmation: souls are the only cost and a cape is kept for good. On a phone the rows wrap. Feature criteria and
 checks: [T-046](../features/T-046-capes.md).
 
+### The bag screen (T-067, D-053)
+
+- One window, nothing to scroll at 1280 × 720 and up (`renderBag()` in `src/game/systems/bag-ui.ts`, styles under
+  `.g-inv` in `src/game/game.css`). It sets the pixel style D-053 asks of every screen: bevelled slots (a dark well
+  with a lit lower-right edge), a gold edge on the slot in hand, an ember edge on the item picked up, counts in the
+  pixel font with a one-pixel black outline, titles in Jersey 10 and everything else in Pixel Operator.
+- **Inventory:** the hotbar as the first row and a 10 × 4 grid of everything else carried, then a line naming the item
+  under the pointer or focus. Click an item, then a hotbar slot to hold it there; click a held item, then an empty
+  slot, to take it off the hotbar; or point at an item and press 1–9.
+- **Crafting:** a tab per place (by hand, workbench, furnace, anvil; a station not near is greyed, an ember dot marks
+  a tab with something that can be made now), recipes as an icon grid (greyed when they cannot be made), and the
+  chosen recipe: its icon, name and note, each need with have/need in green or red, and a Craft button. It opens on
+  the station stood by.
+- The HUD hotbar hides while any panel is open.
+
 ### The class skill (T-048, D-039)
 
 - **HUD chip (`.g-skill`):** after the hearts, in areas with foes: the skill's 12 × 12 icon at 2×, its key on the

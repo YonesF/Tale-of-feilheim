@@ -29,6 +29,10 @@ These decisions shape later work. Their details and recommendations are in
 
 | # | ID | Task | Priority | Depends on |
 | ---: | --- | --- | --- | --- |
+| 0a | T-068 | Forage set into the ground (D-053): sticks, stones and the like stand in the world and become items only when broken; dropped items fall and rest on the ground. A save change (version bump and migration) if gathered places move into the terrain edits | P0 | T-056 |
+| 0b | T-069 | The surface world (D-053): a large open world above the Undercroft in Feilheim's art, with biomes (forest, snow and more), painted by the world painter around the kingdom | P0 | T-059 |
+| 0c | T-070 | The rest of the UI in the pixel style (D-053): HUD, main menu, character creator, pause and dialogue, each on one screen | P0 | T-067 |
+| 0d | T-071 | Clean and smooth (D-053): frame pacing, the chunk-paint hitch (TD-043), visual glitches found in play | P0 | — |
 | 1 | T-057 | Light and darkness: a light grid, torches, and foes of the dark that wake only in unlit places | P1 | T-054 |
 | 2 | T-058 | The explored map and travel: the map shows only what was seen, travel between kindled shrines, the return to the last shrine | P1 | T-056 |
 | 3 | T-060 | The proving ground: the Undercroft's first cut beneath Feilheim, grown from the Old Well, with perf scenes at 1× and 4× CPU. The land is painted since T-059 (D-051); what remains is the perf scenes in it (`npm run perf` does not enter it; only a probe has), the chunk-paint spike and the painter at boot (TD-043), and the save's size measured there | P1 | T-055–T-059 |
@@ -57,6 +61,7 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 
 | ID | Task | Completed | Notes |
 | --- | --- | --- | --- |
+| T-067 | The bag screen in the pixel style, on one screen (D-053) | 2026-12-12 | `renderBag()` and `wireBag()` in `systems/bag-ui.ts`: one window, nothing to scroll (was 2186 px in a 648 px frame at 1280 × 720). Inventory on the left: the hotbar as the bag's first row and a 10 × 4 grid of the rest, bevelled pixel slots with counts, and a line naming the item under the pointer; click an item, then a hotbar slot to hold it there, click a held item then an empty slot to take it off the hotbar (`Bag.unhold()`), or point at an item and press 1–9. Crafting on the right: a tab per place (by hand, workbench, furnace, anvil, with a dot where something can be made), recipes as an icon grid, and the chosen recipe's needs (have/need) with a Craft button; it opens on the station stood by. The HUD hotbar hides behind open panels. Verified: `npm run check` clean, `npm test` 298 (3 new in `tests/bag-ui.test.ts`), build OK, `measure` exact, smoke 13/13, a headless playtest at 1280 × 720 and 1920 × 1080 driving it by clicks and keys with no scroll and 0 errors |
 | T-001 | Version control | 2026-12-07 | Local git repo on `main` (D-023), `.gitattributes` enforcing LF in the index (`i/lf`, overriding system `core.autocrlf=true`) and explicit binary rules (57 portfolio-copied files had CRLF on disk and were left untouched in the working tree), `.editorconfig`, `LICENSE` (D-024), baseline commit. `check`, `test` (15/15), `build`, clean `git status` after build, and `git ls-files --eol` verified. Pays off TD-011 |
 | T-015 | `.editorconfig` | 2026-12-07 | Delivered with T-001: UTF-8, LF, 2-space indent, final newline, trailing-whitespace trimming (off for `*.md`). Partially addresses TD-012 |
 | T-002 | Browser smoke test | 2026-12-07 | `scripts/smoke.ts` + `npm run smoke`, zero new dependencies (Vite `createServer` + headless Chrome/Edge over CDP via Node 24's built-in `WebSocket`/`fetch`). Verified 5/5 pass in ~1.0 s on Chrome and 1.35 s on Edge, plus intentional-failure test exiting 1. Partially addresses TD-013 |

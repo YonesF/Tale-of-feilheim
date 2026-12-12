@@ -26,6 +26,12 @@ Since T-063 (D-052) each item in the bag has a **"To slot N" button** (`Bag.hold
 in hand, so a new pick can be held even when all nine slots are full; an item already in the hotbar swaps places. The
 bag lists the recipes by hand and by station, greying those of a station that is not near.
 
+Since T-067 (D-053) the bag is **one screen with nothing to scroll**, in the pixel style the owner asked for: the
+hotbar is the bag's first row and a 10 × 4 grid holds the rest; an item is held by clicking it and then a hotbar slot,
+or by pointing at it and pressing 1–9, and a held item goes back to the bag by clicking it and then an empty slot
+(`Bag.unhold()`). The "To slot N" buttons are gone. Crafting sits beside it, a tab per place with its recipes as
+icons and the chosen recipe's needs and a Craft button (`renderBag()`, `wireBag()` in `systems/bag-ui.ts`).
+
 ## Proposed design `[PROPOSED]`
 
 ### Structure

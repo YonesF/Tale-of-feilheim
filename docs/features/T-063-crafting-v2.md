@@ -16,7 +16,7 @@ The bag grows from two hand recipes into a ladder of stations, ores and picks:
 5. **Building with bricks.** A timber block and bricks of stone, bone, copper, iron, silver and ember. Everything
    built, stations included, comes back to any pick.
 6. **Any item in hand.** Each item in the bag has a "To slot N" button, so a new pick can be held even when all nine
-   hotbar slots are full.
+   hotbar slots are full. *(Replaced in T-067 by the bag screen, where the hotbar is the bag's first row; D-053.)*
 
 Away from a station, its recipes still show, greyed, with how to get that station. The veins themselves came with the
 Undercroft (T-059); in the T-063 commit alone, the ores had no source.

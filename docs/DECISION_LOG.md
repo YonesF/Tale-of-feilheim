@@ -67,6 +67,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-050 | 2026-12-12 | The item catalogue and its art: about 12 material tiers × families of items, common weapons crafted and rare ones found, 16 × 16 icons painted by code; built as data and art: 530 items, 5 live and 525 planned, 530 icons (`data/catalogue.ts`, `scripts/art/icons/`, T-065) | Implemented as data and art; seven details are Claude's calls for the owner to confirm |
 | D-051 | 2026-12-12 | The Undercroft: about 512 × 192 tiles, grown from the Old Well by the world painter (T-059) after Save v2 (T-056) | Implemented (T-059) |
 | D-052 | 2026-12-12 | Crafting v2 and the Undercroft as built: three stations set down as tiles (workbench, stone furnace, copper anvil), ores by depth gated by pick power, bricks of six materials, and a 512 × 192 Undercroft painted from a fixed seed around handmade pieces under the kingdom (`systems/craft.ts`, `dig.ts`, `world/paint.ts`, `world/undercroft.ts`, T-063, T-059) | Implemented; Claude's calls for the owner to confirm |
+| D-053 | 2026-12-12 | Polish toward the genre's look and feel: a pixel game UI with no scrolling, forage set into the ground, a surface open world like Feilheim's with biomes, and a smoothness pass (T-067–T-071) | Approved by the owner; T-067 implemented |
 
 ### D-001: A standalone game project
 
@@ -1249,6 +1250,31 @@ The places stay; the portfolio panels go.
   - `[LIMITATION]` One stream per game: a seed replays a game only with the same play from the title. Entering an area
     again rolls its groups again, and the kingdom's training dummy rolls each time it spawns. The seed is not shown or
     saved, so a player cannot report it yet (TD-035).
+
+### D-053: Polish toward the genre's look and feel, a surface world with biomes (owner, 2026-12-12)
+
+- **Approval:** the owner, 2026-12-12, after playing T-059's build: "You have to polish it, it looks very buggy ...
+  make it look like Corekeeper, Terraria, etc, So the game should be very clean and smooth. I don't like the current
+  UI. The UI is very AI looking and simple, does not look like a pixel game. It's also not user friendly. I don't like
+  when you have to scroll to find things ... items are just laying on the floor, floating ... make it so they stick to
+  the ground. When you break them, then they fall and you can use them ... the open world should not only be in a
+  cave, it should also look the same as it looks in the first part, Feyliheim ... big open world game with different
+  biomes, snow, etc." The owner asked for a loop of one to two hours of polish.
+- **What:**
+  1. **A pixel game UI** in the manner of the genre (Core Keeper, Terraria): slot grids, bevelled pixel frames, pixel
+     type, icons first. Original art and layout, no copied assets or screens (R-A rules on originality hold).
+  2. **No scrolling** on the main screens: the bag and crafting, the character creator and the menus each fit on one
+     screen at 1280 × 720 and up.
+  3. **Forage set into the ground:** sticks, stones and the like are part of the world (tiles or fixtures that stand on
+     the ground) and become items only when broken; items that are dropped fall and rest on the ground.
+  4. **A surface open world** that looks like Feilheim's first part (the same art, sky and backdrops), large, with
+     biomes such as snow, above the Undercroft.
+  5. **Clean and smooth:** a bug and feel pass (frame pacing, the chunk-paint hitch TD-043, visual glitches).
+- **Tasks:** T-067 (the bag screen), T-068 (forage in the ground), T-069 (the surface world and biomes), T-070 (the
+  rest of the UI in the pixel style: HUD, menus, creator, dialogue), T-071 (the smoothness and bug pass).
+- **Consequences:** T-068 changes how forage is saved (gathered places become terrain edits or a new field: a save
+  change needs a version bump and a migration, decided in T-068). T-069 changes the world's layout and the save's
+  areas; the owner approved the direction here, and its size and biome list are Claude's calls recorded in T-069.
 
 ## Open questions
 
