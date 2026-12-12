@@ -18,7 +18,7 @@ What changed, newest first. Every session that changes the project adds an entry
 
 ### Verified
 
-- `npm run check` clean; `npm test` 308; build OK; `measure` exact; smoke 13/13 six runs in a row; screenshots of the
+- `npm run check` clean; `npm test` 308; build OK; `measure` exact; smoke 13/13 five runs in a row (four before the test fix, one after); screenshots of the
   title, creator, pause and map at 1280 × 720 and 1920 × 1080, none scrolling.
 
 ## 2026-12-12: The Wildlands, a surface world with biomes (T-069, D-054)
