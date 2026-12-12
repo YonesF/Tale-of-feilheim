@@ -9,6 +9,7 @@
  */
 import { LEVEL_CAP, XP, levelFromTotal, xpForLevel, xpToNext, type BossId, type DiscoveryId } from '../data/xp.ts';
 import type { Save } from './save.ts';
+import { spentPoints } from './tree.ts';
 
 /** Where XP comes from. */
 export type XpSource =
@@ -40,10 +41,9 @@ export function levelOf(save: Save): number {
   return levelFromTotal(save.progress.xp.total);
 }
 
-/** Skill points spent in the tree. Nothing spends them before T-076, so this is the ranks' cost once the tree exists. */
+/** Skill points spent in the tree (T-076): every rank's cost, the class's own root free. */
 export function pointsSpent(save: Save): number {
-  void save;
-  return 0;
+  return spentPoints(save.character.tree, save.character.look?.cls ?? 'blade');
 }
 
 /**

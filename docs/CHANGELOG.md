@@ -3,6 +3,69 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-13: The skill tree, step B, after its review (T-076)
+
+### Fixed
+
+- Learning and taking back Stout Heart (or Duelist's Oath, or a respec) no longer heals: a heart taken back this visit
+  goes again, a respec only clamps (`heartsAfter`).
+- A rank learned this visit can always be taken back: a press learns while it can, then takes back every rank learned
+  this visit (0 → 1 → 2 → 0, `pressNode`).
+- Iron Bash II carries through the first foe even when the charge broke an urn, the cracked wall or a barricade first.
+- The tree's focus ring shows on every node (an ember outline outside the slot); hovering focuses a node, so the info
+  pane and `1` mean the same one.
+- Touch can fill slot 1 (a "Set as slot 1" button in the info pane); no hint speaks of a double tap any more.
+- Text on the tree screen and the HUD's "+1 · P" is 14 px or more; NEW, the slot "1" and "Coming soon" are painted
+  (`tnode.tag.new`, `tnode.tag.slot`, `tnode.soon`: 3 more frames, none moved, atlas still 512 × 648).
+- A node you can't afford yet is dimmed; not built and locked no longer share the padlock; "(T-077)" is gone from
+  player text.
+- ← → step across columns and Q/E jump branches on the keyboard; the respec asks for a second press; toasts come in at
+  the bottom left while the tree is open; "Free (class skill)" and "1: set slot".
+
+### Changed
+
+- Each branch column is headed by its root skill's icon; connectors sit over a 1-px shadow.
+- The `measure` baseline: the same one value re-recorded (the hurt-tinted atlas copy's pixel hash) for the three new
+  frames; exact with them left out.
+
+### Verified
+
+- `npm run art` (280 frames, none moved); `check` clean; `npm test` 356/356; build OK; `measure` exact after the
+  re-record; smoke 13/13; a headless playtest (no scroll with all 32 info panes, the press cycle, hearts 2/5 → 3/6 →
+  4/7 → 2/5, the keys, slot 1 by `1` and by the button, the dimmed state, the two-press respec)
+  ([feature doc](features/T-076-skill-tree.md#3a-the-review-2026-12-13-and-what-came-of-it)).
+
+## 2026-12-13: The skill tree, step B (T-076, D-058)
+
+### Added
+
+- The skill tree's 32 nodes (`src/game/data/tree.ts`), every one but the four new abilities working: the roots (a
+  foreign root costs 2 and goes into slot 1 with `1` / X), stats, root upgrades, notables, keystones and the four
+  hybrids, with the keywords Burn (`fx.burn`), Exposed and Edge, and the boss hit cap of 3. The four new abilities
+  show as "Coming soon" and cannot be learned (T-077).
+- The tree screen on P, LS on a pad and Skills in the pause menu: four branch columns, the hybrids, an info pane with
+  a breakpoint line, pending take-backs, slot 1, and a respec for souls at a shrine. No scrolling at 1280 × 720 and up;
+  states shown by glyphs and words as well as colour. 19 new frames (`scripts/art/tree-fx.ts`), none moved.
+- "Skill point! Press P" on the first level and "+1 · P" beside the pip; the `learn` and `bell` sounds.
+- The first string table, `src/content/strings.ts` (TD-007).
+
+### Changed
+
+- One modifier aggregate (`src/game/systems/mods.ts`, TD-016's first slice) now gives the player, the blade, the
+  skills and the hearts their numbers from relics, the blessing, the class lean and the tree; on a fresh save it is
+  the identity. Bloodstone is +1 blade damage (the same 2 as before).
+- The respec counter eases one step per level gained; Last Stand recharges at a shrine rest and on a level-up.
+- The controls lists name P, the left stick and Skills; the skill row speaks of slot 1. The pause menu has Skills.
+- `scripts/smoke.ts` walks the new pause entry and checks LS opens the tree.
+- The `measure` baseline: one value re-recorded, the hurt-tinted atlas copy's pixel hash, from the new art.
+
+### Verified
+
+- `npm run art`; `npm run check` clean; `npm test` 353/353; build OK; `measure` exact with the new art left out,
+  then re-recorded and exact; smoke 13/13; a headless playtest (no scroll at both sizes, Keen Edge 3 → 2 cuts, Stout
+  Heart 5 → 6 hearts, Burn's two ticks, the shrine respec)
+  ([feature doc](features/T-076-skill-tree.md)).
+
 ## 2026-12-12: XP, levels and Save v3 (T-075, D-058)
 
 ### Added

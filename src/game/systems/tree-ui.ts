@@ -1,0 +1,387 @@
+/**
+ * The skill tree screen (T-076, D-058; spec §6): one window, nothing to scroll at 1280 × 720 and up. Four branch
+ * columns (Blade, Wind, Ember, Bulwark), each its root, two tier-2 nodes, two notables, its ability and its keystone,
+ * joined by 2-px connectors; the four hybrid keystones in a row under them; an info pane on the right; the foot with
+ * the controls and the respec.
+ *
+ * In the pixel style of the bag (D-053): bevelled slots on dark wells, Jersey 10 titles, Pixel Operator text, node
+ * glyphs painted from code (tnode.* in the atlas). A node's state never rests on colour alone: a locked node shows a
+ * lock, one not built yet a sealed tablet, one you can't afford yet a dimmed glyph, an owned one its rank pips filled,
+ * a pending one an ember edge and a painted NEW tag, the slotted one a painted "1" tab. The DOM order is the focus
+ * order (Blade T1 … T5, then Wind, Ember, Bulwark, the hybrids, the foot), so ↑ ↓ walk it without the grid component
+ * (TD-010); ← → step to the nearest node beside (`nearestNode`), and Q/E or LB/RB jump between branches. The text
+ * comes from the string table (src/content/strings.ts, TD-007).
+ */
+import { FRAMES } from '../../generated/atlas.ts';
+import { NODE_TEXT, TREE_TEXT } from '../../content/strings.ts';
+import { BRANCH_ROOT, DISPLAY_HP, TREE, TREE_RULES, treeNode, type Branch, type TreeNode } from '../data/tree.ts';
+import { SKILLS } from '../data/skills.ts';
+import type { ClassId } from '../data/looks.ts';
+import { canLearn, isOwnRoot, ownedIn, rankOf, slottedSkill, nextCost, type LearnCheck } from './tree.ts';
+import { skillHit, swingDamage, type Mods } from './mods.ts';
+import type { SaveTree } from './save.ts';
+import type { PromptDevice } from './prompts.ts';
+
+const ATLAS_W = 512;
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+/** An atlas frame as an inline sprite (the HUD's `.g-spr`), scaled by whole pixels. */
+function spr(key: string, scale: number, cls = ''): string {
+  const f = FRAMES[key];
+  if (!f) return '';
+  return `<i class="g-spr${cls ? ` ${cls}` : ''}" aria-hidden="true" style="width:${f[2] * scale}px;height:${f[3] * scale}px;background-position:${-f[0] * scale}px ${-f[1] * scale}px;background-size:${ATLAS_W * scale}px auto"></i>`;
+}
+
+/**
+ * What the screen remembers between redraws: the node looked at, the ranks learned since it opened, the last note,
+ * and whether the respec was pressed once and waits for the second press that confirms it.
+ */
+export interface TreeView {
+  focus: string | null;
+  pending: Record<string, number>;
+  note: string;
+  armed: boolean;
+}
+
+export const newTreeView = (): TreeView => ({ focus: null, pending: {}, note: '', armed: false });
+
+/** Everything the screen shows, gathered by `Game`. */
+export interface TreeScreen {
+  tree: SaveTree;
+  cls: ClassId;
+  points: number;
+  level: number;
+  /** XP into this level and needed for the next (need 0 at the cap). */
+  into: number;
+  need: number;
+  souls: number;
+  atShrine: boolean;
+  respecPrice: number;
+  /** Points spent (nothing to unlearn when 0). */
+  spent: number;
+  device: PromptDevice;
+  /** Foe kinds met (killed at least once), for the breakpoint line. */
+  seen: readonly string[];
+  mods: Mods;
+  /** The aggregate as it would be with one more rank in `id`. */
+  modsWith(id: string): Mods;
+}
+
+/** The node's glyph: a root or an upgrade shows its skill's icon, the rest their kind's glyph in their branch's ramp. */
+function glyph(n: TreeNode, scale = 3): string {
+  if (n.soon) return spr('tnode.soon', scale, 'g-tnode-glyph');
+  if (n.root && (n.kind === 'ability' || n.kind === 'upgrade')) return spr(`skill.${n.root}`, scale, 'g-tnode-glyph');
+  if (n.branch === 'hybrid') return spr(`tnode.hybrid.${n.id}`, scale, 'g-tnode-glyph');
+  return spr(`tnode.${n.branch}.${n.kind}`, scale, 'g-tnode-glyph');
+}
+
+function kindLabel(n: TreeNode): string {
+  if (n.branch === 'hybrid') return TREE_TEXT.kind.hybrid;
+  if (n.tier === 1) return TREE_TEXT.kind.root;
+  return TREE_TEXT.kind[n.kind];
+}
+
+/** Where a node's box sits in its column (px): x is its centre. */
+const SPOT: Record<string, { x: number; y: number }> = {
+  t1: { x: 95, y: 0 },
+  t2l: { x: 48, y: 76 },
+  t2r: { x: 142, y: 76 },
+  t3l: { x: 48, y: 146 },
+  t3r: { x: 142, y: 146 },
+  t4: { x: 95, y: 216 },
+  t5: { x: 95, y: 290 },
+};
+
+/** The connectors (2-px elbows), each lit when the node it leads to is owned. */
+const LINKS: ReadonlyArray<[string, string, string]> = [
+  ['t1', 't2l', 'M95 60V68H48V76'],
+  ['t1', 't2r', 'M95 60V68H142V76'],
+  ['t2l', 't3l', 'M48 128V146'],
+  ['t2r', 't3r', 'M142 128V146'],
+  ['t3l', 't4', 'M48 198V207H95V216'],
+  ['t3r', 't4', 'M142 198V207H95V216'],
+  ['t4', 't5', 'M95 276V290'],
+];
+
+type NodeState = 'locked' | 'soon' | 'open' | 'owned' | 'max';
+
+function stateOf(s: TreeScreen, n: TreeNode): { state: NodeState; check: LearnCheck; rank: number } {
+  const rank = rankOf(s.tree, s.cls, n.id);
+  const check = canLearn(s.tree, s.cls, n.id, s.points);
+  const state: NodeState = n.soon ? 'soon' : check === 'max' ? 'max' : rank > 0 ? 'owned' : check === 'locked' ? 'locked' : 'open';
+  return { state, check, rank };
+}
+
+/** One node's button. */
+function nodeHtml(s: TreeScreen, n: TreeNode, view: TreeView): string {
+  const { state, check, rank } = stateOf(s, n);
+  const t = NODE_TEXT[n.id];
+  const pending = (view.pending[n.id] ?? 0) > 0;
+  const slotted = n.tier === 1 && n.root === slottedSkill(s.tree, s.cls);
+  const big = n.kind === 'ability' || n.kind === 'keystone';
+  const cls = [
+    'g-tnode',
+    `g-tnode--${n.kind}`,
+    big ? 'g-tnode--big' : '',
+    `is-${state}`,
+    state === 'owned' || state === 'max' ? 'is-have' : '',
+    check === 'ok' ? 'is-can' : '',
+    check === 'poor' && rank === 0 ? 'is-poor' : '',
+    pending ? 'is-pending' : '',
+    view.focus === n.id ? 'is-focus' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const pips = Array.from({ length: n.ranks }, (_, i) => `<i class="${i < rank ? 'is-on' : ''}"></i>`).join('');
+  const words = [
+    t.name,
+    kindLabel(n),
+    TREE_TEXT.rank(rank, n.ranks),
+    state === 'soon'
+      ? TREE_TEXT.soon
+      : state === 'locked'
+        ? 'locked'
+        : check === 'ok'
+          ? `can learn, ${TREE_TEXT.cost(nextCost(s.tree, s.cls, n.id)).toLowerCase()}`
+          : check === 'poor'
+            ? `${TREE_TEXT.cost(nextCost(s.tree, s.cls, n.id)).toLowerCase()}, not enough points`
+            : '',
+    pending ? 'learned this visit' : '',
+    slotted ? TREE_TEXT.slotted.toLowerCase() : '',
+  ].filter(Boolean);
+  const pos = n.branch === 'hybrid' ? '' : ` style="left:${SPOT[n.spot].x}px;top:${SPOT[n.spot].y}px"`;
+  return `<button type="button" class="${cls}" data-node="${n.id}"${pos} aria-label="${esc(words.join(', '))}"${view.focus === n.id && !view.armed ? ' data-autofocus' : ''}>${glyph(n)}${
+    state === 'locked' ? spr('tnode.lock', 2, 'g-tnode-lock') : ''
+  }${n.kind === 'upgrade' ? '<b class="g-tnode-plus" aria-hidden="true">+</b>' : ''}${slotted ? spr('tnode.tag.slot', 2, 'g-tnode-slot') : ''}${
+    pending ? spr('tnode.tag.new', 2, 'g-tnode-new') : ''
+  }<span class="g-tnode-pips" aria-hidden="true">${pips}</span></button>`;
+}
+
+function column(s: TreeScreen, b: Branch, view: TreeView): string {
+  const nodes = TREE.filter((n) => n.branch === b);
+  const owned = ownedIn(s.tree, s.cls, b);
+  const have = (spot: string) => {
+    const n = nodes.find((x) => x.spot === spot);
+    return n ? rankOf(s.tree, s.cls, n.id) > 0 : false;
+  };
+  // Each connector over a one-pixel shadow below it, so the line reads as cut into the panel.
+  const links = LINKS.map(([, to, d]) => `<path d="${d}" class="g-tree-sh" transform="translate(0 1)"/><path d="${d}" class="${have(to) ? 'is-lit' : ''}"/>`).join('');
+  const meter = Array.from({ length: nodes.length }, (_, i) => `<i class="${i < owned ? 'is-on' : ''}"></i>`).join('');
+  return `<section class="g-tree-col g-tree-col--${b}" aria-labelledby="g-tree-h-${b}">
+    <h3 class="g-tree-bh" id="g-tree-h-${b}"><span class="g-tree-crest">${spr(`skill.${BRANCH_ROOT[b]}`, 2)}${TREE_TEXT.branch[b]}</span> <span class="g-tree-meter" role="img" aria-label="${owned} of ${nodes.length} owned">${meter}</span></h3>
+    <div class="g-tree-nodes"><svg class="g-tree-links" viewBox="0 0 190 352" width="190" height="352" aria-hidden="true">${links}</svg>${nodes.map((n) => nodeHtml(s, n, view)).join('')}</div>
+  </section>`;
+}
+
+/** Hits to bring down `hp` with a repeating damage pattern. */
+function hitsFor(hp: number, pattern: readonly number[]): number {
+  let n = 0;
+  let left = hp;
+  while (left > 0 && n < 99) left -= Math.max(1, pattern[n++ % pattern.length]);
+  return n;
+}
+
+/** The chain's damage pattern under a set of mods: 1, 2 (and the Third Cut's 3 if learned). */
+function chain(m: Mods): number[] {
+  return m.rules.has('third-cut') ? [swingDamage(m, 1), swingDamage(m, 2), swingDamage(m, 3)] : [swingDamage(m, 1), swingDamage(m, 2)];
+}
+
+/**
+ * The breakpoint line (spec §6): for a node that changes a number, one foe kind you have met whose hits-to-kill it
+ * changes, e.g. "Skeleton: 3→2 hits". Stout Heart counts the blows you can take instead.
+ */
+export function breakpoint(s: TreeScreen, n: TreeNode): string {
+  const next = s.modsWith(n.id);
+  if (n.id === 'stout-heart') return TREE_TEXT.breakpoint('One-heart blows', s.mods.maxHearts, next.maxHearts, 'to fall');
+  let before: number[] = [];
+  let after: number[] = [];
+  let what = 'hits';
+  if (n.id === 'keen-edge' || n.id === 'third-cut') {
+    before = chain(s.mods);
+    after = chain(next);
+  } else if (n.id === 'high-crescent' || n.id === 'kindled-will') {
+    const id = slottedSkill(s.tree, s.cls);
+    before = [skillHit(s.mods, id)];
+    after = [skillHit(next, id)];
+    what = `${SKILLS[id].short.toLowerCase()} hits`;
+    if (n.id === 'high-crescent' && id !== 'rising-arc') return '';
+  } else return '';
+  for (const kind of s.seen) {
+    const foe = DISPLAY_HP[kind];
+    if (!foe) continue;
+    const a = hitsFor(foe.hp, before);
+    const b = hitsFor(foe.hp, after);
+    if (a !== b) return TREE_TEXT.breakpoint(foe.name, a, b, what);
+  }
+  return '';
+}
+
+/** The info pane for one node: name, kind, rank, cost, effect now → next, what it needs, and its line. */
+export function infoHtml(s: TreeScreen, id: string | null, view: TreeView): string {
+  const n = id ? treeNode(id) : undefined;
+  if (!n) return `<p class="g-tree-i-line">${esc(TREE_TEXT.points(s.points))}</p>`;
+  const t = NODE_TEXT[n.id];
+  const { state, check, rank } = stateOf(s, n);
+  const pending = (view.pending[n.id] ?? 0) > 0;
+  const now = rank > 0 ? t.ranks[Math.min(rank, t.ranks.length) - 1] : '';
+  const nxt = rank < n.ranks ? (n.soon ? (t.soon ?? t.ranks[0]) : t.ranks[rank]) : '';
+  const needs = Object.entries(n.needsOwned)
+    .map(([b, k]) => {
+      const have = ownedIn(s.tree, s.cls, b as Branch) - (n.branch === b && rank > 0 ? 1 : 0);
+      return `<li class="${have >= (k ?? 0) ? 'is-ok' : 'is-short'}">${esc(TREE_TEXT.needs(k ?? 0, TREE_TEXT.branch[b as Branch]))} <b>${Math.min(have, k ?? 0)}/${k}</b></li>`;
+    })
+    .join('');
+  const own = isOwnRoot(n, s.cls);
+  const cost = own ? TREE_TEXT.free : state === 'max' ? TREE_TEXT.maxed : n.soon ? TREE_TEXT.soon : TREE_TEXT.cost(nextCost(s.tree, s.cls, n.id));
+  const bp = n.soon ? '' : breakpoint(s, n);
+  const status = pending
+    ? check === 'ok'
+      ? TREE_TEXT.pendingMore(rank + 1)
+      : TREE_TEXT.pending
+    : check === 'poor'
+      ? TREE_TEXT.poor
+      : check === 'locked'
+        ? TREE_TEXT.locked
+        : '';
+  // A learned root not in slot 1 gets a button that puts it there, for every device (touch has no key for it).
+  const slotted = n.tier === 1 && n.root === slottedSkill(s.tree, s.cls);
+  // The pad's button is named; the keyboard's 1 is in the foot's hints.
+  const key = s.device === 'gamepad' ? ' · X' : '';
+  const slotBtn =
+    n.tier === 1 && n.kind === 'ability' && rank > 0
+      ? slotted
+        ? `<p class="g-tree-i-status">${esc(TREE_TEXT.slotted)}</p>`
+        : `<button type="button" class="btn btn--sm g-tree-i-slot" data-tree-slot="${n.id}" tabindex="-1">${esc(TREE_TEXT.setSlot + key)}</button>`
+      : '';
+  return `<div class="g-tree-i-head"><span class="g-tnode g-tnode--${n.kind} is-${state}${rank > 0 ? ' is-have' : ''}" aria-hidden="true">${glyph(n)}</span><div>
+      <h3 class="g-tree-i-name">${esc(t.name)}</h3><p class="g-tree-i-kind">${esc(kindLabel(n))} · ${esc(TREE_TEXT.branch[n.branch])}</p></div></div>
+    <p class="g-tree-i-rank"><span>${esc(TREE_TEXT.rank(rank, n.ranks))}</span><span>${esc(cost)}</span></p>
+    ${now ? `<p class="g-tree-i-fx"><b>${TREE_TEXT.now}</b> ${esc(now)}</p>` : ''}
+    ${nxt ? `<p class="g-tree-i-fx is-next"><b>${rank > 0 ? TREE_TEXT.next : TREE_TEXT.learn}</b> ${esc(nxt)}</p>` : ''}
+    ${bp ? `<p class="g-tree-i-bp">${esc(bp)}</p>` : ''}
+    ${needs ? `<ul class="g-tree-i-needs">${needs}</ul>` : ''}
+    <p class="g-tree-i-line">“${esc(t.line)}”</p>
+    ${status ? `<p class="g-tree-i-status">${esc(status)}</p>` : ''}${slotBtn}`;
+}
+
+/** The control hints in the foot, for the device used last. */
+function footHint(d: PromptDevice): string {
+  if (d === 'gamepad') return 'A learn, again: rank up or take back · X: set slot · LB/RB branch · B close';
+  if (d === 'touch') return 'Tap: learn, again: rank up or take back · slot 1: in the info pane';
+  return 'Enter learn, again: rank up or take back · 1: set slot · Q/E branch · Esc close';
+}
+
+/** The whole screen. */
+export function renderTree(s: TreeScreen, view: TreeView): string {
+  const frac = s.need > 0 ? Math.max(0, Math.min(1, s.into / s.need)) : 1;
+  const slot = slottedSkill(s.tree, s.cls);
+  const hybrids = TREE.filter((n) => n.branch === 'hybrid')
+    .map((n) => {
+      const pair = Object.keys(n.needsOwned)
+        .map((b) => TREE_TEXT.branch[b as Branch])
+        .join(' + ');
+      return `<div class="g-tree-hyb-item">${nodeHtml(s, n, view)}<span><b>${esc(NODE_TEXT[n.id].name)}</b>${esc(pair)}</span></div>`;
+    })
+    .join('');
+  const canRespec = s.atShrine && s.spent > 0 && s.souls >= s.respecPrice;
+  const respecLabel = !s.atShrine ? TREE_TEXT.respecAway : s.spent <= 0 ? TREE_TEXT.respecNone : view.armed ? TREE_TEXT.respecSure(s.respecPrice) : TREE_TEXT.respec(s.respecPrice);
+  return `<div class="g-tree" data-tree data-nav="menu">
+    <h2 class="sr-only" id="g-panel-h">Skill tree</h2>
+    <header class="g-tree-head">
+      <span class="g-tree-title" aria-hidden="true">${TREE_TEXT.title}</span>
+      <span class="g-tree-lv">${TREE_TEXT.level(s.level)}</span>
+      <span class="g-tree-xp" role="img" aria-label="${Math.round(frac * 100)}% to the next level"><i style="width:${Math.round(frac * 120)}px"></i></span>
+      <span class="g-tree-xpn">${s.need > 0 ? `${s.into}/${s.need}` : 'max'}</span>
+      <span class="g-tree-pts${s.points > 0 ? ' is-some' : ''}"><em aria-hidden="true"></em>${TREE_TEXT.points(s.points)}</span>
+      <span class="g-tree-souls">${spr('prop.soul.1', 1)}${TREE_TEXT.souls(s.souls)}</span>
+      <span class="g-tree-chip" title="Slot 1">${spr(`skill.${slot}`, 2)}<b>1</b> ${esc(SKILLS[slot].short)}</span>
+    </header>
+    <div class="g-tree-main">
+      ${TREE_RULES.branches.map((b) => column(s, b, view)).join('')}
+      <aside class="g-tree-info" data-tree-info aria-live="polite">${infoHtml(s, view.focus, view)}</aside>
+    </div>
+    <section class="g-tree-hyb" aria-labelledby="g-tree-h-hyb"><h3 class="g-tree-bh" id="g-tree-h-hyb">${TREE_TEXT.branch.hybrid}</h3>${hybrids}</section>
+    <p class="g-tree-note" data-tree-note role="status">${esc(view.note)}</p>
+    <div class="g-actions g-tree-foot"><span class="g-tree-keys">${esc(footHint(s.device))}</span><button type="button" class="btn${view.armed && canRespec ? ' btn--ember' : ''}" data-respec${canRespec ? '' : ' aria-disabled="true"'}${view.armed && canRespec ? ' data-autofocus' : ''}>${esc(respecLabel)}</button><button type="button" class="btn btn--primary" data-tree-close>${TREE_TEXT.close}</button></div>
+  </div>`;
+}
+
+/**
+ * The node beside `from` to the left (-1) or right (+1): the nearest by centre, a row's height counting as three
+ * columns' width, so → on a root goes to the next branch's root and → on a left node to its right-hand twin. The
+ * foot's buttons take part too. Null when nothing lies that way.
+ */
+export function nearestNode(root: ParentNode, from: Element, dir: 1 | -1): HTMLElement | null {
+  const at = from.getBoundingClientRect();
+  const fx = at.left + at.width / 2;
+  const fy = at.top + at.height / 2;
+  let best: HTMLElement | null = null;
+  let score = Infinity;
+  for (const el of root.querySelectorAll<HTMLElement>('[data-node], [data-respec], [data-tree-close]')) {
+    if (el === from) continue;
+    const r = el.getBoundingClientRect();
+    const dx = (r.left + r.width / 2 - fx) * dir;
+    if (dx < 4) continue;
+    const s = dx + Math.abs(r.top + r.height / 2 - fy) * 3;
+    if (s < score) {
+      score = s;
+      best = el;
+    }
+  }
+  return best;
+}
+
+/**
+ * The screen's pointer and keys: hovering a node focuses it and focusing one fills the info pane, so the pane, the
+ * focus ring and the 1 key always mean the same node; ← → step to the node beside; Q/E jump between branches; 1 puts
+ * the node in focus into slot 1. Clicks are `Game.onPanelClick`'s (data-node, data-tree-slot, data-respec,
+ * data-tree-close).
+ */
+export function wireTree(
+  root: HTMLElement,
+  info: (id: string) => string,
+  slot: (id: string) => void,
+  move: (dir: 1 | -1) => void,
+  branch: (dir: 1 | -1) => void,
+): void {
+  const pane = root.querySelector<HTMLElement>('[data-tree-info]');
+  let shown = '';
+  const show = (el: Element | null) => {
+    const id = el?.closest<HTMLElement>('[data-node]')?.dataset.node;
+    if (!id || id === shown || !pane) return;
+    shown = id;
+    pane.innerHTML = info(id);
+  };
+  root.addEventListener('pointerover', (e) => {
+    const node = (e.target as Element).closest<HTMLElement>('[data-node]');
+    if (node && node.closest('.g-tree-info') === null && document.activeElement !== node) node.focus({ preventScroll: true });
+    show(node);
+  });
+  root.addEventListener('focusin', (e) => show(e.target as Element));
+  root.addEventListener('keydown', (e) => {
+    if (e.repeat && e.code === 'Digit1') return;
+    if (e.code === 'Digit1') {
+      const id = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-node]')?.dataset.node;
+      if (id) {
+        e.preventDefault();
+        slot(id);
+      }
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      move(e.key === 'ArrowRight' ? 1 : -1);
+    } else if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat) {
+      e.preventDefault();
+      branch(e.code === 'KeyE' ? 1 : -1);
+    }
+  });
+}
+
+/** The first node to focus: the one looked at last, else the cheapest one learnable in the class's branch, else its root. */
+export function firstFocus(s: TreeScreen, view: TreeView, branch: Branch): string {
+  if (view.focus && treeNode(view.focus)) return view.focus;
+  const mine = TREE.filter((n) => n.branch === branch && canLearn(s.tree, s.cls, n.id, s.points) === 'ok').sort((a, b) => nextCost(s.tree, s.cls, a.id) - nextCost(s.tree, s.cls, b.id));
+  if (mine[0]) return mine[0].id;
+  const any = TREE.find((n) => canLearn(s.tree, s.cls, n.id, s.points) === 'ok');
+  return any?.id ?? TREE.find((n) => n.branch === branch && n.tier === 1)!.id;
+}

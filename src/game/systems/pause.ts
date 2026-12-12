@@ -33,6 +33,8 @@ export function renderPause(focus: string = 'resume'): string {
     'data-pause',
     [
       { id: 'resume', label: 'Resume' },
+      // The skill tree (T-076), also P and LS: the way in for touch players.
+      { id: 'skills', label: 'Skills' },
       { id: 'settings', label: 'Settings' },
       { id: 'controls', label: 'Controls' },
       { id: 'title', label: 'Return to title' },

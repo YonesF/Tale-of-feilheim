@@ -116,7 +116,7 @@ test('reset() forgets held buttons, the menu direction, the stick and the clock'
   assert.equal(f.dt, 0);
 });
 
-test('in play X strikes, A jumps, B, RB and RT dash, LB and LT cast the class skill, Y interacts, View opens the map, and the rest do nothing (D-035, T-048)', () => {
+test('in play X strikes, A jumps, B, RB and RT dash, LB and LT cast the class skill, Y interacts, View opens the map, LS the skill tree, and Menu does nothing in play (D-035, T-048, T-076)', () => {
   const act = (b: PadButton) => padActions({ state: state([b]), pressed: new Set([b]) });
   const mapped: Array<[PadButton, string]> = [
     ['a', 'jump'],
@@ -131,6 +131,7 @@ test('in play X strikes, A jumps, B, RB and RT dash, LB and LT cast the class sk
     ['up', 'slotPrev'],
     ['down', 'slotNext'],
     ['rs', 'bag'],
+    ['ls', 'tree'],
     ['left', 'left'],
     ['right', 'right'],
   ];
@@ -140,7 +141,7 @@ test('in play X strikes, A jumps, B, RB and RT dash, LB and LT cast the class sk
     assert.deepEqual(out.pressed, [a], `${b} presses ${a}`);
   }
   // Menu is the game's own (pause); the D-pad's ↑ and ↓ step through the hotbar (T-055), so ↑ never jumps by accident.
-  for (const b of ['menu', 'ls'] as PadButton[]) {
+  for (const b of ['menu'] as PadButton[]) {
     const out = act(b);
     assert.equal(out.held.size + out.pressed.length, 0, `${b} does nothing in play`);
   }

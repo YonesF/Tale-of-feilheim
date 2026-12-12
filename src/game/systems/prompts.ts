@@ -41,8 +41,8 @@ export function fillControls(line: string, d: PromptDevice): string {
   return line.replace(/\{(walk|jump|strike|dash|interact|map|pause|bag|use)\}/g, (_, k: Spoken) => names[k]);
 }
 
-/** What the class skill's row says (T-048): each class has its own, named on the HUD and the creator. */
-const SKILL_ROW = 'Your class skill; it recharges in five seconds';
+/** What the skill row says (T-048, T-076): slot 1 holds the class's own skill until the tree puts another there. */
+const SKILL_ROW = 'The skill in slot 1, your class skill until you slot another; it recharges in five seconds or less';
 
 /** The rows of the controls list (Help, and Controls in the pause menu). */
 export function controlRows(d: PromptDevice): Array<[string, string]> {
@@ -54,7 +54,7 @@ export function controlRows(d: PromptDevice): Array<[string, string]> {
       ['Dash', 'Dash, also in mid-air — attacks pass through you while dashing'],
       ['Skill', SKILL_ROW],
       ['Act', 'Talk, read, open, enter, rest'],
-      ['Menu', 'Pause: settings, controls and the title screen'],
+      ['Menu', 'Pause: skills, settings, controls and the title screen'],
     ];
   if (d === 'gamepad')
     return [
@@ -66,9 +66,10 @@ export function controlRows(d: PromptDevice): Array<[string, string]> {
       ['LT, aimed with the right stick', 'Use the item in your hand: dig with a pick, place a block'],
       ['D-pad ↑ ↓', 'Choose a hotbar slot'],
       ['Press the right stick', 'Bag and crafting'],
+      ['Press the left stick', 'Skill tree: spend skill points'],
       ['Y', 'Talk, read, open, enter, rest'],
       ['View', 'Map and fast travel'],
-      ['Menu', 'Pause: settings, controls and the title screen'],
+      ['Menu', 'Pause: skills, settings, controls and the title screen'],
       ['In menus', 'D-pad or left stick to move, A to choose, B to go back, LB and RB for tabs, the right stick to scroll'],
     ];
   return [
@@ -80,9 +81,10 @@ export function controlRows(d: PromptDevice): Array<[string, string]> {
     ['Hold the left mouse button, or F', 'Use the item in your hand where the cursor points: dig with a pick, place a block (F aims ahead; ↑ or ↓ aim up or down)'],
     ['1–9 or the mouse wheel', 'Choose a hotbar slot'],
     ['I', 'Bag and crafting'],
+    ['P', 'Skill tree: spend skill points'],
     ['E, Enter or ↑', 'Talk, read, open, enter, rest'],
     ['M', 'Map and fast travel'],
     ['H', 'This help'],
-    ['Esc', 'Close a panel, or pause: settings, controls and the title screen'],
+    ['Esc', 'Close a panel, or pause: skills, settings, controls and the title screen'],
   ];
 }

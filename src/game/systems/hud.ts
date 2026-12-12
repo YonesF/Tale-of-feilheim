@@ -12,6 +12,7 @@
 import { ATLAS_URL, FRAMES } from '../../generated/atlas.ts';
 import { RELICS } from '../data/relics.ts';
 import type { SkillId } from '../data/skills.ts';
+import { TREE_TEXT } from '../../content/strings.ts';
 
 const ATLAS_W = 512;
 
@@ -48,7 +49,8 @@ export interface HudState {
    * Experience (T-075), once any has been earned: the level, the bar's fill in whole pixels (0 to XP_BAR_W) and the
    * skill points waiting; null or left out hides the bar.
    */
-  xp?: { level: number; fill: number; points: number } | null;
+  /** `key` names the skill tree's control for the device used last (T-076): P, LS, or '' on touch. */
+  xp?: { level: number; fill: number; points: number; key?: string } | null;
 }
 
 /** The XP bar's width (px); its fill is given in whole pixels of it. */
@@ -80,6 +82,8 @@ export class Hud {
   private xpBar: HTMLElement;
   private xpFill: HTMLElement;
   private xpPip: HTMLElement;
+  /** "+1 · P" beside the pip while points wait (T-076). */
+  private xpKey: HTMLElement;
   private xpNote: HTMLElement;
   private noteTimer: ReturnType<typeof setTimeout> | null = null;
   private key = '';
@@ -115,11 +119,12 @@ export class Hud {
     this.xp.className = 'g-xp';
     this.xp.hidden = true;
     this.xp.innerHTML =
-      '<b class="g-xp-level" aria-hidden="true"></b><span class="g-xp-bar" role="img"><i class="g-xp-fill"></i></span><i class="g-xp-pip" hidden></i><span class="g-xp-note" role="status" hidden></span>';
+      '<b class="g-xp-level" aria-hidden="true"></b><span class="g-xp-bar" role="img"><i class="g-xp-fill"></i></span><i class="g-xp-pip" hidden></i><span class="g-xp-key" aria-hidden="true" hidden></span><span class="g-xp-note" role="status" hidden></span>';
     this.xpLevel = this.xp.querySelector('.g-xp-level')!;
     this.xpBar = this.xp.querySelector('.g-xp-bar')!;
     this.xpFill = this.xp.querySelector('.g-xp-fill')!;
     this.xpPip = this.xp.querySelector('.g-xp-pip')!;
+    this.xpKey = this.xp.querySelector('.g-xp-key')!;
     this.xpNote = this.xp.querySelector('.g-xp-note')!;
     root.querySelector('.g-area')?.append(this.xp);
 
@@ -137,7 +142,7 @@ export class Hud {
     const sk = s.skill;
     // The cooldown redraws in twentieths, so the DOM changes four times a second while it drains.
     const xp = s.xp ?? null;
-    const key = `${s.visible}|${s.hearts}|${s.hp}|${s.maxHp}|${s.ward}|${s.souls}|${s.relics.join(',')}|${sk ? `${sk.id},${sk.key},${Math.ceil(sk.left * 20)}` : ''}|${xp ? `${xp.level},${xp.fill},${xp.points}` : ''}`;
+    const key = `${s.visible}|${s.hearts}|${s.hp}|${s.maxHp}|${s.ward}|${s.souls}|${s.relics.join(',')}|${sk ? `${sk.id},${sk.key},${Math.ceil(sk.left * 20)}` : ''}|${xp ? `${xp.level},${xp.fill},${xp.points},${xp.key ?? ''}` : ''}`;
     if (key === this.key) return;
     this.key = key;
     this.updateXp(xp);
@@ -201,20 +206,25 @@ export class Hud {
       'aria-label',
       `Level ${xp.level}, ${Math.round((xp.fill / XP_BAR_W) * 100)}% to the next${xp.points > 0 ? `, ${pts} waiting for the skill tree` : ''}`,
     );
-    this.xpPip.title = xp.points > 0 ? `${pts} waiting: the skill tree comes soon` : '';
+    const key = xp.key ?? 'P';
+    this.xpPip.title = xp.points > 0 ? `${pts} waiting: ${key ? `${key} opens` : 'Menu, then Skills, opens'} the skill tree` : '';
+    this.xpKey.hidden = xp.points <= 0;
+    const label = xp.points > 0 ? TREE_TEXT.pipKey(xp.points, key) : '';
+    if (this.xpKey.textContent !== label) this.xpKey.textContent = label;
   }
 
   /**
    * A level gained (T-075): the bar flashes in three steps, the level stamps, the pip blinks for 6 s, and the plate
    * reads "Level N · a skill point" for 2.5 s. Reduced motion keeps the line and drops the flash and blink (CSS).
    */
-  levelUp(level: number, gained = 1, noteMs = 2500): void {
+  levelUp(level: number, gained = 1, noteMs = 2500, hint = ''): void {
     for (const el of [this.xp, this.xpPip]) {
       el.classList.remove('is-up');
       void el.offsetWidth;
       el.classList.add('is-up');
     }
-    this.xpNote.textContent = `Level ${level} · ${gained === 1 ? 'a skill point' : `${gained} skill points`}`;
+    // The first level ever says where the point is spent (T-076): "Skill point! Press P".
+    this.xpNote.textContent = hint || `Level ${level} · ${gained === 1 ? 'a skill point' : `${gained} skill points`}`;
     this.xpNote.hidden = false;
     if (this.noteTimer !== null) clearTimeout(this.noteTimer);
     this.noteTimer = setTimeout(() => {

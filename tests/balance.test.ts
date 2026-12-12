@@ -139,7 +139,7 @@ test('relics and blessings tables match the original values, texts and order and
     bloodstone: {
       name: 'Bloodstone',
       text: 'Your blade bites deeper — double damage.',
-      bladeDamage: 2,
+      bladeBonus: 1,
     },
     'wanderers-grace': {
       name: 'Wanderer’s Grace',

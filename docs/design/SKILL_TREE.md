@@ -53,13 +53,14 @@ its own. No required path needs a class skill (R-E1); the techniques are in
 The owner chose this design on 2026-12-12 (D-058, in the owner's words there): skill points from XP and levels, the
 four class skills as the roots, respec for souls, effects by pixelfx's principles, and a tree that is clean, fun and
 addicting, with stats like damage and HP. It is built in three steps (the build order at the end): **A is
-`[IMPLEMENTED]`** (T-075), **B and C are `[APPROVED]`** (T-076, T-077). Section tags say which parts exist.
+`[IMPLEMENTED]`** (T-075), **B is `[IMPLEMENTED]`** (T-076, with the gaps its sections name; [feature doc](../features/T-076-skill-tree.md)),
+and **C is `[APPROVED]`** (T-077). Section tags say which parts exist.
 
 All numbers live in deep-frozen tables:
 - `src/game/data/xp.ts`: the curve, XP sources and ledger.
 - `src/game/data/tree.ts`: nodes, abilities and respec.
 
-**The aggregate.** Effects are entries in one pure aggregate, `treeMods(save) → Mods`, that combines relics, the class lean and tree nodes. This is the first slice of TD-016.
+**The aggregate** `[IMPLEMENTED]` (T-076). Effects are entries in one pure aggregate that combines relics, the class lean and tree nodes. This is the first slice of TD-016. As built it is `computeMods({ relics, lean, ranks, windBlessing }) → Mods` in `src/game/systems/mods.ts` (the Blessing of Wind is in it too), read through each host's `mods()` getter.
 - On a fresh save the aggregate must be the identity, so `g.maxHp` and damage are unchanged.
 - Bloodstone changes from "set blade damage to 2" to "+1 blade damage", which gives the same result today.
 
@@ -201,7 +202,7 @@ Each is granted once per save.
 
 **Never grant XP from achievements:** they are stored per browser and shared with Portfolio Mode.
 
-### 3. Tree layout `[APPROVED]` (T-076)
+### 3. Tree layout `[IMPLEMENTED]` (T-076); slot 2 and the T4 abilities `[APPROVED]` (T-077)
 
 #### Rules
 
@@ -538,7 +539,7 @@ interface TreeNode {
 - Hybrid icons are composited from two keystone halves in the painter.
 - **New sheet total: 37 sprites.**
 
-### 5. Respec `[APPROVED]` (T-076)
+### 5. Respec `[PARTIAL]` (T-076): at shrines; the Archivist's respec is not built
 
 `respecCost(n) = Math.min(300, Math.round(20 × 1.8^n))` souls, where `n = tree.respecs`.
 
@@ -549,13 +550,16 @@ interface TreeNode {
   - every point is refunded;
   - the slots reset to [class root, null];
   - HP is clamped to the new maximum.
-- **Elsewhere:** the button reads "At a shrine".
-- **Free anywhere:** nodes learned since the screen opened are *pending* (ember edge). Selecting one again refunds it. Closing the screen commits them.
+- **Elsewhere:** the button reads "At a shrine" (as built: "Respec: at a shrine").
+- **Confirm (as built after the T-076 review):** the first press only arms the respec (the button reads "Press again: respec for N souls" and takes the focus); the second spends.
+- **Free anywhere:** nodes learned since the screen opened are *pending* (ember edge). Selecting one again refunds it. Closing the screen commits them. As built: a press learns the next rank while one can be learned, then takes back every rank learned this visit (`pressNode`), so a two-rank node goes 0 → 1 → 2 → 0. A heart learned comes full and goes again if taken back this visit; a respec only clamps (`heartsAfter`).
 - **Income check:** a crypt descent brings 19–39 souls and Aurelheim 62.
 
-### 6. Screen layout (1280×720, no scrolling) `[APPROVED]` (T-076)
+### 6. Screen layout (1280×720, no scrolling) `[IMPLEMENTED]` (T-076), with the differences below
 
-**Panel.** `.g-panel-frame:has(.g-tree){width:min(1060px,100%)}`, with `overflow:hidden` on the body. Content is about 540 px of the 696 px available.
+**As built (T-076, after its review).** No scrolling at 1280 × 720 or 1920 × 1080 (the body's 594–600 px all used, frame 1060 × 640; every node's info pane checked). Nodes are 52 px (stats, upgrades, notables) and 60 px (roots, abilities, keystones). Text is Pixel Operator at 14 px or more; the words that were smaller inside nodes are painted instead: a NEW tag on a pending node's top edge, a "1" tab on the slotted root's lower corner, and a sealed tablet with a "?" as the glyph of a node not built yet (the padlock is only for gated nodes). A node you can't afford yet has its glyph dimmed, in colour. Focus is a 2-px ember outline outside the slot (inside on keystones). Each column's header carries its root skill's icon; connectors have a 1-px shadow below. ← → step to the nearest node beside, Q/E (keyboard) and LB/RB (pad) jump branches; hovering focuses a node. A learned root not in slot 1 has a "Set as slot 1" button in the info pane (the way on touch). A press learns the next rank while it can, then takes back every rank learned this visit (§5). Not built: the affordable node's `steps(2)` blink, Y / `2` (slot 2, T-077) `[APPROVED]`. Painted per-node icons and slot frames: T-078 `[PROPOSED]`.
+
+**Panel.** `.g-panel-frame:has(.g-tree){width:min(1060px,100%)}`, with `overflow:hidden` on the body. As built the content fills the body's 594–600 px at 1280 × 720 (the planned figure was about 540 px of 696).
 
 **Style.** The bag's style (D-053):
 - bevelled 44-px slots;
@@ -630,7 +634,7 @@ interface TreeNode {
 - Add `KeyP`, `KeyQ` and pad `rb` (slot 2) and `ls` (tree).
 - Update the gamepad and prompts tests.
 
-### 7. Level-up moment: the world and the HUD `[IMPLEMENTED]` (T-075); the first-level line, the "+1 · P" pip text, the Last Stand recharge and learning a node `[APPROVED]` (T-076)
+### 7. Level-up moment: the world and the HUD `[IMPLEMENTED]` (T-075); the first-level line, the "+1 · P" pip text and the Last Stand recharge `[IMPLEMENTED]` (T-076); the learn flash `[APPROVED]`
 
 There is no hitstop, slow motion, shake or pause, so it never costs a dodge.
 
@@ -649,7 +653,7 @@ Also:
 - a light disc of r 28 for 0.3 s;
 - a new 3-note rising `levelup` sfx;
 - **+1 heart restored**, up to the maximum;
-- the ledger is cleared `[IMPLEMENTED]` (T-075), and Last Stand recharges `[APPROVED]` (T-076).
+- the ledger is cleared `[IMPLEMENTED]` (T-075), and Last Stand recharges `[IMPLEMENTED]` (T-076).
 
 **HUD (DOM, so measure's canvas is not touched)**
 - The XP bar is 64×4 px under the hearts. It is visible whenever `xp.total > 0` in any area, by its own rule, not `combatArea`.
@@ -661,7 +665,7 @@ Also:
 - The text line "Level 7 · a skill point" shows in the HUD place plate for 2.5 s. **Do not use `toast()`** (TD-032).
 - The first level ever reads "Skill point! Press P". On first opening, the tree focuses the cheapest available node in your class branch.
 
-**In the tree, on learning a node**
+**In the tree, on learning a node** (as built in T-076: the `learn` sfx and a note line only; the flashes, the connector steps and auto-slotting are `[APPROVED]`)
 - The plate flashes #f6f1e6 for 2 frames, then the ring snaps on.
 - The connector lights in `steps(3)` and the `learn` sfx plays.
 - A keystone also flashes the whole column heading.
@@ -849,7 +853,7 @@ The Guardian's 2-damage slam still needs 3 or more hits on every build, so no bu
 - TD-038 (a render-trace segment for effects, risk 1) was not paid; it stays open.
 - The measure baseline was re-recorded; the changed values are listed in D-058.
 
-#### B. Tree data, modifiers, stat and keystone nodes, tree screen, respec `[APPROVED]` (T-076)
+#### B. Tree data, modifiers, stat and keystone nodes, tree screen, respec `[IMPLEMENTED]` (T-076)
 
 - `data/tree.ts` holds all 32 nodes; `treeMods` is the identity on a fresh save; Bloodstone becomes +1.
 - Implement every node except the 4 new abilities: roots, stats, upgrades, notables, keystones and hybrids.

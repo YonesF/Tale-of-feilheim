@@ -7,16 +7,21 @@ import type { Action, Renderer } from '../engine/core.ts';
 import { moveBody, PHYS, type Body, type TileMap } from '../engine/physics.ts';
 import { BLADE, DASH, PLAYER_MOVEMENT } from '../data/player.ts';
 import { EMBER_BOLT, PHANTOM_STEP, RISING_ARC, SHIELD_BASH, SKILL_RULES, type SkillId } from '../data/skills.ts';
-import { BLESSINGS, RELICS } from '../data/relics.ts';
+import { TREE_FX } from '../data/tree.ts';
 import type { Box } from '../combat/types.ts';
 import type { ClassLean } from '../data/looks.ts';
 import type { Sfx } from '../../scripts/sound.ts';
+import { hostMods, type Mods } from './mods.ts';
 
 export interface PlayerAttack {
   t: number;
   dir: number;
   hit: Set<object>;
   struck: boolean;
+  /** Which swing of the chain (T-076): 1, 2, or 3 for the Third Cut. Left out, the first. */
+  n?: number;
+  /** Started within Drawing Cut's window after a dash (T-076). */
+  drawn?: boolean;
 }
 
 /** A class skill in flight (T-048). Shaped like a swing, so breakables take it as one. */
@@ -32,6 +37,10 @@ export interface PlayerSkill {
   x0: number;
   /** The body's top when the skill began. */
   y0: number;
+  /** A Phantom Step's travel time, fixed when it began (T-076: Long Shadow) (s). */
+  travel?: number;
+  /** Foes the Shield Bash has met, apart from the urns and walls in `hit` (T-076: Iron Bash II carries through the first). */
+  foes?: number;
 }
 
 export interface PlayerDash {
@@ -72,9 +81,11 @@ export interface PlayerHost {
   hasWindBlessing(): boolean;
   /** The class lean (T-044): run speed and dash cooldown scales. Left out, nothing changes. */
   lean?(): ClassLean;
-  /** The class skill (T-048). Left out, R does nothing. */
+  /** The skill in slot 1: the class's own, or another root put there in the skill tree (T-048, T-076). Left out, R does nothing. */
   skill?(): SkillId;
   onTriedSkill?(): void;
+  /** The modifier aggregate (T-076, TD-016). Left out, it is built from `hasRelic`, the wind blessing and the lean. */
+  mods?(): Mods;
 }
 
 export class PlayerController {
@@ -92,6 +103,11 @@ export class PlayerController {
   dashCd = 0;
   dashShield = 0;
   airDash = true;
+  /** Air dashes left past the first this airtime (T-076: Second Wind). */
+  airExtra = 0;
+  /** Drawing Cut's window after a dash or Phantom Step ends (s), and whether this dash's Close Call was spent (T-076). */
+  drawT = 0;
+  dodgeUsed = false;
   /** The class skill in flight, its cooldown and its input buffer (T-048). */
   skill: PlayerSkill | null = null;
   skillCd = 0;
@@ -103,6 +119,25 @@ export class PlayerController {
   constructor(body: Body, host: PlayerHost) {
     this.body = body;
     this.host = host;
+  }
+
+  /** The modifier aggregate this step (T-076). */
+  get mods(): Mods {
+    return this.host.mods?.() ?? hostMods(this.host);
+  }
+
+  /** The Rising Arc's reach (and the Third Cut's, which draws the same crescent): in front and up over the head. */
+  arcBox(dir: number): Box {
+    const p = this.body;
+    const cx = p.x + p.w / 2;
+    const b = RISING_ARC.box;
+    return { x: dir > 0 ? cx - b.back : cx - b.forward, y: p.y - b.above, w: b.back + b.forward, h: b.height };
+  }
+
+  /** When a swing hits and ends (T-076): the Third Cut has its own timing. */
+  static swingTimes(a: PlayerAttack): { start: number; end: number; done: number } {
+    if (a.n === 3) return { start: TREE_FX.thirdCut.activeStart, end: TREE_FX.thirdCut.activeEnd, done: TREE_FX.thirdCut.doneAt };
+    return { start: BLADE.activeStart, end: BLADE.activeEnd, done: BLADE.doneAt };
   }
 
   /** The blade's reach: exactly the drawn crescent (fx.slash spans 1-31px from the spine). */
@@ -158,7 +193,7 @@ export class PlayerController {
 
   /** In the travel of a Phantom Step. */
   get phantomMoving(): boolean {
-    return this.skill?.id === 'phantom-step' && this.skill.t < PHANTOM_STEP.duration;
+    return this.skill?.id === 'phantom-step' && this.skill.t < (this.skill.travel ?? PHANTOM_STEP.duration);
   }
 
   /** In the charge of a Shield Bash (after the guard comes up, until the bash lands or the charge ends). */
@@ -180,18 +215,26 @@ export class PlayerController {
     this.dashBuffer = Math.max(0, this.dashBuffer - sdt);
     this.skillCd = Math.max(0, this.skillCd - sdt);
     this.skillBuffer = Math.max(0, this.skillBuffer - sdt);
+    if (this.drawT > 0) this.drawT = Math.max(0, this.drawT - sdt);
+  }
+
+  /** The cooldown the skill `id` has now (T-076: the tree can change it). */
+  cooldownOf(id: SkillId): number {
+    return this.host.mods ? this.mods.cooldown[id] : SKILL_RULES.cooldown;
   }
 
   private startSkill(id: SkillId, dir: number): void {
     const p = this.body;
-    this.skill = { id, t: 0, dir, hit: new Set(), struck: false, fired: false, x0: p.x + p.w / 2, y0: p.y };
+    const travel = id === 'phantom-step' ? (this.host.mods ? this.mods.phantomTravel : PHANTOM_STEP.duration) : undefined;
+    this.skill = { id, t: 0, dir, hit: new Set(), struck: false, fired: false, x0: p.x + p.w / 2, y0: p.y, travel };
     this.facing = dir;
     this.skillBuffer = 0;
-    this.skillCd = SKILL_RULES.cooldown;
+    this.skillCd = this.cooldownOf(id);
     this.atk = null;
     this.host.onTriedSkill?.();
     if (id === 'phantom-step') {
-      this.dashShield = PHANTOM_STEP.duration + PHANTOM_STEP.shieldExtra;
+      this.dodgeUsed = false;
+      this.dashShield = (travel ?? PHANTOM_STEP.duration) + PHANTOM_STEP.shieldExtra;
       this.ghostT = 0;
       this.host.sfx('gust');
     } else if (id === 'rising-arc') this.host.sfx('charge');
@@ -200,7 +243,12 @@ export class PlayerController {
   }
 
   private startAttack(): void {
-    this.atk = { t: 0, dir: this.facing, hit: new Set(), struck: false };
+    // A swing started while one is in flight continues the chain (T-076): 1, 2, then the Third Cut if learned.
+    const prev = this.atk;
+    const third = Boolean(this.host.mods) && this.mods.rules.has('third-cut');
+    const n = !prev || prev.n === 3 || (prev.n ?? 1) === 2 && !third ? 1 : (prev.n ?? 1) + 1;
+    this.atk = { t: 0, dir: this.facing, hit: new Set(), struck: false, n, drawn: this.drawT > 0 };
+    this.drawT = 0;
     this.atkBuffer = 0;
     this.host.onTriedStrike();
     this.host.sfx('swing');
@@ -215,8 +263,12 @@ export class PlayerController {
     this.atk = null;
     // A dash cuts a Rising Arc or an Ember Bolt short (the cooldown is spent).
     this.skill = null;
-    if (!p.grounded) this.airDash = false;
-    this.dashShield = DASH.duration + (this.host.hasRelic('phantom-sigil') ? RELICS['phantom-sigil'].dashShieldExtra : DASH.shieldExtra);
+    this.dodgeUsed = false;
+    if (!p.grounded) {
+      if (this.airDash) this.airDash = false;
+      else this.airExtra = Math.max(0, this.airExtra - 1);
+    }
+    this.dashShield = DASH.duration + this.mods.dashShieldExtra;
     this.ghostT = 0;
     this.host.sfx('dash');
     if (p.grounded) this.host.dashBurst(p.x + p.w / 2 - dir * 6, p.y + p.h - 1);
@@ -244,20 +296,24 @@ export class PlayerController {
       if (inp.wasPressed('dash')) this.dashBuffer = DASH.buffer;
       if (inp.wasPressed('skill')) this.skillBuffer = SKILL_RULES.buffer;
     }
-    if (p.grounded) this.airDash = true;
+    const m = this.mods;
+    if (p.grounded) {
+      this.airDash = true;
+      this.airExtra = m.airDashes - 1;
+    }
     const canAct = !locked && !stunned;
     const skillId = this.host.skill?.();
     // The travelling skills (Phantom Step, Shield Bash) cannot be dashed out of; the planted ones can.
     const moving = this.phantomMoving || (this.skill?.id === 'shield-bash');
-    if (canAct && this.dashBuffer > 0 && !this.dash && !moving && this.dashCd <= 0 && (p.grounded || this.airDash)) this.startDash(move || this.facing);
+    if (canAct && this.dashBuffer > 0 && !this.dash && !moving && this.dashCd <= 0 && (p.grounded || this.airDash || this.airExtra > 0)) this.startDash(move || this.facing);
     else if (canAct && skillId && this.skillBuffer > 0 && !this.skill && !this.dash && this.skillCd <= 0) this.startSkill(skillId, move || this.facing);
     else if (canAct && this.atkBuffer > 0 && !this.dash && !this.skill && (!this.atk || this.atk.t >= BLADE.chainAt)) {
       if (move) this.facing = move;
       this.startAttack();
     }
 
-    const lean = this.host.lean?.();
-    const run = PHYS.run * (this.host.hasRelic('wanderers-grace') ? RELICS['wanderers-grace'].runMultiplier : 1) * (lean?.runScale ?? 1);
+    // PHYS.run × relic × lean × tree, multiplied in the order the old inline checks used (T-076: measure stays exact).
+    const run = PHYS.run * m.runRelic * m.runLean * m.runTree;
     if (this.dash) {
       const d = this.dash;
       d.t += sdt;
@@ -271,10 +327,8 @@ export class PlayerController {
       if (d.t >= DASH.duration) {
         this.dash = null;
         p.vx = d.dir * run;
-        this.dashCd =
-          (this.host.hasRelic('phantom-sigil') ? RELICS['phantom-sigil'].dashCooldown : DASH.cooldown) *
-          (this.host.hasWindBlessing() ? BLESSINGS.wind.dashCooldownMultiplier : 1) *
-          (lean?.dashCooldownScale ?? 1);
+        this.dashCd = m.dashCooldown;
+        this.drawT = TREE_FX.drawingCut.window;
       }
     } else if (this.phantomMoving) {
       const s = this.skill!;
@@ -299,7 +353,7 @@ export class PlayerController {
       const s = this.skill;
       const cap = s && p.grounded
         ? run * (s.id === 'rising-arc' ? RISING_ARC.plantedSlow : s.id === 'ember-bolt' ? EMBER_BOLT.plantedSlow : 0)
-        : this.atk && p.grounded && this.atk.t < BLADE.doneAt ? run * PLAYER_MOVEMENT.attackSlowFactor : run;
+        : this.atk && p.grounded && this.atk.t < PlayerController.swingTimes(this.atk).done ? run * PLAYER_MOVEMENT.attackSlowFactor : run;
       if (move !== 0) {
         p.vx += move * PHYS.accel * control * sdt;
         p.vx = Math.max(-cap, Math.min(cap, p.vx));
@@ -339,10 +393,11 @@ export class PlayerController {
       // Dashed into a wall.
       this.dash = null;
       this.dashCd = DASH.wallBounceCooldown;
+      this.drawT = TREE_FX.drawingCut.window;
     }
     // A wall ends a Phantom Step's travel or a Shield Bash's charge where it stands.
     if (this.skill && p.vx === 0) {
-      if (this.phantomMoving) this.skill.t = PHANTOM_STEP.duration;
+      if (this.phantomMoving) this.skill.t = this.skill.travel ?? PHANTOM_STEP.duration;
       else if (this.bashCharging) this.skill.t = SHIELD_BASH.chargeEnd;
     }
     if (landed) {
@@ -368,15 +423,19 @@ export class PlayerController {
   /** Ends a finished skill after ClassSkills.resolve() (the phantom's cut is resolved first). */
   finishSkillIfDone(): void {
     const s = this.skill;
-    if (!s || s.t < PlayerController.skillDone(s.id) || (s.id === 'phantom-step' && !s.fired)) return;
+    const done = s?.id === 'phantom-step' ? (s.travel ?? PHANTOM_STEP.duration) : s ? PlayerController.skillDone(s.id) : 0;
+    if (!s || s.t < done || (s.id === 'phantom-step' && !s.fired)) return;
     // Out of a Phantom Step at a run, as out of a dash.
-    if (s.id === 'phantom-step') this.body.vx = Math.sign(this.body.vx) * Math.min(Math.abs(this.body.vx), PHYS.run);
+    if (s.id === 'phantom-step') {
+      this.body.vx = Math.sign(this.body.vx) * Math.min(Math.abs(this.body.vx), PHYS.run);
+      this.drawT = TREE_FX.drawingCut.window;
+    }
     this.skill = null;
   }
 
   /** Ends a completed swing after PlayerCombat.resolveBlade() (keeps null guard if a hit cleared atk). */
   finishSwingIfDone(): void {
-    if (this.atk && this.atk.t >= BLADE.doneAt) this.atk = null;
+    if (this.atk && this.atk.t >= PlayerController.swingTimes(this.atk).done) this.atk = null;
   }
 
   /** Ages dash afterimages and compacts expired entries in place. */
@@ -411,7 +470,10 @@ export class PlayerController {
     // speed), so feet never skate while speeding up, slowing down or under Wanderer's Grace.
     this.anim.t += name === 'walk' ? (sdt * Math.abs(p.vx)) / PHYS.run : sdt;
     if (name === 'attack' && this.skill) this.anim.frame = skillPose(this.skill);
-    else if (name === 'attack') this.anim.frame = this.atk!.t < BLADE.activeStart ? 0 : this.atk!.t < BLADE.activeEnd + 0.03 ? 1 : 2;
+    else if (name === 'attack') {
+      const w = PlayerController.swingTimes(this.atk!);
+      this.anim.frame = this.atk!.t < w.start ? 0 : this.atk!.t < w.end + 0.03 ? 1 : 2;
+    }
     else if (name === 'dash') this.anim.frame = this.dash ? Math.floor(this.dash.t * 20) % 2 : this.bashCharging ? 0 : Math.floor(this.skill!.t * 20) % 2;
     else if (name === 'death') this.anim.frame = deathT < 0.25 ? 0 : deathT < 0.5 ? 1 : 2;
     else if (name === 'hurt') this.anim.frame = 0;
@@ -435,7 +497,19 @@ export class PlayerController {
     const heroY = py + p.h - camY + 1;
     r.drawFeet(key, heroX, heroY, this.facing < 0, blink ? 0.35 : 1);
     if (hurtTint) r.drawFeet(key, heroX, heroY, this.facing < 0, 0.7, '#c45a47');
-    if (this.atk && this.atk.t >= BLADE.activeStart && this.atk.t < 0.21) {
+    if (this.atk?.n === 3) {
+      // The Third Cut (T-076): the Rising Arc's crescent played backwards (frames 2, 1, 0), a hammer coming down.
+      const at = this.atk.t;
+      const tc = TREE_FX.thirdCut;
+      const f = at < tc.activeStart ? 2 : at < tc.activeEnd ? 1 : at < tc.doneAt - 0.06 ? 0 : -1;
+      if (f >= 0) {
+        const key = `fx.arc.${f}`;
+        const b = RISING_ARC.sprite;
+        const cx = px + p.w / 2;
+        const x = this.atk.dir > 0 ? cx - b.back : cx + b.back - r.size(key)[2];
+        r.draw(key, x - camX, py - b.above - camY, this.atk.dir < 0);
+      }
+    } else if (this.atk && this.atk.t >= BLADE.activeStart && this.atk.t < 0.21) {
       // The full crescent holds through the impact freeze so the hit reads.
       const at = this.atk.t;
       const f = at >= BLADE.activeEnd ? 2 : at >= 0.067 || this.atk.hit.size > 0 ? 1 : 0;

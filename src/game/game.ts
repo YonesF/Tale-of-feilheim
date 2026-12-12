@@ -4,7 +4,7 @@ import { padActions, usePads, type PadFrame } from './engine/gamepad.ts';
 import { createRng, randomSeed, type Rng } from './engine/rng.ts';
 import { Cell, type Body } from './engine/physics.ts';
 import { PLAYER_BODY, PLAYER_HEALTH } from './data/player.ts';
-import { BLESSINGS, BLESSING_LIST, RELICS, type BlessingId } from './data/relics.ts';
+import { BLESSINGS, BLESSING_LIST, type BlessingId } from './data/relics.ts';
 import { DROPS } from './data/drops.ts';
 import { Feel } from './engine/feel.ts';
 import { Lighting } from './engine/light.ts';
@@ -20,7 +20,7 @@ import { renderPanel, renderMap, renderHelp, itemDetail } from './systems/panels
 import { actName, fillControls, skipName, TIPS, type PromptDevice, type TipId } from './systems/prompts.ts';
 import { PHANTOM_TINT, PlayerController, type PlayerAttack } from './systems/player.ts';
 import { ClassSkills } from './systems/skills.ts';
-import { SKILLS, SKILL_RULES, skillOf, type SkillId } from './data/skills.ts';
+import { SKILLS, type SkillId } from './data/skills.ts';
 import { PlayerCombat } from './systems/combat.ts';
 import { Loot } from './systems/pickups.ts';
 import { Traps } from './systems/traps.ts';
@@ -37,7 +37,13 @@ import { WorldRenderer, frameKey, type Images } from './systems/render.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
 import { getSettings, reducedMotion, shakeAllowed } from '../scripts/settings.ts';
 import { applySettingChange, renderControls, renderPause, renderSettings, type PauseView } from './systems/pause.ts';
-import type { WidgetChange } from './systems/widgets.ts';
+import { moveFocus, type WidgetChange } from './systems/widgets.ts';
+import { TreeEffects } from './systems/keywords.ts';
+import { computeMods, type Mods } from './systems/mods.ts';
+import { cleanRanks, decayRespecs, heartsAfter, pressNode, respec, respecPrice, setSlot, slottedSkill, spentPoints } from './systems/tree.ts';
+import { firstFocus, infoHtml, nearestNode, newTreeView, renderTree, wireTree, type TreeScreen, type TreeView } from './systems/tree-ui.ts';
+import { CLASS_BRANCH, TREE, TREE_RULES, treeNode, type NodeBranch } from './data/tree.ts';
+import { NODE_TEXT, TREE_TEXT } from '../content/strings.ts';
 import { unlock } from '../scripts/achievements.ts';
 import { createLocalStorageSaveStore, SaveManager, type Save } from './systems/save.ts';
 import { grant, pointsAvailable, xpProgress, type XpSource } from './systems/growth.ts';
@@ -191,7 +197,9 @@ export class Game {
   }
   private ac = new AbortController();
   /** Which panel is open, so M and H can close their own panel again. */
-  private panelKind: 'map' | 'help' | 'content' | 'pause' | 'wardrobe' | 'bag' | null = null;
+  private panelKind: 'map' | 'help' | 'content' | 'pause' | 'wardrobe' | 'bag' | 'tree' | null = null;
+  /** The skill tree screen's focus, this visit's pending ranks and its note (T-076). */
+  private treeView: TreeView = newTreeView();
   /** The bag screen's tab, recipe and picked-up item, kept while it redraws (T-067). */
   private bagView: BagView = newBagView();
   /** The images the wanderer is painted from, kept to repaint him when a cape changes (T-046). */
@@ -213,6 +221,14 @@ export class Game {
   private tried = { interact: false, strike: false, dash: false, skill: false, crypt: false };
   /** The class skill's hits, bolts and effects (T-048, D-039). */
   private skills: ClassSkills;
+  /** The skill tree's keywords and node effects in play (T-076): Burn, Exposed, Edge, motes, Last Stand. */
+  private treeFx: TreeEffects;
+  /** The modifier aggregate (T-076, TD-016) and what it was built from, rebuilt only when that changes. */
+  private modsCache: Mods | null = null;
+  private modsKey = '';
+  private modsSave: object | null = null;
+  /** Bumped by every change to the tree's ranks (learn, take back, respec), so `mods` rebuilds. */
+  private treeRev = 0;
   /** Foes whose death has been paid in XP (T-075), or that were built dead (the Guardian once beaten). */
   private rewarded = new WeakSet<Foe>();
   /** Seconds since the last level-up while its effect plays (T-075), else null. */
@@ -242,6 +258,7 @@ export class Game {
       hasWindBlessing: () => this.blessing === 'wind',
       lean: () => this.lean,
       skill: () => this.skillId,
+      mods: () => this.mods,
       onTriedSkill: () => {
         this.tried.skill = true;
       },
@@ -261,6 +278,8 @@ export class Game {
       this.saves.markDirty();
     }
     this.restoreWorld();
+    // The tree as this build knows it (T-076): unknown, unbuilt or ungated ranks come back as points.
+    cleanRanks(this.save.character.tree, this.heroLook.cls);
     this.art = img;
     this.r = new Renderer(this.ui.viewport, paintHeroAtlas(img.atlas, img.heroLook, this.heroLook, FRAMES), FRAMES);
     this.r.prepareTints(HIT_TINTS);
@@ -289,6 +308,16 @@ export class Game {
       },
       strikeBreakables: (box, atk) => this.strikeBreakables(box, atk),
       guard: (fromX) => this.skills.guard(fromX),
+      mods: () => this.mods,
+      tree: {
+        bladeDamage: (f, a) => this.treeFx.bladeDamage(f, a),
+        extraStop: (f) => this.treeFx.extraStop(f),
+        bladeLanded: (f, a, opening) => this.treeFx.bladeLanded(f, a, opening),
+        dodged: () => this.treeFx.dodged(this.foes, this.cam.x - 40, this.cam.x + this.r.w + 40),
+        shielded: () => this.treeFx.shielded(this.foes, this.api),
+        hurt: () => this.treeFx.hurt(),
+        lastStand: () => this.treeFx.lastStand(this.foes),
+      },
     });
     this.combat.hp = this.maxHp;
     this.skills = new ClassSkills(this.player, this.pc, {
@@ -298,7 +327,27 @@ export class Game {
       shake: (a) => this.feel.shake(a),
       solidAt: (x, y) => this.grid.solidAt(x, y),
       strikeBreakables: (box, atk) => this.strikeBreakables(box, atk),
+      mods: () => this.mods,
     });
+    this.treeFx = new TreeEffects(this.player, this.pc, {
+      mods: () => this.mods,
+      sfx: (name) => sfx(name),
+      burst: (x, y, n, colors, speed, kind, life) => this.burst(x, y, n, colors, speed, kind, life),
+      emit: (x, y, vx, vy, life, color, size, kind) => this.fx.emit(x, y, vx, vy, life, color, size, kind),
+      stop: (s) => this.feel.stop(s),
+      shake: (a) => this.feel.shake(a),
+      heal: (n) => {
+        if (this.combat.hp <= 0 || this.combat.hp >= this.maxHp) return false;
+        this.combat.hp = Math.min(this.maxHp, this.combat.hp + n);
+        return true;
+      },
+      ward: () => this.addWard(),
+      cutCooldowns: (s) => {
+        this.pc.skillCd = Math.max(0, this.pc.skillCd - s);
+      },
+      playerActive: () => this.playerActive(),
+    });
+    this.skills.tree = this.treeFx;
     this.loot = new Loot(this.player, this.combat, this.feel, this.save, T, {
       sfx: (name) => sfx(name),
       burst: (x, y, n, colors, speed, kind, life) => this.burst(x, y, n, colors, speed, kind, life),
@@ -320,6 +369,10 @@ export class Game {
         return game.rng;
       },
       relicClaimed: () => this.grantXp({ kind: 'discovery', what: 'relic' }),
+      // Aegis Flask (T-076): a flask also grants a ward heart.
+      flaskTaken: () => {
+        if (this.mods.rules.has('aegis-flask')) this.addWard();
+      },
     });
     this.traps = new Traps(this.player, this.combat, T, {
       sfx: (name) => sfx(name),
@@ -620,12 +673,32 @@ export class Game {
     }, ms);
   }
 
+  /** Maximum hearts: base, Emberheart, the class lean and Stout Heart, from the aggregate (T-076). */
   private get maxHp(): number {
-    return (
-      PLAYER_HEALTH.baseMaxHearts +
-      (this.save.character.relics.includes('emberheart') ? RELICS.emberheart.extraHearts : 0) +
-      this.lean.extraHearts
-    );
+    return this.mods.maxHearts;
+  }
+
+  /**
+   * The modifier aggregate (T-076, D-058; TD-016's first slice): relics, the wind blessing, the class lean and the
+   * tree's ranks in one record. Rebuilt only when one of them changes.
+   */
+  private get mods(): Mods {
+    const c = this.save.character;
+    const wind = this.blessing === 'wind';
+    const key = `${c.relics.join(',')}|${wind ? 1 : 0}|${this.heroLook.cls}|${this.treeRev}`;
+    if (!this.modsCache || key !== this.modsKey || this.modsSave !== c) {
+      this.modsKey = key;
+      this.modsSave = c;
+      this.modsCache = computeMods({ relics: c.relics, lean: this.lean, ranks: { ...c.tree.ranks }, windBlessing: wind });
+    }
+    return this.modsCache;
+  }
+
+  /** A ward heart from the tree (Aegis Flask, Hearth Ward), up to its cap of one held. False when one is held. */
+  private addWard(): boolean {
+    if (this.combat.ward >= TREE_RULES.wardCap) return false;
+    this.combat.ward += 1;
+    return true;
   }
 
   /** The wanderer's look (T-044): today's wanderer until a character is made. */
@@ -638,9 +711,12 @@ export class Game {
     return CLASS_LEANS[this.heroLook.cls];
   }
 
-  /** The class skill (T-048, D-039): a save made before characters carries the Blade's. */
+  /**
+   * The skill in slot 1 (T-076): the class skill (T-048, D-039; a save made before characters carries the Blade's)
+   * until the tree puts another learned root there.
+   */
   private get skillId(): SkillId {
-    return skillOf(this.heroLook.cls);
+    return slottedSkill(this.save.character.tree, this.heroLook.cls);
   }
 
   private has(relic: string): boolean {
@@ -812,6 +888,7 @@ export class Game {
       this.defeatSeq = null;
       this.pc.clearActionsOnEnter();
       this.skills.clear();
+      this.treeFx.clear();
       this.traps.clearReturningOnEnter();
       this.feel.reset();
       const x = this.area.spawns[spawn] ?? this.area.spawns.start ?? this.area.spawns.entry ?? 48;
@@ -995,6 +1072,7 @@ export class Game {
       else if (a === 'map') this.openMap();
       else if (a === 'help') this.openHelp();
       else if (a === 'bag' && this.panelKind === 'bag') this.ui.closePanel();
+      else if (a === 'tree' && this.panelKind === 'tree') this.ui.closePanel();
       return;
     }
     if (this.ui.busy) {
@@ -1014,6 +1092,7 @@ export class Game {
     else if (a === 'map') this.openMap();
     else if (a === 'help') this.openHelp();
     else if (a === 'bag') this.openBag();
+    else if (a === 'tree') this.openTree();
     else if (a === 'slotNext') this.hand.bag.cycle(1);
     else if (a === 'slotPrev') this.hand.bag.cycle(-1);
   }
@@ -1027,7 +1106,7 @@ export class Game {
       if (f.pressed.has('menu')) this.ui.closePanel();
       else if (f.pressed.has('b')) this.onAction('back');
       else if (f.pressed.has('view')) this.onAction('map');
-      else this.ui.padNav(f);
+      else if (this.panelKind !== 'tree' || !this.treePad(f)) this.ui.padNav(f);
       return;
     }
     // Menu pauses, over a dialogue too, like the HUD Menu button.
@@ -1160,6 +1239,7 @@ export class Game {
     this.resting = PLAYER_HEALTH.shrineRestDuration;
     this.pc.facing = this.player.x + this.player.w / 2 < e.x ? 1 : -1;
     this.combat.hp = this.maxHp;
+    this.treeFx.recharge();
     if (e.id) this.checkpoint = { area: this.area.id, spawn: e.id };
     sfx('shrine');
     for (let i = 0; i < 16; i++)
@@ -1208,6 +1288,12 @@ export class Game {
   private levelUp(level: number, levels: number): void {
     this.levelUpT = 0;
     sfx('levelup');
+    // T-076: Last Stand is ready again, and the respec price eases one step per level (saved only if it moved).
+    this.treeFx.recharge();
+    if (this.save.character.tree.respecs > 0) {
+      decayRespecs(this.save.character.tree, levels);
+      this.writeSave();
+    }
     if (!this.combat.dying && !this.defeatSeq && this.combat.hp > 0)
       this.combat.hp = Math.min(this.maxHp, this.combat.hp + LEVELUP_FX.hearts * levels);
     const p = this.player;
@@ -1216,14 +1302,18 @@ export class Game {
     const n = this.reduced ? Math.ceil(LEVELUP_FX.embers / 2) : LEVELUP_FX.embers;
     for (let i = 0; i < n; i++)
       this.fx.emit(x + (Math.random() - 0.5) * 16, y - Math.random() * 6, (Math.random() - 0.5) * 14, -28 - Math.random() * 26, 1 + Math.random() * 0.5, i % 2 ? '#fff6dc' : '#f6b462', 1, 0);
-    this.hud.levelUp(level, levels, LEVELUP_FX.note * 1000);
+    // The first level ever says where its point is spent (T-076).
+    const d = this.promptDevice;
+    const hint = level - levels <= 1 ? (d === 'gamepad' ? TREE_TEXT.firstLevelPad : d === 'touch' ? TREE_TEXT.firstLevelTouch : TREE_TEXT.firstLevel) : '';
+    this.hud.levelUp(level, levels, LEVELUP_FX.note * 1000, hint);
   }
 
   /** The XP bar's state (T-075): null until any XP has been earned. */
-  private xpHud(): { level: number; fill: number; points: number } | null {
+  private xpHud(): { level: number; fill: number; points: number; key: string } | null {
     if (this.save.progress.xp.total <= 0) return null;
     const x = xpProgress(this.save);
-    return { level: x.level, fill: Math.floor(x.frac * XP_BAR_W), points: pointsAvailable(this.save) };
+    const d = this.promptDevice;
+    return { level: x.level, fill: Math.floor(x.frac * XP_BAR_W), points: pointsAvailable(this.save), key: d === 'gamepad' ? 'LS' : d === 'touch' ? '' : 'P' };
   }
 
   private openContent(req: PanelRequest, onClose?: () => void): void {
@@ -1354,6 +1444,16 @@ export class Game {
 
   private onPanelClick(e: MouseEvent): void {
     const t = e.target as HTMLElement;
+    if (this.panelKind === 'tree') {
+      if (t.closest('[data-tree-close]')) this.ui.closePanel();
+      else if (t.closest('[data-respec]')) this.treeRespec();
+      else if (t.closest('[data-tree-slot]')) this.treeSlot(t.closest<HTMLElement>('[data-tree-slot]')!.dataset.treeSlot!);
+      else {
+        const id = t.closest<HTMLElement>('[data-node]')?.dataset.node;
+        if (id) this.treePress(id);
+      }
+      return;
+    }
     if (this.panelKind === 'bag') {
       const v = this.bagView;
       const tab = t.closest<HTMLElement>('[data-tab]')?.dataset.tab;
@@ -1439,7 +1539,10 @@ export class Game {
     if (pause && this.panelKind === 'pause') {
       const what = pause.dataset.pause;
       if (what === 'resume') this.ui.closePanel();
-      else if (what === 'settings' || what === 'controls') this.showPause(what);
+      else if (what === 'skills') {
+        this.ui.closePanel();
+        this.openTree();
+      } else if (what === 'settings' || what === 'controls') this.showPause(what);
       else if (what === 'back') this.showPause('main', this.pauseView);
       else if (what === 'title') this.exit();
       return;
@@ -1659,6 +1762,205 @@ export class Game {
     this.panelKind = 'bag';
     wire();
     sfx('open');
+  }
+
+  // ── The skill tree (T-076, D-058) ─────────────────────────────────────
+  /** What the tree screen shows, gathered from the save and the aggregate. */
+  private treeScreen(): TreeScreen {
+    const c = this.save.character;
+    const cls = this.heroLook.cls;
+    const x = xpProgress(this.save);
+    return {
+      tree: c.tree,
+      cls,
+      points: pointsAvailable(this.save),
+      level: x.level,
+      into: x.into,
+      need: x.need,
+      souls: c.souls,
+      atShrine: this.near?.kind === 'shrine',
+      respecPrice: respecPrice(c.tree),
+      spent: spentPoints(c.tree, cls),
+      device: this.promptDevice,
+      seen: this.save.progress.xp.firstKills,
+      mods: this.mods,
+      modsWith: (id) => {
+        const ranks = { ...c.tree.ranks, [id]: (c.tree.ranks[id] ?? 0) + 1 };
+        return computeMods({ relics: c.relics, lean: this.lean, ranks, windBlessing: this.blessing === 'wind' });
+      },
+    };
+  }
+
+  /** Opens the skill tree (P, LS, or Skills in the pause menu), or redraws it while open. */
+  private openTree(note?: string): void {
+    const wire = () => {
+      const root = this.ui.root.querySelector<HTMLElement>('[data-tree]');
+      if (!root) return;
+      wireTree(
+        root,
+        (id) => {
+          this.treeView.focus = id;
+          return infoHtml(this.treeScreen(), id, this.treeView);
+        },
+        (id) => this.treeSlot(id),
+        (dir) => this.treeMove(dir),
+        (dir) => this.treeBranch(dir),
+      );
+    };
+    if (note !== undefined) this.treeView.note = note;
+    if (this.panelKind === 'tree') {
+      this.ui.replacePanel(renderTree(this.treeScreen(), this.treeView));
+      wire();
+      this.focusNode(this.treeView.focus);
+      return;
+    }
+    if (this.ui.panelOpen || this.transitioning || this.defeatSeq) return;
+    const s = this.treeScreen();
+    this.treeView = newTreeView();
+    this.treeView.focus = firstFocus(s, this.treeView, CLASS_BRANCH[s.cls]);
+    this.loop.stop();
+    this.input.uiCapture = true;
+    this.input.clear();
+    this.mouseUse = false;
+    this.ui.openPanel(renderTree(s, this.treeView), () => this.resume());
+    this.panelKind = 'tree';
+    wire();
+    this.focusNode(this.treeView.focus);
+    sfx('open');
+  }
+
+  private focusNode(id: string | null): void {
+    if (id) this.ui.root.querySelector<HTMLElement>(`[data-node="${CSS.escape(id)}"]`)?.focus();
+  }
+
+  /**
+   * The ranks changed: the aggregate rebuilds and the hearts follow (`heartsAfter`): a heart learned comes full, one
+   * taken back this visit goes again, and a respec only clamps, so learning and taking back never heals.
+   */
+  private treeChanged(before: number, how: 'learn' | 'refund' | 'respec'): void {
+    this.treeRev++;
+    this.combat.hp = heartsAfter(this.combat.hp, before, this.maxHp, how);
+    this.writeSave();
+    this.saves.flush();
+  }
+
+  /**
+   * Enter, A or a click on a node (`pressNode`): learns the next rank while one can be learned, then takes back every
+   * rank learned this visit, so a two-rank node goes 0 → 1 → 2 → 0.
+   */
+  private treePress(id: string): void {
+    const node = treeNode(id);
+    if (!node) return;
+    const v = this.treeView;
+    v.focus = id;
+    v.armed = false;
+    const name = NODE_TEXT[id].name;
+    const before = this.maxHp;
+    const r = pressNode(this.save.character.tree, this.heroLook.cls, id, pointsAvailable(this.save), v.pending);
+    if (r === 'learned' || r === 'refunded') {
+      this.treeChanged(before, r === 'learned' ? 'learn' : 'refund');
+      sfx(r === 'learned' ? 'learn' : 'select');
+      this.openTree(r === 'learned' ? TREE_TEXT.learned(name) : TREE_TEXT.refunded(name));
+      return;
+    }
+    const why =
+      r === 'needed'
+        ? TREE_TEXT.needed
+        : r === 'soon'
+          ? (NODE_TEXT[id].soon ?? TREE_TEXT.soon)
+          : r === 'locked'
+            ? TREE_TEXT.locked
+            : r === 'poor'
+              ? TREE_TEXT.poor
+              : r === 'max'
+                ? TREE_TEXT.notPending
+                : '';
+    this.openTree(why);
+  }
+
+  /** 1, X or the info pane's button: the root goes into slot 1. */
+  private treeSlot(id: string): void {
+    const node = treeNode(id);
+    if (!node) return;
+    this.treeView.armed = false;
+    if (setSlot(this.save.character.tree, this.heroLook.cls, id)) {
+      this.writeSave();
+      sfx('select');
+      this.openTree(TREE_TEXT.slottedNote(NODE_TEXT[id].name));
+    } else this.openTree(node.tier === 1 && node.root ? TREE_TEXT.slotLearn : TREE_TEXT.notAbility);
+  }
+
+  /**
+   * The respec (spec §5): only at a shrine, for souls; every point back and the slots to the class's own. The first
+   * press only arms it (the button then asks for a second press), so a stray press never spends souls.
+   */
+  private treeRespec(): void {
+    const c = this.save.character;
+    const cls = this.heroLook.cls;
+    const v = this.treeView;
+    if (this.near?.kind !== 'shrine') return this.openTree(TREE_TEXT.respecAway);
+    if (spentPoints(c.tree, cls) <= 0) return this.openTree(TREE_TEXT.respecNone);
+    const price = respecPrice(c.tree);
+    if (c.souls < price) return this.openTree(TREE_TEXT.respecPoor(price));
+    if (!v.armed) {
+      v.armed = true;
+      sfx('select');
+      // The redraw puts the focus on the armed button (data-autofocus), so a second A or Enter confirms.
+      this.openTree(TREE_TEXT.respecArmed(price));
+      return;
+    }
+    v.armed = false;
+    const before = this.maxHp;
+    c.souls -= price;
+    respec(c.tree);
+    c.tree.respecs++;
+    v.pending = {};
+    this.treeChanged(before, 'respec');
+    sfx('shrine');
+    this.openTree(TREE_TEXT.respecDone(price));
+  }
+
+  /** The pad on the tree screen: LS closes, X slots, LB/RB jump between branches, ← → walk like ↑ ↓. */
+  private treePad(f: PadFrame): boolean {
+    if (f.pressed.has('ls')) {
+      this.ui.closePanel();
+      return true;
+    }
+    const at = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-node]')?.dataset.node;
+    if (f.pressed.has('x')) {
+      if (at) this.treeSlot(at);
+      return true;
+    }
+    if (f.pressed.has('lb') || f.pressed.has('rb')) {
+      this.treeBranch(f.pressed.has('rb') ? 1 : -1);
+      return true;
+    }
+    if (f.nav === 'left' || f.nav === 'right') {
+      this.treeMove(f.nav === 'right' ? 1 : -1);
+      return true;
+    }
+    return false;
+  }
+
+  /** LB/RB or Q/E: the first node of the next (1) or previous (-1) branch, the hybrids last. */
+  private treeBranch(dir: 1 | -1): void {
+    const at = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-node]')?.dataset.node;
+    const order: NodeBranch[] = [...TREE_RULES.branches, 'hybrid'];
+    const here = order.indexOf((at && treeNode(at)?.branch) || CLASS_BRANCH[this.heroLook.cls]);
+    const next = order[(here + dir + order.length) % order.length];
+    const first = TREE.find((n) => n.branch === next);
+    if (first) this.focusNode(first.id);
+  }
+
+  /** ← →: the node beside (`nearestNode`); from anything else, or with nothing that way, the focus order. */
+  private treeMove(dir: 1 | -1): void {
+    const frame = this.ui.root.querySelector<HTMLElement>('.g-panel-frame');
+    if (!frame) return;
+    const from = document.activeElement as HTMLElement | null;
+    const tree = frame.querySelector<HTMLElement>('[data-tree]');
+    const beside = from && tree?.contains(from) && from.matches('[data-node], [data-respec], [data-tree-close]') ? nearestNode(tree, from, dir) : null;
+    if (beside) beside.focus();
+    else if (!from?.matches('[data-node], [data-respec], [data-tree-close]')) moveFocus(frame, dir, '.g-panel-close, .g-panel-body');
   }
 
   /** Strikes non-foe breakables (urns, hollow wall, Aurelheim barricades) after foes. */
@@ -2187,6 +2489,8 @@ export class Game {
       const hit = f.attackBox();
       if (hit && overlap(hit, this.combat.hurtBox())) this.combat.hurtPlayer(f.damage, f.x);
     }
+    // The tree's keywords (T-076): Burn ticks, the dash's blade, burning ground, motes and Edge, before kills are paid.
+    this.treeFx.update(sdt, this.foes, this.api, this.cam.x - 40, this.cam.x + this.r.w + 40, this.combat.hurtBox());
     // Kill XP (T-075): one scan after every way a foe can die this frame (blade, skills, bolts, hazards), each foe
     // paid once. The table is keyed by the foe's kind, so this never reads Aurelheim's data.
     for (const f of this.foes) {
@@ -2266,7 +2570,7 @@ export class Game {
   private skillHud(): { id: SkillId; name: string; key: string; left: number } {
     const id = this.skillId;
     const d = this.promptDevice;
-    return { id, name: SKILLS[id].name, key: d === 'gamepad' ? 'LB' : d === 'touch' ? '' : 'R', left: this.pc.skillCd / SKILL_RULES.cooldown };
+    return { id, name: SKILLS[id].name, key: d === 'gamepad' ? 'LB' : d === 'touch' ? '' : 'R', left: this.pc.skillCd / this.pc.cooldownOf(id) };
   }
 
   private clampCam(x: number): number {

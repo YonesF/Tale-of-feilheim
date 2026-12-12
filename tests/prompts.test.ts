@@ -75,27 +75,28 @@ test('the controls list keeps its keyboard and touch rows and gives a gamepad it
     ['Space, Z or K', 'Jump (W / ↑ also jumps when nothing is nearby)'],
     ['J or X', 'Strike with your blade'],
     ['L, C or Shift', 'Dash, also in mid-air — attacks pass through you while dashing'],
-    ['R', 'Your class skill; it recharges in five seconds'],
+    ['R', 'The skill in slot 1, your class skill until you slot another; it recharges in five seconds or less'],
     ['Hold the left mouse button, or F', 'Use the item in your hand where the cursor points: dig with a pick, place a block (F aims ahead; ↑ or ↓ aim up or down)'],
     ['1–9 or the mouse wheel', 'Choose a hotbar slot'],
     ['I', 'Bag and crafting'],
+    ['P', 'Skill tree: spend skill points'],
     ['E, Enter or ↑', 'Talk, read, open, enter, rest'],
     ['M', 'Map and fast travel'],
     ['H', 'This help'],
-    ['Esc', 'Close a panel, or pause: settings, controls and the title screen'],
+    ['Esc', 'Close a panel, or pause: skills, settings, controls and the title screen'],
   ]);
   assert.deepEqual(controlRows('touch'), [
     ['◀ ▶', 'Walk'],
     ['Jump', 'Jump'],
     ['Strike', 'Swing your blade'],
     ['Dash', 'Dash, also in mid-air — attacks pass through you while dashing'],
-    ['Skill', 'Your class skill; it recharges in five seconds'],
+    ['Skill', 'The skill in slot 1, your class skill until you slot another; it recharges in five seconds or less'],
     ['Act', 'Talk, read, open, enter, rest'],
-    ['Menu', 'Pause: settings, controls and the title screen'],
+    ['Menu', 'Pause: skills, settings, controls and the title screen'],
   ]);
   assert.deepEqual(
     controlRows('gamepad').map(([k]) => k),
-    ['Left stick or D-pad', 'A', 'X', 'B, RB or RT', 'LB', 'LT, aimed with the right stick', 'D-pad ↑ ↓', 'Press the right stick', 'Y', 'View', 'Menu', 'In menus'],
+    ['Left stick or D-pad', 'A', 'X', 'B, RB or RT', 'LB', 'LT, aimed with the right stick', 'D-pad ↑ ↓', 'Press the right stick', 'Press the left stick', 'Y', 'View', 'Menu', 'In menus'],
   );
 });
 

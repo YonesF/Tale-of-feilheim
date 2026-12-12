@@ -154,6 +154,8 @@ export const PAD_ACTIONS: Readonly<Partial<Record<PadButton, Action>>> = Object.
   up: 'slotPrev',
   down: 'slotNext',
   rs: 'bag',
+  // The left stick's click opens the skill tree (T-076); RB stays a dash.
+  ls: 'tree',
   view: 'map',
   left: 'left',
   right: 'right',

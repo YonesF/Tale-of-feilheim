@@ -51,7 +51,7 @@ export const art = {
     "h": 9
   },
   "atlas": {
-    "url": "./art/atlas.png?v=4334e257",
+    "url": "./art/atlas.png?v=8c305328",
     "w": 512,
     "h": 648
   }

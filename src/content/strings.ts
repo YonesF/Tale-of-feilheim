@@ -1,0 +1,111 @@
+/**
+ * The string table (TD-007, first slice; T-076): the skill tree's text, kept out of the screen's templates so it can
+ * be translated later without touching code. Each node has its name, its flavour line and one line per rank saying
+ * what the node does at that rank (whole, not just the change), which the info pane shows as "now → next".
+ *
+ * Only the tree's text lives here so far; the rest of the game's text moves in later slices (TD-007).
+ */
+export interface NodeText {
+  name: string;
+  line: string;
+  /** What the node does at rank 1, 2, … (each line whole). */
+  ranks: readonly string[];
+  /** For an ability built in a later step: what it will do. */
+  soon?: string;
+}
+
+export const NODE_TEXT: Readonly<Record<string, NodeText>> = Object.freeze({
+  'rising-arc': { name: 'Rising Arc', line: 'The crescent over your head.', ranks: ['A crescent up over your head: 2 damage, foes thrown back. Recharges in 5 s.'] },
+  'keen-edge': { name: 'Keen Edge', line: 'Skeletons fall in two cuts.', ranks: ['Your second chain swing deals +1.', 'Every chain swing deals +1.'] },
+  'high-crescent': {
+    name: 'High Crescent',
+    line: 'Cut them into the air.',
+    ranks: ['The Rising Arc deals 3.', 'The Rising Arc deals 3, recharges in 3.5 s and launches foes, which Exposes them.'],
+  },
+  'opening-strike': { name: 'Opening Strike', line: 'Strike where the guard fell.', ranks: ['Blade hits on an Exposed foe deal +1, with a gold flash.'] },
+  'third-cut': { name: 'Third Cut', line: 'Two cuts, then the hammer.', ranks: ['A third chain swing: a heavy crescent, +1 over the second, that throws foes back and Exposes them.'] },
+  'iron-gyre': { name: 'Iron Gyre', line: 'A spinning ring of steel.', ranks: ['A spin that strikes twice around you.'], soon: 'A spin that strikes twice around you. Coming soon.' },
+  'duelists-oath': {
+    name: "Duelist's Oath",
+    line: 'Keep the rhythm.',
+    ranks: ['Blade hits within 1.5 s of the last build Edge (3 pips); at full Edge your blade deals +1. A blow taken clears it. One heart fewer.'],
+  },
+  'phantom-step': { name: 'Phantom Step', line: 'The phantom cuts your path.', ranks: ['A long dash nothing can touch; your phantom cuts every foe you passed for 1. Recharges in 5 s.'] },
+  'fleet-foot': { name: 'Fleet Foot', line: 'Faster feet, sooner dashes.', ranks: ['Run 5% faster; the dash recharges 15% sooner.', 'Run 10% faster; the dash recharges 28% sooner.'] },
+  'long-shadow': { name: 'Long Shadow', line: 'The echo strikes twice.', ranks: ['The Phantom Step goes a third further.', 'The Phantom Step goes a third further, and the phantom cuts the path twice.'] },
+  'close-call': {
+    name: 'Close Call',
+    line: 'Dodge late, strike true.',
+    ranks: ['A blow that meets your dash: skill recharge −1.5 s, and every foe in sight is Exposed for 1 s. Once per dash.'],
+  },
+  'second-wind': { name: 'Second Wind', line: 'Dash twice in the air.', ranks: ['One more dash in the air.'] },
+  'lingering-shade': { name: 'Lingering Shade', line: 'A shade fights beside you.', ranks: ['A shade that repeats your swings.'], soon: 'A shade that repeats your swings for 3 s. Coming soon.' },
+  'gale-dancer': { name: 'Gale Dancer', line: 'Your dash is a blade.', ranks: ['Your dash deals 1 to every foe it passes, once a second each. The dash recharges 0.15 s slower.'] },
+  'ember-bolt': { name: 'Ember Bolt', line: 'A bolt that bursts.', ranks: ['A bolt of flame that bursts on the first foe for 2. Recharges in 5 s.'] },
+  'kindled-will': { name: 'Kindled Will', line: 'Every art burns hotter.', ranks: ['Every skill hit deals +1.', 'Every skill hit deals +1, and every skill recharges 1 s sooner.'] },
+  'twin-bolt': { name: 'Twin Bolt', line: 'Two embers, one breath.', ranks: ['The burst also deals 1 to foes close by.', 'The burst splashes, and a second bolt follows for 1.'] },
+  scorch: { name: 'Scorch', line: 'Fire that lingers.', ranks: ['Every Ember hit sets the foe burning: 1 damage a second, twice.'] },
+  'cinder-feast': { name: 'Cinder Feast', line: 'Feed on the flame.', ranks: ['A foe killed by fire leaves a mote that heals 1 heart, once every 20 s.'] },
+  'kindling-pillar': { name: 'Kindling Pillar', line: 'Fire from the floor.', ranks: ['A pillar of fire ahead of you.'], soon: 'A pillar of fire that erupts ahead of you. Coming soon.' },
+  wildfire: { name: 'Wildfire', line: 'One spark takes the room.', ranks: ['A foe killed by fire sets every foe near it burning, and Burn lasts 3 s. Every skill recharges 1 s slower.'] },
+  'shield-bash': { name: 'Shield Bash', line: 'Charge behind the shield.', ranks: ['A charge behind your guard: 1 damage and a 1.2 s stun. Recharges in 5 s.'] },
+  'stout-heart': { name: 'Stout Heart', line: 'One more heart.', ranks: ['One more heart.', 'Two more hearts.'] },
+  'iron-bash': { name: 'Iron Bash', line: 'Through the line.', ranks: ['The bash stuns for 1.8 s.', 'The bash stuns for 1.8 s and carries through the first foe to the second.'] },
+  'aegis-flask': { name: 'Aegis Flask', line: 'Every flask a shield.', ranks: ['An ember flask also grants a ward heart.'] },
+  'ward-riposte': { name: 'Ward Riposte', line: 'The shield answers.', ranks: ['When your guard or a ward heart takes a blow, a pulse deals 1 and stuns foes near you. Once a second.'] },
+  'warding-bell': { name: 'Warding Bell', line: 'Ring the blows back.', ranks: ['A bell that turns blows aside.'], soon: 'A bell that turns every blow aside, then rings them back. Coming soon.' },
+  'last-stand': {
+    name: 'Last Stand',
+    line: 'Not yet.',
+    ranks: ['A blow that would fell you leaves you at 1 heart and stuns foes near you. Recharges at a shrine or a level. You run 5% slower.'],
+  },
+  'drawing-cut': { name: 'Drawing Cut', line: 'Strike out of the wind.', ranks: ['The first swing within 0.4 s after a dash deals +1.'] },
+  'cinder-wake': { name: 'Cinder Wake', line: 'Your path catches fire.', ranks: ['Your dash leaves burning ground that sets foes burning.'] },
+  'hearth-ward': { name: 'Hearth Ward', line: 'Burning foes shield you.', ranks: ['A foe killed by fire grants a ward heart, once every 12 s.'] },
+  'anvil-strike': { name: 'Anvil Strike', line: 'Bash, then hammer.', ranks: ['A blade hit on a stunned foe stuns it 0.4 s longer and takes 0.5 s off your skill.'] },
+});
+
+/** The tree screen's own words. */
+export const TREE_TEXT = Object.freeze({
+  title: 'Skills',
+  branch: { blade: 'Blade', wind: 'Wind', ember: 'Ember', bulwark: 'Bulwark', hybrid: 'Hybrids' },
+  kind: { ability: 'Skill', stat: 'Stat', upgrade: 'Upgrade', notable: 'Notable', keystone: 'Keystone', root: 'Root skill', hybrid: 'Hybrid keystone' },
+  points: (n: number) => (n === 1 ? '1 point' : `${n} points`),
+  level: (n: number) => `Lv ${n}`,
+  souls: (n: number) => `${n} souls`,
+  rank: (r: number, of: number) => `Rank ${r}/${of}`,
+  cost: (n: number) => (n === 1 ? 'Costs 1 point' : `Costs ${n} points`),
+  free: 'Free (class skill)',
+  now: 'Now',
+  next: 'Next',
+  learn: 'Learn',
+  maxed: 'Fully learned',
+  needs: (n: number, branch: string) => `Needs ${n} owned in ${branch}`,
+  soon: 'Coming soon',
+  pending: 'Learned this visit: choose it again to take it back',
+  pendingMore: (rank: number) => `Learned this visit: choose it again for rank ${rank}, once more to take it all back`,
+  slotted: 'In slot 1',
+  setSlot: 'Set as slot 1',
+  respec: (n: number) => `Respec · ${n} souls`,
+  respecAway: 'Respec: at a shrine',
+  respecNone: 'Nothing to unlearn',
+  respecSure: (n: number) => `Press again: respec for ${n} souls`,
+  respecArmed: (n: number) => `A respec takes back every point for ${n} souls. Press Respec again to do it.`,
+  close: 'Close',
+  learned: (name: string) => `Learned ${name}.`,
+  refunded: (name: string) => `Took back ${name}.`,
+  poor: 'Not enough points yet.',
+  locked: 'Locked: own more of this branch first.',
+  needed: 'Other skills you hold need this one.',
+  notPending: 'Learned before this visit: a respec at a shrine takes it back.',
+  slottedNote: (name: string) => `${name} is in slot 1.`,
+  notAbility: 'Only a skill goes in a slot.',
+  slotLearn: 'Learn it first, then put it in slot 1.',
+  respecDone: (n: number) => `Every point is back. The respec cost ${n} souls.`,
+  respecPoor: (n: number) => `A respec costs ${n} souls.`,
+  firstLevel: 'Skill point! Press P',
+  firstLevelPad: 'Skill point! Press LS',
+  firstLevelTouch: 'Skill point! Pause, then Skills',
+  pipKey: (n: number, key: string) => (key ? `+${n} · ${key}` : `+${n}`),
+  breakpoint: (foe: string, a: number, b: number, what: string) => `${foe}: ${a}→${b} ${what}`,
+});

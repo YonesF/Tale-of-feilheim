@@ -70,6 +70,14 @@ export abstract class Foe {
     return false;
   }
 
+  /**
+   * Launched by High Crescent II (T-076): thrown back as by `stagger`, and up at `vy` (px/s) where the foe has a body
+   * that can leave the ground. Returns whether it was thrown at all.
+   */
+  launch(dir: number, vx: number, _vy: number): boolean {
+    return this.stagger(dir, vx);
+  }
+
   abstract hurtbox(): Box | null;
   /** The live part of an attack, if one is happening this frame. */
   attackBox(): Box | null {
@@ -264,6 +272,12 @@ export class Skeleton extends Foe {
     this.b.vx = dir * vx;
     this.facing = -dir;
     this.poise = SKELETON.hit.poiseCooldown;
+    return true;
+  }
+
+  launch(dir: number, vx: number, vy: number): boolean {
+    if (!this.stagger(dir, vx)) return false;
+    this.b.vy = -vy;
     return true;
   }
 

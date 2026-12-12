@@ -835,11 +835,12 @@ async function run(): Promise<void> {
       expect(s.kind === 'pause' && s.view === 'main' && !s.running, `Esc did not pause (${JSON.stringify(s)})`);
       expect((await focused()) === 'resume', `focus did not start on Resume (${await focused()})`);
       const walk: string[] = [];
-      for (let i = 0; i < 4; i++) {
+      // Skills (T-076) sits under Resume.
+      for (let i = 0; i < 5; i++) {
         await press('ArrowDown');
         walk.push(await focused());
       }
-      expect(walk.join() === 'settings,controls,title,resume', `ArrowDown walked ${walk.join()}`);
+      expect(walk.join() === 'skills,settings,controls,title,resume', `ArrowDown walked ${walk.join()}`);
       await press('ArrowUp');
       expect((await focused()) === 'title', `ArrowUp from Resume reached ${await focused()}`);
       await press('ArrowUp');
@@ -1164,7 +1165,9 @@ async function run(): Promise<void> {
         expect(await ring(), 'no focus ring on Resume');
         // The d-pad walks the list, A chooses, RB and LB switch tabs, and ◀ ▶ change controls.
         await tapPad('down');
-        expect((await focused()) === 'settings' && (await ring()), `d-pad down from Resume reached ${await focused()}, ring ${await ring()}`);
+        expect((await focused()) === 'skills', `d-pad down from Resume reached ${await focused()}, not Skills (T-076)`);
+        await tapPad('down');
+        expect((await focused()) === 'settings' && (await ring()), `d-pad down from Skills reached ${await focused()}, ring ${await ring()}`);
         await tapPad('a');
         s = await pauseState();
         expect(s.view === 'settings' && (await focused()) === 'sound', `A on Settings gave view ${s.view}, focus ${await focused()}`);
@@ -1197,7 +1200,7 @@ async function run(): Promise<void> {
         await tapPad('down');
         await tapPad('a');
         const rows = await cdp.evaluate<string[]>(`[...document.querySelectorAll('[data-pause-view="controls"] .g-keys dt')].map((d) => d.textContent ?? '')`);
-        expect(rows.join('|') === 'Left stick or D-pad|A|X|B, RB or RT|LB|LT, aimed with the right stick|D-pad ↑ ↓|Press the right stick|Y|View|Menu|In menus' && (await focused()) === 'back', `Controls on a gamepad: ${rows.join('|')}, focus ${await focused()}`);
+        expect(rows.join('|') === 'Left stick or D-pad|A|X|B, RB or RT|LB|LT, aimed with the right stick|D-pad ↑ ↓|Press the right stick|Press the left stick|Y|View|Menu|In menus' && (await focused()) === 'back', `Controls on a gamepad: ${rows.join('|')}, focus ${await focused()}`);
         await tapPad('b');
         expect((await pauseState()).view === 'main' && (await focused()) === 'controls', `B in Controls left focus on ${await focused()}`);
         await tapPad('b');
@@ -1229,12 +1232,16 @@ async function run(): Promise<void> {
         };
         await key('Escape', 27);
         await key('ArrowDown', 40);
+        await key('ArrowDown', 40);
         await key('Enter', 13);
         expect((await focused()) === 'sound' && (await ring()), `no ring on the chosen Sound tab from the keyboard (focus ${await focused()})`);
         await key('Escape', 27);
         await key('Escape', 27);
         expect((await pauseState()).kind === null, `Esc twice did not step back and resume (${JSON.stringify(await pauseState())})`);
-        // The left stick's click does nothing in play (LB would cast the class skill), so only the device changes.
+        // The left stick's click opens the skill tree and closes it again (T-076; LB would cast the class skill), so only
+        // the device changes.
+        await tapPad('ls');
+        expect((await pauseState()).kind === 'tree', `LS did not open the skill tree (${JSON.stringify(await pauseState())})`);
         await tapPad('ls');
         expect((await hint()) === 'Y — Talk · Old Wanderer', `after a pad press the hint reads "${await hint()}"`);
 

@@ -20,6 +20,7 @@ import type { Box, World } from '../src/game/combat/types.ts';
 import { PlayerController, type PlayerHost } from '../src/game/systems/player.ts';
 import { PlayerCombat, type CombatHost } from '../src/game/systems/combat.ts';
 import { ClassSkills } from '../src/game/systems/skills.ts';
+import { computeMods, NO_LEAN, type Mods } from '../src/game/systems/mods.ts';
 import { FRAMES } from '../src/generated/atlas.ts';
 import { skillFxSprites } from '../scripts/art/skill-fx.ts';
 import type { Sfx } from '../src/scripts/sound.ts';
@@ -55,7 +56,11 @@ interface Rig {
   run(seconds: number): void;
 }
 
-function makeRig(skill: SkillId | null, opts: { x?: number; cols?: number; facing?: number } = {}): Rig {
+/** An urn the rig's breakables stand for. */
+const URN = { urn: true };
+
+/** `mods`: the tree's aggregate for the skills; `urn`: every strike on breakables breaks one urn (it joins the attack's `hit`). */
+function makeRig(skill: SkillId | null, opts: { x?: number; cols?: number; facing?: number; mods?: Mods; urn?: boolean } = {}): Rig {
   const map = makeMap(opts.cols);
   const sfx: Sfx[] = [];
   const breakables: Box[] = [];
@@ -113,7 +118,11 @@ function makeRig(skill: SkillId | null, opts: { x?: number; cols?: number; facin
     stop: (s) => feel.stop(s),
     shake: (a) => feel.shake(a),
     solidAt: world.solidAt,
-    strikeBreakables: (box) => void breakables.push(box),
+    strikeBreakables: (box, a) => {
+      breakables.push(box);
+      if (opts.urn) a.hit.add(URN);
+    },
+    ...(opts.mods ? { mods: () => opts.mods! } : {}),
   });
   const registry = new FoeRegistry(FEILHEIM_FOES);
   let pressed = new Set<Action>();
@@ -329,6 +338,19 @@ test('the Shield Bash charges about three tiles and stops on the first foe: 1 da
   empty.run(SHIELD_BASH.doneAt + 0.1);
   const charge = (SHIELD_BASH.chargeEnd - SHIELD_BASH.windup) * SHIELD_BASH.speed;
   assert.ok(Math.abs(empty.cx() - e0 - charge) <= 6, `charged ${empty.cx() - e0}px`);
+});
+
+test('Iron Bash II carries through the first foe even when the charge broke an urn first (the T-076 review)', () => {
+  const mods = computeMods({ relics: [], lean: NO_LEAN, ranks: { 'iron-bash': 2 }, windBlessing: false });
+  const r = makeRig('shield-bash', { mods, urn: true });
+  const x0 = r.cx();
+  const foe = r.spawn('skeleton', x0 + 40);
+  const next = r.spawn('skeleton', x0 + 60);
+  r.frame(['skill']);
+  while (r.pc.skill && !r.pc.skill.fired) r.frame();
+  assert.equal(foe.hp, 2, 'the first foe is struck');
+  assert.equal(next.hp, 2, 'and the bash goes on to the second');
+  assert.equal(r.pc.skill?.foes, 2);
 });
 
 test('a boss is struck by the Shield Bash but not stunned', () => {

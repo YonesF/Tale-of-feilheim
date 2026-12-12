@@ -59,6 +59,8 @@ export interface LootHost {
   readonly rng: Rng;
   /** A relic was claimed for the first time (T-075: its discovery XP). */
   relicClaimed?(id: string): void;
+  /** An ember flask was drunk (T-076: Aegis Flask grants a ward heart with it). */
+  flaskTaken?(): void;
 }
 
 export class Loot {
@@ -210,6 +212,7 @@ export class Loot {
         k.taken = true;
         this.combat.hp = Math.min(this.host.maxHp, this.combat.hp + PLAYER_HEALTH.flaskHeal + (this.host.flaskBonus?.() ?? 0));
         this.host.sfx('heal');
+        this.host.flaskTaken?.();
         for (let i = 0; i < 14; i++)
           this.host.emitParticle(pcx + (Math.random() - 0.5) * 10, p.y + p.h - Math.random() * 20, 0, -20 - Math.random() * 30, 0.9, i % 2 ? '#f6b462' : '#fde3a0', 1, 0);
       }

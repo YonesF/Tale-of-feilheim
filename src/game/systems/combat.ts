@@ -7,10 +7,11 @@
 import type { Body } from '../engine/physics.ts';
 import type { Feel } from '../engine/feel.ts';
 import { BLADE, PLAYER_BODY, PLAYER_HEALTH } from '../data/player.ts';
-import { RELICS } from '../data/relics.ts';
+import { TREE_FX } from '../data/tree.ts';
 import { overlap, type Box, type World } from '../combat/types.ts';
 import type { Foe } from '../combat/foes.ts';
-import type { PlayerAttack, PlayerController } from './player.ts';
+import { PlayerController, type PlayerAttack } from './player.ts';
+import { hostMods, strike, swingDamage, type Mods } from './mods.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 
 const SPARK = ['#f6f1e6', '#e3c891', '#fde3a0'] as const;
@@ -32,6 +33,28 @@ export interface CombatHost {
   strikeBreakables(box: Box, atk: PlayerAttack): void;
   /** The Shield Bash's guard (T-048): true when it turned this blow aside. Left out, nothing is blocked. */
   guard?(fromX: number): boolean;
+  /** The modifier aggregate (T-076, TD-016). Left out, it is built from `hasRelic`. */
+  mods?(): Mods;
+  /** The skill tree's keywords (T-076). Left out, no node does anything here. */
+  tree?: CombatTree;
+}
+
+/** What the skill tree's keywords add to the blade and to taking blows (T-076; `TreeEffects` in keywords.ts). */
+export interface CombatTree {
+  /** The blade's damage on `f` for swing `a`, before the boss cap (HP). */
+  bladeDamage(f: Foe, a: PlayerAttack): number;
+  /** The extra freeze an Opening Strike earns on `f` (s). */
+  extraStop(f: Foe): number;
+  /** A blade hit landed. */
+  bladeLanded(f: Foe, a: PlayerAttack, opening: boolean): void;
+  /** A blow touched the wanderer inside a dash's shield (Close Call). */
+  dodged(): void;
+  /** A guard or a ward heart took a blow (Ward Riposte). */
+  shielded(): void;
+  /** A blow got through. */
+  hurt(): void;
+  /** A blow would take the last heart: true if Last Stand saved you. */
+  lastStand(): boolean;
 }
 
 export class PlayerCombat {
@@ -91,12 +114,27 @@ export class PlayerCombat {
   }
 
   hurtPlayer(dmg: number, fromX: number): void {
-    if (!this.vulnerable) return;
-    if (this.host.guard?.(fromX)) return;
+    if (!this.vulnerable) {
+      // Close Call (T-076): a blow that meets the dash's shield, checked before the early return.
+      if (this.pc.dashShield > 0 && this.inv <= 0 && this.host.playerActive() && !this.host.returning) this.host.tree?.dodged();
+      return;
+    }
+    if (this.host.guard?.(fromX)) {
+      this.host.tree?.shielded();
+      return;
+    }
     const p = this.body;
-    if (this.ward > 0) this.ward--;
-    else this.hp = Math.max(0, this.hp - dmg);
-    this.inv = PLAYER_HEALTH.invulnerableDuration;
+    let saved = false;
+    if (this.ward > 0) {
+      this.ward--;
+      this.host.tree?.shielded();
+    } else if (this.hp - dmg <= 0 && this.host.tree?.lastStand()) {
+      // Last Stand (T-076): the blow leaves one heart.
+      this.hp = 1;
+      saved = true;
+    } else this.hp = Math.max(0, this.hp - dmg);
+    this.host.tree?.hurt();
+    this.inv = PLAYER_HEALTH.invulnerableDuration + (saved ? TREE_FX.lastStand.invulnerable : 0);
     this.hurtT = PLAYER_HEALTH.hurtStunDuration;
     this.pc.clearActionsOnHurt();
     const dir = Math.sign(p.x + p.w / 2 - fromX) || -this.pc.facing;
@@ -135,28 +173,37 @@ export class PlayerCombat {
     this.host.showDeathTitle('The ember gutters…', 'and is rekindled where you last rested');
   }
 
-  /** Resolves the blade against foes in view, then calls the host breakables hook. */
+  /**
+   * Resolves the blade against foes in view, then calls the host breakables hook. The damage comes from the modifier
+   * aggregate and the tree's keywords (T-076) and reaches the foe through the boss cap (`strike`).
+   */
   resolveBlade(foes: readonly Foe[], world: World, viewL: number, viewR: number): void {
     const a = this.pc.atk;
-    if (!a || a.t < BLADE.activeStart || a.t >= BLADE.activeEnd) return;
-    const box = this.pc.bladeBox(a.dir);
-    const dmg = this.host.hasRelic('bloodstone') ? RELICS.bloodstone.bladeDamage : BLADE.damage;
+    if (!a) return;
+    const w = PlayerController.swingTimes(a);
+    if (a.t < w.start || a.t >= w.end) return;
+    // The Third Cut strikes with the Rising Arc's crescent (T-076).
+    const box = a.n === 3 ? this.pc.arcBox(a.dir) : this.pc.bladeBox(a.dir);
+    const tree = this.host.tree;
+    const base = tree ? 0 : swingDamage(this.host.mods?.() ?? hostMods(this.host), a.n ?? 1);
     for (const f of foes) {
       if (a.hit.has(f) || f.x < viewL || f.x > viewR) continue;
       const hb = f.hurtbox();
       if (!hb || !overlap(box, hb)) continue;
-      if (!f.hit(dmg, a.dir, world)) continue;
+      const extra = tree ? tree.extraStop(f) : 0;
+      if (!strike(f, tree ? tree.bladeDamage(f, a) : base, a.dir, world)) continue;
       a.hit.add(f);
+      tree?.bladeLanded(f, a, extra > 0);
       const ix = Math.max(hb.x, Math.min(hb.x + hb.w, box.x + (a.dir > 0 ? 0 : box.w)));
       const iy = Math.max(hb.y, Math.min(hb.y + hb.h, box.y + box.h / 2));
-      this.impact(ix, iy, a.dir, f.dead ? 1 : f.isBoss ? 0.6 : f.kind === 'dummy' ? 0.3 : 0.5);
+      this.impact(ix, iy, a.dir, f.dead ? 1 : f.isBoss ? 0.6 : f.kind === 'dummy' ? 0.3 : 0.5, extra);
       if (f.kind !== 'dummy') a.struck = true;
     }
     this.host.strikeBreakables(box, a);
   }
 
-  private impact(x: number, y: number, dir: number, weight: number): void {
-    this.feel.stop(0.035 + weight * 0.045);
+  private impact(x: number, y: number, dir: number, weight: number, extraStop = 0): void {
+    this.feel.stop(0.035 + weight * 0.045 + extraStop);
     this.feel.shake(0.08 + weight * 0.16);
     this.host.sfx('hit');
     this.host.burst(x, y, 6 + Math.round(weight * 6), SPARK, 120 + weight * 60, 3, 0.35);

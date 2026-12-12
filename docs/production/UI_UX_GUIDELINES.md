@@ -66,6 +66,27 @@ checks: [T-046](../features/T-046-capes.md).
   the station stood by.
 - The HUD hotbar hides while any panel is open.
 
+### The skill tree (T-076, D-058)
+
+- One window, nothing to scroll at 1280 × 720 and up (`renderTree()` in `src/game/systems/tree-ui.ts`, styles under
+  `.g-tree` and `.g-tnode` in `src/game/game.css`), in the bag's pixel style: bevelled node slots on dark wells,
+  Jersey 10 titles, Pixel Operator text. Its words come from `src/content/strings.ts`.
+- Opened by P, LS on a pad, or Skills in the pause menu (the way in on touch); closed by the same key, Esc, B or Menu.
+- Four branch columns (Blade, Wind, Ember, Bulwark) with 2-px connectors lit in the branch colour, the hybrids in a row
+  under them, an info pane on the right (name, kind, rank, cost, now and next, a breakpoint line, what it needs), and
+  the foot: the controls for the device used last, the respec ("Respec: at a shrine" away from one) and Close.
+- A state is never told by colour alone: a lock glyph on a locked node, a sealed tablet with a "?" on the four
+  abilities not built yet, a dimmed glyph on one you can't afford yet, filled or hollow rank pips, a painted NEW tag and
+  an ember edge on a rank learned this visit, a painted "1" tab on the slotted root. Each node's `aria-label` names its
+  state in words. Text is 14 px or more; anything smaller inside a node is painted, never set in the font.
+- Focus is an ember outline outside the slot and shows on every state. ↑ ↓ walk the DOM order (a branch top to bottom,
+  then the next, the hybrids, the foot); ← → step to the nearest node beside; Q/E or LB/RB jump between branches;
+  hovering a node focuses it. Enter, A or a click learns the next rank while one can be learned, then takes back every
+  rank learned this visit; `1`, X or the info pane's "Set as slot 1" put a learned root in slot 1. The respec asks for
+  a second press. While the tree is open, achievement toasts come in at the bottom left, clear of its buttons.
+- The HUD pip reads "+1 · P" ("· LS" on a pad, "+1" on touch) while points wait; the first level ever reads
+  "Skill point! Press P".
+
 ### The class skill (T-048, D-039)
 
 - **HUD chip (`.g-skill`):** after the hearts, in areas with foes: the skill's 12 × 12 icon at 2×, its key on the

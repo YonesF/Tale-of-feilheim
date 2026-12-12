@@ -26,8 +26,11 @@ export const RELICS = deepFreeze({
   bloodstone: {
     name: 'Bloodstone',
     text: 'Your blade bites deeper — double damage.',
-    /** Blade damage per hit replacing BLADE.damage when held (hearts / HP). */
-    bladeDamage: 2,
+    /**
+     * Blade damage added to every swing when held (HP). It replaced `bladeDamage: 2` (a replacement of BLADE.damage) in
+     * T-076 so the skill tree's blade nodes stack with it; with no nodes the result is the same 2 (TD-016, D-058).
+     */
+    bladeBonus: 1,
   },
   'wanderers-grace': {
     name: 'Wanderer’s Grace',

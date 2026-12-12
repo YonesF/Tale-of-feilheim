@@ -11,8 +11,14 @@ import type { Body } from '../engine/physics.ts';
 import { overlap, type Box, type World } from '../combat/types.ts';
 import type { Foe } from '../combat/foes.ts';
 import { EMBER_BOLT, PHANTOM_STEP, RISING_ARC, SHIELD_BASH } from '../data/skills.ts';
+import { TREE_FX } from '../data/tree.ts';
 import { PHANTOM_TINT, type PlayerAttack, type PlayerController } from './player.ts';
+import { computeMods, NO_LEAN, skillHit, strike, type Mods } from './mods.ts';
+import type { TreeEffects } from './keywords.ts';
 import type { Sfx } from '../../scripts/sound.ts';
+
+/** What a host with no modifier aggregate gets: the skills as they were before the tree. */
+const NO_MODS = computeMods({ relics: [], lean: NO_LEAN, ranks: {}, windBlessing: false });
 
 const STEEL = ['#f6f1e6', '#dcdbe2', '#e3c891'] as const;
 const WIND = ['#e6fbf5', '#8fd6c8', '#4f9e94'] as const;
@@ -28,6 +34,8 @@ export interface SkillHost {
   solidAt(x: number, y: number): boolean;
   /** Strikes urns, the hollow wall and barricades (the Rising Arc, the bolt, the phantom's cut and the bash all do). */
   strikeBreakables(box: Box, a: PlayerAttack): void;
+  /** The modifier aggregate (T-076): damage, stun, Long Shadow, Twin Bolt, Iron Bash. Left out, the skills as before. */
+  mods?(): Mods;
 }
 
 /** A light for the crypt's darkness. */
@@ -39,6 +47,8 @@ export interface EmberBolt extends PlayerAttack {
   x: number;
   y: number;
   done: boolean;
+  /** Twin Bolt II's second bolt (T-076): flat damage, no splash; it waits while `t` is below 0. */
+  second?: boolean;
 }
 
 export interface BoltBurst {
@@ -56,6 +66,8 @@ export interface PhantomEcho {
   t: number;
   /** Shaped like a swing, so breakables take the cut as one. */
   cut: PlayerAttack;
+  /** Long Shadow II (T-076): the phantom cuts the path a second time. */
+  twice?: boolean;
 }
 
 export class ClassSkills {
@@ -67,6 +79,8 @@ export class ClassSkills {
   echoes: PhantomEcho[] = [];
   /** A blow the guard turned aside shows a flare this long (s). */
   private flare = 0;
+  /** The skill tree's keywords (T-076): Burn, Exposed and the Ember kill. Left out, no node does anything here. */
+  tree?: TreeEffects;
 
   constructor(body: Body, pc: PlayerController, host: SkillHost) {
     this.body = body;
@@ -76,10 +90,11 @@ export class ClassSkills {
 
   /** The Rising Arc's reach: in front and up over the head, exactly the drawn crescent. */
   arcBox(dir: number): Box {
-    const p = this.body;
-    const cx = p.x + p.w / 2;
-    const b = RISING_ARC.box;
-    return { x: dir > 0 ? cx - b.back : cx - b.forward, y: p.y - b.above, w: b.back + b.forward, h: b.height };
+    return this.pc.arcBox(dir);
+  }
+
+  private get mods(): Mods {
+    return this.host.mods?.() ?? NO_MODS;
   }
 
   /** The Shield Bash's reach: a strip in front of the body. */
@@ -133,6 +148,7 @@ export class ClassSkills {
     const s = this.pc.skill;
     if (!s) return;
     const p = this.body;
+    const m = this.mods;
     if (s.id === 'rising-arc') {
       if (s.t < RISING_ARC.windup || s.t >= RISING_ARC.activeEnd) return;
       const box = this.arcBox(s.dir);
@@ -140,9 +156,13 @@ export class ClassSkills {
         if (s.hit.has(f) || f.x < viewL || f.x > viewR) continue;
         const hb = f.hurtbox();
         if (!hb || !overlap(box, hb)) continue;
-        if (!f.hit(RISING_ARC.damage, s.dir, world)) continue;
+        if (!strike(f, skillHit(m, 'rising-arc'), s.dir, world)) continue;
         s.hit.add(f);
-        if (!f.dead && !f.isBoss) f.stagger(s.dir, RISING_ARC.staggerVx);
+        // Thrown back (or launched, with High Crescent II): Exposed for a moment (T-076).
+        if (!f.dead && !f.isBoss) {
+          const thrown = m.rules.has('arc-launch') ? f.launch(s.dir, RISING_ARC.staggerVx, TREE_FX.arcLaunch.vy) : f.stagger(s.dir, RISING_ARC.staggerVx);
+          if (thrown) this.tree?.thrown(f);
+        }
         this.impact(hb.x + hb.w / 2, Math.max(hb.y + 4, box.y + 10), RISING_ARC.hitstop, STEEL);
         if (f.kind !== 'dummy') s.struck = true;
       }
@@ -151,33 +171,44 @@ export class ClassSkills {
       if (s.fired || s.t < EMBER_BOLT.windup) return;
       s.fired = true;
       const cx = p.x + p.w / 2;
-      this.bolts.push({
-        x: cx + s.dir * EMBER_BOLT.hand.forward,
-        y: p.y + EMBER_BOLT.hand.down,
-        dir: s.dir,
-        t: 0,
-        hit: new Set(),
-        struck: false,
-        done: false,
-      });
+      const bolt = (y: number, t: number, second: boolean): EmberBolt => ({ x: cx + s.dir * EMBER_BOLT.hand.forward, y, dir: s.dir, t, hit: new Set(), struck: false, done: false, second });
+      this.bolts.push(bolt(p.y + EMBER_BOLT.hand.down, 0, false));
+      // Twin Bolt II (T-076): a second, smaller bolt follows a moment later, a little higher.
+      if (m.rules.has('twin-bolt')) this.bolts.push(bolt(p.y + EMBER_BOLT.hand.down - TREE_FX.twinBolt.rise, -TREE_FX.twinBolt.delay, true));
       this.host.sfx('kindle');
     } else if (s.id === 'phantom-step') {
-      if (s.fired || s.t < PHANTOM_STEP.duration) return;
+      if (s.fired || s.t < (s.travel ?? PHANTOM_STEP.duration)) return;
       s.fired = true;
-      this.echoes.push({ x0: s.x0, x1: p.x + p.w / 2, y: s.y0, dir: s.dir, t: 0, cut: { t: 0, dir: s.dir, hit: new Set(), struck: false } });
+      this.echoes.push({
+        x0: s.x0,
+        x1: p.x + p.w / 2,
+        y: s.y0,
+        dir: s.dir,
+        t: 0,
+        cut: { t: 0, dir: s.dir, hit: new Set(), struck: false },
+        twice: m.rules.has('echo-twice'),
+      });
     } else if (s.id === 'shield-bash') {
       if (!this.pc.bashCharging) return;
       const box = this.bashBox(s.dir);
       this.host.strikeBreakables(box, s);
       for (const f of foes) {
-        if (f.x < viewL || f.x > viewR) continue;
+        if (f.x < viewL || f.x > viewR || s.hit.has(f)) continue;
         const hb = f.hurtbox();
         if (!hb || !overlap(box, hb)) continue;
-        // The bash stops on the first foe it meets, landed or turned aside.
-        const landed = f.hit(SHIELD_BASH.damage, s.dir, world);
-        if (landed && !f.dead && !f.isBoss) f.stunT = SHIELD_BASH.stun;
+        // The bash stops on the first foe it meets, landed or turned aside; Iron Bash II carries through the first.
+        const landed = strike(f, skillHit(m, 'shield-bash'), s.dir, world);
+        if (landed && !f.dead && !f.isBoss) f.stunT = m.bashStun;
+        s.hit.add(f);
+        // Counted apart from `hit`, which also holds the urns, the cracked wall and the barricades the charge broke.
+        s.foes = (s.foes ?? 0) + 1;
+        if (landed && m.rules.has('bash-through') && s.foes === 1) {
+          s.struck = s.struck || f.kind !== 'dummy';
+          this.impact(s.dir > 0 ? hb.x : hb.x + hb.w, p.y + 10, SHIELD_BASH.hitstop * 0.5, WARD);
+          continue;
+        }
         s.fired = true;
-        s.struck = landed && f.kind !== 'dummy';
+        s.struck = s.struck || (landed && f.kind !== 'dummy');
         s.t = SHIELD_BASH.chargeEnd;
         p.vx = -s.dir * SHIELD_BASH.recoilVx;
         this.impact(s.dir > 0 ? hb.x : hb.x + hb.w, p.y + 10, SHIELD_BASH.hitstop, WARD);
@@ -189,8 +220,11 @@ export class ClassSkills {
 
   /** Moves the bolts, lets the phantom cut, and ages the bursts and echoes. */
   update(sdt: number, foes: readonly Foe[], world: World, viewL: number, viewR: number): void {
+    const m = this.mods;
     for (const b of this.bolts) {
       b.t += sdt;
+      // Twin Bolt II's second bolt waits its turn (T-076).
+      if (b.t < 0) continue;
       b.x += b.dir * EMBER_BOLT.speed * sdt;
       const box = this.boltBox(b);
       let end = false;
@@ -199,11 +233,15 @@ export class ClassSkills {
         const hb = f.hurtbox();
         if (!hb || !overlap(box, hb)) continue;
         // A bolt bursts on the first foe it meets, even one whose guard turns it aside.
-        if (f.hit(EMBER_BOLT.damage, b.dir, world)) {
+        if (strike(f, b.second ? TREE_FX.twinBolt.damage : skillHit(m, 'ember-bolt'), b.dir, world)) {
           b.struck = f.kind !== 'dummy';
           this.host.stop(EMBER_BOLT.hitstop);
           this.host.shake(0.22);
+          this.tree?.emberHit(f);
+          this.tree?.emberKill(f, foes);
         }
+        // Twin Bolt I (T-076): the burst also singes the foes close by, for a flat 1.
+        if (!b.second && m.rules.has('twin-splash')) this.splash(b, f, foes, world);
         end = true;
         break;
       }
@@ -227,10 +265,32 @@ export class ClassSkills {
       const before = e.t;
       e.t += sdt;
       if (before < PHANTOM_STEP.strikeDelay && e.t >= PHANTOM_STEP.strikeDelay) this.cut(e, foes, world, viewL, viewR);
+      // Long Shadow II (T-076): the phantom cuts the path again, every foe once more.
+      const again = PHANTOM_STEP.strikeDelay + TREE_FX.echoTwice.delay;
+      if (e.twice && before < again && e.t >= again) {
+        e.cut = { t: 0, dir: e.dir, hit: new Set(), struck: false };
+        this.cut(e, foes, world, viewL, viewR);
+      }
     }
     const gone = PHANTOM_STEP.strikeDelay + PHANTOM_STEP.fade;
     if (this.echoes.some((e) => e.t >= gone)) this.echoes = this.echoes.filter((e) => e.t < gone);
     this.flare = Math.max(0, this.flare - sdt);
+  }
+
+  /** Twin Bolt I's splash: a flat 1 to every other foe within reach of the burst (T-076). */
+  private splash(b: EmberBolt, hitFoe: Foe, foes: readonly Foe[], world: World): void {
+    const tb = TREE_FX.twinBolt;
+    for (const f of foes) {
+      if (f === hitFoe || f.dead) continue;
+      const hb = f.hurtbox();
+      if (!hb) continue;
+      const dx = Math.max(hb.x - b.x, 0, b.x - (hb.x + hb.w));
+      const dy = Math.max(hb.y - b.y, 0, b.y - (hb.y + hb.h));
+      if (Math.hypot(dx, dy) > tb.radius) continue;
+      if (!strike(f, tb.splash, b.dir, world)) continue;
+      this.tree?.emberHit(f);
+      this.tree?.emberKill(f, foes);
+    }
   }
 
   private burstBolt(b: EmberBolt): void {
@@ -247,7 +307,7 @@ export class ClassSkills {
       if (f.x < viewL || f.x > viewR) continue;
       const hb = f.hurtbox();
       if (!hb || !overlap(box, hb)) continue;
-      if (!f.hit(PHANTOM_STEP.damage, e.dir, world)) continue;
+      if (!strike(f, skillHit(this.mods, 'phantom-step'), e.dir, world)) continue;
       e.cut.hit.add(f);
       landed = true;
       this.host.burst(hb.x + hb.w / 2, hb.y + hb.h / 2, 6, WIND, 100, 3, 0.35);
@@ -300,18 +360,20 @@ export class ClassSkills {
       const f = this.flare > 0 ? 2 : Math.floor(time * 16) % 2;
       r.draw(`fx.ward.${f}`, s.dir > 0 ? px + p.w + 1 - camX : px - 11 - camX, py - 3 - camY, s.dir < 0);
     }
-    for (const b of this.bolts) r.draw(`fx.bolt.${Math.floor(b.t * 16) % 2}`, b.x - 8 - camX, b.y - 4 - camY, b.dir < 0);
+    for (const b of this.bolts) if (b.t >= 0) r.draw(`fx.bolt.${Math.floor(b.t * 16) % 2}`, b.x - 8 - camX, b.y - 4 - camY, b.dir < 0);
     for (const z of this.bursts) r.draw(`fx.burst.${Math.min(3, Math.floor((z.t / EMBER_BOLT.burst) * 4))}`, z.x - 12 - camX, z.y - 12 - camY);
     for (const f of foes) {
       if (f.stunT <= 0 || f.dead || f.x < camX - 40 || f.x > camX + r.w + 40) continue;
       const hb = f.hurtbox();
       if (hb) r.draw(`fx.stun.${Math.floor(time * 8) % 2}`, f.x - 9 - camX, hb.y - 10 - camY);
     }
+    // The skill tree's marks (T-076): Burn, Exposed glints, burning ground, motes, the riposte pulse and Edge.
+    this.tree?.draw(r, camX, camY, px, py, foes, time);
   }
 
   /** Glows for the bolt, its burst and the arc (additive, every area). */
   glows(r: Renderer, camX: number, camY: number): void {
-    for (const b of this.bolts) r.glow('glow.ember', b.x - camX, b.y - camY, 0.9);
+    for (const b of this.bolts) if (b.t >= 0) r.glow('glow.ember', b.x - camX, b.y - camY, 0.9);
     for (const z of this.bursts) r.glow('glow.torch', z.x - camX, z.y - camY, 0.9 * (1 - z.t / EMBER_BOLT.burst));
   }
 
@@ -322,7 +384,7 @@ export class ClassSkills {
     if (s?.id === 'rising-arc' && s.t >= RISING_ARC.windup && s.t < RISING_ARC.activeEnd)
       L.light(p.x + p.w / 2 + s.dir * 12 - camX, p.y - 4 - camY, 56, 0.7);
     if (s?.id === 'ember-bolt' && !s.fired) L.light(p.x + p.w / 2 + s.dir * 9 - camX, p.y + 9 - camY, 22, 0.6);
-    for (const b of this.bolts) L.light(b.x - camX, b.y - camY, 34, 0.9);
+    for (const b of this.bolts) if (b.t >= 0) L.light(b.x - camX, b.y - camY, 34, 0.9);
     for (const z of this.bursts) L.light(z.x - camX, z.y - camY, 60 * (1 - z.t / EMBER_BOLT.burst) + 10, 1);
   }
 }

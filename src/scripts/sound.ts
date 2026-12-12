@@ -48,6 +48,9 @@ export type Sfx =
   | 'guard'
   // Growth (T-075)
   | 'levelup'
+  // The skill tree (T-076)
+  | 'learn'
+  | 'bell'
   // Realm II — Aurelheim
   | 'portal'
   | 'portalEnter'
@@ -331,6 +334,18 @@ export function sfx(name: Sfx): void {
       [523.25, 659.25, 987.77].forEach((f, i) => tone(f, 0.3, 'triangle', 0.05, i * 0.09));
       tone(1975.5, 0.45, 'sine', 0.018, 0.27);
       noise(0.35, 0.05, 'bandpass', 1800, 0.05, 3600);
+      break;
+    case 'learn':
+      // A node learned (T-076): a struck ember, two quick notes rising, a spark of noise on top.
+      tone(659.25, 0.12, 'triangle', 0.045);
+      tone(987.77, 0.2, 'triangle', 0.04, 0.06);
+      noise(0.12, 0.04, 'highpass', 4200, 0.02);
+      break;
+    case 'bell':
+      // Last Stand (T-076): one low bell, its overtone and a long ring.
+      tone(196, 1.1, 'sine', 0.09);
+      tone(392, 0.8, 'triangle', 0.035);
+      tone(587.33, 0.6, 'sine', 0.02, 0.01);
       break;
     case 'relic':
       [659, 784, 988, 1318, 1568].forEach((f, i) => tone(f, 0.35, 'triangle', 0.045, i * 0.08));

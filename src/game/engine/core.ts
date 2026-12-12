@@ -80,7 +80,9 @@ export type Action =
   | 'use'
   | 'bag'
   | 'slotNext'
-  | 'slotPrev';
+  | 'slotPrev'
+  // The skill tree (T-076): P, LS on a pad.
+  | 'tree';
 
 const KEYS: Record<string, Action> = {
   ArrowLeft: 'left',
@@ -105,6 +107,7 @@ const KEYS: Record<string, Action> = {
   KeyR: 'skill',
   KeyF: 'use',
   KeyI: 'bag',
+  KeyP: 'tree',
   KeyM: 'map',
   KeyH: 'help',
   Escape: 'back',
@@ -148,14 +151,14 @@ export class Input {
         const typing = target?.closest('input:not([type="range"]), textarea, [contenteditable="true"]');
         if (typing && a !== 'back') return;
         // Held Esc, M or H must not open and close their menu over and over.
-        if (e.repeat && (a === 'back' || a === 'map' || a === 'help' || a === 'bag')) {
+        if (e.repeat && (a === 'back' || a === 'map' || a === 'help' || a === 'bag' || a === 'tree')) {
           e.preventDefault();
           return;
         }
         if (this.uiCapture) {
           // Panels and menus handle their own keys (Space scrolls, Enter and Space press buttons
           // and toggle <summary>); only the meta actions are forwarded (TD-031).
-          if (a === 'back' || a === 'map' || a === 'help' || a === 'bag') {
+          if (a === 'back' || a === 'map' || a === 'help' || a === 'bag' || a === 'tree') {
             e.preventDefault();
             this.onAction?.(a);
           }

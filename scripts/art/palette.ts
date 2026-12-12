@@ -124,3 +124,15 @@ export const P = {
 } as const;
 
 export type PaletteKey = keyof typeof P;
+
+/**
+ * The four branch ramps of the skill tree (T-076, spec §4), lightest first, for its node glyphs and effects. Blade
+ * and Ember are taken from `P`; Wind's teal and the Bulwark's ward blue are the class skills' own (T-048), moved here
+ * so new art names them instead of repeating them inline (ART_DIRECTION rule 1). Never #C45A47, the danger red.
+ */
+export const RAMPS = {
+  blade: [P.par4, P.steel6, P.gold4, P.gold3, P.gold1],
+  wind: [hex('#e6fbf5'), hex('#b8ece0'), hex('#8fd6c8'), hex('#4f9e94'), hex('#2f6466')],
+  ember: [P.fire6, P.fire5, P.fire4, P.fire3, P.fire1],
+  bulwark: [hex('#e8f3ff'), hex('#9cc4ec'), hex('#5b8fc9'), hex('#36598a'), hex('#22344f')],
+} as const;
