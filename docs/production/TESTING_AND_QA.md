@@ -401,6 +401,19 @@ One-way platforms (`Cell.OneWay`) under bodies, foes and dropped souls, through 
   - `controlRows()` keeps keyboard and touch rows verbatim and provides all 8 gamepad rows;
   - `actName()`, `skipName()` and `TIPS` follow the device used last.
 
+**`tests/opening.test.ts`:**
+
+- the opening film's pure half (`src/game/systems/opening-state.ts`, T-082; 24 tests): the `yf:opening` key's format,
+  its parsing (nothing, broken, unknown and older values read as not seen with captions on; a newer build's value is
+  never written over) and saving one field at a time; `shouldPlayOpening()` (Begin only, once, once a visit without
+  storage, the dev switch); `filmVolume()`, `filmMuted()`, `captionsAtStart()`, the skip's ramp and the wind's cue;
+  `vttTime()` and `parseVtt()` (a BOM, CRLF, identifiers kept, title lines marked by an identifier ending in `:title`,
+  settings, NOTE and STYLE blocks, tags, entities, broken cues) and the shipped `src/film/opening.en.vtt`; `cueAt()`,
+  `captionAt()` (a title line never over the playing film, with the captions on or forced on; every line in the text
+  mode), `cuesEnd()`, `captionPx()`, `contentBox()` and the text mode's `PlayClock`; `filmPrompt()`; and, with a
+  stand-in `AudioContext`, that `wantAmbient(true)` starts the wind before any `Game` exists, that `Game.start()`
+  asking again adds no second wind, and that `yf:sound = 'off'` starts none.
+
 **`tests/render.test.ts`:**
 
 - drives `WorldRenderer`, `frameKey()` and `tileHash()` (`src/game/systems/render.ts`) with a stub `WorldRendererHost`,
@@ -575,8 +588,12 @@ Tests load the real modules and the committed atlas (`src/generated/atlas.ts`, `
 via `localStorage['yf:sound'] = 'off'` (plus `--mute-audio`), and drives the page over the Chrome DevTools Protocol
 using Node 24's built-in `WebSocket` and `fetch`.
 
-It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies eleven steps in order
-(budget: under 60 s; runs in ~22 s locally, up from ~21 s for ten steps):
+Every new document also finds the opening film seen (`yf:opening`, T-082), so New game → Begin goes straight into
+play in every harness; only step 14 removes the key, without navigating.
+
+It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies fourteen steps in order
+(budget: under 60 s; 26.5 s locally on 2026-12-14 with the real film in `src/film/`; 27.0 s on 2026-12-13 after
+T-082's review and its title lines, against the stand-ins, with step 14 taking 1.7 s of it):
 
 1. The title screen loads cleanly with "Tale of Feiliheim" and its leading menu button (`[data-start]`).
 2. The first Begin opens "Start your adventure" (T-045) without saving; Back returns to Begin; every class changes
@@ -639,6 +656,16 @@ It fails on any `console.error`, uncaught exception, or failed HTTP/network load
     seven tiles off; the Shield Bash turns a blow from the front aside and stuns a skeleton, which holds still. In the
     crypt the HUD chip shows the skill's icon, label, `R` (`LB` on a pad) and the cooldown; at 360 × 640 and
     640 × 360 the touch actions and walk pad fit without overlapping.
+14. The opening film (T-082): with `yf:opening` removed, New game → Begin shows the film's overlay and no
+    `window.__game`; the video plays muted (rule 11), and at the first caption's time (the first cue in
+    `src/film/opening.en.vtt` that is not a title line) the caption shows its words, with focus on the overlay. A pause
+    from outside the player (`video.pause()`, as media keys do) shows the Paused layer with Resume focused, a play from
+    outside leaves it paused, and Resume plays it again. An `error` on the last `<source>` turns it into the text mode
+    (the video paused, the words carrying on) with no console error. `Esc` skips into play, with the kneel
+    (`opts.opening`, `awakeningT` > 0) and `yf:opening` written as seen. "Watch the opening" replays it by keyboard
+    (`Enter`), `Esc` returns to the title with focus back on the item and no game. With
+    `prefers-reduced-motion: reduce` it waits on the Watch or Skip choice (Watch focused, no video), and Skip starts
+    play and counts as seen.
 
 ## Balance measurement `[IMPLEMENTED]`
 
@@ -819,7 +846,9 @@ build at `1280×720`, first at full speed and then with the CPU throttled 4×, i
 Run it before marking a gameplay or UI task done; skip the parts the change cannot touch, and say so.
 
 1. `npm run check`, `npm test` and `npm run build` pass, and the console shows no errors on load.
-2. Title → Begin → the game loads; "Lighting the torches…" disappears.
+2. Title → Begin → the game loads; "Lighting the torches…" disappears. On a new adventure the opening film plays
+   first, once (T-082): with `localStorage` cleared, New game → Begin plays it; Esc skips into the kneel; the next
+   Begin does not play it again, and the title's "Watch the opening" does.
 3. Walk, jump (short and full), dash on the ground and in the air; strike the training dummy; the hitstop and sparks
    show.
 4. Talk to the Old Wanderer; read a signpost; open and close a panel (Esc and the button); toggle the map (M) and
@@ -896,6 +925,9 @@ g.loop.start();                             // hand the clock back
 - **To replay a game from a seed (dev builds only, T-011, D-014):** read `window.__game.seed`, open the dev server with
   `?seed=<number>` (`0`–`4,294,967,295`), and replay from the title with the same inputs. Harnesses may also swap
   `g.rng` directly (`World`, `LootHost` and `AreaHost` read it through live getters).
+- **To watch the opening film again (T-082):** remove `localStorage['yf:opening']` and choose New game, or open a dev
+  build with `?opening=force`, which plays it before every start, Continue too. The title's "Watch the opening"
+  replays it in any build. Set `yf:sound = 'off'` first in a pane the owner can hear (CLAUDE.md rule 11).
 - **To jump to Aurelheim:**
   1. `g.enter('crypt', 'portal', false)`, then set `g.portalAppearT = 1`.
   2. Reset `g.fade = { a: 0, dir: 0, then: null }` and `g.transitioning = false`.

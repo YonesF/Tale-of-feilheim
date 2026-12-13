@@ -12,7 +12,7 @@ Checked against the code on 2026-12-07. Every section is `[IMPLEMENTED]` unless 
 | --- | --- |
 | Language | TypeScript 6, strict, with `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`, `verbatimModuleSyntax`, and imports that include the `.ts` extension |
 | Rendering | Canvas 2D for the world; DOM and CSS for the HUD, dialogue, panels and touch buttons |
-| Audio | WebAudio. Every sound is synthesised at runtime; there are no audio files |
+| Audio | WebAudio. Every game sound is synthesised at runtime; the one recorded sound is the opening film's own narration and score, inside its video files (T-082, D-060). `[IMPLEMENTED]`: the real film is in `src/film/` (2026-12-14); its sound with sound on `[VALIDATE]` |
 | Build | Vite 8 with `base: './'`, so all paths are relative; bundles go to `dist/bundle/`; the target is ES2022 |
 | Art | Node 24 runs `scripts/build-art.ts`, which paints PNG atlases and writes typed frame maps |
 | Tests | Node's built-in test runner on the `.ts` sources (native type stripping) |
@@ -28,15 +28,16 @@ src/game/
   game.ts                class Game: loop, simulation orchestration, camera, buildArea()/enter(), Aldric/Aurelheim glue, UI glue
   game.css               styles for the game's DOM layer
   engine/                core.ts (Loop, Input, Renderer, Particles, loadImage), gamepad.ts (readPads, PadReader, padActions, usePads), rng.ts (Rng, createRng, randomSeed, parseSeed), physics.ts, feel.ts, light.ts
-  data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables), looks.ts (classes, looks and leans), skills.ts (the class skills), catalogue.ts (the item catalogue: MATERIALS, FAMILIES, CATALOGUE, CATALOGUE_RECIPES, ITEM_ALIASES, item(), ICON_INDEX, T-065) with items-rare.ts and items-misc.ts
+  data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables), looks.ts (classes, looks and leans), skills.ts (the class skills), catalogue.ts (the item catalogue: MATERIALS, FAMILIES, CATALOGUE, CATALOGUE_RECIPES, ITEM_ALIASES, item(), ICON_INDEX, T-065) with items-rare.ts and items-misc.ts, opening.ts (the opening film's timings, levels and caption size, and the kneel after it, T-082)
   world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts, paint.ts (the world painter: WORLD_SEED, hash32, noise, fbm, Grid, Mask, T-059), undercroft.ts (the Undercroft, built as `well`, T-059), well.ts (the 64 × 48 Old Well, kept for the tests since T-059)
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
-  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), camera.ts (the camera's height: cameraY, CAM_V, T-053), chunks.ts (the tile world in chunks: CHUNK, ChunkStore, T-054), craft.ts (the bag and the hand recipes, T-055; its items are the catalogue's since T-065; the station recipes, recipesAt(), T-063), dig.ts (what digs, reach, where a block may go, T-055; the stations, stationsNear(), digTime(), T-063), hand.ts (Hand: aiming, digging, placing, items pulled in, T-055; the forage taken and items lying saved, T-056), edits.ts (the terrain edits a save holds, per chunk: chunkHash, encodeChunk, applyChunk, T-056), bag-ui.ts (the hotbar, the bag panel and the hand's marks, T-055), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v3, T-075; v2 from T-056, v1 from T-003), growth.ts (XP, levels and skill points: grant(), T-075), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question)
+  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), camera.ts (the camera's height: cameraY, CAM_V, T-053), chunks.ts (the tile world in chunks: CHUNK, ChunkStore, T-054), craft.ts (the bag and the hand recipes, T-055; its items are the catalogue's since T-065; the station recipes, recipesAt(), T-063), dig.ts (what digs, reach, where a block may go, T-055; the stations, stationsNear(), digTime(), T-063), hand.ts (Hand: aiming, digging, placing, items pulled in, T-055; the forage taken and items lying saved, T-056), edits.ts (the terrain edits a save holds, per chunk: chunkHash, encodeChunk, applyChunk, T-056), bag-ui.ts (the hotbar, the bag panel and the hand's marks, T-055), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v3, T-075; v2 from T-056, v1 from T-003), growth.ts (XP, levels and skill points: grant(), T-075), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question), opening.ts (the opening film's player, T-082), opening-state.ts (its pure half: yf:opening, volume, the WebVTT parser, the letterbox)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
 src/scripts/             settings.ts (SettingsV1), sound.ts (volume buses), achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
 src/lib/url.ts           base-URL helpers, PORTFOLIO_URL
-src/styles/              tokens.css, fonts.css (+ fonts/*.woff2), base.css, creator.css
+src/styles/              tokens.css, fonts.css (+ fonts/*.woff2), base.css, creator.css, opening.css (T-082)
+src/film/                the opening film (T-082): opening.webm (VP9 + Opus, 30,028,859 bytes), opening.mp4 (H.264 + AAC, 33,337,362 bytes), opening-poster.jpg (126,771 bytes), opening.en.vtt (1,570 bytes); hashed into dist/bundle/ (the captions into the script)
 src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas.ts, hero-look.ts, ui-icons.ts, item-icons.ts (T-065)
 scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, perf.ts, art/* (painters, palettes; art/icons/* the item icons, T-065), lib/* (pixmap, PNG, CDP)
 public/art/              written by build-art: atlases, parallax layers, frames, items
@@ -61,6 +62,10 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
      journey up before writing a fresh save with the look, and leaves it untouched if either step fails;
    - creator Back tears down its input listeners and returns to the title without saving; creator Begin passes its
      `HeroLook` into `startAdventure(stage, { onExit: quit, usingPad, seed, look })`;
+   - creator Begin first plays the opening film (`playOpening()`, `systems/opening.ts`, T-082) while `yf:opening`
+     does not say it was seen; its black overlay stays over the stage until `startAdventure()` resolves (with
+     `opening: true`, so `Game.start()` kneels the wanderer, faces east, settles the camera and fades the HUD in) and
+     goes in a `finally`. `?opening=force` plays it on every start in dev builds;
    - rechecks storage at Begin, and `Game` accepts a new look only when its own save load is still fresh;
    - `devSeed()` reads `?seed=` in dev builds only; production builds pass `undefined`;
    - unlocks the `awakened` achievement.
@@ -311,6 +316,7 @@ update code and its defeat sequence still live in `Game` (TD-005).
 | `yf:ach` | `scripts/achievements.ts` | A JSON array of unlocked achievement ids |
 | `yf:settings` | `scripts/settings.ts` | Player settings JSON (`SettingsV1`: four volumes, `screenShake`, `motion`) |
 | `yf:sound` | `scripts/settings.ts`, `scripts/sound.ts` | Legacy: `'off'` is a mute request, turned into master 0 at load and removed (stops new sounds at once) |
+| `yf:opening` | `src/main.ts`, `systems/opening.ts` (format: `systems/opening-state.ts`) | The opening film (T-082): `{"version":1,"seen":true,"captions":true}`. `seen` once it was shown; `captions`, the player's C. Outside the journey, so a New game keeps it; anything unreadable reads as not seen, captions on |
 
 All storage access never throws: `SaveStore` (`src/game/systems/save.ts`) wraps `localStorage` for the adventure save
 and `store` (`src/scripts/storage.ts`) wraps it for achievements, settings and the legacy sound key. Unavailable or full

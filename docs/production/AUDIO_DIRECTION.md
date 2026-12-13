@@ -4,7 +4,8 @@ Single source of truth for sound effects, music, ambience and audio settings.
 
 ## Today `[IMPLEMENTED]`
 
-- **Everything is synthesised at runtime** with WebAudio; there are no audio files.
+- **The game's sounds are synthesised at runtime** with WebAudio; there are no audio files. The one recorded
+  soundtrack is the opening film's (below).
   - `src/scripts/sound.ts` owns one `AudioContext`, created on first use. Three buses (`music`, `effects`, `ambience`)
     feed one `master` gain. Each gain is `(percent / 100)²`, and master's is also × 0.6, so 100 % keeps the old level.
     Changes glide over 20 ms. There's also a shared noise buffer.
@@ -26,6 +27,12 @@ Single source of truth for sound effects, music, ambience and audio settings.
   Master `0` is mute. `yf:sound` is now only a legacy mute request: `'off'` stops new sounds at once (wind that is
   already playing ends at the next area change) and turns into `master: 0` on the next load (then removes the legacy
   key).
+- **The opening film** (T-082, D-060): its soundtrack (the narration, an original chamber score on CC0 samples, foley
+  and ambience) is mixed offline in `cinematics/fall-of-the-golden-crown/audio/` to −14 LUFS integrated and −1.2 dBTP
+  true peak, and plays in the film's own `<video>`, outside the buses: its volume is `FILM.gain` (0.85) ×
+  (master / 100)². Master `0` or `yf:sound = 'off'` mutes it; the music, effects and ambience sliders do not apply.
+  A skip ramps it to silence over `FILM.skipRamp` (0.25 s); the game's wind starts `FILM.windLead` (2 s) before the
+  film ends, so it is rising at the cut.
 - **Audio as telegraph:** wind-ups carry sounds (the Guardian roars before slams and charges; the crow caws), which
   supports R-C1.
 
@@ -38,7 +45,7 @@ Single source of truth for sound effects, music, ambience and audio settings.
 | Silence | Sanctuaries and shrines are quiet: the music drops to near silence and the fire crackles. Silence is a reward |
 | Telegraphs | Every enemy attack has a wind-up sound distinct within its family (R-C1). Visual cues are never audio-only (accessibility) |
 | Mixing | Groups: master, music, effects, ambience, UI (the UI group shares the `effects` bus for now). Combat effects duck the music slightly. The player's hurt sound is always audible |
-| Files | Procedural synthesis stays the default (small, no licensing). Recorded or licensed audio needs a provenance entry ([ASSET_MANAGEMENT.md](ASSET_MANAGEMENT.md)) and an owner decision (Q-012 covers the art and audio production method) |
+| Files | Procedural synthesis stays the default (small, no licensing). Recorded or licensed audio needs a provenance entry ([ASSET_MANAGEMENT.md](ASSET_MANAGEMENT.md)) and an owner decision (Q-012 covers the art and audio production method). The opening film's soundtrack is the first, by D-060 |
 
 ## Settings to build
 
@@ -56,6 +63,9 @@ Automated test browsers run muted, so the owner checks live audio by ear:
 - `Music` changes only Aurelheim's music, and `Ambience` only the wind outdoors in Feilheim;
 - `Effects` changes everything else, UI sounds included;
 - `Master` `0` silences everything, and raising it brings the wind back;
+- the opening film: the narrator and the score (so far checked only by measurement: loudness, peaks, the voice over
+  the bed, and Whisper on every line; no one has listened to them), the film's level against the wind at the cut,
+  the skip ramp, and media keys with the sound on;
 - with a real gamepad in Chromium, sound should start with the first pad press (`[VALIDATE]`; Firefox and Safari do not
   count a gamepad press as user activation, so sound there waits for a click or a key, `[LIMITATION]`).
 

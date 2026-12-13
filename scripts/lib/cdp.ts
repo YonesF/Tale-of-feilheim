@@ -11,6 +11,8 @@ import { createServer, type ViteDevServer } from 'vite';
 
 export const STEP_TIMEOUT_MS = 15_000;
 const CDP_TIMEOUT_MS = 10_000;
+/** yf:opening as the film leaves it once seen (T-082): the preset every harness page starts with. */
+export const OPENING_SEEN = '{"version":1,"seen":true,"captions":true}';
 
 interface CdpMessage {
   id?: number;
@@ -306,6 +308,8 @@ export async function beginFromTitle(cdp: CdpClient, waitFor: BrowserSession['wa
 /**
  * Runs a callback with a live ephemeral Vite dev server and headless Chromium/Edge
  * page silenced via localStorage['yf:sound'] = 'off', tearing down cleanly in finally.
+ * Every new document also finds the opening film seen (yf:opening, T-082), so New game → Begin
+ * goes straight into play; smoke step 14 removes the key without navigating to watch it.
  */
 export async function withBrowserSession<T>(prefix: string, fn: (session: BrowserSession) => Promise<T>): Promise<T> {
   const browserPath = findBrowser();
@@ -341,9 +345,9 @@ export async function withBrowserSession<T>(prefix: string, fn: (session: Browse
     await cdp.send('Runtime.enable');
     await cdp.send('Network.enable');
 
-    // Silence audio before page scripts run (CLAUDE.md rule 11).
+    // Silence audio before page scripts run (CLAUDE.md rule 11), and mark the opening film seen (T-082).
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
-      source: "try { localStorage.setItem('yf:sound', 'off'); } catch {}",
+      source: `try { localStorage.setItem('yf:sound', 'off'); localStorage.setItem('yf:opening', '${OPENING_SEEN}'); } catch {}`,
     });
 
     cdp.on('Runtime.exceptionThrown', (params) => {

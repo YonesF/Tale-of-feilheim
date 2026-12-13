@@ -10,12 +10,15 @@ import './styles/base.css';
 import { art } from './generated/art.ts';
 import { uiIconSprite } from './generated/ui-icons.ts';
 import { unlock } from './scripts/achievements.ts';
-import { sfx } from './scripts/sound.ts';
+import { sfx, wantAmbient } from './scripts/sound.ts';
 import { applyMotionAttribute, getSettings, onSettingsChange } from './scripts/settings.ts';
+import { store } from './scripts/storage.ts';
 import { injectGameStyles, startAdventure } from './game/index.ts';
 import { usePads } from './game/engine/gamepad.ts';
 import { parseSeed } from './game/engine/rng.ts';
 import { createCharacter } from './game/systems/creator.ts';
+import { playOpening, type OpeningResult } from './game/systems/opening.ts';
+import { loadOpening, saveOpening, shouldPlayOpening } from './game/systems/opening-state.ts';
 import { loadOwnedCapes } from './game/systems/wardrobe.ts';
 import { applySettingChange, renderSettings } from './game/systems/pause.ts';
 import { createLocalStorageSaveStore, startOver } from './game/systems/save.ts';
@@ -55,6 +58,8 @@ let loading = false;
 // Keep the chosen character for this visit even when private mode cannot persist a save.
 let sessionLook: HeroLook | undefined;
 let startedThisVisit = false;
+// The opening film was shown this visit: once is enough, even when storage cannot keep yf:opening (T-082).
+let openingSeenThisVisit = false;
 let state: TitleState = { kind: 'none', summary: '' };
 // Set while a gamepad press clicks a menu button, so the game starts with the pad's prompts.
 let padPress = false;
@@ -89,24 +94,74 @@ function loadFailed(err: unknown): void {
   spinner.querySelector('[data-adv-fail]')?.addEventListener('click', () => quit());
 }
 
-/** The game itself. `look` reaches only a fresh save: the game rechecks, since another tab may have saved. */
-async function play(viaPad: boolean, look?: HeroLook): Promise<void> {
+/**
+ * The game itself. `look` reaches only a fresh save: the game rechecks, since another tab may have saved.
+ * `isNew`: the creator's Begin, so the opening film plays first while it has not been seen (T-082, D-060).
+ */
+async function play(viaPad: boolean, look?: HeroLook, isNew = false): Promise<void> {
   if (stop || loading) return;
   loading = true;
   showStage();
   sfx('open');
+  let film: OpeningResult | null = null;
   try {
+    if (shouldPlayOpening({ isNew, seen: loadOpening(store).prefs.seen, seenThisVisit: openingSeenThisVisit, forced: devOpening() })) {
+      film = await watchOpening(viaPad, false);
+      if (film) viaPad = film.usingPad;
+    }
     const fresh = readState().kind === 'none';
     const chosen = fresh ? look ?? sessionLook : undefined;
-    stop = await startAdventure(stage, { onExit: quit, usingPad: viaPad, seed: devSeed(), look: chosen });
+    // The film ends on black and stays over the stage until the game below it is ready: its first frame is the cut.
+    const opening = film && film.outcome !== 'failed' ? true : undefined;
+    stop = await startAdventure(stage, { onExit: quit, usingPad: viaPad, seed: devSeed(), look: chosen, opening });
     sessionLook = chosen;
     startedThisVisit = true;
     spinner.hidden = true;
     unlock('awakened');
   } catch (err) {
+    // The film's last seconds may have started the wind for a game that did not come.
+    if (film) wantAmbient(false);
     loadFailed(err);
   } finally {
+    // In finally, so a load error shows instead of the black.
+    film?.remove();
     loading = false;
+  }
+}
+
+/** The opening film over the stage's shell (T-082). It counts as seen unless nothing at all could be shown. */
+async function watchOpening(viaPad: boolean, replay: boolean): Promise<OpeningResult | null> {
+  try {
+    const film = await playOpening(shell, { usingPad: viaPad, replay });
+    if (film.outcome !== 'failed') {
+      saveOpening(store, { seen: true });
+      openingSeenThisVisit = true;
+    }
+    return film;
+  } catch (err) {
+    console.warn('Opening film: it could not be shown.', err);
+    shell.querySelector('[data-opening]')?.remove();
+    return null;
+  }
+}
+
+/** "Watch the opening" on the title (T-082): the film over the title, then back to the menu with focus on the item. */
+async function replayOpening(from: HTMLElement, viaPad: boolean): Promise<void> {
+  if (stop || loading || closeCreator) return;
+  loading = true;
+  closePanel(false);
+  title.hidden = true;
+  shell.hidden = false;
+  spinner.hidden = true;
+  try {
+    const film = await watchOpening(viaPad, true);
+    film?.remove();
+    if (film?.usingPad) document.documentElement.setAttribute('data-pad', '');
+  } finally {
+    shell.hidden = true;
+    title.hidden = false;
+    loading = false;
+    from.focus({ preventScroll: true });
   }
 }
 
@@ -127,11 +182,11 @@ async function create(viaPad: boolean, replacing: boolean): Promise<void> {
       onBegin: (look, usingPad) => {
         closeCreator?.();
         closeCreator = null;
-        if (!replacing) return void play(usingPad, look);
+        if (!replacing) return void play(usingPad, look, true);
         const result = startOver(createLocalStorageSaveStore(), look);
         if (result === 'kept') return quit('Your journey could not be set aside safely, so nothing was changed.');
         // 'unwritable': there was nothing to replace and storage cannot write, so the look lives in memory.
-        void play(usingPad, result === 'unwritable' ? look : undefined);
+        void play(usingPad, result === 'unwritable' ? look : undefined, true);
       },
     });
     spinner.hidden = true;
@@ -146,6 +201,11 @@ async function create(viaPad: boolean, replacing: boolean): Promise<void> {
 function devSeed(): number | undefined {
   if (!import.meta.env.DEV) return undefined;
   return parseSeed(new URLSearchParams(location.search).get('seed')) ?? undefined;
+}
+
+/** Dev builds can play the opening film before every start, Continue too, with `?opening=force` (T-082). */
+function devOpening(): boolean {
+  return import.meta.env.DEV && new URLSearchParams(location.search).get('opening') === 'force';
 }
 
 function quit(notice?: string): void {
@@ -236,6 +296,9 @@ newGameButton.addEventListener('click', () => {
 menu.querySelector('[data-title-settings]')!.addEventListener('click', (e) => {
   viaPad();
   openPanel(renderSettings(getSettings(), 'sound', 'Tale of Feiliheim'), e.currentTarget as HTMLElement);
+});
+menu.querySelector('[data-title-opening]')!.addEventListener('click', (e) => {
+  void replayOpening(e.currentTarget as HTMLElement, viaPad());
 });
 menu.querySelector('[data-title-credits]')!.addEventListener('click', (e) => {
   viaPad();

@@ -3,7 +3,8 @@
  * be translated later without touching code. Each node has its name, its flavour line and one line per rank saying
  * what the node does at that rank (whole, not just the change), which the info pane shows as "now → next".
  *
- * Only the tree's text lives here so far; the rest of the game's text moves in later slices (TD-007).
+ * Only the tree's text and the opening film's (T-082) live here so far; the rest of the game's text moves in later
+ * slices (TD-007).
  */
 export interface NodeText {
   name: string;
@@ -128,4 +129,20 @@ export const TREE_TEXT = Object.freeze({
   firstLevelTouch: 'Skill point! Pause, then Skills',
   pipKey: (n: number, key: string) => (key ? `+${n} · ${key}` : `+${n}`),
   breakpoint: (foe: string, a: number, b: number, what: string) => `${foe}: ${a}→${b} ${what}`,
+});
+
+/** The opening film's words (T-082): its name, the control bar, the paused layer, the Watch prompt and the text mode. */
+export const OPENING_TEXT = Object.freeze({
+  title: 'The Fall of the Golden Crown',
+  kicker: 'The opening',
+  watch: 'Watch the opening',
+  skip: 'Skip',
+  pause: 'Pause',
+  play: 'Play',
+  paused: 'Paused',
+  resume: 'Resume',
+  mute: 'Mute',
+  captions: 'Captions',
+  soundOff: 'The sound is off in Settings',
+  textMode: 'The film could not play, so its words follow.',
 });

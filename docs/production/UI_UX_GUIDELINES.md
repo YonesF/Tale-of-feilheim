@@ -14,12 +14,32 @@ The title screen's menu, in `index.html`, `src/main.ts` and `src/game/systems/ti
 | Continue | A journey is stored, or one was played this visit | Plays it. A line under it names the class, souls, relics and the day it was saved |
 | New game | Always (it leads when there is no journey) | Opens the creator. Over a journey it asks first; Begin backs the old journey up, then starts anew |
 | Settings | Always | The pause menu's Settings (volumes, screen shake, reduced motion), under the game's name |
-| Credits | Always | The game's maker, the fonts and their licences, and a link to `licenses/` |
+| Watch the opening | Always | Plays the opening film over the title (T-082), then returns to the menu with focus on this item. It does not start a game, and it counts the film as seen |
+| Credits | Always | The game's maker, the fonts and their licences, the opening film's works by others (T-082), and a link to `licenses/`. Its panel is wider than the others (900 px), so the list fits without scrolling at 1280 × 720 and up |
 
 The leading item is `[data-start]` and has focus. Settings, Credits and the New game question open in the game's
 panel frame over the title, with the menu inert behind them; Esc, gamepad `B` and Back close them and return focus.
 The arrows and the d-pad walk the menu, Enter and `A` choose, and `Menu` presses the leading item. Save slots wait
 for M2. Feature criteria and checks: [T-047](../features/T-047-main-menu.md).
+
+### The opening film (T-082, D-060) `[IMPLEMENTED]`
+
+"The Fall of the Golden Crown" plays once, between the creator's Begin and the first frame of a new adventure, and
+from the title's "Watch the opening" (`src/game/systems/opening.ts`). It is letterboxed on the stage's black at any
+window size. Its captions are the game's own: Alegreya Sans 700 in cream with a dark outline, centred low on the
+picture, 4.8 % of its height and never under 14 px, at most two lines (on by default; C or the Captions button, kept in
+`yf:opening`; a film that starts without sound shows them whatever C last chose). A line the film shows as its own
+burned-in title (a cue whose identifier ends in `:title`, as "Aurelheim.") is never captioned over the picture; the
+text mode shows it. A small control bar in the HUD's
+plate style (Pause or Play, Mute, Captions, Skip, and the keys for the device used last) shows at the top right of the
+picture a second in, on any input, and hides after 2.5 s without one. Esc, gamepad `B` or Skip skip; Space, P or
+Enter on the film, gamepad `Menu`, and media keys or the system's media controls pause into "Paused" with Resume
+focused; leaving the window or tab pauses, and only the player resumes. M mutes this viewing only. With reduced
+motion, or when the browser will not start the film, a "Watch the opening" or "Skip" choice comes first. When the film
+cannot play, its words carry on over the dimmed poster on the captions' own timings. On a screen taller than wide the
+control bar sits in the black band above the picture, not on its top edge, so it never covers the film's title. The
+real film is in place (2026-12-14); with sound on, on real hardware, in Safari and Firefox and on a real phone it is
+`[VALIDATE]`. Feature doc: [T-082](../features/T-082-opening-film.md).
 
 ### Start your adventure (T-045, D-036)
 
@@ -232,13 +252,13 @@ and others).
 | Start your adventure | M1 (T-045) `[IMPLEMENTED]` | Class and appearance choices with an enlarged preview; first adventure only (D-036) |
 | Pause menu | M1 (T-009) `[IMPLEMENTED]` | Resume · Settings · Controls · Return to title (D-034) |
 | Settings | M1 basic `[IMPLEMENTED]` (T-009), M8 full | M1: four audio volumes, screen shake on/off and the reduced motion override (`System` / `On` / `Off`) (D-034). Later (M8): text size, display, resolution, fullscreen (desktop), key rebinding |
-| Main menu | M1 (T-047) `[IMPLEMENTED]`, slots M2 | Continue · New game · Settings · Credits replace the single Begin button (D-037); save slots in M2 |
+| Main menu | M1 (T-047) `[IMPLEMENTED]`, slots M2 | Continue · New game · Settings · Watch the opening · Credits replace the single Begin button (D-037; the film's item T-082); save slots in M2 |
 | Inventory and equipment | M2 | [../design/INVENTORY_SYSTEM.md](../design/INVENTORY_SYSTEM.md) |
 | Shop, Blacksmith | M2 | Buy, sell, upgrade, compare |
 | Quest log | M2 | [../design/QUEST_SYSTEM.md](../design/QUEST_SYSTEM.md) |
 | Character and skill tree | M3 | Attributes, nodes, respec |
 | Achievements list | M8 | Reuse the dialog pattern in `scripts/achievements.ts` (unused today, TD-014) |
-| Credits | M1 basic `[IMPLEMENTED]` (T-047), M8 full | M1: the maker and the font licences on the main menu. M8: every asset's provenance |
+| Credits | M1 basic `[IMPLEMENTED]` (T-047), M8 full | M1: the maker, the font licences and the opening film's works (T-082) on the main menu. M8: every asset's provenance |
 
 **Implementation:** `src/game/systems/widgets.ts` provides list, slider, switch, choice, tabs and focus navigation
 (`moveFocus()`, `stepControl()`, `stepTabs()`), built with the pause menu and ready to reuse; a grid component is still

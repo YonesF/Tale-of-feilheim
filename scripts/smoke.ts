@@ -7,7 +7,9 @@
  * Zero extra dependencies; fails on any console error, uncaught exception, or
  * failed resource load.
  */
-import { sleep, withBrowserSession, type BrowserSession } from './lib/cdp.ts';
+import { readFileSync } from 'node:fs';
+import { OPENING_SEEN, sleep, withBrowserSession, type BrowserSession } from './lib/cdp.ts';
+import { parseVtt } from '../src/game/systems/opening-state.ts';
 
 const TOTAL_BUDGET_MS = 60_000;
 const MIN_WALK_DISTANCE_PX = 40;
@@ -29,7 +31,7 @@ async function run(): Promise<void> {
       const detail = await fn();
       assertNoErrors(label);
       const suffix = detail ? ` (${detail})` : '';
-      console.log(`  [${index}/13] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
+      console.log(`  [${index}/14] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
     };
 
     console.log(`smoke: ${baseUrl} (${browserPath})`);
@@ -1802,12 +1804,121 @@ async function run(): Promise<void> {
       return 'old save carries the Arc; arc over the head, phantom cut, bolt, guard and stun; cooldown, HUD chips (slot 2: Q / RB), LB, touch labels and phone fit';
     });
 
+    // 14. The opening film (T-082, D-060) plays before a new adventure's first frame and never blocks play. The harness
+    //     preset marks it seen on every new document, so it is removed here without navigating. Begin plays it muted
+    //     (rule 11), captions showing and no game yet; a pause from outside shows the Paused layer and a play from outside
+    //     does not get past it; a failing source turns it into its words (the text mode); Esc skips
+    //     into the kneel and marks it seen. The title replays it by keyboard and gives focus back to its item, and with
+    //     reduced motion it waits for a Watch or Skip choice, where Skip counts as seen.
+    await step(14, 'The opening film: muted with captions, text mode, Esc into the kneel, replay, reduced motion', async () => {
+      const expect = (ok: boolean, what: string) => {
+        if (!ok) throw new Error(what);
+      };
+      const key = async (k: string, code: string, vk: number, text = '') => {
+        const base = { key: k, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk };
+        await cdp.send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', ...base, ...(text ? { text } : {}) });
+        await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+      };
+      const film = () =>
+        cdp.evaluate<{ overlay: boolean; game: boolean; t: number; paused: boolean; muted: boolean; caption: string; text: boolean; active: string }>(`(() => {
+          const o = document.querySelector('[data-opening]');
+          const v = o?.querySelector('video');
+          const c = o?.querySelector('[data-op-caption]');
+          const a = document.activeElement;
+          return {
+            overlay: Boolean(o), game: Boolean(window.__game), t: v ? v.currentTime : -1, paused: v ? v.paused : true, muted: Boolean(v?.muted),
+            caption: c && !c.hidden ? c.textContent : '', text: Boolean(o?.classList.contains('is-text')),
+            active: a === o ? 'overlay' : a?.dataset?.op ?? (a?.hasAttribute?.('data-title-opening') ? 'title-opening' : a?.tagName ?? ''),
+          };
+        })()`);
+      const stored = () => cdp.evaluate<string | null>(`localStorage.getItem('yf:opening')`);
+      const toTitle = async (label: string) => {
+        await cdp.evaluate<void>(`(() => { window.__game?.exit(); localStorage.removeItem('yf:adventure'); })()`);
+        await cdp.send('Page.navigate', { url: baseUrl });
+        await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, `title (${label})`);
+      };
+      const begin = async (label: string) => {
+        await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
+        await waitFor(`Boolean(document.querySelector('[data-creator-begin]:not(:disabled)'))`, `creator (${label})`);
+        await cdp.evaluate<void>(`document.querySelector('[data-creator-begin]').click()`);
+      };
+      const inPlay = (label: string) => waitFor(`Boolean(window.__game?.loop?.isRunning) && !document.querySelector('[data-opening]')`, label, 8000);
+      // The film's first caption, wherever the film puts it (the stand-in or the real one); a title line never shows
+      // over the film.
+      const vtt = readFileSync(new URL('../src/film/opening.en.vtt', import.meta.url), 'utf8');
+      const first = parseVtt(vtt).find((c) => !c.title);
+      if (!first) throw new Error('src/film/opening.en.vtt has no caption cues');
+
+      // New game → Begin: the film, muted, its words showing, and no game below it yet.
+      await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'title before the film');
+      expect((await stored()) === OPENING_SEEN, `the harness preset left yf:opening ${await stored()}`);
+      await cdp.evaluate<void>(`localStorage.removeItem('yf:opening')`);
+      await begin('the film');
+      await waitFor(`(document.querySelector('[data-opening] video')?.currentTime ?? 0) > 0`, 'the film playing');
+      await cdp.evaluate<void>(`void (document.querySelector('[data-opening] video').currentTime = ${first.start + 0.2})`);
+      await waitFor(`Boolean(document.querySelector('[data-op-caption]:not([hidden])')?.textContent)`, 'a caption showing');
+      const playing = await film();
+      expect(playing.overlay && !playing.game, `the film did not hold the game back: ${JSON.stringify(playing)}`);
+      expect(!playing.paused && playing.muted, `the film is not playing muted: ${JSON.stringify(playing)}`);
+      expect(playing.caption === first.text && playing.active === 'overlay', `the caption and focus: ${JSON.stringify(playing)}`);
+
+      // A pause from outside the player (as media keys and the system's media controls do) shows the Paused layer, and a
+      // play from outside does not start the film again behind it; Resume does.
+      await cdp.evaluate<void>(`document.querySelector('[data-opening] video').pause()`);
+      await waitFor(`!document.querySelector('[data-op-paused]').hidden`, 'the Paused layer after an outside pause');
+      await cdp.evaluate<void>(`void document.querySelector('[data-opening] video').play().catch(() => undefined)`);
+      await sleep(300);
+      const held = await film();
+      expect(held.paused && held.active === 'resume', `an outside play started the paused film: ${JSON.stringify(held)}`);
+      await cdp.evaluate<void>(`document.querySelector('[data-op="resume"]').click()`);
+      await waitFor(`!document.querySelector('[data-opening] video').paused && document.querySelector('[data-op-paused]').hidden`, 'the film resumed');
+      await cdp.evaluate<void>(`void (document.querySelector('[data-opening] video').currentTime = ${first.start + 0.2})`);
+
+      // A source that fails: its words carry on over the poster, with no console error.
+      await cdp.evaluate<void>(`(() => { const s = document.querySelectorAll('[data-opening] source'); s[s.length - 1].dispatchEvent(new Event('error')); })()`);
+      const text = await film();
+      expect(text.text && text.paused && text.caption.length > 0, `no text mode after a source error: ${JSON.stringify(text)}`);
+
+      // Esc skips into play: the kneel, and the film counts as seen.
+      await key('Escape', 'Escape', 27);
+      await inPlay('the game after the skip');
+      const kneel = await cdp.evaluate<{ opening: boolean; awakening: number }>(`({ opening: window.__game.opts.opening === true, awakening: window.__game.awakeningT })`);
+      expect(kneel.opening && kneel.awakening > 0, `no kneel after the film: ${JSON.stringify(kneel)}`);
+      const seen = JSON.parse((await stored()) ?? 'null') as { version?: number; seen?: boolean } | null;
+      expect(seen?.version === 1 && seen.seen === true, `yf:opening after the skip: ${JSON.stringify(seen)}`);
+
+      // The title replays it by keyboard, then gives focus back to its item.
+      await toTitle('the replay');
+      await cdp.evaluate<void>(`document.querySelector('[data-title-opening]').focus()`);
+      await key('Enter', 'Enter', 13, '\r');
+      await waitFor(`(document.querySelector('[data-opening] video')?.currentTime ?? 0) > 0`, 'the replay playing');
+      await key('Escape', 'Escape', 27);
+      await waitFor(`!document.querySelector('[data-opening]') && !document.querySelector('[data-title]').hidden`, 'the title after the replay');
+      const back = await film();
+      expect(back.active === 'title-opening' && !back.game, `after the replay: ${JSON.stringify(back)}`);
+
+      // Reduced motion: nothing plays until a choice; Watch has focus, and Skip counts as seen.
+      await toTitle('reduced motion');
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      await cdp.evaluate<void>(`localStorage.removeItem('yf:opening')`);
+      await begin('reduced motion');
+      await waitFor(`Boolean(document.querySelector('[data-opening]')) && !document.querySelector('[data-op-prompt]').hidden`, 'the Watch choice');
+      const choice = await film();
+      expect(choice.active === 'watch' && choice.t === -1 && !choice.game, `the Watch choice: ${JSON.stringify(choice)}`);
+      await cdp.evaluate<void>(`document.querySelector('[data-op-prompt] [data-op="skip"]').click()`);
+      await inPlay('the game after Skip');
+      expect(JSON.parse((await stored()) ?? 'null')?.seen === true, 'Skip on the Watch choice did not count as seen');
+      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+      await toTitle('after the film');
+      return `muted, "${first.text.slice(0, 20)}…" at ${first.start} s, outside pause held, text mode, Esc into the kneel, keyboard replay, Watch or Skip`;
+    });
+
 
     const elapsed = Date.now() - startedAt;
     if (elapsed > TOTAL_BUDGET_MS) {
       throw new Error(`Smoke test exceeded ${TOTAL_BUDGET_MS} ms budget (${elapsed} ms).`);
     }
-    console.log(`smoke: 13/13 passed in ${(elapsed / 1000).toFixed(2)} s`);
+    console.log(`smoke: 14/14 passed in ${(elapsed / 1000).toFixed(2)} s`);
   });
 }
 

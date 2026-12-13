@@ -1,0 +1,175 @@
+/*
+ * The opening film's player (T-082): a black overlay over the stage, the film letterboxed at any window size, and its
+ * captions, control bar and note laid over the film's own picture. opening.ts places .op-frame on the picture
+ * (contentBox()), sizes the captions from its height (FILM.captionScale, data/opening.ts) and sets --op-fade, the
+ * skip's fade, from FILM.skipRamp.
+ */
+.op {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  background: #050609;
+  color: var(--parchment);
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.op-video,
+.op-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+  background: #050609;
+}
+.op-video {
+  transition: opacity var(--op-fade, 0.25s) linear;
+}
+/* A skip fades the picture to black while its sound ramps down. */
+.op-video.is-out {
+  opacity: 0;
+}
+.op-video[hidden],
+.op-poster[hidden],
+.op-frame[hidden],
+.op-layer[hidden],
+.op-note[hidden],
+.op-caption[hidden] {
+  display: none;
+}
+/* The text mode: the words over the poster, dimmed so they read. */
+.op.is-text .op-poster {
+  filter: brightness(0.32) saturate(0.7);
+}
+
+/* ── The film's picture: captions low, the bar at the top right ─────────── */
+.op-frame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.op-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  width: max-content;
+  max-width: 88%;
+  margin: 0;
+  transform: translateX(-50%);
+  font: 700 14px/1.25 'Alegreya Sans', 'Alegreya Fallback', sans-serif;
+  letter-spacing: 0.01em;
+  word-spacing: 0.06em;
+  color: #f4ecd8;
+  text-align: center;
+  text-wrap: balance;
+  white-space: pre-line;
+  /* A dark outline and a soft shadow, so the words read over a bright frame. */
+  text-shadow:
+    0.06em 0 0 #050609,
+    -0.06em 0 0 #050609,
+    0 0.06em 0 #050609,
+    0 -0.06em 0 #050609,
+    0.045em 0.045em 0 #050609,
+    -0.045em 0.045em 0 #050609,
+    0.045em -0.045em 0 #050609,
+    -0.045em -0.045em 0 #050609,
+    0 0.08em 0.3em rgba(5, 6, 9, 0.85);
+}
+.op-caption.is-narrow {
+  max-width: 96%;
+}
+.op-note {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: 88%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  padding: 8px 14px;
+  font: 600 var(--fs-meta) / 1.3 var(--font-pixel);
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  text-align: center;
+  background: rgba(16, 17, 24, 0.82);
+  box-shadow: inset 0 0 0 2px #07080c, inset 0 0 0 4px #2a2b36;
+}
+.op-bar {
+  position: absolute;
+  top: clamp(6px, 2.4%, 24px);
+  right: clamp(6px, 1.6%, 28px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  background: rgba(16, 17, 24, 0.82);
+  box-shadow: inset 0 0 0 2px #07080c, inset 0 0 0 4px #2a2b36;
+  pointer-events: auto;
+  transition: opacity 0.2s linear;
+}
+/* On a screen taller than it is wide the letterboxed picture leaves a black band above it (at least 175 px):
+   the bar sits there, over the black, so it never covers the picture's titles. */
+@media (max-aspect-ratio: 1/1) {
+  .op-bar {
+    top: auto;
+    bottom: calc(100% + 12px);
+  }
+}
+.op-bar.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.op-bar .btn[hidden] {
+  display: none;
+}
+.op-keys {
+  padding: 0 8px;
+  font: 600 var(--fs-label) / 1 var(--font-pixel);
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.op-keys:empty {
+  display: none;
+}
+.op-skip .px-icon {
+  margin-right: -4px;
+}
+@media (max-width: 640px) {
+  .op-keys {
+    display: none;
+  }
+}
+
+/* ── Paused, and the Watch choice ───────────────────────────────────────── */
+.op-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(5, 6, 9, 0.55);
+}
+.op-card {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  max-width: 100%;
+  padding: 14px 22px 18px;
+  text-align: center;
+}
+.op-card-title {
+  margin: 0;
+  font: 400 clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem) / 1 var(--font-display);
+  color: var(--parchment);
+  text-shadow: 0 2px 0 rgba(8, 9, 13, 0.6);
+}
+.op-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}

@@ -48,6 +48,7 @@ import { unlock } from '../scripts/achievements.ts';
 import { createLocalStorageSaveStore, SaveManager, type Save } from './systems/save.ts';
 import { grant, pointsAvailable, xpProgress, type XpSource } from './systems/growth.ts';
 import { LEVELUP_FX } from './data/xp.ts';
+import { OPENING } from './data/opening.ts';
 import { XP_BAR_W } from './systems/hud.ts';
 import { FRAMES } from '../generated/atlas.ts';
 import { CLASS_LEANS, DEFAULT_LOOK, type ClassLean, type HeroLook } from './data/looks.ts';
@@ -113,6 +114,11 @@ export interface GameOptions {
   seed?: number;
   /** A new character's look from the creator (T-045); applied only to a fresh save. */
   look?: HeroLook;
+  /**
+   * The game follows the opening film (T-082, D-060): the wanderer kneels and rises as at the memory's end, facing
+   * east under a camera already at rest, and the HUD fades in. The harnesses never set it.
+   */
+  opening?: boolean;
 }
 
 export class Game {
@@ -632,6 +638,7 @@ export class Game {
   start(): void {
     this.resize();
     this.enter('kingdom', 'start', false);
+    if (this.opts.opening) this.wakeFromOpening();
     this.ui.showTitle('The Awakening Grounds', 'Home');
     if (this.saves.notice) this.ui.showNotice(this.saves.notice);
     if (this.save.progress.flags.guardian) void this.preloadAurelheim();
@@ -665,6 +672,25 @@ export class Game {
 
   private exit(): void {
     this.opts.onExit();
+  }
+
+  /**
+   * The first frame after the opening film (T-082): the wanderer kneels and rises as `awakenInFeilheim()` wakes them,
+   * facing east, and the camera starts where its follow comes to rest, so nothing drifts under the cut. Only under
+   * `GameOptions.opening`: `enter()` keeps its own camera, and nothing here draws from the rng.
+   */
+  private wakeFromOpening(): void {
+    const p = this.player;
+    this.awakeningT = OPENING.kneel;
+    this.pc.facing = 1;
+    this.look = this.pc.facing * 24;
+    this.cam.x = this.clampCam(p.x + p.w / 2 - this.r.w / 2 + this.look);
+    this.prev.cam = this.cam.x;
+    // The HUD fades in over OPENING.hudFade (game.css reads it as --hud-fade); the class goes again after the fade
+    // (plus OPENING.hudFadeSlack), so a touch layer shown again after a panel does not fade twice.
+    this.ui.root.style.setProperty('--hud-fade', `${OPENING.hudFade}s`);
+    this.ui.root.classList.add('is-opening');
+    this.later(() => this.ui.root.classList.remove('is-opening'), (OPENING.hudFade + OPENING.hudFadeSlack) * 1000);
   }
 
   /** A delayed effect that never fires once the game has been closed. */

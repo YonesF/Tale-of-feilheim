@@ -15,7 +15,7 @@ import {
   startOver,
   type StorageLike,
 } from '../src/game/systems/save.ts';
-import { FONT_CREDITS, renderCredits, renderNewGame, titleState } from '../src/game/systems/title.ts';
+import { FILM_CREDITS, FONT_CREDITS, renderCredits, renderNewGame, titleState } from '../src/game/systems/title.ts';
 import type { HeroLook } from '../src/game/data/looks.ts';
 
 const NOW = '2026-12-11T12:00:00.000Z';
@@ -106,6 +106,16 @@ test('the credits name every font as public/licenses/README.txt records it', () 
     assert.ok(html.includes(f.name), `the credits lack ${f.name}`);
   }
   assert.match(html, /href="licenses\/README\.txt"/);
+});
+
+test('the credits name the opening film\'s works by others as public/licenses/README.txt records them', () => {
+  const readme = readFileSync(new URL('../public/licenses/README.txt', import.meta.url), 'utf8');
+  const html = renderCredits();
+  assert.match(html, /<dt>Opening film<\/dt>/);
+  for (const f of FILM_CREDITS) {
+    for (const part of [f.work, f.by, f.licence]) assert.ok(readme.includes(part), `README.txt lacks "${part}"`);
+    assert.ok(html.includes(`<strong>${f.work}</strong> by ${f.by}`), `the credits lack ${f.work}`);
+  }
 });
 
 test('New game asks first, with keeping the journey focused', () => {

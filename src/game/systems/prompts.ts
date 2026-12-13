@@ -15,6 +15,11 @@ export function skipName(d: PromptDevice): string {
   return d === 'gamepad' ? 'A / Y' : d === 'touch' ? 'Tap' : 'Space / E';
 }
 
+/** The opening film's keys, in its control bar (T-082). Touch players read the bar's labelled buttons instead. */
+export function filmPrompt(d: PromptDevice): string {
+  return d === 'gamepad' ? 'B — Skip · Menu — Pause' : d === 'touch' ? '' : 'Esc — Skip · Space — Pause';
+}
+
 /** The one-time tips (R-X3). Touch players get none: their buttons are labelled. */
 export const TIPS = {
   move: {

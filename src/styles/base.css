@@ -707,6 +707,14 @@ button {
 .title-credits strong {
   color: var(--parchment);
 }
+/* The credits panel is wider than the other title panels and its parts sit a little closer, so each credit keeps
+   to one line and the list, the opening film's included (T-082), fits without scrolling at 1280 × 720 and up. */
+.g-panel-frame:has(> .g-panel-body > .g-pause[data-title-view='credits']) {
+  width: min(900px, 100%);
+}
+.g-pause[data-title-view='credits'] {
+  gap: 8px;
+}
 .g-panel-body .title-credits + p a,
 .title-panel a {
   color: var(--gold-bright);

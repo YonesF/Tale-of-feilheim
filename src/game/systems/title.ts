@@ -44,20 +44,32 @@ export function renderNewGame(state: TitleState): string {
   </div><div class="g-actions"><button type="button" class="btn btn--sm" data-title-back data-autofocus>Keep my journey</button><button type="button" class="btn btn--sm btn--primary" data-title-confirm>Start anew</button></div>`;
 }
 
-/** The fonts are the only third-party assets (public/licenses/README.txt, ASSET_MANAGEMENT.md). */
+/** The fonts the game ships, all made by others (public/licenses/README.txt, ASSET_MANAGEMENT.md). */
 export const FONT_CREDITS = [
   { name: 'Jersey 10', by: 'The Soft Type Project Authors', licence: 'SIL Open Font License 1.1' },
   { name: 'Alegreya Sans', by: 'The Alegreya Sans Project Authors', licence: 'SIL Open Font License 1.1' },
   { name: 'Pixel Operator', by: 'Jayvee Enaguas (HarvettFox96)', licence: 'Creative Commons Zero (CC0) 1.0' },
 ] as const;
 
+/**
+ * The works by others inside the opening film (T-082, D-060), as public/licenses/README.txt and ASSET_MANAGEMENT.md
+ * record them; the film's own credits are cinematics/fall-of-the-golden-crown/CREDITS.
+ */
+export const FILM_CREDITS = [
+  { part: 'Narration', work: 'an AI-generated voice made with Kokoro-82M', by: 'hexgrad', licence: 'Apache License 2.0' },
+  { part: 'Score samples', work: 'VSCO 2 CE and VCSL', by: 'Versilian Studios', licence: 'Creative Commons Zero (CC0) 1.0' },
+  { part: 'Title type', work: 'IM FELL English', by: 'Igino Marini', licence: 'SIL Open Font License 1.1' },
+] as const;
+
 export function renderCredits(): string {
   const fonts = FONT_CREDITS.map((f) => `<dd><strong>${esc(f.name)}</strong> by ${esc(f.by)} · ${esc(f.licence)}</dd>`).join('');
+  const film = FILM_CREDITS.map((f) => `<dd>${esc(f.part)}: <strong>${esc(f.work)}</strong> by ${esc(f.by)} · ${esc(f.licence)}</dd>`).join('');
   return `<div class="g-pause" data-title-view="credits">${head('Tale of Feiliheim', 'Credits')}
     <dl class="title-credits">
       <dt>A game by</dt><dd>Yones Feili</dd>
       <dt>Code, pixel art and sound</dt><dd>Made in this project</dd>
       <dt>Fonts</dt>${fonts}
+      <dt>Opening film</dt><dd>Made in this project with the Lemo-Opuscar library</dd>${film}
     </dl>
     <p class="g-faint">The licence texts ship with the game in <a href="licenses/README.txt" target="_blank" rel="noopener">licenses/</a>.</p>
     <p class="g-faint">© 2026 Yones Feili. All rights reserved.</p>

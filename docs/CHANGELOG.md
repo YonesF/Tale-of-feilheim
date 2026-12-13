@@ -4,6 +4,103 @@ What changed, newest first. Every session that changes the project adds an entry
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
 
+## 2026-12-14: The opening film (T-082)
+
+### Added
+
+- "The Fall of the Golden Crown" plays once before a new adventure's first frame, between the creator's Begin and
+  play, and never on Continue (D-060; [feature doc](features/T-082-opening-film.md)). `src/game/systems/opening.ts`
+  letterboxes it on the stage's black with the game's own captions (Alegreya Sans 700, from the WebVTT, on the film's
+  clock), a control bar (Pause, Mute, Captions, Skip) and a paused layer. Esc, pad B or Skip skip; Space, P or Enter
+  and pad Menu pause; M mutes this viewing; C keeps the captions choice in the new `yf:opening` key. Blur and a hidden
+  tab pause it. Reduced motion, or a browser that will not start it, offers "Watch the opening" or "Skip".
+- The film never blocks play: on any media failure its words carry on over the dimmed poster on the captions' own
+  timings (the text mode), logged with `console.warn`.
+- Its sound follows master (muted while the sound is off); a skip ramps it down; the wind rises under its last two
+  seconds on the way into play.
+- The handover: the overlay stays black until the game is ready, and the first frame is the wanderer kneeling and
+  rising, facing east, with the camera at rest and the HUD fading in (`GameOptions.opening`, `data/opening.ts`).
+- "Watch the opening" on the title's menu, before Credits, replays it and returns focus to the item. `?opening=force`
+  plays it before every start in dev builds.
+- `tests/opening.test.ts` (24) and smoke step 14. The harnesses' preset marks the film seen on every new document.
+
+### The real film (2026-12-14)
+
+- The real film replaces the ffmpeg stand-ins in `src/film/` under the same names: `opening.webm` (VP9 CRF 31 + Opus
+  128k, 1920 × 1080, 24 fps, BT.709; 30,028,859 bytes), `opening.mp4` (H.264 High CRF 24 + AAC, faststart, the
+  fallback; 33,337,362 bytes), `opening-poster.jpg` (1280 px, the dawn panorama with the title at 8.4 s; 126,771 bytes)
+  and `opening.en.vtt` (18 captions and the title cue "Aurelheim."; 1,570 bytes). It runs 94.58 s.
+- Its source and build are in `cinematics/fall-of-the-golden-crown/`: `build.sh` makes the masters
+  (`fall-of-the-golden-crown.mp4`, with burned-in captions, and `out/master-clean.mp4`), which git ignores. Its
+  records: [QA.md](../cinematics/fall-of-the-golden-crown/QA.md) (five review passes),
+  [PRODUCTION.md](../cinematics/fall-of-the-golden-crown/PRODUCTION.md) and
+  [TREATMENT.md](../cinematics/fall-of-the-golden-crown/TREATMENT.md). The waking figure in its last scene is
+  look-neutral, so the player's own look follows.
+- Measured: VMAF against the clean master, frame-aligned, 94.79 for the WebM (p1 76.65, min 75.00) and 94.84 for the MP4
+  (p1 78.17, min 76.61); -14.0 LUFS integrated, LRA 4.8 LU, true peak -1.7 dBTP (MP4) and -1.2 dBTP (WebM); at most 2.5
+  flashes a second and no red flashes (WCAG 2.3.1, `tools/flash.py`). A 720p rendition was measured (VMAF 86.8) and
+  not shipped.
+- Fixed in its verification: on screens taller than wide the control bar sits in the black band above the picture
+  rather than on its top edge, where it covered the AURELHEIM title (`src/styles/opening.css`); the title's Credits
+  list the film's works by others (`FILM_CREDITS` in `systems/title.ts`, a test in `tests/title.test.ts`,
+  `public/licenses/README.txt`), and the panel is 900 px wide with tighter gaps (`src/styles/base.css`), so it fits
+  without scrolling at 1280 × 720 and up; a 360 × 640 phone scrolls it.
+- Verified with the real film: `npm run check` clean; `npm test` 402/402; `npm run build` OK (dist 63 MB, the WebM,
+  MP4 and poster hashed into `dist/bundle/`; the script 465.57 kB, 154.12 kB gzipped); `npm run smoke` 14/14 (26.5 s);
+  `npm run measure` exact; `npm run perf` 60 fps in every scene within budget (worst frame 12.2 ms at 4×); the
+  playtests rerun (77 + 41 + 26 checks); page load and the title request none of the film's media (1600 × 900 and
+  360 × 640), and Begin fetches only the poster and the WebM; screenshots at 1600 × 900 and 360 × 640 and of the
+  handover into the kneel.
+- Still `[VALIDATE]`: listening with sound on (the film's level against the game's, the narrator, the score), real
+  hardware (a controller, the Steam Deck, the M3 desktop wrapper), Safari and Firefox, and a real phone. The Steam
+  content survey must disclose the synthesised narration as AI-generated content. Committing the two encodes adds
+  about 63 MB to the repository, and so does each re-render committed.
+
+### Fixed after the review
+
+- A pause from outside the player (media keys, a headset, the browser's or the system's media controls) left the film
+  still with no Paused layer, turned it into the text mode 15 s later as a stall, and a play from outside could then
+  start the hidden film under its words. Such a pause is now the player's own, the media session's play and pause go
+  through the player, and any other play from outside is stopped while the film is paused, on its prompt, in the text
+  mode or over. Smoke step 14 checks the outside pause and play.
+- Enter held on a focused bar button pressed it on every repeat (the captions toggled, and `yf:opening` was written,
+  five times for one hold); a held key now does its work once.
+- `yf:sound = 'off'` set while the film plays (rule 11) silences it within half a second.
+- A throw while the film is being set up passes it over instead of leaving its keys and pads captured.
+- The captions read the typographer's named references too (`&hellip;`, `&mdash;`, `&ndash;` and the curly quotes).
+- Inline numbers moved into `data/opening.ts`: the skip's picture fade (`--op-fade`, from `FILM.skipRamp`), the narrow
+  captions' width (`FILM.captionNarrowBelow`), the two-line slack (`FILM.captionLineSlack`) and the HUD fade class's
+  extra 0.1 s (`OPENING.hudFadeSlack`).
+- Docs: the captions show whenever the film starts without sound; the Audio row is `[PARTIAL]` while the film is a
+  stand-in.
+
+### Changed: the film's title lines
+
+- The film's WebVTT (written by `cinematics/fall-of-the-golden-crown/tools/cues.mjs`) names every cue by its line of
+  narration (`l01` … `l19`) and marks a line the film shows as a burned-in title `<id>:title` (today `l02:title`,
+  "Aurelheim.", under the AURELHEIM title). `parseVtt()` keeps the identifier (`Cue.id`, `Cue.title`; a cue without
+  one is a caption), and the new `captionAt()` never draws a title line over the playing film, with the captions on or
+  forced on; the text mode, where the film's titles are not on screen, reads it. Smoke step 14 looks for the first cue
+  that is not a title line. Two new tests; the stand-ins in `src/film/` are unchanged.
+
+### Verified
+
+- With the title lines: `npm run check` clean; `npm test` 401/401; `npm run build` clean; `npm run measure` exact;
+  `npm run smoke` 14/14 (27.0 s); `npm run perf` within budget at 1× and 4× (worst frame 12.1 ms at 4×); a headless
+  playtest of the film path with screenshots, sound off, its captions module answered by a VTT with an `l02:title` cue
+  (26 checks: no caption over the film during the title line, captions forced on and on by choice; the text mode
+  reading it and moving on; a pause and a play from outside; held Enter; Esc into the kneel; the replay); and the
+  playtest of the review's fixes rerun (41 checks).
+- After the review's fixes: `npm run check` clean; `npm test` 399/399; `npm run build` clean; `npm run measure` exact;
+  `npm run smoke` 14/14 (27.2 s); `npm run perf` within budget at 1× and 4× (60.0 fps; worst frame 20.5 ms at 4×); a
+  headless playtest of the film path with screenshots, sound off (41 checks: a pause and a play from outside, the media
+  session's actions, `yf:sound = 'off'` mid-film, held Enter, the text mode, the handover and the HUD fade, a throw
+  during setup on Begin and from the title, narrow captions); and the review's break-it script rerun (54 checks).
+- Before the review: the same checks (smoke 27.0 s) and a headless playtest at 1600 × 900 with screenshots, sound off
+  (77 checks: controls, pause, blur and a hidden tab, the text mode from a source error and from a stall, the handover,
+  the replay by keyboard and pad, reduced motion, both Begin paths, Continue, a refused start, the volume law and the
+  skip's ramp, six window sizes).
+
 ## 2026-12-13: The Warding Bell turns hazards too (T-081, D-059)
 
 ### Decided

@@ -2,7 +2,7 @@ Third-party licences in Tale of Feiliheim
 =========================================
 
 The game's code, art and sounds are made in this project and covered by its LICENSE (all rights reserved). The fonts
-below are made by others. Their licence texts are in this folder, which ships with every build as licenses/.
+below are made by others, and so are the works named under the opening film at the end. Their licence texts are in this folder, which ships with every build as licenses/.
 
 Alegreya Sans (Regular, Italic, Bold), version 2.004
   Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)
@@ -21,3 +21,16 @@ Pixel Operator (Regular, Bold), version 2018.10.04-1
   Licence: Creative Commons Zero (CC0) 1.0 Universal, see cc0-pixel-operator.txt (no attribution is required)
   Files: pixel-operator-400.woff2, pixel-operator-700.woff2
   Source: Latin subsets of the 2018.10.04-1 release; who made the subsets is not recorded
+
+The opening film, "The Fall of the Golden Crown" (src/film/: opening.webm, opening.mp4, opening-poster.jpg)
+  Made in this project (story, pictures, score and sound effects) with the Lemo-Opuscar library
+  (https://github.com/lemomo-ai/lemo-opuscar, MIT License; none of its code ships with the game). Works by others in it:
+  Narration: an AI-generated voice made with Kokoro-82M (version 1.0) by hexgrad, run with kokoro-onnx (MIT License);
+    an original blend of two of its voices, imitating no real person. https://huggingface.co/hexgrad/Kokoro-82M
+    Licence: Apache License 2.0 (the model and its voices; the game ships only the speech made with them)
+  Score samples: VSCO 2 CE and VCSL by Versilian Studios (VS Chamber Orchestra: Community Edition, its pipe organ by
+    Ivy Audio; the Versilian Community Sample Library), https://github.com/sgossner/VSCO-2-CE and
+    https://github.com/sgossner/VCSL
+    Licence: Creative Commons Zero (CC0) 1.0 (no attribution is required)
+  Title type: IM FELL English by Igino Marini (https://www.iginomarini.com), drawn into the picture; no font file ships
+    Licence: SIL Open Font License 1.1

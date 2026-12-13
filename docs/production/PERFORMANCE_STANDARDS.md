@@ -35,6 +35,12 @@ habits: [../CODING_STANDARDS.md](../CODING_STANDARDS.md#performance-habits-imple
   Added since (2026-12-12, T-065): the item icon sheet, `public/art/item-icons.png`, 31 KB (31,452 bytes), loaded
   with the other images when the adventure starts. The totals above were not measured again.
 
+  Added since (2026-12-14, T-082): the opening film in `src/film/`, hashed into `dist/bundle/`: `opening.webm`
+  30.0 MB (30,028,859 bytes), `opening.mp4` 33.3 MB (33,337,362 bytes, the fallback), `opening-poster.jpg` 127 KB
+  (126,771 bytes); its captions (1,570 bytes) are bundled into the script. Loaded only after Begin on a new journey,
+  never on page load or at the title: Begin fetches the poster and the WebM only. The build grows by about 63 MB
+  (`dist/` 63 MB with the film).
+
 - **The Undercroft, a probe** (2026-12-12, T-059): measured once by a script on the development PC with the CPU
   throttled 4×, not by `npm run perf`, whose scenes do not enter the Undercroft (planned for T-060, queued):
 
@@ -79,7 +85,7 @@ habits: [../CODING_STANDARDS.md](../CODING_STANDARDS.md#performance-habits-imple
 | `update` (per step) | ≤ 3 ms average | `loop.perf.update` averages a frame's steps together; `npm run perf` reports it per step |
 | `render` (per frame) | ≤ 6 ms average | `loop.perf.render` |
 | Worst frame | ≤ 33 ms during normal play | `loop.perf.worst`, reset per scene |
-| Time from Begin to playing | ≤ 2 s on desktop with a warm cache | Today it loads 6 images |
+| Time from Begin to playing | ≤ 2 s on desktop with a warm cache | Today it loads 6 images. On the first Begin of a new journey the opening film plays first (skippable, T-082), so the 2 s is measured from the film's end or skip |
 | Realm bundle load | Hidden behind a fade or preloaded | Aurelheim already preloads on entering the crypt |
 | Save write | ≤ 2 ms, at most once a second (debounced) | Debounced at 1000 ms in `SaveManager` (T-003, TD-003 paid); write duration measured by `npm run perf` (T-012) |
 | Memory | Stable over a 60-minute session: no growth across area changes | Check heap snapshots before and after 10 area round trips |

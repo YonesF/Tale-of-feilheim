@@ -72,6 +72,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-056 | 2026-12-12 | The dig cursor stays on the mouse's tile within reach, aims toward the mouse past it, and shows only where it means something, as pixel corners (T-073) | Claude's call, on the owner's report |
 | D-055 | 2026-12-12 | Every word in the pixel type, and the world behind the title screen (T-070) | Claude's call under D-053 |
 | D-054 | 2026-12-12 | The Wildlands: the surface world joined east of the town by the East Road, 1280 × 112 tiles in the kingdom's art, three biomes (the Reach, the Ashwood, Frostfell) (T-069) | Claude's call under D-053 |
+| D-060 | 2026-12-13 | An opening film before the first adventure: *The Fall of the Golden Crown*, about 95 s, narrated, drawn in code as painted anime tableaux (not the game's pixel art), played once after the creator's Begin, with skip, pause, captions, a text fallback and a replay from the title (answers Q-012 for the film) | The owner's call; implemented (T-082) |
 | D-059 | 2026-12-13 | The Warding Bell turns hazards' blows too, for Tolls and its ward heart (answers Q-018) | The owner's call; implemented (T-077's code, pinned by a test in T-081) |
 | D-058 | 2026-12-12 | Growth by XP and levels, and the skill tree: XP from foes, digging, ore and discoveries; a skill point per level and per boss; the four class skills are the tree's roots; respec costs souls; Save v3 (supersedes D-022, answers Q-016) | The owner's call; step A implemented (T-075), steps B and C approved (T-076, T-077) |
 
@@ -1423,6 +1424,38 @@ The places stay; the portfolio panels go.
 - **Watch:** a ward heart earned on a spike pit is a small, slow farm (the bell's cooldown is 9 s and wards cap at 1);
   T-079's balance pass looks at it.
 
+### D-060: An opening film before the first adventure (owner, 2026-12-13)
+
+- **Approval:** the owner's directive of 2026-12-13, "FEILHEIM — THE FALL OF THE GOLDEN CROWN / Cinematic Opening
+  Sequence Using Lemo-Opuscar", and the follow-up "dont use the exisiting pixel art for it, create something
+  animatic, anime slideshow type".
+- **What:** a pre-rendered film of about 95 s, *The Fall of the Golden Crown*, made with the Lemo-Opuscar library in a
+  variation of its 80s Cel Anime style ("Dark Fantasy Cel Anime"): painted plates, two-tone cels and backlit glow, as a
+  slideshow of tableaux. It tells Aurelheim's golden age, its corruption, the captain's refusal and fall, the kingdom
+  sinking and Feilheim standing upon it, and ends on the Awakening Grounds where the game begins, on a waking figure
+  kept look-neutral (no crest, no Order colours) so the player's own look follows. A synthesised narrator
+  speaks the owner's script over an original score played on sampled CC0 instruments. The owner asked for 70–90 s;
+  the film runs 94.6 s, because the nineteen lines are spoken at a measured pace and the two silences (before the
+  rebellion and after the fall) and the two title holds are kept.
+- **Where:** the source, treatment, style, credits and a one-command `build.sh` live in
+  `cinematics/fall-of-the-golden-crown/`; the game ships its copies in `src/film/` and plays them from
+  `src/game/systems/opening.ts` (T-082, [features/T-082-opening-film.md](features/T-082-opening-film.md)).
+- **When it plays:** once, after the creator's Begin, before the first frame of the adventure; never on Continue.
+  It can be skipped (Esc, pad B, a button), paused, muted, and captioned; with reduced motion it asks first; if it
+  cannot play, its words follow as text; the title menu's "Watch the opening" replays it.
+- **Answers, for this film only:** Q-012. The film carries the game's first pre-rendered picture and sound: a
+  synthesised voice and sampled instruments. The game's own sound stays procedural. It also touches Q-007: the film
+  tells Aurelheim's fall up front, while Realm II keeps its memory and its scripted defeat.
+- **Lore:** it follows the canon: the captain helmed and nameless, Aldric's crimson eyes, the open court, and
+  Aurelheim sinking under Feilheim with no number of years. New to the canon, from the owner's script: the
+  title's "Golden Crown", Aldric's wisdom turning "to fear", and the wanderer being Aurelheim's captain, told at the
+  start.
+- **Watch:** the Steam content survey must disclose the synthesised voice as AI-generated content (Kokoro-82M,
+  Apache 2.0). The build grows by the film's size (PERFORMANCE_STANDARDS.md). Committing the two encodes adds about
+  63 MB to the repository, and each re-render that is committed adds as much again; the masters stay out of git.
+  WebM and MP4 playback must be checked in the M3 desktop wrapper and on the Steam Deck [VALIDATE]. The credits name
+  the film's third-party assets (`cinematics/fall-of-the-golden-crown/CREDITS`).
+
 ## Open questions
 
 | ID | Question | Recommendation | Blocks |
@@ -1430,11 +1463,11 @@ The places stay; the portfolio panels go.
 | Q-001 | **Name.** The game is *Tale of Feiliheim* (the folder); the kingdom in the game is *Feilheim*. Both come from the developer's surname. Keep both, or make them match, and which way? | Use one spelling for both, whichever the owner prefers | Store page (M9); string tables (M2) |
 | Q-004 | **Death in the open world** (D-009, D-043). Do the souls the wanderer carries fall as an ember where they die, to take back (the Ember Remnant), or stay with them as today? Should flasks become carried items (a belt) instead of healing on pickup? | The Ember Remnant, with an assist that keeps souls (Q-015); carried flasks | M2 economy |
 | Q-005 | Approve the ×10 number scale (D-010)? Should there also be random critical hits, beside the positional ones? | Yes to ×10; positional crits only at first | M2 balance; M3 |
-| Q-007 | **Aurelheim's role.** Does it stay a one-time memory with a scripted defeat (a prologue or flashback)? Should it leave a keepsake reward? Will a present-day Aurelheim come later? | Keep it a memory with a small keepsake reward. Its kingdom lies buried beneath Feilheim as the Buried Kingdom, a present-day region in M4 (D-044) | M2 (reward), M4 |
+| Q-007 | **Aurelheim's role.** Does it stay a one-time memory with a scripted defeat (a prologue or flashback)? Should it leave a keepsake reward? Will a present-day Aurelheim come later? (The opening film tells its fall up front, [D-060](#d-060-an-opening-film-before-the-first-adventure-owner-2026-12-13).) | Keep it a memory with a small keepsake reward. Its kingdom lies buried beneath Feilheim as the Buried Kingdom, a present-day region in M4 (D-044) | M2 (reward), M4 |
 | Q-009 | **Languages.** English only at launch? Which languages later? | English at launch; string tables from M2 | M2, M8 |
 | Q-010 | **The browser and touch builds.** Keep them maintained (a web demo, the portfolio)? | Keep the browser build (it is the same code) as the dev and demo target; keep touch working, but not as a release target | M1 onwards (testing scope) |
 | Q-011 | **Scope of 1.0.** How large a world, and how many hours? | About 1,024 × 384 tiles `[VALIDATE]`; decide after the M2 playtests, with real throughput numbers | M4 planning |
-| Q-012 | **Production method.** Code-painted art only, or hand-made PNG sheets too? Procedural audio only, or recorded music too? | Allow hand-made PNGs through a palette and scale check; keep audio procedural unless the owner wants recorded music | M2 art throughput |
+| Q-012 | **Production method.** Code-painted art only, or hand-made PNG sheets too? Procedural audio only, or recorded music too? (The opening film answered it for itself: pre-rendered, with a synthesised voice and sampled instruments, [D-060](#d-060-an-opening-film-before-the-first-adventure-owner-2026-12-13).) | Allow hand-made PNGs through a palette and scale check; keep audio procedural unless the owner wants recorded music | M2 art throughput |
 | Q-013 | **The 3 portfolio achievements** (`cartographer`, `eclipse`, `old-words`). | Re-create `eclipse` and `old-words` as secrets inside the game; drop `cartographer` or redefine it as "visit every region" | T-014; M9 achievements |
 | Q-015 | **Assists.** Offer accessibility assists (game speed, longer invulnerability, less damage) without locking content or achievements? | Yes, in M8 | M8 |
 | Q-017 | **The Old Wanderer's first lines** (D-045). Rewrite them now, ahead of the services, so that the first words a player reads point into the world (the light under the mausoleum, what sleeps below) instead of introducing the developer? | Yes, now, with the owner approving the words ([PLAYER_EXPERIENCE_AUDIT.md](PLAYER_EXPERIENCE_AUDIT.md#proposals-for-the-owner)) | Nothing; the first minute |
