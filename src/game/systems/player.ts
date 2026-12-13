@@ -6,7 +6,8 @@
 import type { Action, Renderer } from '../engine/core.ts';
 import { moveBody, PHYS, type Body, type TileMap } from '../engine/physics.ts';
 import { BLADE, DASH, PLAYER_MOVEMENT } from '../data/player.ts';
-import { EMBER_BOLT, PHANTOM_STEP, RISING_ARC, SHIELD_BASH, SKILL_RULES, type SkillId } from '../data/skills.ts';
+import { EMBER_BOLT, PHANTOM_STEP, RISING_ARC, SHIELD_BASH, SKILL_RULES } from '../data/skills.ts';
+import { ABILITIES, IRON_GYRE, KINDLING_PILLAR, LINGERING_SHADE, SLOT_RULES, WARDING_BELL, isAbilityId, type ActionId } from '../data/abilities.ts';
 import { TREE_FX } from '../data/tree.ts';
 import type { Box } from '../combat/types.ts';
 import type { ClassLean } from '../data/looks.ts';
@@ -24,9 +25,11 @@ export interface PlayerAttack {
   drawn?: boolean;
 }
 
-/** A class skill in flight (T-048). Shaped like a swing, so breakables take it as one. */
+/** A class skill or ability in flight (T-048, T-077). Shaped like a swing, so breakables take it as one. */
 export interface PlayerSkill {
-  id: SkillId;
+  id: ActionId;
+  /** The slot it was cast from (T-077): 0 or 1. */
+  slot?: 0 | 1;
   t: number;
   dir: number;
   hit: Set<object>;
@@ -41,6 +44,13 @@ export interface PlayerSkill {
   travel?: number;
   /** Foes the Shield Bash has met, apart from the urns and walls in `hit` (T-076: Iron Bash II carries through the first). */
   foes?: number;
+  /** Iron Gyre's pulses struck so far (T-077). */
+  pulses?: number;
+  /** Warding Bell (T-077): Tolls gathered, when the last blow was turned, when it rang, and a press asking it to ring now. */
+  toll?: number;
+  tollT?: number;
+  rungAt?: number;
+  ringNow?: boolean;
 }
 
 export interface PlayerDash {
@@ -81,8 +91,10 @@ export interface PlayerHost {
   hasWindBlessing(): boolean;
   /** The class lean (T-044): run speed and dash cooldown scales. Left out, nothing changes. */
   lean?(): ClassLean;
-  /** The skill in slot 1: the class's own, or another root put there in the skill tree (T-048, T-076). Left out, R does nothing. */
-  skill?(): SkillId;
+  /** The skill in slot 1: the class's own, or another put there in the skill tree (T-048, T-076). Left out, R does nothing. */
+  skill?(): ActionId;
+  /** The skill or ability in slot 2 (T-077), or none. Left out, Q does nothing. */
+  skill2?(): ActionId | null;
   onTriedSkill?(): void;
   /** The modifier aggregate (T-076, TD-016). Left out, it is built from `hasRelic`, the wind blessing and the lean. */
   mods?(): Mods;
@@ -108,10 +120,15 @@ export class PlayerController {
   /** Drawing Cut's window after a dash or Phantom Step ends (s), and whether this dash's Close Call was spent (T-076). */
   drawT = 0;
   dodgeUsed = false;
-  /** The class skill in flight, its cooldown and its input buffer (T-048). */
+  /** The skill or ability in flight (one at a time), and each slot's input buffer (T-048, T-077). */
   skill: PlayerSkill | null = null;
-  skillCd = 0;
   skillBuffer = 0;
+  skillBuffer2 = 0;
+  /**
+   * Cooldown left per skill or ability (s). Each slot shows its own one's, so the slots recharge apart; it belongs to
+   * the ability, not the slot, so moving an ability between slots never resets it (T-077).
+   */
+  cds: Partial<Record<ActionId, number>> = {};
   anim: PlayerAnim = { name: 'idle', frame: 0, t: 0 };
   ghosts: PlayerGhost[] = [];
   ghostT = 0;
@@ -119,6 +136,31 @@ export class PlayerController {
   constructor(body: Body, host: PlayerHost) {
     this.body = body;
     this.host = host;
+  }
+
+  /** Slot 1's cooldown left (s). Setting it sets the cooldown of the skill slot 1 holds. */
+  get skillCd(): number {
+    const id = this.host.skill?.();
+    return id ? (this.cds[id] ?? 0) : 0;
+  }
+  set skillCd(v: number) {
+    const id = this.host.skill?.();
+    if (id) this.cds[id] = v;
+  }
+
+  /** Slot 2's cooldown left (s; 0 when it is empty) (T-077). */
+  get skillCd2(): number {
+    const id = this.host.skill2?.();
+    return id ? (this.cds[id] ?? 0) : 0;
+  }
+  set skillCd2(v: number) {
+    const id = this.host.skill2?.();
+    if (id) this.cds[id] = v;
+  }
+
+  /** Takes seconds off every cooldown, both slots' and any not slotted (Close Call, Anvil Strike). */
+  cutCooldowns(seconds: number): void {
+    for (const k of Object.keys(this.cds) as ActionId[]) this.cds[k] = Math.max(0, (this.cds[k] ?? 0) - seconds);
   }
 
   /** The modifier aggregate this step (T-076). */
@@ -182,7 +224,7 @@ export class PlayerController {
     this.atk = null;
     this.dash = null;
     this.skill = null;
-    this.skillCd = 0;
+    this.cds = {};
     this.dashShield = 0;
   }
 
@@ -202,9 +244,32 @@ export class PlayerController {
     return s?.id === 'shield-bash' && !s.fired && s.t >= SHIELD_BASH.windup && s.t < SHIELD_BASH.chargeEnd;
   }
 
-  /** How long the skill takes to finish (s). */
-  static skillDone(id: SkillId): number {
-    return id === 'rising-arc' ? RISING_ARC.doneAt : id === 'phantom-step' ? PHANTOM_STEP.duration : id === 'ember-bolt' ? EMBER_BOLT.doneAt : SHIELD_BASH.doneAt;
+  /** How long the skill takes to finish (s). The bell's is its full hold and recovery; rung early, it ends sooner. */
+  static skillDone(id: ActionId): number {
+    switch (id) {
+      case 'rising-arc':
+        return RISING_ARC.doneAt;
+      case 'phantom-step':
+        return PHANTOM_STEP.duration;
+      case 'ember-bolt':
+        return EMBER_BOLT.doneAt;
+      case 'shield-bash':
+        return SHIELD_BASH.doneAt;
+      case 'iron-gyre':
+        return IRON_GYRE.doneAt;
+      case 'lingering-shade':
+        return LINGERING_SHADE.doneAt;
+      case 'kindling-pillar':
+        return KINDLING_PILLAR.windup;
+      case 'warding-bell':
+        return WARDING_BELL.holdEnd + WARDING_BELL.recovery;
+    }
+  }
+
+  /** In Warding Bell's hold (T-077): after the shield is up, until it rings. */
+  get bellHolding(): boolean {
+    const s = this.skill;
+    return s?.id === 'warding-bell' && s.t >= WARDING_BELL.windup && s.rungAt === undefined;
   }
 
   /** Advances cooldown, shield and input-buffer timers on scaled dt. */
@@ -213,23 +278,29 @@ export class PlayerController {
     this.dashShield = Math.max(0, this.dashShield - sdt);
     this.atkBuffer = Math.max(0, this.atkBuffer - sdt);
     this.dashBuffer = Math.max(0, this.dashBuffer - sdt);
-    this.skillCd = Math.max(0, this.skillCd - sdt);
+    for (const k in this.cds) {
+      const v = this.cds[k as ActionId]!;
+      if (v > 0) this.cds[k as ActionId] = Math.max(0, v - sdt);
+    }
     this.skillBuffer = Math.max(0, this.skillBuffer - sdt);
+    this.skillBuffer2 = Math.max(0, this.skillBuffer2 - sdt);
     if (this.drawT > 0) this.drawT = Math.max(0, this.drawT - sdt);
   }
 
-  /** The cooldown the skill `id` has now (T-076: the tree can change it). */
-  cooldownOf(id: SkillId): number {
-    return this.host.mods ? this.mods.cooldown[id] : SKILL_RULES.cooldown;
+  /** The cooldown the skill `id` has now (T-076: the tree can change it; T-077: the abilities have their own). */
+  cooldownOf(id: ActionId): number {
+    if (this.host.mods) return this.mods.cooldown[id];
+    return isAbilityId(id) ? ABILITIES[id].cooldown : SKILL_RULES.cooldown;
   }
 
-  private startSkill(id: SkillId, dir: number): void {
+  private startSkill(id: ActionId, dir: number, slot: 0 | 1): void {
     const p = this.body;
     const travel = id === 'phantom-step' ? (this.host.mods ? this.mods.phantomTravel : PHANTOM_STEP.duration) : undefined;
-    this.skill = { id, t: 0, dir, hit: new Set(), struck: false, fired: false, x0: p.x + p.w / 2, y0: p.y, travel };
+    this.skill = { id, slot, t: 0, dir, hit: new Set(), struck: false, fired: false, x0: p.x + p.w / 2, y0: p.y, travel };
     this.facing = dir;
-    this.skillBuffer = 0;
-    this.skillCd = this.cooldownOf(id);
+    if (slot === 0) this.skillBuffer = 0;
+    else this.skillBuffer2 = 0;
+    this.cds[id] = this.cooldownOf(id);
     this.atk = null;
     this.host.onTriedSkill?.();
     if (id === 'phantom-step') {
@@ -237,8 +308,9 @@ export class PlayerController {
       this.dashShield = (travel ?? PHANTOM_STEP.duration) + PHANTOM_STEP.shieldExtra;
       this.ghostT = 0;
       this.host.sfx('gust');
-    } else if (id === 'rising-arc') this.host.sfx('charge');
-    else if (id === 'ember-bolt') this.host.sfx('kindle');
+    } else if (id === 'rising-arc' || id === 'iron-gyre') this.host.sfx('charge');
+    else if (id === 'ember-bolt' || id === 'kindling-pillar') this.host.sfx('kindle');
+    else if (id === 'lingering-shade') this.host.sfx('gust');
     else this.host.sfx('guard');
   }
 
@@ -294,7 +366,15 @@ export class PlayerController {
       if (inp.wasPressed('jump') || (inp.wasPressed('up') && !nearPresent)) this.buffer = PHYS.buffer;
       if (inp.wasPressed('attack')) this.atkBuffer = BLADE.buffer;
       if (inp.wasPressed('dash')) this.dashBuffer = DASH.buffer;
-      if (inp.wasPressed('skill')) this.skillBuffer = SKILL_RULES.buffer;
+      // Warding Bell (T-077): its own slot pressed again in the hold rings it early, and buffers nothing.
+      const bell = this.skill?.id === 'warding-bell' ? this.skill : null;
+      for (const [action, slot] of [['skill', 0], ['skill2', 1]] as const) {
+        if (!inp.wasPressed(action)) continue;
+        if (bell && bell.slot === slot && this.bellHolding) {
+          if (bell.t >= WARDING_BELL.earlyAfter) bell.ringNow = true;
+        } else if (slot === 0) this.skillBuffer = SKILL_RULES.buffer;
+        else this.skillBuffer2 = SLOT_RULES.buffer;
+      }
     }
     const m = this.mods;
     if (p.grounded) {
@@ -303,10 +383,15 @@ export class PlayerController {
     }
     const canAct = !locked && !stunned;
     const skillId = this.host.skill?.();
-    // The travelling skills (Phantom Step, Shield Bash) cannot be dashed out of; the planted ones can.
-    const moving = this.phantomMoving || (this.skill?.id === 'shield-bash');
+    const skill2Id = this.host.skill2?.() ?? null;
+    // The travelling skills (Phantom Step, Shield Bash) cannot be dashed out of; the planted ones can, Iron Gyre only
+    // from its first pulse (T-077).
+    const moving = this.phantomMoving || this.skill?.id === 'shield-bash' || (this.skill?.id === 'iron-gyre' && this.skill.t < IRON_GYRE.dashFrom);
+    // One skill in flight at a time; a press of either slot waits in its buffer until the wanderer is free.
+    const free = canAct && !this.skill && !this.dash;
     if (canAct && this.dashBuffer > 0 && !this.dash && !moving && this.dashCd <= 0 && (p.grounded || this.airDash || this.airExtra > 0)) this.startDash(move || this.facing);
-    else if (canAct && skillId && this.skillBuffer > 0 && !this.skill && !this.dash && this.skillCd <= 0) this.startSkill(skillId, move || this.facing);
+    else if (free && skillId && this.skillBuffer > 0 && (this.cds[skillId] ?? 0) <= 0) this.startSkill(skillId, move || this.facing, 0);
+    else if (free && skill2Id && this.skillBuffer2 > 0 && (this.cds[skill2Id] ?? 0) <= 0) this.startSkill(skill2Id, move || this.facing, 1);
     else if (canAct && this.atkBuffer > 0 && !this.dash && !this.skill && (!this.atk || this.atk.t >= BLADE.chainAt)) {
       if (move) this.facing = move;
       this.startAttack();
@@ -351,13 +436,16 @@ export class PlayerController {
       const control = p.grounded ? 1 : PHYS.airControl;
       // Planting your feet to swing slows you down.
       const s = this.skill;
-      const cap = s && p.grounded
-        ? run * (s.id === 'rising-arc' ? RISING_ARC.plantedSlow : s.id === 'ember-bolt' ? EMBER_BOLT.plantedSlow : 0)
+      // Iron Gyre spins at its pace in the air too (T-077).
+      const cap = s && (p.grounded || s.id === 'iron-gyre')
+        ? run * skillRun(s)
         : this.atk && p.grounded && this.atk.t < PlayerController.swingTimes(this.atk).done ? run * PLAYER_MOVEMENT.attackSlowFactor : run;
       if (move !== 0) {
         p.vx += move * PHYS.accel * control * sdt;
         p.vx = Math.max(-cap, Math.min(cap, p.vx));
         if (!this.atk && !s) this.facing = move;
+        // Warding Bell (T-077): planted, but the wanderer can turn.
+        else if (s?.id === 'warding-bell') this.facing = s.dir = move;
       } else {
         const d = PHYS.decel * sdt * (p.grounded ? 1 : PLAYER_MOVEMENT.airDecelFactor);
         p.vx = Math.abs(p.vx) <= d ? 0 : p.vx - Math.sign(p.vx) * d;
@@ -386,6 +474,9 @@ export class PlayerController {
             ? PHYS.gravity * PLAYER_MOVEMENT.apexGravityMultiplier
             : PHYS.gravity;
       p.vy = Math.min(PHYS.maxFall, p.vy + gravity * sdt);
+      // Iron Gyre holds the fall while it spins (T-077).
+      const sk = this.skill;
+      if (sk?.id === 'iron-gyre' && sk.t >= IRON_GYRE.windup && sk.t < IRON_GYRE.activeEnd) p.vy = Math.min(p.vy, IRON_GYRE.fallCap);
     }
 
     const landed = moveBody(p, sdt, map);
@@ -423,7 +514,12 @@ export class PlayerController {
   /** Ends a finished skill after ClassSkills.resolve() (the phantom's cut is resolved first). */
   finishSkillIfDone(): void {
     const s = this.skill;
-    const done = s?.id === 'phantom-step' ? (s.travel ?? PHANTOM_STEP.duration) : s ? PlayerController.skillDone(s.id) : 0;
+    const done =
+      s?.id === 'phantom-step'
+        ? (s.travel ?? PHANTOM_STEP.duration)
+        : s?.id === 'warding-bell'
+          ? s.rungAt === undefined ? Infinity : s.rungAt + WARDING_BELL.recovery
+          : s ? PlayerController.skillDone(s.id) : 0;
     if (!s || s.t < done || (s.id === 'phantom-step' && !s.fired)) return;
     // Out of a Phantom Step at a run, as out of a dash.
     if (s.id === 'phantom-step') {
@@ -528,5 +624,27 @@ function skillPose(s: PlayerSkill): number {
   if (s.id === 'rising-arc') return s.t < RISING_ARC.windup ? 0 : s.t < RISING_ARC.activeEnd ? 1 : 2;
   if (s.id === 'ember-bolt') return s.t < EMBER_BOLT.windup ? 0 : s.t < EMBER_BOLT.windup + 0.06 ? 1 : 2;
   if (s.id === 'shield-bash') return s.t < SHIELD_BASH.windup ? 0 : 2;
+  // T-077: the gyre's blade low behind, then out through the spin; the pillar and the shade called with the hand; the
+  // bell's shield raised.
+  if (s.id === 'iron-gyre') return s.t < IRON_GYRE.windup ? 0 : s.t < IRON_GYRE.activeEnd ? 1 : 2;
+  if (s.id === 'kindling-pillar') return s.t < KINDLING_PILLAR.windup * 0.6 ? 0 : 2;
+  if (s.id === 'lingering-shade') return s.t < LINGERING_SHADE.windup ? 0 : 2;
+  if (s.id === 'warding-bell') return s.t < WARDING_BELL.windup ? 0 : 2;
   return 1;
+}
+
+/** Run speed while a skill is in flight on the ground, as a share of the run (ratio; 0 is planted). */
+function skillRun(s: PlayerSkill): number {
+  switch (s.id) {
+    case 'rising-arc':
+      return RISING_ARC.plantedSlow;
+    case 'ember-bolt':
+      return EMBER_BOLT.plantedSlow;
+    case 'iron-gyre':
+      return s.t < IRON_GYRE.windup ? 0 : s.t < IRON_GYRE.activeEnd ? IRON_GYRE.spinRun : IRON_GYRE.recoveryRun;
+    case 'lingering-shade':
+      return LINGERING_SHADE.castRun;
+    default:
+      return 0;
+  }
 }

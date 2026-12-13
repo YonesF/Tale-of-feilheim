@@ -73,6 +73,8 @@ export type Action =
   | 'attack'
   | 'dash'
   | 'skill'
+  // Slot 2 of the skill tree (T-077): Q, RB on a pad.
+  | 'skill2'
   | 'map'
   | 'help'
   | 'back'
@@ -105,6 +107,7 @@ const KEYS: Record<string, Action> = {
   ShiftLeft: 'dash',
   ShiftRight: 'dash',
   KeyR: 'skill',
+  KeyQ: 'skill2',
   KeyF: 'use',
   KeyI: 'bag',
   KeyP: 'tree',

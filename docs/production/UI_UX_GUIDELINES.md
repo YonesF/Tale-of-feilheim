@@ -75,14 +75,16 @@ checks: [T-046](../features/T-046-capes.md).
 - Four branch columns (Blade, Wind, Ember, Bulwark) with 2-px connectors lit in the branch colour, the hybrids in a row
   under them, an info pane on the right (name, kind, rank, cost, now and next, a breakpoint line, what it needs), and
   the foot: the controls for the device used last, the respec ("Respec: at a shrine" away from one) and Close.
-- A state is never told by colour alone: a lock glyph on a locked node, a sealed tablet with a "?" on the four
-  abilities not built yet, a dimmed glyph on one you can't afford yet, filled or hollow rank pips, a painted NEW tag and
-  an ember edge on a rank learned this visit, a painted "1" tab on the slotted root. Each node's `aria-label` names its
+- A state is never told by colour alone: a lock glyph on a locked node, a sealed tablet with a "?" on a node not
+  built yet (none since T-077), a dimmed glyph on one you can't afford yet, filled or hollow rank pips, a painted NEW tag and
+  an ember edge on a rank learned this visit, a painted "1" or "2" tab on a slotted skill or ability (T-077). Each node's `aria-label` names its
   state in words. Text is 14 px or more; anything smaller inside a node is painted, never set in the font.
 - Focus is an ember outline outside the slot and shows on every state. ↑ ↓ walk the DOM order (a branch top to bottom,
   then the next, the hybrids, the foot); ← → step to the nearest node beside; Q/E or LB/RB jump between branches;
   hovering a node focuses it. Enter, A or a click learns the next rank while one can be learned, then takes back every
-  rank learned this visit; `1`, X or the info pane's "Set as slot 1" put a learned root in slot 1. The respec asks for
+  rank learned this visit; `1` / X or `2` / Y, or the info pane's "Set as slot 1 / 2", put a learned skill or ability in that slot (one in the
+  other slot trades places; the class skill never leaves slot 1 empty). The head shows both slots' chips ("2 —" while
+  slot 2 is empty). The respec asks for
   a second press. While the tree is open, achievement toasts come in at the bottom left, clear of its buttons.
 - The HUD pip reads "+1 · P" ("· LS" on a pad, "+1" on touch) while points wait; the first level ever reads
   "Skill point! Press P".
@@ -92,9 +94,14 @@ checks: [T-046](../features/T-046-capes.md).
 - **HUD chip (`.g-skill`):** after the hearts, in areas with foes: the skill's 12 × 12 icon at 2×, its key on the
   device used last (`R`, or `LB` on a gamepad; none on touch), and a shade that drains from the top over the
   5 s cooldown. Its `aria-label` reads "Rising Arc ready (R)" or "Rising Arc recharging".
+- **Slot 2 (T-077):** a second chip after the first (`.g-skill[data-slot="2"]`), the same shape, with `Q` (`RB` on a
+  gamepad); hidden while slot 2 is empty. Each chip drains over its own skill's or ability's cooldown.
 - **Touch:** a Skill pad named after the skill (Arc, Step, Bolt, Bash) sits left of Strike; it dims while the skill
-  recharges. The actions are a 3 × 2 grid; below 420 px wide the pads shrink so the walk pad and the five actions fit.
-- **Prompts:** the Controls lists have a row for the skill (`R`, `LB`, Skill), and the fight tips end with it. Since
+  recharges. The actions are a 3 × 2 grid; below 420 px wide the pads shrink so the walk pad and the actions fit.
+  Slot 2's pad, named after what it holds (Gyre, Shade, Pillar, Bell, or a class skill), takes the free top-left cell
+  above Skill and is hidden while slot 2 is empty (T-077).
+- **Prompts:** the Controls lists have a row for the skill (`R`, `LB`, Skill) and one for slot 2 (`Q`, `RB`, the button above
+  Skill; T-077), and the fight tips end with the skill. RB casts slot 2, so the pad's dash reads "B or RT". Since
   T-055 they also list the hand: use the held item (the left mouse button or F; LT aimed with the right stick), choose a
   hotbar slot (1–9 or the wheel; the D-pad's ↑ and ↓) and the bag (I; a press of the right stick) (D-048).
 - **The hotbar** (T-055): nine slots centred along the bottom, each with its key number, the item's icon and its count;

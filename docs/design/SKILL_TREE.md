@@ -54,7 +54,8 @@ The owner chose this design on 2026-12-12 (D-058, in the owner's words there): s
 four class skills as the roots, respec for souls, effects by pixelfx's principles, and a tree that is clean, fun and
 addicting, with stats like damage and HP. It is built in three steps (the build order at the end): **A is
 `[IMPLEMENTED]`** (T-075), **B is `[IMPLEMENTED]`** (T-076, with the gaps its sections name; [feature doc](../features/T-076-skill-tree.md)),
-and **C is `[APPROVED]`** (T-077). Section tags say which parts exist.
+and **C is `[IMPLEMENTED]`** (T-077, [feature doc](../features/T-077-abilities.md); its fight-time bot pass is T-079).
+Section tags say which parts exist.
 
 All numbers live in deep-frozen tables:
 - `src/game/data/xp.ts`: the curve, XP sources and ledger.
@@ -202,7 +203,7 @@ Each is granted once per save.
 
 **Never grant XP from achievements:** they are stored per browser and shared with Portfolio Mode.
 
-### 3. Tree layout `[IMPLEMENTED]` (T-076); slot 2 and the T4 abilities `[APPROVED]` (T-077)
+### 3. Tree layout `[IMPLEMENTED]` (T-076; slot 2 and the T4 abilities T-077)
 
 #### Rules
 
@@ -238,11 +239,16 @@ Each is granted once per save.
 
 **Slots**
 - Slot 1 is `R` / `LB` / the existing touch Skill pad.
-- Slot 2 is `Q` / `RB` / the free top-left touch cell. RB is a duplicate dash today; RT keeps dashing.
+- Slot 2 is `Q` / `RB` / the free top-left touch cell. RB was a duplicate dash before T-077; B and RT keep dashing.
 - Each slot has its own cooldown.
 - Only one ability is in flight at a time. A press of the other slot is buffered for 0.12 s.
 - Ability cooldowns never go below 2.0 s. The dash cooldown never goes below 0.30 s.
 - A newly learned ability or foreign root fills an empty slot automatically.
+
+**As built (T-077).** Cooldowns belong to each skill or ability, not the slot, so a swap never resets one. A
+slotted node is put in slot 1 or 2 with `1` / `2`, X / Y on a pad, or the info pane's buttons; one already in the other
+slot trades places. Slot 1 is never empty: the class skill cannot leave it for an empty slot 2. An empty slot 2 shows
+no HUD chip and no touch button. A respec resets the slots to [class skill, empty].
 
 #### Keywords
 
@@ -365,7 +371,18 @@ interface TreeNode {
 }
 ```
 
-### 4. New abilities (4) `[APPROVED]` (T-077)
+### 4. New abilities (4) `[IMPLEMENTED]` (T-077)
+
+**As built (T-077; [feature doc](../features/T-077-abilities.md)).** Every number below is in
+`src/game/data/abilities.ts`; the code is `src/game/systems/abilities.ts` and the art `scripts/art/ability-fx.ts` (24
+frames on their own sheet with their own count pin, after the tree's: the 18 below, the 4 icons, the slot-2 tab and,
+after the review, `fx.gyreback.1–3`, the gyre's dimmed half behind the body, drawn before the wanderer so the ring
+passes behind the head; the palette ramps were not added to `palette.ts`, the painter holds its colours). Differences from the text below: the gyre's box is 56 × 24 (`fx.gyre.2`'s bounds); the
+pillar's base flare is 18 px so its box is the painted 18 × 56; the pillar finds its floor from 16 px above the feet to
+48 px below and does not strike urns; the shade's Third Cut uses the crescent's box; the bell cracks on a blow of 2 or
+more and counts one blow once within 0.25 s; a dash cancels the bell's hold and the planted wind-ups. Ward Riposte's
+pulse is now the knell, fading over its own 0.16 s. The bell turns hazards' blows too (spikes reach `hurtPlayer`), as
+the text says; whether they should count is Q-018. The fight-time bot pass (build order C) is T-079.
 
 **Shared rules**
 - Any owned ability goes in either slot.
@@ -373,7 +390,7 @@ interface TreeNode {
 - Hitbox = the painted opaque bounds (R-C3), pinned by a test like the Rising Arc one.
 - Each ability uses at most 8 particles, through `burst()` (halved under reduced motion).
 - Shake goes through `feel`. Effects face right; the renderer mirrors them.
-- Paint them in a new `scripts/art/tree-fx.ts`, packed in the below-the-stall rows.
+- Paint them in a new `scripts/art/tree-fx.ts`, packed in the below-the-stall rows. (As built: `scripts/art/ability-fx.ts`.)
 - Use a **separate sheet with its own count pin**, so the `sprites.length === 26` pin in skills.test stays untouched.
 - Ramps are added to `palette.ts`:
 
@@ -557,7 +574,7 @@ interface TreeNode {
 
 ### 6. Screen layout (1280×720, no scrolling) `[IMPLEMENTED]` (T-076), with the differences below
 
-**As built (T-076, after its review).** No scrolling at 1280 × 720 or 1920 × 1080 (the body's 594–600 px all used, frame 1060 × 640; every node's info pane checked). Nodes are 52 px (stats, upgrades, notables) and 60 px (roots, abilities, keystones). Text is Pixel Operator at 14 px or more; the words that were smaller inside nodes are painted instead: a NEW tag on a pending node's top edge, a "1" tab on the slotted root's lower corner, and a sealed tablet with a "?" as the glyph of a node not built yet (the padlock is only for gated nodes). A node you can't afford yet has its glyph dimmed, in colour. Focus is a 2-px ember outline outside the slot (inside on keystones). Each column's header carries its root skill's icon; connectors have a 1-px shadow below. ← → step to the nearest node beside, Q/E (keyboard) and LB/RB (pad) jump branches; hovering focuses a node. A learned root not in slot 1 has a "Set as slot 1" button in the info pane (the way on touch). A press learns the next rank while it can, then takes back every rank learned this visit (§5). Not built: the affordable node's `steps(2)` blink, Y / `2` (slot 2, T-077) `[APPROVED]`. Painted per-node icons and slot frames: T-078 `[PROPOSED]`.
+**As built (T-076, after its review).** No scrolling at 1280 × 720 or 1920 × 1080 (the body's 594–600 px all used, frame 1060 × 640; every node's info pane checked). Nodes are 52 px (stats, upgrades, notables) and 60 px (roots, abilities, keystones). Text is Pixel Operator at 14 px or more; the words that were smaller inside nodes are painted instead: a NEW tag on a pending node's top edge, a "1" tab on the slotted root's lower corner, and a sealed tablet with a "?" as the glyph of a node not built yet (the padlock is only for gated nodes). A node you can't afford yet has its glyph dimmed, in colour. Focus is a 2-px ember outline outside the slot (inside on keystones). Each column's header carries its root skill's icon; connectors have a 1-px shadow below. ← → step to the nearest node beside, Q/E (keyboard) and LB/RB (pad) jump branches; hovering focuses a node. A learned root not in slot 1 has a "Set as slot 1" button in the info pane (the way on touch). A press learns the next rank while it can, then takes back every rank learned this visit (§5). Not built: the affordable node's `steps(2)` blink. Y / `2` put a node in slot 2, and the head shows both slots (T-077). Painted per-node icons and slot frames: T-078 `[PROPOSED]`.
 
 **Panel.** `.g-panel-frame:has(.g-tree){width:min(1060px,100%)}`, with `overflow:hidden` on the body. As built the content fills the body's 594–600 px at 1280 × 720 (the planned figure was about 540 px of 696).
 
@@ -863,7 +880,7 @@ The Guardian's 2-damage slam still needs 3 or more hits on every build, so no bu
 - 12 node glyphs.
 - Slots: still one slot here. A foreign root bought replaces slot 1 via `1` / X.
 
-#### C. New abilities, effects and the second slot `[APPROVED]` (T-077)
+#### C. New abilities, effects and the second slot `[IMPLEMENTED]` (T-077); the bot pass `[APPROVED]` (T-079)
 
 - Slot 2: the action, `KeyQ`, pad `rb`, the top-left touch cell, a second HUD chip, per-slot cooldowns and buffer, and the tests.
 - Iron Gyre (4 frames), Lingering Shade (3), Kindling Pillar (4), and Warding Bell with knell (3 + 2).

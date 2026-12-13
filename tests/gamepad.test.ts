@@ -116,14 +116,14 @@ test('reset() forgets held buttons, the menu direction, the stick and the clock'
   assert.equal(f.dt, 0);
 });
 
-test('in play X strikes, A jumps, B, RB and RT dash, LB and LT cast the class skill, Y interacts, View opens the map, LS the skill tree, and Menu does nothing in play (D-035, T-048, T-076)', () => {
+test('in play X strikes, A jumps, B and RT dash, LB casts slot 1 and RB slot 2, LT uses the item, Y interacts, View opens the map, LS the skill tree, and Menu does nothing in play (D-035, T-048, T-076, T-077)', () => {
   const act = (b: PadButton) => padActions({ state: state([b]), pressed: new Set([b]) });
   const mapped: Array<[PadButton, string]> = [
     ['a', 'jump'],
     ['b', 'dash'],
     ['x', 'attack'],
     ['y', 'interact'],
-    ['rb', 'dash'],
+    ['rb', 'skill2'],
     ['rt', 'dash'],
     ['view', 'map'],
     ['lb', 'skill'],
@@ -149,8 +149,8 @@ test('in play X strikes, A jumps, B, RB and RT dash, LB and LT cast the class sk
   assert.deepEqual(walk(-0.5), ['left']);
   assert.deepEqual(walk(0.4), ['right']);
   assert.deepEqual(walk(0), []);
-  const both = padActions({ state: state(['b', 'rb', 'rt']), pressed: new Set<PadButton>(['b', 'rb', 'rt']) });
-  assert.deepEqual(both.pressed, ['dash'], 'one dash for three dash buttons');
+  const both = padActions({ state: state(['b', 'rt']), pressed: new Set<PadButton>(['b', 'rt']) });
+  assert.deepEqual(both.pressed, ['dash'], 'one dash for both dash buttons');
   const held = padActions({ state: state(['b']), pressed: new Set() });
   assert.deepEqual([[...held.held], held.pressed], [['dash'], []], 'held, not pressed: no new dash');
 });

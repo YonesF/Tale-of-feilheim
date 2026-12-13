@@ -3,6 +3,52 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+## 2026-12-13: The skill tree, step C: four new abilities and the second slot (T-077)
+
+### Added
+
+- The four tier-4 abilities can be learned and cast (D-058, spec §4; `data/abilities.ts`, `systems/abilities.ts`):
+  **Iron Gyre** (two pulses round you, the second throws foes out, Exposed; 7 s), **Lingering Shade** (a shade where
+  you stood repeats your next 4 swings for 3 s; 8 s), **Kindling Pillar** (fire from the floor 64 px ahead for 2,
+  launching foes, Burn with Scorch; 6 s) and **Warding Bell** (turns every blow aside for Tolls, then rings for
+  1 + Toll, stuns and grants a ward heart; a heavy boss blow cracks it; 9 s). Bosses take full damage within the cap
+  of 3 and are never thrown, launched or stunned.
+- A second slot: Q, RB on a pad, a touch button in the free top-left cell, and a second HUD chip. Each skill or ability
+  recharges on its own; one is in flight at a time and the other slot's press waits 0.12 s. A skill or ability learned
+  goes into an empty slot 2 by itself; `2` / Y (and the info pane's buttons) put a node in slot 2, swapping if needed.
+  A respec resets the slots to the class skill and an empty slot 2.
+- 24 frames from `scripts/art/ability-fx.ts` (`fx.gyre` and `fx.gyreback`, `fx.shade`, `fx.pillar`, `fx.bell`,
+  `fx.knell`, four icons and the tree's "2" tab); the atlas is 512 × 736, no frame moved. A `toll` sound.
+
+### Changed
+
+- RB casts slot 2 instead of dashing; B and RT still dash ("B or RT" in the Wanderer's line, the tips and Controls).
+- Ward Riposte's pulse is drawn as the bell's knell instead of the guard's flare.
+- The Controls lists gain a slot-2 row; the slot-1 row no longer promises "five seconds or less".
+- The `measure` baseline: two values re-recorded (`browser.renderTrace.overlaysAndBlink[0].ops` and `[1].ops`, the
+  same op counts with new hashes; both trace the hurt tint's copy of the whole atlas) for the new atlas pixels; with
+  the new frames left out they equal HEAD's values exactly.
+
+### Fixed after the review
+
+- Ward Riposte's knell faded over the bell's 0.22 s but was dropped at 0.16 s, so it cut out at about 27 %; it now
+  fades over its own length.
+- The art, frame by frame: Iron Gyre's ring no longer paints over the wanderer's head (its far half is its own frames,
+  dimmed and drawn behind the wanderer; the white head is in front; the sparks stand clear; the wind-up's dots are
+  even); the shade's wisps stand beside the body, where they show, and its tear is centred and pointed; the pillar's
+  column no longer reads as beads (each side wavers on its own, a fire3 rim on every row, no white in the tip), its
+  flare and tongues keep the ramp, and its collapse narrows with small smoke puffs instead of a lid; the bell's apex no
+  longer jumps, its pane has no seam and keeps clear of the band, its rivets stand clear; the knell's ends dissolve;
+  the four icons read as a ringed sword, two figures, a flame and a bell on a shield; the slot tab's "2" is rounded.
+
+### Verified
+
+After the review's fixes: `npm run art` (atlas 512 × 736, the 280 earlier frames in place), `check` clean, `npm test`
+376/376 (new `tests/abilities.test.ts`, 20), `build`, `measure` exact after the re-record, `smoke` 13/13 (slot 2 added
+to step 13), a headless playtest casting each ability on crypt skeletons and the Guardian, and the review's three
+playtest scripts rerun ([feature doc](features/T-077-abilities.md)). Not run: the fight-time bot pass (T-079). Found and
+proposed: High Crescent II's launch lifts only skeletons (T-080); the bell turning hazards is Q-018.
+
 ## 2026-12-13: The skill tree, step B, after its review (T-076)
 
 ### Fixed

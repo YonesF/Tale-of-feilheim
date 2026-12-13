@@ -15,6 +15,7 @@ import type { Foe } from '../combat/foes.ts';
 import { TREE_FX } from '../data/tree.ts';
 import { capped, strike, swingDamage, type Mods } from './mods.ts';
 import { PHANTOM_TINT, type PlayerAttack, type PlayerController } from './player.ts';
+import { drawKnell } from './abilities.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 
 const GOLD = ['#f6f1e6', '#e3c891', '#C5A46D'] as const;
@@ -377,13 +378,8 @@ export class TreeEffects {
       }
       if (glints && this.isExposed(f)) r.draw(`fx.glint.${Math.floor(time * 6) % 2}`, f.x - 3 - camX, top - camY);
     }
-    if (this.pulse) {
-      // The pulse uses the guard's flare frame on both sides until fx.knell is painted (T-077).
-      const k = 1 - this.pulse.t / TREE_FX.wardRiposte.show;
-      const y = this.pulse.y - 26 - camY;
-      r.draw('fx.ward.2', this.pulse.x + 6 - camX, y, false, k);
-      r.draw('fx.ward.2', this.pulse.x - 16 - camX, y, true, k);
-    }
+    // The pulse is the Warding Bell's knell (T-077), rolling out from the feet.
+    if (this.pulse) drawKnell(r, this.pulse, camX, camY, TREE_FX.wardRiposte.show);
     if (this.edge > 0) {
       const p = this.body;
       const x = Math.round(px + p.w / 2 - camX) - 5;

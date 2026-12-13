@@ -31,8 +31,11 @@ export interface CombatHost {
   tryAldricDefeat(): boolean;
   /** Strikes non-foe breakables (urns, hollow wall, Aurelheim barricades) after foes. */
   strikeBreakables(box: Box, atk: PlayerAttack): void;
-  /** The Shield Bash's guard (T-048): true when it turned this blow aside. Left out, nothing is blocked. */
-  guard?(fromX: number): boolean;
+  /**
+   * The Shield Bash's guard (T-048) and Warding Bell's (T-077): true when it turned this blow aside, a number when the
+   * blow broke through softened (the bell cracked: that much lands). Left out, nothing is blocked.
+   */
+  guard?(fromX: number, dmg: number): boolean | number;
   /** The modifier aggregate (T-076, TD-016). Left out, it is built from `hasRelic`. */
   mods?(): Mods;
   /** The skill tree's keywords (T-076). Left out, no node does anything here. */
@@ -119,10 +122,12 @@ export class PlayerCombat {
       if (this.pc.dashShield > 0 && this.inv <= 0 && this.host.playerActive() && !this.host.returning) this.host.tree?.dodged();
       return;
     }
-    if (this.host.guard?.(fromX)) {
+    const g = this.host.guard?.(fromX, dmg);
+    if (g === true) {
       this.host.tree?.shielded();
       return;
     }
+    if (typeof g === 'number') dmg = g;
     const p = this.body;
     let saved = false;
     if (this.ward > 0) {

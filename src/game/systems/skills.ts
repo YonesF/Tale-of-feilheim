@@ -1,7 +1,8 @@
 /**
  * Class skills (T-048, D-039): what each skill hits and how it looks. `PlayerController` runs the timing and the
  * movement (the skill in flight, its cooldown and its buffer); this resolves the Rising Arc's sweep, the ember bolts,
- * the phantom's cut, the Shield Bash and its guard, and draws their effects and lights.
+ * the phantom's cut, the Shield Bash and its guard, and draws their effects and lights. The skill tree's four new
+ * abilities (T-077) are handed to `Abilities` (abilities.ts) from here, so Game and the renderer reach both alike.
  *
  * Node-safe: no browser globals at import time, and side effects go through SkillHost. Gameplay randomness is not
  * used; the sparks go through the host's bursts, like every other hit (D-014).
@@ -15,6 +16,8 @@ import { TREE_FX } from '../data/tree.ts';
 import { PHANTOM_TINT, type PlayerAttack, type PlayerController } from './player.ts';
 import { computeMods, NO_LEAN, skillHit, strike, type Mods } from './mods.ts';
 import type { TreeEffects } from './keywords.ts';
+import { Abilities } from './abilities.ts';
+import { isAbilityId } from '../data/abilities.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 
 /** What a host with no modifier aggregate gets: the skills as they were before the tree. */
@@ -28,10 +31,15 @@ const WARD = ['#e8f3ff', '#9cc4ec', '#5b8fc9'] as const;
 /** Side effects provided by Game (stubbed in Node tests). */
 export interface SkillHost {
   sfx(name: Sfx): void;
-  burst(x: number, y: number, n: number, colors: readonly string[], speed: number, kind?: 1 | 3 | 4, life?: number): void;
+  /** A burst of particles; kind 0 embers rise (Kindling Pillar, T-077), 1 dust, 3 sparks, 4 debris. */
+  burst(x: number, y: number, n: number, colors: readonly string[], speed: number, kind?: 0 | 1 | 3 | 4, life?: number): void;
   stop(seconds: number): void;
   shake(amount: number): void;
   solidAt(x: number, y: number): boolean;
+  /** Something to stand on (solid or a one-way ledge) at this pixel: Kindling Pillar's floor (T-077). Left out, `solidAt`. */
+  groundAt?(x: number, y: number): boolean;
+  /** Grants a ward heart up to the cap; false when one is held (Warding Bell's ring, T-077). Left out, none. */
+  ward?(): boolean;
   /** Strikes urns, the hollow wall and barricades (the Rising Arc, the bolt, the phantom's cut and the bash all do). */
   strikeBreakables(box: Box, a: PlayerAttack): void;
   /** The modifier aggregate (T-076): damage, stun, Long Shadow, Twin Bolt, Iron Bash. Left out, the skills as before. */
@@ -81,11 +89,14 @@ export class ClassSkills {
   private flare = 0;
   /** The skill tree's keywords (T-076): Burn, Exposed and the Ember kill. Left out, no node does anything here. */
   tree?: TreeEffects;
+  /** The four new abilities (T-077): Iron Gyre, Lingering Shade, Kindling Pillar and Warding Bell. */
+  readonly abilities: Abilities;
 
   constructor(body: Body, pc: PlayerController, host: SkillHost) {
     this.body = body;
     this.pc = pc;
     this.host = host;
+    this.abilities = new Abilities(body, pc, host, () => this.tree);
   }
 
   /** The Rising Arc's reach: in front and up over the head, exactly the drawn crescent. */
@@ -123,13 +134,17 @@ export class ClassSkills {
     this.bursts = [];
     this.echoes = [];
     this.flare = 0;
+    this.abilities.clear();
   }
 
   /**
    * The Shield Bash's guard: while it is up, a blow from the front is turned aside. Returns whether it was, and plays
-   * the clang. Called by PlayerCombat before any damage.
+   * the clang. Warding Bell's hold (T-077) turns aside blows from any side, and a blow of `dmg` 2 or more cracks it:
+   * then the damage that still lands is returned. Called by PlayerCombat before any damage.
    */
-  guard(fromX: number): boolean {
+  guard(fromX: number, dmg = 1): boolean | number {
+    const bell = this.abilities.guard(dmg);
+    if (bell !== null) return bell;
     const s = this.pc.skill;
     if (!s || s.id !== 'shield-bash' || s.t >= SHIELD_BASH.chargeEnd) return false;
     const p = this.body;
@@ -147,6 +162,7 @@ export class ClassSkills {
   resolve(foes: readonly Foe[], world: World, viewL: number, viewR: number): void {
     const s = this.pc.skill;
     if (!s) return;
+    if (isAbilityId(s.id)) return this.abilities.resolve(s, foes, world, viewL, viewR);
     const p = this.body;
     const m = this.mods;
     if (s.id === 'rising-arc') {
@@ -275,6 +291,7 @@ export class ClassSkills {
     const gone = PHANTOM_STEP.strikeDelay + PHANTOM_STEP.fade;
     if (this.echoes.some((e) => e.t >= gone)) this.echoes = this.echoes.filter((e) => e.t < gone);
     this.flare = Math.max(0, this.flare - sdt);
+    this.abilities.update(sdt, foes, world, viewL, viewR);
   }
 
   /** Twin Bolt I's splash: a flat 1 to every other foe within reach of the burst (T-076). */
@@ -327,6 +344,11 @@ export class ClassSkills {
     this.host.burst(x, y, 12, colors, 150, 3, 0.4);
   }
 
+  /** Draws what stands behind the wanderer (Iron Gyre's far half, T-077): before the wanderer. */
+  drawBack(r: Renderer, camX: number, camY: number, px: number, py: number): void {
+    this.abilities.drawBack(r, camX, camY, px, py);
+  }
+
   /** Draws the skill's effects: after the wanderer, before the particles. */
   draw(r: Renderer, camX: number, camY: number, px: number, py: number, foes: readonly Foe[], time: number): void {
     const p = this.body;
@@ -367,14 +389,17 @@ export class ClassSkills {
       const hb = f.hurtbox();
       if (hb) r.draw(`fx.stun.${Math.floor(time * 8) % 2}`, f.x - 9 - camX, hb.y - 10 - camY);
     }
+    // The new abilities (T-077): the gyre, the shade, the pillars, the bell and its knells.
+    this.abilities.draw(r, camX, camY, px, py, time);
     // The skill tree's marks (T-076): Burn, Exposed glints, burning ground, motes, the riposte pulse and Edge.
     this.tree?.draw(r, camX, camY, px, py, foes, time);
   }
 
-  /** Glows for the bolt, its burst and the arc (additive, every area). */
+  /** Glows for the bolt, its burst and the arc (additive, every area); the pillars' too (T-077). */
   glows(r: Renderer, camX: number, camY: number): void {
     for (const b of this.bolts) if (b.t >= 0) r.glow('glow.ember', b.x - camX, b.y - camY, 0.9);
     for (const z of this.bursts) r.glow('glow.torch', z.x - camX, z.y - camY, 0.9 * (1 - z.t / EMBER_BOLT.burst));
+    this.abilities.glows(r, camX, camY);
   }
 
   /** Lights the crypt's darkness around the effects. */
@@ -386,5 +411,6 @@ export class ClassSkills {
     if (s?.id === 'ember-bolt' && !s.fired) L.light(p.x + p.w / 2 + s.dir * 9 - camX, p.y + 9 - camY, 22, 0.6);
     for (const b of this.bolts) if (b.t >= 0) L.light(b.x - camX, b.y - camY, 34, 0.9);
     for (const z of this.bursts) L.light(z.x - camX, z.y - camY, 60 * (1 - z.t / EMBER_BOLT.burst) + 10, 1);
+    this.abilities.addLights(L, camX, camY);
   }
 }

@@ -53,8 +53,9 @@ test('the Old Wanderer and the Warning tablet read word for word as before T-010
   }
   const onPad = wanderer.map((l) => fillControls(l, 'gamepad'));
   assert.ok(onPad.includes('Walk with the left stick or the d-pad, jump with A, and press Y to talk, read and open. View shows the map, and Menu pauses: settings, controls and the way back to the title screen.'));
-  assert.ok(onPad.includes('Strike with X and dash with B, RB or RT — the straw post by the mausoleum will not mind.'));
-  assert.ok(tablet.map((l) => fillControls(l, 'gamepad')).includes('Where the gap is too wide to leap, be swift: jump, then dash (B, RB or RT) mid-air.'));
+  // RB casts slot 2 since T-077, so the dash lines name B and RT.
+  assert.ok(onPad.includes('Strike with X and dash with B or RT — the straw post by the mausoleum will not mind.'));
+  assert.ok(tablet.map((l) => fillControls(l, 'gamepad')).includes('Where the gap is too wide to leap, be swift: jump, then dash (B or RT) mid-air.'));
 });
 
 test('no line anywhere in the world is left with an unfilled control name', async () => {
@@ -75,7 +76,8 @@ test('the controls list keeps its keyboard and touch rows and gives a gamepad it
     ['Space, Z or K', 'Jump (W / ↑ also jumps when nothing is nearby)'],
     ['J or X', 'Strike with your blade'],
     ['L, C or Shift', 'Dash, also in mid-air — attacks pass through you while dashing'],
-    ['R', 'The skill in slot 1, your class skill until you slot another; it recharges in five seconds or less'],
+    ['R', 'The skill in slot 1: your class skill until you slot another'],
+    ['Q', 'The skill in slot 2, once you learn a second skill or ability in the skill tree'],
     ['Hold the left mouse button, or F', 'Use the item in your hand where the cursor points: dig with a pick, place a block (F aims ahead; ↑ or ↓ aim up or down)'],
     ['1–9 or the mouse wheel', 'Choose a hotbar slot'],
     ['I', 'Bag and crafting'],
@@ -90,13 +92,14 @@ test('the controls list keeps its keyboard and touch rows and gives a gamepad it
     ['Jump', 'Jump'],
     ['Strike', 'Swing your blade'],
     ['Dash', 'Dash, also in mid-air — attacks pass through you while dashing'],
-    ['Skill', 'The skill in slot 1, your class skill until you slot another; it recharges in five seconds or less'],
+    ['Skill', 'The skill in slot 1: your class skill until you slot another'],
+    ['The button above Skill', 'The skill in slot 2, once you learn a second skill or ability in the skill tree'],
     ['Act', 'Talk, read, open, enter, rest'],
     ['Menu', 'Pause: skills, settings, controls and the title screen'],
   ]);
   assert.deepEqual(
     controlRows('gamepad').map(([k]) => k),
-    ['Left stick or D-pad', 'A', 'X', 'B, RB or RT', 'LB', 'LT, aimed with the right stick', 'D-pad ↑ ↓', 'Press the right stick', 'Press the left stick', 'Y', 'View', 'Menu', 'In menus'],
+    ['Left stick or D-pad', 'A', 'X', 'B or RT', 'LB', 'RB', 'LT, aimed with the right stick', 'D-pad ↑ ↓', 'Press the right stick', 'Press the left stick', 'Y', 'View', 'Menu', 'In menus'],
   );
 });
 
@@ -106,5 +109,5 @@ test('the hint bar and the tips name the device used last, and touch keeps its o
   assert.equal(TIPS.move.keyboard, '← → or A D — Walk · Space — Jump · E — Talk, read, enter');
   assert.equal(TIPS.fight.keyboard, 'J or X — Strike · Shift, L or C — Dash through attacks · R — Class skill');
   assert.equal(TIPS.move.gamepad, 'Left stick or D-pad — Walk · A — Jump · Y — Talk, read, enter');
-  assert.equal(TIPS.fight.gamepad, 'X — Strike · B, RB or RT — Dash through attacks · LB — Class skill');
+  assert.equal(TIPS.fight.gamepad, 'X — Strike · B or RT — Dash through attacks · LB — Class skill');
 });

@@ -1138,6 +1138,7 @@ export class WorldRenderer {
     const defeatSeq = this.host.defeatSeq;
     // Player: afterimages, the wanderer (blinking while untouchable), the slash.
     const blink = this.combat.inv > 0 && !this.combat.dying && !defeatSeq && Math.floor(this.combat.inv * 14) % 2 === 0;
+    this.skills?.drawBack(this.r, camX, camY, px, py);
     this.pc.draw(this.r, camX, camY, px, py, blink, this.combat.hurtT > 0.12);
     this.skills?.draw(this.r, camX, camY, px, py, this.host.foes, t);
     this.drawLevelUp(camX, camY, px, py);

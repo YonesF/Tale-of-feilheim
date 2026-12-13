@@ -10,6 +10,7 @@
 import { BLADE, DASH, PLAYER_HEALTH } from '../data/player.ts';
 import { BLESSINGS, RELICS } from '../data/relics.ts';
 import { SKILL_RULES, SKILLS, type SkillId } from '../data/skills.ts';
+import { ABILITIES, type AbilityId, type ActionId } from '../data/abilities.ts';
 import type { ClassLean } from '../data/looks.ts';
 import { TREE_FX, TREE_RULES, treeNode, type TreeRule } from '../data/tree.ts';
 import type { Foe } from '../combat/foes.ts';
@@ -41,12 +42,12 @@ export interface Mods {
   /** Added to chain swing 1 and 2 (Keen Edge) (HP). */
   swing1: number;
   swing2: number;
-  /** Each skill's damage before Kindled Will (HP). */
-  skillDamage: Readonly<Record<SkillId, number>>;
+  /** Each skill's and ability's damage before Kindled Will (HP; the Lingering Shade's is the blade's, so 0 here). */
+  skillDamage: Readonly<Record<ActionId, number>>;
   /** Added to every ability hit that is not flat (Kindled Will) (HP). */
   abilityBonus: number;
-  /** Each skill's cooldown, floor applied (s). */
-  cooldown: Readonly<Record<SkillId, number>>;
+  /** Each skill's and ability's cooldown, floor applied (s). */
+  cooldown: Readonly<Record<ActionId, number>>;
   /** The Shield Bash's stun (s). */
   bashStun: number;
   /** The Phantom Step's travel time (s). */
@@ -58,6 +59,9 @@ export interface Mods {
 }
 
 const SKILL_IDS = Object.keys(SKILLS) as SkillId[];
+const ABILITY_IDS = Object.keys(ABILITIES) as AbilityId[];
+/** The base damage of each new ability (T-077): the shade strikes with the blade, so it has none of its own. */
+const abilityDamage = (id: AbilityId): number => ('damage' in ABILITIES[id] ? (ABILITIES[id] as { damage: number }).damage : 0);
 
 /** Adds up relics, the wind blessing, the class lean and the tree's ranks. */
 export function computeMods(input: ModsInput): Mods {
@@ -73,8 +77,11 @@ export function computeMods(input: ModsInput): Mods {
   let cooldownAdd = 0;
   let bashStun: number = SKILLS['shield-bash'].stun;
   let phantomTravel: number = SKILLS['phantom-step'].duration;
-  const skillDamage = Object.fromEntries(SKILL_IDS.map((id) => [id, SKILLS[id].damage])) as Record<SkillId, number>;
-  const baseCooldown = Object.fromEntries(SKILL_IDS.map((id) => [id, SKILL_RULES.cooldown])) as Record<SkillId, number>;
+  const skillDamage = Object.fromEntries([...SKILL_IDS.map((id) => [id, SKILLS[id].damage]), ...ABILITY_IDS.map((id) => [id, abilityDamage(id)])]) as Record<ActionId, number>;
+  const baseCooldown = Object.fromEntries([
+    ...SKILL_IDS.map((id) => [id, SKILL_RULES.cooldown]),
+    ...ABILITY_IDS.map((id) => [id, ABILITIES[id].cooldown]),
+  ]) as Record<ActionId, number>;
   const rules = new Set<TreeRule>();
   for (const [id, rank] of Object.entries(input.ranks)) {
     const node = treeNode(id);
@@ -133,8 +140,8 @@ export function computeMods(input: ModsInput): Mods {
     input.lean.dashCooldownScale;
   const dashCooldown = (dashTree === 1 ? dashBase : Math.min(dashBase, Math.max(TREE_RULES.dashCooldownFloor, dashBase * dashTree))) + dashAdd;
   const cooldown = Object.fromEntries(
-    SKILL_IDS.map((id) => [id, cooldownAdd === 0 ? baseCooldown[id] : Math.max(TREE_RULES.abilityCooldownFloor, baseCooldown[id] + cooldownAdd)]),
-  ) as Record<SkillId, number>;
+    [...SKILL_IDS, ...ABILITY_IDS].map((id) => [id, cooldownAdd === 0 ? baseCooldown[id] : Math.max(TREE_RULES.abilityCooldownFloor, baseCooldown[id] + cooldownAdd)]),
+  ) as Record<ActionId, number>;
   return {
     maxHearts: Math.max(1, maxHearts),
     runRelic: has('wanderers-grace') ? RELICS['wanderers-grace'].runMultiplier : 1,
@@ -176,8 +183,8 @@ export function swingDamage(m: Mods, n: number): number {
   return n === 2 ? two : BLADE.damage + m.bladeBonus + m.swing1;
 }
 
-/** A skill hit's damage: its own, plus Kindled Will unless the hit is flat (HP). */
-export function skillHit(m: Mods, id: SkillId): number {
+/** A skill or ability hit's damage: its own, plus Kindled Will unless the hit is flat (HP). */
+export function skillHit(m: Mods, id: ActionId): number {
   return m.skillDamage[id] + m.abilityBonus;
 }
 

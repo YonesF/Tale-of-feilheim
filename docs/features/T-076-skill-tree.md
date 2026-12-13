@@ -41,9 +41,13 @@ own inline checks (TD-016).
   Checked by a test or the playtest: the roots and slot 1, Keen Edge, High Crescent's and Kindled Will's numbers,
   Third Cut's chain, Opening Strike, Edge, Fleet Foot's and Gale Dancer's dash cooldowns, Second Wind's count,
   Close Call, Scorch, Burn and Wildfire's ticks, Stout Heart, Iron Bash I, Long Shadow I, Ward Riposte, Last Stand and
-  the boss cap. Built and type-checked but not yet exercised in play `[VALIDATE]`: the Arc's launch, Long Shadow II,
-  Twin Bolt, Cinder Feast's mote, Wildfire's spread, Iron Bash II, Aegis Flask, Gale Dancer's dash hit, the four
-  hybrids, and how Edge's pips and the Burn and Exposed marks read in motion.
+  the boss cap. Checked later in T-077's review playtest (headless, rerun on the fixed build): Long Shadow II (2),
+  Twin Bolt II (4 and a 1 splash behind), Cinder Feast's mote (heals), Wildfire's spread, Iron Bash II (two foes hit and
+  stunned), Aegis Flask (a ward heart), Gale Dancer's dash hit (1, then 0 within 1 s), and the four hybrids (Drawing Cut
+  3 against a blade of 2, Cinder Wake's Burn, Hearth Ward's ward on an Ember kill, Anvil Strike's stun and cooldown
+  cut). `[PARTIAL]`: the Arc's launch at High Crescent II lifts only skeletons, which the Arc's 3 kills first, and
+  staggers every other foe (T-080 `[PROPOSED]`). `[VALIDATE]`: how Edge's pips and the Burn and Exposed marks read in
+  motion (seen in stills only).
 - **Keywords** `[IMPLEMENTED]`: Burn (1 a second for 2 ticks, 3 with Wildfire, through `hit()`, reapplied it starts
   over; `fx.burn`, 2 frames, over the foe), Exposed (stunned non-bosses, 0.5 s after a launch or throw, and every foe on
   screen after a Close Call; a gold glint), the boss hit cap (`capped()` / `strike()`; every tree hit goes through it,
@@ -84,9 +88,11 @@ own inline checks (TD-016).
   refunds it" would make rank 2 unreachable in one visit.
 - **Edge:** a hit's damage reads Edge as that swing will leave it, so the +1 lands from the fourth rhythmic hit.
 - **High Crescent's launch** lifts only the Skeleton; other foes (Aurelheim's among them) are staggered instead, so
-  `aurelheim/*` gains no new code path.
+  `aurelheim/*` gains no new code path. (T-077's review: at rank II the Arc deals 3 and kills a skeleton before the lift
+  shows, so in play the rank adds only its cooldown; T-080 `[PROPOSED]`.)
 - **Last Stand's charge** lives in memory: a reload recharges it. `[LIMITATION]`
-- **Ward Riposte's pulse** is drawn with the existing `fx.ward.2` as a placeholder until T-077's bell art.
+- **Ward Riposte's pulse** is drawn with the existing `fx.ward.2` as a placeholder until T-077's bell art. (T-077:
+  it is now the knell, `fx.knell`.)
 - **Bloodstone's text** still says "double damage"; the number is the same today (2). Left for the owner.
 - **Hearts when the tree changes** (after the review, `heartsAfter`): a heart learned comes full, a heart taken back
   this visit is taken away again (never below 1), and a respec only clamps, so learning and taking back never heals.

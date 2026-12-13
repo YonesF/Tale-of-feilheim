@@ -204,8 +204,8 @@ function stunFrames(): Pixmap[] {
   });
 }
 
-/** A 12 × 12 HUD icon on a dark plate with a gold rim, so it reads over any sky. */
-function icon(paint: (img: Pixmap) => void): Pixmap {
+/** A 12 × 12 HUD icon on a dark plate with a gold rim, so it reads over any sky (the new abilities' icons use it too, T-077). */
+export function icon(paint: (img: Pixmap) => void): Pixmap {
   const img = new Pixmap(12, 12);
   img.rect(1, 1, 10, 10, P.st1);
   img.hline(1, 10, 0, P.gold1);

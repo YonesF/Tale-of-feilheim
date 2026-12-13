@@ -145,10 +145,12 @@ const GLYPHS: Record<string, readonly string[]> = {
   E: ['eee', 'e..', 'ee.', 'e..', 'eee'],
   W: ['e...e', 'e...e', 'e.e.e', 'e.e.e', '.e.e.'],
   '1': ['.e.', 'ee.', '.e.', '.e.', 'eee'],
+  // The slot-2 tab (T-077, painted by ability-fx.ts).
+  '2': ['.e.', 'e.e', '..e', '.e.', 'eee'],
 };
 
-/** A tag: a dark plate with a one-pixel rim and clipped corners, the word in `ink` with one pixel between letters. */
-function tag(word: string, ink: Color): Pixmap {
+/** A tag (the slot-2 tab uses it too, T-077): a dark plate with a one-pixel rim and clipped corners, the word in `ink` with one pixel between letters. */
+export function tag(word: string, ink: Color): Pixmap {
   const letters = [...word].map((ch) => GLYPHS[ch]);
   const inner = letters.reduce((w, g) => w + g[0].length, 0) + letters.length - 1;
   const w = inner + 4;

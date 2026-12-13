@@ -65,13 +65,16 @@ test('pinned: the rules, the prices and each branch’s total (own root free)', 
   for (const cls of ['blade', 'wind', 'ember', 'bulwark'] as const) assert.equal(BRANCH_ROOT[CLASS_BRANCH[cls]], CLASS_SKILL[cls]);
 });
 
-test('the four new abilities are built in T-077: shown, locked as "soon", never learnable', () => {
-  const soon = TREE.filter((n) => n.soon).map((n) => n.id);
-  assert.deepEqual(soon, ['iron-gyre', 'lingering-shade', 'kindling-pillar', 'warding-bell']);
+test('the four new abilities are built (T-077): none is "soon", each learnable once its branch is deep enough', () => {
+  assert.deepEqual(TREE.filter((n) => n.soon).map((n) => n.id), []);
   const t = blank();
+  assert.equal(canLearn(t, 'blade', 'iron-gyre', 99), 'locked');
   t.ranks = { 'keen-edge': 2, 'high-crescent': 2, 'third-cut': 1 };
-  assert.equal(canLearn(t, 'blade', 'iron-gyre', 99), 'soon');
-  for (const id of soon) assert.ok(NODE_TEXT[id].soon, `${id} says it comes soon`);
+  assert.equal(canLearn(t, 'blade', 'iron-gyre', 99), 'ok');
+  for (const id of ['iron-gyre', 'lingering-shade', 'kindling-pillar', 'warding-bell']) {
+    assert.equal(NODE_TEXT[id].soon, undefined, `${id} no longer says soon`);
+    assert.equal(TREE.find((n) => n.id === id)?.kind, 'ability', id);
+  }
 });
 
 test('pinned: the respec price, 20 souls growing ×1.8 to a cap of 300, easing one step a level', () => {

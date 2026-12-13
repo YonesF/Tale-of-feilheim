@@ -51,6 +51,8 @@ export type Sfx =
   // The skill tree (T-076)
   | 'learn'
   | 'bell'
+  // The new abilities (T-077): a blow turned by the Warding Bell.
+  | 'toll'
   // Realm II — Aurelheim
   | 'portal'
   | 'portalEnter'
@@ -346,6 +348,12 @@ export function sfx(name: Sfx): void {
       tone(196, 1.1, 'sine', 0.09);
       tone(392, 0.8, 'triangle', 0.035);
       tone(587.33, 0.6, 'sine', 0.02, 0.01);
+      break;
+    case 'toll':
+      // A blow turned by the Warding Bell (T-077): a short high strike of the bell, a tick of metal on top.
+      tone(784, 0.22, 'sine', 0.05);
+      tone(1568, 0.12, 'triangle', 0.02, 0.005);
+      noise(0.04, 0.05, 'highpass', 3200);
       break;
     case 'relic':
       [659, 784, 988, 1318, 1568].forEach((f, i) => tone(f, 0.35, 'triangle', 0.045, i * 0.08));

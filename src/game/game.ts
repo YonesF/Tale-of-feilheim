@@ -20,7 +20,7 @@ import { renderPanel, renderMap, renderHelp, itemDetail } from './systems/panels
 import { actName, fillControls, skipName, TIPS, type PromptDevice, type TipId } from './systems/prompts.ts';
 import { PHANTOM_TINT, PlayerController, type PlayerAttack } from './systems/player.ts';
 import { ClassSkills } from './systems/skills.ts';
-import { SKILLS, type SkillId } from './data/skills.ts';
+import { actionInfo, type ActionId } from './data/abilities.ts';
 import { PlayerCombat } from './systems/combat.ts';
 import { Loot } from './systems/pickups.ts';
 import { Traps } from './systems/traps.ts';
@@ -40,7 +40,7 @@ import { applySettingChange, renderControls, renderPause, renderSettings, type P
 import { moveFocus, type WidgetChange } from './systems/widgets.ts';
 import { TreeEffects } from './systems/keywords.ts';
 import { computeMods, type Mods } from './systems/mods.ts';
-import { cleanRanks, decayRespecs, heartsAfter, pressNode, respec, respecPrice, setSlot, slottedSkill, spentPoints } from './systems/tree.ts';
+import { assignSlot, autoSlot, cleanRanks, decayRespecs, heartsAfter, pressNode, respec, respecPrice, slot2Skill, slottedSkill, spentPoints } from './systems/tree.ts';
 import { firstFocus, infoHtml, nearestNode, newTreeView, renderTree, wireTree, type TreeScreen, type TreeView } from './systems/tree-ui.ts';
 import { CLASS_BRANCH, TREE, TREE_RULES, treeNode, type NodeBranch } from './data/tree.ts';
 import { NODE_TEXT, TREE_TEXT } from '../content/strings.ts';
@@ -258,6 +258,7 @@ export class Game {
       hasWindBlessing: () => this.blessing === 'wind',
       lean: () => this.lean,
       skill: () => this.skillId,
+      skill2: () => this.skill2Id,
       mods: () => this.mods,
       onTriedSkill: () => {
         this.tried.skill = true;
@@ -307,7 +308,7 @@ export class Game {
         return false;
       },
       strikeBreakables: (box, atk) => this.strikeBreakables(box, atk),
-      guard: (fromX) => this.skills.guard(fromX),
+      guard: (fromX, dmg) => this.skills.guard(fromX, dmg),
       mods: () => this.mods,
       tree: {
         bladeDamage: (f, a) => this.treeFx.bladeDamage(f, a),
@@ -326,6 +327,8 @@ export class Game {
       stop: (s) => this.feel.stop(s),
       shake: (a) => this.feel.shake(a),
       solidAt: (x, y) => this.grid.solidAt(x, y),
+      groundAt: (x, y) => this.grid.groundAt(x, y),
+      ward: () => this.addWard(),
       strikeBreakables: (box, atk) => this.strikeBreakables(box, atk),
       mods: () => this.mods,
     });
@@ -342,9 +345,7 @@ export class Game {
         return true;
       },
       ward: () => this.addWard(),
-      cutCooldowns: (s) => {
-        this.pc.skillCd = Math.max(0, this.pc.skillCd - s);
-      },
+      cutCooldowns: (s) => this.pc.cutCooldowns(s),
       playerActive: () => this.playerActive(),
     });
     this.skills.tree = this.treeFx;
@@ -715,8 +716,13 @@ export class Game {
    * The skill in slot 1 (T-076): the class skill (T-048, D-039; a save made before characters carries the Blade's)
    * until the tree puts another learned root there.
    */
-  private get skillId(): SkillId {
+  private get skillId(): ActionId {
     return slottedSkill(this.save.character.tree, this.heroLook.cls);
+  }
+
+  /** The skill or ability in slot 2 (T-077): empty until the tree puts one there. */
+  private get skill2Id(): ActionId | null {
+    return slot2Skill(this.save.character.tree, this.heroLook.cls);
   }
 
   private has(relic: string): boolean {
@@ -1447,7 +1453,10 @@ export class Game {
     if (this.panelKind === 'tree') {
       if (t.closest('[data-tree-close]')) this.ui.closePanel();
       else if (t.closest('[data-respec]')) this.treeRespec();
-      else if (t.closest('[data-tree-slot]')) this.treeSlot(t.closest<HTMLElement>('[data-tree-slot]')!.dataset.treeSlot!);
+      else if (t.closest('[data-tree-slot]')) {
+        const b = t.closest<HTMLElement>('[data-tree-slot]')!;
+        this.treeSlot(b.dataset.treeSlot!, b.dataset.slotN === '1' ? 1 : 0);
+      }
       else {
         const id = t.closest<HTMLElement>('[data-node]')?.dataset.node;
         if (id) this.treePress(id);
@@ -1802,7 +1811,7 @@ export class Game {
           this.treeView.focus = id;
           return infoHtml(this.treeScreen(), id, this.treeView);
         },
-        (id) => this.treeSlot(id),
+        (id, slot) => this.treeSlot(id, slot),
         (dir) => this.treeMove(dir),
         (dir) => this.treeBranch(dir),
       );
@@ -1858,9 +1867,11 @@ export class Game {
     const before = this.maxHp;
     const r = pressNode(this.save.character.tree, this.heroLook.cls, id, pointsAvailable(this.save), v.pending);
     if (r === 'learned' || r === 'refunded') {
+      // A skill or ability learned fills an empty slot by itself (spec §3, T-077).
+      const slotted = r === 'learned' && autoSlot(this.save.character.tree, this.heroLook.cls, id) === 1;
       this.treeChanged(before, r === 'learned' ? 'learn' : 'refund');
       sfx(r === 'learned' ? 'learn' : 'select');
-      this.openTree(r === 'learned' ? TREE_TEXT.learned(name) : TREE_TEXT.refunded(name));
+      this.openTree(r === 'learned' ? (slotted ? TREE_TEXT.learnedSlotted(name) : TREE_TEXT.learned(name)) : TREE_TEXT.refunded(name));
       return;
     }
     const why =
@@ -1878,16 +1889,20 @@ export class Game {
     this.openTree(why);
   }
 
-  /** 1, X or the info pane's button: the root goes into slot 1. */
-  private treeSlot(id: string): void {
+  /**
+   * 1 / X or 2 / Y, or the info pane's buttons: a held skill or ability goes into slot 1 or 2; one already in the other
+   * slot trades places with what this one held (T-077).
+   */
+  private treeSlot(id: string, slot: 0 | 1 = 0): void {
     const node = treeNode(id);
     if (!node) return;
     this.treeView.armed = false;
-    if (setSlot(this.save.character.tree, this.heroLook.cls, id)) {
+    const r = assignSlot(this.save.character.tree, this.heroLook.cls, id, slot);
+    if (r === 'ok' || r === 'same') {
       this.writeSave();
       sfx('select');
-      this.openTree(TREE_TEXT.slottedNote(NODE_TEXT[id].name));
-    } else this.openTree(node.tier === 1 && node.root ? TREE_TEXT.slotLearn : TREE_TEXT.notAbility);
+      this.openTree(TREE_TEXT.slottedNote(NODE_TEXT[id].name, slot + 1));
+    } else this.openTree(r === 'not-held' ? TREE_TEXT.slotLearn : r === 'only' ? TREE_TEXT.slotOnly : TREE_TEXT.notAbility);
   }
 
   /**
@@ -1920,15 +1935,15 @@ export class Game {
     this.openTree(TREE_TEXT.respecDone(price));
   }
 
-  /** The pad on the tree screen: LS closes, X slots, LB/RB jump between branches, ← → walk like ↑ ↓. */
+  /** The pad on the tree screen: LS closes, X slot 1, Y slot 2, LB/RB jump between branches, ← → walk like ↑ ↓. */
   private treePad(f: PadFrame): boolean {
     if (f.pressed.has('ls')) {
       this.ui.closePanel();
       return true;
     }
     const at = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-node]')?.dataset.node;
-    if (f.pressed.has('x')) {
-      if (at) this.treeSlot(at);
+    if (f.pressed.has('x') || f.pressed.has('y')) {
+      if (at) this.treeSlot(at, f.pressed.has('y') ? 1 : 0);
       return true;
     }
     if (f.pressed.has('lb') || f.pressed.has('rb')) {
@@ -2551,10 +2566,13 @@ export class Game {
       ward: this.combat.ward,
       souls: this.save.character.souls,
       relics: this.save.character.relics,
-      skill: combatArea ? this.skillHud() : null,
+      skill: combatArea ? this.skillHud(0) : null,
+      skill2: combatArea ? this.skillHud(1) : null,
       xp: this.xpHud(),
     });
-    this.ui.setSkill(SKILLS[this.skillId].short, this.pc.skillCd <= 0);
+    this.ui.setSkill(actionInfo(this.skillId).short, this.pc.skillCd <= 0);
+    const two = this.skill2Id;
+    this.ui.setSkill2(two ? actionInfo(two).short : null, this.pc.skillCd2 <= 0);
 
     this.emitAmbient(sdt);
     this.fx.update(sdt, this.time);
@@ -2566,11 +2584,16 @@ export class Game {
     if (title) this.grantXp({ kind: 'discovery', what: 'region', key: `${this.area.id}:${title}` });
   }
 
-  /** The class skill's HUD chip: its name, its key on the device used last, and how much cooldown is left. */
-  private skillHud(): { id: SkillId; name: string; key: string; left: number } {
-    const id = this.skillId;
+  /**
+   * A slot's HUD chip (T-048; slot 2 from T-077): its skill's name, its key on the device used last (R / LB, Q / RB),
+   * and how much cooldown is left. Null for an empty slot 2.
+   */
+  private skillHud(slot: 0 | 1): { id: ActionId; name: string; key: string; left: number } | null {
+    const id = slot === 0 ? this.skillId : this.skill2Id;
+    if (!id) return null;
     const d = this.promptDevice;
-    return { id, name: SKILLS[id].name, key: d === 'gamepad' ? 'LB' : d === 'touch' ? '' : 'R', left: this.pc.skillCd / this.pc.cooldownOf(id) };
+    const key = d === 'touch' ? '' : d === 'gamepad' ? (slot === 0 ? 'LB' : 'RB') : slot === 0 ? 'R' : 'Q';
+    return { id, name: actionInfo(id).name, key, left: (slot === 0 ? this.pc.skillCd : this.pc.skillCd2) / this.pc.cooldownOf(id) };
   }
 
   private clampCam(x: number): number {
@@ -2590,7 +2613,7 @@ export class Game {
     return max <= min ? (max <= 0 && !a ? Math.round(max / 2) : min) : Math.max(min, Math.min(max, x));
   }
 
-  private burst(x: number, y: number, n: number, colors: readonly string[], speed: number, kind: 1 | 3 | 4 = 3, life = 0.5): void {
+  private burst(x: number, y: number, n: number, colors: readonly string[], speed: number, kind: 0 | 1 | 3 | 4 = 3, life = 0.5): void {
     const count = this.reduced ? Math.ceil(n / 2) : n;
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;

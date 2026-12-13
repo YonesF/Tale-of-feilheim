@@ -1302,8 +1302,15 @@ dl.g-stats dd {
 .g-pad--actions {
   grid-template-columns: repeat(3, auto);
   grid-template-areas:
-    ". act dash"
+    "skill2 act dash"
     "skill strike jump";
+}
+/* Slot 2 (T-077) takes the free top-left cell; hidden while slot 2 is empty. */
+.g-tbtn--skill2 {
+  grid-area: skill2;
+}
+.g-tbtn--skill2[hidden] {
+  display: none;
 }
 .g-tbtn--act {
   grid-area: act;
@@ -1311,8 +1318,10 @@ dl.g-stats dd {
 .g-tbtn--dash {
   grid-area: dash;
 }
-.g-tbtn--skill {
+.g-tbtn--skill:not(.g-tbtn--skill2) {
   grid-area: skill;
+}
+.g-tbtn--skill {
   font-size: 0.9rem;
   background: rgba(30, 44, 62, 0.9);
   box-shadow:
@@ -1486,6 +1495,13 @@ dl.g-stats dd {
 }
 .g-tree-chip b {
   color: var(--gold);
+}
+/* Slot 2's chip sits right after slot 1's; empty, it is a dim dash (T-077). */
+.g-tree-chip + .g-tree-chip {
+  margin-left: 10px;
+}
+.g-tree-chip.is-empty {
+  opacity: 0.6;
 }
 .g-tree-main {
   display: grid;
@@ -1680,6 +1696,13 @@ dl.g-stats dd {
 }
 .g-tree-i-slot {
   justify-self: start;
+}
+/* The two slots' buttons (or the slot it is in) side by side (T-077). */
+.g-tree-i-slots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
 }
 .g-tree-info p,
 .g-tree-info ul {

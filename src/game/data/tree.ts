@@ -1,8 +1,8 @@
 /**
  * The skill tree, "Embers of Craft" (T-076, D-058; spec in docs/design/SKILL_TREE.md): its 32 nodes, what each rank
  * costs and does, the gates between tiers, the respec price and the rules every node obeys (the boss hit cap, the
- * cooldown floors). Step B builds every node but the four new abilities, which are here (they show on the screen) but
- * cannot be learned until T-077.
+ * cooldown floors). Step B (T-076) built every node but the four new abilities at tier 4; step C (T-077) built those
+ * (their numbers are in data/abilities.ts, apart from the class skills' pinned table).
  *
  * Effects are entries the pure aggregate `computeMods()` (src/game/systems/mods.ts) adds up; behaviour that is more
  * than a number (Burn, Exposed, Close Call and the rest) is marked with a `rule` entry and tuned by `TREE_FX` below.
@@ -86,7 +86,7 @@ export interface TreeNode {
   root?: SkillId;
   /** One list per rank: what that rank adds. */
   effects: readonly (readonly ModEffect[])[];
-  /** Built in a later step (the four new abilities, T-077): shown, but it cannot be learned yet. */
+  /** Built in a later step: shown, but it cannot be learned yet (no node is, since T-077 built the four abilities). */
   soon?: boolean;
 }
 
@@ -195,7 +195,7 @@ export const TREE: readonly TreeNode[] = deepFreeze([
   }),
   N({ id: 'opening-strike', branch: 'blade', kind: 'notable', tier: 3, spot: 't3l', ranks: 1, cost: [2], needsOwned: { blade: 2 }, effects: [[rule('opening-strike')]] }),
   N({ id: 'third-cut', branch: 'blade', kind: 'notable', tier: 3, spot: 't3r', ranks: 1, cost: [2], needsOwned: { blade: 2 }, effects: [[rule('third-cut')]] }),
-  N({ id: 'iron-gyre', branch: 'blade', kind: 'ability', tier: 4, spot: 't4', ranks: 1, cost: [2], needsOwned: { blade: 3 }, effects: [[]], soon: true }),
+  N({ id: 'iron-gyre', branch: 'blade', kind: 'ability', tier: 4, spot: 't4', ranks: 1, cost: [2], needsOwned: { blade: 3 }, effects: [[]] }),
   N({ id: 'duelists-oath', branch: 'blade', kind: 'keystone', tier: 5, spot: 't5', ranks: 1, cost: [3], needsOwned: { blade: 5 }, effects: [[rule('edge'), { k: 'maxHearts', add: -1 }]] }),
   // ── Wind (teal): mobility and evasion ──
   N({ id: 'phantom-step', branch: 'wind', kind: 'ability', tier: 1, spot: 't1', ranks: 1, cost: [2], needsOwned: {}, root: 'phantom-step', effects: [[]] }),
@@ -227,7 +227,7 @@ export const TREE: readonly TreeNode[] = deepFreeze([
   }),
   N({ id: 'close-call', branch: 'wind', kind: 'notable', tier: 3, spot: 't3l', ranks: 1, cost: [2], needsOwned: { wind: 2 }, effects: [[rule('close-call')]] }),
   N({ id: 'second-wind', branch: 'wind', kind: 'notable', tier: 3, spot: 't3r', ranks: 1, cost: [1], needsOwned: { wind: 2 }, effects: [[{ k: 'airDashes', add: 1 }]] }),
-  N({ id: 'lingering-shade', branch: 'wind', kind: 'ability', tier: 4, spot: 't4', ranks: 1, cost: [2], needsOwned: { wind: 3 }, effects: [[]], soon: true }),
+  N({ id: 'lingering-shade', branch: 'wind', kind: 'ability', tier: 4, spot: 't4', ranks: 1, cost: [2], needsOwned: { wind: 3 }, effects: [[]] }),
   N({
     id: 'gale-dancer',
     branch: 'wind',
@@ -266,7 +266,7 @@ export const TREE: readonly TreeNode[] = deepFreeze([
   }),
   N({ id: 'scorch', branch: 'ember', kind: 'notable', tier: 3, spot: 't3l', ranks: 1, cost: [2], needsOwned: { ember: 2 }, effects: [[rule('scorch')]] }),
   N({ id: 'cinder-feast', branch: 'ember', kind: 'notable', tier: 3, spot: 't3r', ranks: 1, cost: [1], needsOwned: { ember: 2 }, effects: [[rule('cinder-feast')]] }),
-  N({ id: 'kindling-pillar', branch: 'ember', kind: 'ability', tier: 4, spot: 't4', ranks: 1, cost: [2], needsOwned: { ember: 3 }, effects: [[]], soon: true }),
+  N({ id: 'kindling-pillar', branch: 'ember', kind: 'ability', tier: 4, spot: 't4', ranks: 1, cost: [2], needsOwned: { ember: 3 }, effects: [[]] }),
   N({
     id: 'wildfire',
     branch: 'ember',
@@ -305,7 +305,7 @@ export const TREE: readonly TreeNode[] = deepFreeze([
   }),
   N({ id: 'aegis-flask', branch: 'bulwark', kind: 'notable', tier: 3, spot: 't3l', ranks: 1, cost: [1], needsOwned: { bulwark: 2 }, effects: [[rule('aegis-flask')]] }),
   N({ id: 'ward-riposte', branch: 'bulwark', kind: 'notable', tier: 3, spot: 't3r', ranks: 1, cost: [2], needsOwned: { bulwark: 2 }, effects: [[rule('ward-riposte')]] }),
-  N({ id: 'warding-bell', branch: 'bulwark', kind: 'ability', tier: 4, spot: 't4', ranks: 1, cost: [2], needsOwned: { bulwark: 3 }, effects: [[]], soon: true }),
+  N({ id: 'warding-bell', branch: 'bulwark', kind: 'ability', tier: 4, spot: 't4', ranks: 1, cost: [2], needsOwned: { bulwark: 3 }, effects: [[]] }),
   N({
     id: 'last-stand',
     branch: 'bulwark',

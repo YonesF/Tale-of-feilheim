@@ -8,10 +8,12 @@
  * points wait, and on a level-up a flash and the line "Level N · a skill point" for 2.5 s (never a toast, TD-032).
  * It has its own rule: shown whenever any XP has been earned, in every area. Being DOM, it leaves the canvas that
  * `measure` records alone.
+ *
+ * T-077 added slot 2's chip beside slot 1's: the same icon, cooldown veil and key (Q / RB), hidden while slot 2 is empty.
  */
 import { ATLAS_URL, FRAMES } from '../../generated/atlas.ts';
 import { RELICS } from '../data/relics.ts';
-import type { SkillId } from '../data/skills.ts';
+import type { ActionId } from '../data/abilities.ts';
 import { TREE_TEXT } from '../../content/strings.ts';
 
 const ATLAS_W = 512;
@@ -44,7 +46,9 @@ export interface HudState {
   souls: number;
   relics: readonly string[];
   /** The class skill (T-048), where it can be used: its key on the device used last ('' on touch), and the share of its cooldown left. */
-  skill?: { id: SkillId; name: string; key: string; left: number } | null;
+  skill?: SkillChipState | null;
+  /** Slot 2 (T-077), the same way; null while it is empty. */
+  skill2?: SkillChipState | null;
   /**
    * Experience (T-075), once any has been earned: the level, the bar's fill in whole pixels (0 to XP_BAR_W) and the
    * skill points waiting; null or left out hides the bar.
@@ -63,16 +67,63 @@ export const RELIC_NAMES: Record<string, string> = {
   'wanderers-grace': RELICS['wanderers-grace'].name,
 };
 
+/** One slot's chip on the HUD: what it holds, its key, and the share of its cooldown left. */
+export interface SkillChipState {
+  id: ActionId;
+  name: string;
+  key: string;
+  left: number;
+}
+
+/** A slot's chip (T-048; two from T-077): the skill's icon, a veil that drains with the cooldown, and its key. */
+class SkillChip {
+  readonly el: HTMLElement;
+  private icon: HTMLElement;
+  private cd: HTMLElement;
+  private keyEl: HTMLElement;
+
+  constructor(slot: number) {
+    this.el = document.createElement('span');
+    this.el.className = 'g-skill';
+    this.el.dataset.slot = String(slot);
+    this.el.setAttribute('role', 'img');
+    this.icon = sprite('skill.rising-arc', 2, 'g-skill-icon');
+    this.cd = document.createElement('i');
+    this.cd.className = 'g-skill-cd';
+    this.keyEl = document.createElement('b');
+    this.keyEl.className = 'g-skill-key';
+    this.el.append(this.icon, this.cd, this.keyEl);
+  }
+
+  update(sk: SkillChipState | null | undefined): void {
+    this.el.hidden = !sk;
+    if (!sk) return;
+    const ready = sk.left <= 0;
+    if (this.el.dataset.skill !== sk.id) {
+      this.el.dataset.skill = sk.id;
+      paint(this.icon, `skill.${sk.id}`, 2);
+    }
+    this.el.classList.toggle('is-ready', ready);
+    this.cd.style.height = `${Math.ceil(sk.left * 20) * 5}%`;
+    this.keyEl.textContent = sk.key;
+    this.keyEl.hidden = !sk.key;
+    this.el.setAttribute('aria-label', ready ? `${sk.name} ready${sk.key ? ` (${sk.key})` : ''}` : `${sk.name} recharging`);
+  }
+}
+
+/** A chip's part of the HUD's change key: it redraws in twentieths, so the DOM changes four times a second at most. */
+function chipKey(sk: SkillChipState | null | undefined): string {
+  return sk ? `${sk.id},${sk.key},${Math.ceil(sk.left * 20)}` : '';
+}
+
 export class Hud {
   private stats: HTMLElement;
   private hearts: HTMLElement;
   private souls: HTMLElement;
   private soulCount: HTMLElement;
   private relics: HTMLElement;
-  private skill: HTMLElement;
-  private skillIcon: HTMLElement;
-  private skillCd: HTMLElement;
-  private skillKey: HTMLElement;
+  private skill: SkillChip;
+  private skill2: SkillChip;
   private boss: HTMLElement;
   private bossName: HTMLElement;
   private bossFill: HTMLElement;
@@ -101,16 +152,10 @@ export class Hud {
     this.souls.append(sprite('prop.soul.1', 2), this.soulCount);
     this.relics = document.createElement('span');
     this.relics.className = 'g-relics';
-    this.skill = document.createElement('span');
-    this.skill.className = 'g-skill';
-    this.skill.setAttribute('role', 'img');
-    this.skillIcon = sprite('skill.rising-arc', 2, 'g-skill-icon');
-    this.skillCd = document.createElement('i');
-    this.skillCd.className = 'g-skill-cd';
-    this.skillKey = document.createElement('b');
-    this.skillKey.className = 'g-skill-key';
-    this.skill.append(this.skillIcon, this.skillCd, this.skillKey);
-    this.stats.append(this.hearts, this.skill, this.souls, this.relics);
+    this.skill = new SkillChip(1);
+    this.skill2 = new SkillChip(2);
+    this.skill2.el.hidden = true;
+    this.stats.append(this.hearts, this.skill.el, this.skill2.el, this.souls, this.relics);
     root.querySelector('.g-area')?.append(this.stats);
 
     // The XP bar (T-075): its own row in the place plate, under the hearts. The bar alone carries role="img" and the
@@ -139,29 +184,18 @@ export class Hud {
   }
 
   update(s: HudState): void {
-    const sk = s.skill;
-    // The cooldown redraws in twentieths, so the DOM changes four times a second while it drains.
+    // The cooldowns redraw in twentieths, so the DOM changes four times a second while they drain.
     const xp = s.xp ?? null;
-    const key = `${s.visible}|${s.hearts}|${s.hp}|${s.maxHp}|${s.ward}|${s.souls}|${s.relics.join(',')}|${sk ? `${sk.id},${sk.key},${Math.ceil(sk.left * 20)}` : ''}|${xp ? `${xp.level},${xp.fill},${xp.points},${xp.key ?? ''}` : ''}`;
+    const key = `${s.visible}|${s.hearts}|${s.hp}|${s.maxHp}|${s.ward}|${s.souls}|${s.relics.join(',')}|${chipKey(s.skill)}|${chipKey(s.skill2)}|${xp ? `${xp.level},${xp.fill},${xp.points},${xp.key ?? ''}` : ''}`;
     if (key === this.key) return;
     this.key = key;
     this.updateXp(xp);
     this.stats.hidden = !s.visible;
     if (!s.visible) return;
     this.hearts.hidden = !s.hearts;
-    this.skill.hidden = !sk;
-    if (sk) {
-      const ready = sk.left <= 0;
-      if (this.skill.dataset.skill !== sk.id) {
-        this.skill.dataset.skill = sk.id;
-        paint(this.skillIcon, `skill.${sk.id}`, 2);
-      }
-      this.skill.classList.toggle('is-ready', ready);
-      this.skillCd.style.height = `${Math.ceil(sk.left * 20) * 5}%`;
-      this.skillKey.textContent = sk.key;
-      this.skillKey.hidden = !sk.key;
-      this.skill.setAttribute('aria-label', ready ? `${sk.name} ready${sk.key ? ` (${sk.key})` : ''}` : `${sk.name} recharging`);
-    }
+    this.skill.update(s.skill);
+    // Slot 2 shows only where slot 1 does, and only once something is in it.
+    this.skill2.update(s.skill ? s.skill2 : null);
     const total = s.maxHp + s.ward;
     while (this.hearts.children.length < total) this.hearts.append(sprite('prop.hud-heart.0', 3, 'g-heart'));
     while (this.hearts.children.length > total) this.hearts.lastElementChild?.remove();

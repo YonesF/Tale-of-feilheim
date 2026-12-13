@@ -1427,6 +1427,7 @@ The places stay; the portfolio panels go.
 | Q-012 | **Production method.** Code-painted art only, or hand-made PNG sheets too? Procedural audio only, or recorded music too? | Allow hand-made PNGs through a palette and scale check; keep audio procedural unless the owner wants recorded music | M2 art throughput |
 | Q-013 | **The 3 portfolio achievements** (`cartographer`, `eclipse`, `old-words`). | Re-create `eclipse` and `old-words` as secrets inside the game; drop `cartographer` or redefine it as "visit every region" | T-014; M9 achievements |
 | Q-015 | **Assists.** Offer accessibility assists (game speed, longer invulnerability, less damage) without locking content or achievements? | Yes, in M8 | M8 |
+| Q-018 | **Warding Bell and hazards** (D-058, T-077). The bell turns aside every blow that reaches `hurtPlayer` (spec §4D), so a spike pit or timed spike also gives a Toll and the ring a ward heart. Keep that, or count only foes' blows? | Count only foes' blows (a hazard still hurts through the bell), so a ward heart cannot be farmed on spikes | Nothing; T-079's balance pass |
 | Q-017 | **The Old Wanderer's first lines** (D-045). Rewrite them now, ahead of the services, so that the first words a player reads point into the world (the light under the mausoleum, what sleeps below) instead of introducing the developer? | Yes, now, with the owner approving the words ([PLAYER_EXPERIENCE_AUDIT.md](PLAYER_EXPERIENCE_AUDIT.md#proposals-for-the-owner)) | Nothing; the first minute |
 
 ### Answered questions

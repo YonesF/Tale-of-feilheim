@@ -30,6 +30,7 @@ import { paintCapeStall, STALL_H, STALL_W } from './art/cloakwright.ts';
 import { skillFxSprites } from './art/skill-fx.ts';
 import { growthFxSprites } from './art/growth-fx.ts';
 import { treeFxSprites } from './art/tree-fx.ts';
+import { abilityFxSprites } from './art/ability-fx.ts';
 import { digSheet } from './art/dig.ts';
 import { itemSheet, SHEET_COLS } from './art/icons/index.ts';
 import { CATALOGUE } from '../src/game/data/catalogue.ts';
@@ -157,8 +158,8 @@ const stallY = cy + rowH + 1;
 frames['prop.capestall.0'] = [0, stallY, STALL_W, STALL_H];
 // The class skills' effects and icons (T-048) are packed in rows of their own below the stall, so none above moves;
 // the level-up's frames (T-075) come after them, so none of theirs moves either, and the skill tree's Burn flame, node
-// glyphs and lock (T-076) after those.
-const skillFx = [...skillFxSprites(), ...growthFxSprites(), ...treeFxSprites()];
+// glyphs and lock (T-076) after those, and the four new abilities' effects and icons (T-077) after those.
+const skillFx = [...skillFxSprites(), ...growthFxSprites(), ...treeFxSprites(), ...abilityFxSprites()];
 let fxX = 0;
 let fxY = stallY + STALL_H + 1;
 let fxRowH = 0;

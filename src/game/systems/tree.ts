@@ -1,6 +1,6 @@
 /**
  * The skill tree's rules (T-076, D-058): what a node costs, which gates it needs, learning and refunding a rank,
- * the slot, the respec and the cleaning of a saved tree. The screen (tree-ui.ts) and `Game` call these; nothing here
+ * the two slots (T-077), the respec and the cleaning of a saved tree. The screen (tree-ui.ts) and `Game` call these; nothing here
  * touches the DOM or the game, only the `SaveTree` it is given.
  *
  * A class's own root is owned from the start and is never stored in `ranks`; every other node is, by id. Pure and
@@ -8,7 +8,7 @@
  */
 import type { ClassId } from '../data/looks.ts';
 import { BRANCH_ROOT, CLASS_BRANCH, TREE, TREE_RULES, treeNode, respecCost, type Branch, type TreeNode } from '../data/tree.ts';
-import type { SkillId } from '../data/skills.ts';
+import type { ActionId } from '../data/abilities.ts';
 import type { SaveTree } from './save.ts';
 
 /** Whether the node is this class's own root (owned for free). */
@@ -133,10 +133,11 @@ export function pressNode(tree: SaveTree, cls: ClassId, id: string, points: numb
     back++;
   }
   if (pending[id] === 0) delete pending[id];
+  normalizeSlots(tree, cls);
   return back > 0 ? 'refunded' : 'needed';
 }
 
-/** Takes one rank back (the caller checked `canRefund`). A root taken out of slot 1 leaves the class's own there. */
+/** Takes one rank back (the caller checked `canRefund`). An ability taken back leaves its slot: slot 1 to the class's own, slot 2 empty. */
 export function refund(tree: SaveTree, id: string): void {
   const r = (tree.ranks[id] ?? 0) - 1;
   if (r > 0) tree.ranks[id] = r;
@@ -147,25 +148,103 @@ export function refund(tree: SaveTree, id: string): void {
   }
 }
 
-/** The skill in slot 1: the one put there if it is still owned, else the class's own. */
-export function slottedSkill(tree: SaveTree, cls: ClassId): SkillId {
-  const id = tree.slots[0];
+/** Whether a node is something a slot can hold: a root (a class skill) or a tier-4 ability (T-077). */
+export function isSlottable(node: TreeNode | undefined): node is TreeNode {
+  return node?.kind === 'ability';
+}
+
+/** What a slottable node casts: a root's class skill, or the ability named by its id. */
+export function actionOf(node: TreeNode): ActionId {
+  return node.root ?? (node.id as ActionId);
+}
+
+/** Whether a slot may hold `id`: a skill or ability held (a rank in it, or the class's own root). */
+function holdable(tree: SaveTree, cls: ClassId, id: string | null): id is string {
   const node = id ? treeNode(id) : undefined;
-  if (node?.root && node.kind === 'ability' && node.tier === 1 && rankOf(tree, cls, node.id) > 0) return node.root;
+  return isSlottable(node) && rankOf(tree, cls, node.id) > 0;
+}
+
+/** The skill in slot 1: the one put there if it is still held, else the class's own. */
+export function slottedSkill(tree: SaveTree, cls: ClassId): ActionId {
+  const id = tree.slots[0];
+  if (holdable(tree, cls, id)) return actionOf(treeNode(id)!);
   return BRANCH_ROOT[CLASS_BRANCH[cls]];
 }
 
-/** The skills that can be slotted: every root held (step B; the new abilities come with T-077). */
-export function ownedSkills(tree: SaveTree, cls: ClassId): SkillId[] {
-  return TREE.filter((n) => n.tier === 1 && n.root && rankOf(tree, cls, n.id) > 0).map((n) => n.root!);
+/** The skill in slot 2 (T-077): the one put there if it is still held and not the one in slot 1, else none. */
+export function slot2Skill(tree: SaveTree, cls: ClassId): ActionId | null {
+  const id = tree.slots[1];
+  if (!holdable(tree, cls, id)) return null;
+  const a = actionOf(treeNode(id)!);
+  return a === slottedSkill(tree, cls) ? null : a;
 }
 
-/** Puts an owned skill in slot 1 (the class's own is stored as null). Returns false if it cannot go there. */
-export function setSlot(tree: SaveTree, cls: ClassId, id: string): boolean {
+/** Which slot holds `id` now: 0, 1, or -1 for none. */
+export function slotOf(tree: SaveTree, cls: ClassId, id: string): 0 | 1 | -1 {
   const node = treeNode(id);
-  if (!node?.root || node.kind !== 'ability' || node.tier !== 1 || rankOf(tree, cls, id) <= 0) return false;
-  tree.slots[0] = isOwnRoot(node, cls) ? null : id;
-  return true;
+  if (!isSlottable(node)) return -1;
+  const a = actionOf(node);
+  return a === slottedSkill(tree, cls) ? 0 : a === slot2Skill(tree, cls) ? 1 : -1;
+}
+
+/** The skills and abilities that can be slotted: every root and tier-4 ability held, in the tree's order. */
+export function ownedSkills(tree: SaveTree, cls: ClassId): ActionId[] {
+  return TREE.filter((n) => isSlottable(n) && rankOf(tree, cls, n.id) > 0).map(actionOf);
+}
+
+/** How a slot is stored: slot 1 keeps the class's own as null (its default); slot 2 keeps the id. */
+function store(tree: SaveTree, cls: ClassId, slot: 0 | 1, id: string | null): void {
+  const node = id ? treeNode(id) : undefined;
+  tree.slots[slot] = slot === 0 && node && isOwnRoot(node, cls) ? null : id;
+}
+
+export type SlotResult = 'ok' | 'same' | 'not-held' | 'not-skill' | 'only';
+
+/**
+ * Puts a held skill or ability in slot `slot` (spec §3; slot 2 from T-077). One already in the other slot trades places
+ * with what this slot held. Slot 1 is never empty: the class's own skill cannot leave it for an empty slot 2 ('only').
+ */
+export function assignSlot(tree: SaveTree, cls: ClassId, id: string, slot: 0 | 1): SlotResult {
+  const node = treeNode(id);
+  if (!isSlottable(node)) return 'not-skill';
+  if (rankOf(tree, cls, id) <= 0) return 'not-held';
+  const one = slottedSkill(tree, cls);
+  const two = slot2Skill(tree, cls);
+  const a = actionOf(node);
+  const here = slot === 0 ? one : two;
+  if (a === here) return 'same';
+  const there = slot === 0 ? two : one;
+  if (a === there) {
+    // Trading places: what this slot held goes to the other.
+    if (slot === 1 && two === null && isOwnRoot(node, cls)) return 'only';
+    store(tree, cls, slot === 0 ? 1 : 0, here);
+  }
+  store(tree, cls, slot, id);
+  normalizeSlots(tree, cls);
+  return 'ok';
+}
+
+/** Puts a held skill in slot 1 (the class's own is stored as null). Returns false if it cannot go there. */
+export function setSlot(tree: SaveTree, cls: ClassId, id: string): boolean {
+  const r = assignSlot(tree, cls, id, 0);
+  return r === 'ok' || r === 'same';
+}
+
+/**
+ * A skill or ability just learned (a foreign root or a tier-4 ability) fills an empty slot by itself (spec §3, T-077):
+ * slot 1 always holds something, so that is slot 2. Returns the slot filled, or -1.
+ */
+export function autoSlot(tree: SaveTree, cls: ClassId, id: string): 1 | -1 {
+  const node = treeNode(id);
+  if (!isSlottable(node) || rankOf(tree, cls, id) <= 0 || slotOf(tree, cls, id) !== -1 || slot2Skill(tree, cls) !== null) return -1;
+  tree.slots[1] = id;
+  return 1;
+}
+
+/** Drops what a slot no longer holds: a slot naming nothing held is emptied, and slot 2 never repeats slot 1. */
+export function normalizeSlots(tree: SaveTree, cls: ClassId): void {
+  if (tree.slots[0] !== null && (!holdable(tree, cls, tree.slots[0]) || isOwnRoot(treeNode(tree.slots[0])!, cls))) tree.slots[0] = null;
+  if (tree.slots[1] !== null && slot2Skill(tree, cls) === null) tree.slots[1] = null;
 }
 
 /** The next respec's price (souls). */
@@ -187,7 +266,8 @@ export function decayRespecs(tree: SaveTree, levels: number): void {
 /**
  * Cleans a saved tree against the tree as it is (on load): ids it no longer knows, ranks past a node's last, ranks
  * in a node not yet built, the class's own root and nodes whose gates no longer hold are dropped (their points come
- * back, as points are counted from ranks), and a slot that names something not held is emptied.
+ * back, as points are counted from ranks), and a slot that names something not held, or slot 2 repeating slot 1, is
+ * emptied.
  */
 export function cleanRanks(tree: SaveTree, cls: ClassId): void {
   const ranks: Record<string, number> = {};
@@ -208,8 +288,5 @@ export function cleanRanks(tree: SaveTree, cls: ClassId): void {
       }
     }
   }
-  for (const i of [0, 1] as const) {
-    const id = tree.slots[i];
-    if (id !== null && (i === 1 || !setSlot({ ...tree, slots: [null, null] }, cls, id) || isOwnRoot(treeNode(id)!, cls))) tree.slots[i] = null;
-  }
+  normalizeSlots(tree, cls);
 }

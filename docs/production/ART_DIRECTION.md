@@ -130,6 +130,19 @@ its own colours: steel and gold for the Blade, teal for Wind, flame for Ember an
 frames (the crescent, a glint, the gale, the bolt, its burst and kindling, the ward, stun stars and four 12 × 12
 icons) sit in rows below the stall, so no frame moved. The crescent's hit box is its painted bounds, checked by a test.
 
+The skill tree's four new abilities (T-077, D-058) are painted the same way in `scripts/art/ability-fx.ts`, on a
+sheet of their own with its own count pin (24 frames, packed after the tree's, none moved): Iron Gyre's ring of
+steel and gold (`fx.gyre`, 4 frames, the half in front of the body with a white-hot head, and `fx.gyreback`, 3, the
+far half dimmed to gold3 and gold1 through the dither and drawn before the wanderer, so a ring round a body passes
+behind the head), Lingering Shade's teal tear and wisps (`fx.shade`, 3, the wisps on the body's flanks where they
+show), Kindling Pillar's flame column standing on the floor (`fx.pillar`, 4, each side wavering on its own phase with a
+fire3 rim on every row, the white-hot core kept low and out of the tip, small smoke puffs as it collapses), Warding
+Bell's ward-blue dome (`fx.bell`, 3, symmetric and never flipped; its pane dithered across the full width after
+mirroring, so the dither has no seam) and its knell along the ground (`fx.knell`, 2; also Ward
+Riposte's pulse), four 12 × 12 icons on the class skills' plate and the tree's painted "2" slot tab. The shade's body and slash reuse the hero's and the blade's frames in the phantom tint. Each hit
+box is the painted frames' opaque bounds (the gyre's full ring, the pillar's column, the knell), checked by tests.
+Light comes from the light pass (the ring and the pillar), and no ability bursts more than 8 particles.
+
 Aurelheim's characters, effects and props (T-049, D-040) are painted with `scripts/art/aurelheim-paint.ts`: short
 ramps lit from the upper right (`dome` for helms, pauldrons and heads, `cyl` for plate, robes and stone, `limb` for
 arms and legs), shades that band cleanly and dither only in a narrow seam (`tone`), and `selout()` for the outline.

@@ -1152,7 +1152,7 @@ async function run(): Promise<void> {
         const said = await game<string[] | null>(`g.ui.dialogueState?.lines ?? null`);
         expect(
           Boolean(said?.includes('Walk with the left stick or the d-pad, jump with A, and press Y to talk, read and open. View shows the map, and Menu pauses: settings, controls and the way back to the title screen.'))
-            && Boolean(said?.includes('Strike with X and dash with B, RB or RT — the straw post by the mausoleum will not mind.')),
+            && Boolean(said?.includes('Strike with X and dash with B or RT — the straw post by the mausoleum will not mind.')),
           `the Wanderer on a gamepad: ${JSON.stringify(said)}`,
         );
         await tapPad('a');
@@ -1200,7 +1200,7 @@ async function run(): Promise<void> {
         await tapPad('down');
         await tapPad('a');
         const rows = await cdp.evaluate<string[]>(`[...document.querySelectorAll('[data-pause-view="controls"] .g-keys dt')].map((d) => d.textContent ?? '')`);
-        expect(rows.join('|') === 'Left stick or D-pad|A|X|B, RB or RT|LB|LT, aimed with the right stick|D-pad ↑ ↓|Press the right stick|Press the left stick|Y|View|Menu|In menus' && (await focused()) === 'back', `Controls on a gamepad: ${rows.join('|')}, focus ${await focused()}`);
+        expect(rows.join('|') === 'Left stick or D-pad|A|X|B or RT|LB|RB|LT, aimed with the right stick|D-pad ↑ ↓|Press the right stick|Press the left stick|Y|View|Menu|In menus' && (await focused()) === 'back', `Controls on a gamepad: ${rows.join('|')}, focus ${await focused()}`);
         await tapPad('b');
         expect((await pauseState()).view === 'main' && (await focused()) === 'controls', `B in Controls left focus on ${await focused()}`);
         await tapPad('b');
@@ -1744,7 +1744,30 @@ async function run(): Promise<void> {
       expect((await chip()).key === 'LB', 'the chip does not name LB on a gamepad');
       await game<void>(`void (g.input.usingPad = false)`);
 
-      // Narrow phones: the five touch actions and the walk pad fit side by side, in portrait and landscape.
+      // Slot 2 (T-077): empty, it shows no chip and no touch button; with Iron Gyre in it, a second chip (Q, RB on a
+      // pad) and the touch button in the top-left cell, and Q casts it.
+      const chip2 = () => cdp.evaluate<{ hidden: boolean; skill: string; label: string; key: string; btn: boolean; btnText: string }>(`(() => {
+        const c = document.querySelector('.g-skill[data-slot="2"]');
+        const b = document.querySelector('[data-t="skill2"]');
+        return { hidden: c.hidden, skill: c.dataset.skill ?? '', label: c.getAttribute('aria-label') ?? '', key: c.querySelector('.g-skill-key').textContent, btn: !b.hidden, btnText: b.textContent };
+      })()`);
+      const s2a = await chip2();
+      expect(s2a.hidden && !s2a.btn, `slot 2 empty shows: ${JSON.stringify(s2a)}`);
+      await game<void>(`(g.save.character.tree.ranks['iron-gyre'] = 1, g.save.character.tree.slots[1] = 'iron-gyre', g.skills.clear(), g.pc.skill = null, g.pc.cds = {}, undefined)`);
+      await tick(2);
+      const s2b = await chip2();
+      expect(!s2b.hidden && s2b.skill === 'iron-gyre' && s2b.label === 'Iron Gyre ready (Q)' && s2b.key === 'Q' && s2b.btn && s2b.btnText === 'Gyre', `slot 2's chip: ${JSON.stringify(s2b)}`);
+      await game<void>(`void (g.input.usingPad = true)`);
+      await tick(1);
+      expect((await chip2()).key === 'RB', 'the second chip does not name RB on a gamepad');
+      await game<void>(`void (g.input.usingPad = false)`);
+      await game<void>(`void g.input.pressed.add('skill2')`);
+      await tick(2);
+      expect((await game<string>(`g.pc.skill?.id ?? ''`)) === 'iron-gyre', 'Q did not cast slot 2');
+      await tick(60);
+      expect((await chip2()).label === 'Iron Gyre recharging' && (await game<number>(`g.pc.skillCd`)) === 0, 'slot 2 recharges on its own');
+
+      // Narrow phones: the six touch actions (slot 2's shown) and the walk pad fit side by side, in portrait and landscape.
       for (const [w, h] of [[360, 640], [640, 360]]) {
         await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true });
         const fit = await cdp.evaluate<string>(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -1776,7 +1799,7 @@ async function run(): Promise<void> {
       })()`);
       await cdp.send('Page.navigate', { url: baseUrl });
       await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'title after the skills');
-      return 'old save carries the Arc; arc over the head, phantom cut, bolt, guard and stun; cooldown, HUD chip, LB, touch label and phone fit';
+      return 'old save carries the Arc; arc over the head, phantom cut, bolt, guard and stun; cooldown, HUD chips (slot 2: Q / RB), LB, touch labels and phone fit';
     });
 
 

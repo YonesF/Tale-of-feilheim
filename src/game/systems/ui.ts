@@ -25,6 +25,10 @@ export class GameUI {
   readonly touch: HTMLElement;
   private actBtn: HTMLElement;
   private skillBtn: HTMLElement;
+  /** Slot 2's button (T-077): the free top-left cell of the actions, hidden while slot 2 is empty. */
+  private skill2Btn: HTMLElement;
+  private skill2Label: string | null = null;
+  private skill2Ready = true;
   private skillLabel = '';
   private skillReady = true;
   private lastFocus: HTMLElement | null = null;
@@ -74,6 +78,7 @@ export class GameUI {
           <button type="button" class="g-tbtn g-tbtn--act" data-t="interact" aria-label="Interact">Act</button>
           <button type="button" class="g-tbtn g-tbtn--dash" data-t="dash" aria-label="Dash">Dash</button>
           <button type="button" class="g-tbtn g-tbtn--skill" data-t="skill" aria-label="Class skill">Skill</button>
+          <button type="button" class="g-tbtn g-tbtn--skill g-tbtn--skill2" data-t="skill2" aria-label="Slot 2" hidden>Skill</button>
           <button type="button" class="g-tbtn g-tbtn--strike" data-t="attack" aria-label="Strike">Strike</button>
           <button type="button" class="g-tbtn g-tbtn--jump" data-t="jump" aria-label="Jump">Jump</button>
         </div>
@@ -100,6 +105,7 @@ export class GameUI {
     this.touch.addEventListener('touchend', (e) => e.preventDefault(), { passive: false, signal });
     this.actBtn = q('[data-t="interact"]');
     this.skillBtn = q('[data-t="skill"]');
+    this.skill2Btn = q('[data-t="skill2"]');
 
     // HUD buttons
     root.addEventListener(
@@ -196,6 +202,22 @@ export class GameUI {
     if (ready !== this.skillReady) {
       this.skillReady = ready;
       this.skillBtn.classList.toggle('is-cooling', !ready);
+    }
+  }
+
+  /** Names the touch button for slot 2 and dims it while it recharges; null hides it (T-077). */
+  setSkill2(label: string | null, ready: boolean): void {
+    if (label !== this.skill2Label) {
+      this.skill2Label = label;
+      this.skill2Btn.hidden = !label;
+      if (label) {
+        this.skill2Btn.textContent = label;
+        this.skill2Btn.setAttribute('aria-label', `Slot 2: ${label}`);
+      }
+    }
+    if (ready !== this.skill2Ready) {
+      this.skill2Ready = ready;
+      this.skill2Btn.classList.toggle('is-cooling', !ready);
     }
   }
 
