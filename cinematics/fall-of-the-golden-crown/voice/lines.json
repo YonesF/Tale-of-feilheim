@@ -1,0 +1,21 @@
+[
+  {"id":"l01","text":"Long ago, before darkness claimed these lands, there stood a kingdom bathed in golden light.","speed":0.84},
+  {"id":"l02","text":"Aurel-heim.","speed":0.82,"onset":0.06,"asr":"Orelheim.","caption":"Aurelheim.","nocap":true},
+  {"id":"l03","text":"Its people lived in peace, protected by the swords of the Royal Order.","speed":0.85},
+  {"id":"l04","text":"And among its knights stood a captain, bound by an oath to protect the innocent.","speed":0.85},
+  {"id":"l05","text":"For many years, they served a king beloved by his people.","speed":0.85},
+  {"id":"l06","text":"But even the brightest crown may cast the darkest shadow.","speed":0.82},
+  {"id":"l07","text":"His wisdom turned to fear. His mercy, to judgment.","speed":0.82},
+  {"id":"l08","text":"And those sworn to defend the kingdom became servants of his will.","speed":0.84,"asr":"Those sworn to defend the kingdom became servants of his will."},
+  {"id":"l09","text":"Brother turned against brother.","speed":0.82},
+  {"id":"l10","text":"Yet one knight refused to kneel.","speed":0.8,"asr":"Yet one night refused to kneel."},
+  {"id":"l11","text":"The captain raised a sword against the Crown that they had once sworn to serve.","speed":0.84},
+  {"id":"l12","text":"But courage alone could not stop what had begun.","speed":0.83},
+  {"id":"l13","text":"The captain fell.","speed":0.78},
+  {"id":"l14","text":"The kingdom followed.","speed":0.78},
+  {"id":"l15","text":"Ages passed. Its name was forgotten.","speed":0.82,"asr":"Ages passed, its name was forgotten."},
+  {"id":"l16","text":"Where golden towers once stood, only ruins remain.","speed":0.82},
+  {"id":"l17","text":"Feilheim.","speed":0.78,"asr":"Feilheim."},
+  {"id":"l18","text":"And now, beneath the ashes of a forgotten age...","speed":0.8,"caption":"And now, beneath the ashes of a forgotten age…"},
+  {"id":"l19","text":"The captain awakens.","speed":0.78}
+]

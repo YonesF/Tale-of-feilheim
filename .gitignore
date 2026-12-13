@@ -2,3 +2,7 @@ node_modules/
 dist/
 *.log
 .DS_Store
+
+# The opening film's working files and MP4 masters: cinematics/<film>/build.sh makes them (T-082)
+cinematics/*/out/
+cinematics/*/*.mp4

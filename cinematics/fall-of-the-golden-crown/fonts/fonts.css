@@ -1,0 +1,7 @@
+/* The film's fonts (SIL Open Font License 1.1; texts beside this file).
+   IM Fell English: copied from the Lemo-Opuscar library's core/fonts (f7 = Roman, f6 = Italic, Latin subsets).
+   Alegreya Sans: copied from the game's own src/styles/fonts. */
+@font-face { font-family: 'IM Fell English'; font-style: normal; font-weight: 400; font-display: block; src: url(im-fell-english-regular.woff2) format('woff2'); }
+@font-face { font-family: 'IM Fell English'; font-style: italic; font-weight: 400; font-display: block; src: url(im-fell-english-italic.woff2) format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; font-style: normal; font-weight: 700; font-display: block; src: url(alegreya-sans-700.woff2) format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; font-style: italic; font-weight: 400; font-display: block; src: url(alegreya-sans-400-italic.woff2) format('woff2'); }
