@@ -10,7 +10,7 @@ import { Cell, type Body, type TileMap } from '../src/game/engine/physics.ts';
 import type { Action } from '../src/game/engine/core.ts';
 import { Feel } from '../src/game/engine/feel.ts';
 import { createRng } from '../src/game/engine/rng.ts';
-import { PLAYER_BODY } from '../src/game/data/player.ts';
+import { PLAYER_BODY, PLAYER_HEALTH } from '../src/game/data/player.ts';
 import { CLASS_LEANS, type ClassId } from '../src/game/data/looks.ts';
 import { TREE_FX, TREE_RULES } from '../src/game/data/tree.ts';
 import { ABILITIES, IRON_GYRE, KINDLING_PILLAR, LINGERING_SHADE, SLOT_RULES, WARDING_BELL, type ActionId } from '../src/game/data/abilities.ts';
@@ -408,6 +408,21 @@ test('Warding Bell: blows from either side are turned aside for Tolls (max 2), t
   assert.equal(taken(sk), 1, 'no Toll: 1');
   assert.ok(sk.stunT > 0.6, 'stunned 0.8 s');
   assert.equal(s.wards(), 0, 'no Toll, no ward heart');
+});
+
+test('Warding Bell turns hazards too, as the owner chose (D-059): a spike and a pendulum count as Tolls and earn the ward heart', () => {
+  const r = makeRig({}, ['warding-bell', null], { cls: 'bulwark' });
+  const hp = r.combat.hp;
+  r.frame(['skill']);
+  r.until(0.15);
+  // Traps strike through PlayerCombat.hurtPlayer, as foes do (systems/traps.ts).
+  r.combat.hurtPlayer(PLAYER_HEALTH.hazards.spikeDamage, r.cx() + 8);
+  r.until(0.45);
+  r.combat.hurtPlayer(PLAYER_HEALTH.hazards.pendulumDamage, r.cx() - 20);
+  assert.equal(r.pc.skill?.toll, 2, 'each hazard a Toll');
+  assert.equal(r.combat.hp, hp, 'nothing got through');
+  r.run(1);
+  assert.equal(r.wards(), 1, 'the ring grants the ward heart');
 });
 
 test('Warding Bell: its slot pressed again after 0.25 s rings it early; a heavy blow (2) cracks it: 1 gets through, no ring', () => {

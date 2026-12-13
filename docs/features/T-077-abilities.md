@@ -124,9 +124,9 @@ Three reviews (rules, art, playtest) read the change. Their findings and the out
   skeleton first; every other foe (Aurelheim's too) is staggered, which already Exposes it. Confirmed again in a rerun of
   the review's playtest (`Arc launch (HC II) skel vy min 0 exposed false hp 0/3`). Making it lift other foes changes the
   `Foe` base and Aurelheim's foes, outside this step; proposed as T-080. The pillar has the same limit.
-- **Not changed, a design question: the bell turns hazards too.** A spike pit's or timed spike's blow reaches
+- **Not changed, now decided: the bell turns hazards too** (the owner, D-059). A spike pit's or timed spike's blow reaches
   `hurtPlayer`, so it is turned aside for a Toll and the ring grants a ward heart. Spec §4D says "every blow that reaches
-  hurtPlayer", so the code follows it; whether hazards should count is Q-018 for the owner.
+  hurtPlayer", so the code follows it. The owner kept it (Q-018 answered by D-059).
 - **Not changed, as specified: R and Q on the same frame cast slot 1 only.** One in flight and a 0.12 s buffer (spec §3)
   means the Q press runs out while the Arc is still going.
 - **Not changed: a pillar called just before death still erupts during the death fade.** Every in-flight effect behaves

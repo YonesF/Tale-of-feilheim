@@ -382,7 +382,7 @@ pillar's base flare is 18 px so its box is the painted 18 × 56; the pillar find
 48 px below and does not strike urns; the shade's Third Cut uses the crescent's box; the bell cracks on a blow of 2 or
 more and counts one blow once within 0.25 s; a dash cancels the bell's hold and the planted wind-ups. Ward Riposte's
 pulse is now the knell, fading over its own 0.16 s. The bell turns hazards' blows too (spikes reach `hurtPlayer`), as
-the text says; whether they should count is Q-018. The fight-time bot pass (build order C) is T-079.
+the text says, and as the owner chose (D-059). The fight-time bot pass (build order C) is T-079.
 
 **Shared rules**
 - Any owned ability goes in either slot.

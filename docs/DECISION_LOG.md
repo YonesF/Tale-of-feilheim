@@ -72,6 +72,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-056 | 2026-12-12 | The dig cursor stays on the mouse's tile within reach, aims toward the mouse past it, and shows only where it means something, as pixel corners (T-073) | Claude's call, on the owner's report |
 | D-055 | 2026-12-12 | Every word in the pixel type, and the world behind the title screen (T-070) | Claude's call under D-053 |
 | D-054 | 2026-12-12 | The Wildlands: the surface world joined east of the town by the East Road, 1280 × 112 tiles in the kingdom's art, three biomes (the Reach, the Ashwood, Frostfell) (T-069) | Claude's call under D-053 |
+| D-059 | 2026-12-13 | The Warding Bell turns hazards' blows too, for Tolls and its ward heart (answers Q-018) | The owner's call; implemented (T-077's code, pinned by a test in T-081) |
 | D-058 | 2026-12-12 | Growth by XP and levels, and the skill tree: XP from foes, digging, ore and discoveries; a skill point per level and per boss; the four class skills are the tree's roots; respec costs souls; Save v3 (supersedes D-022, answers Q-016) | The owner's call; step A implemented (T-075), steps B and C approved (T-076, T-077) |
 
 ### D-001: A standalone game project
@@ -1413,6 +1414,15 @@ The places stay; the portfolio panels go.
 - **Undo:** a level-up and every grant go through `Game.grantXp()`; turning it off restores the old play exactly
   (shown above). Save v3 stays (a later version would migrate from it).
 
+### D-059: The Warding Bell turns hazards too (owner, 2026-12-13)
+
+- **Why:** Q-018 asked whether the bell should turn spikes and pendulums as it turns foes' blows. The owner answered
+  "Hazards too".
+- **What:** no code change: traps strike through `PlayerCombat.hurtPlayer`, as foes do, so the bell turns them aside
+  for a Toll and the ring grants its ward heart (spec §4D). A test in `tests/abilities.test.ts` now pins it (T-081).
+- **Watch:** a ward heart earned on a spike pit is a small, slow farm (the bell's cooldown is 9 s and wards cap at 1);
+  T-079's balance pass looks at it.
+
 ## Open questions
 
 | ID | Question | Recommendation | Blocks |
@@ -1427,7 +1437,6 @@ The places stay; the portfolio panels go.
 | Q-012 | **Production method.** Code-painted art only, or hand-made PNG sheets too? Procedural audio only, or recorded music too? | Allow hand-made PNGs through a palette and scale check; keep audio procedural unless the owner wants recorded music | M2 art throughput |
 | Q-013 | **The 3 portfolio achievements** (`cartographer`, `eclipse`, `old-words`). | Re-create `eclipse` and `old-words` as secrets inside the game; drop `cartographer` or redefine it as "visit every region" | T-014; M9 achievements |
 | Q-015 | **Assists.** Offer accessibility assists (game speed, longer invulnerability, less damage) without locking content or achievements? | Yes, in M8 | M8 |
-| Q-018 | **Warding Bell and hazards** (D-058, T-077). The bell turns aside every blow that reaches `hurtPlayer` (spec §4D), so a spike pit or timed spike also gives a Toll and the ring a ward heart. Keep that, or count only foes' blows? | Count only foes' blows (a hazard still hurts through the bell), so a ward heart cannot be farmed on spikes | Nothing; T-079's balance pass |
 | Q-017 | **The Old Wanderer's first lines** (D-045). Rewrite them now, ahead of the services, so that the first words a player reads point into the world (the light under the mausoleum, what sleeps below) instead of introducing the developer? | Yes, now, with the owner approving the words ([PLAYER_EXPERIENCE_AUDIT.md](PLAYER_EXPERIENCE_AUDIT.md#proposals-for-the-owner)) | Nothing; the first minute |
 
 ### Answered questions
@@ -1439,4 +1448,5 @@ The places stay; the portfolio panels go.
 | Q-002 | **Portfolio content.** What happens to the CV, portrait, logos, panels, the Old Wanderer's introduction and the website links? | 2026-12-12 | [D-045](#d-045-the-towns-buildings-become-services-t-052): the buildings become stores, the Guild's tasks and other services |
 | Q-003 | Approve the genre position (D-008)? | 2026-12-12 | [D-043](#d-043-the-open-world-direction-t-052): an open world first, with descents later |
 | Q-008 | **Taller areas.** Lift the 15-row limit with a vertical camera? | 2026-12-12 | [D-044](#d-044-feilheim-far-larger-to-dig-into-and-build-on-t-052): yes, in M2 |
+| Q-018 | **Warding Bell and hazards** (D-058, T-077). Should the bell turn hazards' blows (spikes, pendulums) for Tolls and a ward heart, or only foes'? | 2026-12-13 | [D-059](#d-059-the-warding-bell-turns-hazards-too-owner-2026-12-13): hazards too |
 | Q-016 | **Growth** (D-022, D-043). Grow from what is found and mastered, or from Kindling (levels bought with souls)? | 2026-12-12 | [D-058](#d-058-growth-by-xp-and-levels-and-the-skill-tree-owner-2026-12-12): neither; XP from foes, digging, ore and discoveries gives levels and skill points |

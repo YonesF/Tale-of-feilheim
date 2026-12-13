@@ -3,6 +3,18 @@
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
+
+## 2026-12-13: The Warding Bell turns hazards too (T-081, D-059)
+
+### Decided
+
+- The owner answered Q-018: the bell turns spikes and pendulums as it turns foes' blows, for Tolls and the ward heart.
+  The code already did; a test in `tests/abilities.test.ts` now pins it.
+
+### Verified
+
+- `npm run check` clean; `npm test` 377; build OK; `measure` exact; smoke 13/13.
+
 ## 2026-12-13: The skill tree, step C: four new abilities and the second slot (T-077)
 
 ### Added
