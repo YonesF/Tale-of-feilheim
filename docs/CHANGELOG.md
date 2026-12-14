@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-14 · An illustrated world map (T-091, D-068)
+
+The map is now a painted parchment map of the world: the town, the Forgotten Road, the Wildlands, Vesperfen, the
+crypt and the Undercroft below, and Aurelheim as a golden memory. Places are markers on it with their names, the
+regions you have not reached lie under haze, and a card shows where you are, the next step, and Travel.
+
 ## 2026-12-14 · Music for the realms and the title (T-089, D-066)
 
 The title plays *The Last Lantern*, a tavern jig with a fiddle hook. Feilheim has *Embers of Feilheim*, heard

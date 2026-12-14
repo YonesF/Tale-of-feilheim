@@ -16,7 +16,9 @@ import { FoeRegistry } from './combat/registry.ts';
 import { overlap, type Box, type World } from './combat/types.ts';
 import { GameUI } from './systems/ui.ts';
 import { Hud } from './systems/hud.ts';
-import { renderPanel, renderMap, renderHelp, itemDetail } from './systems/panels.ts';
+import { renderPanel, renderHelp, itemDetail } from './systems/panels.ts';
+import { renderWorldMap, wireWorldMap, type MapState } from './worldmap/screen.ts';
+import { noteDiscovery } from './worldmap/atlas.ts';
 import { actName, fillControls, skipName, TIPS, type PromptDevice, type TipId } from './systems/prompts.ts';
 import { PHANTOM_TINT, PlayerController, type PlayerAttack } from './systems/player.ts';
 import { ClassSkills } from './systems/skills.ts';
@@ -206,6 +208,8 @@ export class Game {
   private ac = new AbortController();
   /** Which panel is open, so M and H can close their own panel again. */
   private panelKind: 'map' | 'help' | 'content' | 'pause' | 'wardrobe' | 'bag' | 'tree' | null = null;
+  /** A region found on the map (T-091) that no save has carried yet. */
+  private mapFound = false;
   /** The skill tree screen's focus, this visit's pending ranks and its note (T-076). */
   private treeView: TreeView = newTreeView();
   /** The bag screen's tab, recipe and picked-up item, kept while it redraws (T-067). */
@@ -616,6 +620,7 @@ export class Game {
       'visibilitychange',
       () => {
         if (document.hidden) {
+          this.carryMap();
           this.saves.flush();
           this.loop.stop();
         } else if (!this.ui.panelOpen) this.loop.start();
@@ -625,7 +630,10 @@ export class Game {
       },
       { signal },
     );
-    window.addEventListener('pagehide', () => this.saves.flush(), { signal });
+    window.addEventListener('pagehide', () => {
+      this.carryMap();
+      this.saves.flush();
+    }, { signal });
     this.ui.root.addEventListener('click', (e) => this.onPanelClick(e), { signal });
     // At the Cloakwright's, the cape you move to is the one the preview shows.
     this.ui.root.addEventListener('focusin', (e) => {
@@ -653,6 +661,7 @@ export class Game {
   }
 
   destroy(): void {
+    this.carryMap();
     this.saves.dispose();
     this.loop.stop();
     this.ac.abort();
@@ -880,7 +889,10 @@ export class Game {
   }
 
   private enter(id: AreaId, spawn: string, transition = true, respawn = false): void {
-    if (this.area) this.saves.flush();
+    if (this.area) {
+      this.carryMap();
+      this.saves.flush();
+    }
     const go = () => {
       const from = this.area?.id;
       if (from === 'aurelheim' && id !== 'aurelheim') this.leaveAurelheim();
@@ -1298,6 +1310,13 @@ export class Game {
     return true;
   }
 
+  /** Marks the save dirty for a region found on the map (T-091) that no save has carried yet. */
+  private carryMap(): void {
+    if (!this.mapFound) return;
+    this.mapFound = false;
+    this.writeSave();
+  }
+
   private writeSave(): void {
     this.saves.markDirty();
   }
@@ -1384,6 +1403,7 @@ export class Game {
     this.ui.replacePanel(view === 'settings' ? renderSettings(getSettings()) : view === 'controls' ? renderControls(this.promptDevice) : renderPause(from ?? 'resume'));
   }
 
+  /** The illustrated world map (T-091, D-068): the parchment, the places found, where you are, and fast travel. */
   private openMap(): void {
     // M (or the map button) again folds the map away.
     if (this.panelKind === 'map') {
@@ -1392,27 +1412,35 @@ export class Game {
     }
     if (this.ui.panelOpen) this.ui.closePanel();
     if (this.ui.busy) this.ui.endDialogue();
-    const k = this.areas.kingdom!;
-    const marks: Array<{ label: string; spawn: string; area?: string }> = [
-      { label: 'Awakening Grounds', spawn: 'start' },
-      { label: 'Blacksmith · Tools', spawn: 'smith' },
-      { label: 'Cloakwright · Capes', spawn: 'cloakwright' },
-      { label: 'Forgotten Road · Experience', spawn: 'road' },
-      { label: 'Bonfire · Contact', spawn: 'bonfire' },
-      { label: 'East Road · The Wildlands', spawn: 'east' },
-      { label: 'Mausoleum · Hollow Crypt (optional)', spawn: 'crypt' },
-    ].filter((m) => m.spawn in k.spawns);
-    const rooms: Array<{ label: string; area: string; spawn?: string }> = [
-      { label: 'Hall of Memories · About', area: 'hall' },
-      { label: 'Ancient Library · Skills', area: 'library' },
-      { label: 'Guild Hall · Projects', area: 'guild' },
-    ];
-    if (this.save.progress.flags.guardian) {
-      rooms.push({ label: 'Memory Portal · Aurelheim (Realm II)', area: 'crypt', spawn: 'portal' });
+    const spawnCols: Record<string, Record<string, number>> = {};
+    for (const [id, a] of Object.entries(this.areas)) {
+      if (!a) continue;
+      spawnCols[id] = Object.fromEntries(Object.entries(a.spawns).map(([k, x]) => [k, (x as number) / T]));
     }
+    const state: MapState = {
+      area: this.area.id,
+      col: (this.player.x + this.player.w / 2) / T,
+      row: (this.player.y + this.player.h) / T,
+      flags: this.save.progress.flags,
+      // Aurelheim's area is built when it is first entered; the map knows it all along.
+      areas: new Set([...Object.keys(this.areas), 'aurelheim']),
+      spawnCols,
+      touch: this.ui.isTouch,
+    };
+    let cleanup: (() => void) | null = null;
     this.loop.stop();
     this.input.uiCapture = true;
-    this.ui.openPanel(renderMap(marks, rooms), () => this.resume());
+    this.ui.openPanel(
+      renderWorldMap(state),
+      () => {
+        cleanup?.();
+        cleanup = null;
+        this.resume();
+      },
+      (body) => {
+        cleanup = wireWorldMap(body, state);
+      },
+    );
     this.panelKind = 'map';
   }
 
@@ -2350,6 +2378,9 @@ export class Game {
     this.ui.tick(dt, this.reduced);
     // The realm's theme, or none in a boss fight and in Aurelheim, which has its own score (T-089).
     wantMusic(trackFor(this.area.id, this.area.theme, this.bossArena.arena === 'fight'));
+    // The map's haze lifts where the wanderer goes (T-091). The flag rides with the next save, or with leaving the
+    // area or the game (carryMap): a write here would land in a boss arena's first frame, where the game keeps from saving.
+    if (noteDiscovery(this.save.progress.flags, this.area.id, (this.player.x + this.player.w / 2) / T)) this.mapFound = true;
     if (this.feel.hitstop > 0) {
       // Frozen frames on impact; inputs keep buffering through them.
       this.feel.hitstop -= dt;

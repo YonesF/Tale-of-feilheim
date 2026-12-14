@@ -62,7 +62,7 @@ realm framework is in [REALM_DESIGN.md](REALM_DESIGN.md); lore and characters in
   area that can be dug and built in (D-048).
 - **Travel:**
   - Doors connect areas.
-  - The map (M) fast-travels to any Feilheim landmark or room, and to the memory portal once the Guardian is beaten.
+  - The map (M) is a parchment world map with the places found as markers on it (T-091, D-068); its card fast-travels to any Feilheim landmark or room, and to the memory portal once the Guardian is beaten.
   - Losing to Aldric always ends the memory: you wake at the Awakening Grounds.
 
 ## World rules

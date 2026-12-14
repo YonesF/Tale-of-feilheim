@@ -83,7 +83,7 @@ Full detail: [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md).
 | Areas and entities | `[IMPLEMENTED]` | `world/*.ts`, `game.ts` | 6 areas, 26 entity kinds, doors, spawns, random spawn groups, arenas |
 | Dialogue | `[IMPLEMENTED]` | `systems/ui.ts` `say()` | Speaker and lines, advance or skip. No branching or choices |
 | Panels | `[IMPLEMENTED]` | `systems/panels.ts` | HTML panels over the paused game: content, map, help |
-| Map and fast travel | `[IMPLEMENTED]` | `game.ts` `openMap()` | Travel to any kingdom landmark or room, and to the Aurelheim portal after the Guardian. "Nothing is locked" |
+| Map and fast travel | `[IMPLEMENTED]` | `game.ts` `openMap()`, `src/game/worldmap/` (T-091) | An illustrated world map with the places found as markers; its card travels to any kingdom landmark or room, and to the portals once their bosses are beaten. "Nothing is locked" |
 | Minimap | `[IMPLEMENTED]` | `systems/ui.ts` | Outdoor areas: landmarks and player marker |
 | HUD | `[IMPLEMENTED]` | `systems/hud.ts` | Hearts (ward heart in pale gold), souls, relics, boss bar in three styles |
 | Player combat | `[IMPLEMENTED]` | `game.ts` | Two-swing blade chain, dash with a shield, air dash, i-frames, knockback ([design/COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md)) |

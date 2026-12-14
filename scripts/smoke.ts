@@ -1247,13 +1247,17 @@ async function run(): Promise<void> {
         await tapPad('ls');
         expect((await hint()) === 'Y — Talk · Old Wanderer', `after a pad press the hint reads "${await hint()}"`);
 
-        // View opens the map, the d-pad walks it, and A travels.
+        // View opens the world map (T-091), the d-pad walks its markers, A picks one (the card's Travel button
+        // takes the focus) and A again travels.
         await tapPad('view');
         expect((await pauseState()).kind === 'map', 'View did not open the map');
-        for (let i = 0; i < 12 && !(await focused()).startsWith('hall:'); i++) await tapPad('down');
-        expect((await focused()).startsWith('hall:'), `the d-pad never reached the Hall of Memories (${await focused()})`);
+        const onMarker = () => cdp.evaluate<string>(`document.activeElement?.dataset?.marker ?? ''`);
+        for (let i = 0; i < 40 && (await onMarker()) !== 'town'; i++) await tapPad('down');
+        expect((await onMarker()) === 'town', `the d-pad never reached Feilheim on the map (${await focused()})`);
         await tapPad('a');
-        await waitFor(`window.__game.area?.id === 'hall' && window.__game.loop.isRunning && !window.__game.transitioning`, 'travel to the Hall of Memories by gamepad', 6000);
+        expect((await focused()) === 'kingdom:hall', `A on Feilheim did not move the focus to its Travel button (${await focused()})`);
+        await tapPad('a');
+        await waitFor(`window.__game.area?.id === 'kingdom' && window.__game.loop.isRunning && !window.__game.transitioning && document.querySelector('.g-panel')?.hidden`, 'travel to Feilheim by gamepad', 6000);
 
         // The right stick scrolls a text panel, the d-pad walks its controls, and Menu closes it.
         await game<void>(`g.openContent({ kind: 'quests' })`);

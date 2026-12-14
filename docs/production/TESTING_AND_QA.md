@@ -553,6 +553,16 @@ playtest in headless Edge (1280 × 720) upgraded a seeded v1 save, dug, placed a
 and reloaded the page, and found the tiles, the bag, the hotbar and its selection, the forage gathered and the items
 lying identical ([feature doc](../features/T-056-save-v2.md)).
 
+**`tests/worldmap.test.ts`:**
+
+- the world map's atlas and screen (T-091, D-068) in Node: every route's columns rise and every point is on the map;
+  every marker on the map and inside its inset below ground or in Aurelheim; every marker with a spawn at that spawn's
+  column in the game's own areas; every travel target an existing area and spawn; `found()` with its own flag and an
+  older save's; `noteDiscovery()` reporting a find once; `visibleMarkers()` hiding hidden regions, unmet needs and
+  areas the game lacks; the next step's order (and without Vesperfen); no land under haze named in a fresh map, the
+  Drowned Mere found with Vesperfen; Aurelheim's haze over its whole inset and nowhere else; `renderWorldMap()` for four saves (no hidden
+  place in the page, Travel only in the card, one autofocus, the exit, markers west to east); the haze and the icons.
+
 **`tests/music.test.ts`:**
 
 - the music's step notation and songs (T-089, D-066) in Node: note names to MIDI and Hz; a part of the wrong length

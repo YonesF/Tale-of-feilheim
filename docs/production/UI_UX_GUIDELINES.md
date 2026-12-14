@@ -134,6 +134,19 @@ only reads storage; migrations, corrupted-save backups and newer-save protection
 The look is saved through the existing optional `character.look`, and survives reload. If storage cannot write,
 the chosen look is kept for this visit. Feature criteria and checks: [T-045](../features/T-045-character-creator.md).
 
+### The world map (T-091, D-068) `[IMPLEMENTED]`
+
+- M, the map button or the gamepad's View opens one screen, nothing to scroll: a parchment map of the world painted
+  in the game's pixel style, the places as pixel-icon markers (where you wake, town, service, rest point, boss, way
+  down, portal, landmark), names lettered on the map, haze marked "Unexplored" over regions not yet reached, a
+  pulsing "You" marker, and a ring on the next step.
+- The side card (under the map on a phone held upright) opens on where you are; hover or focus names a marker, and a
+  click, Enter or A fills the card, with **Travel here** where fast travel goes. A legend and "Places found" sit under
+  it, and "Return to the title screen" stays.
+- The wheel, + and −, drag and pinch zoom and pan (the whole map to 4×); markers keep their size, and ones too close
+  fold into one with a "+n" badge until zoomed. Arrow keys step to the nearest marker; the d-pad walks the markers west
+  to east. [Feature doc](../features/T-091-world-map.md).
+
 ### Layout (`GameUI` in `src/game/systems/ui.ts`)
 
 | Element | Where | Content |

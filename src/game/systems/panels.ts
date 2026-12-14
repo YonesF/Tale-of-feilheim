@@ -200,19 +200,6 @@ export function renderPanel(req: PanelRequest): string {
   }
 }
 
-export function renderMap(
-  landmarks: Array<{ label: string; spawn: string; area?: string }>,
-  rooms: Array<{ label: string; area: string; spawn?: string }>,
-): string {
-  return `${head('Map of Feilheim', 'Where to?', 'g-panel-h')}
-  <p class="g-faint">Fast travel to any place you like. Nothing is locked.</p>
-  <div class="g-travel">
-    ${landmarks.map((l) => `<button type="button" class="btn btn--sm" data-travel="${l.area ?? 'kingdom'}:${l.spawn}">${esc(l.label)}</button>`).join('')}
-    ${rooms.map((r) => `<button type="button" class="btn btn--sm btn--ember" data-travel="${r.area}:${r.spawn ?? 'entry'}">${esc(r.label)}</button>`).join('')}
-  </div>
-  <div class="g-actions"><button type="button" class="btn btn--sm btn--ghost" data-exit>Return to the title screen</button></div>`;
-}
-
 /** The controls list: the keys, the touch pads or the gamepad buttons, whichever was used last (D-035). */
 export function renderHelp(device: PromptDevice): string {
   return `${head('How to play', 'Controls', 'g-panel-h')}

@@ -72,6 +72,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-056 | 2026-12-12 | The dig cursor stays on the mouse's tile within reach, aims toward the mouse past it, and shows only where it means something, as pixel corners (T-073) | Claude's call, on the owner's report |
 | D-055 | 2026-12-12 | Every word in the pixel type, and the world behind the title screen (T-070) | Claude's call under D-053 |
 | D-054 | 2026-12-12 | The Wildlands: the surface world joined east of the town by the East Road, 1280 × 112 tiles in the kingdom's art, three biomes (the Reach, the Ashwood, Frostfell) (T-069) | Claude's call under D-053 |
+| D-068 | 2026-12-14 | The map is an illustrated parchment world map painted in code, with the places on it as markers (towns, services, rest points, bosses, portals, ways down), names lettered on the map, haze over regions not yet reached, where you are, the next step, a card with fast travel, and zoom and pan; it replaces the travel list (T-091) | The owner's request; implemented (T-091) |
 | D-066 | 2026-12-14 | Music: an original theme for each realm (Realm I above ground and the same theme from below in the crypt and caves, Realm II Vesperfen; Aurelheim keeps its own score) and a catchy tavern theme for the title, synthesised live like every sound, low under the game and silent in boss fights (T-089) | The owner's request; implemented (T-089) |
 | D-061 | 2026-12-14 | Display settings in the browser: a Fullscreen switch (live, never stored) and a Resolution choice (Auto · 1280 × 720 · 1600 × 900 · 1920 × 1080, stored in `yf:settings`) that lays the whole game out in one frame at that size and scales it to fit, centred on black; Auto is the old behaviour, and touch screens always use Auto (T-083) | The owner's request; implemented (T-083) |
 | D-060 | 2026-12-13 | An opening film before the first adventure: *The Fall of the Golden Crown*, about 95 s, narrated, drawn in code as painted anime tableaux (not the game's pixel art), played once after the creator's Begin, with skip, pause, captions, a text fallback and a replay from the title (answers Q-012 for the film) | The owner's call; implemented (T-082) |
@@ -1530,6 +1531,26 @@ The places stay; the portfolio panels go.
   title's theme waits for the first click or key, as browsers require; the level (the realm themes about 5 to 7 dB under
   the tavern theme, which itself averages −32 dBFS at full volume).
 - **Not verified:** no one has listened (the test browsers are muted) `[VALIDATE]`.
+
+### D-068: An illustrated world map in place of the travel list (owner, 2026-12-14)
+
+- **Approval:** the owner's request of 2026-12-14, "Redesign the In-Game Map Screen": "When the player presses the Map
+  button, I want it to open a full illustrated fantasy map image like the reference examples, instead of showing a
+  list of buttons with location names", with three parchment fantasy maps as references.
+- **What:** [T-091](features/T-091-world-map.md): one 640 × 400 parchment painting of the world, made in code from one atlas of the
+  geography (`src/game/worldmap/`), with the game's places as markers on it, their names lettered in, the regions
+  not yet reached under haze, the wanderer's place, the next step, a card with each place's line and Travel, a legend,
+  and zoom and pan. The travel list (`renderMap()`) is gone; its fast travel and exit live on in the card.
+- **Why painted in code:** the art stays in the game's pixel style and in step with the atlas the markers use, a new
+  place is one entry, and there is no image to keep in sync with the levels.
+- **Calls made without the owner:** the map's geography where the game has none (the Feilheim strip is a line in the
+  game): the town in the middle west by the Grey Sea, the Northern Crags with the Bell Spire, the Ashen Wood west,
+  the Wildlands east with Frostfell in the north-east, Vesperfen and the Drowned Mere south; the names the Grey Sea,
+  the Drowned Mere and the Northern Crags; the places below ground and Aurelheim as insets; the Bell Spire and the
+  Ashen Wood shown as rumours (proposed in WORLD_BUILDING, not built); the next step (the Guardian is marked
+  optional); discovery by region, kept in the save's flags as `map.<region>` and proven for older saves by their
+  own flags (a boss beaten, the ossuary wall broken); the Hall, the Library and the Guild folded into the town at the whole map.
+- **Not verified:** the owner's look, a real touch screen and a real gamepad `[VALIDATE]`.
 
 ## Open questions
 
