@@ -81,7 +81,7 @@ Undercroft around the crypt.
 | Dungeon | `[IMPLEMENTED]` The Hollow Crypt: 7 regions, 3 shrines, random spawn groups, a blessing |
 | Material and gear | `[PARTIAL]` 4 relics; since T-063 and T-059 the Undercroft's ores (bone, copper, iron, silver, emberstone), bars, picks and bricks are crafted at stations (D-052); no gear yet |
 | Hazards | `[IMPLEMENTED]` Spikes, timed spikes, crumbling slabs, a pendulum, a breakable wall |
-| Music | `[PARTIAL]` Wind ambience only |
+| Music | `[IMPLEMENTED]` *Embers of Feilheim* above ground, and the same theme from below in the crypt and caves (T-089); wind ambience outdoors |
 | Gate and reward | `[IMPLEMENTED]` Beating the Guardian opens the memory portal |
 
 ### Realm II: Aurelheim (a memory) `[IMPLEMENTED]`, as a memory realm

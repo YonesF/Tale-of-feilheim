@@ -1,0 +1,79 @@
+# Music: realm themes and the tavern theme
+
+## Summary
+
+- **Task:** T-089 · **Milestone:** M1 · **Priority:** the owner's request
+- **Status:** done 2026-12-14 in headless Edge (muted); listening by ear is `[VALIDATE]`
+- **Owning docs:** [audio direction](../production/AUDIO_DIRECTION.md) (what plays where, levels, the listening
+  check), [technical architecture](../TECHNICAL_ARCHITECTURE.md#audio) (the modules)
+- **Approval:** the owner's request of 2026-12-14: "Create a theme song playing in each realm fitting the realm, it
+  should play at a low volume, and also create a theme song for the main menu, a Dark fantasy RPG MMO Tavern
+  instrumental that should be very catchy". Recorded as
+  [D-066](../DECISION_LOG.md#d-066-music-for-the-realms-and-the-title-owner-2026-12-14).
+
+## 1. The existing system
+
+All game sound is synthesised at run time with WebAudio (`src/scripts/sound.ts`: one `AudioContext`, buses `music`,
+`effects`, `ambience` into `master`). The only music was Aurelheim's (`AurelheimAudio`, six moods). The title, Realm I
+(Feilheim, its rooms, the crypt, the Undercroft, the well, the Wildlands) and Realm II (Vesperfen) had none.
+
+## 2. What was built
+
+Four original themes, written for this game, synthesised live like every other sound (no files, no samples, no
+licences):
+
+| Theme | Where | Music |
+| --- | --- | --- |
+| **The Last Lantern** | The title and its menus (the creator included) | A tavern jig in D minor, 6/8 at 108: a fiddle hook (bars 1 and 5 the same) over lute, upright bass, frame drum and a hurdy-gurdy drone; the whistle doubles the hook, then leads a turn to F major with a second fiddle a third under it; a four-bar stomp on the low strings closes each loop. About 43 s a loop |
+| **Embers of Feilheim** | Realm I above ground: the town, its rooms, the Wildlands | A slow waltz in A minor at 84: a low whistle over a harp's turning arpeggio and a cello holding each root, a far bell; the second verse goes to a bowed voice an octave down; a lift through F and G to the high A. About 60 s |
+| **Embers of Feilheim, from below** | The crypt, the Undercroft, the well | The same tune slower (70), muffled (low-pass 1.5 kHz), with more reverb: a sparse harp, cello, a low drone, the whistle only for the lift. About 51 s |
+| **Bells Beneath the Flood** | Realm II, Vesperfen | B minor at 64: drowned bells ring a falling figure over a far choir and a deep cello, drips in the dark, and a glassy whistle sings the second half while low bells answer. Kept in B minor and G, so it sits with Vesperfen's own bell effects (D, G, B). About 120 s |
+
+- **Aurelheim** (Realm III) keeps its own score (`AurelheimAudio`); the realm theme is silent there.
+- **Boss fights** (`bossArena.arena === 'fight'`: the Guardian, Maera) have no theme under them, so the telegraphs
+  stay clear; it comes back when the fight ends.
+- **The opening film** plays without the tavern theme (the film has its own score); the game's theme starts after it.
+- **Low volume:** each theme's level is set in its song (`gain` 0.36 to 0.42, notes at most 0.25) and goes through the
+  `music` slider. Measured offline at master and music 100%: the realm themes average −37 to −39 dBFS (peaks −23 to
+  −25), the tavern −32 dBFS (peaks −16). No sample clips.
+- **Crossfades:** a change of place fades the old theme out over 1.6 s and the new one in over 2.2 s; the same theme
+  carries on through doors that keep the realm.
+
+## 3. How it works
+
+- `src/scripts/music/score.ts` (pure, tested in Node): the step notation (one token per step: notes, `+` chords, `-`
+  holds, `.` rests, drum hits, `!`/`?` accents), `compile()` into one list of notes per loop with swing, and
+  `trackFor(areaId, theme, bossFight)`, the rule above.
+- `src/scripts/music/instruments.ts`: twelve synthesised instruments (lute, harp, fiddle, whistle, hurdy-gurdy drone,
+  bass, cello, choir, bell, drip, frame drum, tambourine) and a generated reverb hall, on any `BaseAudioContext`.
+- `src/scripts/music/player.ts`: `wantMusic(id)`, called by the title (`main.ts`) and every frame by `Game.update()`;
+  notes are put on the audio clock 0.35 s ahead every 90 ms, so the beat holds while frames come unevenly. Nothing is
+  created while sound is off or before the first gesture (no autoplay warning from the music); every key, click and
+  touch, and every frame's call, starts a theme that could not start before (a gamepad press is a gesture to Chromium
+  but fires no event). A hidden tab fades the theme out; it starts again from the top on return. Master 0 stops it at
+  once; raising master brings it back.
+- The songs (`src/scripts/music/songs/`) load as their own chunks (1–2.4 kB each) the first time they play.
+- `renderMusic(id, seconds)` renders a theme offline (dev and the level measurements above).
+
+## 4. Verification
+
+- `npm run check` clean; `npm test` (new `tests/music.test.ts`: the notation, every part's length per section, note
+  ranges, quiet levels, and the place rule); build; smoke 15/15; `measure` exact; `perf` within budget (it runs muted,
+  so the synthesis itself is not in its numbers).
+- A headless playtest with sound on in a muted browser (14 checks): silent before a gesture and with sound off; the
+  tavern theme after the first click; Embers of Feilheim in the town and the Wildlands, from below in the crypt,
+  Vesperfen's theme in Vesperfen; none in a boss fight and back after it; master 0 and back; nothing over Aurelheim's
+  score; the tavern theme again after quitting to the title; no errors.
+- Offline renders of each theme measured for level and clipping (above).
+- An independent review (two reviewers, each finding checked by a third) found and fixed: one reverb shared by every
+  theme, so an old theme's notes rang on under the new one; notes missed during a stall played all at once (now
+  skipped); a song that would not load was retried every frame (now on a new place or input); `yf:sound = 'off'` did
+  not stop a playing theme (now checked each tick); Vesperfen's second bell figure written over the wrong chords; a C
+  against C# in the tavern's stomp; Feilheim's split bars changing chord off the beat (now on the third beat).
+
+## 5. Not verified
+
+- `[VALIDATE]` **No one has listened.** The test browsers are muted; whether the tavern theme is catchy, the realm
+  themes fit, and the levels sit right under effects and the wind is for the owner's ear (the listening check in
+  [AUDIO_DIRECTION.md](../production/AUDIO_DIRECTION.md#listening-check-validate)).
+- `[VALIDATE]` The synthesis's cost on a weak machine (perf runs muted); Firefox and Safari.

@@ -53,6 +53,8 @@ import { XP_BAR_W } from './systems/hud.ts';
 import { FRAMES } from '../generated/atlas.ts';
 import { CLASS_LEANS, DEFAULT_LOOK, type ClassLean, type HeroLook } from './data/looks.ts';
 import { paintHeroAtlas } from './systems/look.ts';
+import { wantMusic } from '../scripts/music/player.ts';
+import { trackFor } from '../scripts/music/score.ts';
 import { capeRows, drawWardrobePreview, loadOwnedCapes, pressCape, renderWardrobe, saveOwnedCapes } from './systems/wardrobe.ts';
 import type {
   AuBark,
@@ -2346,6 +2348,8 @@ export class Game {
   private update(dt: number): void {
     const p = this.player;
     this.ui.tick(dt, this.reduced);
+    // The realm's theme, or none in a boss fight and in Aurelheim, which has its own score (T-089).
+    wantMusic(trackFor(this.area.id, this.area.theme, this.bossArena.arena === 'fight'));
     if (this.feel.hitstop > 0) {
       // Frozen frames on impact; inputs keep buffering through them.
       this.feel.hitstop -= dt;

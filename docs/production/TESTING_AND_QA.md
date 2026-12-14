@@ -553,6 +553,14 @@ playtest in headless Edge (1280 × 720) upgraded a seeded v1 save, dug, placed a
 and reloaded the page, and found the tiles, the bag, the hotbar and its selection, the forage gathered and the items
 lying identical ([feature doc](../features/T-056-save-v2.md)).
 
+**`tests/music.test.ts`:**
+
+- the music's step notation and songs (T-089, D-066) in Node: note names to MIDI and Hz; a part of the wrong length
+  refused; holds, chords, accents and drum hits read; swing; for each of the four themes every part fits its section,
+  every note lies between A1 and D7, every voice plays and every section has a voice, the loop runs 30–150 s, and the
+  levels stay low (song gain at most 0.45, notes at most 0.25); `trackFor()` for every kind of place, Aurelheim and a
+  boss fight.
+
 **`tests/settings.test.ts`:**
 
 - exercises `SettingsV1` (`src/scripts/settings.ts`) and audio-bus helpers (`src/scripts/sound.ts`) in Node with an

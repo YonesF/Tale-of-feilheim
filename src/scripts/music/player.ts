@@ -1,0 +1,251 @@
+/**
+ * The music player (T-089, D-066): one theme at a time on the shared music bus, cross-faded when the
+ * place changes. `wantMusic(id)` is cheap to call every frame; it only acts when the wanted theme changes.
+ *
+ * Notes are scheduled a little ahead of the audio clock, so the beat stays steady while the game's
+ * frames come unevenly. Nothing is created before the player has touched the page (browsers keep audio
+ * locked until then) or while sound is off; a hidden tab fades the music out, and it starts again from
+ * the top of its loop on return.
+ */
+import { audioGraph, onSoundChange, soundEnabled } from '../sound.ts';
+import { INSTRUMENTS, hallOf } from './instruments.ts';
+import { compile, hzOf, stepTime, type Compiled, type Song, type TrackId } from './score.ts';
+
+const SONGS: Record<TrackId, () => Promise<Song>> = {
+  tavern: () => import('./songs/tavern.ts').then((m) => m.tavern),
+  feilheim: () => import('./songs/feilheim.ts').then((m) => m.feilheim),
+  'feilheim-below': () => import('./songs/feilheim.ts').then((m) => m.feilheimBelow),
+  vesperfen: () => import('./songs/vesperfen.ts').then((m) => m.vesperfen),
+};
+
+/** How far ahead notes are put on the clock, and how often the player looks. */
+const AHEAD = 0.35;
+const TICK_MS = 90;
+const FADE_IN = 2.2;
+const FADE_OUT = 1.6;
+
+interface Playing {
+  id: TrackId;
+  c: Compiled;
+  out: GainNode;
+  voices: GainNode[];
+  /** Audio time of step 0 of loop 0. */
+  start: number;
+  /** Next event to schedule, and how many loops have gone. */
+  next: number;
+  loop: number;
+}
+
+/** Builds a song's chain into `dest`: one gain and pan per voice, the song's filter, and its reverb send. */
+function wire(ctx: BaseAudioContext, c: Compiled, dest: AudioNode): { out: GainNode; voices: GainNode[] } {
+  const out = ctx.createGain();
+  out.gain.value = 0.0001;
+  let into: AudioNode = out;
+  if (c.song.lowpass) {
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = c.song.lowpass;
+    f.connect(out);
+    into = f;
+  }
+  const dry = ctx.createGain();
+  dry.gain.value = 1 - c.song.reverb * 0.5;
+  dry.connect(into);
+  const send = ctx.createGain();
+  send.gain.value = c.song.reverb;
+  const hall = hallOf(ctx);
+  send.connect(hall);
+  hall.connect(into);
+  out.connect(dest);
+  const voices = c.song.voices.map((v) => {
+    const g = ctx.createGain();
+    g.gain.value = 1;
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = v.pan ?? 0;
+    g.connect(pan);
+    pan.connect(dry);
+    pan.connect(send);
+    return g;
+  });
+  return { out, voices };
+}
+
+/** Puts every note that starts before `until` on the clock. */
+function schedule(ctx: BaseAudioContext, p: Playing, until: number): void {
+  const { c } = p;
+  const loopSeconds = c.loopSteps * c.stepSeconds;
+  if (!c.events.length) return;
+  for (;;) {
+    const ev = c.events[p.next]!;
+    const when = p.start + p.loop * loopSeconds + stepTime(c, ev.step);
+    if (when >= until) return;
+    const v = c.song.voices[ev.voice]!;
+    const human = ev.hit ? 0 : (Math.random() - 0.5) * 0.012;
+    // A note the clock has already passed (the page stalled) is skipped, not crowded onto now.
+    if (when < ctx.currentTime - 0.05) {
+      if (++p.next >= c.events.length) {
+        p.next = 0;
+        p.loop++;
+      }
+      continue;
+    }
+    INSTRUMENTS[v.inst]({
+      ctx,
+      out: p.voices[ev.voice]!,
+      t: Math.max(when + human, ctx.currentTime),
+      hz: ev.notes.map(hzOf),
+      hit: ev.hit,
+      dur: ev.len * c.stepSeconds,
+      vol: v.vol * ev.vel * (ev.hit ? 1 : 0.92 + Math.random() * 0.16),
+    });
+    if (++p.next >= c.events.length) {
+      p.next = 0;
+      p.loop++;
+    }
+  }
+}
+
+let wanted: TrackId | null = null;
+let current: Playing | null = null;
+let timer = 0;
+let loading = 0;
+/** The theme whose song is being fetched, and one whose song would not load (tried again on a new place or input). */
+let starting: TrackId | null = null;
+let failed: TrackId | null = null;
+const cache = new Map<TrackId, Compiled>();
+
+function ready(): boolean {
+  return soundEnabled() && !document.hidden && Boolean(navigator.userActivation?.hasBeenActive ?? touched);
+}
+
+function fadeOut(p: Playing, ctx: BaseAudioContext, seconds: number): void {
+  const now = ctx.currentTime;
+  p.out.gain.cancelScheduledValues(now);
+  p.out.gain.setValueAtTime(Math.max(p.out.gain.value, 0.0001), now);
+  p.out.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+  window.setTimeout(() => p.out.disconnect(), (seconds + AHEAD + 2.5) * 1000);
+}
+
+function stop(seconds = FADE_OUT): void {
+  const graph = audioGraph();
+  if (current && graph) fadeOut(current, graph.ctx, seconds);
+  current = null;
+  if (timer) window.clearInterval(timer);
+  timer = 0;
+}
+
+async function begin(id: TrackId): Promise<void> {
+  const ticket = ++loading;
+  starting = id;
+  let c = cache.get(id);
+  if (!c) {
+    try {
+      c = compile(await SONGS[id]());
+    } catch (err) {
+      // The song's chunk did not load (offline, a new deploy): the next place or input tries again.
+      if (ticket === loading) {
+        starting = null;
+        failed = id;
+      }
+      console.warn('Music: the theme could not load.', err);
+      return;
+    }
+    cache.set(id, c);
+  }
+  if (ticket !== loading) return; // a later call owns `starting` now
+  starting = null;
+  if (wanted !== id || !ready()) return;
+  const graph = audioGraph();
+  if (!graph) return;
+  const { ctx, output } = graph;
+  if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+  const { out, voices } = wire(ctx, c, output);
+  const now = ctx.currentTime;
+  out.gain.setValueAtTime(0.0001, now);
+  out.gain.exponentialRampToValueAtTime(c.song.gain, now + FADE_IN);
+  current = { id, c, out, voices, start: now + 0.15, next: 0, loop: 0 };
+  const p = current;
+  timer = window.setInterval(() => {
+    // A suspended context's clock stands still, so nothing new is put on it until it moves again.
+    if (current !== p) return;
+    // yf:sound = 'off' set on a running page sends no event: look each tick (CLAUDE.md rule 11).
+    if (!soundEnabled()) stop(0.3);
+    else schedule(ctx, p, ctx.currentTime + AHEAD);
+  }, TICK_MS);
+  schedule(ctx, p, ctx.currentTime + AHEAD);
+}
+
+/** Brings the playing theme in line with the wanted one. */
+function sync(): void {
+  if (!ready()) {
+    if (current) stop(0.4);
+    return;
+  }
+  if (current?.id === wanted || (wanted && starting === wanted)) return;
+  if (current) stop();
+  if (wanted) void begin(wanted);
+  else {
+    loading++;
+    starting = null;
+  }
+}
+
+/**
+ * The theme that should play now, or null for none. Called again with the same id it only starts the
+ * theme if it could not start before (sound was off, or no gesture yet: a gamepad press counts, but
+ * fires no event the page hears).
+ */
+export function wantMusic(id: TrackId | null): void {
+  if (id === wanted) {
+    if (id && !current && !starting && failed !== id && ready()) sync();
+    return;
+  }
+  failed = null;
+  wanted = id;
+  sync();
+}
+
+/** What is asked for, and what is playing (for the playtests). */
+export function wantedMusic(): TrackId | null {
+  return wanted;
+}
+export function playingMusic(): TrackId | null {
+  return current?.id ?? null;
+}
+
+let touched = false;
+/**
+ * Every key, click and touch looks again, so the first one the browser counts as a gesture starts the
+ * theme (a Shift alone may not count). Where the browser cannot say whether there was a gesture, any input counts.
+ */
+function arm(): void {
+  if (typeof document === 'undefined') return;
+  const input = () => {
+    touched = true;
+    failed = null;
+    if (wanted && !current) sync();
+  };
+  for (const type of ['pointerdown', 'keydown', 'touchstart'] as const) document.addEventListener(type, input, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', sync);
+  onSoundChange(() => sync());
+}
+arm();
+
+/**
+ * Dev only: renders `seconds` of a theme offline, for the listening check and the level measurements
+ * in TESTING_AND_QA. Returns the left and right channels at 44.1 kHz, with master and the music slider at 100 %.
+ */
+export async function renderMusic(id: TrackId, seconds: number, musicGain = 0.6): Promise<Float32Array[]> {
+  const c = compile(await SONGS[id]());
+  const rate = 44100;
+  const ctx = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
+  const master = ctx.createGain();
+  master.gain.value = musicGain;
+  master.connect(ctx.destination);
+  const { out, voices } = wire(ctx, c, master);
+  out.gain.value = c.song.gain;
+  const p: Playing = { id, c, out, voices, start: 0.05, next: 0, loop: 0 };
+  schedule(ctx, p, seconds);
+  const buf = await ctx.startRendering();
+  return [buf.getChannelData(0), buf.getChannelData(1)];
+}

@@ -13,6 +13,7 @@ import { unlock } from './scripts/achievements.ts';
 import { sfx, wantAmbient } from './scripts/sound.ts';
 import { applyMotionAttribute, getSettings, onSettingsChange } from './scripts/settings.ts';
 import { initDisplay } from './scripts/display.ts';
+import { wantMusic } from './scripts/music/player.ts';
 import { store } from './scripts/storage.ts';
 import { injectGameStyles, startAdventure } from './game/index.ts';
 import { usePads } from './game/engine/gamepad.ts';
@@ -39,6 +40,9 @@ onSettingsChange(() => applyMotionAttribute());
 
 // The resolution's frame around the whole game, and the Fullscreen switch kept true to the browser (T-083, D-061).
 initDisplay(document.querySelector<HTMLElement>('[data-game-frame]')!);
+
+// The title's tavern theme (T-089). It waits for the first key or click, which browsers require before any sound.
+wantMusic('tavern');
 
 // The pixel icons that the game's buttons and panels <use>.
 document.body.insertAdjacentHTML(
@@ -85,6 +89,7 @@ function refreshMenu(): void {
 
 function showStage(): void {
   closePanel(false);
+  wantMusic(null);
   title.hidden = true;
   shell.hidden = false;
   spinner.innerHTML = spinnerHtml;
@@ -154,6 +159,7 @@ async function replayOpening(from: HTMLElement, viaPad: boolean): Promise<void> 
   if (stop || loading || closeCreator) return;
   loading = true;
   closePanel(false);
+  wantMusic(null);
   title.hidden = true;
   shell.hidden = false;
   spinner.hidden = true;
@@ -164,6 +170,7 @@ async function replayOpening(from: HTMLElement, viaPad: boolean): Promise<void> 
   } finally {
     shell.hidden = true;
     title.hidden = false;
+    wantMusic('tavern');
     loading = false;
     from.focus({ preventScroll: true });
   }
@@ -220,6 +227,7 @@ function quit(notice?: string): void {
   stage.replaceChildren();
   shell.hidden = true;
   title.hidden = false;
+  wantMusic('tavern');
   sfx('close');
   refreshMenu();
   if (notice) saveLine.textContent = notice;

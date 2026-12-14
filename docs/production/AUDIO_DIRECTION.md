@@ -19,9 +19,20 @@ Single source of truth for sound effects, music, ambience and audio settings.
   | Aurelheim and the portal | `portal`, `portalEnter`, `metal`, `clang`, `bow`, `arrow`, `chime`, `lightCast`, `aldricPhase`, `plate` |
 
 - **Ambience:** wind in Feilheim (`wantAmbient()`). It falls silent in a background tab and returns with the player.
-- **Music:** only in Aurelheim. `AurelheimAudio` (`src/game/aurelheim/audio.ts`) plays procedural music in six moods
-  (`peaceful`, `tension`, `boss1`, `boss2`, `defeat`, `silent`) that follow the story beats: calm crossing, tension
-  near the knights, two boss phases, the defeat. Feilheim and the crypt have **no music**.
+- **Music** (T-089, D-066; [feature doc](../features/T-089-music.md)): one original theme per place, synthesised live
+  (`src/scripts/music/`), cross-faded between places, low under the game:
+
+  | Where | Theme |
+  | --- | --- |
+  | The title and its menus | *The Last Lantern*: a tavern jig in D minor (fiddle hook, lute, frame drum, hurdy-gurdy drone, a whistle turn to F, a low-string stomp), about 43 s a loop |
+  | Realm I above ground (town, rooms, the Wildlands) | *Embers of Feilheim*: a slow waltz in A minor (low whistle, harp, cello, a far bell), about 60 s |
+  | Realm I below (the crypt, the Undercroft, the well) | The same theme from below: slower, muffled, sparser, more reverb, about 51 s |
+  | Realm II, Vesperfen | *Bells Beneath the Flood*: drowned bells, a far choir, drips and a glassy whistle in B minor, about 120 s; in B minor and G so it sits with Vesperfen's bell effects |
+  | Realm III, Aurelheim | Its own score: `AurelheimAudio` (`src/game/aurelheim/audio.ts`) in six moods (`peaceful`, `tension`, `boss1`, `boss2`, `defeat`, `silent`) that follow the story beats |
+  | A boss fight (the Guardian, Maera) | No theme, so the telegraphs stay clear; it returns when the fight ends |
+
+  Levels, measured offline at master and music 100%: the realm themes average about −37 to −39 dBFS, the tavern
+  theme −32 dBFS; nothing clips. The title's theme waits for the first click or key (the browser's rule).
 - **Settings:** four volume sliders (`master`, `music`, `effects`, `ambience`, default 100%) in the pause menu's
   Settings → Sound tab, persisted in `yf:settings` through the storage adapter (`src/scripts/settings.ts`, D-034).
   Master `0` is mute. `yf:sound` is now only a legacy mute request: `'off'` stops new sounds at once (wind that is
@@ -60,7 +71,11 @@ Single source of truth for sound effects, music, ambience and audio settings.
 Automated test browsers run muted, so the owner checks live audio by ear:
 
 - at 100% everything sounds as before;
-- `Music` changes only Aurelheim's music, and `Ambience` only the wind outdoors in Feilheim;
+- `Music` changes the themes (the title, Feilheim, Vesperfen) and Aurelheim's music, and `Ambience` only the wind
+  outdoors in Feilheim;
+- the themes (T-089): the tavern theme is catchy and sits under the menu sounds; Embers of Feilheim and its muffled
+  form below, and Bells Beneath the Flood, fit their realms and stay under the effects and the wind; the cross-fades
+  between places, the silence in boss fights and its return, and Vesperfen's theme against its bell effects;
 - `Effects` changes everything else, UI sounds included;
 - `Master` `0` silences everything, and raising it brings the wind back;
 - the opening film: the narrator and the score (so far checked only by measurement: loudness, peaks, the voice over

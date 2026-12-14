@@ -72,6 +72,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-056 | 2026-12-12 | The dig cursor stays on the mouse's tile within reach, aims toward the mouse past it, and shows only where it means something, as pixel corners (T-073) | Claude's call, on the owner's report |
 | D-055 | 2026-12-12 | Every word in the pixel type, and the world behind the title screen (T-070) | Claude's call under D-053 |
 | D-054 | 2026-12-12 | The Wildlands: the surface world joined east of the town by the East Road, 1280 × 112 tiles in the kingdom's art, three biomes (the Reach, the Ashwood, Frostfell) (T-069) | Claude's call under D-053 |
+| D-066 | 2026-12-14 | Music: an original theme for each realm (Realm I above ground and the same theme from below in the crypt and caves, Realm II Vesperfen; Aurelheim keeps its own score) and a catchy tavern theme for the title, synthesised live like every sound, low under the game and silent in boss fights (T-089) | The owner's request; implemented (T-089) |
 | D-061 | 2026-12-14 | Display settings in the browser: a Fullscreen switch (live, never stored) and a Resolution choice (Auto · 1280 × 720 · 1600 × 900 · 1920 × 1080, stored in `yf:settings`) that lays the whole game out in one frame at that size and scales it to fit, centred on black; Auto is the old behaviour, and touch screens always use Auto (T-083) | The owner's request; implemented (T-083) |
 | D-060 | 2026-12-13 | An opening film before the first adventure: *The Fall of the Golden Crown*, about 95 s, narrated, drawn in code as painted anime tableaux (not the game's pixel art), played once after the creator's Begin, with skip, pause, captions, a text fallback and a replay from the title (answers Q-012 for the film) | The owner's call; implemented (T-082) |
 | D-059 | 2026-12-13 | The Warding Bell turns hazards' blows too, for Tolls and its ward heart (answers Q-018) | The owner's call; implemented (T-077's code, pinned by a test in T-081) |
@@ -1512,6 +1513,23 @@ The places stay; the portfolio panels go.
   `[LIMITATION]`. The F11 note or the refusal note adds a line that makes the Display tab scroll by about one line at
   1280 × 720 (TD-046) `[LIMITATION]`.
 - **Feature doc:** [T-083-display-settings.md](features/T-083-display-settings.md).
+
+### D-066: Music for the realms and the title (owner, 2026-12-14)
+
+- **Approval:** the owner's request of 2026-12-14: "Create a theme song playing in each realm fitting the realm, it should
+  play at a low volume, and also create a theme song for the main menu, a Dark fantasy RPG MMO Tavern instrumental
+  that should be very catchy".
+- **What:** four original themes ([T-089](features/T-089-music.md)): *The Last Lantern*, a tavern jig in D minor for
+  the title; *Embers of Feilheim*, a waltz in A minor for Realm I above ground, and the same tune slower and muffled
+  in the crypt, the Undercroft and the well; *Bells Beneath the Flood*, bells and a far choir in B minor for Vesperfen.
+  One theme plays at a time on the `music` bus (`src/scripts/music/`), cross-faded between places.
+- **Why synthesised:** procedural sound stays the default (small, no licensing; AUDIO_DIRECTION's Files row), so no
+  recorded audio and no provenance entry; the themes are written for this game and imitate no existing soundtrack.
+- **Calls made without the owner:** the names; one theme for all of Realm I, heard from below underground; Aurelheim
+  keeps its six-mood score; no theme during a boss fight (the Guardian, Maera), so the telegraphs stay clear; the
+  title's theme waits for the first click or key, as browsers require; the level (the realm themes about 5 to 7 dB under
+  the tavern theme, which itself averages −32 dBFS at full volume).
+- **Not verified:** no one has listened (the test browsers are muted) `[VALIDATE]`.
 
 ## Open questions
 

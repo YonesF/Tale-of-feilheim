@@ -33,7 +33,7 @@ src/game/
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
   systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), camera.ts (the camera's height: cameraY, CAM_V, T-053), chunks.ts (the tile world in chunks: CHUNK, ChunkStore, T-054), craft.ts (the bag and the hand recipes, T-055; its items are the catalogue's since T-065; the station recipes, recipesAt(), T-063), dig.ts (what digs, reach, where a block may go, T-055; the stations, stationsNear(), digTime(), T-063), hand.ts (Hand: aiming, digging, placing, items pulled in, T-055; the forage taken and items lying saved, T-056), edits.ts (the terrain edits a save holds, per chunk: chunkHash, encodeChunk, applyChunk, T-056), bag-ui.ts (the hotbar, the bag panel and the hand's marks, T-055), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v3, T-075; v2 from T-056, v1 from T-003), growth.ts (XP, levels and skill points: grant(), T-075), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question), opening.ts (the opening film's player, T-082), opening-state.ts (its pure half: yf:opening, volume, the WebVTT parser, the letterbox)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
-src/scripts/             settings.ts (SettingsV1), display.ts (resolution frame, fullscreen), sound.ts (volume buses), achievements.ts, storage.ts
+src/scripts/             settings.ts (SettingsV1), display.ts (resolution frame, fullscreen), sound.ts (volume buses), music/ (score.ts, instruments.ts, player.ts, songs/: the themes, T-089), achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
 src/lib/url.ts           base-URL helpers, PORTFOLIO_URL
 src/styles/              tokens.css, fonts.css (+ fonts/*.woff2), base.css, creator.css, opening.css (T-082)
@@ -300,6 +300,12 @@ update code and its defeat sequence still live in `Game` (TD-005).
     (stops new sounds at once and becomes master 0 on load).
 - `src/game/aurelheim/audio.ts` `AurelheimAudio` plays procedural music in six moods (`peaceful`, `tension`, `boss1`,
   `boss2`, `defeat`, `silent`) through the `music` bus from `audioGraph()`.
+- `src/scripts/music/` (T-089, D-066) plays one theme at a time on the `music` bus: `score.ts` (the step notation,
+  `compile()`, `trackFor()`: Realm I's theme, the same from below in the crypt and caves, Vesperfen's, none in
+  Aurelheim or a boss fight), `instruments.ts` (twelve synthesised instruments and a generated reverb), `player.ts`
+  (`wantMusic()`, called by the title and every frame by `Game.update()`; notes scheduled 0.35 s ahead on the audio
+  clock every 90 ms; cross-fades; nothing before the first gesture or while sound is off; a hidden tab fades out). The
+  songs (`songs/`) are their own lazy chunks.
 
 ## Rendering order (`WorldRenderer.render()`, delegated from `Game.render()`)
 

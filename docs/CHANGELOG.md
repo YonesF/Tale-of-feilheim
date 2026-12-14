@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-14 · Music for the realms and the title (T-089, D-066)
+
+The title plays *The Last Lantern*, a tavern jig with a fiddle hook. Feilheim has *Embers of Feilheim*, heard
+slower and muffled from below in the crypt, the Undercroft and the well. Vesperfen has *Bells Beneath the Flood*.
+The themes sit low under the game, fall silent for boss fights, and leave Aurelheim its own score.
+
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
