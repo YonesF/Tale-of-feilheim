@@ -12,6 +12,7 @@ import { buildWorld, T } from './world/areas.ts';
 import { CRYPT_REGIONS } from './world/crypt.ts';
 import type { AreaDef, AreaId, EntityDef, PanelRequest } from './world/types.ts';
 import { FEILHEIM_FOES, type Foe, type Guardian } from './combat/foes.ts';
+import { ROAD_FOES } from './combat/road.ts';
 import { FoeRegistry } from './combat/registry.ts';
 import { overlap, type Box, type World } from './combat/types.ts';
 import { GameUI } from './systems/ui.ts';
@@ -152,7 +153,7 @@ export class Game {
   private area!: AreaDef;
   private ents: Ent[] = [];
   private foes: Foe[] = [];
-  private foeRegistry = new FoeRegistry(FEILHEIM_FOES);
+  private foeRegistry = new FoeRegistry([...FEILHEIM_FOES, ...ROAD_FOES]);
   private aldric: KingAldric | null = null;
   private loot: Loot;
   private traps: Traps;

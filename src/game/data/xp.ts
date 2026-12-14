@@ -11,6 +11,7 @@
  * tests/balance.test.ts).
  */
 import { deepFreeze } from './freeze.ts';
+import { ROAD_BOSS_XP, ROAD_XP } from './road.ts';
 
 /** The level curve: `xpToNext(L) = round(base + linear·(L−1) + quad·(L−1)²)`. */
 export const XP_CURVE = deepFreeze({
@@ -69,6 +70,9 @@ export const XP = deepFreeze({
     dummy: 0,
     guardian: 0,
     aldric: 0,
+    /** The East Road's foes and its rare bosses (T-099, D-077): a boss's lump is its kill XP, under the same ledger. */
+    ...ROAD_XP,
+    ...ROAD_BOSS_XP,
   } as Readonly<Record<string, number>>,
   /** Added to the first kill of each kind worth XP, once per save (XP). */
   firstKill: 8,

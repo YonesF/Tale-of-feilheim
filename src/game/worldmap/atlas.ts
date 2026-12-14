@@ -45,7 +45,8 @@ export const ROADS: readonly Road[] = [
   // The kingdom's road: the Awakening Grounds, the town, the Forgotten Road, the Bonfire, the East Road.
   { path: [[168, 214], [182, 212], [196, 214], [214, 210], [230, 206], [250, 203], [270, 202], [300, 200], [330, 198], [360, 195], [384, 192], [402, 190]] },
   // The East Road through the Wildlands.
-  { path: [[402, 190], [440, 186], [474, 180], [505, 172], [545, 158], [575, 140], [612, 124]], dashed: true },
+  { path: [[402, 190], [440, 186], [474, 180], [505, 172], [545, 158], [575, 140], [612, 124],
+    [616, 164], [600, 206], [608, 236], [600, 260], [590, 286], [582, 304], [592, 328], [584, 346], [566, 356], [548, 366]], dashed: true },
   // The bell ferry's way, beneath the ground from the mausoleum to Vesperfen.
   { path: [[196, 216], [206, 240], [222, 266], [238, 288], [248, 300]], dashed: true },
 ];
@@ -112,7 +113,10 @@ export const ROUTES: Readonly<Record<string, Route>> = {
   hall: [[0, 234, 202], [99, 234, 202]],
   library: [[0, 242, 201], [99, 242, 201]],
   guild: [[0, 250, 200], [99, 250, 200]],
-  wilds: [[0, 404, 190], [200, 440, 186], [400, 474, 180], [620, 505, 172], [820, 545, 158], [1050, 575, 140], [1279, 612, 124]],
+  wilds: [[0, 404, 190], [200, 440, 186], [400, 474, 180], [620, 505, 172], [820, 545, 158], [1050, 575, 140], [1279, 612, 124],
+    // The long road (T-099): south down the east side, through five more lands to the Hollow Crown.
+    [1600, 616, 164], [2040, 600, 206], [2400, 608, 236], [2800, 600, 260], [3200, 590, 286], [3560, 582, 304],
+    [3900, 592, 328], [4320, 584, 346], [4700, 566, 356], [5119, 548, 366]],
   vesper: [[0, 248, 300], [20, 260, 306], [39, 276, 306], [60, 296, 302], [87, 342, 312], [100, 354, 330], [119, 344, 354]],
   // In the insets.
   crypt: [[0, 22, 336], [18, 34, 336], [46, 56, 338], [74, 78, 340], [102, 100, 342], [117, 112, 342], [145, 130, 340], [159, 140, 336]],
@@ -178,6 +182,11 @@ export const REGIONS: readonly Region[] = [
   { id: 'wilds.r', name: 'The Feilheim Reach', scale: 'region', label: [440, 204], fog: { at: [440, 186], rx: 40, ry: 30 } },
   { id: 'wilds.f', name: 'The Ashwood', scale: 'region', label: [510, 120], fog: { at: [510, 172], rx: 46, ry: 40 } },
   { id: 'wilds.s', name: 'Frostfell', scale: 'region', label: [584, 92], fog: { at: [586, 120], rx: 50, ry: 70 } },
+  { id: 'wilds.m', name: 'The Barrow Moor', scale: 'region', label: [560, 190], fog: { at: [608, 182], rx: 30, ry: 32 } },
+  { id: 'wilds.b', name: 'The Bonefields', scale: 'region', label: [556, 218], fog: { at: [604, 228], rx: 32, ry: 26 } },
+  { id: 'wilds.c', name: 'The Cinder Wastes', scale: 'region', label: [548, 272], fog: { at: [598, 270], rx: 34, ry: 24 } },
+  { id: 'wilds.t', name: 'The Thornwood', scale: 'region', label: [540, 318], fog: { at: [588, 314], rx: 36, ry: 22 } },
+  { id: 'wilds.h', name: 'The Hollow Crown', scale: 'region', label: [536, 384], fog: { at: [566, 362], rx: 52, ry: 24 } },
   { id: 'crags', name: 'The Northern Crags', scale: 'region', label: [380, 60], tilt: 2 },
   { id: 'spire', name: 'The Bell Spire', scale: 'region', label: [262, 80], rumour: true },
   { id: 'ashen', name: 'The Ashen Wood', scale: 'region', label: [142, 214], tilt: -80, rumour: true },
@@ -200,7 +209,10 @@ export function found(flags: Flags, region: string): boolean {
 
 /** The region the wanderer stands in, for the haze to lift. */
 export function regionAt(area: string, col: number): string | null {
-  if (area === 'wilds') return col >= 820 ? 'wilds.s' : col >= 400 ? 'wilds.f' : 'wilds.r';
+  if (area === 'wilds') {
+    for (const [from, id] of [[4320, 'h'], [3560, 't'], [2800, 'c'], [2040, 'b'], [1280, 'm'], [820, 's'], [400, 'f']] as const) if (col >= from) return `wilds.${id}`;
+    return 'wilds.r';
+  }
   if (area === 'crypt' || area === 'well' || area === 'vesper' || area === 'aurelheim') return area;
   return null;
 }
@@ -277,6 +289,12 @@ export const MARKERS: readonly Marker[] = [
   { id: 'reach', name: 'The Feilheim Reach', kind: 'landmark', region: 'wilds.r', area: 'wilds', col: 120, about: 'Open ground east of the town, good for forage.' },
   { id: 'ashwood', name: 'The Ashwood', kind: 'landmark', region: 'wilds.f', area: 'wilds', col: 600, about: 'Where the old trees died standing.' },
   { id: 'frostfell', name: 'Frostfell', kind: 'landmark', region: 'wilds.s', area: 'wilds', col: 1040, about: 'Snow on the high ground, and the oldest stone.' },
+  // The long road (T-099): rare bosses roam its lands, so none is marked.
+  { id: 'moor', name: 'The Barrow Moor', kind: 'landmark', region: 'wilds.m', area: 'wilds', col: 1640, about: 'Mist over the barrows. Wights walk here, and some nights a crowned one.' },
+  { id: 'bonefields', name: 'The Bonefields', kind: 'landmark', region: 'wilds.b', area: 'wilds', col: 2420, about: 'The bones of giants. Not all of them lie still.' },
+  { id: 'cinder', name: 'The Cinder Wastes', kind: 'landmark', region: 'wilds.c', area: 'wilds', col: 3180, about: 'Ash and embers under a burning mountain. Something swims in the ash.' },
+  { id: 'thornwood', name: 'The Thornwood', kind: 'landmark', region: 'wilds.t', area: 'wilds', col: 3940, about: 'A forest of briars that bite back.' },
+  { id: 'hollowcrown', name: 'The Hollow Crown', kind: 'landmark', region: 'wilds.h', area: 'wilds', col: 4900, about: 'A fallen city at the end of the road.' },
   // Beneath Feilheim: the Hollow Crypt.
   { id: 'crypt-shrine1', name: 'Shrine of the First Flame', kind: 'shrine', region: 'crypt', area: 'crypt', col: 12, spawn: 'shrine1', about: 'The crypt’s first rest.' },
   { id: 'crypt-cloister', name: 'Shrine of the Fallen Vault', kind: 'shrine', region: 'crypt', area: 'crypt', col: 76, spawn: 'cloister', about: 'A rest under the moon, past the Trial of Steps.' },

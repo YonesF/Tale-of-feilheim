@@ -2,7 +2,10 @@
  * The Wildlands (T-069, D-053, D-054): the surface open world east of Feilheim, painted by the world painter from the
  * fixed seed, in the kingdom's own art (the theme `kingdom`: its ground, red grass and night sky), with biomes along
  * its length: the Feilheim Reach (graves and dead trees, as in the town), the Ashwood (a dense dead forest) and
- * Frostfell (snow over high ground). Under the grass lie soil, rock, caves and ore, to be dug and built on.
+ * Frostfell (snow over high ground), and beyond them the East Road's far reaches (T-099, D-077): the Barrow Moor, the Bonefields, the
+ * Cinder Wastes, the Thornwood and, at the road's end, the Hollow Crown. Under the grass lie soil, rock, caves and
+ * ore, to be dug and built on. Foes walk the land, more of them the further east, and a few sites may hold a rare
+ * boss (the foe factory decides, per visit, whether the boss is there).
  *
  * Legend: '.' air, '#' the kingdom's ground (its top drawn with grass, or snow in Frostfell), 'r' rock, 'd' soil
  * pockets, 'u' 'i' 'v' ore, 'q' 'b' forage set into the ground (T-068), 'B' the stone walls at the world's ends,
@@ -14,9 +17,9 @@
 import { Grid, WORLD_SEED, fbm, hash32, rand01 } from './paint.ts';
 import type { AreaDef, EntityDef } from './types.ts';
 
-export const WILDS_COLS = 1280;
+export const WILDS_COLS = 5120;
 export const WILDS_ROWS = 112;
-export const WILDS_VERSION = 1;
+export const WILDS_VERSION = 2;
 /** The ground's resting height: the sky's horizon sits on it (`AreaDef.skyRow`). */
 export const WILDS_SURFACE = 40;
 
@@ -25,13 +28,42 @@ const ROWS = WILDS_ROWS;
 const T = 16;
 const px = (c: number) => c * T + T / 2;
 const feet = (r: number) => r * T;
-const SALT = { hill: 31, mount: 32, soil: 33, cave: 34, vein: 35, forage: 36, decor: 37, pocket: 38 } as const;
+const SALT = { hill: 31, mount: 32, soil: 33, cave: 34, vein: 35, forage: 36, decor: 37, pocket: 38, foe: 39, shape: 40 } as const;
 
-/** The biomes from west to east, one letter each in `AreaDef.biomes`: where each starts, and how high its hills run. */
+/**
+ * The biomes from west to east, one letter each in `AreaDef.biomes`: where each starts, how high its hills run, and
+ * the shape of its land: `gully` cuts dips, `jag` adds short sharp rises (and ash dunes), `plateau` raises flat
+ * ruin shelves. Foes stand about one per `every` columns, picked from `foes`.
+ */
 export const BIOMES = [
-  { id: 'r', name: 'The Feilheim Reach', subtitle: 'The road east of the town', from: 0, hills: 3, mount: 0 },
-  { id: 'f', name: 'The Ashwood', subtitle: 'Where the old trees died standing', from: 400, hills: 6, mount: 0 },
-  { id: 's', name: 'Frostfell', subtitle: 'Snow on the high ground', from: 820, hills: 7, mount: 15 },
+  { id: 'r', name: 'The Feilheim Reach', subtitle: 'The road east of the town', from: 0, hills: 3, mount: 0, gully: 0, jag: 0, plateau: 0, every: 70, foes: ['hound', 'wight'] },
+  { id: 'f', name: 'The Ashwood', subtitle: 'Where the old trees died standing', from: 400, hills: 6, mount: 0, gully: 0, jag: 0, plateau: 0, every: 55, foes: ['beetle', 'thorn', 'hound'] },
+  { id: 's', name: 'Frostfell', subtitle: 'Snow on the high ground', from: 820, hills: 7, mount: 15, gully: 0, jag: 0, plateau: 0, every: 45, foes: ['wight', 'rustknight', 'hound'] },
+  { id: 'm', name: 'The Barrow Moor', subtitle: 'Mist over the barrows of forgotten kings', from: 1280, hills: 2, mount: 0, gully: 0, jag: 0, plateau: 0, every: 40, foes: ['wight', 'hound'] },
+  { id: 'b', name: 'The Bonefields', subtitle: 'Where the old beasts lay down to die', from: 2040, hills: 5, mount: 0, gully: 6, jag: 0, plateau: 0, every: 34, foes: ['beetle', 'rustknight', 'wight'] },
+  { id: 'c', name: 'The Cinder Wastes', subtitle: 'Ash and ember under a burning mountain', from: 2800, hills: 5, mount: 4, gully: 0, jag: 3, plateau: 0, every: 30, foes: ['imp', 'hound', 'beetle'] },
+  { id: 't', name: 'The Thornwood', subtitle: 'The briars that drink the dusk', from: 3560, hills: 7, mount: 0, gully: 0, jag: 0, plateau: 0, every: 27, foes: ['thorn', 'beetle', 'imp'] },
+  { id: 'h', name: 'The Hollow Crown', subtitle: 'The fallen city at the end of the road', from: 4320, hills: 1, mount: 0, gully: 0, jag: 0, plateau: 4, every: 24, foes: ['rustknight', 'imp', 'wight'] },
+] as const;
+
+/** Every foe kind the Wildlands place, and the rare bosses (a site's factory decides whether the boss is there). */
+export const WILDS_FOES = ['wight', 'hound', 'beetle', 'imp', 'thorn', 'rustknight'] as const;
+export const WILDS_BOSSES = ['moorking', 'colossus', 'wyrm'] as const;
+/** The flier is set down this many tiles above the ground (the Imp lifts itself a little more). */
+export const FLIER_LIFT = 1;
+
+/** The rare-boss sites: which boss, in which biome, and where across the biome (0 = its west border, 1 = its east). */
+export const BOSS_SITES = [
+  { foe: 'moorking', biome: 'm', at: 0.3 },
+  { foe: 'moorking', biome: 'm', at: 0.75 },
+  { foe: 'colossus', biome: 'b', at: 0.3 },
+  { foe: 'colossus', biome: 'b', at: 0.75 },
+  { foe: 'wyrm', biome: 'c', at: 0.3 },
+  { foe: 'wyrm', biome: 'c', at: 0.75 },
+  { foe: 'moorking', biome: 't', at: 0.3 },
+  { foe: 'colossus', biome: 't', at: 0.75 },
+  { foe: 'wyrm', biome: 'h', at: 0.3 },
+  { foe: 'moorking', biome: 'h', at: 0.75 },
 ] as const;
 
 /** The biome at column `c`. */
@@ -43,16 +75,35 @@ export function biomeAt(c: number): (typeof BIOMES)[number] {
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-/** A biome's hill and mountain heights at `c`, blended over 48 columns at each border so the land never steps. */
-function relief(c: number): { hills: number; mount: number } {
-  let hills: number = BIOMES[0].hills;
-  let mount: number = BIOMES[0].mount;
+/** Silver lies under these biomes. */
+const SILVER: readonly string[] = ['s', 'h'];
+/** No foe this close to the gate; foes at least this far apart; nothing ordinary this close to a rare-boss site. */
+const FOE_FROM = 40;
+const FOE_GAP = 10;
+const SITE_CLEAR = 24;
+
+interface Relief {
+  hills: number;
+  mount: number;
+  gully: number;
+  jag: number;
+  plateau: number;
+}
+
+/** A biome's land shape at `c`, blended over 48 columns at each border so the land never steps. */
+function relief(c: number): Relief {
+  const out: Relief = { hills: BIOMES[0].hills, mount: BIOMES[0].mount, gully: 0, jag: 0, plateau: 0 };
   for (let i = 1; i < BIOMES.length; i++) {
     const t = smooth(Math.max(0, Math.min(1, (c - BIOMES[i].from + 24) / 48)));
-    hills += (BIOMES[i].hills - hills) * t;
-    mount += (BIOMES[i].mount - mount) * t;
+    if (t === 0) break;
+    const b = BIOMES[i];
+    out.hills += (b.hills - out.hills) * t;
+    out.mount += (b.mount - out.mount) * t;
+    out.gully += (b.gully - out.gully) * t;
+    out.jag += (b.jag - out.jag) * t;
+    out.plateau += (b.plateau - out.plateau) * t;
   }
-  return { hills, mount };
+  return out;
 }
 
 /**
@@ -62,9 +113,13 @@ function relief(c: number): { hills: number; mount: number } {
 export function surface(): number[] {
   const h: number[] = [];
   for (let c = 0; c < COLS; c++) {
-    const { hills, mount } = relief(c);
+    const { hills, mount, gully, jag, plateau } = relief(c);
     const rise = (fbm(WORLD_SEED, SALT.hill, c, 0, 56, 1, 4) - 0.5) * 2 * hills;
-    const peak = Math.max(0, fbm(WORLD_SEED, SALT.mount, c, 0, 90, 1, 3) - 0.42) * 2.4 * mount;
+    let peak = Math.max(0, fbm(WORLD_SEED, SALT.mount, c, 0, 90, 1, 3) - 0.42) * 2.4 * mount;
+    // The far biomes' own shapes (all zero in the first three, so their land is as it was).
+    if (gully) peak -= Math.max(0, 0.36 - fbm(WORLD_SEED, SALT.shape, c, 0, 34, 1, 2)) * 4 * gully;
+    if (jag) peak += (fbm(WORLD_SEED, SALT.shape + 1, c, 0, 7, 1, 2) - 0.5) * 2 * jag + (1 - Math.abs((c % 19) / 9.5 - 1)) * jag * 0.6;
+    if (plateau) peak += (fbm(WORLD_SEED, SALT.shape + 2, c, 0, 30, 1, 1) > 0.55 ? 1 : 0) * plateau;
     // By the gate the road runs level, then the land wakes over 24 columns.
     const calm = smooth(Math.max(0, Math.min(1, (c - 12) / 24)));
     h.push(Math.round(WILDS_SURFACE - (rise + peak) * calm));
@@ -114,19 +169,20 @@ export function wilds(): AreaDef {
     }
   }
 
-  // Ore in the rock: copper near, iron deeper, silver under Frostfell's mountains.
+  // Ore in the rock: copper near, iron deeper, silver under Frostfell's mountains and the Hollow Crown.
   const VEINS = [
     { ch: 'u', min: 12, max: 60, per: 3, len: 6, snow: false },
     { ch: 'i', min: 34, max: 70, per: 2, len: 5, snow: false },
     { ch: 'v', min: 40, max: 72, per: 2, len: 4, snow: true },
   ] as const;
+  const silverAt = (c: number) => SILVER.includes(biomeAt(c).id);
   VEINS.forEach((v, vi) => {
     for (let cy = 0; cy < Math.ceil(ROWS / 32); cy++)
       for (let cx = 0; cx < COLS / 32; cx++)
         for (let n = 0; n < v.per; n++) {
           const h = hash32(WORLD_SEED, cx * 8 + n, cy, (SALT.vein * 10 + vi) * 1000);
           let c = cx * 32 + (h % 32);
-          if (v.snow && biomeAt(c).id !== 's') continue;
+          if (v.snow && !silverAt(c)) continue;
           let r = cy * 32 + ((h >>> 8) % 32);
           if (r - top[Math.min(COLS - 1, c)] < v.min || r - top[Math.min(COLS - 1, c)] > v.max) continue;
           for (let s = 0; s < v.len; s++) {
@@ -149,18 +205,22 @@ export function wilds(): AreaDef {
   for (let c = 8; c < COLS - 8; c++) {
     const b = biomeAt(c).id;
     const h = hash32(WORLD_SEED, c, top[c], SALT.forage);
-    const every = b === 'f' ? 6 : 11;
-    if (h % every === 0 && g.at(c, top[c] - 1) === '.') g.set(c, top[c] - 1, b === 'f' || (b === 'r' && (h & 16)) ? 'q' : 'b');
+    const every = b === 'f' || b === 't' ? 6 : 11;
+    if (h % every === 0 && g.at(c, top[c] - 1) === '.') g.set(c, top[c] - 1, b === 'f' || b === 't' || ((b === 'r' || b === 'm') && (h & 16)) ? 'q' : 'b');
   }
   for (let c = 2; c < COLS - 2; c++)
     for (let r = top[c] + 11; r < ROWS - 3; r++)
       if (g.at(c, r) === '.' && g.at(c, r + 1) === 'r' && g.at(c, r - 1) === '.' && hash32(WORLD_SEED, c, r, SALT.forage) % 23 === 0) g.set(c, r, 'b');
 
   // What stands on the land: graves and dead trees in the Reach, a dense dead wood in the Ashwood, rocks and the odd
-  // dead tree in Frostfell. Decor only: it does not block, and it stands back from the gate.
+  // dead tree in Frostfell; further east barrows and standing stones, old bones, ash and rock, briars, and the fallen
+  // city's statues, tombs and broken pillars. Decor only: it does not block, and it stands back from the gate.
   const entities: EntityDef[] = [];
   const on = (c: number) => ({ x: px(c), y: feet(top[c]) });
-  for (let c = 26; c < COLS - 6; c++) {
+  const deco = (c: number, sprite: string, back = false): void => {
+    entities.push(back ? { kind: 'decor', ...on(c), sprite, back: true } : { kind: 'decor', ...on(c), sprite });
+  };
+  for (let c = 26; c < COLS - 16; c++) {
     if (g.at(c, top[c] - 1) !== '.') continue;
     const b = biomeAt(c).id;
     const roll = rand01(WORLD_SEED, c, 0, SALT.decor);
@@ -175,11 +235,114 @@ export function wilds(): AreaDef {
       else if (roll < 0.26) entities.push({ kind: 'decor', ...on(c), sprite: 'prop.fern' });
       else if (roll < 0.3) entities.push({ kind: 'decor', ...on(c), sprite: 'prop.mushroom' });
       else if (roll < 0.33) entities.push({ kind: 'decor', ...on(c), sprite: 'prop.bush' });
-    } else {
+    } else if (b === 's') {
       if (roll < 0.05) entities.push({ kind: 'decor', ...on(c), sprite: 'prop.rock' });
       else if (roll < 0.07) entities.push({ kind: 'decor', ...on(c), sprite: 'prop.deadtree', back: true });
       else if (roll < 0.08 && level) entities.push({ kind: 'decor', ...on(c), sprite: 'prop.runestone', back: true });
+    } else if (b === 'm') {
+      // The moor: barrows, standing stones, graves in the mist, crows and the odd wisp.
+      if (roll < 0.006 && level) deco(c, 'prop.mausoleum', true);
+      else if (roll < 0.03 && level) deco(c, 'prop.runestone', true);
+      else if (roll < 0.05 && level) deco(c, roll < 0.04 ? 'prop.grave' : 'prop.tomb', true);
+      else if (roll < 0.07) deco(c, 'prop.bush');
+      else if (roll < 0.08) deco(c, 'prop.cross', true);
+      else if (roll < 0.09) deco(c, 'prop.deadtree', true);
+      else if (roll < 0.095) deco(c, 'prop.crow');
+      else if (roll < 0.1) deco(c, 'prop.wisp');
+    } else if (b === 'b') {
+      // The Bonefields: bones everywhere, the odd sword left standing, bare rock.
+      if (roll < 0.07) deco(c, 'prop.bones');
+      else if (roll < 0.1) deco(c, 'prop.rock');
+      else if (roll < 0.11 && level) deco(c, 'prop.swordstone', true);
+      else if (roll < 0.125) deco(c, 'prop.deadtree', true);
+      else if (roll < 0.135 && level) deco(c, 'prop.grave', true);
+      else if (roll < 0.14) deco(c, 'prop.crow');
+    } else if (b === 'c') {
+      // The Cinder Wastes: rock and burnt stumps, bones half-buried in the ash.
+      if (roll < 0.06) deco(c, 'prop.rock');
+      else if (roll < 0.09) deco(c, 'prop.deadtree', true);
+      else if (roll < 0.11) deco(c, 'prop.bones');
+      else if (roll < 0.115 && level) deco(c, 'prop.urn');
+    } else if (b === 't') {
+      // The Thornwood: dead trees close together, briar bushes, ferns and toadstools.
+      if (roll < 0.22) deco(c, 'prop.deadtree', true);
+      else if (roll < 0.32) deco(c, 'prop.bush');
+      else if (roll < 0.37) deco(c, 'prop.fern');
+      else if (roll < 0.41) deco(c, 'prop.mushroom');
+      else if (roll < 0.42) deco(c, 'prop.wisp');
+    } else {
+      // The Hollow Crown: the fallen city's statues, tombs, banners, broken pillars and lamps.
+      if (roll < 0.012 && level) deco(c, 'prop.mausoleum', true);
+      else if (roll < 0.03 && level) deco(c, 'prop.statue', true);
+      else if (roll < 0.05 && level) deco(c, 'prop.pillar-base', true);
+      else if (roll < 0.065 && level) deco(c, 'prop.banner', true);
+      else if (roll < 0.075 && level) deco(c, 'prop.lamppost', true);
+      else if (roll < 0.095) deco(c, 'prop.rock');
+      else if (roll < 0.11 && level) deco(c, 'prop.tomb', true);
+      else if (roll < 0.12) deco(c, 'prop.barrel');
+      else if (roll < 0.13) deco(c, 'prop.bones');
     }
+  }
+
+  // The road's end: a last milestone and a signpost before the wall.
+  const last = COLS - 10;
+  deco(last - 4, 'prop.milestone');
+  entities.push({
+    kind: 'sign',
+    ...on(last),
+    sprite: 'prop.signpost',
+    name: 'The end of the road',
+    verb: 'Read',
+    lines: ['The end of the road. Beyond the wall lies nothing the old maps name.'],
+  });
+
+  // Foes. First the rare-boss sites, on wide level ground, then ordinary foes in slots one biome's spacing wide, so
+  // the land grows busier eastward. Nothing near the gate, a biome's border (its title) or another foe.
+  const BORDER_GAP = 10;
+  const levelAt = (c: number, reach: number): boolean => {
+    for (let k = -reach; k <= reach; k++) if (top[c + k] !== top[c] || g.at(c + k, top[c] - 1) !== '.') return false;
+    return true;
+  };
+  const nearBorder = (c: number) => BIOMES.some((b, i) => i > 0 && Math.abs(c - (b.from + 2)) <= BORDER_GAP);
+  const foeAt = (c: number, foe: string): EntityDef => ({
+    kind: 'foe',
+    foe,
+    x: px(c),
+    y: feet(top[c] - (foe === 'imp' ? FLIER_LIFT : 0)),
+  });
+  const sites: number[] = [];
+  for (const s of BOSS_SITES) {
+    const i = BIOMES.findIndex((b) => b.id === s.biome);
+    const from = BIOMES[i].from;
+    const to = (BIOMES[i + 1]?.from ?? COLS - 16) - 1;
+    const want = Math.round(from + (to - from) * s.at);
+    // Search outward from the wanted column for ground level enough for a big foe.
+    for (let d = 0; d < 120; d++) {
+      const c = want + (d % 2 ? -1 : 1) * Math.ceil(d / 2);
+      if (c < from + 16 || c > to - 16 || nearBorder(c)) continue;
+      if (!levelAt(c, 2) || sites.some((x) => Math.abs(x - c) < 24)) continue;
+      sites.push(c);
+      entities.push(foeAt(c, s.foe));
+      break;
+    }
+  }
+  const foes: number[] = [];
+  for (let c0 = FOE_FROM; c0 < COLS - 16; ) {
+    const b = biomeAt(c0);
+    const span = b.every;
+    const start = Math.floor(rand01(WORLD_SEED, c0, 1, SALT.foe) * span);
+    for (let k = 0; k < span; k++) {
+      const c = c0 + ((start + k) % span);
+      if (c >= COLS - 16 || nearBorder(c) || !levelAt(c, 1)) continue;
+      if (foes.length && c - foes[foes.length - 1] < FOE_GAP) continue;
+      if (sites.some((x) => Math.abs(x - c) < SITE_CLEAR)) continue;
+      const here = biomeAt(c);
+      const kinds = here.foes;
+      foes.push(c);
+      entities.push(foeAt(c, kinds[hash32(WORLD_SEED, c, 2, SALT.foe) % kinds.length]));
+      break;
+    }
+    c0 += span;
   }
 
   // The road home, and each biome's name as it is entered.

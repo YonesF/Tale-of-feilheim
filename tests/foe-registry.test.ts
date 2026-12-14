@@ -9,6 +9,7 @@ import { registerHooks } from 'node:module';
 import { deepFreeze } from '../src/game/data/freeze.ts';
 import { CROW } from '../src/game/data/feilheim.ts';
 import { FEILHEIM_FOES, Foe } from '../src/game/combat/foes.ts';
+import { ROAD_FOES } from '../src/game/combat/road.ts';
 import { FoeRegistry, type FoeRegistryEntry, type FoeSpawnContext } from '../src/game/combat/registry.ts';
 import type { Box, World } from '../src/game/combat/types.ts';
 import type { Renderer } from '../src/game/engine/core.ts';
@@ -48,6 +49,7 @@ async function loadAllAreas(): Promise<AreaDef[]> {
 test('every foe placed in any Feilheim or Aurelheim area has a registry entry', async () => {
   const registry = new FoeRegistry(FEILHEIM_FOES);
   registry.registerAll(AURELHEIM_FOES);
+  registry.registerAll(ROAD_FOES);
 
   const areas = await loadAllAreas();
   assert.ok(areas.length >= 6, 'expected all Feilheim areas plus Aurelheim');

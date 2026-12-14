@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-15 · The long East Road (T-099, D-077)
+
+The Wildlands now run four times as far. Past Frostfell come the Barrow Moor, the Bonefields, the Cinder Wastes, the
+Thornwood and the Hollow Crown, a fallen city at the road's end. Six new foes walk the road, more of them the further
+east, and rare bosses (the Moor King, the Bone Colossus, the Cinder Wyrm) may wait at a few sites. The distance is
+painted anew for every land and never repeats.
+
 ## 2026-12-14 · An illustrated world map (T-091, D-068)
 
 The map is now a painted parchment map of the world: the town, the Forgotten Road, the Wildlands, Vesperfen, the

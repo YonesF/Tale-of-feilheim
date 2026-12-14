@@ -15,6 +15,7 @@ import type { Feel } from '../engine/feel.ts';
 import type { Lighting } from '../engine/light.ts';
 import type { Foe } from '../combat/foes.ts';
 import type { Light } from '../combat/types.ts';
+import { backdropTint, drawRoadBackdrop } from '../world/road-backdrop.ts';
 import type { AreaDef, EntityDef } from '../world/types.ts';
 import type { PlayerController } from './player.ts';
 import type { PlayerCombat } from './combat.ts';
@@ -753,6 +754,12 @@ export class WorldRenderer {
     return k ? s / k : 0;
   }
 
+  /** The Wildlands' biome letter at a land column (T-099), for the painted backdrop. */
+  private roadBiomeAt = (c: number): string => {
+    const b = this.host.area?.biomes ?? '';
+    return b[Math.max(0, Math.min(b.length - 1, Math.floor(c)))] ?? 'r';
+  };
+
   drawOutdoorBackdrop(camX: number, camY: number): void {
     const { ctx, w, h } = this.r;
     ctx.fillStyle = SKY_TOP;
@@ -771,6 +778,18 @@ export class WorldRenderer {
       ctx.globalAlpha = 1;
     };
     layer(this.img.sky, 0.04);
+    // The Wildlands (T-099, D-077): painted lands that never repeat, one look per biome, in place of the town's layers.
+    const area = this.host.area;
+    if (withMid && area?.id === 'wilds' && area.biomes) {
+      const T = this.tileSize;
+      drawRoadBackdrop(ctx, { camX, groundY: this.groundScreenY(camY), viewW: w, viewH: this.r.h, time: this.host.time, biomeAt: this.roadBiomeAt, tile: T, reduced: this.host.reduced });
+      const tint = backdropTint(this.roadBiomeAt((camX + w / 2) / T));
+      if (tint) {
+        ctx.fillStyle = tint;
+        ctx.fillRect(0, 0, w, this.r.h);
+      }
+      return;
+    }
     layer(this.img.far, 0.12);
     const t = this.host.time;
     const flicker = 0.85 + (Math.sin(t * 2.1) > 0.97 ? -0.3 : 0) + Math.sin(t * 7) * 0.05;
