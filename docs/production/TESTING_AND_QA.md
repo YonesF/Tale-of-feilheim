@@ -401,6 +401,16 @@ One-way platforms (`Cell.OneWay`) under bodies, foes and dropped souls, through 
   - `controlRows()` keeps keyboard and touch rows verbatim and provides all 8 gamepad rows;
   - `actName()`, `skipName()` and `TIPS` follow the device used last.
 
+**`tests/display.test.ts`:**
+
+- the display settings (T-083, D-061; 9 tests): `resolutionSize()` and the labels; `fitFrame()` on Auto (the window,
+  unscaled, at any density), a size in a 16:9 window scaled up and down, the CSS size as size / `devicePixelRatio`,
+  windows of other shapes (centred, bars snapped to screen pixels), and an empty window or a broken density (no NaN);
+  no fullscreen and no resolution offered without a browser; the F11 and refusal notes and the zoom check's rule
+  (`zoomMeasuresInWindowPixels()`); `applyDisplayChange()`, which `applySettingChange()` hands the two new names to
+  (`pause.ts` itself needs Vite's `import.meta.env`, so that routing line is not unit-tested; smoke step 15 covers
+  it): `resolution` is stored, wrong values refused, `fullscreen` never stored, other names left alone.
+
 **`tests/opening.test.ts`:**
 
 - the opening film's pure half (`src/game/systems/opening-state.ts`, T-082; 24 tests): the `yf:opening` key's format,
@@ -547,7 +557,9 @@ lying identical ([feature doc](../features/T-056-save-v2.md)).
 
 - exercises `SettingsV1` (`src/scripts/settings.ts`) and audio-bus helpers (`src/scripts/sound.ts`) in Node with an
   in-memory `KeyValueStore` (11 tests):
-  - `defaultSettings()` values (`100` on all four volumes, `screenShake: true`, `motion: 'system'`);
+  - `defaultSettings()` values (`100` on all four volumes, `screenShake: true`, `motion: 'system'`, `resolution: 'auto'`);
+  - `parseSettings()` reads `resolution` (T-083): the four choices kept, anything else Auto; settings stored before
+    T-083 keep their values and gain Auto, still version 1;
   - `parseSettings()` fallback on `null`, broken JSON and non-objects, plus field-by-field clamping/rounding of volumes
     and validation of `screenShake` and `motion` (`'system'` / `'reduce'` / `'full'`);
   - newer-version (`version: 2`) settings returning defaults with `writable: false`;
@@ -591,8 +603,8 @@ using Node 24's built-in `WebSocket` and `fetch`.
 Every new document also finds the opening film seen (`yf:opening`, T-082), so New game → Begin goes straight into
 play in every harness; only step 14 removes the key, without navigating.
 
-It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies fourteen steps in order
-(budget: under 60 s; 26.5 s locally on 2026-12-14 with the real film in `src/film/`; 27.0 s on 2026-12-13 after
+It fails on any `console.error`, uncaught exception, or failed HTTP/network load, and verifies fifteen steps in order
+(budget: under 60 s; 27.9 s locally on 2026-12-14 after T-083's step 15; 26.5 s locally on 2026-12-14 with the real film in `src/film/`; 27.0 s on 2026-12-13 after
 T-082's review and its title lines, against the stand-ins, with step 14 taking 1.7 s of it):
 
 1. The title screen loads cleanly with "Tale of Feiliheim" and its leading menu button (`[data-start]`).
@@ -666,6 +678,10 @@ T-082's review and its title lines, against the stand-ins, with step 14 taking 1
     (`Enter`), `Esc` returns to the title with focus back on the item and no game. With
     `prefers-reduced-motion: reduce` it waits on the Watch or Skip choice (Watch focused, no video), and Skip starts
     play and counts as seen.
+15. Display settings (T-083, D-061): the title's Settings → Display ends with Fullscreen and Resolution; a mouse click
+    on 1280 × 720 sets `<html data-resolution>`, lays the frame out at 1280 × 720 and scales it to fit the window,
+    centred, and stores it; the game then renders at 3× (426 × 240), and a mouse move to a point found from the
+    frame's own numbers reads back as the same view point in `__game.pointer`; Auto makes the frame the window again.
 
 ## Balance measurement `[IMPLEMENTED]`
 
@@ -904,6 +920,13 @@ Run it before marking a gameplay or UI task done; skip the parts the change cann
       - `RT` dashes from a half pull, `LT` does nothing, and a resting stick neither walks nor moves menu focus;
       - PlayStation/Switch pads show Xbox names (D-035), and pads without `mapping === 'standard'` are ignored
         (`[LIMITATION]`).
+17. Display settings (T-083, D-061): in Settings → Display, Fullscreen enters and leaves fullscreen, and leaving with
+    the browser's Esc turns the switch Off (Esc may also reach the game, doing what Esc does there: closing a panel or
+    pausing); with F11 the switch shows On and says to leave with the browser's own fullscreen key (F11); a gamepad's A on
+    Fullscreen is refused by the browser and shows "Fullscreen needs a mouse click or a key press (or F11)". Each Resolution scales the whole game (title,
+    creator, film, play, panels) to fit with black around it and survives a reload; digging aims at the tile under
+    the mouse at every size; Auto looks as before. `[VALIDATE]` in Chrome, Edge, Firefox and Safari, on a
+    high-density laptop and on a real phone (no Resolution there).
 
 ## Playtest harness
 

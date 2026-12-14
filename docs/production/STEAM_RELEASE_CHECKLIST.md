@@ -15,7 +15,7 @@ the integration itself happens in M9.
 | Configurable controls | Fixed key map | M1: an action map with rebinding in the data model | M8: a rebinding screen | Settings |
 | Graphics settings | Screen shake switch in Settings (T-009); automatic integer scaling | — | M8: scale mode, screen shake, effects density (low-end particle pool exists) | Settings |
 | Audio settings | Four volume sliders (`master`, `music`, `effects`, `ambience`) in Settings (T-009) | M1: volume sliders (done, T-009) | M8: full mix | `sound.ts` buses |
-| Resolution, fullscreen, windowed | Browser window | M3: the desktop spike validates them | M9 | Desktop wrapper |
+| Resolution, fullscreen, windowed | In the browser: a Fullscreen switch and a Resolution choice (Auto, 1280 × 720, 1600 × 900, 1920 × 1080) that scales one game frame to fit (T-083, D-061) | M3: the desktop spike maps them to native window modes | M9 | Desktop wrapper |
 | Reliable save and load | Unversioned, written every soul (TD-003) | M1: T-003 | M8: stress tests | — |
 | Save versioning and migration | None | M1: T-003 | Every later milestone keeps migrations | — |
 | Accessibility options | Reduced motion override (`System`/`On`/`Off`) and screen shake switch in Settings (T-009); labelled controls | M1: screen shake toggle and reduced motion override (done, T-009) | M8: text size, assists (Q-015), colour-blind review of telegraphs | Settings |

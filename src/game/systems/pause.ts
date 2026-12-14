@@ -3,12 +3,14 @@
  * one panel. Esc (or Back) in Settings and Controls returns to the list; Esc on the list resumes.
  */
 import {
+  RESOLUTIONS,
   VOLUME_CHANNELS,
   updateSettings,
   type MotionMode,
   type SettingsV1,
   type VolumeChannel,
 } from '../../scripts/settings.ts';
+import { RESOLUTION_LABELS, applyDisplayChange, fullscreenNote, screenOptions, type ScreenOptions } from '../../scripts/display.ts';
 import { renderHelp } from './panels.ts';
 import type { PromptDevice } from './prompts.ts';
 import { choice, esc, menuList, slider, tabs, toggle, type WidgetChange } from './widgets.ts';
@@ -43,8 +45,16 @@ export function renderPause(focus: string = 'resume'): string {
   )}<p class="g-faint">Progress is saved as you play.</p></div>`;
 }
 
-/** `kicker`: "Paused" in the pause menu, the game's name on the title's main menu (T-047). */
-export function renderSettings(s: Readonly<SettingsV1>, tab: 'sound' | 'display' = 'sound', kicker = 'Paused'): string {
+/**
+ * `kicker`: "Paused" in the pause menu, the game's name on the title's main menu (T-047). `screen`: which of
+ * Fullscreen and Resolution this page offers (T-083, D-061).
+ */
+export function renderSettings(
+  s: Readonly<SettingsV1>,
+  tab: 'sound' | 'display' = 'sound',
+  kicker = 'Paused',
+  screen: ScreenOptions = screenOptions(),
+): string {
   const sound = VOLUME_CHANNELS.map((ch) => slider({ name: `volume.${ch}`, label: VOLUME_LABELS[ch], value: s.volume[ch] })).join('');
   const display =
     toggle({ name: 'screenShake', label: 'Screen shake', on: s.screenShake, note: 'Reduced motion also turns screen shake off.' }) +
@@ -58,7 +68,25 @@ export function renderSettings(s: Readonly<SettingsV1>, tab: 'sound' | 'display'
         { value: 'full', label: 'Off' },
       ],
       note: 'System follows your device setting.',
-    });
+    }) +
+    (screen.fullscreen === 'unavailable'
+      ? ''
+      : toggle({
+          name: 'fullscreen',
+          label: 'Fullscreen',
+          on: screen.fullscreen !== 'off',
+          disabled: screen.fullscreen === 'browser',
+          note: fullscreenNote(screen.fullscreen) || undefined,
+        })) +
+    (screen.resolution
+      ? choice({
+          name: 'resolution',
+          label: 'Resolution',
+          value: s.resolution,
+          options: RESOLUTIONS.map((r) => ({ value: r, label: RESOLUTION_LABELS[r] })),
+          note: 'Auto fills the window; a size is scaled to fit it.',
+        })
+      : '');
   return `<div class="g-pause" data-pause-view="settings" data-nav="menu">${head(kicker, 'Settings')}${tabs({
     name: 'settings',
     label: 'Settings',
@@ -75,8 +103,9 @@ export function renderControls(device: PromptDevice): string {
   return `<div class="g-pause" data-pause-view="controls">${renderHelp(device)}</div>${back.replace('data-pause="back"', 'data-pause="back" data-autofocus')}`;
 }
 
-/** Stores a change made in Settings. Unknown names and wrong types are ignored. */
-export function applySettingChange({ name, value }: WidgetChange): void {
+/** Stores a change made in Settings (Fullscreen is live, never stored). Unknown names and wrong types are ignored. */
+export function applySettingChange(change: WidgetChange): void {
+  const { name, value } = change;
   if (name.startsWith('volume.')) {
     const ch = name.slice('volume.'.length) as VolumeChannel;
     if (VOLUME_CHANNELS.includes(ch) && typeof value === 'number') updateSettings((d) => void (d.volume[ch] = value));
@@ -84,5 +113,5 @@ export function applySettingChange({ name, value }: WidgetChange): void {
     updateSettings((d) => void (d.screenShake = value));
   } else if (name === 'motion' && (value === 'system' || value === 'reduce' || value === 'full')) {
     updateSettings((d) => void (d.motion = value as MotionMode));
-  }
+  } else applyDisplayChange(change);
 }

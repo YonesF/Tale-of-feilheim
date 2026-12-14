@@ -21,7 +21,7 @@ Checked against the code on 2026-12-07. Every section is `[IMPLEMENTED]` unless 
 ## Repository layout
 
 ```text
-index.html               title screen and main menu, game stage, toast host
+index.html               the game's frame (.game-frame, T-083) holding the title screen and main menu, game stage, toast host
 src/main.ts              boot: CSS, art URLs, icon sprite, the main menu, creator, start and quit flow
 src/game/
   index.ts               startAdventure(): inject game.css, load images, new Game
@@ -33,7 +33,7 @@ src/game/
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
   systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), camera.ts (the camera's height: cameraY, CAM_V, T-053), chunks.ts (the tile world in chunks: CHUNK, ChunkStore, T-054), craft.ts (the bag and the hand recipes, T-055; its items are the catalogue's since T-065; the station recipes, recipesAt(), T-063), dig.ts (what digs, reach, where a block may go, T-055; the stations, stationsNear(), digTime(), T-063), hand.ts (Hand: aiming, digging, placing, items pulled in, T-055; the forage taken and items lying saved, T-056), edits.ts (the terrain edits a save holds, per chunk: chunkHash, encodeChunk, applyChunk, T-056), bag-ui.ts (the hotbar, the bag panel and the hand's marks, T-055), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel, map, help HTML), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v3, T-075; v2 from T-056, v1 from T-003), growth.ts (XP, levels and skill points: grant(), T-075), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question), opening.ts (the opening film's player, T-082), opening-state.ts (its pure half: yf:opening, volume, the WebVTT parser, the letterbox)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
-src/scripts/             settings.ts (SettingsV1), sound.ts (volume buses), achievements.ts, storage.ts
+src/scripts/             settings.ts (SettingsV1), display.ts (resolution frame, fullscreen), sound.ts (volume buses), achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
 src/lib/url.ts           base-URL helpers, PORTFOLIO_URL
 src/styles/              tokens.css, fonts.css (+ fonts/*.woff2), base.css, creator.css, opening.css (T-082)
@@ -102,7 +102,7 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
 | `core.ts` `Input` | Maps key codes to 11 `Action`s. Keeps `down`, `padDown` and `pressed` sets, takes gamepad actions via `pad()`, tracks `usingPad` (`<html data-pad>`), calls `onAction` on presses, binds touch buttons (`bindButton`), and passes keys to the UI while `uiCapture` is set |
 | `gamepad.ts` | Standard-mapping Gamepad API reader (`readPads()`, `PadReader`, `padActions()`) and shared newest-listener `requestAnimationFrame` poller (`usePads()`, D-035) |
 | `rng.ts` | Seeded gameplay RNG (`Rng`, `createRng()` sfc32 + splitmix32 with 12 warm-up draws, `randomSeed()`, `parseSeed()`, `MAX_SEED`; Node-safe, T-011, D-014) |
-| `core.ts` `Renderer` | Integer-scaled canvas: the logical height targets 216 px (230 in portrait), the width is at most 560 px, and the height at most 270 px (300 in portrait). Draws atlas frames by key (`draw`, `drawFeet`), pre-tints frames, and draws glows |
+| `core.ts` `Renderer` | Integer-scaled canvas, sized from the game's frame (on a fixed Resolution the frame, not the window, T-083): the logical height targets 216 px (230 in portrait), the width is at most 560 px, and the height at most 270 px (300 in portrait). Draws atlas frames by key (`draw`, `drawFeet`), pre-tints frames, and draws glows |
 | `core.ts` `Particles` | A fixed-size pool (140 or 320) of typed particles |
 | `physics.ts` | `PHYS` (re-exported from `data/player.ts`), `moveBody()` (axis-separated tile collision with one-way platforms), `Cell` types, the `TileMap` interface |
 | `feel.ts` `Feel` | Hitstop, trauma-based screen shake (skipped while Screen shake is off or motion is reduced, checked every frame via `shakeAllowed()`) and slow motion |
@@ -273,7 +273,21 @@ update code and its defeat sequence still live in `Game` (TD-005).
   delegated listeners (`wireWidgets()`), and focus navigation (`focusables()`, `moveFocus()`, `stepControl()`,
   `stepTabs()`). A grid component waits for M2's inventory (TD-010).
 - **`pause.ts`** (T-009, D-034) renders the three pause views (`renderPause()`, `renderSettings()`, `renderControls()`)
-  and applies `g-change` setting updates (`applySettingChange()`).
+  and applies `g-change` setting updates (`applySettingChange()`); the Display tab's Fullscreen and Resolution go on
+  to `applyDisplayChange()` in `display.ts`.
+
+### Display: the game's frame and fullscreen (T-083, D-061)
+
+- `src/scripts/display.ts` lays out the game's frame (`.game-frame` in index.html, holding the title, the stage and
+  the toasts): on `resolution: 'auto'` it is the window; a size is laid out at that size in CSS pixels (on any density; the
+  renderer then counts those as its pixels) and scaled to fit the window (`fitFrame()`, pure and unit-tested), centred on black, with `<html data-resolution>`
+  set. The scale is CSS `zoom` where a run-time check (`zoomMapsPointer()`) finds standardized zoom, which puts the
+  canvas's on-screen box in the window's pixels the mouse's aim divides by (`<html data-frame-zoom>`); elsewhere a
+  transform. The frame is a size container, so the layout's breakpoints are `@container frame` queries and its
+  `cqw`/`cqh` units read the frame; the renderer's integer scaling reads the frame through `.g-viewport`. Touch
+  screens (a coarse primary pointer) always use Auto.
+- Fullscreen is a live switch (`requestFullscreen` / `exitFullscreen`), never stored, kept true by
+  `fullscreenchange` and resize; a refused request shows a note saying a click or a key press is needed.
 
 ## Audio
 
@@ -314,7 +328,7 @@ update code and its defeat sequence still live in `Game` (TD-005).
 | `yf:adventure:backup:replaced:<ISO>` | `startOver()` (`src/game/systems/save.ts`) | Timestamped untouched copy of a journey that New game replaced (T-047); the newest 3 kept (`pruneBackups()`, T-056) |
 | `yf:capes` | `systems/wardrobe.ts` | A JSON array of the cape ids bought at the Cloakwright's stall; outside the journey, so a New game keeps them (T-046) |
 | `yf:ach` | `scripts/achievements.ts` | A JSON array of unlocked achievement ids |
-| `yf:settings` | `scripts/settings.ts` | Player settings JSON (`SettingsV1`: four volumes, `screenShake`, `motion`) |
+| `yf:settings` | `scripts/settings.ts` | Player settings JSON (`SettingsV1`: four volumes, `screenShake`, `motion`, `resolution`: `'auto' \| '1280x720' \| '1600x900' \| '1920x1080'`, added in version 1 by T-083 and read as `'auto'` when missing) |
 | `yf:sound` | `scripts/settings.ts`, `scripts/sound.ts` | Legacy: `'off'` is a mute request, turned into master 0 at load and removed (stops new sounds at once) |
 | `yf:opening` | `src/main.ts`, `systems/opening.ts` (format: `systems/opening-state.ts`) | The opening film (T-082): `{"version":1,"seen":true,"captions":true}`. `seen` once it was shown; `captions`, the player's C. Outside the journey, so a New game keeps it; anything unreadable reads as not seen, captions on |
 
@@ -521,6 +535,9 @@ before content is built on it. Design: [design/DIGGING_AND_BUILDING.md](design/D
   place. That is exact for the dig site's tiles, but not for every theme: the crypt's back-wall pillars read their whole
   column, and Aurelheim's ledge posts and depth shading reach further (TD-040). Those areas are warded today.
 - **One save,** in browser storage.
+- **The game's frame needs container queries** (Chrome 105+, Safari 16+, Firefox 110+), since T-083 moved every
+  breakpoint to `@container frame`. A fixed Resolution scales by `zoom` only where it is standardized (Chrome 128+,
+  Firefox 126+), else by a transform; only headless Chrome was tested (D-061, `[VALIDATE]`).
 - **Canvas 2D on the main thread,** with no workers. T-012 measured every benchmark scene within budget on the
   development PC and with its CPU throttled 4× ([DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md#performance-baseline)),
   but not on real low-end hardware or the Steam Deck (`[VALIDATE]`,

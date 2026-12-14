@@ -10,6 +10,7 @@ before changing a system, so the change does not break something downstream. Mod
 src/main.ts
  ├─ src/game/systems/title.ts ── data/looks.ts, systems/save.ts (parseSave), systems/widgets.ts (esc)
  ├─ src/game/systems/pause.ts (renderSettings, applySettingChange) and systems/widgets.ts, for the title's panels
+ ├─ src/scripts/display.ts (initDisplay: the resolution frame and fullscreen, T-083) ── scripts/settings.ts
  ├─ src/game/systems/creator.ts ── systems/creator-view.ts, data/looks.ts, systems/look.ts, systems/widgets.ts,
  │                               engine/gamepad.ts, engine/core.ts (loadImage), generated/hero-look.ts, styles/creator.css
  │   └─ systems/creator-view.ts ── data/looks.ts, data/skills.ts, systems/widgets.ts (esc); no DOM (T-051)
@@ -44,7 +45,7 @@ src/main.ts
  │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts, systems/prompts.ts
  │       ├─ systems/prompts.ts (control names by device; no imports)
  │       ├─ systems/widgets.ts (menu list, slider, switch, choice, tabs, focus navigation)
- │       ├─ systems/pause.ts ── scripts/settings.ts, systems/panels.ts, systems/prompts.ts (types), systems/widgets.ts
+ │       ├─ systems/pause.ts ── scripts/settings.ts, scripts/display.ts (the Display tab's Fullscreen and Resolution, T-083), systems/panels.ts, systems/prompts.ts (types), systems/widgets.ts
  │       ├─ systems/save.ts (Save v2, SaveStore, SaveManager; no top-level browser globals; T-056)
  │       ├─ systems/edits.ts ── systems/chunks.ts (pure: a chunk's saved edits, hash and runs, T-056)
  │       ├─ scripts/settings.ts ── scripts/storage.ts
@@ -57,7 +58,7 @@ src/main.ts
  └─ engine/gamepad.ts, engine/rng.ts, scripts/settings.ts, scripts/sound.ts, scripts/achievements.ts, generated/ui-icons.ts, generated/art.ts
 scripts/build-art.ts ── scripts/art/*, scripts/lib/*, src/game/data/catalogue.ts (the item icons, T-065; scripts/art/dig.ts takes the ramps of scripts/art/icons/core.ts since T-063)  →  writes public/art/*, src/generated/*, public/favicon.svg
 scripts/smoke.ts, scripts/measure.ts, scripts/perf.ts ── scripts/lib/cdp.ts (headless Chromium/Edge over CDP)
-tests/*.test.ts (incl. rng.test.ts) ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, engine/gamepad.ts, engine/rng.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/traps.ts, systems/arena.ts, systems/area.ts, systems/render.ts, systems/camera.ts, systems/chunks.ts, systems/prompts.ts, systems/save.ts, scripts/settings.ts, scripts/sound.ts, generated/atlas.ts, scripts/lib/png-decode.ts
+tests/*.test.ts (incl. rng.test.ts) ── data/*, combat/registry.ts, combat/foes.ts, aurelheim/*, world/crypt.ts, world/areas.ts (via url.ts shim), engine/physics.ts, engine/feel.ts, engine/gamepad.ts, engine/rng.ts, systems/player.ts, systems/combat.ts, systems/pickups.ts, systems/traps.ts, systems/arena.ts, systems/area.ts, systems/render.ts, systems/camera.ts, systems/chunks.ts, systems/prompts.ts, systems/save.ts, scripts/settings.ts, scripts/display.ts (display.test.ts, T-083), scripts/sound.ts, generated/atlas.ts, scripts/lib/png-decode.ts
 ```
 
 **Boundaries that hold today:**
@@ -198,6 +199,7 @@ also need digging and placing, quests and the item model. Descent assembly (orde
 | Node 24 | Art build and tests (native TypeScript) | `[IMPLEMENTED]`. An older Node cannot run the scripts |
 | Vite 8, TypeScript 6, `@types/node` | Dev server, bundling, type checking | `[IMPLEMENTED]` dev dependencies |
 | Canvas 2D, WebAudio, `localStorage`, `ResizeObserver`, `matchMedia`, Pointer Events | The game at runtime | `[IMPLEMENTED]`. Browsers other than Chromium are untested (`[VALIDATE]`) |
+| Fullscreen API, CSS container queries, CSS `zoom` | Settings → Display (T-083, D-061): the Fullscreen switch; the game's frame, whose breakpoints read the frame (`@container frame`, `cqw`/`cqh`); a fixed Resolution scaled by `zoom` where a run-time check finds standardized zoom (Chrome 128+, Firefox 126+), else by a transform | `[IMPLEMENTED]`, tested in headless Chrome only. Container queries need Chrome 105+, Safari 16+, Firefox 110+ `[LIMITATION]`; Firefox, Safari and legacy-zoom browsers `[VALIDATE]` |
 | Gamepad API | Controller support | `[IMPLEMENTED]` T-010 (D-035; real controller `[VALIDATE]`) |
 | Electron (candidate) and steamworks.js (candidate) | Desktop build, achievements, Steam Cloud | `[PROPOSED]` (D-013). Spike in M3, integration in M9 |
 | Fonts: Jersey 10, Pixel Operator, Alegreya Sans | UI and text | `[IMPLEMENTED]` self-hosted woff2. Licences recorded and shipped in `public/licenses/` (T-020, [production/ASSET_MANAGEMENT.md](production/ASSET_MANAGEMENT.md#licences-and-provenance)) |

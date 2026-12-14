@@ -9,31 +9,34 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <!-- Title screen and main menu (T-047, D-037): the game starts from here, and "Return to title" (in the pause
-         menu or on the map) comes back to it. [data-start] is Continue with a journey, else New game. -->
-    <main class="title-screen" data-title>
-      <span class="title-fire" aria-hidden="true"></span>
-      <h1 class="title-name">Tale of Feiliheim</h1>
-      <nav class="title-menu" aria-label="Main menu" data-title-menu>
-        <button type="button" class="btn btn--primary" data-start autofocus>New game</button>
-        <p class="title-save" data-title-save hidden></p>
-        <button type="button" class="btn" data-new-game hidden>New game</button>
-        <button type="button" class="btn" data-title-settings>Settings</button>
-        <button type="button" class="btn" data-title-opening>Watch the opening</button>
-        <button type="button" class="btn" data-title-credits>Credits</button>
-      </nav>
-    </main>
+    <!-- The game's frame (T-083, D-061): the window on Auto, else the chosen resolution scaled to fit (src/scripts/display.ts). -->
+    <div class="game-frame" data-game-frame>
+      <!-- Title screen and main menu (T-047, D-037): the game starts from here, and "Return to title" (in the pause
+           menu or on the map) comes back to it. [data-start] is Continue with a journey, else New game. -->
+      <main class="title-screen" data-title>
+        <span class="title-fire" aria-hidden="true"></span>
+        <h1 class="title-name">Tale of Feiliheim</h1>
+        <nav class="title-menu" aria-label="Main menu" data-title-menu>
+          <button type="button" class="btn btn--primary" data-start autofocus>New game</button>
+          <p class="title-save" data-title-save hidden></p>
+          <button type="button" class="btn" data-new-game hidden>New game</button>
+          <button type="button" class="btn" data-title-settings>Settings</button>
+          <button type="button" class="btn" data-title-opening>Watch the opening</button>
+          <button type="button" class="btn" data-title-credits>Credits</button>
+        </nav>
+      </main>
 
-    <!-- The stage the game mounts into (the portfolio's Adventure Mode overlay). -->
-    <div class="adventure" id="adventure" role="dialog" aria-modal="true" aria-label="Tale of Feiliheim" hidden>
-      <div class="adv-loading" data-adv-loading>
-        <span class="adv-loading-fire" aria-hidden="true"></span>
-        <p>Lighting the torches…</p>
+      <!-- The stage the game mounts into (the portfolio's Adventure Mode overlay). -->
+      <div class="adventure" id="adventure" role="dialog" aria-modal="true" aria-label="Tale of Feiliheim" hidden>
+        <div class="adv-loading" data-adv-loading>
+          <span class="adv-loading-fire" aria-hidden="true"></span>
+          <p>Lighting the torches…</p>
+        </div>
+        <div class="adv-stage" data-adv-stage></div>
       </div>
-      <div class="adv-stage" data-adv-stage></div>
-    </div>
 
-    <div class="toasts" data-toasts aria-live="polite" aria-atomic="false"></div>
+      <div class="toasts" data-toasts aria-live="polite" aria-atomic="false"></div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

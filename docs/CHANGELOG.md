@@ -4,6 +4,47 @@ What changed, newest first. Every session that changes the project adds an entry
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
 
+## 2026-12-14: Fullscreen and resolution in Settings (T-083, D-061)
+
+### Added
+
+- Settings → Display (the pause menu's and the title's): **Fullscreen**, a switch that asks the browser for fullscreen
+  and follows it (Esc from the browser turns it Off; in F11 fullscreen it shows On and says to leave with the browser's own fullscreen key; hidden
+  where the page cannot go fullscreen), never stored; and **Resolution**: Auto · 1280 × 720 · 1600 × 900 ·
+  1920 × 1080, stored as `resolution` in `yf:settings` (version 1; older settings read as Auto). Not offered on
+  touch screens, which always fill the screen.
+- `src/scripts/display.ts`: the pure `fitFrame()` and `resolutionSize()`, and the live frame and fullscreen code;
+  `tests/display.test.ts`; smoke step 15.
+
+### Changed
+
+- The title, the stage and the toasts sit in one frame, `.game-frame` in index.html: the window on Auto, else the chosen
+  size zoomed to fit, centred on black (a transform where a run-time check finds no standardized zoom). The layout's breakpoints are
+  `@container frame` queries and its `vw`/`vh` are `cqw`/`cqh` (base.css, tokens.css, game.css, creator.css,
+  opening.css), so they read the frame; on Auto it is the window, as before.
+- `toggle()` can be shown disabled (`aria-disabled`), and the arrows no longer flip a disabled switch.
+
+### Fixed (from the review)
+
+- Zoom is used only where a run-time check finds standardized zoom; legacy zoom (Chrome 105–127) passed
+  `@supports` but would have thrown the mouse's aim off by the fit scale, and now takes the transform.
+- The bars around a fixed size are black (#000 on html; they were #08090d).
+- A refused fullscreen request (a gamepad press, which browsers do not count as a gesture) says
+  "Fullscreen needs a mouse click or a key press (or F11)"; the F11 note is worded for every system.
+- Docs: R-V1's bend under a fixed size recorded (`[LIMITATION]`, Q-019), TD-046, T-084 proposed, a feature doc,
+  SYSTEM_DEPENDENCIES and TECHNICAL_ARCHITECTURE brought up to date.
+
+### Verified
+
+- `npm run check` clean, `npm test` 412/412 (new `tests/display.test.ts` 8, `tests/settings.test.ts` +2), build OK,
+  smoke 15/15 (27.9 s; new step 15), `measure` exact, and a headless playtest (48 checks at 1600 × 900,
+  1280 × 720, 1600 × 720, 1600 × 900 at 2× and a 360 × 640 touch phone). Screenshots under 1280 × 720 in a
+  1600 × 900 window: title, Settings, creator (no scrolling), play, bag, pause, the opening film.
+- After the review: `npm run check` clean, `npm test` 413/413, build OK, smoke 15/15 (27.7 s), `measure` exact,
+  `npm run perf` exit 0 with every scene within budget, and a headless playtest of 67 checks (the mouse's tile exact
+  under zoom and under a forced transform, the bars black in pixels, the refusal note). `[VALIDATE]`: the gesture rule and Esc with a real keyboard, Firefox and Safari, a
+  real phone, a high-density screen.
+
 ## 2026-12-14: The opening film (T-082)
 
 ### Added

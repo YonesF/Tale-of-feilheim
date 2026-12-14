@@ -293,7 +293,8 @@ export class Renderer {
    * world's height: a taller view would only show empty space above the vault.
    */
   resize(cssW: number, cssH: number, portrait: boolean, maxH = Infinity): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    // A fixed Resolution (T-083, D-061) is laid out in CSS pixels and scaled to the screen: count those as its pixels.
+    const dpr = document.documentElement.hasAttribute('data-resolution') ? 1 : Math.min(window.devicePixelRatio || 1, 3);
     const devW = Math.max(1, Math.floor(cssW * dpr));
     const devH = Math.max(1, Math.floor(cssH * dpr));
     const targetH = portrait ? 230 : 216;

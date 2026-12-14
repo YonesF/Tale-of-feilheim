@@ -8,7 +8,7 @@
  * failed resource load.
  */
 import { readFileSync } from 'node:fs';
-import { OPENING_SEEN, sleep, withBrowserSession, type BrowserSession } from './lib/cdp.ts';
+import { OPENING_SEEN, beginFromTitle, sleep, withBrowserSession, type BrowserSession } from './lib/cdp.ts';
 import { parseVtt } from '../src/game/systems/opening-state.ts';
 
 const TOTAL_BUDGET_MS = 60_000;
@@ -31,7 +31,7 @@ async function run(): Promise<void> {
       const detail = await fn();
       assertNoErrors(label);
       const suffix = detail ? ` (${detail})` : '';
-      console.log(`  [${index}/14] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
+      console.log(`  [${index}/15] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
     };
 
     console.log(`smoke: ${baseUrl} (${browserPath})`);
@@ -1913,12 +1913,71 @@ async function run(): Promise<void> {
       return `muted, "${first.text.slice(0, 20)}…" at ${first.start} s, outside pause held, text mode, Esc into the kneel, keyboard replay, Watch or Skip`;
     });
 
+    // 15. Display settings (T-083, D-061): Fullscreen and Resolution in Settings; a fixed resolution lays the whole game
+    // out at that size and scales it to fit, and the mouse still finds the right spot on the canvas.
+    await step(15, 'Display settings: Fullscreen and Resolution, the frame fits, the mouse maps exactly', async () => {
+      const expect = (ok: boolean, what: string) => {
+        if (!ok) throw new Error(what);
+      };
+      const centre = (selector: string) =>
+        cdp.evaluate<{ x: number; y: number }>(`(() => { const b = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+      const mouseClick = async (selector: string) => {
+        const p = await centre(selector);
+        for (const type of ['mousePressed', 'mouseReleased']) await cdp.send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 });
+      };
+      await cdp.evaluate<void>(`(window.__game?.exit(), localStorage.removeItem('yf:settings'))`);
+      await cdp.send('Page.navigate', { url: baseUrl });
+      await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-title-settings]'))`, 'title for display settings');
+      await mouseClick('[data-title-settings]');
+      await mouseClick('[data-title-panel] [data-tab="display"]');
+      const fields = await cdp.evaluate<string>(`[...document.querySelectorAll('[data-title-panel] .g-field-label')].map((e) => e.textContent).join()`);
+      expect(fields.endsWith('Screen shake,Reduced motion,Fullscreen,Resolution'), `Display shows ${fields}`);
+      const win = await cdp.evaluate<{ w: number; h: number }>(`({ w: innerWidth, h: innerHeight })`);
+      await mouseClick('[data-setting="resolution"] [data-value="1280x720"]');
+      const frame = () =>
+        cdp.evaluate<{ res: string | null; lw: number; lh: number; x: number; y: number; w: number; h: number }>(`(() => {
+          const f = document.querySelector('[data-game-frame]'), b = f.getBoundingClientRect();
+          return { res: document.documentElement.dataset.resolution ?? null, lw: f.offsetWidth, lh: f.offsetHeight, x: b.left, y: b.top, w: b.width, h: b.height };
+        })()`);
+      const k = Math.min(win.w / 1280, win.h / 720);
+      let f = await frame();
+      const fits = (a: number, b: number) => Math.abs(a - b) <= 1;
+      expect(
+        f.res === '1280x720' && f.lw === 1280 && f.lh === 720 && fits(f.w, 1280 * k) && fits(f.h, 720 * k) && fits(f.x, (win.w - f.w) / 2) && fits(f.y, (win.h - f.h) / 2),
+        `1280 × 720 in ${win.w} × ${win.h}: ${JSON.stringify(f)}`,
+      );
+      expect(JSON.parse((await cdp.evaluate<string>(`localStorage.getItem('yf:settings')`)) ?? '{}').resolution === '1280x720', 'the resolution was not stored');
+      await cdp.evaluate<void>(`document.querySelector('[data-title-panel] [data-pause="back"]').click()`);
+      await beginFromTitle(cdp, waitFor);
+      await waitFor(`Boolean(window.__game) && Boolean(document.querySelector('[data-adv-loading]')?.hidden)`, 'the game under 1280 × 720');
+      const r = await cdp.evaluate<{ s: number; w: number; h: number }>(`({ s: __game.r.scale, w: __game.r.w, h: __game.r.h })`);
+      expect(r.s === 3 && r.w === 426 && r.h === 240, `the renderer did not work from 1280 × 720: ${JSON.stringify(r)}`);
+      // A point on the canvas, found from the frame's own numbers (not the canvas's client rect), reads back exactly.
+      const at = await cdp.evaluate<{ x: number; y: number; vx: number; vy: number }>(`(() => {
+        const fr = document.querySelector('[data-game-frame]'), c = __game.r.canvas, b = fr.getBoundingClientRect(), k = b.width / fr.offsetWidth;
+        let ox = 0, oy = 0; for (let e = c; e && e !== fr; e = e.offsetParent) { ox += e.offsetLeft; oy += e.offsetTop; }
+        const vx = 123.4, vy = 87.6, sx = parseFloat(c.style.width) / __game.r.w, sy = parseFloat(c.style.height) / __game.r.h;
+        return { vx, vy, x: b.left + k * (ox + vx * sx), y: b.top + k * (oy + vy * sy) };
+      })()`);
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
+      await waitFor(`Boolean(window.__game.pointer)`, 'the pointer over the canvas');
+      const got = await cdp.evaluate<{ x: number; y: number }>(`window.__game.pointer`);
+      expect(Math.abs(got.x - at.vx) < 0.2 && Math.abs(got.y - at.vy) < 0.2, `the mouse at view (${at.vx}, ${at.vy}) read as (${got.x}, ${got.y})`);
+      // Back to Auto: the frame is the window again.
+      await cdp.evaluate<void>(`(window.__game.exit(), localStorage.removeItem('yf:settings'))`);
+      await cdp.send('Page.navigate', { url: baseUrl });
+      await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'title on Auto');
+      f = await frame();
+      expect(f.res === null && f.w === win.w && f.h === win.h, `Auto: ${JSON.stringify(f)}`);
+      return `frame ${f.w} × ${f.h} on Auto, 1280 × 720 scaled by ${k.toFixed(3)}, renderer 3× 426 × 240, mouse exact`;
+    });
+
 
     const elapsed = Date.now() - startedAt;
     if (elapsed > TOTAL_BUDGET_MS) {
       throw new Error(`Smoke test exceeded ${TOTAL_BUDGET_MS} ms budget (${elapsed} ms).`);
     }
-    console.log(`smoke: 14/14 passed in ${(elapsed / 1000).toFixed(2)} s`);
+    console.log(`smoke: 15/15 passed in ${(elapsed / 1000).toFixed(2)} s`);
   });
 }
 

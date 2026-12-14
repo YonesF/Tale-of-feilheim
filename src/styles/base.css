@@ -29,8 +29,8 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
-@media (min-width: 1024px) {
-  body {
+@container frame (min-width: 1024px) {
+  :where(.game-frame > *) {
     font-size: 1.125rem;
   }
 }
@@ -140,7 +140,7 @@ button {
 }
 /* Smallest phones: long chapter names wrap, and a trailing diamond would be
    stranded at the far edge, so the label keeps only its leading one. */
-@media (max-width: 374px) {
+@container frame (max-width: 374px) {
   .kicker {
     letter-spacing: 0.06em;
     text-wrap: balance;
@@ -401,7 +401,7 @@ button {
   width: 20px;
   height: 20px;
 }
-@media (max-width: 639px) {
+@container frame (max-width: 639px) {
   .btn {
     --u: 2px;
   }
@@ -549,6 +549,48 @@ button {
   transition-duration: 0.01ms !important;
 }
 
+/* ── The game's frame (T-083, D-061) ──────────────────────────────────── */
+/* Everything the game shows lives in it. On Auto it is the window. With a fixed resolution it is laid out at that
+   size (src/scripts/display.ts sets the variables) and scaled to fit, centred on black. It is a size container, so the
+   breakpoints (@container frame) and the cqw/cqh units read the frame, never the window; layout containment makes it
+   the box the fixed-position screens inside it fill. */
+.game-frame {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  container: frame / size;
+  /* container-type alone did not hold position: fixed under zoom (Chrome): the stage then took the window's size. */
+  contain: layout;
+}
+:root[data-resolution] {
+  /* The 2200 px type step reads the window; a fixed frame is at most 1920 px wide at 100 % zoom. */
+  font-size: 100%;
+  /* The bars. On html, not body: body is 0 px tall (the frame is fixed) and html's own background fills the page. */
+  background: #000;
+}
+:root[data-resolution] .game-frame {
+  inset: auto;
+  top: 0;
+  left: 0;
+  width: var(--frame-w);
+  height: var(--frame-h);
+  transform: translate(var(--frame-x), var(--frame-y)) scale(var(--frame-scale));
+  transform-origin: 0 0;
+}
+/* Where zoom works (display.ts measures it once and sets data-frame-zoom) it replaces the transform: the page is laid
+   out and painted at the final size, so the canvas goes from its art pixels to the screen in one nearest-neighbour
+   step (a transform blends a column at each art pixel's edge when the fit is not a whole number) and the text is set
+   at its real size. The frame's own lengths are zoomed
+   too, so its offset is given in its own pixels (--frame-zx, --frame-zy: the offset over the scale). A browser with
+   legacy zoom (Chrome before 128) passes @supports but measures a zoomed canvas in the wrong pixels, which would
+   throw the mouse's aim off, so the check is made at run time and not by @supports. */
+:root[data-resolution][data-frame-zoom] .game-frame {
+  top: var(--frame-zy);
+  left: var(--frame-zx);
+  transform: none;
+  zoom: var(--frame-scale);
+}
+
 /* ── The stage the game mounts into (the portfolio's AdventureShell.astro) ── */
 .adventure {
   position: fixed;
@@ -627,7 +669,7 @@ button {
   image-rendering: pixelated;
   animation: title-drift 480s linear infinite;
 }
-@media (min-height: 820px) {
+@container frame (min-height: 820px) {
   .title-screen::before {
     --tw: 2880px;
     --th: 810px;

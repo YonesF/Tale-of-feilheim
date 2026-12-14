@@ -251,7 +251,7 @@ and others).
 | --- | --- | --- |
 | Start your adventure | M1 (T-045) `[IMPLEMENTED]` | Class and appearance choices with an enlarged preview; first adventure only (D-036) |
 | Pause menu | M1 (T-009) `[IMPLEMENTED]` | Resume · Settings · Controls · Return to title (D-034) |
-| Settings | M1 basic `[IMPLEMENTED]` (T-009), M8 full | M1: four audio volumes, screen shake on/off and the reduced motion override (`System` / `On` / `Off`) (D-034). Later (M8): text size, display, resolution, fullscreen (desktop), key rebinding |
+| Settings | M1 basic `[IMPLEMENTED]` (T-009, T-083), M8 full | M1: four audio volumes, screen shake on/off and the reduced motion override (`System` / `On` / `Off`) (D-034); in the browser, Fullscreen (live, never stored) and Resolution (Auto · 1280 × 720 · 1600 × 900 · 1920 × 1080; Auto only on touch) (T-083, D-061). Later (M8): text size, key rebinding; native window modes in the desktop wrapper (D-013) |
 | Main menu | M1 (T-047) `[IMPLEMENTED]`, slots M2 | Continue · New game · Settings · Watch the opening · Credits replace the single Begin button (D-037; the film's item T-082); save slots in M2 |
 | Inventory and equipment | M2 | [../design/INVENTORY_SYSTEM.md](../design/INVENTORY_SYSTEM.md) |
 | Shop, Blacksmith | M2 | Buy, sell, upgrade, compare |

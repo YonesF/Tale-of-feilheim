@@ -1,5 +1,6 @@
 /**
- * Player settings (T-009, D-034): the four volumes, screen shake and the reduced motion override.
+ * Player settings (T-009, D-034): the four volumes, screen shake, the reduced motion override and the
+ * resolution (T-083, D-061).
  * Stored as JSON under yf:settings, apart from the adventure save. Everything above "The live
  * settings of this page" is pure, so Node tests import it without a browser.
  */
@@ -7,6 +8,9 @@ import { store } from './storage.ts';
 
 export type MotionMode = 'system' | 'reduce' | 'full';
 export type VolumeChannel = 'master' | 'music' | 'effects' | 'ambience';
+/** 'auto' fills the window; a size is the game's frame in screen pixels, scaled to fit (T-083, src/scripts/display.ts). */
+export type Resolution = 'auto' | '1280x720' | '1600x900' | '1920x1080';
+export const RESOLUTIONS: readonly Resolution[] = ['auto', '1280x720', '1600x900', '1920x1080'];
 
 export interface SettingsV1 {
   version: 1;
@@ -14,6 +18,8 @@ export interface SettingsV1 {
   volume: Record<VolumeChannel, number>;
   screenShake: boolean;
   motion: MotionMode;
+  /** Added by T-083 within version 1: settings stored before it simply lack it and read as 'auto'. */
+  resolution: Resolution;
 }
 
 /** The storage this module needs; `store` from storage.ts in the game, a Map in tests. */
@@ -32,7 +38,13 @@ export const LEGACY_SOUND_KEY = 'sound';
 export const VOLUME_CHANNELS: readonly VolumeChannel[] = ['master', 'music', 'effects', 'ambience'];
 
 export function defaultSettings(): SettingsV1 {
-  return { version: 1, volume: { master: 100, music: 100, effects: 100, ambience: 100 }, screenShake: true, motion: 'system' };
+  return {
+    version: 1,
+    volume: { master: 100, music: 100, effects: 100, ambience: 100 },
+    screenShake: true,
+    motion: 'system',
+    resolution: 'auto',
+  };
 }
 
 const percent = (v: unknown, fallback: number): number =>
@@ -66,6 +78,7 @@ export function parseSettings(raw: string | null): { settings: SettingsV1; writa
       },
       screenShake: typeof r.screenShake === 'boolean' ? r.screenShake : d.screenShake,
       motion: r.motion === 'system' || r.motion === 'reduce' || r.motion === 'full' ? r.motion : d.motion,
+      resolution: RESOLUTIONS.includes(r.resolution as Resolution) ? (r.resolution as Resolution) : d.resolution,
     },
     writable: true,
   };

@@ -66,7 +66,7 @@
   --fs-label: 0.875rem; /* 14px: eyebrows, tags, badges, field labels */
   --fs-meta: 0.9375rem; /* 15px: dates, handles, notes, captions */
   --ls-label: 0.08em; /* tracking for uppercase pixel labels */
-  --fs-h2: clamp(2.75rem, 1.9rem + 2.4vw, 4rem); /* section titles, 44–64px */
+  --fs-h2: clamp(2.75rem, 1.9rem + 2.4cqw, 4rem); /* section titles, 44–64px */
 
   /* One art pixel in CSS pixels. Everything pixel-art scales by it. */
   --px: 2px;
@@ -89,26 +89,27 @@
   --z-loader: 200;
 }
 
-/* The smallest phones (320–374px) keep 4px more line length per side. */
-@media (max-width: 374px) {
-  :root {
+/* The steps read the game's frame (T-083, D-061: the window on Auto), so they are set on the frame's children.
+   The smallest phones (320–374px) keep 4px more line length per side. */
+@container frame (max-width: 374px) {
+  :where(.game-frame > *) {
     --gutter: 16px;
   }
 }
-@media (min-width: 720px) {
-  :root {
+@container frame (min-width: 720px) {
+  :where(.game-frame > *) {
     --gutter: 32px;
   }
 }
-@media (min-width: 1024px) {
-  :root {
+@container frame (min-width: 1024px) {
+  :where(.game-frame > *) {
     --px: 3px;
     --gutter: 44px;
     --header-h: 72px;
   }
 }
-@media (min-width: 2200px) {
-  :root {
+@container frame (min-width: 2200px) {
+  :where(.game-frame > *) {
     --px: 4px;
     --max: 1480px;
   }

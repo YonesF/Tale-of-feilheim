@@ -77,7 +77,7 @@ Under D-043 the realms are the regions and strata of one far larger Feilheim; th
 
 | ID | Rule | Source |
 | --- | --- | --- |
-| R-V1 | Pixel-perfect integer scaling. No smoothing, no sub-pixel art | `[IMPLEMENTED]` `Renderer` |
+| R-V1 | Pixel-perfect integer scaling. No smoothing, no sub-pixel art | `[IMPLEMENTED]` `Renderer`; `[LIMITATION]` a fixed Resolution (D-061) in a window that is not a whole multiple of it adds a fractional nearest-neighbour scale on top (uneven 3/4-pixel runs, no blending); Auto keeps R-V1 exactly. For the owner: [Q-019](DECISION_LOG.md#open-questions) |
 | R-V2 | One controlled palette per realm. New colours go through the palette files | `[IMPLEMENTED]` `scripts/art/palette.ts`, `scripts/art/aurelheim-palette.ts` |
 | R-V3 | UI uses the stone and gold frames, pixel fonts for labels, Alegreya Sans for reading text | `[IMPLEMENTED]` |
 | R-V4 | Reduced motion (from the device setting or the Settings override) is respected: no screen shake, and Screen shake can also be turned off on its own; hitstop and slow motion stay because they carry no motion | `[IMPLEMENTED]` `scripts/settings.ts` (`shakeAllowed()`), `engine/feel.ts` |

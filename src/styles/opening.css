@@ -112,7 +112,7 @@
 }
 /* On a screen taller than it is wide the letterboxed picture leaves a black band above it (at least 175 px):
    the bar sits there, over the black, so it never covers the picture's titles. */
-@media (max-aspect-ratio: 1/1) {
+@container frame (max-aspect-ratio: 1/1) {
   .op-bar {
     top: auto;
     bottom: calc(100% + 12px);
@@ -138,7 +138,7 @@
 .op-skip .px-icon {
   margin-right: -4px;
 }
-@media (max-width: 640px) {
+@container frame (max-width: 640px) {
   .op-keys {
     display: none;
   }
@@ -163,7 +163,7 @@
 }
 .op-card-title {
   margin: 0;
-  font: 400 clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem) / 1 var(--font-display);
+  font: 400 clamp(1.75rem, 1.2rem + 1.6cqw, 2.5rem) / 1 var(--font-display);
   color: var(--parchment);
   text-shadow: 0 2px 0 rgba(8, 9, 13, 0.6);
 }

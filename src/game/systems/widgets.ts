@@ -70,11 +70,12 @@ export function slider(o: { name: string; label: string; value: number; min?: nu
 }
 
 // ── Switch ──────────────────────────────────────────────────────────────
-export function toggle(o: { name: string; label: string; on: boolean; note?: string }): string {
+/** `disabled`: shown but not changeable (aria-disabled), as Fullscreen while the browser's own F11 fullscreen is on. */
+export function toggle(o: { name: string; label: string; on: boolean; note?: string; disabled?: boolean }): string {
   const id = `g-w-${o.name.replace(/\W/g, '-')}`;
   return `<div class="g-field">
     <span class="g-field-label" id="${id}-l">${esc(o.label)}</span>
-    <button type="button" class="btn btn--sm g-switch" role="switch" aria-checked="${o.on}" aria-labelledby="${id}-l" data-setting="${esc(o.name)}"><span class="g-switch-text">${o.on ? 'On' : 'Off'}</span></button>
+    <button type="button" class="btn btn--sm g-switch" role="switch" aria-checked="${o.on}" aria-labelledby="${id}-l"${o.disabled ? ' aria-disabled="true"' : ''} data-setting="${esc(o.name)}"><span class="g-switch-text">${o.on ? 'On' : 'Off'}</span></button>
     ${o.note ? `<p class="g-faint g-field-note">${esc(o.note)}</p>` : ''}
   </div>`;
 }
@@ -161,7 +162,7 @@ export function stepControl(el: HTMLElement, dir: 1 | -1): boolean {
     return true;
   }
   if (el.getAttribute('role') === 'switch') {
-    setSwitch(el, dir > 0);
+    if (el.getAttribute('aria-disabled') !== 'true') setSwitch(el, dir > 0);
     return true;
   }
   const own = el.getAttribute('role');

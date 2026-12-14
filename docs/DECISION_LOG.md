@@ -72,6 +72,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-056 | 2026-12-12 | The dig cursor stays on the mouse's tile within reach, aims toward the mouse past it, and shows only where it means something, as pixel corners (T-073) | Claude's call, on the owner's report |
 | D-055 | 2026-12-12 | Every word in the pixel type, and the world behind the title screen (T-070) | Claude's call under D-053 |
 | D-054 | 2026-12-12 | The Wildlands: the surface world joined east of the town by the East Road, 1280 × 112 tiles in the kingdom's art, three biomes (the Reach, the Ashwood, Frostfell) (T-069) | Claude's call under D-053 |
+| D-061 | 2026-12-14 | Display settings in the browser: a Fullscreen switch (live, never stored) and a Resolution choice (Auto · 1280 × 720 · 1600 × 900 · 1920 × 1080, stored in `yf:settings`) that lays the whole game out in one frame at that size and scales it to fit, centred on black; Auto is the old behaviour, and touch screens always use Auto (T-083) | The owner's request; implemented (T-083) |
 | D-060 | 2026-12-13 | An opening film before the first adventure: *The Fall of the Golden Crown*, about 95 s, narrated, drawn in code as painted anime tableaux (not the game's pixel art), played once after the creator's Begin, with skip, pause, captions, a text fallback and a replay from the title (answers Q-012 for the film) | The owner's call; implemented (T-082) |
 | D-059 | 2026-12-13 | The Warding Bell turns hazards' blows too, for Tolls and its ward heart (answers Q-018) | The owner's call; implemented (T-077's code, pinned by a test in T-081) |
 | D-058 | 2026-12-12 | Growth by XP and levels, and the skill tree: XP from foes, digging, ore and discoveries; a skill point per level and per boss; the four class skills are the tree's roots; respec costs souls; Save v3 (supersedes D-022, answers Q-016) | The owner's call; step A implemented (T-075), steps B and C approved (T-076, T-077) |
@@ -1456,6 +1457,62 @@ The places stay; the portfolio panels go.
   WebM and MP4 playback must be checked in the M3 desktop wrapper and on the Steam Deck [VALIDATE]. The credits name
   the film's third-party assets (`cinematics/fall-of-the-golden-crown/CREDITS`).
 
+### D-061: Display settings in the browser: fullscreen and resolution (owner, 2026-12-14)
+
+- **Approval:** the owner's request of 2026-12-14, "Add option for full screen in the settings and resolution".
+- **What:** Settings → Display (the pause menu's and the title's) gains two controls after Reduced motion
+  (`src/scripts/display.ts`, `src/game/systems/pause.ts`):
+  - **Fullscreen**, a switch. It is live and never stored, since browsers enter fullscreen only from a user gesture:
+    On asks for `requestFullscreen({ navigationUI: 'hide' })` on the page, Off leaves it. It follows the browser
+    (`fullscreenchange`, and a resize check): leaving by the browser's Esc turns it Off. While the browser itself is
+    in F11 fullscreen it shows On, cannot be changed and says to leave with the browser's own fullscreen key (F11;
+    worded for every system, as a Mac's key differs). A refusal leaves it Off without a console error and says
+    "Fullscreen needs a mouse click or a key press (or F11)": a gamepad press is read by polling, which browsers do
+    not count as a gesture, so from a pad the request is refused (traced from the HTML spec, not reproduced: headless
+    Chrome's fullscreen grant lifts the gesture rule) `[LIMITATION]` `[VALIDATE]`. It is not shown where the page cannot go fullscreen (`document.fullscreenEnabled` false, e.g. an
+    iPhone).
+  - **Resolution**: Auto · 1280 × 720 · 1600 × 900 · 1920 × 1080, stored as `resolution` in `SettingsV1`
+    (version stays 1: settings stored before simply lack the field and read as Auto, as the file reads every field
+    with its default). Auto is today's behaviour: the game fills the window. A size lays the whole game out at that
+    size in screen pixels (CSS size = size / `devicePixelRatio`) and scales it uniformly to fit the window, centred,
+    16:9, with black around it.
+- **One frame for the whole game:** the title screen, the creator, the opening film, the play view with its HUD and
+  panels, and the toasts live in `.game-frame` (index.html), so the title and the creator follow the resolution too.
+  The frame is a size container: the layout's breakpoints became `@container frame` queries and its `vw`/`vh`
+  units `cqw`/`cqh`, so they read the frame and not the window (on Auto the frame is the window, so nothing changes).
+  The renderer's integer scaling works from the frame's size (1280 × 720 → 3×, a 426 × 240 view; 1920 × 1080 → 5×,
+  384 × 216).
+- **Scaling:** where CSS `zoom` measures a zoomed box in the window's pixels the frame is zoomed, so the page is laid
+  out and painted at its final size and the canvas reaches the screen in one nearest-neighbour step: at 1280 × 720 in
+  a 1600 × 900 window an art pixel is 3 or 4 screen pixels, never blended (measured in headless Chrome; other
+  browsers `[VALIDATE]`). A transform blended a column at every art pixel's edge (also measured in headless Chrome),
+  so it is only the fallback. The choice is made at run time (`zoomMapsPointer()`: a 10 px box inside `zoom: 2`
+  must measure 20), not by `@supports (zoom)`: legacy zoom (Chrome 105–127, perhaps Safari) passes `@supports` but
+  reports a zoomed canvas's box in unzoomed pixels, which would throw the mouse's aim off by the fit scale. The
+  mouse's aim reads the canvas's on-screen box (game.ts), so it stays exact under either path: tested in headless
+  Chrome under zoom and with the transform forced; legacy-zoom browsers were not available `[VALIDATE]`.
+- **Integer scaling (R-V1) `[LIMITATION]`:** on Auto the art stays integer scaled. A fixed size whose window is not a
+  whole multiple of it scales the canvas by a fraction on top of the renderer's whole number: nearest-neighbour, no
+  smoothing, but uneven runs (3 or 4 screen pixels per art pixel at 1280 × 720 in 1600 × 900). This bends R-V1 for
+  the player who picks such a size; the owner is asked to confirm it ([Q-019](#open-questions)).
+- **Density:** the size is in CSS pixels, so 1280 × 720 lays out as a 1280 × 720 window on any screen and the renderer
+  counts the frame's CSS pixels as its own (`Renderer.resize()` uses a density of 1 while `<html data-resolution>` is
+  set). The first build divided by `devicePixelRatio`, which gave a 2× screen a 640 × 360 frame with the phone-width
+  layout inside it; that half of Q-019 was settled this way on 2026-12-14 (the lead's call, so the layout and the
+  amount of world shown are the same for a size on every screen).
+- **Touch:** on a coarse primary pointer (phones, tablets) Resolution is not offered and a stored size is not applied:
+  Auto only, so a phone is never letterboxed.
+- **Later:** the desktop wrapper (D-013, M3 spike, M9) maps these to native window modes (fullscreen, borderless,
+  windowed sizes) `[PROPOSED]`.
+- **Watch:** `[VALIDATE]` in real browsers: the gesture rule and Esc with a real keyboard (headless Chrome needs a
+  DevTools grant for fullscreen, which also lifts the gesture rule; there a DevTools Esc left fullscreen and once
+  reached the page too, closing the title's Settings, which is what Esc does there anyway), Firefox and Safari (zoom),
+  a real phone, a high-density laptop. Container queries need Chrome 105+, Safari 16+, Firefox 110+ `[LIMITATION]`.
+- **Limitations:** an older build that rewrites `yf:settings` drops `resolution`, so it reads as Auto again
+  `[LIMITATION]`. The F11 note or the refusal note adds a line that makes the Display tab scroll by about one line at
+  1280 × 720 (TD-046) `[LIMITATION]`.
+- **Feature doc:** [T-083-display-settings.md](features/T-083-display-settings.md).
+
 ## Open questions
 
 | ID | Question | Recommendation | Blocks |
@@ -1470,6 +1527,7 @@ The places stay; the portfolio panels go.
 | Q-012 | **Production method.** Code-painted art only, or hand-made PNG sheets too? Procedural audio only, or recorded music too? (The opening film answered it for itself: pre-rendered, with a synthesised voice and sampled instruments, [D-060](#d-060-an-opening-film-before-the-first-adventure-owner-2026-12-13).) | Allow hand-made PNGs through a palette and scale check; keep audio procedural unless the owner wants recorded music | M2 art throughput |
 | Q-013 | **The 3 portfolio achievements** (`cartographer`, `eclipse`, `old-words`). | Re-create `eclipse` and `old-words` as secrets inside the game; drop `cartographer` or redefine it as "visit every region" | T-014; M9 achievements |
 | Q-015 | **Assists.** Offer accessibility assists (game speed, longer invulnerability, less damage) without locking content or achievements? | Yes, in M8 | M8 |
+| Q-019 | **Fixed resolutions and R-V1** (D-061). A fixed size in a window that is not a whole multiple of it scales the art by a fraction (nearest-neighbour, uneven 3/4-pixel runs, no blending). Accept that bend of R-V1 for players who pick a size? (Dense screens were settled on 2026-12-14: a size lays out in CSS pixels, so it keeps the 1× layout.) | Accept the bend (Auto keeps R-V1, and the player chose the size) | Nothing; T-083 is usable as built |
 | Q-017 | **The Old Wanderer's first lines** (D-045). Rewrite them now, ahead of the services, so that the first words a player reads point into the world (the light under the mausoleum, what sleeps below) instead of introducing the developer? | Yes, now, with the owner approving the words ([PLAYER_EXPERIENCE_AUDIT.md](PLAYER_EXPERIENCE_AUDIT.md#proposals-for-the-owner)) | Nothing; the first minute |
 
 ### Answered questions

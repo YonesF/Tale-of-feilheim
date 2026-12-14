@@ -12,6 +12,7 @@ import { uiIconSprite } from './generated/ui-icons.ts';
 import { unlock } from './scripts/achievements.ts';
 import { sfx, wantAmbient } from './scripts/sound.ts';
 import { applyMotionAttribute, getSettings, onSettingsChange } from './scripts/settings.ts';
+import { initDisplay } from './scripts/display.ts';
 import { store } from './scripts/storage.ts';
 import { injectGameStyles, startAdventure } from './game/index.ts';
 import { usePads } from './game/engine/gamepad.ts';
@@ -35,6 +36,9 @@ for (const [name, a] of Object.entries(art)) {
 // The reduced motion override from Settings (html[data-motion]); CSS falls back to the system setting.
 applyMotionAttribute();
 onSettingsChange(() => applyMotionAttribute());
+
+// The resolution's frame around the whole game, and the Fullscreen switch kept true to the browser (T-083, D-061).
+initDisplay(document.querySelector<HTMLElement>('[data-game-frame]')!);
 
 // The pixel icons that the game's buttons and panels <use>.
 document.body.insertAdjacentHTML(
