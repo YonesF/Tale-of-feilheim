@@ -4,6 +4,12 @@ What changed, newest first. Every session that changes the project adds an entry
 `T-`, `D-`, `BUG-` IDs), and what was verified.
 
 
+## 2026-12-14: Q-019 answered: a fixed resolution's fractional scale is accepted (D-061)
+
+- The owner accepted the uneven nearest-neighbour scale a fixed Resolution adds in a window that is not a whole
+  multiple of it ("Yes, accept it"); Auto keeps R-V1's integer scaling. Q-019 moved to the answered questions; D-061,
+  R-V1, ART_DIRECTION, CURRENT_TASKS and the T-083 feature doc updated. No code change.
+
 ## 2026-12-14: Fullscreen and resolution in Settings (T-083, D-061)
 
 ### Added

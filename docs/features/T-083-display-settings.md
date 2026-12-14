@@ -10,7 +10,7 @@
   row), [persistence](../TECHNICAL_ARCHITECTURE.md#persistence) (`yf:settings`)
 - **Approval:** the owner's request of 2026-12-14, "Add option for full screen in the settings and resolution";
   recorded as [D-061](../DECISION_LOG.md#d-061-display-settings-in-the-browser-fullscreen-and-resolution-owner-2026-12-14).
-  The bend of R-V1 a fixed size makes is [Q-019](../DECISION_LOG.md#open-questions) `[OPEN]`; the layout on dense
+  The bend of R-V1 a fixed size makes was accepted by the owner on 2026-12-14 (Q-019, answered); the layout on dense
   screens was settled in D-061 (a size lays out in CSS pixels).
 
 ## 1. The existing system
@@ -57,7 +57,7 @@ size. What must not change: Auto must look and play exactly as before, phones mu
 - **Needs:** the Fullscreen API, CSS container queries (Chrome 105+, Safari 16+, Firefox 110+ `[LIMITATION]`), CSS
   `zoom` (optional).
 - **R-V1** `[LIMITATION]`: a fixed size in a window that is not a whole multiple of it adds a fractional
-  nearest-neighbour scale (3 or 4 screen pixels per art pixel at 1280 × 720 in 1600 × 900). Q-019.
+  nearest-neighbour scale (3 or 4 screen pixels per art pixel at 1280 × 720 in 1600 × 900). Accepted by the owner (Q-019).
 - **Dense screens:** settled: a size lays out in CSS pixels, so 1280 × 720 at 2× keeps the 1× layout (D-061).
 - **Gamepad:** a pad's press on Fullscreen is refused by the browser (traced from the HTML spec, not reproduced: headless Chrome's grant lifts the gesture rule); the note says what works `[LIMITATION]` `[VALIDATE]`.
 - **Older builds** that rewrite `yf:settings` drop `resolution` (back to Auto) `[LIMITATION]`.

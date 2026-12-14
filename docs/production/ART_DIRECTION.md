@@ -10,7 +10,7 @@ UI styling: [UI_UX_GUIDELINES.md](UI_UX_GUIDELINES.md). Files and licences: [ASS
   painters for terrain, skies and props. The same code always produces the same PNG bytes.
 - **Low resolution, integer scaled.** The logical view is about 216 px tall and at most 560 px wide; the canvas is
   scaled by whole numbers only (R-V1). `[LIMITATION]` A fixed Resolution in Settings (D-061) adds a fractional
-  nearest-neighbour scale on top when the window is not a whole multiple of it; Auto keeps whole numbers (Q-019).
+  nearest-neighbour scale on top when the window is not a whole multiple of it; Auto keeps whole numbers (accepted by the owner, Q-019, 2026-12-14).
 - **Two worlds, two palettes, one hand.** The dark, moonlit Feilheim and its crypt, against sunlit Aurelheim. Both
   use the same proportions, outline logic and animation rhythm, so they read as one game.
 

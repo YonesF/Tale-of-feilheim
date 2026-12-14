@@ -20,7 +20,6 @@ These decisions shape later work. Their details and recommendations are in
 | Question | Needed before |
 | --- | --- |
 | **Q-004** Death in the open world (D-009) · **Q-005** number scale (D-010) | M2's second stage (the slice) |
-| **Q-019** Fixed resolutions and R-V1 (D-061): accept the fractional nearest-neighbour scale a fixed size adds in a window that is not a whole multiple of it | Nothing; T-083 is usable as built |
 | **Q-017** Rewrite the Old Wanderer's first lines now, ahead of the services ([audit](PLAYER_EXPERIENCE_AUDIT.md#proposals-for-the-owner)) | Nothing; it improves the first minute |
 | Confirm D-049's six calls made without the owner: forage saved by place, items lying saved, stale chunks skipped, warded air, backups pruned to three, forage renewing before the pick ([D-049](DECISION_LOG.md#d-049-save-v2-t-056)) | Nothing; each is reversible |
 | Confirm D-050's seven calls made in T-065: light from the upper right, the selective outline, the twelve tier names, a darker ramp for a part in the item's own material, pick power, `pick` renamed `stone-pick`, and the invented lore and rare weapons' names ([D-050](DECISION_LOG.md#d-050-the-item-catalogue-and-its-art)) | Nothing; each is reversible |

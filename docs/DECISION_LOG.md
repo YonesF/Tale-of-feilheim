@@ -1494,7 +1494,7 @@ The places stay; the portfolio panels go.
 - **Integer scaling (R-V1) `[LIMITATION]`:** on Auto the art stays integer scaled. A fixed size whose window is not a
   whole multiple of it scales the canvas by a fraction on top of the renderer's whole number: nearest-neighbour, no
   smoothing, but uneven runs (3 or 4 screen pixels per art pixel at 1280 × 720 in 1600 × 900). This bends R-V1 for
-  the player who picks such a size; the owner is asked to confirm it ([Q-019](#open-questions)).
+  the player who picks such a size; the owner accepted it on 2026-12-14 ("Yes, accept it", answers Q-019).
 - **Density:** the size is in CSS pixels, so 1280 × 720 lays out as a 1280 × 720 window on any screen and the renderer
   counts the frame's CSS pixels as its own (`Renderer.resize()` uses a density of 1 while `<html data-resolution>` is
   set). The first build divided by `devicePixelRatio`, which gave a 2× screen a 640 × 360 frame with the phone-width
@@ -1527,7 +1527,6 @@ The places stay; the portfolio panels go.
 | Q-012 | **Production method.** Code-painted art only, or hand-made PNG sheets too? Procedural audio only, or recorded music too? (The opening film answered it for itself: pre-rendered, with a synthesised voice and sampled instruments, [D-060](#d-060-an-opening-film-before-the-first-adventure-owner-2026-12-13).) | Allow hand-made PNGs through a palette and scale check; keep audio procedural unless the owner wants recorded music | M2 art throughput |
 | Q-013 | **The 3 portfolio achievements** (`cartographer`, `eclipse`, `old-words`). | Re-create `eclipse` and `old-words` as secrets inside the game; drop `cartographer` or redefine it as "visit every region" | T-014; M9 achievements |
 | Q-015 | **Assists.** Offer accessibility assists (game speed, longer invulnerability, less damage) without locking content or achievements? | Yes, in M8 | M8 |
-| Q-019 | **Fixed resolutions and R-V1** (D-061). A fixed size in a window that is not a whole multiple of it scales the art by a fraction (nearest-neighbour, uneven 3/4-pixel runs, no blending). Accept that bend of R-V1 for players who pick a size? (Dense screens were settled on 2026-12-14: a size lays out in CSS pixels, so it keeps the 1× layout.) | Accept the bend (Auto keeps R-V1, and the player chose the size) | Nothing; T-083 is usable as built |
 | Q-017 | **The Old Wanderer's first lines** (D-045). Rewrite them now, ahead of the services, so that the first words a player reads point into the world (the light under the mausoleum, what sleeps below) instead of introducing the developer? | Yes, now, with the owner approving the words ([PLAYER_EXPERIENCE_AUDIT.md](PLAYER_EXPERIENCE_AUDIT.md#proposals-for-the-owner)) | Nothing; the first minute |
 
 ### Answered questions
@@ -1540,4 +1539,5 @@ The places stay; the portfolio panels go.
 | Q-003 | Approve the genre position (D-008)? | 2026-12-12 | [D-043](#d-043-the-open-world-direction-t-052): an open world first, with descents later |
 | Q-008 | **Taller areas.** Lift the 15-row limit with a vertical camera? | 2026-12-12 | [D-044](#d-044-feilheim-far-larger-to-dig-into-and-build-on-t-052): yes, in M2 |
 | Q-018 | **Warding Bell and hazards** (D-058, T-077). Should the bell turn hazards' blows (spikes, pendulums) for Tolls and a ward heart, or only foes'? | 2026-12-13 | [D-059](#d-059-the-warding-bell-turns-hazards-too-owner-2026-12-13): hazards too |
+| Q-019 | **Fixed resolutions and R-V1** (D-061). Accept the fractional nearest-neighbour scale a fixed size adds in a window that is not a whole multiple of it (uneven 3/4-pixel runs, no blending)? | 2026-12-14 | [D-061](#d-061-display-settings-in-the-browser-fullscreen-and-resolution-owner-2026-12-14): accepted; Auto keeps R-V1 exactly |
 | Q-016 | **Growth** (D-022, D-043). Grow from what is found and mastered, or from Kindling (levels bought with souls)? | 2026-12-12 | [D-058](#d-058-growth-by-xp-and-levels-and-the-skill-tree-owner-2026-12-12): neither; XP from foes, digging, ore and discoveries gives levels and skill points |
