@@ -129,7 +129,10 @@ export const ROUTES: Readonly<Record<string, Route>> = {
     [3900, 592, 328], [4320, 584, 346], [4700, 566, 356], [5119, 548, 366]],
   vesper: [[0, 248, 300], [20, 260, 306], [39, 276, 306], [60, 296, 302], [87, 342, 312], [100, 354, 330], [119, 344, 354]],
   // In the insets.
-  crypt: [[0, 22, 336], [18, 34, 336], [46, 56, 338], [74, 78, 340], [102, 100, 342], [117, 112, 342], [145, 130, 340], [159, 140, 336]],
+  crypt: [
+    [0, 22, 336], [18, 30, 336], [46, 44, 338], [74, 58, 340], [103, 74, 342],
+    [143, 96, 340], [183, 118, 342], [223, 140, 342], [238, 150, 342], [271, 170, 340], [287, 182, 336],
+  ],
   aurelheim: [[0, 20, 78], [55, 42, 74], [115, 66, 66], [182, 92, 58], [242, 116, 48], [299, 138, 40]],
 };
 
@@ -312,9 +315,10 @@ export const MARKERS: readonly Marker[] = [
   // Beneath Feilheim: the Hollow Crypt.
   { id: 'crypt-shrine1', name: 'Shrine of the First Flame', kind: 'shrine', region: 'crypt', area: 'crypt', col: 12, spawn: 'shrine1', about: 'The crypt’s first rest.' },
   { id: 'crypt-cloister', name: 'Shrine of the Fallen Vault', kind: 'shrine', region: 'crypt', area: 'crypt', col: 76, spawn: 'cloister', about: 'A rest under the moon, past the Trial of Steps.' },
-  { id: 'crypt-shrine2', name: 'Last Shrine', kind: 'shrine', region: 'crypt', area: 'crypt', col: 111, spawn: 'shrine2', about: 'Rest before the gate.' },
-  { id: 'guardian', name: 'The Forgotten Guardian', kind: 'boss', region: 'crypt', area: 'crypt', col: 132, about: 'The crypt’s keeper. Beating it opens the bell ferry.', beatenBy: 'guardian' },
-  { id: 'ferry', name: 'The Bell Ferry', kind: 'portal', region: 'crypt', area: 'crypt', col: 136, spawn: 'portal', about: 'Lastbell Wharf and its lodges stand before Vesperfen.', travel: 'crypt:portal', needs: ['guardian'] },
+  { id: 'crypt-vigil', name: 'Shrine of the Dying Vigil', kind: 'shrine', region: 'crypt', area: 'crypt', col: 186, spawn: 'vigil', about: 'A rest past the Charnel Pit, before the Hall of the Oathbound.' },
+  { id: 'crypt-shrine2', name: 'Last Shrine', kind: 'shrine', region: 'crypt', area: 'crypt', col: 231, spawn: 'shrine2', about: 'Rest before the gate.' },
+  { id: 'guardian', name: 'The Forgotten Guardian', kind: 'boss', region: 'crypt', area: 'crypt', col: 255, about: 'The crypt’s keeper. Beating it opens the bell ferry.', beatenBy: 'guardian' },
+  { id: 'ferry', name: 'The Bell Ferry', kind: 'portal', region: 'crypt', area: 'crypt', col: 263, spawn: 'portal', about: 'Lastbell Wharf and its lodges stand before Vesperfen.', travel: 'crypt:portal', needs: ['guardian'] },
   // Beneath Feilheim: the Undercroft.
   { id: 'mine', name: 'Shrine of the Old Mine', kind: 'shrine', region: 'well', area: 'well', col: 125, row: 61, spawn: 'mine', about: 'A rest deep in the old workings.' },
   { id: 'order', name: 'The Ember Order’s Chamber', kind: 'landmark', region: 'well', area: 'well', col: 307, row: 124, about: 'Where the Order kept its last watch.' },
