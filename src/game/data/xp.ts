@@ -60,6 +60,12 @@ export const XP = deepFreeze({
   kills: {
     crow: 2,
     skeleton: 5,
+    /** Ashen Acolyte (Hollow Crypt caster, XP). */
+    'ashen-acolyte': 8,
+    /** Crypt Wraith (Hollow Crypt stalker, XP). */
+    'crypt-wraith': 9,
+    /** Oathbound Sentinel (Hollow Crypt elite, XP). */
+    oathbound: 16,
     /** Dawn Archer (XP). */
     rarch: 6,
     /** Royal Swordsman (XP). */
