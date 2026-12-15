@@ -1135,7 +1135,7 @@ export function paintWorldMap(): Pixmap {
     const cxs = route[0]![1] - 4;
     const cxe = route[route.length - 1]![1] + 4;
     const halls: [number, number, number][] = [];
-    for (const [col, wdt, hgt] of [[12, 9, 9], [46, 7, 7], [76, 11, 10], [111, 9, 9], [132, 17, 13]] as const) {
+    for (const [col, wdt, hgt] of [[12, 9, 9], [46, 7, 7], [76, 11, 10], [122, 9, 9], [186, 10, 9], [231, 9, 9], [255, 17, 13]] as const) {
       const p = placeOf('crypt', col)!;
       halls.push([Math.round(p[0]), wdt, hgt]);
     }
