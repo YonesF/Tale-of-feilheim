@@ -22,7 +22,7 @@ function authenticate(raw, key) {
   if (raw.length > LIMIT) throw Error('Oversized manifest');
   const { body, signature } = JSON.parse(raw);
   if (!verify(null, Buffer.from(body), key, Buffer.from(signature, 'base64'))) throw Error('Invalid update signature');
-  const { format, version, files } = JSON.parse(body);
+  const { format, version, files, runtime } = JSON.parse(body);
   if (format !== 1 || typeof version !== 'string' || !versionPattern.test(version) || !Array.isArray(files))
     throw Error('Unsupported release');
   const names = new Set();
@@ -36,7 +36,7 @@ function authenticate(raw, key) {
     bytes += size;
   }
   if (!names.has('index.html') || !bytes || bytes > MAX) throw Error('Incomplete or oversized release');
-  return { version, files, bytes };
+  return { version, files, bytes, runtime };
 }
 
 async function download(url, limit, progress) {
@@ -57,7 +57,7 @@ function check(data, size, hash) {
   if (data.length !== size || digest(data) !== hash) throw Error('Damaged update file');
 }
 
-function cached(root, bundled, version, key, log) {
+function cached(root, bundled, version, key, log, runtime) {
   if (fs.existsSync(root)) {
     const versions = fs.readdirSync(root).filter(v => versionPattern.test(v) && compare(v, version) > 0);
     for (const v of versions.sort((a, b) => compare(b, a))) {
@@ -65,6 +65,7 @@ function cached(root, bundled, version, key, log) {
         const dir = path.join(root, v);
         const game = path.join(dir, 'game');
         const info = authenticate(fs.readFileSync(path.join(dir, MANIFEST)), key);
+        if (runtime && info.runtime && runtime.id !== info.runtime.id) continue;
         if (info.version !== v) throw Error('Wrong cache version');
         for (const [name, size, hash] of info.files) check(fs.readFileSync(path.join(game, name)), size, hash);
         return { game, version: v };
@@ -97,17 +98,19 @@ function install(root, info, raw, data) {
   } finally { fs.rmSync(stage, { recursive: true, force: true }); }
 }
 
-async function selectGame({ home, bundled, version, online = true, key = config.key, get = download,
+async function selectGame({ home, bundled, version, online = true, runtime, key = config.key, get = download,
   log = () => {}, progress = () => {} }) {
   const root = path.join(home, 'updates');
   const releases = 'https://github.com/' + config.repository + '/releases/';
   let current = { game: bundled, version };
   try {
-    current = cached(root, bundled, version, key, log);
+    if (runtime?.resume()) return null;
+    current = cached(root, bundled, version, key, log, runtime);
     if (!online) return current.game;
     const raw = await get(releases + 'latest/download/' + MANIFEST, LIMIT);
     const info = authenticate(raw, key);
     if (compare(info.version, current.version) <= 0) return current.game;
+    if (runtime && await runtime.install(info, raw, releases, f => progress(f, true))) return null;
     progress(0);
     const data = await get(releases + 'download/v' + info.version + '/' + payload(info.version), info.bytes, progress);
     const game = install(root, info, raw, data);
@@ -126,4 +129,4 @@ async function selectGame({ home, bundled, version, online = true, key = config.
   }
 }
 
-module.exports = { selectGame, authenticate, digest, payload, MANIFEST };
+module.exports = { selectGame, authenticate, compare, digest, payload, MANIFEST, versionPattern };
