@@ -1,7 +1,7 @@
 /**
  * The title land (T-110): painters. Every layer of the land is painted here once, as material maps (land-sheet.ts):
  * far snowy peaks, a darker ridge, forested hills, the castle on its crag with its bridge, the valley wood, the cliff
- * where the knight kneels, and dark trees at the edges. Pure and deterministic: no DOM, no Math.random.
+ * where the wanderer stands, and dark trees at the edges. Pure and deterministic: no DOM, no Math.random.
  */
 import { LEFT, W } from './types.ts';
 import { M, blob, finish, line, makeSheet, matAt, poly, put, rect, type Sheet } from './land-sheet.ts';
@@ -24,8 +24,8 @@ export interface LandArt {
   chimneys: { x: number; y: number }[];
   banners: { x: number; y: number; len: number }[];
   falls: { x: number; y0: number; y1: number }[];
-  /** The knight's cape is drawn per frame; its frames hang from here. */
-  capeAt: { x: number; y: number };
+  /** Footing for the player portrait, on the cliff layer. */
+  heroAt: { x: number; y: number };
 }
 
 
@@ -449,130 +449,6 @@ function paintCastle(s: Sheet, art: LandArt): void {
   art.falls.push({ x: 349.5, y0: 164, y1: 238 });
 }
 
-// ---------------------------------------------------------------- the knight
-
-/** The knight kneels facing the castle, both hands on the pommel of a sword planted before him. */
-/** The knight's size against the native grid. */
-export const KNIGHT_K = 1.3;
-
-function paintKnight(s: Sheet, ox: number, gy: number): void {
-  const Z = 200, k = KNIGHT_K;
-  const X = (a: number) => ox + a * k, Y = (b: number) => gy + b * k;
-  const P = (...p: number[]) => p.map((v, i) => (i & 1 ? Y(v) : X(v)));
-  const lame = (_x: number, y: number) => (Math.round((gy - y) / k) % 3 === 0 ? -0.22 : 0);
-  // Back leg: thigh down to the knee on the ground, the greave lying behind, the boot's toe dug in.
-  poly(s, P(-3, -12, 2, -12, -1, -3, -5, -3), M.STEEL, Z, (x) => [(x - X(-1.5)) / (4 * k), 0.1], () => -0.15);
-  poly(s, P(-6, -3, -1, -3, 0, 0, -11, 0, -12, -2), M.STEEL, Z + 1, (_x, y) => [0, y < Y(-1.5) ? -0.7 : 0.3], () => -0.05);
-  blob(s, X(-3.5), Y(-2.5), 1.8 * k, 1.6 * k, M.STEEL, Z + 2, 0);
-  poly(s, P(-14, -2, -11, -2, -11, 0, -14, 0), M.LEATHER, Z + 1, () => [-0.3, -0.2]);
-  // Front leg: thigh forward to a raised knee, shin straight down to the foot.
-  poly(s, P(-1, -13, 7, -12, 9, -10, 8, -7, -1, -8), M.STEEL, Z + 3, (_x, y) => [0.2, y < Y(-11) ? -0.75 : 0.25], lame);
-  poly(s, P(5, -8, 9, -8, 9, -2, 11, -1, 11, 0, 5, 0), M.STEEL, Z + 3, (x) => [(x - X(7)) / (2.5 * k), 0.1], () => 0);
-  poly(s, P(5, -1, 11.5, -1, 11.5, 0.6, 5, 0.6), M.LEATHER, Z + 4, () => [0, 0.5], () => -0.2);
-  blob(s, X(8), Y(-9.5), 1.9 * k, 1.8 * k, M.STEEL, Z + 4, 0, 0, 0, () => 0.1);
-  // Faulds over the hips, a belt with a gold buckle.
-  poly(s, P(-4, -16, 4, -16, 5, -11, -4, -10), M.STEEL, Z + 4, (x) => [(x - ox) / (6 * k), 0.25], lame);
-  poly(s, P(-4, -17.2, 5, -17.2, 5, -16, -4, -16), M.LEATHER, Z + 5, () => [0, 0]);
-  put(s, X(1), Y(-16.6), M.GOLD, Z + 6, 0, 0, 0.3);
-  put(s, X(1) + 1, Y(-16.6), M.GOLD, Z + 6, 0.5, 0, 0.1);
-  // The cuirass, leaning toward the sword; a ridge down its middle.
-  poly(s, P(-4, -16, 5, -16, 6, -22, 4, -27, -2, -28, -5, -24), M.STEEL, Z + 5,
-    (x, y) => [(x - X(0.5)) / (5.5 * k), (y - Y(-22)) / (12 * k)], (x, y) => (Math.abs(x - X(2) - (y - Y(-16)) * 0.08) < 0.6 ? 0.25 : 0));
-  // Pauldron in lames.
-  blob(s, X(1.5), Y(-26.5), 4.2 * k, 2.6 * k, M.STEEL, Z + 7, 0, 0, 0, (_x, y) => (Math.abs(y - Y(-25.5)) < 0.6 ? -0.25 : 0.05));
-  // Arm reaching to the pommel: upper arm, elbow cop, forearm, gauntlet.
-  poly(s, P(2, -26, 5, -26, 11, -19, 11, -16, 9, -16, 2, -22), M.STEEL, Z + 8, (x, y) => [(x - X(6)) / (6 * k), (y - Y(-21)) / (5 * k)], () => 0);
-  blob(s, X(5.5), Y(-21.5), 1.6 * k, 1.5 * k, M.STEEL, Z + 9, 0, 0, 0, () => 0.15);
-  blob(s, X(11.5), Y(-17), 1.7 * k, 1.7 * k, M.STEEL, Z + 10, 0, 0, 0, () => -0.05);
-  // Gorget and helm (a great helm with a narrow visor and breaths), a gold circlet.
-  poly(s, P(-1, -29, 4, -29, 4, -27, -1, -27), M.STEEL, Z + 8, (x) => [(x - X(1.5)) / (3 * k), 0.3], () => -0.2);
-  blob(s, X(2), Y(-31.5), 3.3 * k, 3.6 * k, M.STEEL, Z + 9, 0, 0, 0, () => 0.05);
-  for (let x = Math.round(X(2.5)); x <= Math.round(X(5.4)); x++) put(s, x, Y(-32), M.LEATHER, Z + 10, 0, 0, -0.6);
-  put(s, X(4.6), Y(-30), M.LEATHER, Z + 10, 0, 0, -0.5);
-  put(s, X(4.6), Y(-29), M.LEATHER, Z + 10, 0, 0, -0.5);
-  for (let x = Math.round(X(-0.5)); x <= Math.round(X(4.5)); x++) put(s, x, Y(-34.2), M.GOLD, Z + 10, (x - X(2)) / (3 * k), -0.4, 0.05);
-  // The sword, planted: pommel, grip in the hands, cross-guard, the blade into the turf.
-  const sx = Math.round(X(12));
-  for (let x = sx - 1; x <= sx + 1; x++) put(s, x, Y(-20.5), M.GOLD, Z + 7, (x - sx) * 0.5, -0.6, 0.2);
-  for (let y = Math.round(Y(-19.5)); y < Y(-16); y++) put(s, sx, y, M.LEATHER, Z + 7, 0, 0, 0);
-  for (let x = sx - 4; x <= sx + 4; x++) put(s, x, Y(-15), M.GOLD, Z + 11, (x - sx) / 4, -0.3, 0);
-  put(s, sx - 4, Y(-15) - 1, M.GOLD, Z + 11, -0.6, -0.6, 0.1); put(s, sx + 4, Y(-15) - 1, M.GOLD, Z + 11, 0.6, -0.6, 0.1);
-  for (let y = Math.round(Y(-14)); y <= gy + 1; y++) {
-    put(s, sx - 1, y, M.STEEL, Z + 11, -0.5, 0, 0.5);
-    put(s, sx, y, M.STEEL, Z + 11, 0.1, 0, 0.15);
-    put(s, sx + 1, y, M.STEEL, Z + 11, 0.7, 0, -0.2);
-  }
-}
-
-/** Where the cape hangs from in its own sheet. */
-export const CAPE_AX = 39, CAPE_AY = 13;
-
-/** The cape's moods, from calm to a gale, and its frames per flap. */
-export const CAPE_WINDS = [0.15, 0.55, 1] as const;
-export const CAPE_PHASES = 8;
-
-/** Every frame of the cape: CAPE_PHASES per wind, winds in order. */
-export function paintCapes(): Sheet[] {
-  const out: Sheet[] = [];
-  for (const wv of CAPE_WINDS) for (let p = 0; p < CAPE_PHASES; p++) out.push(paintCape(p / CAPE_PHASES, wv));
-  return out;
-}
-
-/** The cape (and helm plume) for one moment of wind: a small material map of its own. */
-export function paintCape(phase: number, wind: number): Sheet {
-  const k = KNIGHT_K;
-  const s = makeSheet('cape', 0, 0, 52, 52, 0.82, { hazeTo: 'dark', rim: 1 });
-  // Anchored at the shoulders; it streams back (left) and falls to the ground about 26 units below.
-  const ax = CAPE_AX, ay = CAPE_AY;
-  const blow = 0.35 + Math.abs(wind) * 0.65;
-  const ph = phase * Math.PI * 2;
-  const len = 16;
-  const runX = -(6 + 16 * blow) * k, runY = (27 - 9 * blow) * k;
-  const ang = Math.atan2(runY, runX);
-  const px = -Math.sin(ang), py = Math.cos(ang);
-  // Solid cloth: quads between samples of the centre line, shaded by folds running down its length.
-  const C = (t: number): [number, number, number] => {
-    const wave = Math.sin(ph - t * 5.2) * (1.2 + t * 2.6) * blow * k;
-    return [ax - 3 * k + t * runX + wave * 0.4, ay + t * runY + wave * 0.9, (2.4 + t * (4.4 + 1.2 * blow)) * k];
-  };
-  for (let i = 0; i < len; i++) {
-    const t0 = i / len, t1 = (i + 1) / len;
-    const [x0, y0, h0] = C(t0), [x1, y1, h1] = C(t1);
-    const tm = (t0 + t1) / 2, cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2, hm = (h0 + h1) / 2;
-    const ripple = Math.cos(ph - tm * 5.2);
-    poly(s, [x0 + px * h0, y0 + py * h0, x1 + px * h1, y1 + py * h1, x1 - px * h1, y1 - py * h1, x0 - px * h0, y0 - py * h0], M.CAPE, 10,
-      (x, y) => {
-        const q = ((x + 0.5 - cxm) * px + (y + 0.5 - cym) * py) / hm;
-        const fold = Math.sin(q * 3.2 + ph * 0.5 + tm * 2.2);
-        return [clamp(-0.2 + fold * 0.55 + ripple * 0.3, -1, 1), clamp(-0.1 + ripple * 0.25, -1, 1)];
-      },
-      (x, y) => {
-        const q = ((x + 0.5 - cxm) * px + (y + 0.5 - cym) * py) / hm;
-        return (Math.abs(q) > 0.85 ? -0.12 : 0) - tm * 0.15 + Math.sin(q * 3.2 + ph * 0.5 + tm * 2.2) * 0.12;
-      });
-  }
-  // A ragged hem.
-  for (let x = 0; x < s.w; x++)
-    for (let y = s.h - 1; y > 0; y--) {
-      if (s.mat[y * s.w + x] === M.CAPE) {
-        if (h01(x, 3, 5) < 0.4) s.mat[y * s.w + x] = 0;
-        break;
-      }
-    }
-  // The plume from the helm's crest, streaming with the wind.
-  const n = Math.round(9 * k);
-  for (let i = 0; i < n; i++) {
-    const t = i / (n - 1);
-    const x = ax + 3 * k - i * (0.9 + blow * 0.5);
-    const y = ay - 9 * k + t * t * 4 * k + Math.sin(ph * 1.3 - t * 4) * t * 1.6 * blow * k;
-    put(s, x, y, M.PLUME, 12, -0.3, -0.6, 0.2 - t * 0.2);
-    put(s, x, y + 1, M.PLUME, 12, -0.3, 0.4, -0.15);
-    if (i < n * 0.6) put(s, x, y - 1, M.PLUME, 12, -0.2, -0.9, 0.3);
-  }
-  finish(s, () => 0);
-  return s;
-}
-
 // ---------------------------------------------------------------- mist
 
 function mist(name: string, y0: number, h: number, depth: number, peak: number, seed: number, speed: number, alpha: number): Mist {
@@ -596,7 +472,7 @@ function mist(name: string, y0: number, h: number, depth: number, peak: number, 
 const hazeAir = (base: number, top: number, bottom: number, more: number) => (_x: number, y: number) => clamp(base + smoothstep(top, bottom, y) * more);
 
 export function paintLand(): LandArt {
-  const art: LandArt = { sheets: [], mists: [], windows: [], gate: { x: 0, y: 0, w: 0, h: 0, v: 0 }, chimneys: [], banners: [], falls: [], capeAt: { x: 0, y: 0 } };
+  const art: LandArt = { sheets: [], mists: [], windows: [], gate: { x: 0, y: 0, w: 0, h: 0, v: 0 }, chimneys: [], banners: [], falls: [], heroAt: { x: 0, y: 0 } };
 
   // Far peaks: snow all year up high.
   const peaks = makeSheet('peaks', X0, 50, WID, 150, 0.04, { snowBase: 0.3, rim: 0.4, flat: 0.55 });
@@ -683,8 +559,7 @@ export function paintLand(): LandArt {
   pine(cliff, 238, top(238) + 2, 28, 5.5, 17, 802);
   broadleaf(cliff, 194, top(194) + 2, 40, 15, 803, 1.15);
   const kx = 286, gy = top(286);
-  paintKnight(cliff, kx, gy);
-  art.capeAt = { x: kx - 2 * KNIGHT_K - CAPE_AX, y: gy - 26 * KNIGHT_K - CAPE_AY };
+  art.heroAt = { x: kx, y: gy };
   finish(cliff, (x, y) => clamp(0.4 + smoothstep(210, 262, y) * 0.55 + smoothstep(170, -120, x) * 0.35 - (Math.abs(x - 288) < 24 && y < gy + 1 ? 0.45 : 0)), () => 0, 16);
   art.sheets.push(cliff);
 
