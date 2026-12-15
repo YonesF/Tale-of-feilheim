@@ -2905,3 +2905,16 @@ body:has(.g-panel:not([hidden]) .g-inv) .toasts { left: max(12px, env(safe-area-
 .g-set-list button:disabled { color: #94e7bb; cursor: default; }
 .g-pack-pages:has([data-gear=sets]) button { padding-inline: 3px; }
 
+
+/* T-113 · Counters in the four gate towns. */
+.g-counter { --seal:#ffb45f; max-width: 680px; margin:auto; color:#eedab4; }
+.g-counter[data-home=lastbell] { --seal:#70e6d3; }
+.g-counter[data-home=meridian] { --seal:#c9b8ff; }
+.g-counter .kicker, .g-counter strong { color:var(--seal); }
+.g-counter .g-purse { margin:12px 0; padding:8px 0; border-block:2px solid #64412e; color:#ffdc88; }
+.g-counter .btn { display:flex; width:100%; white-space:normal; align-items:center; justify-content:space-between; gap:12px; text-align:left; padding:12px; margin-bottom:10px; }
+.g-counter .btn small { display:block; font:400 15px/1.35 var(--font-pixel); color:#eddab9; margin-top:5px; }
+.g-counter .btn[aria-disabled=true] { cursor:default; opacity:.75; }
+.g-counter strong { flex:none; max-width:35%; text-align:right; }
+.g-counter blockquote { margin:16px 0; padding:12px; border-left:3px solid var(--seal); background:#171321; }
+@media(max-width:490px) { .g-counter .btn { flex-direction:column; align-items:start; } .g-counter strong { max-width:100%; } }
