@@ -18,6 +18,7 @@ import vttText from '../../film/opening.en.vtt?raw';
 import { OPENING_TEXT } from '../../content/strings.ts';
 import { FILM } from '../data/opening.ts';
 import { usePads } from '../engine/gamepad.ts';
+import { touchButtons } from '../../scripts/desktop.ts';
 import { getSettings, onSettingsChange, reducedMotion } from '../../scripts/settings.ts';
 import { soundEnabled, wantAmbient } from '../../scripts/sound.ts';
 import { store } from '../../scripts/storage.ts';
@@ -127,7 +128,7 @@ export function playOpening(host: HTMLElement, opts: OpeningOptions = {}): Promi
     const cues: Cue[] = parseVtt(vttText);
     if (!cues.length) console.warn('Opening film: its captions could not be read.');
     const prefs = loadOpening(store).prefs;
-    const coarse = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    const coarse = touchButtons();
     let device: PromptDevice | null = null;
     let phase: Phase = 'prompt';
     let video: HTMLVideoElement | null = null;
