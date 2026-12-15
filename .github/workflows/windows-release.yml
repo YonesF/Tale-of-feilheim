@@ -79,6 +79,10 @@ jobs:
           FEILHEIM_SIGNING_KEY: ${{ secrets.FEILHEIM_SIGNING_KEY }}
         run: node scripts/sign-update.mjs --archive
 
+      - name: Verify the signed runtime installation and offline selection
+        if: steps.version.outputs.number
+        run: node scripts/verify-runtime.mjs --archive
+
       - name: Verify all three uploads before publishing
         if: steps.version.outputs.number
         shell: bash
@@ -92,7 +96,7 @@ jobs:
           files=("release/$zip" "release/feilheim-$VERSION.bin" "release/feilheim-update.json")
           gh release create "$tag" --draft --target "$GITHUB_SHA" \
             --title "Tale of Feiliheim $VERSION" \
-            --notes "Windows 10/11 (64-bit). Download **$zip**, extract the whole folder and open **Tale of Feiliheim.exe**. The Windows executable is unsigned. Versions 0.1.3 and later automatically download signed game updates on launch. The .bin and .json files are for the updater."
+            --notes "Windows 10/11 (64-bit). Download **$zip**, extract the whole folder and open **Tale of Feiliheim.exe**. The Windows executable is unsigned. From 0.1.5 the launcher automatically installs signed game and Windows runtime upgrades on launch. Earlier players need this ZIP once for runtime upgrades. Keep using the same shortcut after that. The .bin and .json files are for the updater."
           gh release upload "$tag" "${files[@]}"
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -e --arg tag "$tag" \
             '.[] | select(.tag_name == $tag and .draft)' > assets.json
