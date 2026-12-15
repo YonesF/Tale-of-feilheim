@@ -797,7 +797,7 @@ exiting non-zero on any mismatch:
   records `81` frames across `8` segments in the kingdom, the library and the guild hall: `reachWindow` 33 (the
   player swept past the first signpost 2 px at a time, then below and on the hill chest's ledge), `wanderer` 16
   (interact turns the player to the Old Wanderer, and each press reveals or turns a line until he is done),
-  `blacksmith` 6 (up talks too; his last line opens the arsenal and earns `quartermaster`), `secretChest` 7
+  `blacksmith` 6 (up talks too; his last line opens the smithy and earns `quartermaster`), `secretChest` 7
   (opening saves it and earns `treasure`; its panel follows 420 ms later, and once open it stays in reach and
   opens the panel at once), `bonfire` 5 (resting from 1 heart heals, seats the player and earns `kindled`; closing
   the panel stands them up), `milestone` 4 (read twice, saved once), `lecterns` 8 (the third different tome earns
