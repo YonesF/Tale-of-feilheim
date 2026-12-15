@@ -51,7 +51,7 @@ says "Wake up."
 | The Wanderer | — | The player; a former captain of the Royal Order |
 | Old Wanderer | Awakening Grounds | Greets you and explains the controls (portfolio framing) |
 | The Crow | Awakening Grounds | Hints at the illusory wall ("Caw. Some walls are not what they seem…") |
-| Blacksmith, Archivist, Guild Master | Town | Present portfolio panels |
+| Blacksmith, Archivist, Guild Master | Town | Smithy, learning and contracts through the Guild board (T-113) |
 | Memory wisp | Hall of Memories | "I am a memory of this hall" (About panel) |
 | The Forgotten Guardian | The crypt | Boss; the last of the Ember Order |
 | King Aldric the Radiant | Aurelheim | Boss of the memory; a corrupted sovereign |
