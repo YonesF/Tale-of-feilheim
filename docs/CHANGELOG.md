@@ -96,6 +96,22 @@ What changed, newest first. Every session that changes the project adds an entry
   plays it before every start in dev builds.
 - `tests/opening.test.ts` (24) and smoke step 14. The harnesses' preset marks the film seen on every new document.
 
+### The painted edition (2026-12-14)
+
+- The opening film was remade under the same file names. The story, the 19 lines, the captions, the timeline and the
+  length (94.6 s) are the same. The picture is now AI-generated illustrations (OpenAI image generation) with limited
+  character animation, the narrator is an AI-generated Gemini voice (Algenib), and the score and mix are new. The
+  code-drawn cel version still opens with `?legacy=1` in the film's source.
+- The waking figure is no longer look-neutral: the captain wears the Order's blue cloak with its golden sun.
+- The game's copies: `opening.webm` (VP9 CRF 31 + Opus, 24,774,383 bytes), `opening.mp4` (H.264 CRF 22 + AAC,
+  41,713,809 bytes) and `opening-poster.jpg` (149,544 bytes). `opening.en.vtt` is unchanged.
+- `build.sh` renders the picture with `tools/paint.mjs` and encodes with `tools/publish.py`. It reads
+  `subtitles_en.vtt` and no longer writes it, and no longer makes `out/master-clean.mp4`.
+- The mix measures -16.0 LUFS, LRA 6.3 LU and -3.75 dBTP before encoding. The review, VMAF, loudness and flash figures
+  below are the earlier cel version's; no such check is recorded for the painted edition `[VALIDATE]`.
+- The title's Credits and `public/licenses/README.txt` name the new pictures and narrator. The dev server refuses to
+  serve `.env` files, certificates, `.git` and the narration key (`vite.config.ts`), and `.gitignore` lists the key.
+
 ### The real film (2026-12-14)
 
 - The real film replaces the ffmpeg stand-ins in `src/film/` under the same names: `opening.webm` (VP9 CRF 31 + Opus

@@ -39,8 +39,8 @@ Single source of truth for sound effects, music, ambience and audio settings.
   already playing ends at the next area change) and turns into `master: 0` on the next load (then removes the legacy
   key).
 - **The opening film** (T-082, D-060): its soundtrack (the narration, an original chamber score on CC0 samples, foley
-  and ambience) is mixed offline in `cinematics/fall-of-the-golden-crown/audio/` to −14 LUFS integrated and −1.2 dBTP
-  true peak, and plays in the film's own `<video>`, outside the buses: its volume is `FILM.gain` (0.85) ×
+  and ambience) is mixed offline in `cinematics/fall-of-the-golden-crown/audio/` to −16 LUFS integrated with a −3.7 dBTP
+  ceiling (the painted edition of 2026-12-14; no listening check is recorded `[VALIDATE]`), and plays in the film's own `<video>`, outside the buses: its volume is `FILM.gain` (0.85) ×
   (master / 100)². Master `0` or `yf:sound = 'off'` mutes it; the music, effects and ambience sliders do not apply.
   A skip ramps it to silence over `FILM.skipRamp` (0.25 s); the game's wind starts `FILM.windLead` (2 s) before the
   film ends, so it is rising at the cut.

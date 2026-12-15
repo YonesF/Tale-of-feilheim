@@ -5,13 +5,14 @@ The opening film of *Tale of Feiliheim*. Every third-party asset in the film, wi
 | Asset | Source | Licence |
 |---|---|---|
 | Story and narration script | the game's owner (the directive of 2026-12-13), lightly refined in `TREATMENT.md` | the game's own |
-| Drawings, painted plates, animation, film look | Canvas 2D code in `src/`, written for this film | the game's own, except the adapted engine files below |
+| Illustrations and character poses (`plates/0.png` to `5.png`, `plates/acting/`) | AI-generated for this film with OpenAI image generation; in-betweens (`plates/motion/`) by `tools/acting.py` | terms not recorded |
+| Animation, camera moves, lighting, effects, film look; the earlier code-drawn version (`?legacy=1`) | Canvas 2D code in `src/`, written for this film | the game's own, except the adapted engine files below |
 | Adapted engine files (`src/cel.js`, `src/fx.js`, `src/post.js`, `src/layer.js`, `src/kit/aldric.js`) | adapted from Lemo-Opuscar's 80s Cel Anime demo (`styles/cel-anime-80s/demo/`), github.com/lemomo-ai/lemo-opuscar, commit 439b98a | MIT (`src/LICENSE-lemo-opuscar.txt`) |
 | Style guide (`style/STYLE.md`) | adapted from *Lemo-Opuscar* by Lemomo (LemoLab), `styles/cel-anime-80s/STYLE.md` (creativecommons.org/licenses/by-nc/4.0/), changed into "Dark Fantasy Cel Anime" (what changed: `style/CHANGES.md`) | CC BY-NC 4.0, with the library's extra permission to adapt it for your own films and keep it in the film's project files (not to share or sell it beyond them) |
 | Score (`audio/score.py` → `out/audio/score.wav`) | composed for this film | the game's own |
-| Samples the score plays | VS Chamber Orchestra: Community Edition (Versilian Studios / Sam Gossner; the pipe organ by Ivy Audio / Simon Dalzell), github.com/sgossner/VSCO-2-CE, and the Versilian Community Sample Library (Versilian Studios), github.com/sgossner/VCSL; the exact folders are in `audio/README.md` | CC0 1.0 |
+| Samples the score plays | VS Chamber Orchestra: Community Edition (Versilian Studios / Sam Gossner; the pipe organ by Ivy Audio / Simon Dalzell), github.com/sgossner/VSCO-2-CE, and the Versilian Community Sample Library (Versilian Studios), github.com/sgossner/VCSL; the folders are listed in `audio/README.md` | CC0 1.0 |
 | Foley and ambience (`audio/mix.py`) | synthesised in numpy for this film | the game's own |
-| Narrator (`voice/` → `out/voice/`) | **AI-generated speech**: Kokoro TTS v1.0, the Kokoro-82M model and voices by hexgrad (huggingface.co/hexgrad/Kokoro-82M), run with kokoro-onnx (github.com/thewh1teagle/kokoro-onnx; ONNX export credited to Taylor Chu); an original voice blended from the voices `bm_george` (55 %) and `am_onyx` (45 %), not imitating any real person | model and voices Apache 2.0; kokoro-onnx MIT |
+| Narrator | AI-generated speech with Google Gemini 3.8 Flash TTS, Algenib. Original performance direction in voice/gemini.py | Google Gemini API terms |
 | Font: IM FELL English (Roman, Italic): the titles | Igino Marini (www.iginomarini.com), via Google Fonts | SIL OFL 1.1 (`fonts/OFL-IMFellEnglish.txt`) |
 | Font: Alegreya Sans (Bold, Italic): the captions and cards | The Alegreya Sans Project Authors (Juan Pablo del Peral, Huerta Tipográfica), via Google Fonts | SIL OFL 1.1 (`fonts/OFL-AlegreyaSans.txt`) |
 
@@ -23,5 +24,8 @@ Inspired by late-1980s and early-1990s fantasy anime prologues. Every character,
 *Tale of Feiliheim*; no existing work's characters, designs, music or shots are reproduced.
 
 Short credits line (for the game's credits screen):
-Opening film made with Lemo-Opuscar (MIT). Narration: Kokoro-82M (Apache 2.0), AI-generated voice. Samples (CC0):
-Versilian Studios VSCO 2 CE & VCSL. Fonts (OFL): IM FELL English by Igino Marini; Alegreya Sans by Huerta Tipográfica.
+Opening film made with Lemo-Opuscar (MIT). Pictures: AI-generated with OpenAI image generation. Narration: AI-generated
+voice, Google Gemini 3.8 Flash TTS (Algenib). Samples (CC0): Versilian Studios VSCO 2 CE & VCSL. Fonts (OFL): IM FELL English by Igino Marini; Alegreya Sans by Huerta Tipográfica.
+
+The painted edition uses original AI-generated illustrations made for this film with OpenAI image generation (plates/0.png through plates/5.png). Camera moves, lighting and effects are composed in src/painted.js using the existing cel effects and lettering tools.
+Character poses in plates/acting were generated with OpenAI image generation using the painted edition as reference. Motion is staged in src/actors.js with offline in-betweens from tools/acting.py.

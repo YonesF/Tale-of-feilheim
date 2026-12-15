@@ -1,5 +1,9 @@
 # The Fall of the Golden Crown — Treatment
 
+> Written for the cel version. The painted edition (2026-12-14) keeps the story, shots and timeline, but the captain stands
+> up in the Order's cloak at the end, and a quiet cello and viola passage (46.03 to 49.00) crosses the silence before the
+> rebellion.
+
 The opening cinematic of *Tale of Feiliheim*'s Adventure Mode, made with the Lemo-Opuscar library (DIRECTOR.md §4)
 in **Dark Fantasy Cel Anime**, a variation of the library's 80s Cel Anime (`cel-anime-80s`) written down in
 [`style/STYLE.md`](style/STYLE.md) and [`style/CHANGES.md`](style/CHANGES.md).

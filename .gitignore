@@ -6,3 +6,6 @@ dist/
 # The opening film's working files and MP4 masters: cinematics/<film>/build.sh makes them (T-082)
 cinematics/*/out/
 cinematics/*/*.mp4
+
+# The key for the film's optional narration session (voice/gemini.py). Never commit it.
+GEMINIAPI.env*

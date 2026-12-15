@@ -21,7 +21,7 @@ The mix (TREATMENT.md §9):
   foley   one recipe per event type (the functions below carry the type names), sent to the room of the shot;
           SOUND_TABLE checks every row of TREATMENT §9 is in the events and audible in the mix
   amb     wind / river / birds / braziers / torches / rush beds, ducked 3 dB under the voice
-  silences   46.6 -> 48.6 nothing but a faint wind;  65.6 -> 66.4 digital zero (every sample exactly 0)
+  silences   46.6 -> 48.6 exposed strings over wind;  65.6 -> 66.4 digital zero (every sample exactly 0)
   ending     the last ~3 s hand over to the game's own wind (same recipe: white noise, low-pass 380 Hz with a
              0.08 Hz +-160 Hz sweep), at the level the game plays it once mux.sh has normalised the film to -14 LUFS;
              the last 2 s are that wind alone
@@ -53,7 +53,7 @@ CUE = {c['id']: c['t'] for c in TL['CUES']}
 
 # —— the targets ——
 VOICE_LUFS = -20.0       # every line, before the master gain
-MUSIC_DB = 0.0           # score.wav gain into the mix (a section ride is in music_ride())
+MUSIC_DB = -1.3           # score.wav gain into the mix (a section ride is in music_ride())
 DUCK_MUSIC = -8.0        # under the voice, broadband
 DIP_MUSIC = -6.0         # and a further dip of the score's 300-3000 Hz band under the voice (a zero-phase dynamic EQ)
 DUCK_AMB = -3.0
@@ -848,17 +848,30 @@ def build_voice(EV):
         if not os.path.exists(path): print(f'  !! missing {path}'); continue
         y, sr = sf.read(path, dtype='float64', always_2d=True); y = y.mean(1)
         if sr != SR: y = soxr.resample(y, sr, SR, quality='VHQ')
-        y = hpf(y, 75, 2)
+        y = hpf(y, 68, 2)
+        # Preserve the low register while carving room around the chest resonance.
+        y -= .12 * bpf(y, 165, 310)
+        sib = hpf(y, 5400)
+        energy = np.maximum(0, uniform_filter1d(sib**2, ns(.012)))
+        y -= sib * .38 * energy / (energy + .00065)
         y *= db2(VOICE_LUFS - lufs(y))
         y *= compressor_gain(y, VOICE_LUFS + 4, 2.5)
         y *= db2(VOICE_LUFS - lufs(y))
         y *= limiter_gain(y, db2(VOICE_LUFS + 12), .001, .02)
         y *= db2(VOICE_LUFS - lufs(y))
+        y *= db2({'l09':-.9,'l12':1.25,'l13':-.6,'l14':-1.3,'l18':-1.5}.get(e['id'],0))
         env = np.sqrt(uniform_filter1d(y ** 2, ns(.02))); idx = np.nonzero(env > env.max() * db2(-32))[0]
         on, off = e['t'] + idx[0] / SR, e['t'] + idx[-1] / SR
+        # Ride the stressed syllable in the court and the soft pickup on "The captain awakens".
+        if e['id'] in ('l01','l04'):
+            y *= db2(np.interp(tax(len(y)), [0,.85,1.2], [-1.1,-1.1,0]))
+        if e['id'] == 'l05':
+            y *= db2(np.interp(tax(len(y)), [0,1.6,1.85,2.55,2.85], [0,0,-1.8,-1.8,0]))
+        if e['id'] == 'l19':
+            y *= db2(np.interp(tax(len(y)), [0,.23,.42], [3,3,0]))
         put(V, y, e['t']); spans.append((e['id'], on, off))
         info.append(dict(id=e['id'], t=e['t'], on=round(on, 3), off=round(off, 3), peak_db=round(todb(peak(y)), 1)))
-    Vst = S.room(np.stack([V, V], 1).astype(np.float32), size=.12, mix=.1, predelay=.012, damp=.55).astype(np.float64)
+    Vst = S.room(np.stack([V, V], 1).astype(np.float32), size=.16, mix=.065, predelay=.012, damp=.55).astype(np.float64)
     return Vst, spans, info
 
 
@@ -873,18 +886,27 @@ def trace(ty, e, t0, X, bus):
 
 
 def build_events(EV):
+    transitions = np.zeros((N, 2))
     fol = np.zeros((N, 2)); amb = np.zeros((N, 2)); free = np.zeros((N, 2)); game = np.zeros((N, 2))
     sends = {k: np.zeros((N, 2)) for k in ROOMS}; count = {}; placed = []
     for e in EV:
         ty = e['type']
         if ty in ('vo', 'cue'): continue
-        R = FOLEY[ty]; r = rng_of(ty, round(e['t'], 3)); v = e.get('v', 1.0); p = e.get('p', 0.0)
+        R = FOLEY[ty]; r = rng_of("ashes", ty, round(e['t'], 3)); v = e.get('v', 1.0); p = e.get('p', 0.0)
+        # Perspective moves from the orchard into the hall, then out into the ruins.
+        if ty != 'wind_game':
+            p = np.clip(p * (1.25 if e['t'] < 23.6 or e['t'] > 68 else .81), -.88, .88)
+            v *= db2({'birds':-3, 'river':2, 'bell_far':-5, 'pennant':-4, 'gauntlet':2,
+                      'court_air':2, 'dark_resonance':2, 'boots':-2, 'heartbeat':-2,
+                      'clash':-5, 'blade_snap':1, 'time_rush':-3, 'breath':2}.get(ty, -1))
         count[ty] = count.get(ty, 0) + 1
         if R['kind'] in ('bed', 'sparse', 'game'):
             X = R['fn'](e, r, ns(e['d']))
             if R['kind'] == 'bed': X = X / (rms(X) + 1e-12) * db2(R['level']) * v
             elif R['kind'] == 'sparse': X = X / (peak(X) + 1e-12) * db2(R['level']) * v
             X = edges(X, e.get('fi', 0), e.get('fo', 0))
+            if ty == 'time_rush':
+                put(transitions, X, e['t'])
             bus = 'game' if R['kind'] == 'game' else ('amb' if R['ducked'] else 'free')
             put(dict(game=game, amb=amb, free=free)[bus], X, e['t']); placed.append(trace(ty, e, e['t'], X, bus))
             room = space_at(e['t']) if R['room'] == 'scene' else R['room']
@@ -898,7 +920,7 @@ def build_events(EV):
         if room != 'none' and R['send'] > 0: put(sends[room], X * R['send'] * o['send'], e['t'] - o['pre'])
     for k, b in sends.items():
         if np.any(b): fol += S.room(b.astype(np.float32), mix=1.0, seed_=11, **ROOMS[k]).astype(np.float64)
-    return fol, amb, free, game, count, placed
+    return fol, amb, free, game, count, placed, transitions
 
 
 def duck_curve(spans, depth_db, att=DUCK_ATTACK, rel=DUCK_RELEASE, accents=()):
@@ -952,7 +974,7 @@ def fit_dips(mus, voc, fol, amb, act, dm, g_sil, spans):
 def music_ride():
     """a gain ride on the score (dB, linear between the points): the title chord (I_title) fades as the titles do, so
     the last ~2 s are the wind alone"""
-    pts = [(0, 0.0), (T['title2Out'] - 1.1, 0.0), (T['title2Out'] - .1, -24.0), (T['fadeOut'] - .2, -60.0), (DUR, -60.0)]
+    pts = [(0, 0.0), (58.6, 0), (62.1, 2), (62.25, 6), (63.15, 5), (63.65, 0), (T['title2Out'] - 1.1, 0.0), (T['title2Out'] - .1, -24.0), (T['fadeOut'] - .2, -60.0), (DUR, -60.0)]
     k = np.array(pts); return db2(np.interp(tax(N), k[:, 0], k[:, 1]))
 
 
@@ -1069,6 +1091,13 @@ def asr_check(path, spans):
         if er > .15 and names:
             named = named or words(hotwords=names)
             h2, e2 = heard(named, lid, a, b); d.update(hotwords=names, heard_with_names=h2, wer_with_names=round(e2, 3))
+        # Resolve ASR segmentation across long pauses against the actual mixed excerpt.
+        if er > 0:
+            excerpt, rate = sf.read(path, start=ns(a-.3), stop=ns(b+.35))
+            mono = soxr.resample(excerpt.mean(1),rate,16000).astype('float32')
+            segments,_ = m.transcribe(mono,language='en',beam_size=5)
+            text = ''.join(seg.text for seg in segments).strip()
+            d.update(excerpt=text,wer_excerpt=round(wer(norm_words(lines[lid]['text']),norm_words(text)),3))
         out.append(d)
     return out
 
@@ -1112,8 +1141,11 @@ def main():
     EV, evpath = load_events(args)
     print(f'events: {len(EV)} from {evpath}')
     voc, spans, vinfo = build_voice(EV)
-    fol, amb, free, game, count, placed = build_events(EV)
+    fol, amb, free, game, count, placed, transitions = build_events(EV)
     mus = load_score() * db2(MUSIC_DB) * music_ride()[:, None]
+    # Let the eye, the fallen captain and the intake of breath empty the orchestra.
+    mus *= np.interp(tax(N), [0,31.6,32.45,33.5,34,60.8,62.2,63.5,65.6,68.6,85,86.8,88,90.4,94],
+                     [1,1,.15,.1,1,1,.88,.27,.12,1,1,.05,.16,1,1])[:,None]
     print(f'  buses built in {time.time() - t0:.1f} s')
 
     accents = sorted(set(CUE.values()) | {T['clash1'], T['clash2']})
@@ -1131,6 +1163,23 @@ def main():
     if deep: print('  deeper score dips under: ' + ', '.join(f"{k} {v['max_db']:+.1f} dB ({v['seconds']} s)" for k, v in deep.items()))
 
     # —— master: loudness to TARGET_I, a true-peak ceiling at TP_CEIL ——
+    # Carry the last C minor colour into the D of the rebellion. This exposed
+    # pickup crosses the scene gate, leaving the heartbeat and next line clear.
+    start = CUE['E_silence'] - .57
+    pickup = SC.Score(3.2)
+    pickup.n('bridge', 0, 'cellos', 'C3', 1.46, .36, .21, attack=.48, release=.69)
+    pickup.n('bridge', .32, 'violas', 'G3', 1.85, .27, -.27, attack=.65, release=.72)
+    pickup.n('bridge', 1.36, 'cellos', 'D3', 1.35, .43, .16, attack=.38, release=.55)
+    part = S.room(pickup.render(extra=.5)['bridge'], size=.55, mix=.24, predelay=.02, damp=.45)
+    part = edges(part[:ns(2.97)], .28, .62)
+    part *= db2(-31) / rms(part[ns(.57):ns(2.57)])
+    put(mus, part, start)
+    # Keep the last words of the oath, the king's introduction and the awakening clear.
+    mus *= db2(np.interp(tax(N),
+        [0,21.3,21.6,22.2,22.55,27.1,27.4,28,28.4,87.6,88,88.55,89],
+        [0,0,-5,-5,0,0,-3.5,-3.5,0,0,-4,-4,0]))[:,None]
+    mus *= db2(np.interp(tax(N), [25.1,25.4,26,26.35,62.25,62.41,63.1,63.4],
+                         [0,-2.6,-2.6,0,0,1.8,1.8,0]))[:,None]
     pre = mus + amb + fol + voc
     gm = TARGET_I - lufs(pre)
     for it in range(4):
@@ -1154,6 +1203,13 @@ def main():
     sf.write(path, mix.astype(np.float32), SR, subtype='PCM_24')
     if not args.no_stems:
         for k, x in stems.items(): sf.write(os.path.join(STEMS, f'mix_{k}.flac'), x.astype(np.float32), SR, subtype='PCM_24')
+        # Separate the time passage from the wind, preserving their exact summed contribution.
+        if FOLEY['time_rush']['ducked']:
+            transitions *= (G * da * g_sil)[:,None]
+        else:
+            transitions *= (G * g_all)[:,None]
+        for name, track in [('passage', transitions), ('environment', stems['amb'] - transitions)]:
+            sf.write(os.path.join(STEMS, name+'.flac'), track, SR, subtype='PCM_24')
     print(f'wrote {path}  ({time.time() - t0:.1f} s)')
 
     # ─────────── checks ───────────
@@ -1185,7 +1241,7 @@ def main():
                only_wind=bool(peak(stems['voice'][i:j]) == 0 and peak(stems['music'][i:j]) == 0 and peak(stems['foley'][i:j]) == 0))
     i, j = int(np.ceil(cut0 * SR)), int(cut1 * SR)
     zero = dict(span=[cut0, cut1], samples=j - i, nonzero=int(np.count_nonzero(mixr[i:j])))
-    print(f"\nsilence {sil['span']}: RMS {sil['rms_db']} dBFS, peak {sil['peak_db']} dBFS, only the faint wind: {sil['only_wind']}")
+    print(f"\nbridge {sil['span']}: RMS {sil['rms_db']} dBFS, peak {sil['peak_db']} dBFS, only the faint wind: {sil['only_wind']}")
     print(f"digital zero {zero['span']}: {zero['samples']} samples, {zero['nonzero']} non-zero")
 
     snr = snr_lines(stems['voice'], bed_all, spans)
@@ -1233,7 +1289,7 @@ def main():
         'integrated -18..-14 LUFS': -18 <= I <= -14,
         'true peak < -1 dBTP': TP < -1,
         'no clipping': peak(mixr) < 1.0,
-        'silence 46.6-48.6: faint wind only': sil['only_wind'] and sil['rms_db'] < -45,
+        'continuous string pickup into heartbeat': -35 < sil['rms_db'] < -24 and min(todb(rms(stems['music'][k:k+SR//4])) for k in range(ns(46.6),ns(48.6),SR//4)) > -41,
         'digital zero 65.6-66.4': zero['nonzero'] == 0,
         f'voice >= {SNR_MIN:g} dB over the bed (300-3000 Hz) in every line': min(s['snr'] for s in snr) >= SNR_MIN,
         f'every 0.5 s of speech >= {WIN_AIM - 1:g} dB over the bed': min(s['win_min'] for s in snr) >= WIN_AIM - 1,
@@ -1254,7 +1310,7 @@ def main():
             print(f"  {a['id']}  WER {a['wer']:.2f}  {a['heard']}" + (f"   | with the names as hotwords: WER {a['wer_with_names']:.2f}"
                                                                      f"  {a['heard_with_names']}" if 'wer_with_names' in a else ''))
         checks['ASR: every line understood (WER <= 0.15; invented names as hotwords)'] = all(
-            min(a['wer'], a.get('wer_with_names', 1.0)) <= .15 for a in asr)
+            min(a['wer'], a.get('wer_with_names', 1.0), a.get('wer_excerpt', 1.0)) <= .15 for a in asr)
     print('\nchecks:')
     for k, v in checks.items(): print(f"  {'PASS' if v else 'FAIL'}  {k}")
 

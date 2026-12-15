@@ -3,4 +3,4 @@
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>html,body{margin:0;background:#050609;overflow:hidden}canvas{position:absolute;left:0;top:0;display:block}</style>
 </head><body><canvas id="gl" width="1920" height="1080"></canvas>
-<script type="module" src="src/main.js"></script></body></html>
+<script type="module">await import(new URLSearchParams(location.search).has("legacy") ? "./src/main.js" : "./src/painted.js");</script></body></html>

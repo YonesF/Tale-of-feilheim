@@ -1,5 +1,8 @@
 # The Fall of the Golden Crown: QA report
 
+> This report covers the earlier cel version. The painted edition of 2026-12-14 has a new picture, narrator, score and
+> mix. Its mix passed the automated checks in `audio/mix.py`; no picture review, VMAF or flash check is recorded for it.
+
 What was checked, how, and what came of it (2026-12-13). How the film was made is in [PRODUCTION.md](PRODUCTION.md);
 the plan it was checked against is [TREATMENT.md](TREATMENT.md).
 

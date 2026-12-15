@@ -8,5 +8,9 @@ export default defineConfig({
     // public/assets already holds the panel images, so the bundles get their own folder.
     assetsDir: 'bundle',
   },
-  server: { port: 5173 },
+  server: {
+    port: 5173,
+    // Keep production credentials out of the game preview, including Windows .txt extensions.
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/GEMINIAPI.env*'] },
+  },
 });

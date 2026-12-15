@@ -23,11 +23,12 @@ Pixel Operator (Regular, Bold), version 2018.10.04-1
   Source: Latin subsets of the 2018.10.04-1 release; who made the subsets is not recorded
 
 The opening film, "The Fall of the Golden Crown" (src/film/: opening.webm, opening.mp4, opening-poster.jpg)
-  Made in this project (story, pictures, score and sound effects) with the Lemo-Opuscar library
+  Made in this project (story, score, animation and sound effects) with the Lemo-Opuscar library
   (https://github.com/lemomo-ai/lemo-opuscar, MIT License; none of its code ships with the game). Works by others in it:
-  Narration: an AI-generated voice made with Kokoro-82M (version 1.0) by hexgrad, run with kokoro-onnx (MIT License);
-    an original blend of two of its voices, imitating no real person. https://huggingface.co/hexgrad/Kokoro-82M
-    Licence: Apache License 2.0 (the model and its voices; the game ships only the speech made with them)
+  Pictures: AI-generated illustrations by OpenAI image generation, made for this film; camera moves, effects and
+    lettering are made in this project
+  Narration: an AI-generated voice made with Gemini 3.8 Flash TTS by Google (prebuilt voice Algenib)
+    Licence: Google Gemini API terms (the game ships only the speech made with it)
   Score samples: VSCO 2 CE and VCSL by Versilian Studios (VS Chamber Orchestra: Community Edition, its pipe organ by
     Ivy Audio; the Versilian Community Sample Library), https://github.com/sgossner/VSCO-2-CE and
     https://github.com/sgossner/VCSL

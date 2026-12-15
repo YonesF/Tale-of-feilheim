@@ -63,9 +63,9 @@ export function sfxEvents() {
   add('sword_draw', T.draw1, { v: 0.8, p: -0.25, ring: 0.5, dd: 0.26 });   // a quick draw: the ring as the blade
                                                                    // clears on the third drawing (44.667)
 
-  // —— T11–T12: the silence (faint wind only), a heartbeat, then the court at night ——
+  // —— T11–T12: wind under the string pickup in mix.py, a heartbeat, then the court at night ——
   bed('wind_faint', T.silence, T.heart1 + 1.0, { fi: 0.05, fo: 0.8 });
-  add('heartbeat', T.heart1, { v: 1.0 });                        // the first sound after the silence
+  add('heartbeat', T.heart1, { v: 1.0 });                        // the pulse under the fading cello
   bed('torches', T.heart1 + 0.4, swordEnd, { fi: 1.2, fo: 0.2, p: -0.3 });
   add('armour_turn', T.rise, { d: 1.0, v: 1.0 });                // the kneeling knights rise and turn
   add('sword_draw', T.draw2, { v: 1.0, p: 0.1, ring: 1.0 });     // the captain's draw rings

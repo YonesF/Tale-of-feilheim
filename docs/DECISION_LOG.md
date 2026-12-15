@@ -1461,6 +1461,13 @@ The places stay; the portfolio panels go.
   WebM and MP4 playback must be checked in the M3 desktop wrapper and on the Steam Deck [VALIDATE]. The credits name
   the film's third-party assets (`cinematics/fall-of-the-golden-crown/CREDITS`).
 
+**Update to D-060 (2026-12-14), the painted edition.** The film's picture is now AI-generated illustrations made with
+OpenAI image generation and animated in code, and its narrator is Google Gemini 3.8 Flash TTS (Algenib) instead of
+Kokoro-82M. The code-drawn version stays in the source and opens with `?legacy=1`. The last scene shows the captain in
+the Order's blue cloak and golden sun, so the figure is no longer look-neutral. The two encodes are 66.5 MB, and the
+source paintings (`plates/`) add about 95 MB to the repository. The Steam content survey must disclose both the
+pictures and the voice. The owner's approval of the new look is not recorded `[VALIDATE]`.
+
 ### D-061: Display settings in the browser: fullscreen and resolution (owner, 2026-12-14)
 
 - **Approval:** the owner's request of 2026-12-14, "Add option for full screen in the settings and resolution".

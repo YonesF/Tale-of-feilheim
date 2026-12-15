@@ -56,7 +56,7 @@ export const FONT_CREDITS = [
  * record them; the film's own credits are cinematics/fall-of-the-golden-crown/CREDITS.
  */
 export const FILM_CREDITS = [
-  { part: 'Narration', work: 'an AI-generated voice made with Kokoro-82M', by: 'hexgrad', licence: 'Apache License 2.0' },
+  { part: 'Narration', work: 'an AI-generated voice made with Gemini 3.8 Flash TTS', by: 'Google', licence: 'Gemini API terms' },
   { part: 'Score samples', work: 'VSCO 2 CE and VCSL', by: 'Versilian Studios', licence: 'Creative Commons Zero (CC0) 1.0' },
   { part: 'Title type', work: 'IM FELL English', by: 'Igino Marini', licence: 'SIL Open Font License 1.1' },
 ] as const;
@@ -69,7 +69,7 @@ export function renderCredits(): string {
       <dt>A game by</dt><dd>Yones Feili</dd>
       <dt>Code, pixel art and sound</dt><dd>Made in this project</dd>
       <dt>Fonts</dt>${fonts}
-      <dt>Opening film</dt><dd>Made in this project with the Lemo-Opuscar library</dd>${film}
+      <dt>Opening film</dt><dd>Made in this project with the Lemo-Opuscar library and AI-generated pictures (OpenAI)</dd>${film}
     </dl>
     <p class="g-faint">The licence texts ship with the game in <a href="licenses/README.txt" target="_blank" rel="noopener">licenses/</a>.</p>
     <p class="g-faint">© 2026 Yones Feili. All rights reserved.</p>

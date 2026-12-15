@@ -10,6 +10,12 @@
 - **Approval:** D-060, written by the director. The film itself (an anime-style narrated prologue, 1920 × 1080,
   24 fps, 94.6 s, English narration, original score) is made apart from the game, in `cinematics/`.
 
+> **The painted edition (2026-12-14)** replaced the film under the same file names: `opening.webm` 24,774,383 bytes,
+> `opening.mp4` (CRF 22) 41,713,809 bytes, `opening-poster.jpg` 149,544 bytes. `opening.en.vtt` is unchanged and
+> `build.sh` no longer writes it. Sizes in sections 4 and 5 and everything in section 6.0 describe the earlier cel
+> version. Its review, VMAF, loudness and flash checks have not been repeated `[VALIDATE]`, and the waking figure now
+> wears the Order's cloak. How it is made: [PRODUCTION.md](../../cinematics/fall-of-the-golden-crown/PRODUCTION.md).
+
 ## 1. The existing system
 
 Begin on the creator called `play()` in `src/main.ts`, which showed the stage, loaded the game and handed over to

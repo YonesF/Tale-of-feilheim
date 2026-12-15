@@ -1,3 +1,35 @@
+# The open fifth · 2026-12-14
+
+Run `AUDIO_ONLY=1 sh build.sh` from this folder's parent in Git Bash with the installed Lemo-Opuscar library.
+This route requires the existing subtitled master and game MP4/WebM. It keeps original copies in out/,
+checks the compressed picture hashes, and leaves captions and all drawing code alone. The full picture
+rebuild is a separate route with its original loudness target. See [the shot sheet](CUES.md).
+
+The new score uses the CC0 libraries named in CREDITS. Its rising fifth contracts during the march and
+returns without its last note after the fall. The current narrator is Gemini 3.8 Flash TTS, Algenib. The original continuous performance lives in
+voice/Algenib.flac. voice/conform.py cuts the 19 lines at breath boundaries and fits longer lines to
+picture with pitch-preserving Rubber Band. A normal rebuild is offline. voice/gemini.py is an optional
+new recording session using the local key, run from the cinematic directory with Algenib as the argument.
+A new performance requires new cut points. The previous Kokoro session is archived in voice/tts_blend.py. The new mix keeps the original
+picture cues and procedural sound recipes, with fresh variations, spatial staging, levels and ducking.
+
+Use mix_voice, mix_music, mix_foley, environment and passage in out/audio/stems at unity gain.
+mix_amb is an alternative sum of environment and passage. Only use score buses listed in the current
+out/audio/score.json. These are before mix automation. The 24-bit master is out/audio/mix.wav.
+
+Previous Kokoro review (historical). Pass one measured −16 LUFS and 3.8 LU range. Recognition flagged five isolated lines and the loudest
+moment occurred at the awakening. Retakes, a quieter clash, revised line levels and a score swell after
+the last battle phrase moved the maximum to 62.60 s and expanded the range to 5.4 LU. Pass two measured
+−16 LUFS and −3.75 dBTP. Minimum speech margin was 10.4 dB per line and 6.5 dB per active half second.
+The isolated name was transcribed as Oral Hymn and the full mix as Orelheim. The isolated check for line
+eight expects an abbreviated reference, while both encodes include the scripted And. Full-sequence ASR
+missed But on line six, recovered in both decoded excerpts. No subjective listening or hardware sign-off.
+See out/audio/mix.json for all automated results.
+
+The revised mix carries cello and viola from 46.03 to 49.00 across the old wind-only gap. This pickup lives in mix.py on the music stem, after the scene gate.
+
+## Original production notes (superseded)
+
 # The Fall of the Golden Crown: the sound
 
 The score, the foley and ambience, the mix and its checks for the opening film of Tale of Feiliheim (94.6 s).

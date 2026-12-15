@@ -1,5 +1,36 @@
 # The Fall of the Golden Crown: how it was made
 
+## Painted edition · 2026-12-14
+
+The default picture is a painted limited-animation sequence. The original procedural tableaux remain available with
+`?legacy=1`. Each of plates/0–4.png holds four paintings in reading order. Plate 5 is the full-width
+kneeling pose. The shots table in src/painted.js controls framing, camera travel and crossfades.
+It uses the original story clock, caption file, lettering and sound cues. The character exposure sheet
+in src/actors.js times thirteen pose sequences and a marching column to that clock. The original poses
+occupy cells 0, 5, 10 and 15. Longer gestures use optical-flow in-betweens. Short transitions
+cut between selected drawings to keep overlapping silhouettes and blade contacts clear.
+
+The second animation pass adds the king rising (25), the shutter closing (35), the banner
+falling (70) and the captain standing (91). The corresponding numbers are sheet names, not
+exact cut times. src/action.js draws the valley flocks, flying fragments and windblown grass.
+The renderer samples these effects on the same 24 fps clock as the actors.
+
+Edit the four-pose sheets in plates/acting, then run `python tools/acting.py` with numpy and
+opencv-python-headless to regenerate plates/motion. The baked images are only needed at render
+time. Use `node tools/paint.mjs --preview` to check selected action frames in out/ before encoding.
+
+For a picture-only render from this folder, set LIB to the Lemo-Opuscar installation, run
+`node tools/paint.mjs` with Chrome installed, then run `python tools/publish.py --keep-audio`.
+The second command checks each existing compressed audio track before replacing its film.
+For a complete rebuild, use build.sh. The score, Gemini performance and caption source stay local.
+The original production record below describes the earlier cel version.
+
+The optional, paid narration session (`voice/gemini.py`) reads its key from a `GEMINIAPI.env*` file in this folder. Never
+commit that file. A normal rebuild uses `voice/Algenib.flac` and needs no key. The model sheets described below now open
+with `?legacy=1&test=<name>`.
+
+## Cel edition
+
 The production record of the opening film of *Tale of Feiliheim*, as the owner's directive asks (§14, skill usage
 verification). The quality report is [`QA.md`](QA.md); the story, shots and sound are in
 [`TREATMENT.md`](TREATMENT.md); the look is in [`style/STYLE.md`](style/STYLE.md).

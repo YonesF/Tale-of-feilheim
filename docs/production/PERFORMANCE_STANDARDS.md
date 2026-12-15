@@ -41,6 +41,9 @@ habits: [../CODING_STANDARDS.md](../CODING_STANDARDS.md#performance-habits-imple
   never on page load or at the title: Begin fetches the poster and the WebM only. The build grows by about 63 MB
   (`dist/` 63 MB with the film).
 
+  Since the painted edition (2026-12-14): `opening.webm` 24,774,383 bytes, `opening.mp4` 41,713,809 bytes and
+  `opening-poster.jpg` 149,544 bytes, about 66.6 MB in the build.
+
 - **The Undercroft, a probe** (2026-12-12, T-059): measured once by a script on the development PC with the CPU
   throttled 4×, not by `npm run perf`, whose scenes do not enter the Undercroft (planned for T-060, queued):
 

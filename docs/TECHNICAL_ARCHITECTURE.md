@@ -37,7 +37,7 @@ src/scripts/             settings.ts (SettingsV1), display.ts (resolution frame,
 src/content/             portfolio text the panels show (types.ts plus data files)
 src/lib/url.ts           base-URL helpers, PORTFOLIO_URL
 src/styles/              tokens.css, fonts.css (+ fonts/*.woff2), base.css, creator.css, opening.css (T-082)
-src/film/                the opening film (T-082): opening.webm (VP9 + Opus, 30,028,859 bytes), opening.mp4 (H.264 + AAC, 33,337,362 bytes), opening-poster.jpg (126,771 bytes), opening.en.vtt (1,570 bytes); hashed into dist/bundle/ (the captions into the script)
+src/film/                the opening film (T-082): opening.webm (VP9 + Opus, 24,774,383 bytes), opening.mp4 (H.264 + AAC, 41,713,809 bytes), opening-poster.jpg (149,544 bytes), opening.en.vtt (1,570 bytes); hashed into dist/bundle/ (the captions into the script)
 src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas.ts, hero-look.ts, ui-icons.ts, item-icons.ts (T-065)
 scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, perf.ts, art/* (painters, palettes; art/icons/* the item icons, T-065), lib/* (pixmap, PNG, CDP)
 public/art/              written by build-art: atlases, parallax layers, frames, items
