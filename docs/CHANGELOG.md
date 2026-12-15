@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-15 · Expanded Hollow Crypt, Ember Order Bestiary & Guardian Rites (T-136, D-116)
+
+- Expanded the Hollow Crypt from 160 to 288 columns (10 regions, 4 shrines, 2 new keepsake chests), adding **The Cinder Nave**, **The Charnel Pit** (twin pendulums, crumbling abyss and high rafter route), and **The Hall of the Oathbound** with the **Shrine of the Dying Vigil**, while keeping existing checkpoints, relics and the hollow ossuary intact.
+- Added three new Realm I foes on a dedicated sprite sheet (`public/art/crypt-foes.png`): **Ashen Acolyte** (Cinder Bolt & Ember Pillar), **Crypt Wraith** (safe Phantom Step & Soul Reap), and **Oathbound Sentinel** (frontal heater-shield guard, Cinder Cleave & Ember Fissure).
+- Upgraded **The Forgotten Guardian** to 40 HP inside a wider 31-tile chamber with three new escalating attacks — **Ember Leap Slam**, **Ashfall Pillars** (two shifted waves in Phase II), and **Crucible Nova** (inward draw + Phase II Ember Shards) — alongside enhanced Slam, Sweep, Charge and Roar visuals.
+- Authored 19 bespoke PixelFX animations from scratch on PixelFX core (`scripts/bake-crypt-fx.mjs` → `src/game/world/crypt-fx.png`) with zero runtime PixelFX dependency.
+- Updated the world map inset (`Beneath Feilheim`), balance tables, balance baseline, and added `tests/crypt-expansion.test.ts` (671/671 unit tests, 15/15 browser smoke checks, exact balance match).
+
 ## 2026-12-15 · Windows runtime upgrades (T-135, D-115)
 
 - The 0.1.5 launcher installs signed Electron and desktop updates alongside the portable game.
