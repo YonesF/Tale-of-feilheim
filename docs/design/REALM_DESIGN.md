@@ -73,15 +73,15 @@ Undercroft around the crypt.
 | --- | --- |
 | Settlement | `[PARTIAL]` The Guild and smith share Hartgate services. Other legacy town rooms retain their records |
 | Identity | `[IMPLEMENTED]` Moonlit dark fantasy, fog, parallax, dithered crypt light |
-| Lore | `[IMPLEMENTED]` The Ember Order and the Guardian (5 tablets) |
-| Enemies | `[PARTIAL]` 2 types (Restless Skeleton, Cursed Crow) and a training dummy. No elites |
+| Lore | `[IMPLEMENTED]` The Ember Order and the Guardian (7 tablets and 2 keepsake notes) |
+| Enemies | `[IMPLEMENTED]` 5 types: Restless Skeleton, Cursed Crow, Ashen Acolyte, Crypt Wraith, and Oathbound Sentinel (elite), plus the training dummy |
 | Mini-boss | Missing |
-| Boss | `[IMPLEMENTED]` The Forgotten Guardian |
+| Boss | `[IMPLEMENTED]` The Forgotten Guardian (40 HP, 6-move PixelFX kit across two phases) |
 | Side quests | `[IMPLEMENTED]` Three Hartgate contracts |
-| Secrets | `[IMPLEMENTED]` The illusory wall with the `secret` chest; the hollow wall to the ossuary (relic) |
-| Dungeon | `[IMPLEMENTED]` The Hollow Crypt: 7 regions, 3 shrines, random spawn groups, a blessing |
+| Secrets | `[IMPLEMENTED]` The illusory wall with the `secret` chest; the hollow wall to the ossuary (relic); high rafter `charnel` chest; high alcove `oathbound` chest |
+| Dungeon | `[IMPLEMENTED]` The Hollow Crypt (288 × 15 tiles): 10 regions (including the Cinder Nave, Charnel Pit, and Hall of the Oathbound), 4 shrines, random spawn groups, a blessing |
 | Material and gear | `[PARTIAL]` 4 relics; since T-063 and T-059 the Undercroft's ores (bone, copper, iron, silver, emberstone), bars, picks and bricks are crafted at stations (D-052); no gear yet |
-| Hazards | `[IMPLEMENTED]` Spikes, timed spikes, crumbling slabs, a pendulum, a breakable wall |
+| Hazards | `[IMPLEMENTED]` Spikes, timed spikes, crumbling slabs, twin pendulums, a breakable wall |
 | Music | `[IMPLEMENTED]` *Embers of Feilheim* above ground, and the same theme from below in the crypt and caves (T-089); wind ambience outdoors |
 | Gate and reward | `[IMPLEMENTED]` Beating the Guardian opens the bell ferry to Vesperfen |
 
