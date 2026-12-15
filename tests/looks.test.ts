@@ -21,6 +21,7 @@ import {
 } from '../src/game/data/looks.ts';
 import { isRecoloured, lookLayers, lookRecolour } from '../src/game/systems/look.ts';
 import { emptyBag, emptySave, emptyTree, migrate } from '../src/game/systems/save.ts';
+import { PIECES } from '../src/game/data/armor.ts';
 import { HERO_LOOK } from '../src/generated/hero-look.ts';
 import { FRAMES } from '../src/generated/atlas.ts';
 
@@ -84,6 +85,7 @@ test('every option has its layer in the sheet, and the sheet has no other layer'
     ...FACES.filter((f) => f.id !== 'plain').map((f) => `face.${f.id}`),
     ...HAIR_STYLES.filter((h) => h.id !== 'shorn').map((h) => `hair.${h.id}`),
     ...CAPES.filter((c) => c.id !== 'none').map((c) => `cape.${c.id}`),
+    ...PIECES.map(p => 'armor.' + p.id),
     'front',
   ];
   assert.deepEqual([...HERO_LOOK.layers], want);
@@ -147,4 +149,18 @@ test('the sheet covers every hero frame, and the default layers rebuild the atla
         assert.deepEqual(got, px(atlas, fx + x, fy + y), `${key} at ${x},${y}`);
       }
   });
+});
+
+test('a named wanderer keeps their new features, eyes and dye through save migration', () => {
+  const look: HeroLook = { ...DEFAULT_LOOK, name: 'Åsa', hair: 'coils', face: 'freckles', skin: 'walnut',
+    hairColour: 'copper', eyes: 'ice', dye: 'wine', helm: false };
+  const save = emptySave();
+  save.character.look = look;
+  const restored = migrate(JSON.parse(JSON.stringify(save)));
+  assert.deepEqual(restored?.character.look, look);
+  assert.deepEqual(lookLayers(look), ['body.blade', 'head', 'face.freckles', 'hair.coils', 'front']);
+  assert.equal(drawsAsAtlas({ ...look, helm: true }), false);
+  assert.deepEqual(cleanLook({ name: '  ', eyes: 'unknown', dye: 'unknown' }), DEFAULT_LOOK);
+  assert.equal(cleanLook({ name: '  Astrid\u0000  ' })?.name, 'Astrid');
+  assert.equal(cleanLook({ name: 'a'.repeat(30) })?.name?.length, 18);
 });

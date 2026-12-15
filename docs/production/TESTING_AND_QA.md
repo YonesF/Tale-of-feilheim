@@ -901,7 +901,8 @@ Run it before marking a gameplay or UI task done; skip the parts the change cann
 7. Take damage: invulnerability blinks; die on purpose; respawn at the shrine after about 2.3 s with full health.
 8. Break an urn; collect souls; pick up a flask when hurt.
 9. Guardian (with a save where it is not beaten): the gates close; phase two roars; victory opens the gates; a relic
-   comes out; the portal appears.
+   comes out; the Vesperfen portal appears. Cross the loft, rest, die and retry. Jump the toll, avoid
+   the choir and defeat Maera. Reload and confirm one memory portal and no repeat boss reward.
 10. Enter Aurelheim: its music mood changes, if sound is on in a private pane; rest at a shrine; the barricade breaks;
     the pressure plate opens its gate.
 11. Aldric: Phase II dialogue, then the defeat sequence; wake in Feilheim with "The memory fades."
@@ -970,7 +971,8 @@ g.loop.start();                             // hand the clock back
   build with `?opening=force`, which plays it before every start, Continue too. The title's "Watch the opening"
   replays it in any build. Set `yf:sound = 'off'` first in a pane the owner can hear (CLAUDE.md rule 11).
 - **To jump to Aurelheim:**
-  1. `g.enter('crypt', 'portal', false)`, then set `g.portalAppearT = 1`.
+  1. In an isolated test save set `g.save.progress.flags.guardian = g.save.progress.flags.maera = true`,
+     then `g.enter('vesper', 'memory', false)` and `g.portalAppearT = 1`.
   2. Reset `g.fade = { a: 0, dir: 0, then: null }` and `g.transitioning = false`.
   3. Call `g.enterAurelheim()`.
 - **Read state** from `g.player`, `g.area`, `g.foes`, `g.ents`, `g.enter()`, `g.r`, `g.fx`, `g.lighting`, `g.render()`,

@@ -11,7 +11,7 @@ town. It is the first place in the game where the world can be changed:
 1. **Gather.** Dry sticks and loose stones lie on the cave floors (10 in all). Walking near one pulls it into the bag.
 2. **Craft.** The bag (I, or a press of the right stick) lists what is carried and what can be made by hand: a stone
    pick from 3 sticks and 3 stones, and 2 planks from 1 stick.
-3. **Dig.** With the pick in hand, hold the left mouse button over a tile, or F, or LT on a gamepad. Soil breaks in
+3. **Dig.** With the pick in hand, hold the right mouse button over a tile, or F, or LT on a gamepad. Soil breaks in
    0.3 s and rock in 0.6 s, with chips, cracks and dust, and drops its material, which flies to the bag.
 4. **Build.** With soil, stone or planks in hand, the same button places a block where the cursor points, one every
    0.15 s while held. A block needs a neighbour to lean on and never goes into the wanderer or a foe. Planks are
@@ -39,7 +39,7 @@ look are the game's own (D-048).
 
 | Device | Use the held item | Choose a slot | Bag and crafting |
 | --- | --- | --- | --- |
-| Keyboard and mouse | Hold the left mouse button where the cursor points (past reach, the first ground toward the mouse, D-056); or F, aimed ahead (↑ above the head, ↓ below the feet) | 1–9, the mouse wheel, or a click on the hotbar | I |
+| Keyboard and mouse | Hold the right mouse button where the cursor points (past reach, the first ground toward the mouse, D-056); or F, aimed ahead (↑ above the head, ↓ below the feet) | 1–9, the mouse wheel, or a click on the hotbar | I |
 | Gamepad | LT, aimed with the right stick (ahead when it is centred) | D-pad ↑ and ↓ | Press the right stick |
 | Touch | Not yet (TD-041) | — | — |
 

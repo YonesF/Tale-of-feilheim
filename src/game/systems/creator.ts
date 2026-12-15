@@ -5,7 +5,7 @@
  */
 import '../../styles/creator.css';
 import { HERO_LOOK } from '../../generated/hero-look.ts';
-import { CAPES, DEFAULT_LOOK, FACES, HAIR_COLOURS, HAIR_STYLES, SKIN_TONES, heroClass, type ClassId, type HeroLook } from '../data/looks.ts';
+import { CAPES, cleanLook, DEFAULT_LOOK, DYES, EYES, FACES, HAIR_COLOURS, HAIR_STYLES, SKIN_TONES, heroClass, type ClassId, type HeroLook } from '../data/looks.ts';
 import { loadImage } from '../engine/core.ts';
 import { PAD, usePads } from '../engine/gamepad.ts';
 import { reducedMotion } from '../../scripts/settings.ts';
@@ -27,7 +27,7 @@ export async function createCharacter(host: HTMLElement, opts: CreatorOptions): 
   const sheet = await loadImage(HERO_LOOK.url);
   const abort = new AbortController();
   const { signal } = abort;
-  const look: HeroLook = { ...DEFAULT_LOOK };
+  const look: HeroLook = { ...DEFAULT_LOOK, helm: false, eyes: 'dark', dye: 'class' };
   const owned = new Set(['none', ...(opts.ownedCapes ?? [])]);
   let usingPad = Boolean(opts.usingPad);
   let finished = false;
@@ -42,6 +42,7 @@ export async function createCharacter(host: HTMLElement, opts: CreatorOptions): 
 
   const body = root.querySelector<HTMLElement>('.creator-body')!;
   const canvas = root.querySelector<HTMLCanvasElement>('[data-creator-preview]')!;
+  const mini = root.querySelector<HTMLCanvasElement>('[data-creator-mini]')!.getContext('2d')!;
   const g = canvas.getContext('2d')!;
   g.imageSmoothingEnabled = false;
   // The altar never changes: paint it once, then copy it under every frame.
@@ -50,12 +51,13 @@ export async function createCharacter(host: HTMLElement, opts: CreatorOptions): 
   altar.height = ALTAR.h;
   const a = altar.getContext('2d')!;
   for (const [x, y, colour] of altarPixels()) {
+    a.globalAlpha = y < 33 ? 0.12 : 1;
     a.fillStyle = colour;
     a.fillRect(x, y, 1, 1);
   }
   const text = (sel: string, value: string) => { root.querySelector<HTMLElement>(sel)!.textContent = value; };
   const NAMES: Record<string, readonly { id: string; name: string }[]> = {
-    hair: HAIR_STYLES, hairColour: HAIR_COLOURS, skin: SKIN_TONES, face: FACES, cape: CAPES,
+    eyes: EYES, dye: DYES, hair: HAIR_STYLES, hairColour: HAIR_COLOURS, skin: SKIN_TONES, face: FACES, cape: CAPES,
   };
   const helm = root.querySelector<HTMLElement>('[data-setting="helm"]')!;
 
@@ -71,6 +73,8 @@ export async function createCharacter(host: HTMLElement, opts: CreatorOptions): 
     g.clearRect(0, 0, canvas.width, canvas.height);
     g.drawImage(altar, 0, 0);
     drawLookFrame(g, coloured, look, `hero.idle.${reducedMotion() ? 0 : frame}`, HERO_AT.x, HERO_AT.y, 20, 24);
+    mini.clearRect(0, 0, 20, 24);
+    mini.drawImage(canvas, HERO_AT.x, HERO_AT.y, 20, 24, 0, 0, 20, 24);
   }
 
   function refresh(): void {
@@ -94,16 +98,55 @@ export async function createCharacter(host: HTMLElement, opts: CreatorOptions): 
   function finish(begin: boolean): void {
     if (finished) return;
     finished = true;
-    if (begin) opts.onBegin({ ...look }, usingPad);
+    if (begin) opts.onBegin(cleanLook(look)!, usingPad);
     else opts.onBack();
   }
 
-  wireWidgets(root, signal, () => root);
+  const nameField = root.querySelector<HTMLInputElement>('[data-creator-name]')!;
+  nameField.addEventListener('input', () => { look.name = nameField.value; }, { signal });
+  const undo = root.querySelector<HTMLButtonElement>('[data-undo]')!;
+  const shuffle = root.querySelector<HTMLButtonElement>('[data-shuffle]')!;
+  const traits = ['hair', 'hairColour', 'skin', 'eyes', 'dye', 'face'] as const;
+  let previous: HeroLook | undefined;
+  function applyAppearance(next: HeroLook) {
+    for (const trait of traits) {
+      const id = next[trait]!;
+      look[trait] = id;
+      root.querySelectorAll<HTMLElement>(`[data-setting="${trait}"] [role="radio"]`).forEach(button => {
+        const on = button.dataset.value === id;
+        button.setAttribute('aria-checked', String(on));
+        button.tabIndex = on ? 0 : -1;
+      });
+    }
+    look.helm = next.helm;
+    undo.disabled = !previous;
+    sfx('select');
+    refresh();
+  }
+  shuffle.addEventListener('click', () => {
+    previous = { ...look };
+    const next = { ...look, helm: false };
+    for (const trait of traits) {
+      const options = NAMES[trait];
+      next[trait] = options[crypto.getRandomValues(new Uint32Array(1))[0] % options.length].id;
+    }
+    applyAppearance(next);
+  }, { signal });
+  undo.addEventListener('click', () => {
+    if (!previous) return;
+    const restore = previous;
+    previous = undefined;
+    shuffle.focus();
+    applyAppearance(restore);
+  }, { signal });
+
+  wireWidgets(root, signal, from => from === nameField ? null : root);
   root.addEventListener('g-change', (event) => {
     const { name, value } = (event as CustomEvent<WidgetChange>).detail;
     if (name === 'cls') look.cls = value as ClassId;
     else if (name === 'helm') look.helm = Boolean(value);
-    else if (name === 'hair' || name === 'hairColour' || name === 'skin' || name === 'face') {
+    else if (name === 'dye') look.dye = String(value);
+    else if (name === 'eyes' || name === 'hair' || name === 'hairColour' || name === 'skin' || name === 'face') {
       look[name] = String(value);
       look.helm = false;
     } else if (name === 'cape' && owned.has(String(value))) look.cape = String(value);
@@ -116,7 +159,11 @@ export async function createCharacter(host: HTMLElement, opts: CreatorOptions): 
   root.addEventListener('pointerdown', () => device(false), { signal });
   root.addEventListener('keydown', (event) => {
     device(false);
-    if (event.key === 'Escape') {
+    if (event.isComposing) return;
+    if (event.target === nameField && ['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) {
+      event.preventDefault();
+      moveFocus(root, event.key === 'ArrowUp' ? -1 : 1);
+    } else if (event.key === 'Escape') {
       event.preventDefault();
       if (!event.repeat) finish(false);
     } else if (event.key === 'Tab') {

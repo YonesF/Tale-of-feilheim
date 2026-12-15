@@ -74,6 +74,7 @@ function makeRig(skill: SkillId | null, opts: { x?: number; cols?: number; facin
     onTriedDash: () => {},
     hasRelic: () => false,
     hasWindBlessing: () => false,
+    ...(opts.mods ? { mods: () => opts.mods! } : {}),
     ...(skill ? { skill: () => skill } : {}),
   };
   const pc = new PlayerController(body, host);
@@ -386,4 +387,46 @@ test('the effects have rows of their own below the stall, and the Rising Arc rea
       }
   const b = RISING_ARC.box;
   assert.deepEqual([x0, x1, y0, y1], [-b.back, b.forward, -b.above, b.height - b.above]);
+});
+
+import { BOONS, POWERS, SIGIL } from '../src/game/data/set-boons.ts';
+
+test('legendary rites trigger once per cast, hit on the painted frames and expire', () => {
+  for (const power of POWERS) {
+    const mods=computeMods({relics:[],lean:NO_LEAN,ranks:{},windBlessing:false});
+    mods.set=BOONS[power];
+    const r=makeRig('ember-bolt',{mods});
+    let wards=0;
+    r.skills.host.ward=()=>{wards++;return true;};
+    const f=r.spawn('skeleton',r.cx()+22);
+    const hits:number[]=[];
+    f.hit=d=>{hits.push(d);return true;};
+    r.pc.dashCd=1;
+    r.frame(['skill']);
+    assert.equal(r.skills.rites.length,1);
+    // Isolate the rite from the regular bolt while the cast animation runs.
+    r.skills.bolts.length=0;
+    if (r.pc.skill) r.pc.skill.fired=true;
+    r.run((SIGIL.impact*2-2)*DT);
+    assert.deepEqual(hits,[]);
+    r.frame();
+    assert.deepEqual(hits,[power==='dawn'?4:power==='saint'?1:2]);
+    assert.equal(wards,Number(power==='saint'));
+    assert.equal(r.pc.dashCd===0,power==='harrier');
+    r.run(0.75);
+    assert.equal(hits.length,power==='regent'?2:1);
+    assert.equal(r.skills.rites.length,0);
+  }
+});
+
+test('breaking the set before impact cancels the cast and a wall blocks a pillar',()=>{
+  const mods=computeMods({relics:[],lean:NO_LEAN,ranks:{},windBlessing:false});
+  mods.set=BOONS.dawn;
+  const r=makeRig('rising-arc',{mods});
+  r.skills.host.solidAt=x=>x>r.cx()+5;
+  r.frame(['skill']);
+  assert.ok(r.skills.rites[0].right<=r.cx()+5);
+  delete mods.set;
+  r.frame();
+  assert.equal(r.skills.rites.length,0);
 });

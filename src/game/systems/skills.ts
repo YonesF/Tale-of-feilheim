@@ -7,6 +7,7 @@
  * Node-safe: no browser globals at import time, and side effects go through SkillHost. Gameplay randomness is not
  * used; the sparks go through the host's bursts, like every other hit (D-014).
  */
+import { Rite } from './rites.ts';
 import type { Renderer } from '../engine/core.ts';
 import type { Body } from '../engine/physics.ts';
 import { overlap, type Box, type World } from '../combat/types.ts';
@@ -82,6 +83,7 @@ export class ClassSkills {
   readonly body: Body;
   readonly pc: PlayerController;
   readonly host: SkillHost;
+  rites: Rite[] = [];
   bolts: EmberBolt[] = [];
   bursts: BoltBurst[] = [];
   echoes: PhantomEcho[] = [];
@@ -130,6 +132,7 @@ export class ClassSkills {
 
   /** Forgets bolts, bursts and echoes (area entry, death). */
   clear(): void {
+    this.rites.length = 0;
     this.bolts = [];
     this.bursts = [];
     this.echoes = [];
@@ -162,6 +165,10 @@ export class ClassSkills {
   resolve(foes: readonly Foe[], world: World, viewL: number, viewR: number): void {
     const s = this.pc.skill;
     if (!s) return;
+    if (s.power) {
+      if (this.mods.set?.power === s.power) this.rites.push(new Rite(s.power,s,s.y0+this.body.h,this.host));
+      delete s.power;
+    }
     if (isAbilityId(s.id)) return this.abilities.resolve(s, foes, world, viewL, viewR);
     const p = this.body;
     const m = this.mods;
@@ -237,6 +244,10 @@ export class ClassSkills {
   /** Moves the bolts, lets the phantom cut, and ages the bursts and echoes. */
   update(sdt: number, foes: readonly Foe[], world: World, viewL: number, viewR: number): void {
     const m = this.mods;
+    for (let i=this.rites.length-1;i>=0;i--) {
+      const rite=this.rites[i];
+      if (rite.id !== m.set?.power || !rite.advance(sdt,this.pc,this.host,foes,world,viewL,viewR)) this.rites.splice(i,1);
+    }
     for (const b of this.bolts) {
       b.t += sdt;
       // Twin Bolt II's second bolt waits its turn (T-076).

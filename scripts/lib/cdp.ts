@@ -295,13 +295,14 @@ export interface BrowserSession {
 }
 
 /** Starts from the title, accepting the default wanderer when a fresh save opens the creator (T-045). */
-export async function beginFromTitle(cdp: CdpClient, waitFor: BrowserSession['waitFor']): Promise<void> {
+export async function beginFromTitle(cdp: CdpClient, waitFor: BrowserSession['waitFor'], opts?: { helmeted?: boolean }): Promise<void> {
   await cdp.evaluate<void>(`document.querySelector('[data-start]').click()`);
   await waitFor(
     `(Boolean(document.querySelector('[data-creator-begin]:not(:disabled)')) || Boolean(window.__game)) &&
       Boolean(document.querySelector('[data-adv-loading]')?.hidden)`,
     'character creator or game mounted',
   );
+  if (opts?.helmeted) await cdp.evaluate<void>(`document.querySelector('[data-creator] [data-setting="helm"][aria-checked="false"]')?.click()`);
   await cdp.evaluate<void>(`document.querySelector('[data-creator-begin]')?.click()`);
 }
 

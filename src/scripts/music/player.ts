@@ -12,6 +12,7 @@ import { INSTRUMENTS, hallOf } from './instruments.ts';
 import { compile, hzOf, stepTime, type Compiled, type Song, type TrackId } from './score.ts';
 
 const SONGS: Record<TrackId, () => Promise<Song>> = {
+  inventory: () => import('./songs/inventory.ts').then((m) => m.inventory),
   tavern: () => import('./songs/tavern.ts').then((m) => m.tavern),
   feilheim: () => import('./songs/feilheim.ts').then((m) => m.feilheim),
   'feilheim-below': () => import('./songs/feilheim.ts').then((m) => m.feilheimBelow),
@@ -106,6 +107,8 @@ function schedule(ctx: BaseAudioContext, p: Playing, until: number): void {
 }
 
 let wanted: TrackId | null = null;
+// Re-enter the interrupted realm at a bar boundary, including its bass and harmony.
+let interrupted: { id: TrackId; offset: number } | null = null;
 let current: Playing | null = null;
 let timer = 0;
 let loading = 0;
@@ -162,8 +165,13 @@ async function begin(id: TrackId): Promise<void> {
   const { out, voices } = wire(ctx, c, output);
   const now = ctx.currentTime;
   out.gain.setValueAtTime(0.0001, now);
-  out.gain.exponentialRampToValueAtTime(c.song.gain, now + FADE_IN);
-  current = { id, c, out, voices, start: now + 0.15, next: 0, loop: 0 };
+  const offset = interrupted?.id === id ? interrupted.offset : 0;
+  if (id === 'inventory' || interrupted?.id === id) {
+    // A quick, soft entrance keeps even short visits audible.
+    out.gain.linearRampToValueAtTime(c.song.gain, now + 0.72);
+  } else out.gain.exponentialRampToValueAtTime(c.song.gain, now + FADE_IN);
+  if (id !== 'inventory') interrupted = null;
+  current = { id, c, out, voices, start: now + 0.15 - offset, next: 0, loop: 0 };
   const p = current;
   timer = window.setInterval(() => {
     // A suspended context's clock stands still, so nothing new is put on it until it moves again.
@@ -182,7 +190,15 @@ function sync(): void {
     return;
   }
   if (current?.id === wanted || (wanted && starting === wanted)) return;
-  if (current) stop();
+  if (current) {
+    if (wanted === 'inventory') {
+      const { c, start, id } = current;
+      const elapsed = Math.max(0, (audioGraph()?.ctx.currentTime ?? start) - start);
+      const step = Math.floor(elapsed / c.stepSeconds) % c.loopSteps;
+      interrupted = { id, offset: (step - step % c.song.stepsPerBar) * c.stepSeconds };
+    }
+    stop(current.id === 'inventory' || wanted === 'inventory' ? 0.85 : FADE_OUT);
+  }
   if (wanted) void begin(wanted);
   else {
     loading++;
@@ -201,6 +217,7 @@ export function wantMusic(id: TrackId | null): void {
     return;
   }
   failed = null;
+  if (id !== 'inventory' && id !== interrupted?.id) interrupted = null;
   wanted = id;
   sync();
 }

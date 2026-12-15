@@ -503,6 +503,10 @@ function makeRig(opts?: { w?: number; h?: number; reduced?: boolean }): RenderRi
 
   const img: Images = {
     atlas: makeImg('atlas.png', 512, 512),
+    riteFx: makeImg('rites.png', 2688, 320),
+    castFx: makeImg('skill-casts.png', 1536, 1024),
+    fenFx: makeImg('vesper-fx.png', 1536, 560),
+    vesper: makeImg('vesper.png', 1920, 480),
     sky: makeImg('sky.png', 200, 128),
     far: makeImg('far.png', 200, 128),
     lights: makeImg('far-lights.png', 200, 128),

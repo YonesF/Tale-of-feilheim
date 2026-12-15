@@ -57,7 +57,7 @@ export interface HudState {
   xp?: { level: number; fill: number; points: number; key?: string } | null;
 }
 
-/** The XP bar's width (px); its fill is given in whole pixels of it. */
+/** Progress is quantized to 64 steps and stretches to the available HUD width. */
 export const XP_BAR_W = 64;
 
 export const RELIC_NAMES: Record<string, string> = {
@@ -164,7 +164,7 @@ export class Hud {
     this.xp.className = 'g-xp';
     this.xp.hidden = true;
     this.xp.innerHTML =
-      '<b class="g-xp-level" aria-hidden="true"></b><span class="g-xp-bar" role="img"><i class="g-xp-fill"></i></span><i class="g-xp-pip" hidden></i><span class="g-xp-key" aria-hidden="true" hidden></span><span class="g-xp-note" role="status" hidden></span>';
+      '<b class="g-xp-level" aria-hidden="true"></b><span class="g-xp-bar" role="progressbar" aria-label="Experience"><i class="g-xp-fill"></i><i class="g-xp-trim"></i></span><i class="g-xp-pip" hidden></i><span class="g-xp-key" aria-hidden="true" hidden></span><span class="g-xp-note" role="status" hidden></span>';
     this.xpLevel = this.xp.querySelector('.g-xp-level')!;
     this.xpBar = this.xp.querySelector('.g-xp-bar')!;
     this.xpFill = this.xp.querySelector('.g-xp-fill')!;
@@ -197,13 +197,17 @@ export class Hud {
     // Slot 2 shows only where slot 1 does, and only once something is in it.
     this.skill2.update(s.skill ? s.skill2 : null);
     const total = s.maxHp + s.ward;
-    while (this.hearts.children.length < total) this.hearts.append(sprite('prop.hud-heart.0', 3, 'g-heart'));
+    while (this.hearts.children.length < total) {
+      const heart = document.createElement('i');
+      heart.className = 'g-heart';
+      this.hearts.append(heart);
+    }
     while (this.hearts.children.length > total) this.hearts.lastElementChild?.remove();
     [...this.hearts.children].forEach((el, i) => {
       const h = el as HTMLElement;
       const ward = i >= s.maxHp;
       const full = ward ? i - s.maxHp < s.ward : i < s.hp;
-      paint(h, ward ? 'prop.hud-heart.2' : full ? 'prop.hud-heart.0' : 'prop.hud-heart.1', 3);
+      h.classList.toggle('is-empty', !full);
       h.classList.toggle('is-ward', ward);
     });
     this.hearts.setAttribute('aria-label', `Health ${s.hp} of ${s.maxHp}${s.ward ? `, plus ${s.ward} warding heart` : ''}`);
@@ -232,13 +236,15 @@ export class Hud {
     if (!xp) return;
     const level = String(xp.level);
     if (this.xpLevel.textContent !== level) this.xpLevel.textContent = level;
-    const w = `${Math.max(0, Math.min(XP_BAR_W, Math.round(xp.fill)))}px`;
+    const percent = 100 * Math.max(0, Math.min(XP_BAR_W, Math.round(xp.fill))) / XP_BAR_W;
+    const w = `${percent}%`;
     if (this.xpFill.style.width !== w) this.xpFill.style.width = w;
     this.xpPip.hidden = xp.points <= 0;
     const pts = xp.points === 1 ? 'a skill point' : `${xp.points} skill points`;
+    this.xpBar.setAttribute('aria-valuenow', String(Math.round(percent)));
     this.xpBar.setAttribute(
-      'aria-label',
-      `Level ${xp.level}, ${Math.round((xp.fill / XP_BAR_W) * 100)}% to the next${xp.points > 0 ? `, ${pts} waiting for the skill tree` : ''}`,
+      'aria-valuetext',
+      `Level ${xp.level}, ${Math.round(percent)}% to the next${xp.points > 0 ? `, ${pts} waiting for the skill tree` : ''}`,
     );
     const key = xp.key ?? 'P';
     this.xpPip.title = xp.points > 0 ? `${pts} waiting: ${key ? `${key} opens` : 'Menu, then Skills, opens'} the skill tree` : '';

@@ -73,9 +73,32 @@ owner answers; the linked `Q-###` asks the question.
 | D-055 | 2026-12-12 | Every word in the pixel type, and the world behind the title screen (T-070) | Claude's call under D-053 |
 | D-054 | 2026-12-12 | The Wildlands: the surface world joined east of the town by the East Road, 1280 × 112 tiles in the kingdom's art, three biomes (the Reach, the Ashwood, Frostfell) (T-069) | Claude's call under D-053 |
 | D-088 | 2026-12-15 | The title screen is a living scene painted in code, with slow days and four seasons behind the menu (T-110) | The owner's request; implemented (T-110) |
+| D-087 | 2026-12-15 | Derive bonuses from four matching worn pieces. Legendary powers accompany either skill slot and share its cooldown. | [T-109](features/T-107-armor.md) keeps class mixing and existing controls. |
+| D-086 | 2026-12-15 | Give each class one suit per rarity. Prioritize missing class pieces for Rare and higher rolls. | [T-108](features/T-107-armor.md) keeps the original drop rates and free mixing across classes. |
+| D-085 | 2026-12-15 | Wear one piece per slot on any class. Affinity improves skill recovery. Keep capes cosmetic and reserve three grades for drops. | [T-107](features/T-107-armor.md) keeps equipped gear outside the material bag. |
+| D-084 | 2026-12-15 | Show the outdoor route as a west–east compass with a teal player marker and original pixel landmarks. Default to the nearest place and allow hover to inspect another. | T-106 uses existing area positions and horizontal tile distances. |
+| D-083 | 2026-12-15 | Select a scene from a single pixel-art strip when the HUD's place name changes. Keep a consistent teal XP gauge below it. | T-105 keeps the HUD aligned with named regions and avoids loading images on each crossing. |
+| D-082 | 2026-12-15 | Keep the East Road skyline level. Let the player cross short steps without moving the camera, with room for jumps and falls. | T-104 reduces motion on rolling terrain. |
+| D-081 | 2026-12-15 | Give the East Road one steady crescent across eight dusk palettes. Place High Watch and its bridge on the scrolling hills at the entrance. | T-103 makes the distant east inviting without changing the playable terrain. |
+| D-080 | 2026-12-15 | The bag owns its theme for the lifetime of the panel. The world stays stopped while the shared audio clock plays, so crafting never restarts the song. | T-102 |
+| D-079 | 2026-12-15 | Use original wood and bronze panels for crafting, gear, stats and storage. The two gauges show health and XP. Equipment uses existing slots and relic ownership. | T-101 adapts the supplied inventory reference to the game’s progression and controls. |
+| D-078 | 2026-12-15 | Send left click through the existing strike buffer and reserve the right mouse button for the hand. | T-100 allows attacks even when a pick or block is selected. |
 | D-077 | 2026-12-15 | The East Road goes four times as far through five new lands, with six new foes that grow denser eastward, three rare bosses that appear at their sites on some visits only, and a painted backdrop per land that never repeats (T-099) | The owner's request; implemented (T-099) |
+| D-076 | 2026-12-15 | Start new character creation bareheaded and preserve the helmeted legacy fallback. Store optional name, eyes and dye on the existing look. Recolour individual layers on selection and play startup. | T-098 adds personal expression while keeping old saves and class balance intact. |
+| D-075 | 2026-12-15 | Bake the realm plaque as four small pixel assets. Use a nine-slice frame and reserve a separate combat row. Keep the existing 64 XP steps across a flexible bar. | T-097 replaces the plain location panel and protects the combat readout on compact screens. |
+| D-074 | 2026-12-14 | Store per-browser keyboard bindings separately from the adventure. Confirm occupied keys by pressing again to swap. Keep Escape and menu navigation fixed. | T-096 lets players remap gameplay from title and pause without losing access to settings. |
+| D-073 | 2026-12-14 | Tune direction changes and reward a grounded dash into a jump and a connected swing. Preserve base travel speeds, vertical jump arc, attack timing and cooldowns. | T-095 improves responsiveness while preserving existing routes and combat windows. |
+| D-072 | 2026-12-14 | Pair each keystone with an independent slottable ability at the same price and gate. Keep the two slots, XP budget and earlier choices. | T-094 adds more ways to specialize without increasing the number of simultaneous actions. |
+| D-071 | 2026-12-14 | Offer a second tier-four ability in each branch. Author skill effects from scratch with PixelFX core drawing functions. Keep existing combat timing for earlier abilities. | Owner requested more skills and original PixelFX artwork, T-093 |
+| D-070 | 2026-12-14 | Give each skill a unique pixel icon and each branch an illustrated shrine. Show growth with candlelight alongside readable counts. Preserve the T-092 layout and gameplay. | Owner requested a dark fantasy redesign, T-078 |
+| D-069 | 2026-12-14 | Give the skill tree more space and permanent labels. On smaller screens scroll the board and details separately. Touch previews before spending. Keep prices, gates and save format. | Owner requested a larger and easier to read tree, T-092 |
 | D-068 | 2026-12-14 | The map is an illustrated parchment world map painted in code, with the places on it as markers (towns, services, rest points, bosses, portals, ways down), names lettered on the map, haze over regions not yet reached, where you are, the next step, a card with fast travel, and zoom and pan; it replaces the travel list (T-091) | The owner's request; implemented (T-091) |
+| D-067 | 2026-12-14 | Give the title its own dusk scene and gilded lettering to draw attention to the leading action. Keep the T-047 menu flow and replace T-070 scrolling on the title only. | Owner requested a dark fantasy pixel RPG menu, T-090 |
 | D-066 | 2026-12-14 | Music: an original theme for each realm (Realm I above ground and the same theme from below in the crypt and caves, Realm II Vesperfen; Aurelheim keeps its own score) and a catchy tavern theme for the title, synthesised live like every sound, low under the game and silent in boss fights (T-089) | The owner's request; implemented (T-089) |
+| D-065 | 2026-12-14 | Increase Vesperfen pressure through speed, shorter rests and a one-hit ward on every Maera cast. Keep checkpoint safety, HP, rewards and damage unchanged. | Owner requested higher difficulty, T-088 |
+| D-064 | 2026-12-14 | Bake five PixelFX effects offline for Vesperfen. Use existing foe states to time the sweep, low orb and high recall. | Owner's PixelFX request, T-087 |
+| D-063 | 2026-12-14 | Maera rewards baiting and timed movement. One hit during a long cast raises a visible ward until recovery. Preserve health, damage and rewards. | Owner requested new moves. The first scripted comparison favoured repeated attacks over dodging. T-086 |
+| D-062 | 2026-12-14 | The Guardian opens Vesperfen. Maera opens Aurelheim. Both flags required even on returning saves. | Owner's realm expansion, T-085 |
 | D-061 | 2026-12-14 | Display settings in the browser: a Fullscreen switch (live, never stored) and a Resolution choice (Auto · 1280 × 720 · 1600 × 900 · 1920 × 1080, stored in `yf:settings`) that lays the whole game out in one frame at that size and scales it to fit, centred on black; Auto is the old behaviour, and touch screens always use Auto (T-083) | The owner's request; implemented (T-083) |
 | D-060 | 2026-12-13 | An opening film before the first adventure: *The Fall of the Golden Crown*, about 95 s, narrated, drawn in code as painted anime tableaux (not the game's pixel art), played once after the creator's Begin, with skip, pause, captions, a text fallback and a replay from the title (answers Q-012 for the film) | The owner's call; implemented (T-082) |
 | D-059 | 2026-12-13 | The Warding Bell turns hazards' blows too, for Tolls and its ward heart (answers Q-018) | The owner's call; implemented (T-077's code, pinned by a test in T-081) |
@@ -1523,6 +1546,12 @@ pictures and the voice. The owner's approval of the new look is not recorded `[V
   `[LIMITATION]`. The F11 note or the refusal note adds a line that makes the Display tab scroll by about one line at
   1280 × 720 (TD-046) `[LIMITATION]`.
 - **Feature doc:** [T-083-display-settings.md](features/T-083-display-settings.md).
+
+### D-062: The crossing through Vesperfen (T-085, 2026-12-14)
+
+The owner requested a playable realm between the first boss and Aurelheim. Replace the direct link and its map
+shortcut. Preserve prior rewards, old save compatibility and the lazy memory bundle. This is a warded side
+journey within the existing world, with the town still serving as its settlement. [Implementation](features/T-085-vesperfen.md).
 
 ### D-066: Music for the realms and the title (owner, 2026-12-14)
 

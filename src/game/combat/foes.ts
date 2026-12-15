@@ -80,7 +80,7 @@ export abstract class Foe {
 
   abstract hurtbox(): Box | null;
   /** The live part of an attack, if one is happening this frame. */
-  attackBox(): Box | null {
+  attackBox(_target?: Box): Box | null {
     return null;
   }
   abstract update(dt: number, w: World): void;

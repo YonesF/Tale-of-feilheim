@@ -8,6 +8,14 @@
 - **Approval:** the owner asked on 2026-12-11 to "fix the main menu, follow the MD files", and chose every item the
   docs name except save slots, which stay in M2 ([D-037](../DECISION_LOG.md#d-037-the-main-menu-t-047)).
 
+## Title artwork (T-090, 2026-12-14)
+
+The knight and high keep in `scripts/art/title.ts` and the lettering in `scripts/art/wordmark.ts` are
+painted offline by the art build. The scene replaces the scrolling landscape on the title only.
+The menu still uses the same buttons, journey summary, focus handlers and confirmation flow.
+Check fresh and returning layouts at 1280 × 720, 390 × 844 and 568 × 320. Focus should move with
+the arrows, and reduced motion should leave the scene still.
+
 ## 1. The existing system
 
 The title screen had one Begin button. It opened the creator on a fresh adventure (T-045) and resumed any other save.

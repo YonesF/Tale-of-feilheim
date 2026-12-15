@@ -4,9 +4,11 @@ Single source of truth for abilities, skill branches and how skills are unlocked
 
 ## Today `[IMPLEMENTED]`
 
-There is no skill tree yet: since T-075 the wanderer earns XP and levels, and each level (and each boss) banks a
-skill point for the tree below, which T-076 builds. Every class has the blade chain, the dash, jumping and interacting
-([COMBAT_SYSTEM.md](COMBAT_SYSTEM.md)), plus one signature skill of its own (below). Relics are the only modifiers.
+The tree has 40 nodes and 16 slottable actions. Each class begins with its own root.
+Tier five pairs each branch keystone with a [slottable ability](../features/T-094-mastery.md).
+Both require five distinct branch nodes and cost three points each. Either can be learned first.
+Tier four offers two abilities in every branch. See [the additional casts](../features/T-093-skill-casts.md)
+for the new moves and PixelFX workflow. XP levels and boss victories fund skill points.
 
 The Ancient Library has six lecterns, the "Six tomes for six branches of craft". They show the developer's
 professional skills (portfolio content), not game skills. They become the Archive's training once the portfolio
@@ -220,7 +222,7 @@ Each is granted once per save.
 | T1 | Root | None |
 | T2 | Stat node and root upgrade | Root owned |
 | T3 | Two notables | 2 owned |
-| T4 | New ability | 3 owned |
+| T4 | Two independently learnable abilities | 3 owned |
 | T5 | Keystone | 5 owned |
 | Hybrid | One per branch pair | 3 owned in **each** of its two branches |
 
@@ -235,9 +237,11 @@ Each is granted once per save.
 | Keystone | 3 |
 | Hybrid | 3 |
 
-**Size.** 28 branch nodes plus 4 hybrids make **32 nodes**. Full cost is Blade 14, Wind 13, Ember 13, Bulwark 13, hybrids 12 and two foreign roots 4, about 69–71 in all.
+**Size.** 36 branch nodes plus 4 hybrids make **40 nodes**. Full cost excluding roots is Blade 19,
+Wind 18, Ember 18, Bulwark 18 and hybrids 12. Three foreign roots cost 6 more.
 
 **Slots**
+
 - Slot 1 is `R` / `LB` / the existing touch Skill pad.
 - Slot 2 is `Q` / `RB` / the free top-left touch cell. RB was a duplicate dash before T-077; B and RT keep dashing.
 - Each slot has its own cooldown.
@@ -371,7 +375,7 @@ interface TreeNode {
 }
 ```
 
-### 4. New abilities (4) `[IMPLEMENTED]` (T-077)
+### 4. Original tier-four abilities (4) `[IMPLEMENTED]` (T-077)
 
 **As built (T-077; [feature doc](../features/T-077-abilities.md)).** Every number below is in
 `src/game/data/abilities.ts`; the code is `src/game/systems/abilities.ts` and the art `scripts/art/ability-fx.ts` (24
@@ -574,12 +578,15 @@ the text says, and as the owner chose (D-059). The fight-time bot pass (build or
 
 ### 6. Screen layout (1280×720, no scrolling) `[IMPLEMENTED]` (T-076), with the differences below
 
-**As built (T-076, after its review).** No scrolling at 1280 × 720 or 1920 × 1080 (the body's 594–600 px all used, frame 1060 × 640; every node's info pane checked). Nodes are 52 px (stats, upgrades, notables) and 60 px (roots, abilities, keystones). Text is Pixel Operator at 14 px or more; the words that were smaller inside nodes are painted instead: a NEW tag on a pending node's top edge, a "1" tab on the slotted root's lower corner, and a sealed tablet with a "?" as the glyph of a node not built yet (the padlock is only for gated nodes). A node you can't afford yet has its glyph dimmed, in colour. Focus is a 2-px ember outline outside the slot (inside on keystones). Each column's header carries its root skill's icon; connectors have a 1-px shadow below. ← → step to the nearest node beside, Q/E (keyboard) and LB/RB (pad) jump branches; hovering focuses a node. A learned root not in slot 1 has a "Set as slot 1" button in the info pane (the way on touch). A press learns the next rank while it can, then takes back every rank learned this visit (§5). Not built: the affordable node's `steps(2)` blink. Y / `2` put a node in slot 2, and the head shows both slots (T-077). Painted per-node icons and slot frames: T-078 `[PROPOSED]`.
-
-**Panel.** `.g-panel-frame:has(.g-tree){width:min(1060px,100%)}`, with `overflow:hidden` on the body. As built the content fills the body's 594–600 px at 1280 × 720 (the planned figure was about 540 px of 696).
+**Current screen (T-094).** The panel uses the frame up to 1680 × 1050. All 40 skills have visible
+names. The board and details share the space, with a stacked layout below 560 px. On compact screens
+the player can scroll each area independently and jump to a branch or the hybrids. A plus badge
+marks an affordable rank. Touch previews the selection before spending points through the detail
+buttons. Click, Enter and A still activate the node directly. The [menu guide](../production/UI_UX_GUIDELINES.md)
+covers focus, controls and state indicators.
 
 **Style.** The bag's style (D-053):
-- bevelled 44-px slots;
+- bevelled slots from 52 px, growing with the frame;
 - wells #0c0d12;
 - Jersey 10 gold titles;
 - Pixel Operator text at 14 px or more.

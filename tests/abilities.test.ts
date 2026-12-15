@@ -613,3 +613,100 @@ test('a knell fades to nothing over the length it is shown: the bell’s own, an
   drawKnell(r, { x: 0, y: 0, t: TREE_FX.wardRiposte.show - 1e-6 }, 0, 0, TREE_FX.wardRiposte.show);
   assert.ok(alphas.every((a) => a < 1e-3), `alphas ${alphas.join()}`);
 });
+
+test('Rift Cross waits for release, hits twice, and cancels cleanly on dash', () => {
+  const r = makeRig({ 'rift-cross': 1 }, ['rising-arc', 'rift-cross']);
+  const target = r.spawn('skeleton', r.cx() + 24);
+  r.frame(['skill2']);
+  r.until(.1);
+  assert.equal(taken(target), 0);
+  r.until(.25);
+  assert.equal(taken(target), 1);
+  r.until(.4);
+  assert.equal(taken(target), 2);
+  assert.ok(r.pc.skillCd2 > 4.5);
+  const cancel = makeRig({ 'rift-cross': 1 }, ['rift-cross', null]);
+  const safe = cancel.spawn('skeleton', cancel.cx() + 24);
+  cancel.frame(['skill']);
+  cancel.frame(['dash']);
+  cancel.run(.6);
+  assert.equal(taken(safe), 0);
+});
+
+test('Gale Snare pulls a skeleton, Frostwake stuns on both sides and bosses resist control', () => {
+  for (const id of ['gale-snare', 'frostwake'] as const) {
+    const r = makeRig({ [id]: 1 }, [id, null]);
+    const foe = r.spawn('skeleton', r.cx() + 26);
+    const behind = r.spawn('skeleton', r.cx() - 26);
+    const boss = r.spawn('guardian', r.cx() + 24);
+    r.frame(['skill']);
+    r.run(.55);
+    assert.equal(taken(foe), 1);
+    assert.equal(taken(boss), 1);
+    assert.equal(boss.stunT, 0);
+    if (id === 'gale-snare') {
+      assert.ok(vx(foe) < 0 && r.fx.isExposed(foe));
+      assert.equal(taken(behind), 0);
+    } else {
+      assert.equal(foe.stunT, 1);
+      assert.equal(behind.stunT, 1);
+    }
+  }
+});
+
+test('Ash Comet pierces once per foe, stops at masonry and never reaches offscreen through a wall', () => {
+  for (const wallAt of [-1, 13]) {
+    const r = makeRig({ 'ash-comet': 1 }, ['ash-comet', null], { wallAt });
+    const near = r.spawn('skeleton', r.cx() + 18);
+    const far = r.spawn('skeleton', r.cx() + 80);
+    r.frame(['skill']);
+    r.until(.25);
+    assert.equal(taken(near), 2);
+    assert.equal(taken(far), 0);
+    r.run(.5);
+    assert.equal(taken(near), 2);
+    assert.equal(taken(far), wallAt < 0 ? 2 : 0);
+  }
+});
+
+
+test('Crownfall drops after its tell and rewards striking at half health', () => {
+  const r = makeRig({ crownfall: 1 }, ['crownfall', null]);
+  const full = r.spawn('guardian', r.cx() + 36);
+  const hurt = r.spawn('guardian', r.cx() + 36);
+  const start = hurt.hp = Math.floor(hurt.maxHp / 2);
+  r.frame(['skill']);
+  r.until(.23);
+  assert.equal(taken(full), 0);
+  r.run(.4);
+  assert.equal(taken(full), 2);
+  assert.equal(start - hurt.hp, 3);
+});
+
+test('Echo Wing crosses nearby foes twice without reaching through walls', () => {
+  for (const wallAt of [-1, 13]) {
+    const r = makeRig({ 'echo-wing': 1 }, ['echo-wing', null], { wallAt });
+    const near = r.spawn('skeleton', r.cx() + 16);
+    const far = r.spawn('skeleton', r.cx() + 60);
+    r.frame(['skill']);
+    r.until(.28);
+    assert.equal(taken(near), 1);
+    r.run(.4);
+    assert.equal(taken(near), 2);
+    assert.equal(taken(far), wallAt < 0 ? 2 : 0);
+  }
+});
+
+test('Pyre Heart folds inward while Star Aegis throws outward', () => {
+  for (const id of ['pyre-heart', 'star-aegis'] as const) {
+    const r = makeRig({ [id]: 1 }, [id, null]);
+    const inner = r.spawn('guardian', r.cx() + 8);
+    const left = r.spawn('skeleton', r.cx() - 32);
+    const right = r.spawn('skeleton', r.cx() + 32);
+    r.frame(['skill']);
+    r.run(.65);
+    assert.equal(taken(inner), 2);
+    for (const foe of [left, right]) assert.equal(taken(foe), id === 'pyre-heart' ? 1 : 2);
+    if (id === 'star-aegis') assert.ok(vx(left) < 0 && vx(right) > 0);
+  }
+});

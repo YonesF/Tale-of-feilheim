@@ -1,8 +1,13 @@
 Third-party licences in Tale of Feiliheim
 =========================================
 
-The game's code, art and sounds are made in this project and covered by its LICENSE (all rights reserved). The fonts
-below are made by others, and so are the works named under the opening film at the end. Their licence texts are in this folder, which ships with every build as licenses/.
+The project's LICENSE covers the original game content. The fonts, opening film components and Vesperfen
+effects listed below include third-party work. Their licence texts are in this folder, which ships with every build as licenses/.
+
+Vesperfen combat effects (vesper-fx.png)
+  Adapted from pixelfx by Patch and Hugo Duprez, https://github.com/patch-gg/pixelfx
+  Licence: MIT, see pixelfx.txt
+  Water Orb, Spin Slash, Holy Pillar, Splash and Wave Crash. Custom ramps, light, crops and timing.
 
 Alegreya Sans (Regular, Italic, Bold), version 2.004
   Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)

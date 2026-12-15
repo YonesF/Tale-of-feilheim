@@ -21,6 +21,7 @@
  * and exercise it directly. Storage access never throws.
  */
 
+import { cleanArmor, type Armor } from '../data/armor.ts';
 import { cleanLook, type HeroLook } from '../data/looks.ts';
 
 export const CURRENT_SAVE_VERSION = 3;
@@ -155,7 +156,7 @@ export interface SaveV3 {
   createdAt: string;
   updatedAt: string;
   progress: SaveV2['progress'] & { xp: SaveXp };
-  character: SaveV2['character'] & { tree: SaveTree };
+  character: SaveV2['character'] & { tree: SaveTree; armor?: Armor };
   world: SaveWorld;
 }
 
@@ -505,7 +506,8 @@ function normalizeV3(raw: Record<string, unknown>, now: string): SaveV3 | null {
     createdAt: v2.createdAt,
     updatedAt: v2.updatedAt,
     progress: { ...v2.progress, xp: cleanXp(progress.xp) },
-    character: { ...v2.character, tree: cleanTree(character.tree) },
+    character: { ...v2.character, tree: cleanTree(character.tree),
+      ...(character.armor ? { armor: cleanArmor(character.armor, v2.character.look?.cls ?? 'blade') } : {}) },
     world: v2.world,
   };
 }

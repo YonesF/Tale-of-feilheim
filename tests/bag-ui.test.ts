@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL_RECIPES, Bag } from '../src/game/systems/craft.ts';
-import { newBagView, renderBag } from '../src/game/systems/bag-ui.ts';
+import { discardItem, newBagView, renderBag } from '../src/game/systems/bag-ui.ts';
 
 const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
 
@@ -41,4 +41,28 @@ test('crafting shows one tab per station, its recipes as slots, and a Craft butt
   assert.match(far, /aria-disabled="true">Craft/);
   const near = renderBag(bag, '', new Set(['furnace']), { ...newBagView(), tab: 'furnace' });
   assert.doesNotMatch(near, /No furnace near/);
+});
+
+test('the bin confirms one item at a time and undo restores its slot without duplicating it', () => {
+  const bag = new Bag();
+  bag.add('stick', 2);
+  const view = newBagView();
+  view.picked = 'stick';
+  assert.match(discardItem(bag, view), /confirm/);
+  assert.equal(bag.count('stick'), 2);
+  discardItem(bag, view);
+  assert.equal(bag.count('stick'), 1);
+  discardItem(bag, view);
+  discardItem(bag, view);
+  assert.equal(bag.count('stick'), 2);
+  assert.equal(bag.held, 'stick');
+  bag.add('stone');
+  bag.unhold('stone');
+  view.picked = 'stone';
+  discardItem(bag, view);
+  discardItem(bag, view);
+  assert.equal(bag.count('stone'), 0);
+  discardItem(bag, view);
+  assert.equal(bag.count('stone'), 1);
+  assert.equal(bag.hotbar.includes('stone'), false);
 });

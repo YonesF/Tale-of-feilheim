@@ -82,9 +82,14 @@ Undercroft around the crypt.
 | Material and gear | `[PARTIAL]` 4 relics; since T-063 and T-059 the Undercroft's ores (bone, copper, iron, silver, emberstone), bars, picks and bricks are crafted at stations (D-052); no gear yet |
 | Hazards | `[IMPLEMENTED]` Spikes, timed spikes, crumbling slabs, a pendulum, a breakable wall |
 | Music | `[IMPLEMENTED]` *Embers of Feilheim* above ground, and the same theme from below in the crypt and caves (T-089); wind ambience outdoors |
-| Gate and reward | `[IMPLEMENTED]` Beating the Guardian opens the memory portal |
+| Gate and reward | `[IMPLEMENTED]` Beating the Guardian opens the bell ferry to Vesperfen |
 
-### Realm II: Aurelheim (a memory) `[IMPLEMENTED]`, as a memory realm
+### Realm II: Vesperfen [IMPLEMENTED]
+
+A warded bell sanctuary between the crypt and the memory. Two shrines, two drowned enemy types, rising reeds,
+a concealed passage and an upper relic route lead to Maera. See [T-085](../features/T-085-vesperfen.md).
+
+### Realm III: Aurelheim (a memory) `[IMPLEMENTED]`, as a memory realm
 
 | Component | State |
 | --- | --- |

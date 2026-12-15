@@ -20,6 +20,7 @@ import {
   drawRoadBackdrop,
   layerXForCol,
   paintCitadel,
+  paintRoadSky,
   paintTile,
   paletteFor,
 } from '../src/game/world/road-backdrop.ts';
@@ -38,6 +39,19 @@ function differs(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
   for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2] || a[i + 3] !== b[i + 3]) n++;
   return n / (a.length / 4);
 }
+
+test('a single crescent stays aligned as the eight skies dissolve into each other', () => {
+  for (const width of [320, 560]) {
+    const skies = STARTS.map(([id]) => paintRoadSky(id, width));
+    assert.deepEqual(skies[0], paintRoadSky('r', width));
+    const edge = (121 * width + Math.round(width * 0.55) - 16) * 4;
+    for (const sky of skies) {
+      assert.deepEqual([...sky.slice(edge, edge + 4)], [255, 242, 194, 255]);
+      assert.ok(sky[edge + 16 * 4] < 200);
+    }
+    assert.equal(new Set(skies.map((s) => s.slice(135 * width * 4, 135 * width * 4 + 3).join())).size, 8);
+  }
+});
 
 test('a tile is the same bytes every time', () => {
   for (let L = 0; L < LAYERS.length; L++) {

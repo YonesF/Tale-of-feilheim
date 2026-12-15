@@ -32,6 +32,12 @@ const M_GLOW = 4;
 const M_ACC = 5;
 const M_HALO = 6;
 const M_AUR = 7;
+const M_CLOUD = 8;
+const M_SUNLIT = 9;
+const M_LEAF = 10;
+const M_CRAG = 11;
+const M_CLIFF = 12;
+const M_MASONRY = 13;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Hashing and noise
@@ -118,7 +124,7 @@ interface BiomeColors {
 
 const COLORS: Record<string, BiomeColors> = {
   // The Feilheim Reach: plum hills, red leaves, grey graves, the town's warm lights behind.
-  r: { layers: [0x2b1d30, 0x25141e, 0x1b0e16, 0x11080d], rim: 0x7a5480, fog: 0x3c2434, haze: 0x3a1a2a, light: 0x625a68, acc: 0x6a1622, glow: 0xffb050, fogH: 28, fogK: 0.5, hazeH: 50, hazeK: 0.45 },
+  r: { layers: [0x694060, 0x392643, 0x23172b, 0x120d1d], rim: 0xffad82, fog: 0xab5060, haze: 0xaf5367, light: 0x926175, acc: 0x98253b, glow: 0xffb050, fogH: 28, fogK: 0.5, hazeH: 50, hazeK: 0.45 },
   // The Ashwood: grey dead forest under a colourless night.
   f: { layers: [0x29292f, 0x1f2024, 0x17171b, 0x0e0e11], rim: 0x777986, fog: 0x393a42, haze: 0x2a2b33, light: 0x7c7c84, acc: 0x403c3c, glow: 0xd08040, fogH: 30, fogK: 0.55, hazeH: 44, hazeK: 0.4 },
   // Frostfell: blue peaks, snow, pines, a pale aurora.
@@ -492,14 +498,95 @@ function tower(mk: Mask, x: number, gy: number, w: number, h: number, r: () => n
 // ---------------------------------------------------------------------------------------------------------------
 // Fixed landmarks
 
+/** The high watch above a pilgrim viaduct. Negative space between the
+ * piers lets the more distant crags pass underneath as the camera moves. */
+function highWatch(m: Mask, x: number, r: () => number): void {
+  const deck = BASE_Y - 53;
+  for (let dx = -142; dx <= 104; dx++) {
+    const a = (dx + 143) % 27 - 13;
+    const atBank = Math.max(0, Math.abs(dx + 19) - 100);
+    const depth = atBank ? 56 : Math.abs(a) >= 11 ? 56 : 18 - Math.round(Math.sqrt(121 - a * a));
+    m.span(x + dx, deck, deck + depth, M_BASE);
+    if (atBank) m.span(x + dx, deck - Math.round(atBank * 0.3), deck, M_BASE);
+    if (a === 11) m.span(x + dx, deck + 4, deck + 39, M_DARK);
+    if (a === 13) {
+      m.span(x + dx, deck - 5, deck, M_BASE);
+      m.set(x + dx, deck - 5, M_GLOW);
+    }
+  }
+  for (let i = -51; i <= 51; i++) {
+    const edge = Math.max(0, Math.abs(i) - 30);
+    const rock = deck - 5 + Math.round(edge * 1.6 + fbm1(i / 5, 333) * 12);
+    m.span(x + i, rock, BASE_Y, M_DARK);
+    if (i % 7 !== 0) m.span(x + i, rock, rock + 6 + fbm1(i / 4, 481) * 21, M_CLIFF);
+    if (i % 7 === 1) m.span(x + i, rock + 1, rock + 7, M_BASE);
+  }
+  for (const [d, width, height, roof] of [[-20, 4, 36, 16], [12, 5, 47, 19], [0, 8, 56, 24], [-9, 4, 43, 17], [22, 3, 31, 12], [-29, 3, 24, 10]]) {
+    const u = x + d;
+    const y = deck - height;
+    m.rect(u - width, y, width * 2 + 1, height, M_BASE);
+    m.rect(u + 1, y, width, height - 3, M_DARK);
+    m.rect(u - width - 1, y, width * 2 + 3, 3, M_DARK);
+    m.tri(u - width - 2, u + width + 2, y, u, y - roof, M_BASE);
+    m.tri(u, u + width + 1, y, u, y - roof + 2, M_DARK);
+    m.span(u, y - roof - 5, y - roof, M_BASE);
+    m.span(u - width, y + 3, deck - 10, M_MASONRY);
+    m.line(u - width - 1, y - 1, u, y - roof, 1, M_MASONRY);
+    m.rect(u - width - 1, y + 2, width * 2 + 3, 1, M_MASONRY);
+    if (width === 8) {
+      m.ell(u, y - 6, 3, 3, M_DARK);
+      m.ell(u, y - 6, 2, 2, M_GLOW);
+      m.rect(u - 2, y - 6, 5, 1, M_BASE);
+      m.span(u, y - 8, y - 4, M_BASE);
+    }
+    if (width >= 5) {
+      m.tri(u, u + 12, y - roof - 5, u, y - roof - 1, M_ACC);
+      m.set(u, y - roof - 6, M_GLOW);
+    }
+    for (let j = 5; j < height - 8; j += 9) {
+      for (let i = 2 - width; i < width; i += 4) {
+        m.span(u + i, y + j, y + j + 3, r() < 0.46 ? M_GLOW : M_DARK);
+      }
+    }
+  }
+  for (let i = -37; i < 36; i += 6) {
+    const y = deck - 9 - Math.round(r() * 7);
+    m.rect(x + i, y, 7, deck - y, M_DARK);
+    m.tri(x + i - 1, x + i + 7, y, x + i + 3, y - 7, M_BASE);
+    if (r() < 0.8) m.rect(x + i + 2, y + 1, 1, 2, M_GLOW);
+  }
+}
+
+function maple(m: Mask, x: number, g: number, h: number, r: () => number): void {
+  const bend = Math.round(r() * 14 - 7);
+  const fork = g - h * 0.43;
+  m.curve(x, g, x - bend, g - h * 0.14, x + bend, fork, 6, 3, M_BASE);
+  m.line(x - 5, g, x, g - 11, 2, M_BASE);
+  for (let j = 0; j < 7; j++) {
+    const u = x + bend + (j - 3) * h * 0.12;
+    const v = g - h * (0.99 - Math.abs(j - 3) * 0.1 - r() * 0.13);
+    m.curve(x + bend, fork, u, fork - 8, u, v, 3, 1, M_BASE);
+    for (let k = 0; k < 13; k++) {
+      const a = Math.round(u + (r() - 0.5) * 22);
+      const b = Math.round(v + (r() - 0.5) * 13);
+      m.ell(a, b, 3 + r() * 6, 2 + r() * 3, k < 5 ? M_CLIFF : M_ACC);
+      for (let p = 0; p < 5; p++) {
+        m.rect(a + r() * 14 - 7, b - 4 - r() * 3, 2, 1, k >= 9 ? M_LEAF : M_ACC);
+      }
+      if (k >= 10) m.ell(a, b - 3, 3, 1, M_LEAF);
+    }
+  }
+}
+
 interface Landmark {
   col: number;
   layer: number;
-  kind: 'town' | 'peak' | 'circle' | 'lantern' | 'skull' | 'volcano' | 'thornmother';
+  kind: 'watch' | 'town' | 'peak' | 'circle' | 'lantern' | 'skull' | 'volcano' | 'thornmother';
 }
 
 /** Landmarks at fixed places along the road (columns of the land). */
 export const LANDMARKS: readonly Landmark[] = [
+  { col: 65, layer: 1, kind: 'watch' },
   { col: -60, layer: 0, kind: 'town' },
   { col: 1040, layer: 0, kind: 'peak' },
   { col: 1600, layer: 2, kind: 'circle' },
@@ -517,6 +604,9 @@ function paintLandmark(c: Ctx, lm: Landmark, x: number): void {
   const gy = BASE_Y - heightAt(c.biome, c.layer, x);
   const r = rngOf(lm.col * 31 + 7);
   switch (lm.kind) {
+    case 'watch':
+      highWatch(mk, x, r);
+      break;
     case 'town': {
       // Feilheim's roofs and spire, warm windows, a glow on the low sky.
       for (let i = -56; i <= 56; i++)
@@ -621,6 +711,38 @@ const LM_W = 160;
 function paintBiome(c: Ctx, viewW: number, tile: number): void {
   const { mk, layer: L, biome: b } = c;
   const gy = c.gy;
+  if (L === 0) {
+    // Long wind-torn banks with narrow undersides catching the last light.
+    cells(c, 138, 108, 841, (x, r) => {
+      const y = 48 + Math.floor(r() * 53);
+      const size = 22 + Math.round(r() * 44);
+      const seed = x + 391;
+      for (let i = -size; i <= size; i++) {
+        const u = i / size;
+        const height = Math.round((1 - u * u) * (fbm1(i / 15, seed, 4) * 21 - 4));
+        if (height < 1) continue;
+        const edge = Math.round(y - i * 0.08 + 3 * fbm1(i / 12, seed + 1));
+        mk.span(x + i, edge - height, edge, M_CLOUD);
+        if (height > 2 && u > -0.6) mk.set(x + i, edge, M_SUNLIT);
+        if (height > 6 && u < 0.7) mk.set(x + i, edge - Math.floor(height / 3), M_MASONRY);
+      }
+      for (let i = 0; i < 6; i++) {
+        const dx = Math.round((r() - 0.5) * size * 2);
+        mk.rect(x + dx - 12, y + 4 - dx * 0.08 + r() * 4, 4 + r() * 29, 1, M_CLOUD);
+      }
+    });
+    if (b === 'r' || b === 'f' || b === 'h') {
+      const ridge = (u: number) => 32 + 37 * ridged(u / 58, 719) + 34 * fbm1(u / 108, 6) + 7 * fbm1(u / 5, 209);
+      for (let x = c.lx0 - 1; x <= c.lx1 + 1; x++) {
+        const y = BASE_Y - ridge(x);
+        const slope = ridge(x) - ridge(x - 4);
+        mk.span(x, y, BASE_Y, M_BASE);
+        if (slope > 0) mk.span(x, y, y + 1 + 1.8 * slope, M_CRAG);
+        if (slope < -1) mk.span(x, y + 1, y + 1 - 1.6 * slope, M_CLIFF);
+        if (slope > 3) mk.span(x, y, y + 1, M_SUNLIT);
+      }
+    }
+  }
   // The land itself.
   for (let x = c.lx0 - 1; x <= c.lx1 + 1; x++) mk.span(x, gy(x), TILE_H - 1, M_BASE);
   const seed = 50000 + L * 1009 + BIOMES.indexOf(b) * 7;
@@ -640,7 +762,7 @@ function paintBiome(c: Ctx, viewW: number, tile: number): void {
         cells(c, 70, 40, seed, (x, r) => {
           const v = r();
           if (v < 0.35) headstones(mk, x, gy(x) + 1, r, 1);
-          else if (v < 0.7) deadTree(mk, x, gy(x) + 1, 28 + r() * 26, r, 2, 0.8);
+          else if (v < 0.7) maple(mk, x, gy(x) + 1, 28 + r() * 22, r);
           else if (v < 0.78) {
             const g = gy(x) + 1;
             mk.rect(x - 6, g - 14, 12, 14, M_LIGHT);
@@ -654,12 +776,7 @@ function paintBiome(c: Ctx, viewW: number, tile: number): void {
           const v = r();
           if (v < 0.45) {
             const g = gy(x) + 2;
-            const h = 50 + r() * 50;
-            mk.line(x, g, x + (r() - 0.5) * 10, g - h * 0.6, 4, M_BASE);
-            const tx = x + (r() - 0.5) * 10;
-            mk.curve(tx, g - h * 0.6, tx - 10, g - h * 0.75, tx - 18, g - h * 0.8, 2, 1, M_BASE);
-            mk.curve(tx, g - h * 0.6, tx + 8, g - h * 0.8, tx + 14, g - h * 0.95, 2, 1, M_BASE);
-            for (let k = 0; k < 7; k++) mk.ell(tx + (r() - 0.5) * 34, g - h * (0.62 + r() * 0.38), 5 + r() * 6, 3 + r() * 4, M_ACC);
+            maple(mk, x, g, 48 + r() * 32, r);
           } else if (v < 0.7) for (let k = 0; k < 6; k++) mk.rect(x + k * 7, gy(x) - 9, 2, 10, M_BASE);
         });
       break;
@@ -999,6 +1116,12 @@ function shadeAt(mask: Uint8Array, w: number, i: number, x: number, y: number, p
       if (mask[i + 1] !== M_LIGHT) return mix(pal.light, pal.base, 0.45);
       if (mask[i + 2] !== M_LIGHT && bayer(x, y) < 0.5) return mix(pal.light, pal.base, 0.25);
       return pal.light;
+    case M_LEAF: return mix(pal.acc, pal.glow, up === M_LEAF ? 0.16 : 0.35);
+    case M_CRAG: return mix(pal.base, pal.rim, 0.54);
+    case M_CLIFF: return mix(pal.dark, pal.base, 0.42);
+    case M_MASONRY: return mix(pal.rim, pal.base, 0.57);
+    case M_CLOUD: return mix(pal.dark, 0x302141, 0.45);
+    case M_SUNLIT: return mix(pal.base, pal.glow, 0.36);
     case M_GLOW:
       return pal.glow;
     case M_HALO:
@@ -1175,9 +1298,76 @@ function toCanvas(data: Uint8ClampedArray, w: number, h: number): Surface {
   return cv;
 }
 
+// A fixed moon above moving ridges. The sky dissolves between two paintings
+// at a pass, so there is never a second moon at the edge of a scrolling tile.
+const SKY: Record<string, [number, number, number]> = {
+  r: [0x25204e, 0x905079, 0xffac71],
+  f: [0x172440, 0x525576, 0xbb8290],
+  s: [0x102551, 0x306087, 0x8fdfd8],
+  m: [0x142538, 0x36585e, 0xdaa776],
+  b: [0x24203a, 0x655167, 0xe49b77],
+  c: [0x291731, 0x842d43, 0xff863c],
+  t: [0x211747, 0x683478, 0xe07b99],
+  h: [0x19183d, 0x544274, 0xf5a983],
+};
+const SKY_H = 228;
+
+export function paintRoadSky(biome: string, width: number): Uint8ClampedArray {
+  const [night, dusk, light] = SKY[biomeKey(biome)];
+  const out = new Uint8ClampedArray(width * SKY_H * 4);
+  const moon = Math.round(width * 0.55);
+  const put = (x: number, y: number, color: number) => {
+    if (x < 0 || x >= width || y < 0 || y >= SKY_H) return;
+    const i = (y * width + x) * 4;
+    out[i] = color >> 16;
+    out[i + 1] = (color >> 8) & 255;
+    out[i + 2] = color & 255;
+    out[i + 3] = 255;
+  };
+  const ramp = [0x0a0b11, night, dusk, light];
+  for (let x = 0; x < width; x++) {
+    const dx = x - moon;
+    for (let y = 0; y < SKY_H; y++) {
+      const dy = y - 121;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      const grain = bayer(x, y);
+      const v = Math.min(2.99, Math.max(0, (y - 30) / 51));
+      const k = Math.floor(v);
+      let col = mix(ramp[k], ramp[k + 1], Math.min(1, Math.floor((v - k) * 12 + grain) / 12));
+      if (d < 86) {
+        const glow = Math.pow(1 - d / 86, 3);
+        col = mix(col, 0xffc387, Math.floor(glow * 24 + grain) / 24);
+        if (Math.abs(d - 26) < 0.46 && grain < 0.58) col = mix(col, 0xffdf9d, 0.35);
+        if (d <= 19) {
+          const shade = (dx - 8) ** 2 + (dy + 6) ** 2 < 17 ** 2;
+          col = shade ? mix(col, night, 0.68) : dy < 5 ? 0xfff2c2 : 0xffd692;
+          if (d > 18) col = 0xffe4ac;
+        }
+      }
+      put(x, y, col);
+    }
+  }
+  const r = rngOf(1889);
+  for (let i = 0; i < width * 0.62; i++) {
+    const x = Math.floor(r() * width);
+    const y = Math.floor(36 + r() * 106);
+    if ((x - moon) ** 2 + (y - 121) ** 2 < 27 ** 2) continue;
+    if (i % 16 === 0) {
+      for (let j = -2; j <= 2; j++) put(x, y + j, 0xc0959e);
+      put(x - 1, y, 0xe7afb1);
+      put(x + 1, y, 0xe7afb1);
+      put(x, y, 0xffefc1);
+    } else put(x, y, i % 4 ? mix(dusk, 0xffe7c2, 0.32) : 0xfad8bb);
+  }
+  return out;
+}
+
+const skies = new Map<string, Surface>();
+
 /** Forgets every painted tile (e.g. when the land's biomes change). */
 export function clearRoadBackdrop(): void {
   cache.clear();
+  skies.clear();
   citadels.length = 0;
 }
 
@@ -1208,6 +1398,22 @@ export function drawRoadBackdrop(ctx: CanvasRenderingContext2D, o: RoadBackdropO
   let budget = BUILD_PER_FRAME;
   const top = Math.round(o.groundY) - BASE_Y;
   const centerCol = (o.camX + o.viewW / 2) / o.tile;
+  const sky = biomeMix(centerCol, o.biomeAt);
+  const drawSky = (b: string, alpha: number) => {
+    const key = b + o.viewW;
+    let image = skies.get(key);
+    if (!image) {
+      image = toCanvas(paintRoadSky(b, o.viewW), o.viewW, SKY_H);
+      skies.set(key, image);
+      budget--;
+      if (skies.size > 2) skies.delete(skies.keys().next().value as string);
+    }
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(image, 0, top + BASE_Y - SKY_H);
+    ctx.globalAlpha = 1;
+  };
+  drawSky(sky.a, 1);
+  if (sky.t > 0) drawSky(sky.b, sky.t);
   const get = (L: number, idx: number): Surface | null => {
     const k = `${L}:${idx}`;
     const hit = cache.get(k);
@@ -1223,6 +1429,18 @@ export function drawRoadBackdrop(ctx: CanvasRenderingContext2D, o: RoadBackdropO
     while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
     return cv;
   };
+  // A brief, distant streak under the clouds, with a new bearing each time.
+  const cycle = Math.floor((o.time + 9) / 17);
+  const t = (o.time + 9) % 17;
+  if (!o.reduced && t < 1.3) {
+    const x = o.viewW * (0.12 + 0.56 * h2(cycle, 41)) + t * 84;
+    ctx.fillStyle = '#fff1c8';
+    for (let i = 0; i < 25; i++) {
+      ctx.globalAlpha = Math.sin(t * Math.PI / 1.3) * (1 - i / 25) ** 2;
+      ctx.fillRect(Math.round(x - i), Math.round(top + 19 + (84 * t - i) * 0.4), 1, 1);
+    }
+    ctx.globalAlpha = 1;
+  }
   const visible: [number, number][] = [];
   for (let L = 0; L < LAYERS.length; L++) {
     const off = o.camX * LAYERS[L];
@@ -1302,6 +1520,22 @@ function drawSpecks(ctx: CanvasRenderingContext2D, o: RoadBackdropOpts, centerCo
   const W = o.viewW;
   const H = o.viewH;
   const t = o.time;
+  // A little flock leads east, banking together and then gliding.
+  const reach = weight('r');
+  if (reach > 0) {
+    const u = ((t * 11 + W * 0.27 - o.camX * 0.105) % (W + 120) + W + 120) % (W + 120);
+    ctx.fillStyle = '#24142c';
+    ctx.globalAlpha = reach;
+    for (let i = 0; i < 5; i++) {
+      const x = Math.round(u - 48 - 11 * i);
+      const y = Math.round(o.groundY - 109 + 7 * Math.sin(t * 0.63 + i * 0.4) + (i % 2 ? -1 : 1) * i * 3);
+      const flap = Math.round(Math.sin(t * 6.8 + i) * 1.25);
+      ctx.fillRect(x, y, 1, 1);
+      ctx.fillRect(x - 2, y + flap, 2, 1);
+      ctx.fillRect(x + 1, y + flap, 2, 1);
+    }
+    ctx.globalAlpha = 1;
+  }
   const ember = weight('c');
   if (ember > 0) {
     const n = Math.round(28 * ember);

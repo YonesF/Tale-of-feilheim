@@ -104,6 +104,12 @@ export const HAIR_STYLES: readonly LookOption[] = deepFreeze([
   { id: 'topknot', name: 'Topknot' },
   { id: 'wild', name: 'Wild' },
   { id: 'shorn', name: 'Shorn' },
+  { id: 'curls', name: 'Curls' },
+  { id: 'coils', name: 'Coils' },
+  { id: 'locs', name: 'Locs' },
+  { id: 'bob', name: 'Bob' },
+  { id: 'tail', name: 'Ponytail' },
+  { id: 'hawk', name: 'Mohawk' },
 ]);
 
 /** The first ramp is the one the art build paints hair with; the game recolours it to the chosen one. */
@@ -114,6 +120,12 @@ export const HAIR_COLOURS: readonly ColourOption[] = deepFreeze([
   { id: 'auburn', name: 'Auburn', ramp: ['#4a1d14', '#7a3220', '#a8502e'] },
   { id: 'wheat', name: 'Wheat', ramp: ['#7a5f36', '#ab8a52', '#d6b77a'] },
   { id: 'frost', name: 'Frost', ramp: ['#8f93a6', '#c4c7d4', '#eceef4'] },
+  { id: 'copper', name: 'Copper', ramp: ['#70251a', '#d9602b', '#ffaf59'] },
+  { id: 'honey', name: 'Honey', ramp: ['#ae6928', '#e3ae54', '#ffe59d'] },
+  { id: 'chestnut', name: 'Chestnut', ramp: ['#48221b', '#834636', '#ac6743'] },
+  { id: 'rose', name: 'Rose', ramp: ['#6d324c', '#cc6e85', '#f6b1ab'] },
+  { id: 'indigo', name: 'Indigo', ramp: ['#31294f', '#685295', '#ac95db'] },
+  { id: 'sea', name: 'Sea glass', ramp: ['#14454e', '#337d83', '#91d6c6'] },
 ]);
 
 /** The first ramp is the one the art build paints skin with. */
@@ -123,6 +135,11 @@ export const SKIN_TONES: readonly ColourOption[] = deepFreeze([
   { id: 'olive', name: 'Olive', ramp: ['#87603f', '#a87c55', '#c79b6e'] },
   { id: 'bronze', name: 'Bronze', ramp: ['#5f3d27', '#80553a', '#a0704d'] },
   { id: 'umber', name: 'Umber', ramp: ['#3b251a', '#553626', '#734b34'] },
+  { id: 'porcelain', name: 'Porcelain', ramp: ['#c49590', '#edc4b4', '#ffe1d4'] },
+  { id: 'sand', name: 'Sand', ramp: ['#ae7050', '#d79566', '#f5c593'] },
+  { id: 'sienna', name: 'Sienna', ramp: ['#77432e', '#a35c40', '#ca8560'] },
+  { id: 'walnut', name: 'Walnut', ramp: ['#4b2c24', '#693d2c', '#91593e'] },
+  { id: 'ebony', name: 'Ebony', ramp: ['#271923', '#3d2729', '#583833'] },
 ]);
 
 export const FACES: readonly LookOption[] = deepFreeze([
@@ -130,6 +147,10 @@ export const FACES: readonly LookOption[] = deepFreeze([
   { id: 'scar', name: 'Scarred' },
   { id: 'paint', name: 'War paint' },
   { id: 'beard', name: 'Beard' },
+  { id: 'freckles', name: 'Freckles' },
+  { id: 'stache', name: 'Moustache' },
+  { id: 'rune', name: 'Rune' },
+  { id: 'patch', name: 'Eye patch' },
 ]);
 
 /** Capes are bought with souls (T-046); 'none' is always owned. */
@@ -142,7 +163,28 @@ export const CAPES: readonly CapeOption[] = deepFreeze([
   { id: 'royal', name: 'Cape of the Order', price: 220 },
 ]);
 
+export const EYES: readonly ColourOption[] = deepFreeze([
+  { id: 'dark', name: 'Onyx', ramp: ['#080809', '#14151d', '#434152'] },
+  { id: 'brown', name: 'Brown', ramp: ['#341714', '#743b24', '#af663b'] },
+  { id: 'green', name: 'Green', ramp: ['#0c3122', '#277248', '#62b36d'] },
+  { id: 'blue', name: 'Blue', ramp: ['#12304c', '#336fa8', '#80cfff'] },
+  { id: 'amber', name: 'Amber', ramp: ['#983617', '#eb8629', '#ffdb67'] },
+  { id: 'ice', name: 'Ice', ramp: ['#537f97', '#b0e9f9', '#ffffff'] },
+]);
+
+export const DYES: readonly ColourOption[] = deepFreeze([
+  { id: 'class', name: 'Class', ramp: ['#1e2131', '#33374d', '#555876'] },
+  { id: 'wine', name: 'Wine', ramp: ['#341321', '#702038', '#b7504c'] },
+  { id: 'moss', name: 'Moss', ramp: ['#132729', '#265849', '#659769'] },
+  { id: 'royal', name: 'Royal', ramp: ['#21163b', '#523379', '#9275b7'] },
+  { id: 'azure', name: 'Azure', ramp: ['#101e37', '#21487c', '#6299b6'] },
+  { id: 'ivory', name: 'Ivory', ramp: ['#483c37', '#a9967f', '#e8d9ba'] },
+]);
+
 export interface HeroLook {
+  name?: string;
+  eyes?: string;
+  dye?: string;
   cls: ClassId;
   hair: string;
   hairColour: string;
@@ -170,7 +212,11 @@ const has = (list: readonly LookOption[], id: unknown): id is string => typeof i
 export function cleanLook(raw: unknown): HeroLook | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
+  const name = typeof r.name === 'string' ? Array.from(r.name.replace(/[\p{Cc}\p{Cf}]/gu, '').trim()).slice(0, 18).join('') : '';
   return {
+    ...(name && { name }),
+    ...(has(EYES, r.eyes) && r.eyes !== 'dark' && { eyes: r.eyes }),
+    ...(has(DYES, r.dye) && r.dye !== 'class' && { dye: r.dye }),
     cls: has(HERO_CLASSES, r.cls) ? (r.cls as ClassId) : DEFAULT_LOOK.cls,
     hair: has(HAIR_STYLES, r.hair) ? r.hair : DEFAULT_LOOK.hair,
     hairColour: has(HAIR_COLOURS, r.hairColour) ? r.hairColour : DEFAULT_LOOK.hairColour,
@@ -183,7 +229,7 @@ export function cleanLook(raw: unknown): HeroLook | null {
 
 /** True when the look draws exactly the atlas's own wanderer, so nothing needs repainting. */
 export function drawsAsAtlas(look: HeroLook): boolean {
-  return look.cls === 'blade' && look.helm && look.cape === 'none';
+  return (!look.dye || look.dye === 'class') && look.cls === 'blade' && look.helm && look.cape === 'none';
 }
 
 export function heroClass(id: ClassId): HeroClass {

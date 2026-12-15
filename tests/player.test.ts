@@ -459,3 +459,80 @@ test('class leans scale the run speed and the dash cooldown; the Blade lean chan
   assert.equal(dashCooldown(CLASS_LEANS.wind), DASH.cooldown * 0.8);
   assert.equal(dashCooldown(CLASS_LEANS.bulwark), DASH.cooldown);
 });
+
+test('a full-speed reversal takes three grounded or four airborne steps without snapping to full speed', () => {
+  for (const grounded of [true, false]) {
+    for (const dir of [-1, 1]) {
+      const r = makeRig({ grounded, y: grounded ? undefined : 100 });
+      r.body.vx = dir * PHYS.run;
+      r.inp.down.add(dir > 0 ? 'left' : 'right');
+      for (let i = 0; i < (grounded ? 2 : 3); i++) r.step();
+      assert.ok(r.body.vx * dir > 0);
+      r.step();
+      assert.ok(r.body.vx * dir < 0 && Math.abs(r.body.vx) < 10);
+    }
+  }
+});
+
+test('a forward jump buffered during a grounded dash carries speed briefly and keeps the normal cooldown', () => {
+  for (const dir of [-1, 1]) {
+    const r = makeRig({ x: 320 });
+    r.inp.down.add(dir > 0 ? 'right' : 'left');
+    r.inp.pressed.add('dash');
+    r.step();
+    r.inp.down.add('jump');
+    r.inp.pressed.add('jump');
+    while (r.pc.dash) r.step();
+    assert.equal(r.body.vx * dir, PHYS.run + 60);
+    assert.equal(r.body.vy, -PHYS.jump + PHYS.gravity * DT);
+    assert.equal(r.pc.dashCd, DASH.cooldown);
+    assert.equal(r.dashBurstCount, 2);
+    for (let i = 0; i < 12; i++) r.step();
+    assert.equal(r.body.vx * dir, PHYS.run);
+    assert.equal(r.sfxLog.filter(s => s === 'jump').length, 1);
+  }
+});
+
+test('a stopped dash jump gets no boost, and an air dash cannot jump again', () => {
+  for (const grounded of [true, false]) {
+    const r = makeRig({ grounded, coyote: 0, y: grounded ? undefined : 80 });
+    if (!grounded) r.inp.down.add('right');
+    r.inp.pressed.add('dash');
+    r.inp.pressed.add('jump');
+    r.inp.down.add('jump');
+    do r.step(); while (r.pc.dash);
+    assert.equal(r.sfxLog.includes('jump'), grounded);
+    assert.equal(r.body.vx, PHYS.run);
+    assert.equal(r.dashBurstCount, grounded ? 1 : 0);
+  }
+});
+
+test('a rising head clears a three-pixel lip on either side but a deeper ceiling stops it', () => {
+  const map = makeMap();
+  const cell = map.cell;
+  map.cell = (x, y) => x === 8 && y === 9 ? Cell.Solid : cell(x, y);
+  for (const edge of [118, 144]) {
+    for (const overlap of [3, 4]) {
+      const x = edge + (edge === 118 ? overlap : -overlap);
+      const r = makeRig({ map, x, y: 162, grounded: false });
+      r.body.vy = -240;
+      r.inp.down.add('jump');
+      r.step();
+      assert.equal(r.body.x, overlap === 3 ? edge : x);
+      assert.equal(r.body.vy < 0, overlap === 3);
+    }
+  }
+});
+
+test('only a connected swing restores stride during recovery', () => {
+  for (const struck of [true, false]) {
+    const r = makeRig();
+    r.inp.down.add('right');
+    r.inp.pressed.add('attack');
+    r.step();
+    r.pc.atk!.struck = struck;
+    for (let i = 0; i < 13; i++) r.step();
+    assert.ok(r.pc.atk);
+    assert.equal(r.body.vx > PHYS.run * .6, struck);
+  }
+});

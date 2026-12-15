@@ -11,6 +11,7 @@ import {
   type VolumeChannel,
 } from '../../scripts/settings.ts';
 import { RESOLUTION_LABELS, applyDisplayChange, fullscreenNote, screenOptions, type ScreenOptions } from '../../scripts/display.ts';
+import { renderKeyEditor } from './key-editor.ts';
 import { renderHelp } from './panels.ts';
 import type { PromptDevice } from './prompts.ts';
 import { choice, esc, menuList, slider, tabs, toggle, type WidgetChange } from './widgets.ts';
@@ -29,8 +30,8 @@ const head = (kicker: string, title: string) =>
 const back = '<div class="g-actions"><button type="button" class="btn btn--sm" data-pause="back">Back</button></div>';
 
 /** The list. `focus` is the item to select: Resume on open, the item you came back from otherwise. */
-export function renderPause(focus: string = 'resume'): string {
-  return `<div class="g-pause" data-pause-view="main" data-nav="menu">${head('The journey waits', 'Paused')}${menuList(
+export function renderPause(focus: string = 'resume', name?: string): string {
+  return `<div class="g-pause" data-pause-view="main" data-nav="menu">${head(name ?? 'The journey waits', 'Paused')}${menuList(
     'Pause menu',
     'data-pause',
     [
@@ -51,7 +52,7 @@ export function renderPause(focus: string = 'resume'): string {
  */
 export function renderSettings(
   s: Readonly<SettingsV1>,
-  tab: 'sound' | 'display' = 'sound',
+  tab: 'sound' | 'display' | 'controls' = 'sound',
   kicker = 'Paused',
   screen: ScreenOptions = screenOptions(),
 ): string {
@@ -94,13 +95,14 @@ export function renderSettings(
     tabs: [
       { id: 'sound', label: 'Sound', html: `<div class="g-fields">${sound}<p class="g-faint">Master at 0 turns all sound off.</p></div>` },
       { id: 'display', label: 'Display', html: `<div class="g-fields">${display}</div>` },
+      { id: 'controls', label: 'Controls', html: renderKeyEditor() },
     ],
   })}</div>${back}`;
 }
 
 /** The controls list from Help (H), with a way back to the pause menu. */
 export function renderControls(device: PromptDevice): string {
-  return `<div class="g-pause" data-pause-view="controls">${renderHelp(device)}</div>${back.replace('data-pause="back"', 'data-pause="back" data-autofocus')}`;
+  return `<div class="g-pause" data-pause-view="controls"><button type="button" class="btn btn--sm" data-pause="rebind">Change keyboard controls</button>${renderHelp(device)}</div>${back.replace('data-pause="back"', 'data-pause="back" data-autofocus')}`;
 }
 
 /** Stores a change made in Settings (Fullscreen is live, never stored). Unknown names and wrong types are ignored. */

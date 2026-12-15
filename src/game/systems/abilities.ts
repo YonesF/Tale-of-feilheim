@@ -1,5 +1,5 @@
 /**
- * The skill tree's four new abilities in play (T-077, D-058; spec §4): Iron Gyre's two pulses, Lingering Shade's
+ * Tier-four abilities in play (T-077, D-058; spec §4): Iron Gyre's two pulses, Lingering Shade's
  * mirrored swings, Kindling Pillar's eruption and Warding Bell's hold, Tolls and ring, with their effects, glows and
  * lights. `PlayerController` runs their timing, movement, slots and cooldowns; `ClassSkills` hands each in-flight
  * ability here and draws through here, so `Game` and the renderer reach them the way they reach the class skills.
@@ -7,13 +7,14 @@
  * Damage reaches a foe only through `strike()` (the boss hit cap of 3, integer damage), so Aurelheim's foes see it
  * only as `hit()`'s `dmg` (rule 6). Bosses take full damage within the cap but are never thrown, launched or stunned.
  * Each act's particles go through the host's `burst()` (halved under reduced motion), at most 8 a burst; shake and
- * freeze go through the host's `feel`. Nothing here runs or draws unless one of the four was cast, so a save without
+ * freeze go through the host's `feel`. Nothing here runs or draws unless an ability was cast, so a save without
  * them plays exactly as before (measure stays exact). Node-safe: side effects go through SkillHost.
  */
 import type { Renderer } from '../engine/core.ts';
 import type { Body } from '../engine/physics.ts';
 import { overlap, type Box, type World } from '../combat/types.ts';
 import type { Foe } from '../combat/foes.ts';
+import { CASTS, TRACK, castOffset, castFrame, isCast, type CastId } from '../data/casts.ts';
 import { IRON_GYRE, KINDLING_PILLAR, LINGERING_SHADE, WARDING_BELL } from '../data/abilities.ts';
 import { RISING_ARC } from '../data/skills.ts';
 import { BLADE } from '../data/player.ts';
@@ -192,6 +193,7 @@ export class Abilities {
   /** Resolves this frame of an ability in flight (after PlayerController.advanceSkill). */
   resolve(s: PlayerSkill, foes: readonly Foe[], world: World, viewL: number, viewR: number): void {
     const p = this.body;
+    if (isCast(s.id)) return this.resolveCast(s, s.id, foes, world, viewL, viewR);
     if (s.id === 'iron-gyre') {
       const n = s.pulses ?? 0;
       if (n < IRON_GYRE.pulses.length && s.t >= IRON_GYRE.pulses[n]) {
@@ -213,6 +215,64 @@ export class Abilities {
     } else if (s.id === 'warding-bell') {
       if (s.rungAt === undefined && s.t >= WARDING_BELL.windup && (s.ringNow || s.t >= WARDING_BELL.holdEnd)) this.ring(s, foes, world, viewL, viewR);
     }
+  }
+
+  // Fix both the art and the hit area to the release lane. A dash cancels both.
+  private resolveCast(s: PlayerSkill, id: CastId, foes: readonly Foe[], world: World, viewL: number, viewR: number) {
+    const frame = castFrame(s.t);
+    const a = CASTS[id];
+    const feet = s.y0 + this.body.h;
+    if (!s.castBounds) {
+      const reach = castOffset(id, id === 'echo-wing' ? CASTS[id].second - 1 : a.last) + a.w / 2;
+      const edge = (dir: number) => {
+        for (let d = 1; d <= reach; d++)
+          if (this.host.solidAt(s.x0 + dir * d, feet - a.h / 2)) return s.x0 + dir * (d - 1);
+        return s.x0 + dir * reach;
+      };
+      s.castBounds = { left: edge(-1), right: edge(1) };
+    }
+    if (frame < ('first' in a ? a.first : TRACK.release) || frame > a.last) return;
+    const pulse = 'second' in a && frame >= a.second ? 2 : 1;
+    if (s.pulses !== pulse) {
+      s.pulses = pulse;
+      s.hit.clear();
+      this.host.sfx(id === 'rift-cross' || id === 'crownfall' ? 'swing' :
+        id === 'gale-snare' || id === 'echo-wing' ? 'gust' :
+        id === 'ash-comet' || id === 'pyre-heart' ? 'kindle' : 'guard');
+    }
+    const center = s.x0 + s.dir * castOffset(id, frame);
+    const width = 'core' in a && pulse === 2 ? a.core : a.w;
+    const x = Math.max(s.castBounds.left, center - width / 2);
+    const right = Math.min(s.castBounds.right, center + width / 2);
+    if (right <= x) return;
+    const box = { x, y: feet - a.h, w: right - x, h: a.h };
+    let landed = false;
+    for (const foe of foes) {
+      if (s.hit.has(foe) || foe.dead || foe.x < viewL || foe.x > viewR) continue;
+      const target = foe.hurtbox();
+      if (!target || !overlap(box, target)) continue;
+      s.hit.add(foe);
+      const dir = Math.sign(foe.x - s.x0) || s.dir;
+      const bonus = 'bonus' in a && foe.hp * 2 <= foe.maxHp ? a.bonus : 0;
+      if (!strike(foe, skillHit(this.mods, id) + bonus, dir, world)) continue;
+      if (id === 'ash-comet' || id === 'pyre-heart') {
+        this.tree?.emberHit(foe);
+        this.tree?.emberKill(foe, foes);
+      }
+      if (!foe.dead && !foe.isBoss) {
+        if (id === 'gale-snare' && foe.stagger(-dir, CASTS[id].pull)) this.tree?.thrown(foe);
+        if (id === 'star-aegis' && foe.stagger(dir, CASTS[id].push)) this.tree?.thrown(foe);
+        if (id === 'frostwake') foe.stunT = Math.max(foe.stunT, CASTS[id].stun);
+      }
+      landed = true;
+      if (foe.kind !== 'dummy') s.struck = true;
+    }
+    if (landed) {
+      this.host.stop(TRACK.hitstop);
+      this.host.shake(TRACK.shake);
+      this.host.sfx('hit');
+    }
+    this.host.strikeBreakables(box, s);
   }
 
   /** One of Iron Gyre's pulses: every foe in the ring once; the second throws non-bosses outward. */

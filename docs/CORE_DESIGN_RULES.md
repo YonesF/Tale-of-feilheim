@@ -61,7 +61,7 @@ Under D-043 the realms are the regions and strata of one far larger Feilheim; th
 | R-W1 | Each realm has its own palette, tiles, enemies, music, boss and at least one mechanic of its own. No recolours | `[APPROVED]`. Aurelheim already does this (its own palette, foes, music, barricades and pressure-plate gate) |
 | R-W2 | Realms visited earlier stay worth returning to (secrets, quests, merchants, challenges) | `[APPROVED]` |
 | R-W3 | Hints come from inside the world (crows, tablets, signposts), not from the interface | `[IMPLEMENTED]` pattern |
-| R-W4 | Fast travel never skips a realm's first full crossing | `[PROPOSED]`. Today the map can open the Aurelheim portal once the Guardian falls, which is acceptable because the crypt was crossed to get there |
+| R-W4 | Fast travel never skips a realm's first full crossing | `[PROPOSED]`. The map offers the Vesperfen crossing after the Guardian and the Aurelheim crossing after Maera |
 
 ## 6. Tone and writing
 

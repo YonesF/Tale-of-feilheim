@@ -1,47 +1,89 @@
 /**
- * Node unit tests for the skill tree's data and rules (T-076, D-058; docs/design/SKILL_TREE.md): the 32 nodes and
+ * Node unit tests for the skill tree's data and rules (T-076, D-058; docs/design/SKILL_TREE.md): the 40 nodes and
  * their prices, the rules, the respec price, learning and its gates, free take-backs of pending ranks, slot 1, the
  * respec, cleaning a saved tree on load, the string table, the display HP against the foe tables and the art frames.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BRANCH_ROOT, CLASS_BRANCH, DISPLAY_HP, RESPEC, TREE, TREE_FX, TREE_RULES, respecCost, treeNode } from '../src/game/data/tree.ts';
+import { CLASS_LEANS } from '../src/game/data/looks.ts';
+import { computeMods } from '../src/game/systems/mods.ts';
+import { infoHtml, newTreeView, renderTree, type TreeScreen } from '../src/game/systems/tree-ui.ts';
 import { CLASS_SKILL } from '../src/game/data/skills.ts';
 import { SKELETON, CROW } from '../src/game/data/feilheim.ts';
 // Tests may read Aurelheim's tables (rule 6 binds the game code only).
 import { DAWN_ARCHER, GILDED_CHAMPION, ROYAL_SENTINEL, ROYAL_SWORDSMAN } from '../src/game/data/aurelheim.ts';
 import { NODE_TEXT, TREE_TEXT } from '../src/content/strings.ts';
-import { emptySave, type SaveTree } from '../src/game/systems/save.ts';
+import { CASTS, TRACK } from '../src/game/data/casts.ts';
+import { emptySave, parseSave, type SaveTree } from '../src/game/systems/save.ts';
 import { pointsAvailable, pointsSpent } from '../src/game/systems/growth.ts';
 import {
   canLearn, canRefund, cleanRanks, decayRespecs, gatesMet, heartsAfter, learn, pressNode, nextCost, ownedIn, rankOf, refund, respec, respecPrice, setSlot, slottedSkill, spentPoints,
 } from '../src/game/systems/tree.ts';
 import { FRAMES } from '../src/generated/atlas.ts';
+import { shrine, treeSigils } from '../scripts/art/skill-tree.ts';
 import { treeFxSprites } from '../scripts/art/tree-fx.ts';
 import { skillFxSprites } from '../scripts/art/skill-fx.ts';
 import { growthFxSprites } from '../scripts/art/growth-fx.ts';
 
 const blank = (): SaveTree => ({ ranks: {}, slots: [null, null], respecs: 0, bonusPoints: [] });
 
-test('the tree holds 32 nodes: four columns of seven and four hybrids, in focus order, deep-frozen', () => {
-  assert.equal(TREE.length, 32);
+test('the tree names every node and only offers valid purchases or pending refunds', () => {
+  const view = newTreeView();
+  const tree = blank();
+  const mods = computeMods({ relics: [], lean: CLASS_LEANS.blade, ranks: tree.ranks, windBlessing: false });
+  const screen: TreeScreen = {
+    tree, cls: 'blade', level: 2, points: 1, into: 0, need: 30, souls: 0, atShrine: false,
+    respecPrice: 0, spent: 0, device: 'touch', seen: [], mods, modsWith: () => mods,
+  };
+  const html = renderTree(screen, view);
+  assert.equal(html.match(/class="g-tnode-label"/g)?.length, 36);
+  for (const node of TREE) assert.ok(html.includes('>' + NODE_TEXT[node.id].name + '<'));
+  const inspect = (id: string) => infoHtml(screen, id, view);
+  assert.doesNotMatch(inspect('iron-gyre'), /data-tree-action/);
+  assert.doesNotMatch(inspect('phantom-step'), /data-tree-action/);
+  assert.match(inspect('keen-edge'), /data-tree-action="keen-edge".*>Learn</);
+  pressNode(tree, 'blade', 'keen-edge', 1, view.pending);
+  screen.points = 0;
+  assert.match(inspect('keen-edge'), />Take back</);
+  screen.points = 2;
+  assert.match(inspect('keen-edge'), />Rank up</);
+  pressNode(tree, 'blade', 'opening-strike', 2, view.pending);
+  screen.points = 0;
+  assert.doesNotMatch(inspect('keen-edge'), /data-tree-action/);
+  assert.ok(inspect('keen-edge').includes(TREE_TEXT.needed));
+});
+
+test('previewing a refund never unequips a newly learned skill from either slot', () => {
+  for (const slot of [0, 1] as const) {
+    const tree = blank();
+    tree.ranks = { 'keen-edge': 1, 'opening-strike': 1, 'rift-cross': 1 };
+    tree.slots[slot] = 'rift-cross';
+    assert.equal(canRefund(tree, 'blade', 'rift-cross', { 'rift-cross': 1 }), 'ok');
+    assert.equal(tree.slots[slot], 'rift-cross');
+    assert.equal(tree.ranks['rift-cross'], 1);
+  }
+});
+
+test('the tree holds 40 nodes: four columns of nine and four hybrids, in focus order, deep-frozen', () => {
+  assert.equal(TREE.length, 40);
   assert.deepEqual(
     TREE.map((n) => n.id),
     [
-      'rising-arc', 'keen-edge', 'high-crescent', 'opening-strike', 'third-cut', 'iron-gyre', 'duelists-oath',
-      'phantom-step', 'fleet-foot', 'long-shadow', 'close-call', 'second-wind', 'lingering-shade', 'gale-dancer',
-      'ember-bolt', 'kindled-will', 'twin-bolt', 'scorch', 'cinder-feast', 'kindling-pillar', 'wildfire',
-      'shield-bash', 'stout-heart', 'iron-bash', 'aegis-flask', 'ward-riposte', 'warding-bell', 'last-stand',
+      'rising-arc', 'keen-edge', 'high-crescent', 'opening-strike', 'third-cut', 'iron-gyre', 'rift-cross', 'duelists-oath', 'crownfall',
+      'phantom-step', 'fleet-foot', 'long-shadow', 'close-call', 'second-wind', 'lingering-shade', 'gale-snare', 'gale-dancer', 'echo-wing',
+      'ember-bolt', 'kindled-will', 'twin-bolt', 'scorch', 'cinder-feast', 'kindling-pillar', 'ash-comet', 'wildfire', 'pyre-heart',
+      'shield-bash', 'stout-heart', 'iron-bash', 'aegis-flask', 'ward-riposte', 'warding-bell', 'frostwake', 'last-stand', 'star-aegis',
       'drawing-cut', 'cinder-wake', 'hearth-ward', 'anvil-strike',
     ],
   );
   for (const b of TREE_RULES.branches)
     assert.deepEqual(
       TREE.filter((n) => n.branch === b).map((n) => n.spot),
-      ['t1', 't2l', 't2r', 't3l', 't3r', 't4', 't5'],
+      ['t1', 't2l', 't2r', 't3l', 't3r', 't4', 't4r', 't5', 't5r'],
       b,
     );
-  assert.equal(new Set(TREE.map((n) => n.id)).size, 32);
+  assert.equal(new Set(TREE.map((n) => n.id)).size, 40);
   assert.ok(Object.isFrozen(TREE) && Object.isFrozen(TREE[1]) && Object.isFrozen(TREE[1].effects) && Object.isFrozen(TREE[1].cost));
   assert.ok(Object.isFrozen(TREE_RULES) && Object.isFrozen(TREE_FX.burn) && Object.isFrozen(RESPEC) && Object.isFrozen(DISPLAY_HP));
   for (const n of TREE) assert.equal(n.cost.length, n.ranks, `${n.id} prices every rank`);
@@ -59,10 +101,31 @@ test('pinned: the rules, the prices and each branch’s total (own root free)', 
     branches: ['blade', 'wind', 'ember', 'bulwark'],
   });
   const total = (b: string) => TREE.filter((n) => n.branch === b && n.tier !== 1).reduce((s, n) => s + n.cost.reduce((a, c) => a + c, 0), 0);
-  assert.deepEqual(['blade', 'wind', 'ember', 'bulwark', 'hybrid'].map(total), [14, 13, 13, 13, 12]);
+  assert.deepEqual(['blade', 'wind', 'ember', 'bulwark', 'hybrid'].map(total), [19, 18, 18, 18, 12]);
   for (const n of TREE.filter((x) => x.tier === 1)) assert.deepEqual([...n.cost], [TREE_RULES.foreignRootCost], n.id);
   // The class's own root is the class skill.
   for (const cls of ['blade', 'wind', 'ember', 'bulwark'] as const) assert.equal(BRANCH_ROOT[CLASS_BRANCH[cls]], CLASS_SKILL[cls]);
+});
+
+test('every slottable action has a PixelFX track and each new ability survives save and reload', () => {
+  assert.deepEqual([...TRACK.ids].sort(), TREE.filter(n => n.kind === 'ability').map(n => n.id).sort());
+  for (const id of Object.keys(CASTS)) {
+    const save = emptySave();
+    const tree = save.character.tree;
+    const node = treeNode(id)!;
+    assert.equal(canLearn(tree, 'blade', id, node.cost[0]), 'locked');
+    for (const n of TREE.filter(n => n.branch === node.branch && n.tier <= node.tier - 2)) {
+      if (n.id !== 'rising-arc') learn(tree, 'blade', n.id);
+    }
+    assert.equal(canLearn(tree, 'blade', id, node.cost[0] - 1), 'poor');
+    assert.equal(canLearn(tree, 'blade', id, node.cost[0]), 'ok');
+    learn(tree, 'blade', id);
+    tree.slots[1] = id;
+    const restored = parseSave(JSON.stringify(save)).save.character.tree;
+    cleanRanks(restored, 'blade');
+    assert.equal(restored.slots[1], id);
+    assert.deepEqual(FRAMES['skill.' + id].slice(2), [12, 12]);
+  }
 });
 
 test('the four new abilities are built (T-077): none is "soon", each learnable once its branch is deep enough', () => {
@@ -220,7 +283,7 @@ test('the string table names every node and every rank, and the HUD and screen l
     assert.ok(s?.name && s.line, n.id);
     if (!n.soon) assert.equal(s.ranks.length, n.ranks, `${n.id} describes each rank`);
   }
-  assert.equal(Object.keys(NODE_TEXT).length, 32);
+  assert.equal(Object.keys(NODE_TEXT).length, 40);
   assert.equal(TREE_TEXT.firstLevel, 'Skill point! Press P');
   assert.equal(TREE_TEXT.firstLevelPad, 'Skill point! Press LS');
   assert.equal(TREE_TEXT.pipKey(1, 'P'), '+1 · P');
@@ -236,6 +299,20 @@ test('the info pane’s foe HP matches the foe tables', () => {
     Object.fromEntries(Object.entries(DISPLAY_HP).map(([k, v]) => [k, v.hp])),
     { crow: CROW.hp, skeleton: SKELETON.hp, rarch: DAWN_ARCHER.hp, rsword: ROYAL_SWORDSMAN.hp, rsent: ROYAL_SENTINEL.hp, rchamp: GILDED_CHAMPION.hp },
   );
+});
+
+test('each node has distinct pixel art and every branch has a reproducible shrine', () => {
+  const icons = treeSigils();
+  assert.equal(new Set(icons.map(({ img }) => img.data.join(','))).size, TREE.length);
+  for (const { name, img } of icons) {
+    assert.deepEqual(FRAMES[name].slice(2), [16, 16]);
+    assert.ok(img.data.some((v) => v !== 0));
+  }
+  for (const branch of TREE_RULES.branches) {
+    const scene = shrine(branch);
+    assert.deepEqual([scene.w, scene.h], [112, 240]);
+    assert.deepEqual(scene.data, shrine(branch).data);
+  }
 });
 
 test('the tree’s art: 22 frames packed after the level-up’s, the right sizes, on the atlas', () => {

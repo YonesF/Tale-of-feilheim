@@ -5,8 +5,9 @@
  */
 import type { Action, Renderer } from '../engine/core.ts';
 import { moveBody, PHYS, type Body, type TileMap } from '../engine/physics.ts';
-import { BLADE, DASH, PLAYER_MOVEMENT } from '../data/player.ts';
+import { BLADE, DASH, FLOW, PLAYER_MOVEMENT } from '../data/player.ts';
 import { EMBER_BOLT, PHANTOM_STEP, RISING_ARC, SHIELD_BASH, SKILL_RULES } from '../data/skills.ts';
+import { CASTS, TRACK, isCast, castFrame } from '../data/casts.ts';
 import { ABILITIES, IRON_GYRE, KINDLING_PILLAR, LINGERING_SHADE, SLOT_RULES, WARDING_BELL, isAbilityId, type ActionId } from '../data/abilities.ts';
 import { TREE_FX } from '../data/tree.ts';
 import type { Box } from '../combat/types.ts';
@@ -27,7 +28,10 @@ export interface PlayerAttack {
 
 /** A class skill or ability in flight (T-048, T-077). Shaped like a swing, so breakables take it as one. */
 export interface PlayerSkill {
+  power?: import('../data/set-boons.ts').Power;
   id: ActionId;
+  /** Wall limits of a fixed-origin cast, in world pixels. */
+  castBounds?: { left: number; right: number };
   /** The slot it was cast from (T-077): 0 or 1. */
   slot?: 0 | 1;
   t: number;
@@ -115,6 +119,8 @@ export class PlayerController {
   dashCd = 0;
   dashShield = 0;
   airDash = true;
+  /** Signed extra speed during a dash jump. Releasing direction spends it. */
+  private vault = 0;
   /** Air dashes left past the first this airtime (T-076: Second Wind). */
   airExtra = 0;
   /** Drawing Cut's window after a dash or Phantom Step ends (s), and whether this dash's Close Call was spent (T-076). */
@@ -201,6 +207,7 @@ export class PlayerController {
 
   /** Clears in-flight attack, dash and skill on area entry (cooldowns, buffers, facing and anim carry over). */
   clearActionsOnEnter(): void {
+    this.vault = 0;
     this.atk = null;
     this.dash = null;
     this.skill = null;
@@ -208,6 +215,7 @@ export class PlayerController {
 
   /** Clears in-flight attack, dash and skill when taking damage. */
   clearActionsOnHurt(): void {
+    this.vault = 0;
     this.atk = null;
     this.dash = null;
     this.skill = null;
@@ -221,6 +229,7 @@ export class PlayerController {
 
   /** Clears in-flight attack, dash, skill, dash shield and the skill's cooldown on death or scripted defeat. */
   clearActionsOnDeath(): void {
+    this.vault = 0;
     this.atk = null;
     this.dash = null;
     this.skill = null;
@@ -246,6 +255,7 @@ export class PlayerController {
 
   /** How long the skill takes to finish (s). The bell's is its full hold and recovery; rung early, it ends sooner. */
   static skillDone(id: ActionId): number {
+    if (isCast(id)) return TRACK.frames / TRACK.fps;
     switch (id) {
       case 'rising-arc':
         return RISING_ARC.doneAt;
@@ -296,7 +306,7 @@ export class PlayerController {
   private startSkill(id: ActionId, dir: number, slot: 0 | 1): void {
     const p = this.body;
     const travel = id === 'phantom-step' ? (this.host.mods ? this.mods.phantomTravel : PHANTOM_STEP.duration) : undefined;
-    this.skill = { id, slot, t: 0, dir, hit: new Set(), struck: false, fired: false, x0: p.x + p.w / 2, y0: p.y, travel };
+    this.skill = { power:this.host.mods?.().set?.power, id, slot, t: 0, dir, hit: new Set(), struck: false, fired: false, x0: p.x + p.w / 2, y0: p.y, travel };
     this.facing = dir;
     if (slot === 0) this.skillBuffer = 0;
     else this.skillBuffer2 = 0;
@@ -308,9 +318,9 @@ export class PlayerController {
       this.dashShield = (travel ?? PHANTOM_STEP.duration) + PHANTOM_STEP.shieldExtra;
       this.ghostT = 0;
       this.host.sfx('gust');
-    } else if (id === 'rising-arc' || id === 'iron-gyre') this.host.sfx('charge');
-    else if (id === 'ember-bolt' || id === 'kindling-pillar') this.host.sfx('kindle');
-    else if (id === 'lingering-shade') this.host.sfx('gust');
+    } else if (id === 'rising-arc' || id === 'iron-gyre' || id === 'rift-cross' || id === 'crownfall') this.host.sfx('charge');
+    else if (id === 'ember-bolt' || id === 'kindling-pillar' || id === 'ash-comet' || id === 'pyre-heart') this.host.sfx('kindle');
+    else if (id === 'lingering-shade' || id === 'gale-snare' || id === 'echo-wing') this.host.sfx('gust');
     else this.host.sfx('guard');
   }
 
@@ -398,7 +408,10 @@ export class PlayerController {
     }
 
     // PHYS.run × relic × lean × tree, multiplied in the order the old inline checks used (T-076: measure stays exact).
-    const run = PHYS.run * m.runRelic * m.runLean * m.runTree;
+    const run = PHYS.run * m.runRelic * m.runLean * m.runTree * m.runArmor;
+    let vaultReady = false;
+    if (p.grounded || !canAct || this.dash || this.skill || move * this.vault <= 0) this.vault = 0;
+    else this.vault = move * Math.max(0, Math.abs(this.vault) - FLOW.vaultDecay * sdt);
     if (this.dash) {
       const d = this.dash;
       d.t += sdt;
@@ -412,6 +425,7 @@ export class PlayerController {
       if (d.t >= DASH.duration) {
         this.dash = null;
         p.vx = d.dir * run;
+        vaultReady = p.grounded && move === d.dir;
         this.dashCd = m.dashCooldown;
         this.drawT = TREE_FX.drawingCut.window;
       }
@@ -437,11 +451,24 @@ export class PlayerController {
       // Planting your feet to swing slows you down.
       const s = this.skill;
       // Iron Gyre spins at its pace in the air too (T-077).
-      const cap = s && (p.grounded || s.id === 'iron-gyre')
-        ? run * skillRun(s)
-        : this.atk && p.grounded && this.atk.t < PlayerController.swingTimes(this.atk).done ? run * PLAYER_MOVEMENT.attackSlowFactor : run;
+      let cap = run + Math.abs(this.vault);
+      if (s && (p.grounded || s.id === 'iron-gyre')) cap = run * skillRun(s);
+      else if (this.atk && p.grounded) {
+        // Recover stride on contact. A miss still commits to the entire swing.
+        const { end, done } = PlayerController.swingTimes(this.atk);
+        const recovery = this.atk.struck ? Math.max(0, Math.min(1, (this.atk.t - end) / (done - end))) : 0;
+        cap = run * (PLAYER_MOVEMENT.attackSlowFactor + recovery * (1 - PLAYER_MOVEMENT.attackSlowFactor));
+      }
       if (move !== 0) {
-        p.vx += move * PHYS.accel * control * sdt;
+        // Brake only the old direction. Spend any remaining time accelerating normally.
+        let drive = sdt;
+        if (!s && !this.atk && move * p.vx < 0) {
+          const brake = p.grounded ? FLOW.turnBrake : FLOW.airTurnBrake;
+          const stop = Math.abs(p.vx) / brake;
+          p.vx = stop <= sdt ? 0 : p.vx + move * brake * sdt;
+          drive = Math.max(0, sdt - stop);
+        }
+        p.vx += move * PHYS.accel * control * drive;
         p.vx = Math.max(-cap, Math.min(cap, p.vx));
         if (!this.atk && !s) this.facing = move;
         // Warding Bell (T-077): planted, but the wanderer can turn.
@@ -457,6 +484,11 @@ export class PlayerController {
       this.coyote = p.grounded ? PHYS.coyote : Math.max(0, this.coyote - sdt);
       this.buffer = Math.max(0, this.buffer - sdt);
       if (this.buffer > 0 && this.coyote > 0 && !locked && !stunned && !this.skill) {
+        if (vaultReady) {
+          this.vault = move * FLOW.vaultBoost;
+          p.vx += this.vault;
+          this.host.dashBurst(p.x + p.w / 2 - move * 6, p.y + p.h - 1);
+        }
         p.vy = -PHYS.jump;
         this.buffer = 0;
         this.coyote = 0;
@@ -479,7 +511,9 @@ export class PlayerController {
       if (sk?.id === 'iron-gyre' && sk.t >= IRON_GYRE.windup && sk.t < IRON_GYRE.activeEnd) p.vy = Math.min(p.vy, IRON_GYRE.fallCap);
     }
 
-    const landed = moveBody(p, sdt, map);
+    const assist = canAct && !dying && !this.skill && p.vy < 0 ? FLOW.cornerAssist : 0;
+    const landed = moveBody(p, sdt, map, assist);
+    if (landed || p.vx === 0) this.vault = 0;
     if (this.dash && p.vx === 0) {
       // Dashed into a wall.
       this.dash = null;
@@ -629,6 +663,7 @@ function skillPose(s: PlayerSkill): number {
   if (s.id === 'iron-gyre') return s.t < IRON_GYRE.windup ? 0 : s.t < IRON_GYRE.activeEnd ? 1 : 2;
   if (s.id === 'kindling-pillar') return s.t < KINDLING_PILLAR.windup * 0.6 ? 0 : 2;
   if (s.id === 'lingering-shade') return s.t < LINGERING_SHADE.windup ? 0 : 2;
+  if (isCast(s.id)) return castFrame(s.t) < TRACK.release ? 0 : castFrame(s.t) <= CASTS[s.id].last ? 1 : 2;
   if (s.id === 'warding-bell') return s.t < WARDING_BELL.windup ? 0 : 2;
   return 1;
 }

@@ -11,6 +11,9 @@ import { Lighting } from './engine/light.ts';
 import { buildWorld, T } from './world/areas.ts';
 import { CRYPT_REGIONS } from './world/crypt.ts';
 import type { AreaDef, AreaId, EntityDef, PanelRequest } from './world/types.ts';
+import { FEN } from './data/vesper.ts';
+import { unlocked } from './world/vesper.ts';
+import { Singer, SINGERS } from './combat/vesper.ts';
 import { FEILHEIM_FOES, type Foe, type Guardian } from './combat/foes.ts';
 import { ROAD_FOES } from './combat/road.ts';
 import { FoeRegistry } from './combat/registry.ts';
@@ -20,7 +23,8 @@ import { Hud } from './systems/hud.ts';
 import { renderPanel, renderHelp, itemDetail } from './systems/panels.ts';
 import { renderWorldMap, wireWorldMap, type MapState } from './worldmap/screen.ts';
 import { noteDiscovery } from './worldmap/atlas.ts';
-import { actName, fillControls, skipName, TIPS, type PromptDevice, type TipId } from './systems/prompts.ts';
+import { hotbarIndex, primaryKey } from './engine/keybinds.ts';
+import { actName, fillControls, skipName, tipText, type PromptDevice, type TipId } from './systems/prompts.ts';
 import { PHANTOM_TINT, PlayerController, type PlayerAttack } from './systems/player.ts';
 import { ClassSkills } from './systems/skills.ts';
 import { actionInfo, type ActionId } from './data/abilities.ts';
@@ -30,7 +34,7 @@ import { Traps } from './systems/traps.ts';
 import { BossArena } from './systems/arena.ts';
 import { AreaGrid, cellOfTile } from './systems/area.ts';
 import { Hand, type HandWorld } from './systems/hand.ts';
-import { Hotbar, drawHand, newBagView, renderBag, wireBag, type BagView } from './systems/bag-ui.ts';
+import { discardItem, Hotbar, drawHand, newBagView, renderBag, wireBag, type BagView } from './systems/bag-ui.ts';
 import { ALL_RECIPES, ITEMS, type CraftAt } from './systems/craft.ts';
 import { editAllowed, setTile, stationsNear } from './systems/dig.ts';
 import { applyEdits, chunkKey, encodeChunk } from './systems/edits.ts';
@@ -47,14 +51,16 @@ import { assignSlot, autoSlot, cleanRanks, decayRespecs, heartsAfter, pressNode,
 import { firstFocus, infoHtml, nearestNode, newTreeView, renderTree, wireTree, type TreeScreen, type TreeView } from './systems/tree-ui.ts';
 import { CLASS_BRANCH, TREE, TREE_RULES, treeNode, type NodeBranch } from './data/tree.ts';
 import { NODE_TEXT, TREE_TEXT } from '../content/strings.ts';
-import { unlock } from '../scripts/achievements.ts';
+import { paintSets } from './systems/armory.ts';
+import { SUITS, wearSuit, armorBonus, armorName, equip, findArmor, piece, price, RARITIES, SLOTS, starterArmor } from './data/armor.ts';
+import { toast, unlock } from '../scripts/achievements.ts';
 import { createLocalStorageSaveStore, SaveManager, type Save } from './systems/save.ts';
 import { grant, pointsAvailable, xpProgress, type XpSource } from './systems/growth.ts';
 import { LEVELUP_FX } from './data/xp.ts';
 import { OPENING } from './data/opening.ts';
 import { XP_BAR_W } from './systems/hud.ts';
 import { FRAMES } from '../generated/atlas.ts';
-import { CLASS_LEANS, DEFAULT_LOOK, type ClassLean, type HeroLook } from './data/looks.ts';
+import { CAPES, HERO_CLASSES, CLASS_LEANS, DEFAULT_LOOK, type ClassLean, type HeroLook } from './data/looks.ts';
 import { paintHeroAtlas } from './systems/look.ts';
 import { wantMusic } from '../scripts/music/player.ts';
 import { trackFor } from '../scripts/music/score.ts';
@@ -131,6 +137,7 @@ export class Game {
   readonly seed: number;
   /** Gameplay randomness: spawn groups, drops, relic order, the blessing and foe choices. Test harnesses may swap it. */
   rng: Rng;
+  private readonly armorRng: Rng;
   private ui: GameUI;
   private hud: Hud;
   private input: Input;
@@ -153,14 +160,14 @@ export class Game {
   private area!: AreaDef;
   private ents: Ent[] = [];
   private foes: Foe[] = [];
-  private foeRegistry = new FoeRegistry([...FEILHEIM_FOES, ...ROAD_FOES]);
+  private foeRegistry = new FoeRegistry([...FEILHEIM_FOES, ...SINGERS, ...ROAD_FOES]);
   private aldric: KingAldric | null = null;
   private loot: Loot;
   private traps: Traps;
   private bossArena: BossArena;
   private grid: AreaGrid;
   private view: WorldRenderer;
-  // ── Realm II — Aurelheim (lazy-loaded on demand) ──
+  // ── Realm III — Aurelheim (lazy-loaded on demand) ──
   private au: AurelheimBundle | null = null;
   private auLoad: Promise<AurelheimBundle> | null = null;
   private auAudio: AurelheimAudio | null = null;
@@ -251,6 +258,7 @@ export class Game {
     this.opts = opts;
     this.seed = (opts.seed ?? randomSeed()) >>> 0;
     this.rng = createRng(this.seed);
+    this.armorRng = createRng((this.seed ^ 0x72c49d) >>> 0);
     const signal = this.ac.signal;
     this.input = new Input(signal);
     this.input.usingPad = Boolean(opts.usingPad);
@@ -295,7 +303,7 @@ export class Game {
     // The tree as this build knows it (T-076): unknown, unbuilt or ungated ranks come back as points.
     cleanRanks(this.save.character.tree, this.heroLook.cls);
     this.art = img;
-    this.r = new Renderer(this.ui.viewport, paintHeroAtlas(img.atlas, img.heroLook, this.heroLook, FRAMES), FRAMES);
+    this.r = new Renderer(this.ui.viewport, paintHeroAtlas(img.atlas, img.heroLook, this.heroLook, FRAMES, this.armor), FRAMES);
     this.r.prepareTints(HIT_TINTS);
     this.wireHand(signal);
     this.feel = new Feel(() => !shakeAllowed());
@@ -412,7 +420,10 @@ export class Game {
       hideBoss: () => this.hud.hideBoss(),
       writeSave: () => this.writeSave(),
       unlockGuardian: () => unlock('guardian'),
-      bossWon: () => this.grantXp({ kind: 'boss', boss: 'guardian' }),
+      bossWon: () => {
+        this.grantXp({ kind: 'boss', boss: 'guardian' });
+        this.awardArmor(true);
+      },
       relicFrom: (x, y) => this.loot.relicFrom(x, y),
       later: (fn, ms) => this.later(fn, ms),
       spawnCryptPortal: (animate) => this.spawnCryptPortal(animate),
@@ -626,7 +637,7 @@ export class Game {
           this.loop.stop();
         } else if (!this.ui.panelOpen) this.loop.start();
         // The wind falls silent in a background tab and returns with you (only in Feilheim).
-        if (this.area?.theme !== 'aurelheim') wantAmbient(!document.hidden);
+        if (this.area?.theme !== 'aurelheim') wantAmbient(!document.hidden && this.panelKind !== 'bag');
         this.input.clear();
       },
       { signal },
@@ -652,7 +663,7 @@ export class Game {
     if (this.opts.opening) this.wakeFromOpening();
     this.ui.showTitle('The Awakening Grounds', 'Home');
     if (this.saves.notice) this.ui.showNotice(this.saves.notice);
-    if (this.save.progress.flags.guardian) void this.preloadAurelheim();
+    if (this.save.progress.flags.maera) void this.preloadAurelheim();
     if (!this.ui.isTouch) {
       const x0 = this.player.x;
       this.tip = { id: 'move', t: 20, done: () => this.tried.interact || Math.abs(this.player.x - x0) > 160 };
@@ -728,7 +739,7 @@ export class Game {
     if (!this.modsCache || key !== this.modsKey || this.modsSave !== c) {
       this.modsKey = key;
       this.modsSave = c;
-      this.modsCache = computeMods({ relics: c.relics, lean: this.lean, ranks: { ...c.tree.ranks }, windBlessing: wind });
+      this.modsCache = computeMods({ armor: armorBonus(this.armor, this.heroLook.cls), relics: c.relics, lean: this.lean, ranks: { ...c.tree.ranks }, windBlessing: wind });
     }
     return this.modsCache;
   }
@@ -842,8 +853,9 @@ export class Game {
     wantAmbient(!document.hidden);
   }
 
-  /** Transitions through the ancient golden portal into Realm II — Aurelheim. */
+  /** Transitions through the ancient golden portal into Realm III — Aurelheim. */
   private enterAurelheim(): void {
+    if (!unlocked('aurelheim',this.save.progress.flags)) return;
     if (this.transitioning || this.fade.dir !== 0 || this.portalAppearT < 0.85) return;
     this.transitioning = true;
     this.fadeColor = '#F5DDA0';
@@ -867,7 +879,7 @@ export class Game {
           this.writeSave();
           this.ui.setRealmTheme('aurelheim');
           this.enter('aurelheim', 'crossing', false);
-          this.ui.showTitle('AURELHEIM', 'The Kingdom Before the Fall', 'REALM II');
+          this.ui.showTitle('AURELHEIM', 'The Kingdom Before the Fall', 'REALM III');
           if (firstEntry) this.grantXp({ kind: 'discovery', what: 'aurelheim' });
           this.transitioning = false;
           this.fade = { a: 1, dir: -1, then: null };
@@ -890,6 +902,8 @@ export class Game {
   }
 
   private enter(id: AreaId, spawn: string, transition = true, respawn = false): void {
+    if (!unlocked(id,this.save.progress.flags)) return;
+    if (id === 'vesper' && spawn === 'memory' && !this.save.progress.flags.maera) spawn = 'entry';
     if (this.area) {
       this.carryMap();
       this.saves.flush();
@@ -901,7 +915,8 @@ export class Game {
       if (!target) return;
       this.area = target;
       this.buildArea(spawn);
-      if (id === 'crypt') void this.preloadAurelheim();
+      if (id === 'vesper' && !respawn) this.checkpoint = {area:id, spawn};
+      if (id === 'vesper') void this.preloadAurelheim();
       if (id === 'crypt' && from !== 'crypt') {
         // A new descent: full health, a fresh blessing waits at the first shrine.
         this.blessing = null;
@@ -952,10 +967,12 @@ export class Game {
       this.prev = { x: p.x, y: p.y, cam: this.cam.x, camY: this.cam.y };
       this.look = this.pc.facing * 24;
       this.view.dropCeilingGradient();
+      this.ui.setRealmTheme(id === 'vesper' || id === 'aurelheim' ? id : 'feilheim');
       this.ui.setArea(this.area.name);
-      this.ui.setMinimap(this.area.outdoor, this.area.landmarks, this.area.cols * T);
+      this.ui.setMinimap(this.area.outdoor, this.area.landmarks, this.area.cols, T);
+      if (this.area.outdoor) this.ui.setMinimapPlayer((p.x + p.w / 2) / T);
       this.hud.hideBoss();
-      if (transition && !this.area.outdoor && !respawn) this.ui.showTitle(this.area.name, this.area.subtitle);
+      if (transition && !this.area.outdoor && !respawn) this.ui.showTitle(this.area.name, this.area.subtitle, id === 'vesper' ? 'REALM II' : undefined);
     };
     if (!transition) {
       go();
@@ -1039,8 +1056,12 @@ export class Game {
       CRYPT_REGIONS.slice(1).forEach(([col, title, subtitle]) =>
         this.ents.push({ kind: 'trigger', x: col * T, y: 0, title, subtitle, w: 0, h: 0, phase: 0, opened: false, read: false, seen: !subtitle, openT: 0, done: false, lit: false }),
       );
-      // If the Guardian has already been defeated, the ancient memory portal stands ready.
+      // If the Guardian has already been defeated, the bell ferry stands ready.
       if (this.save.progress.flags.guardian) this.spawnCryptPortal(false);
+    }
+    if (a.id === 'vesper' && this.save.progress.flags.maera) {
+      this.bossArena.arena = 'won';
+      this.spawnPortal(false);
     }
     void spawn;
     this.hand.enter(this.area);
@@ -1052,12 +1073,18 @@ export class Game {
     this.view.buildCaches();
   }
 
-  /** Spawns the ancient golden memory portal in Feilheim's crypt once the Guardian falls (never duplicates). */
+  /** Spawns the bell ferry in Feilheim's crypt once the Guardian falls (never duplicates). */
   private spawnCryptPortal(animate: boolean): void {
     if (this.area?.id !== 'crypt' || !this.save.progress.flags.guardian) return;
+    this.spawnPortal(animate);
+  }
+
+  private spawnPortal(animate: boolean): void {
+    const fen = this.area.id === 'vesper';
+    if (!unlocked(fen ? 'aurelheim' : 'vesper',this.save.progress.flags)) return;
     if (this.ents.some((e) => e.kind === 'portal')) return;
     const f = FRAMES['prop.portal.0'] ?? [0, 0, 36, 48];
-    const x = 141 * T + T / 2;
+    const x = (fen ? FEN.portal : 141) * T + T / 2;
     const y = 12 * T;
     this.portalAppearT = animate ? 0 : 1;
     this.ents.push({
@@ -1065,7 +1092,7 @@ export class Game {
       x,
       y,
       sprite: 'prop.portal',
-      verb: 'Enter the forgotten memory.',
+      verb: fen ? 'Enter Aurelheim' : 'Cross to Vesperfen',
       w: f[2],
       h: f[3],
       phase: 0,
@@ -1086,6 +1113,7 @@ export class Game {
   }
 
   private spawnFoe(d: EntityDef): void {
+    if (d.foe === 'maera' && this.save.progress.flags.maera) return;
     const foe = this.foeRegistry.spawn(d.foe, d.x, d.y, {
       tileSize: T,
       flags: this.save.progress.flags,
@@ -1195,7 +1223,10 @@ export class Game {
     this.tried.interact = true;
     switch (e.kind) {
       case 'portal':
-        this.enterAurelheim();
+        if (this.area.id === 'crypt') {
+          sfx('reedBell');
+          this.enter('vesper','entry');
+        } else if (this.area.id === 'vesper') this.enterAurelheim();
         return;
       case 'door':
         if (e.to) this.enter(e.to.area, e.to.spawn);
@@ -1204,7 +1235,10 @@ export class Game {
         if (!e.opened) {
           e.opened = true;
           e.openT = 0;
-          if (e.id && this.persist('chests', e.id)) this.grantXp({ kind: 'discovery', what: 'chest' });
+          if (e.id && this.persist('chests', e.id)) {
+            this.grantXp({ kind: 'discovery', what: 'chest' });
+            this.awardArmor(false);
+          }
           sfx('chest');
           unlock('treasure');
           for (let i = 0; i < 18; i++)
@@ -1358,7 +1392,7 @@ export class Game {
       this.fx.emit(x + (Math.random() - 0.5) * 16, y - Math.random() * 6, (Math.random() - 0.5) * 14, -28 - Math.random() * 26, 1 + Math.random() * 0.5, i % 2 ? '#fff6dc' : '#f6b462', 1, 0);
     // The first level ever says where its point is spent (T-076).
     const d = this.promptDevice;
-    const hint = level - levels <= 1 ? (d === 'gamepad' ? TREE_TEXT.firstLevelPad : d === 'touch' ? TREE_TEXT.firstLevelTouch : TREE_TEXT.firstLevel) : '';
+    const hint = level - levels <= 1 ? (d === 'gamepad' ? TREE_TEXT.firstLevelPad : d === 'touch' ? TREE_TEXT.firstLevelTouch : TREE_TEXT.firstLevel.replace(/P$/, primaryKey('tree'))) : '';
     this.hud.levelUp(level, levels, LEVELUP_FX.note * 1000, hint);
   }
 
@@ -1367,7 +1401,7 @@ export class Game {
     if (this.save.progress.xp.total <= 0) return null;
     const x = xpProgress(this.save);
     const d = this.promptDevice;
-    return { level: x.level, fill: Math.floor(x.frac * XP_BAR_W), points: pointsAvailable(this.save), key: d === 'gamepad' ? 'LS' : d === 'touch' ? '' : 'P' };
+    return { level: x.level, fill: Math.floor(x.frac * XP_BAR_W), points: pointsAvailable(this.save), key: d === 'gamepad' ? 'LS' : d === 'touch' ? '' : primaryKey('tree') };
   }
 
   private openContent(req: PanelRequest, onClose?: () => void): void {
@@ -1393,7 +1427,7 @@ export class Game {
     this.input.uiCapture = true;
     this.input.clear();
     this.pauseView = 'main';
-    this.ui.openPanel(renderPause(), () => this.resume());
+    this.ui.openPanel(renderPause('resume', this.heroLook.name), () => this.resume());
     this.panelKind = 'pause';
   }
 
@@ -1401,7 +1435,7 @@ export class Game {
   private showPause(view: PauseView, from?: PauseView): void {
     if (this.panelKind !== 'pause') return;
     this.pauseView = view;
-    this.ui.replacePanel(view === 'settings' ? renderSettings(getSettings()) : view === 'controls' ? renderControls(this.promptDevice) : renderPause(from ?? 'resume'));
+    this.ui.replacePanel(view === 'settings' ? renderSettings(getSettings(), from === 'controls' ? 'controls' : 'sound') : view === 'controls' ? renderControls(this.promptDevice) : renderPause(from ?? 'resume', this.heroLook.name));
   }
 
   /** The illustrated world map (T-091, D-068): the parchment, the places found, where you are, and fast travel. */
@@ -1476,7 +1510,7 @@ export class Game {
   /** Shows the wanderer wearing `cape` in the stall's preview. */
   private previewCape(cape: string): void {
     const canvas = this.ui.root.querySelector<HTMLCanvasElement>('[data-wardrobe-preview]');
-    if (canvas && this.art.heroLook) drawWardrobePreview(canvas, this.art.heroLook, { ...this.heroLook, cape });
+    if (canvas && this.art.heroLook) drawWardrobePreview(canvas, this.art.heroLook, { ...this.heroLook, cape }, this.armor);
   }
 
   /** A cape pressed at the stall: an owned one is worn; an affordable one is bought, saved and worn. */
@@ -1495,14 +1529,75 @@ export class Game {
       this.save.character.souls = press.souls;
       sfx('soul');
     }
-    this.save.character.look = { ...this.heroLook, cape: press.cape.id };
-    this.saves.markDirty();
-    this.saves.flush();
-    this.r.setAtlas(paintHeroAtlas(this.art.atlas, this.art.heroLook, this.heroLook, FRAMES));
-    this.r.prepareTints(HIT_TINTS);
+    this.applyOutfit({ ...this.heroLook, cape: press.cape.id });
     const note = press.kind === 'buy' ? `You bought the ${press.cape.name}. It is yours for every journey.`
       : press.cape.id === 'none' ? 'You go without a cape.' : `You wear the ${press.cape.name}.`;
     this.openWardrobe(id, note);
+  }
+
+  private get armor() {
+    return this.save.character.armor ??= starterArmor(this.heroLook.cls);
+  }
+
+  private awardArmor(boss: boolean): void {
+    const a = this.armor;
+    const p = findArmor(a, boss, () => this.armorRng.next(), this.heroLook.cls);
+    if (!p) return;
+    // Batch with the chest or boss flag so the reward and source save together.
+    a.owned.push(p.id);
+    // Roaming bosses have no permanent victory flag to trigger that write.
+    if (boss && this.area.id === 'wilds') this.writeSave();
+    toast(RARITIES[p.suit.tier] + ' armor', armorName(p));
+  }
+
+  private armorPress(gear: string): void {
+    const view = this.bagView;
+    const slot = SLOTS.find(s => gear === 'slot-' + s);
+    if (slot) {
+      delete view.sets;
+      view.armorView = view.armorView?.slot === slot ? undefined : {slot};
+      this.openBag();
+      if (view.armorView) this.ui.root.querySelector('.g-pack-stats')?.scrollIntoView({block:'nearest'});
+      return;
+    }
+    const v = view.armorView;
+    const p = piece(gear.slice(5));
+    if (!v || !p || p.slot !== v.slot) return;
+    const a = this.armor;
+    const c = this.save.character;
+    if (!a.owned.includes(p.id)) {
+      const cost = price(p);
+      if (cost === undefined || c.souls < cost) return;
+      if (v.confirm !== p.id) {
+        v.confirm = p.id;
+        this.openBag('Buy and equip for ' + cost + ' souls?');
+        this.ui.root.querySelector(`[data-gear="${gear}"]`)?.scrollIntoView({block:'nearest'});
+        return;
+      }
+      c.souls -= cost;
+      a.owned.push(p.id);
+    }
+    delete v.confirm;
+    const remove = a.equipped[p.slot] === p.id;
+    equip(a, p.slot, remove ? undefined : p.id);
+    this.refreshArmor((remove ? 'Removed ' : 'Equipped ') + armorName(p));
+  }
+
+  private refreshArmor(note: string): void {
+    this.skills.rites.length = 0;
+    this.modsCache = null;
+    this.combat.hp = Math.min(this.combat.hp, this.maxHp);
+    this.applyOutfit(this.heroLook);
+    sfx('select');
+    this.openBag(note);
+  }
+
+  private applyOutfit(look: HeroLook): void {
+    this.save.character.look = look;
+    this.saves.markDirty();
+    this.saves.flush();
+    this.r.setAtlas(paintHeroAtlas(this.art.atlas, this.art.heroLook, look, FRAMES, this.armor));
+    this.r.prepareTints(HIT_TINTS);
   }
 
   private onPanelClick(e: MouseEvent): void {
@@ -1515,13 +1610,61 @@ export class Game {
         this.treeSlot(b.dataset.treeSlot!, b.dataset.slotN === '1' ? 1 : 0);
       }
       else {
-        const id = t.closest<HTMLElement>('[data-node]')?.dataset.node;
+        const id = t.closest<HTMLElement>('[data-tree-action]')?.dataset.treeAction ??
+          t.closest<HTMLElement>('[data-node]')?.dataset.node;
         if (id) this.treePress(id);
       }
       return;
     }
     if (this.panelKind === 'bag') {
       const v = this.bagView;
+      if (t.closest('[data-bin]')) {
+        this.openBag(discardItem(this.hand.bag, v));
+        return;
+      }
+      delete v.confirm;
+      const gear = t.closest<HTMLElement>('[data-gear]')?.dataset.gear;
+      if (gear) {
+        if (gear === 'sets' || gear === 'sets-next' || gear === 'sets-prev') {
+          delete v.armorView;
+          const i = HERO_CLASSES.findIndex(c => c.id === v.sets);
+          const n = HERO_CLASSES.length;
+          v.sets = gear === 'sets' ? this.heroLook.cls : HERO_CLASSES[(i + (gear === 'sets-next' ? 1 : -1) + n) % n].id;
+          this.openBag();
+          return;
+        }
+        if (gear.startsWith('wear-')) {
+          const suit = SUITS.find(s => s.key === gear.slice(5) && s.affinity === v.sets);
+          if (suit && wearSuit(this.armor, suit)) {
+            this.refreshArmor('Equipped ' + suit.name);
+            this.ui.root.querySelector(`[data-suit="${suit.key}"]`)?.closest('section')?.scrollIntoView({block:'nearest'});
+          }
+          return;
+        }
+        if (gear.startsWith('slot-') || gear.startsWith('item-')) return this.armorPress(gear);
+        if (gear === 'tree') {
+          this.ui.closePanel();
+          this.openTree();
+          return;
+        }
+        if (gear === 'helm') {
+          if (this.armor.equipped.helmet) return this.armorPress('slot-helmet');
+          this.applyOutfit({ ...this.heroLook, helm: !this.heroLook.helm });
+          this.openBag(this.heroLook.helm ? 'Helm equipped.' : 'Helm hidden.');
+        } else if (gear === 'cape') {
+          const choices = CAPES.filter(c => c.id === 'none' || this.ownedCapes.has(c.id));
+          if (choices.length === 1) return this.openBag('Visit the Cloakwright to buy a cape.');
+          const next = choices[(choices.findIndex(c => c.id === this.heroLook.cape) + 1) % choices.length];
+          this.applyOutfit({ ...this.heroLook, cape: next.id });
+          this.openBag(next.name);
+        } else {
+          delete v.armorView;
+          delete v.sets;
+          v.skillPage = gear === 'skills';
+          this.openBag();
+        }
+        return;
+      }
       const tab = t.closest<HTMLElement>('[data-tab]')?.dataset.tab;
       if (tab) {
         v.tab = tab as CraftAt;
@@ -1560,11 +1703,13 @@ export class Game {
           const id = v.picked;
           v.picked = null;
           if (this.hand.bag.hold(id, slot)) {
+            this.hand.bag.select(slot);
             sfx('select');
             this.openBag(`${ITEMS[id].name} is in slot ${slot + 1}.`);
           } else this.openBag();
         } else if (there) {
           // Clicking a held item picks it up to move it; an empty slot is simply chosen.
+          this.hand.bag.select(slot);
           v.picked = there;
           this.openBag();
         } else {
@@ -1580,6 +1725,7 @@ export class Game {
       if (!r) return;
       if (r.at !== 'hand' && !this.stationsNear().has(r.at)) this.openBag(`Stand by ${r.at === 'anvil' ? 'an' : 'a'} ${r.at} to make that.`);
       else if (this.hand.bag.craft(r)) {
+        if (this.bagView.picked && !this.hand.bag.count(this.bagView.picked)) this.bagView.picked = null;
         sfx('chime');
         this.openBag(`Made: ${ITEMS[r.makes].name}${r.count > 1 ? ` × ${r.count}` : ''}.`);
       } else this.openBag('Not enough for that yet.');
@@ -1608,7 +1754,8 @@ export class Game {
       else if (what === 'skills') {
         this.ui.closePanel();
         this.openTree();
-      } else if (what === 'settings' || what === 'controls') this.showPause(what);
+      } else if (what === 'rebind') this.showPause('settings', 'controls');
+      else if (what === 'settings' || what === 'controls') this.showPause(what);
       else if (what === 'back') this.showPause('main', this.pauseView);
       else if (what === 'title') this.exit();
       return;
@@ -1646,7 +1793,7 @@ export class Game {
     );
   }
 
-  /** Mouse, wheel, number keys and the hotbar for the hand (T-055); F, I and the pad come through Input. */
+  /** Left click strikes. Right click, wheel and hotbar control the hand. */
   private wireHand(signal: AbortSignal): void {
     const canvas = this.r.canvas;
     const toView = (e: MouseEvent) => {
@@ -1673,19 +1820,21 @@ export class Game {
     canvas.addEventListener(
       'pointerdown',
       (e) => {
-        if (e.pointerType !== 'mouse' || e.button !== 0) return;
+        if (e.pointerType !== 'mouse' || this.input.uiCapture || !this.playerActive()) return;
         this.pointer = toView(e);
-        this.mouseUse = true;
+        if (e.button === 0) this.input.mouseStrike();
+        else if (e.button === 2 && this.area.editable) {
+          this.input.usingPad = false;
+          this.mouseUse = true;
+        }
       },
       { signal },
     );
-    window.addEventListener(
-      'pointerup',
-      (e) => {
-        if (e.button === 0) this.mouseUse = false;
-      },
-      { signal },
-    );
+    canvas.addEventListener('contextmenu', e => e.preventDefault(), { signal });
+    const releaseItem = () => { this.mouseUse = false; };
+    window.addEventListener('mouseup', e => { if (e.button === 2) releaseItem(); }, { signal });
+    canvas.addEventListener('pointercancel', releaseItem, { signal });
+    window.addEventListener('blur', releaseItem, { signal });
     canvas.addEventListener(
       'wheel',
       (e) => {
@@ -1699,8 +1848,11 @@ export class Game {
       'keydown',
       (e) => {
         // The hotbar is hidden where the hand cannot work, so its keys do nothing there either (D-057).
-        if (this.input.uiCapture || e.repeat || !this.area.editable || !/^Digit[1-9]$/.test(e.code)) return;
-        this.hand.bag.select(Number(e.code.slice(5)) - 1);
+        if (this.input.uiCapture || e.repeat || !this.area.editable) return;
+        const slot = hotbarIndex(e.code);
+        if (slot < 0) return;
+        e.preventDefault();
+        this.hand.bag.select(slot);
       },
       { signal },
     );
@@ -1799,19 +1951,45 @@ export class Game {
   /** The bag and crafting panel (T-055): what is carried, and what can be made from it. */
   private openBag(note = ''): void {
     const near = this.stationsNear();
+    const bag = this.hand.bag;
+    const tool = bag.held ? ITEMS[bag.held] : null;
+    const render = () => renderBag(bag, note, near, this.bagView, {
+      look: this.heroLook, armor: this.armor, mods: this.mods, hp: this.combat.hp, ward: this.combat.ward,
+      souls: this.save.character.souls, relics: this.save.character.relics, xp: xpProgress(this.save),
+      skills: [this.skillId, this.skill2Id], points: pointsAvailable(this.save),
+      mining: tool?.family === 'pick' ? tool.power ?? 0 : 0, hand: tool?.name ?? 'Empty hand',
+    });
     const wire = () => {
       const root = document.querySelector<HTMLElement>('[data-bag]');
+      const preview = root?.querySelector<HTMLCanvasElement>('[data-bag-hero]');
+      if (preview && this.art.heroLook) drawWardrobePreview(preview, this.art.heroLook, this.heroLook, this.armor);
+      if (root && this.art.heroLook && this.bagView.sets) paintSets(root, this.art.heroLook, this.heroLook);
       if (root)
         wireBag(root, (id, slot) => {
           this.bagView.picked = null;
+          delete this.bagView.confirm;
           if (this.hand.bag.hold(id, slot)) {
+            this.hand.bag.select(slot);
             sfx('select');
             this.openBag(`${ITEMS[id].name} is in slot ${slot + 1}.`);
           }
         });
     };
     if (this.panelKind === 'bag') {
-      this.ui.replacePanel(renderBag(this.hand.bag, note, near, this.bagView));
+      const body = this.ui.root.querySelector<HTMLElement>('.g-panel-body');
+      const scrollTop = body?.scrollTop ?? 0;
+      const active = document.activeElement;
+      const key = ['data-gear', 'data-recipe', 'data-tab', 'data-bin', 'data-hslot', 'data-item', 'data-craft'].find(a => active?.hasAttribute(a));
+      const html = render();
+      this.ui.replacePanel(html);
+      if (key && active) {
+        const next = body?.querySelector<HTMLElement>(`[${key}="${CSS.escape(active.getAttribute(key)!)}"]:not(:disabled)`);
+        if (next) {
+          body?.querySelector('[data-autofocus]')?.removeAttribute('data-autofocus');
+          next.setAttribute('data-autofocus', '');
+        }
+      }
+      if (body) body.scrollTop = scrollTop;
       wire();
       return;
     }
@@ -1819,15 +1997,26 @@ export class Game {
     // A fresh look opens on the station stood by, if any, else by hand; nothing stays picked up.
     const at = (['anvil', 'furnace', 'workbench'] as const).find((s) => near.has(s));
     this.bagView = { ...newBagView(), tab: at ?? 'hand' };
-    const html = renderBag(this.hand.bag, note, near, this.bagView);
+    const html = render();
     this.loop.stop();
     this.input.uiCapture = true;
     this.input.clear();
     this.mouseUse = false;
-    this.ui.openPanel(html, () => this.resume());
+    const restoreMood = this.auAudio?.pauseForInventory();
+    wantAmbient(false);
+    wantMusic('inventory');
+    this.ui.openPanel(html, () => {
+      restoreMood?.();
+      wantAmbient(!document.hidden && this.area.theme !== 'aurelheim');
+      this.playAreaMusic();
+      this.resume();
+    });
     this.panelKind = 'bag';
     wire();
-    sfx('open');
+  }
+
+  private playAreaMusic(): void {
+    wantMusic(trackFor(this.area.id, this.area.theme, this.bossArena.arena === 'fight'));
   }
 
   // ── The skill tree (T-076, D-058) ─────────────────────────────────────
@@ -1852,7 +2041,7 @@ export class Game {
       mods: this.mods,
       modsWith: (id) => {
         const ranks = { ...c.tree.ranks, [id]: (c.tree.ranks[id] ?? 0) + 1 };
-        return computeMods({ relics: c.relics, lean: this.lean, ranks, windBlessing: this.blessing === 'wind' });
+        return computeMods({ armor: armorBonus(this.armor, this.heroLook.cls), relics: c.relics, lean: this.lean, ranks, windBlessing: this.blessing === 'wind' });
       },
     };
   }
@@ -1875,7 +2064,10 @@ export class Game {
     };
     if (note !== undefined) this.treeView.note = note;
     if (this.panelKind === 'tree') {
+      const scroll = this.ui.root.querySelector('.g-tree-board')?.scrollTop ?? 0;
       this.ui.replacePanel(renderTree(this.treeScreen(), this.treeView));
+      const board = this.ui.root.querySelector('.g-tree-board');
+      if (board) board.scrollTop = scroll;
       wire();
       this.focusNode(this.treeView.focus);
       return;
@@ -1929,6 +2121,7 @@ export class Game {
       this.treeChanged(before, r === 'learned' ? 'learn' : 'refund');
       sfx(r === 'learned' ? 'learn' : 'select');
       this.openTree(r === 'learned' ? (slotted ? TREE_TEXT.learnedSlotted(name) : TREE_TEXT.learned(name)) : TREE_TEXT.refunded(name));
+      if (r === 'learned') this.ui.root.querySelector('[data-tree] .is-focus')?.classList.add('is-awakening');
       return;
     }
     const why =
@@ -2073,7 +2266,21 @@ export class Game {
     const a = this.area.arena;
     if (!a) return;
     this.bossArena.updateGates(dt, a, this.grid.map, this.grid.cells);
-    // ── King Aldric — The Sunlit Court (Realm II) ──
+    if (this.area.id === 'vesper') {
+      const boss = this.foes.find(f => f.kind === 'maera') as Singer | undefined;
+      if (!boss || boss.dead) return;
+      if (this.bossArena.arena === 'idle' && this.player.x > a.trigger && this.playerActive()) {
+        this.bossArena.arena = 'fight';
+        for (const gate of a.gates) this.bossArena.setGate(gate,true);
+        boss.wake();
+        sfx('deepBell');
+        this.ui.showTitle('Maera','Last Cantor of the Flood');
+      }
+      if (this.bossArena.arena === 'fight' && !this.combat.dying)
+        this.hud.showBoss(boss.second ? 'Maera · The Drowned Choir' : 'Maera · Last Cantor',boss.hp/boss.maxHp);
+      return;
+    }
+    // ── King Aldric — The Sunlit Court (Realm III) ──
     const king = this.aldric;
     if (king && this.area.id === 'aurelheim') {
       const p = this.player;
@@ -2378,7 +2585,7 @@ export class Game {
     const p = this.player;
     this.ui.tick(dt, this.reduced);
     // The realm's theme, or none in a boss fight and in Aurelheim, which has its own score (T-089).
-    wantMusic(trackFor(this.area.id, this.area.theme, this.bossArena.arena === 'fight'));
+    this.playAreaMusic();
     // The map's haze lifts where the wanderer goes (T-091). The flag rides with the next save, or with leaving the
     // area or the game (carryMap): a write here would land in a boss arena's first frame, where the game keeps from saving.
     if (noteDiscovery(this.save.progress.flags, this.area.id, (this.player.x + this.player.w / 2) / T)) this.mapFound = true;
@@ -2466,7 +2673,7 @@ export class Game {
     let hint: string | null = null;
     if (this.near) {
       if (this.near.kind === 'portal') {
-        hint = `${actName(this.promptDevice)} — Enter the forgotten memory.`;
+        hint = `${actName(this.promptDevice)} — ${this.near.verb}`;
       } else {
         hint = `${actName(this.promptDevice)} — ${this.near.verb ?? 'Interact'}${this.near.name ? ` · ${this.near.name}` : ''}`;
       }
@@ -2477,7 +2684,7 @@ export class Game {
     if (this.tip) {
       this.tip.t -= dt;
       if (this.tip.t <= 0 || this.tip.done()) this.tip = null;
-      else if (!hint && !locked) hint = TIPS[this.tip.id][this.promptDevice === 'gamepad' ? 'gamepad' : 'keyboard'];
+      else if (!hint && !locked) hint = tipText(this.tip.id, this.promptDevice);
     }
     this.ui.setHint(hint);
 
@@ -2507,6 +2714,7 @@ export class Game {
       this.skills.resolve(this.foes, this.api, this.cam.x - 40, this.cam.x + this.r.w + 40);
       this.pc.finishSkillIfDone();
     }
+    if (this.combat.dying || this.defeatSeq) this.skills.rites.length = 0;
     this.skills.update(sdt, this.foes, this.api, this.cam.x - 40, this.cam.x + this.r.w + 40);
 
     // Illusory wall
@@ -2563,7 +2771,7 @@ export class Game {
         continue;
       }
       f.update(sdt, this.api);
-      const hit = f.attackBox();
+      const hit = f.attackBox(this.combat.hurtBox());
       if (hit && overlap(hit, this.combat.hurtBox())) this.combat.hurtPlayer(f.damage, f.x);
     }
     // The tree's keywords (T-076): Burn ticks, the dash's blade, burning ground, motes and Edge, before kills are paid.
@@ -2573,6 +2781,20 @@ export class Game {
     for (const f of this.foes) {
       if (!f.dead || this.rewarded.has(f)) continue;
       this.rewarded.add(f);
+      if (f.kind === 'maera' && !this.save.progress.flags.maera) {
+        this.save.progress.flags.maera = true;
+        this.grantXp({kind:'boss',boss:'maera'});
+        this.awardArmor(true);
+        this.writeSave();
+        this.saves.flush();
+        this.bossArena.arena = 'won';
+        for (const gate of this.area.arena!.gates) this.bossArena.setGate(gate,false);
+        this.hud.hideBoss();
+        this.feel.slowmo(.72,.42);
+        this.ui.showTitle('The last bell falls silent','Aurelheim remembers');
+        this.spawnPortal(true);
+      }
+      if (this.area.id === 'wilds' && f.isBoss) this.awardArmor(true);
       this.grantXp({ kind: 'kill', foe: f.kind, area: this.area.id });
     }
     if (this.foes.some((f) => f.gone)) this.foes = this.foes.filter((f) => !f.gone);
@@ -2597,7 +2819,7 @@ export class Game {
     this.camFollows = bounded === target;
     this.cam.x += (bounded - this.cam.x) * Math.min(1, dt * 7);
     this.cam.y = this.frameCamY(false, dt);
-    if (this.area.outdoor) this.ui.setMinimapPlayer((p.x + p.w / 2) / (this.area.cols * T));
+    if (this.area.outdoor) this.ui.setMinimapPlayer((p.x + p.w / 2) / T);
 
     // The hand (T-055): dig, build and gather while the wanderer is free to act.
     if (this.playerActive()) {
@@ -2619,7 +2841,7 @@ export class Game {
     // Only where the hand can work (D-057): beneath the well and in the Wildlands, not in the town or the crypt.
     this.hotbar.update(this.hand.bag, Boolean(this.area.editable));
 
-    const combatArea = this.area.theme === 'crypt' || this.area.theme === 'aurelheim';
+    const combatArea = this.area.id === 'vesper' || this.area.theme === 'crypt' || this.area.theme === 'aurelheim';
     this.hud.update({
       visible: combatArea || this.save.character.souls > 0 || this.save.character.relics.length > 0,
       hearts: combatArea,
@@ -2654,7 +2876,7 @@ export class Game {
     const id = slot === 0 ? this.skillId : this.skill2Id;
     if (!id) return null;
     const d = this.promptDevice;
-    const key = d === 'touch' ? '' : d === 'gamepad' ? (slot === 0 ? 'LB' : 'RB') : slot === 0 ? 'R' : 'Q';
+    const key = d === 'touch' ? '' : d === 'gamepad' ? (slot === 0 ? 'LB' : 'RB') : primaryKey(slot === 0 ? 'skill' : 'skill2');
     return { id, name: actionInfo(id).name, key, left: (slot === 0 ? this.pc.skillCd : this.pc.skillCd2) / this.pc.cooldownOf(id) };
   }
 

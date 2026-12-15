@@ -8,6 +8,31 @@
 - **Approval:** [D-058](../DECISION_LOG.md#d-058-growth-by-xp-and-levels-and-the-skill-tree-owner-2026-12-12). This is
   step B of three; step A was T-075, and T-077 (the four new abilities and the second slot) follows.
 
+## T-078 · Shrine artwork, 2026-12-14
+
+The later art pass uses the responsive T-092 board. Blade overlooks a citadel, Wind a moonlit
+forest, Ember volcanic ruins and Bulwark a winter watch. The branch backdrop brightens with
+ownership. Every new skill lights a candle. Every learned rank triggers a short flash and
+sparks on its icon, subject to reduced motion. Refunds and slot changes skip that effect.
+Hybrid labels underline each satisfied branch. The details still show exact requirements.
+
+Run `npm run art` to rebuild the original art in `scripts/art/skill-tree.ts`. The 32 distinct
+16 × 16 sigils and point gem follow the combat art in the atlas. The four 112 × 240
+backgrounds and five 24 × 24 frames are separate PNGs. Only the skill screen uses these
+frames and backgrounds. The in-game HUD retains its combat icons.
+
+## T-092 · Readability update, 2026-12-14
+
+The current layout supersedes the fixed dimensions and touch instructions below. All 32 names
+stay visible on the board. Affordable ranks have a plus badge. The detail pane shows Learn,
+Rank up or Take back when allowed. On touch, tap the node to inspect and the action to spend.
+Compact layouts add branch shortcuts and independent board and detail scrolling.
+
+Browser checks covered all 32 selections from 320 × 568 through 1920 × 1080, a mouse purchase,
+rank increase and refund, and simulated touch preview and learning. The full board fit at
+1280 × 720 without scrolling. TypeScript, build, 455 tests and 15 smoke checks passed.
+Physical touch hardware remains [VALIDATE].
+
 ## 1. The existing system
 
 After T-075 the wanderer earned XP, levels and skill points, but nothing spent them: `character.tree` held empty ranks,

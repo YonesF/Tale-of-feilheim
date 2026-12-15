@@ -83,6 +83,17 @@ function noiseBurst(ctx: BaseAudioContext, out: AudioNode, t: number, dur: numbe
 
 type Play = (s: Strike) => void;
 
+// Felt piano. Paired strings beat gently against one another. The upper
+// partials decay first, leaving the round fundamental ringing under the next key.
+const felt: Play = ({ ctx, out, t, hz, vol }) => {
+  for (const f of hz) {
+    for (const [ratio, level, decay] of [[1, 0.55, 5.6], [1.0016, 0.38, 4.6], [2.002, 0.28, 2.5], [3.01, 0.09, 1.2], [4.024, 0.05, 0.5]] as const) {
+      const g = env(ctx, t, vol * level / Math.sqrt(hz.length), 0.018, 0.024, decay);
+      osc(ctx, 'sine', f * ratio, t, t + decay + 0.024).connect(g).connect(out);
+    }
+  }
+};
+
 const lute: Play = ({ ctx, out, t, hz, vol }) => {
   // A plucked string: bright at the pluck, mellowing fast.
   const ring = 1.4;
@@ -239,6 +250,7 @@ const tambour: Play = ({ ctx, out, t, hit, vol }) => {
 };
 
 export const INSTRUMENTS: Record<Instrument, Play> = {
+  felt,
   lute,
   harp,
   fiddle,

@@ -68,6 +68,7 @@ export const XP = deepFreeze({
     /** Gilded Champion (XP). */
     rchamp: 16,
     dummy: 0,
+    skiff: 7, cantor: 6, maera: 0,
     guardian: 0,
     aldric: 0,
     /** The East Road's foes and its rare bosses (T-099, D-077): a boss's lump is its kill XP, under the same ledger. */
@@ -106,6 +107,7 @@ export const XP = deepFreeze({
   /** The bosses' lump XP and bonus skill points, once per save each. */
   bosses: {
     /** The Forgotten Guardian, on `BossArena.winBoss` (XP, points). */
+    maera: { xp: 160, points: 1 },
     guardian: { xp: 120, points: 1 },
     /** King Aldric, when the memory of Aurelheim is completed (XP, points). */
     aldric: { xp: 200, points: 1 },

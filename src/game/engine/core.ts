@@ -86,38 +86,11 @@ export type Action =
   // The skill tree (T-076): P, LS on a pad.
   | 'tree';
 
-const KEYS: Record<string, Action> = {
-  ArrowLeft: 'left',
-  KeyA: 'left',
-  ArrowRight: 'right',
-  KeyD: 'right',
-  ArrowUp: 'up',
-  KeyW: 'up',
-  ArrowDown: 'down',
-  KeyS: 'down',
-  Space: 'jump',
-  KeyZ: 'jump',
-  KeyK: 'jump',
-  KeyE: 'interact',
-  Enter: 'interact',
-  KeyJ: 'attack',
-  KeyX: 'attack',
-  KeyL: 'dash',
-  KeyC: 'dash',
-  ShiftLeft: 'dash',
-  ShiftRight: 'dash',
-  KeyR: 'skill',
-  KeyQ: 'skill2',
-  KeyF: 'use',
-  KeyI: 'bag',
-  KeyP: 'tree',
-  KeyM: 'map',
-  KeyH: 'help',
-  Escape: 'back',
-};
+import { keyAction } from './keybinds.ts';
 
 export class Input {
   private down = new Set<Action>();
+  private heldKeys = new Map<string, Action>();
   private pressed = new Set<Action>();
   /** Actions held on a gamepad (T-010); isDown() reads both sets, so a key going up never drops a held button. */
   private padDown = new Set<Action>();
@@ -145,7 +118,7 @@ export class Input {
       'keydown',
       (e) => {
         this.usingPad = false;
-        const a = KEYS[e.code] ?? (e.key === 'Escape' ? 'back' : undefined);
+        const a = keyAction(e.code) ?? (e.key === 'Escape' ? 'back' : undefined);
         if (!a) return;
         // The site's loading curtain owns the keyboard until it is gone (Esc skips it).
         if (document.getElementById('duel-loader')) return;
@@ -159,6 +132,8 @@ export class Input {
           return;
         }
         if (this.uiCapture) {
+          // Native menu navigation and local shortcuts take priority over rebound panel keys.
+          if (e.defaultPrevented || ['Enter', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) return;
           // Panels and menus handle their own keys (Space scrolls, Enter and Space press buttons
           // and toggle <summary>); only the meta actions are forwarded (TD-031).
           if (a === 'back' || a === 'map' || a === 'help' || a === 'bag' || a === 'tree') {
@@ -169,6 +144,7 @@ export class Input {
         }
         e.preventDefault();
         if (!e.repeat) this.pressed.add(a);
+        this.heldKeys.set(e.code, a);
         this.down.add(a);
         this.onAction?.(a);
       },
@@ -177,12 +153,23 @@ export class Input {
     window.addEventListener(
       'keyup',
       (e) => {
-        const a = KEYS[e.code];
-        if (a) this.down.delete(a);
+        const a = this.heldKeys.get(e.code);
+        if (!a) return;
+        this.heldKeys.delete(e.code);
+        for (const held of this.heldKeys.values()) if (held === a) return;
+        this.down.delete(a);
       },
       { signal },
     );
     window.addEventListener('blur', () => this.clear(), { signal });
+  }
+
+  /** A click is a single attack edge, independent of any held keyboard or pad button. */
+  mouseStrike(): void {
+    if (this.uiCapture) return;
+    this.usingPad = false;
+    this.pressed.add('attack');
+    this.onAction?.('attack');
   }
 
   /** Binds an on-screen button to an action (multi-touch safe). */
@@ -239,6 +226,7 @@ export class Input {
     this.pressed.clear();
   }
   clear(): void {
+    this.heldKeys.clear();
     this.down.clear();
     this.pressed.clear();
     this.padDown.clear();

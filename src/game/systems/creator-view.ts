@@ -4,7 +4,7 @@
  * Every option stays visible and is a real radio: colours show as pixel swatches, and each field names its choice.
  */
 import {
-  CAPES, FACES, HAIR_COLOURS, HAIR_STYLES, HERO_CLASSES, SKIN_TONES, heroClass,
+  CAPES, DYES, EYES, FACES, HAIR_COLOURS, HAIR_STYLES, HERO_CLASSES, SKIN_TONES, heroClass,
   type CapeOption, type ClassId, type ColourOption, type HeroLook, type LookOption,
 } from '../data/looks.ts';
 import { CLASS_SKILL, SKILLS } from '../data/skills.ts';
@@ -240,14 +240,13 @@ export function renderCreator(look: HeroLook, owned: ReadonlySet<string>): strin
   return `${['tl', 'tr', 'bl', 'br'].map((c) => `<span class="cr-corner-at cr-corner-at--${c}" aria-hidden="true">${CORNER}</span>`).join('')}
     <div class="creator-frame">
       <header class="creator-header">
-        <span class="kicker">A wanderer awakens</span>
-        <h1 id="creator-title">Start your adventure</h1>
-        <p>Choose the soul who will carry the flame.</p>
+        <span class="kicker">Tale of Feiliheim</span>
+        <h1 id="creator-title">Create your wanderer</h1>
       </header>
       ${RULE}
       <div class="creator-body">
         <section class="creator-hero" aria-labelledby="creator-class-label">
-          <h2 id="creator-class-label"><span>01</span> Choose your class</h2>
+          <h2 id="creator-class-label"><span>01</span> Choose your calling</h2>
           <figure class="creator-altar">
             <canvas width="${ALTAR.w}" height="${ALTAR.h}" data-creator-preview role="img" aria-label="${esc(cls.name)} wanderer preview"></canvas>
             <figcaption id="creator-class-about">
@@ -260,13 +259,24 @@ export function renderCreator(look: HeroLook, owned: ReadonlySet<string>): strin
           <div class="creator-class-list" role="radiogroup" aria-labelledby="creator-class-label" aria-describedby="creator-class-about" data-setting="cls">
             ${HERO_CLASSES.map((c) => radio(c, c.id === look.cls, 'creator-class', `${pxSvg(CLASS_ICONS[c.id])}<span>${esc(c.name)}</span>`)).join('')}
           </div>
+          <div class="cr-identity">
+            <label for="cr-name">Name</label>
+            <input id="cr-name" type="text" data-creator-name maxlength="18" autocomplete="off" spellcheck="false" placeholder="Wanderer" value="${esc(look.name ?? '')}">
+            <button type="button" class="btn btn--sm" data-shuffle>Random look</button>
+            <button type="button" class="btn btn--sm" data-undo disabled>Undo</button>
+          </div>
+          <p class="creator-note" data-creator-note>${esc(creatorNote(look, owned))}</p>
         </section>
         <section class="creator-look" aria-labelledby="creator-look-label">
-          <h2 id="creator-look-label"><span>02</span> Make it yours</h2>
+          <h2 id="creator-look-label"><span>02</span> Appearance<canvas width="20" height="24" aria-hidden="true" data-creator-mini></canvas></h2>
           <div class="creator-panel">
             ${words('hair', 'Hair style', look.hair, HAIR_STYLES)}
             ${swatches('hairColour', 'Hair colour', look.hairColour, HAIR_COLOURS)}
             ${swatches('skin', 'Skin tone', look.skin, SKIN_TONES)}
+            <div class="cr-colours">
+              ${swatches('eyes', 'Eyes', look.eyes ?? 'dark', EYES)}
+              ${swatches('dye', 'Outfit', look.dye ?? 'class', DYES)}
+            </div>
             <div class="cr-pair">
               ${words('face', 'Face', look.face, FACES)}
               <div class="cr-field cr-field--helm">
@@ -275,7 +285,6 @@ export function renderCreator(look: HeroLook, owned: ReadonlySet<string>): strin
               </div>
             </div>
             ${capes(look.cape, owned)}
-            <p class="creator-note" data-creator-note>${esc(creatorNote(look, owned))}</p>
           </div>
         </section>
       </div>
@@ -283,7 +292,7 @@ export function renderCreator(look: HeroLook, owned: ReadonlySet<string>): strin
       <footer class="creator-footer">
         <button type="button" class="btn" data-creator-back>Back</button>
         <p class="creator-controls" data-creator-controls></p>
-        <button type="button" class="btn btn--primary" data-creator-begin>Begin</button>
+        <button type="button" class="btn btn--primary" data-creator-begin>Begin journey</button>
       </footer>
     </div>`;
 }

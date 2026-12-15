@@ -32,12 +32,19 @@ and occasional rare bosses, all designed from scratch.
   - **The Cinder Wyrm:** swims under the ash, breaches beneath you after a crack of warning, breathes fire,
     and in phase two spits coals.
 - **Backdrops that never repeat** (`src/game/world/road-backdrop.ts`). In the Wildlands, four painted parallax
-  layers replace the town's repeating far, lights and middle images. The night sky stays as before. The shapes come
+  layers replace the town's repeating far, lights and middle images. A crescent hangs above the road. The shapes come
   from deterministic hashes of each layer's own position, so walking on always shows new ground. Each land has its
   own palette and set pieces, and neighbouring lands cross-fade. Landmarks stand at fixed places: the town's lights
   behind you, Frostfell's peak, the Moor's stone circle and lantern, the Great Skull, the volcano, the Thorn Mother,
   and the Hollow Crown's citadel, which grows as you near it. Layers are painted into 256 px tiles on demand, with an
   LRU of 48 tiles, and drawn with `drawImage`.
+- **High Watch and the sky (T-103, D-081).** The keep at column 65 is a background landmark with
+  a stone viaduct, stained glass, banners and warm windows. Scarlet maples frame the road.
+  Clouds and ridges move across the moon. Each of the eight lands has a separate dusk palette.
+  The two most recently painted sky canvases share the three-build frame budget with the tiles.
+  Reduced motion omits the flock and shooting stars. No terrain, collision or save changes.
+  To check, travel east from town, walk under the bridge and compare skies on either side of a
+  biome boundary. The moon should stay horizontally aligned. Repeat with reduced motion.
 - **XP.** Kill XP for the new foes: hound 4, wight 6, beetle 6, thorn 5, imp 7, Rust Knight 10. Each boss is
   worth 120, under the same anti-grind ledger as any kill (`src/game/data/xp.ts`).
 - **The world map** (`src/game/worldmap/atlas.ts`): the road runs on south down the map's east side, with the five
@@ -78,3 +85,15 @@ and occasional rare bosses, all designed from scratch.
 `[VALIDATE]`: the owner's look and feel, the balance in real play, and the 4× CPU throttle with the backdrop.
 Saved digging in the Wildlands is kept only for chunks that did not change, so edits near the old east wall
 (column 1260 and on) are skipped once.
+
+## Steady camera (T-104)
+
+D-082 · The road holds its vertical framing through small changes in footing. The band
+extends up to two tiles either way, with less travel on short screens to leave room for
+jumps and landings. Beyond the band only the excess height moves the frame. Below the
+surface by more than two tiles, standard fall tracking takes over. The sky and fog stay
+at the normal floor height on screen and recede when the camera descends underground.
+
+Verified in Chrome by running and jumping over the first rise. A separate terrain trace
+sampled columns 7–5119 at 240 logical pixels high. The skyline stayed at y=163 throughout.
+Camera tests cover reversing over steps, jumps, climbs and drops at different view heights.

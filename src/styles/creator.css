@@ -275,3 +275,147 @@
   .creator [data-creator-preview] { width: 224px; height: 192px; }
   .creator-footer { padding: 6px 16px; }
 }
+
+/* The moon chapel. Keep the playable sprite at integral zoom on the painted altar. */
+.creator {
+  background: radial-gradient(ellipse at 28% 48%, #49192466, transparent 53%),
+    linear-gradient(115deg, #0d0b17 10%, #17111d, #090a13 90%);
+  --tile-bg: #211a29;
+  --tile-hi: #413142;
+  --tile-line: #534151;
+  --tile-lo: #120e18;
+}
+.creator-frame { width: min(1260px, 100%); }
+.creator-body { grid-template-columns: minmax(0, .99fr) minmax(0, 1.01fr); gap: 24px; padding: 6px 14px; }
+.creator-header h1 { color: #ffe8b6; }
+.cr-corner-at { color: #b87c49; }
+.creator h2 { margin-bottom: 7px; color: #eab979; font-size: 16px; letter-spacing: .06em; text-transform: uppercase; }
+.creator h2::after { content: ''; height: 2px; flex: 1; background: linear-gradient(90deg, #855037, transparent); }
+.creator-altar, .creator-panel {
+  background: linear-gradient(105deg, #201523, #100f1b);
+  position: relative;
+}
+.creator-altar::after, .creator-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 18px solid transparent;
+  border-image: var(--art-realm-frame) 10 stretch;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.creator-altar { gap: 12px; }
+.creator [data-creator-preview] {
+  background: var(--art-chapel) center / 100% 100% no-repeat;
+}
+.creator-altar figcaption { padding: 14px 18px 16px 0; }
+.creator-altar strong { font-size: 38px; color: #ffcf82; }
+.creator-altar p { font-size: 16px; line-height: 1.25; color: #dfcfd0; }
+.creator-altar .creator-skill { border-top: 2px solid #55313b; padding-top: 10px; color: #ffa96d; }
+.creator-class-list { margin-top: 10px; }
+.creator-class { min-height: 63px; }
+.creator-class[data-value='wind'] .px-icon { color: #71cebb; }
+.creator-class[data-value='ember'] .px-icon { color: #ff894f; }
+.creator-class[data-value='bulwark'] .px-icon { color: #91bddd; }
+.creator .cr-opt[aria-checked='true'] { --tile-bg: #50222c; --tile-hi: #803440; --tile-line: #e7ab5d; --tile-fg: #ffe1a3; }
+.cr-identity {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  margin-top: 12px;
+  color: var(--gold);
+  font: 600 16px var(--font-pixel);
+}
+.cr-identity input {
+  min-width: 0;
+  height: 44px;
+  padding: 4px 10px;
+  border: 2px solid #97613d;
+  background: #0e0b13;
+  font: 400 18px var(--font-pixel);
+  color: #ffe7bd;
+}
+.cr-identity input:focus { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
+.cr-identity button:disabled { opacity: .45; }
+.creator-panel { padding: 14px 18px; gap: 7px; }
+.creator-panel::before { display: none; }
+.cr-field-head { margin-bottom: 4px; }
+.cr-label { color: #d9b183; font-size: 14px; }
+.cr-value { color: #f8e5ce; font-size: 14px; }
+.cr-field--words .cr-options, .cr-field--swatches .cr-options {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.cr-pair .cr-field--words .cr-options { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.cr-swatch { width: 100%; min-height: 32px; }
+.cr-field--swatches .cr-options { grid-template-columns: repeat(12,minmax(0,1fr)); }
+[data-setting='skin'].cr-options { grid-template-columns: repeat(10,minmax(0,1fr)); }
+.cr-colours { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+.cr-colours .cr-options { grid-template-columns: repeat(6, minmax(0,1fr)); }
+.cr-word { min-height: 30px; padding: 3px 1px 5px; font-size: 13px; letter-spacing: 0; }
+.cr-chip { width: 19px; height: 19px; }
+.cr-cape { min-height: 38px; }
+.creator-footer { padding-block: 4px; }
+.creator-footer [data-creator-begin] { min-width: 180px; }
+@container frame (min-width: 1021px) and (max-width: 1160px) {
+  .creator [data-creator-preview] { width: 280px; height: 240px; }
+  .creator-altar { grid-template-columns: 280px minmax(0,1fr); }
+  .cr-word { font-size: 12px; }
+  .creator-altar p { font-size: 15px; }
+}
+@container frame (max-width: 1020px) {
+  .creator-body { grid-template-columns: minmax(0,1fr); padding-inline: 12px; }
+  .creator-altar { grid-template-columns: 336px minmax(0,1fr); }
+}
+@container frame (max-width: 640px) {
+  .creator-altar { grid-template-columns: minmax(0,1fr); }
+  .creator-altar figcaption { padding: 0 18px 16px; }
+  .cr-identity { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .cr-identity label, .cr-identity input { grid-column: 1 / -1; }
+  .creator-panel { padding: 14px 12px; gap: 12px; }
+  .cr-colours { grid-template-columns: minmax(0,1fr); }
+  .cr-field--swatches .cr-options { grid-template-columns: repeat(6,minmax(0,1fr)); }
+  [data-setting='skin'].cr-options { grid-template-columns: repeat(5,minmax(0,1fr)); }
+  .cr-field--words .cr-options { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .cr-pair .cr-field--words .cr-options { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .cr-word,.cr-swatch { min-height: 42px; }
+  .creator-footer [data-creator-begin] { min-width: 0; }
+  .creator-footer > .btn { padding-inline: 10px; font-size: 15px; }
+}
+
+.creator-note { margin-top: 12px; color: #b7a4ab; text-align: center; font-size: 14px; }
+.creator-header h1 { margin: 0; line-height: 1; }
+.creator-header .kicker { line-height: 1.1; }
+.creator-panel { padding-block: 12px; gap: 6px; }
+.cr-field-head { margin-bottom: 3px; }
+.cr-cape-name { white-space: normal; line-height: 1; }
+[data-creator-mini] { display: none; }
+@container frame (min-width: 1021px) and (max-height: 700px) {
+  .creator-header .kicker, .creator .cr-rule .cr-diamond { display: none; }
+  .creator-header h1 { font-size: 36px; }
+  .creator-header { padding: 0; }
+  .creator .cr-rule { height: 8px; }
+  .creator .cr-rule::before { top: 3px; }
+  .creator-body { padding-block: 3px; }
+  .creator-panel { gap: 4px; }
+  .creator-footer > .btn { min-height: 40px; padding-block: 6px; }
+}
+@container frame (max-width: 1020px) {
+  .creator-look h2 {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    background: linear-gradient(90deg, #201522, #12101d);
+    padding: 4px 12px;
+    border-bottom: 2px solid #875134;
+  }
+  [data-creator-mini] { display: block; order: 2; width: 60px; height: 72px; image-rendering: pixelated; }
+  .creator-body { scroll-padding-top: 90px; }
+  .creator-panel [role='radio'], .creator-panel [role='switch'] { scroll-margin-top: 12px; }
+}
+@container frame (max-height: 460px) {
+  [data-creator-mini] { width: 40px; height: 48px; }
+  .creator-body { scroll-padding-top: 60px; }
+}

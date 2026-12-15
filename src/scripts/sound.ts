@@ -54,6 +54,11 @@ export type Sfx =
   // The new abilities (T-077): a blow turned by the Warding Bell.
   | 'toll'
   // Realm II — Aurelheim
+  | 'bellChain'
+  | 'answerBell'
+  | 'undertow'
+  | 'deepBell'
+  | 'reedBell'
   | 'portal'
   | 'portalEnter'
   | 'metal'
@@ -371,6 +376,23 @@ export function sfx(name: Sfx): void {
       noise(0.3, 0.05, 'bandpass', 1500, 0, 500);
       break;
     // ── Realm II — Aurelheim ──
+    case 'bellChain':
+      [0,.16,.32].forEach(d=>noise(.11,.034,'bandpass',2900,d,4900));
+      tone(392,.65,'triangle',.034,0,196);
+      break;
+    case 'answerBell':
+      [587,784,988].forEach((f,i)=>tone(f,.38,'sine',.038,i*.13));
+      break;
+    case 'undertow':
+      noise(.59,.065,'bandpass',330,0,1550);
+      tone(110,.55,'sine',.05,0,220);
+      break;
+    case 'deepBell':
+    case 'reedBell': {
+      const root = name === 'deepBell' ? 147 : 494;
+      [1, 2.03, 2.71, 4.15].forEach((ratio,i) => tone(root*ratio, 1.15/(1+i), 'sine', .054/(1+i), 0));
+      break;
+    }
     case 'portal':
       // Ancient golden rune awakening chord
       [293.66, 440, 587.33, 739.99, 880].forEach((f, i) => tone(f, 0.9, 'sine', 0.032, i * 0.11));

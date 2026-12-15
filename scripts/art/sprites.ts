@@ -41,19 +41,22 @@ export const HERO_H = 24;
  * cape behind, the body (boots, cloak, scarf, arms), the head, and the raised blade in front. The defaults draw the
  * whole wanderer in one pass, exactly as before.
  */
+type BodyPart = 'boots' | 'hem' | 'scarf' | 'sit' | 'body';
 export interface HeroLayerHooks {
   /** Paints a cape behind the body; `x` and `y` are where the head is drawn, `flow` the scarf's variant (0..2). */
   cape: ((img: Pixmap, x: number, y: number, flow: number) => void) | null;
+  armor: ((img: Pixmap, rows: readonly string[], x: number, y: number, part: BodyPart) => void) | null;
   body: boolean;
   /** 'helm' is the wanderer's horned helm; 'none' leaves the head out. */
   head: 'helm' | 'none' | { rows: readonly string[]; pal: Record<string, Color> };
   front: boolean;
 }
-export const heroLayer: HeroLayerHooks = { cape: null, body: true, head: 'helm', front: true };
+export const heroLayer: HeroLayerHooks = { armor: null, cape: null, body: true, head: 'helm', front: true };
 export const HERO_COLORS: Readonly<Record<string, Color>> = HERO_PAL;
 
-function heroBody(img: Pixmap, rows: readonly string[], dx: number, dy: number): void {
+function heroBody(img: Pixmap, part: BodyPart, rows: readonly string[], dx: number, dy: number): void {
   if (heroLayer.body) img.ascii(rows, HERO_PAL, dx, dy);
+  heroLayer.armor?.(img, rows, dx, dy, part);
 }
 
 function heroHead(img: Pixmap, dx: number, dy: number): void {
@@ -146,10 +149,10 @@ interface HeroPose {
 function composeHero(pose: HeroPose): Pixmap {
   const img = new Pixmap(HERO_W, HERO_H);
   heroLayer.cape?.(img, 0, pose.bob, pose.scarf);
-  heroBody(img, BOOTS[pose.boots], 0, 22);
-  heroBody(img, HEM[pose.hem], 0, 19 + pose.bob);
-  heroBody(img, BODY, 0, 13 + pose.bob);
-  heroBody(img, SCARF[pose.scarf], 0, 9 + pose.bob);
+  heroBody(img, 'boots', BOOTS[pose.boots], 0, 22);
+  heroBody(img, 'hem', HEM[pose.hem], 0, 19 + pose.bob);
+  heroBody(img, 'body', BODY, 0, 13 + pose.bob);
+  heroBody(img, 'scarf', SCARF[pose.scarf], 0, 9 + pose.bob);
   heroHead(img, 0, pose.bob);
   if (pose.lantern) {
     // Nudge the lantern for a little swing.
@@ -226,10 +229,10 @@ function composeCombat(body: string[], opts: { bob?: number; lean?: number; scar
   const bob = opts.bob ?? 0;
   const lean = opts.lean ?? 0;
   heroLayer.cape?.(img, lean + (opts.head ?? 0), bob, opts.scarf ?? 2);
-  heroBody(img, BOOTS[opts.boots ?? 'stand'], 0, 22);
-  heroBody(img, HEM[opts.hem ?? 0], 0, 19 + bob);
-  heroBody(img, body, lean, 13 + bob);
-  heroBody(img, SCARF[opts.scarf ?? 2], lean, 9 + bob);
+  heroBody(img, 'boots', BOOTS[opts.boots ?? 'stand'], 0, 22);
+  heroBody(img, 'hem', HEM[opts.hem ?? 0], 0, 19 + bob);
+  heroBody(img, 'body', body, lean, 13 + bob);
+  heroBody(img, 'scarf', SCARF[opts.scarf ?? 2], lean, 9 + bob);
   heroHead(img, lean + (opts.head ?? 0), bob);
   if (opts.blade === 'up' && heroLayer.front) {
     // Raised blade: a bright edge on a darker spine, tipped with a glint.
@@ -275,10 +278,10 @@ export function heroCombatFrames(): Record<string, Pixmap[]> {
   // Death: kneel, slump, then lie still (the body rotated onto its side).
   const kneel = composeCombat(BODY, { bob: 4, scarf: 0, hem: 0, boots: 'stand' });
   for (let x = 0; x < HERO_W; x++) for (let y = 22; y < 24; y++) kneel.put(x, y, 0);
-  heroBody(kneel, BOOTS_KNEEL, 0, 22);
+  heroBody(kneel, 'boots', BOOTS_KNEEL, 0, 22);
   const slump = composeCombat(BODY, { bob: 6, scarf: 0, hem: 0, head: 1 });
   for (let x = 0; x < HERO_W; x++) for (let y = 22; y < 24; y++) slump.put(x, y, 0);
-  heroBody(slump, BOOTS_KNEEL, 0, 22);
+  heroBody(slump, 'boots', BOOTS_KNEEL, 0, 22);
   const lying = new Pixmap(HERO_H, HERO_H);
   const rotated = rotateCW(composeHero({ bob: 0, scarf: 0, hem: 0, boots: 'stand', lantern: 0 }));
   // Rotated frame is 24x20; the body lies along the bottom of a 24x24 cell.
@@ -333,9 +336,9 @@ function sitHero(phase: number): Pixmap {
     '.........o11oo11o...',
   ];
   heroLayer.cape?.(img, 0, 4, phase);
-  heroBody(img, SIT, 0, 20);
-  heroBody(img, BODY.slice(0, 3), 0, 17);
-  heroBody(img, SCARF[phase], 0, 13);
+  heroBody(img, 'sit', SIT, 0, 20);
+  heroBody(img, 'body', BODY.slice(0, 3), 0, 17);
+  heroBody(img, 'scarf', SCARF[phase], 0, 13);
   heroHead(img, 0, 4 + (phase ? 0 : 0));
   return img;
 }

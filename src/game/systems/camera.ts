@@ -33,6 +33,8 @@ export const CAM_V = deepFreeze({
 
 /** The body the camera frames: the wanderer's box, fall speed and footing. */
 export interface FramedBody {
+  readonly x?: number;
+  readonly w?: number;
   readonly y: number;
   readonly h: number;
   readonly vy: number;
@@ -103,6 +105,35 @@ export function followCamY(y: number, st: VerticalCam, body: FramedBody, viewH: 
 export interface FramedArea {
   readonly rows: number;
   readonly outdoor: boolean;
+  /** Original surface rows on the rolling East Road. */
+  readonly horizon?: readonly number[];
+}
+
+/** Hold the framing across ordinary road steps. Only the distance beyond
+ * the band moves the anchor, so reversing on a slope doesn't bounce the view.
+ * Leave room for a normal jump above the band, even on shorter screens. */
+function followRoad(y: number, st: VerticalCam, body: FramedBody, viewH: number, tile: number, b: CamYBounds, dt: number): number {
+  const feet = body.y + body.h;
+  const floor = Math.round(viewH * CAM_V.feetAt);
+  const headroom = Math.min(CAM_V.topMargin, Math.round(viewH * 0.16));
+  if (body.grounded) {
+    const rise = Math.max(0, Math.min(2 * tile, floor - body.h - headroom - 3 * tile));
+    const dip = Math.max(0, Math.min(2 * tile, viewH - floor - CAM_V.bottomMargin));
+    st.anchor = Math.max(feet - dip, Math.min(st.anchor, feet + rise));
+  }
+  const target = Math.round(st.anchor) - floor;
+  let next = y + (target - y) * Math.min(1, dt * CAM_V.ease);
+  if (Math.abs(target - next) < CAM_V.settle) next = target;
+  return clamp(Math.max(feet + CAM_V.bottomMargin - viewH, Math.min(next, body.y - headroom)), b);
+}
+
+/** Keep the distant horizon at one screen height. Below the road let it
+ * recede above the camera, so the night sky never follows us down a shaft. */
+export function roadHorizonY(surface: readonly number[], centerX: number, camY: number, viewH: number, tile: number): number {
+  const col = Math.max(0, Math.min(surface.length - 1, centerX / tile - 0.5));
+  const i = Math.floor(col);
+  const row = surface[i] + (surface[Math.ceil(col)] - surface[i]) * (col - i);
+  return Math.round(Math.min(viewH * CAM_V.feetAt, (row + 4) * tile - camY));
 }
 
 /**
@@ -121,5 +152,10 @@ export function cameraY(
 ): number {
   if (!isTall(area.rows)) return fixedCamY(area.rows * tile, area.outdoor, viewH);
   const b = camYBounds(area.rows * tile, area.outdoor, viewH);
-  return snap ? snapCamY(st, body, viewH, b) : followCamY(y, st, body, viewH, b, dt);
+  if (snap) return snapCamY(st, body, viewH, b);
+  if (area.horizon?.length && body.x !== undefined) {
+    const col = Math.max(0, Math.min(area.horizon.length - 1, Math.floor((body.x + (body.w ?? 0) / 2) / tile)));
+    if (body.y + body.h <= (area.horizon[col] + 2) * tile) return followRoad(y, st, body, viewH, tile, b, dt);
+  }
+  return followCamY(y, st, body, viewH, b, dt);
 }

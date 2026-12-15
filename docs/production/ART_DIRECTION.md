@@ -11,7 +11,13 @@ UI styling: [UI_UX_GUIDELINES.md](UI_UX_GUIDELINES.md). Files and licences: [ASS
 - **Low resolution, integer scaled.** The logical view is about 216 px tall and at most 560 px wide; the canvas is
   scaled by whole numbers only (R-V1). `[LIMITATION]` A fixed Resolution in Settings (D-061) adds a fractional
   nearest-neighbour scale on top when the window is not a whole multiple of it; Auto keeps whole numbers (accepted by the owner, Q-019, 2026-12-14).
-- **Two worlds, two palettes, one hand.** The dark, moonlit Feilheim and its crypt, against sunlit Aurelheim. Both
+- **The East Road.** [High Watch](../features/T-099-long-road.md) uses lit windows and arches
+  to draw the eye east. One crescent stays fixed horizontally while four layers scroll beneath it.
+  The eight sky palettes blend at biome boundaries. Birds and meteors respect reduced motion.
+- **Vesperfen.** [T-085](../features/T-085-vesperfen.md) uses violet haze, cool jade stone rims, oxidised
+  bronze and warm votives. The build painter fixes the scenery to the map. The runtime painter animates
+  the water, cloth, hand bells and attack cues in whole pixels.
+- **Shared palette rules.** The dark, moonlit Feilheim and its crypt, against sunlit Aurelheim. Both
   use the same proportions, outline logic and animation rhythm, so they read as one game.
 
 ## Palettes `[IMPLEMENTED]` (R-V2)

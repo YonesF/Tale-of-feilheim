@@ -31,10 +31,17 @@ The last of the Ember Order. "It does not hate you. It simply no longer remember
 | Pattern | Picks an attack by distance with some randomness; never the same attack three times in a row; a roar before slams and charges |
 | Phase two | A roar that **shoves** the player away (no damage). Then a faster tempo (×0.78), more sweeps, a faster charge (235 against 215 px/s), slams that send ground shockwaves both ways, shorter recoveries |
 | Reduced motion | No shudder on the wind-ups |
-| Reward | 30 souls, an ember flask, a relic the player lacks, the `guardian` achievement. The exit gates open and, after a beat, the golden memory portal to Aurelheim appears |
+| Reward | 30 souls, an ember flask, a relic the player lacks, the `guardian` achievement. The exit gates open and, after a beat, the bell ferry to Vesperfen appears |
 | Persistence | `save.progress.flags.guardian`: later visits find it at rest and the arena open |
 
-## King Aldric the Radiant `[IMPLEMENTED]` (Realm II, Aurelheim, a memory)
+## Maera, Last Cantor of the Flood [IMPLEMENTED]
+
+Jump the low toll or bait Bellfall onto Maera for an extended opening. Undertow converges on a locked
+point. At half health the choir sings twice, attacking its previous gaps. Lantern Crossing sends a low pair of lights out and recalls them overhead. The golden ward limits hits
+during these longer casts and drops on recovery.
+[Attacks, tells, balance and reward](../features/T-085-vesperfen.md#maera).
+
+## King Aldric the Radiant `[IMPLEMENTED]` (Realm III, Aurelheim, a memory)
 
 A noble, composed elderly king whose golden light hides crimson corruption. The fight is **a scripted defeat**: the
 memory shows how Aurelheim fell.

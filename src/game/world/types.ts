@@ -1,6 +1,6 @@
 /** World data types for Adventure Mode. */
 
-export type AreaId = 'kingdom' | 'hall' | 'library' | 'guild' | 'crypt' | 'aurelheim' | 'well' | 'wilds';
+export type AreaId = 'kingdom' | 'hall' | 'library' | 'guild' | 'crypt' | 'aurelheim' | 'well' | 'wilds' | 'vesper';
 
 /** Open foe kind id; entries are registered in FoeRegistry and verified by tests/foe-registry.test.ts (D-025). */
 export type FoeKind = string;
@@ -132,7 +132,7 @@ export interface AreaDef {
   regrow?: ReadonlyArray<readonly [number, number, string]>;
   /** The row the outdoor sky's horizon sits on (T-069); 12, the kingdom's ground, when absent. */
   skyRow?: number;
-  /** The ground's top row per column, where it rolls (T-069): the sky's horizon follows it under the camera. */
+  /** The ground's top row per column, where it rolls (T-069): used for surface lighting and camera framing. */
   horizon?: readonly number[];
   /** One letter per column naming its biome (T-069): 'r' the Reach, 'f' the Ashwood, 's' Frostfell. */
   biomes?: string;

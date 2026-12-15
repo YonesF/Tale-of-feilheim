@@ -1,5 +1,5 @@
 /**
- * The skill tree, "Embers of Craft" (T-076, D-058; spec in docs/design/SKILL_TREE.md): its 32 nodes, what each rank
+ * The skill tree, "Embers of Craft" (T-076, D-058; spec in docs/design/SKILL_TREE.md): its 40 nodes, what each rank
  * costs and does, the gates between tiers, the respec price and the rules every node obeys (the boss hit cap, the
  * cooldown floors). Step B (T-076) built every node but the four new abilities at tier 4; step C (T-077) built those
  * (their numbers are in data/abilities.ts, apart from the class skills' pinned table).
@@ -16,8 +16,8 @@ import type { ClassId } from './looks.ts';
 export type Branch = 'blade' | 'wind' | 'ember' | 'bulwark';
 export type NodeBranch = Branch | 'hybrid';
 export type NodeKind = 'ability' | 'stat' | 'upgrade' | 'notable' | 'keystone';
-/** Where a node sits in its column: the root, the two halves of tiers 2 and 3, the ability and the keystone. */
-export type NodeSpot = 't1' | 't2l' | 't2r' | 't3l' | 't3r' | 't4' | 't5' | 'hybrid';
+/** Where a node sits in its column: the root, the two halves of tiers 2 and 3, the two abilities and the keystone. */
+export type NodeSpot = 't1' | 't2l' | 't2r' | 't3l' | 't3r' | 't4' | 't4r' | 't5' | 't5r' | 'hybrid';
 
 /** One rank's effect. Numbers are summed or multiplied by `computeMods()`; a `rule` switches on a behaviour. */
 export type ModEffect =
@@ -196,7 +196,9 @@ export const TREE: readonly TreeNode[] = deepFreeze([
   N({ id: 'opening-strike', branch: 'blade', kind: 'notable', tier: 3, spot: 't3l', ranks: 1, cost: [2], needsOwned: { blade: 2 }, effects: [[rule('opening-strike')]] }),
   N({ id: 'third-cut', branch: 'blade', kind: 'notable', tier: 3, spot: 't3r', ranks: 1, cost: [2], needsOwned: { blade: 2 }, effects: [[rule('third-cut')]] }),
   N({ id: 'iron-gyre', branch: 'blade', kind: 'ability', tier: 4, spot: 't4', ranks: 1, cost: [2], needsOwned: { blade: 3 }, effects: [[]] }),
+  N({ id: 'rift-cross', branch: 'blade', kind: 'ability', tier: 4, spot: 't4r', ranks: 1, cost: [2], needsOwned: { blade: 3 }, effects: [[]] }),
   N({ id: 'duelists-oath', branch: 'blade', kind: 'keystone', tier: 5, spot: 't5', ranks: 1, cost: [3], needsOwned: { blade: 5 }, effects: [[rule('edge'), { k: 'maxHearts', add: -1 }]] }),
+  N({ id: 'crownfall', branch: 'blade', kind: 'ability', tier: 5, spot: 't5r', ranks: 1, cost: [3], needsOwned: { blade: 5 }, effects: [[]] }),
   // ── Wind (teal): mobility and evasion ──
   N({ id: 'phantom-step', branch: 'wind', kind: 'ability', tier: 1, spot: 't1', ranks: 1, cost: [2], needsOwned: {}, root: 'phantom-step', effects: [[]] }),
   N({
@@ -228,6 +230,7 @@ export const TREE: readonly TreeNode[] = deepFreeze([
   N({ id: 'close-call', branch: 'wind', kind: 'notable', tier: 3, spot: 't3l', ranks: 1, cost: [2], needsOwned: { wind: 2 }, effects: [[rule('close-call')]] }),
   N({ id: 'second-wind', branch: 'wind', kind: 'notable', tier: 3, spot: 't3r', ranks: 1, cost: [1], needsOwned: { wind: 2 }, effects: [[{ k: 'airDashes', add: 1 }]] }),
   N({ id: 'lingering-shade', branch: 'wind', kind: 'ability', tier: 4, spot: 't4', ranks: 1, cost: [2], needsOwned: { wind: 3 }, effects: [[]] }),
+  N({ id: 'gale-snare', branch: 'wind', kind: 'ability', tier: 4, spot: 't4r', ranks: 1, cost: [2], needsOwned: { wind: 3 }, effects: [[]] }),
   N({
     id: 'gale-dancer',
     branch: 'wind',
@@ -239,6 +242,7 @@ export const TREE: readonly TreeNode[] = deepFreeze([
     needsOwned: { wind: 5 },
     effects: [[rule('gale-dancer'), { k: 'dashCooldownAdd', add: 0.15 }]],
   }),
+  N({ id: 'echo-wing', branch: 'wind', kind: 'ability', tier: 5, spot: 't5r', ranks: 1, cost: [3], needsOwned: { wind: 5 }, effects: [[]] }),
   // ── Ember (flame): ranged and Burn ──
   N({ id: 'ember-bolt', branch: 'ember', kind: 'ability', tier: 1, spot: 't1', ranks: 1, cost: [2], needsOwned: {}, root: 'ember-bolt', effects: [[]] }),
   N({
@@ -267,6 +271,7 @@ export const TREE: readonly TreeNode[] = deepFreeze([
   N({ id: 'scorch', branch: 'ember', kind: 'notable', tier: 3, spot: 't3l', ranks: 1, cost: [2], needsOwned: { ember: 2 }, effects: [[rule('scorch')]] }),
   N({ id: 'cinder-feast', branch: 'ember', kind: 'notable', tier: 3, spot: 't3r', ranks: 1, cost: [1], needsOwned: { ember: 2 }, effects: [[rule('cinder-feast')]] }),
   N({ id: 'kindling-pillar', branch: 'ember', kind: 'ability', tier: 4, spot: 't4', ranks: 1, cost: [2], needsOwned: { ember: 3 }, effects: [[]] }),
+  N({ id: 'ash-comet', branch: 'ember', kind: 'ability', tier: 4, spot: 't4r', ranks: 1, cost: [2], needsOwned: { ember: 3 }, effects: [[]] }),
   N({
     id: 'wildfire',
     branch: 'ember',
@@ -278,6 +283,7 @@ export const TREE: readonly TreeNode[] = deepFreeze([
     needsOwned: { ember: 5 },
     effects: [[rule('wildfire'), { k: 'abilityCooldown', add: 1 }]],
   }),
+  N({ id: 'pyre-heart', branch: 'ember', kind: 'ability', tier: 5, spot: 't5r', ranks: 1, cost: [3], needsOwned: { ember: 5 }, effects: [[]] }),
   // ── Bulwark (ward blue): survival and stun ──
   N({ id: 'shield-bash', branch: 'bulwark', kind: 'ability', tier: 1, spot: 't1', ranks: 1, cost: [2], needsOwned: {}, root: 'shield-bash', effects: [[]] }),
   N({
@@ -306,6 +312,7 @@ export const TREE: readonly TreeNode[] = deepFreeze([
   N({ id: 'aegis-flask', branch: 'bulwark', kind: 'notable', tier: 3, spot: 't3l', ranks: 1, cost: [1], needsOwned: { bulwark: 2 }, effects: [[rule('aegis-flask')]] }),
   N({ id: 'ward-riposte', branch: 'bulwark', kind: 'notable', tier: 3, spot: 't3r', ranks: 1, cost: [2], needsOwned: { bulwark: 2 }, effects: [[rule('ward-riposte')]] }),
   N({ id: 'warding-bell', branch: 'bulwark', kind: 'ability', tier: 4, spot: 't4', ranks: 1, cost: [2], needsOwned: { bulwark: 3 }, effects: [[]] }),
+  N({ id: 'frostwake', branch: 'bulwark', kind: 'ability', tier: 4, spot: 't4r', ranks: 1, cost: [2], needsOwned: { bulwark: 3 }, effects: [[]] }),
   N({
     id: 'last-stand',
     branch: 'bulwark',
@@ -317,6 +324,7 @@ export const TREE: readonly TreeNode[] = deepFreeze([
     needsOwned: { bulwark: 5 },
     effects: [[rule('last-stand'), { k: 'run', mul: 0.95 }]],
   }),
+  N({ id: 'star-aegis', branch: 'bulwark', kind: 'ability', tier: 5, spot: 't5r', ranks: 1, cost: [3], needsOwned: { bulwark: 5 }, effects: [[]] }),
   // ── Hybrid keystones: 3 owned in each of two branches ──
   N({ id: 'drawing-cut', branch: 'hybrid', kind: 'keystone', tier: 5, spot: 'hybrid', ranks: 1, cost: [3], needsOwned: { blade: 3, wind: 3 }, effects: [[rule('drawing-cut')]] }),
   N({ id: 'cinder-wake', branch: 'hybrid', kind: 'keystone', tier: 5, spot: 'hybrid', ranks: 1, cost: [3], needsOwned: { wind: 3, ember: 3 }, effects: [[rule('cinder-wake')]] }),

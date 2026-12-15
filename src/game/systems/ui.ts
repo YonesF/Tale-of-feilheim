@@ -1,7 +1,10 @@
 /** DOM layer of Adventure Mode: HUD, dialogue box, panels, touch controls. */
+import { bearing, compassRow, nearestMark, type Waymark } from './compass.ts';
+import { hudSceneRow } from '../data/hud-scenes.ts';
 import { sfx } from '../../scripts/sound.ts';
 import type { Input } from '../engine/core.ts';
 import { PAD, type PadFrame } from '../engine/gamepad.ts';
+import { wireKeyEditor } from './key-editor.ts';
 import { focusables, moveFocus, stepControl, stepTabs, wireWidgets } from './widgets.ts';
 
 const icon = (name: string) => `<svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#px-${name}"></use></svg>`;
@@ -22,6 +25,11 @@ export class GameUI {
   private panelFoot: HTMLElement;
   private minimap: HTMLElement;
   private mmPlayer: HTMLElement;
+  private mmLabel: HTMLElement;
+  private mmMarks: Waymark[] = [];
+  private mmHover?: Waymark;
+  private mmCols = 1;
+  private mmCol = -1;
   readonly touch: HTMLElement;
   private actBtn: HTMLElement;
   private skillBtn: HTMLElement;
@@ -43,8 +51,17 @@ export class GameUI {
       <div class="g-viewport"></div>
       <div class="g-vignette" aria-hidden="true"></div>
       <header class="g-hud">
-        <div class="g-area"><span class="g-area-kicker">Realm I · Feilheim</span><span class="g-area-name"></span></div>
-        <div class="g-minimap" aria-hidden="true"><div class="g-mm-track"><i class="g-mm-player"></i></div></div>
+        <div class="g-area"><div class="g-place">
+          <span class="g-area-kicker">Realm I · Feilheim</span><span class="g-area-name"></span>
+        </div></div>
+        <div class="g-minimap" role="group" aria-label="West to east. Distances in tiles.">
+          <div class="g-mm-rail">
+            <b aria-hidden="true">W</b>
+            <div class="g-mm-track"><i class="g-mm-player" aria-hidden="true"></i></div>
+            <b aria-hidden="true">E</b>
+          </div>
+          <span class="g-mm-label"></span>
+        </div>
         <div class="g-buttons">
           <button type="button" class="btn btn--sm btn--icon" data-g="map" aria-label="Map and fast travel (M)" title="Map (M)">${icon('map')}</button>
           <button type="button" class="btn btn--sm btn--icon" data-g="help" aria-label="Controls (H)" title="Controls (H)"><span aria-hidden="true" class="g-q">?</span></button>
@@ -100,6 +117,9 @@ export class GameUI {
     this.panelFoot = q('.g-panel-foot');
     this.minimap = q('.g-minimap');
     this.mmPlayer = q('.g-mm-player');
+    this.mmLabel = q('.g-mm-label');
+    this.mmLabel.setAttribute('aria-hidden', 'true');
+    this.mmPlayer.style.setProperty('--glyph', String(compassRow('Player')));
     this.touch = q('.g-touch');
     // A touch that starts on a pad must not become a click on a panel that opened under the finger.
     this.touch.addEventListener('touchend', (e) => e.preventDefault(), { passive: false, signal });
@@ -125,6 +145,7 @@ export class GameUI {
 
     // Menu controls (widgets.ts). The arrows walk the controls only in menu views (data-nav="menu");
     // in text panels they keep scrolling. The close button and the scroll area are left to Tab.
+    wireKeyEditor(this.panel, signal);
     wireWidgets(
       this.panel,
       signal,
@@ -153,7 +174,9 @@ export class GameUI {
   }
 
   setArea(name: string): void {
-    if (this.areaName.textContent !== name) this.areaName.textContent = name;
+    if (this.areaName.textContent === name) return;
+    this.areaName.textContent = name;
+    this.areaName.parentElement!.style.setProperty('--scene-row', String(hudSceneRow(name)));
   }
 
   showTitle(title: string, subtitle: string, kicker?: string): void {
@@ -177,10 +200,10 @@ export class GameUI {
     this.title.classList.add('is-on');
   }
 
-  setRealmTheme(realm: 'feilheim' | 'aurelheim'): void {
+  setRealmTheme(realm: 'feilheim' | 'aurelheim' | 'vesper'): void {
     this.root.classList.toggle('is-aurelheim', realm === 'aurelheim');
     const kicker = this.root.querySelector<HTMLElement>('.g-area-kicker');
-    if (kicker) kicker.textContent = realm === 'aurelheim' ? 'Realm II · Aurelheim' : 'Realm I · Feilheim';
+    if (kicker) kicker.textContent = realm === 'aurelheim' ? 'Realm III · Aurelheim' : realm === 'vesper' ? 'Realm II · Vesperfen' : 'Realm I · Feilheim';
   }
 
   setHint(text: string | null): void {
@@ -232,26 +255,48 @@ export class GameUI {
     this.noticeText.textContent = '';
   }
 
-  setMinimap(visible: boolean, landmarks: Array<{ label: string; x: number }> = [], worldW = 1): void {
+  setMinimap(visible: boolean, landmarks: Array<{ label: string; x: number }> = [], cols = 1, tile = 1): void {
     this.minimap.style.visibility = visible ? 'visible' : 'hidden';
     if (!visible) return;
+    this.mmCols = cols;
+    this.mmHover = undefined;
+    this.mmCol = -1;
+    this.mmMarks = landmarks.map(({ label, x }) => ({ label, col: x / tile }));
     const track = this.minimap.querySelector('.g-mm-track')!;
     track.querySelectorAll('.g-mm-mark').forEach((m) => m.remove());
-    for (const l of landmarks) {
+    for (const mark of this.mmMarks) {
       const m = document.createElement('span');
       m.className = 'g-mm-mark';
-      m.style.left = `${(l.x / worldW) * 100}%`;
-      m.title = l.label;
+      m.style.left = `${mark.col / cols * 100}%`;
+      m.style.setProperty('--glyph', String(compassRow(mark.label)));
+      m.setAttribute('aria-hidden', 'true');
+      m.onmouseenter = () => { this.mmHover = mark; this.updateBearing(); };
+      m.onmouseleave = () => { this.mmHover = undefined; this.updateBearing(); };
       track.append(m);
     }
   }
 
-  private mmLast = -1;
-  setMinimapPlayer(t: number): void {
-    const v = Math.round(t * 400) / 4;
-    if (v === this.mmLast) return;
-    this.mmLast = v;
-    this.mmPlayer.style.left = `${v}%`;
+  private updateBearing(): void {
+    const mark = this.mmHover ?? nearestMark(this.mmMarks, this.mmCol);
+    const label = mark ? bearing(mark, this.mmCol) : '';
+    if (this.mmLabel.textContent === label) return;
+    this.mmLabel.textContent = label;
+    if (mark) {
+      const distance = Math.round(Math.abs(mark.col - this.mmCol));
+      const direction = mark.col < this.mmCol ? 'west' : 'east';
+      this.minimap.setAttribute('aria-label', distance
+        ? `${mark.label}, ${distance} ${distance === 1 ? 'tile' : 'tiles'} to the ${direction}`
+        : `At ${mark.label}`);
+    }
+  }
+
+  setMinimapPlayer(col: number): void {
+    // Half-column precision retains the centre of a tile, even on the long East Road.
+    const next = Math.max(0, Math.min(this.mmCols, Math.round(col * 2) / 2));
+    if (next === this.mmCol) return;
+    this.mmCol = next;
+    this.mmPlayer.style.left = `${next / this.mmCols * 100}%`;
+    this.updateBearing();
   }
 
   // ── Dialogue (typewriter) ────────────────────────────────────────────

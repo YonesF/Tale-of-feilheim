@@ -1,8 +1,8 @@
 /**
- * The skill tree's four new abilities (T-077, D-058; spec in docs/design/SKILL_TREE.md §4): Iron Gyre (Blade),
+ * The original four tier-four abilities (T-077, D-058; spec in docs/design/SKILL_TREE.md §4): Iron Gyre (Blade),
  * Lingering Shade (Wind), Kindling Pillar (Ember) and Warding Bell (Bulwark). They sit at tier 4 of their branch, are
  * learned for 2 points and go in either slot. Their own table, apart from the class skills' (`SKILLS` in skills.ts,
- * pinned at four), so the class skills' pins stay as they are.
+ * pinned at four), plus the four PixelFX casts from casts.ts.
  *
  * Every act reads as a wind-up, a release, a freeze on contact and a recovery. Damage is an integer; Kindled Will adds
  * to every hit here but the shade's, which is blade damage; a boss takes at most `TREE_RULES.bossHitCap` a hit and is
@@ -12,7 +12,9 @@
 import { deepFreeze } from './freeze.ts';
 import { SKILLS, type SkillId } from './skills.ts';
 
-export type AbilityId = 'iron-gyre' | 'lingering-shade' | 'kindling-pillar' | 'warding-bell';
+import { CASTS, type CastId } from './casts.ts';
+
+export type AbilityId = CastId | 'iron-gyre' | 'lingering-shade' | 'kindling-pillar' | 'warding-bell';
 /** Anything a slot can hold: a class skill (a root) or one of the new abilities. */
 export type ActionId = SkillId | AbilityId;
 
@@ -177,15 +179,16 @@ export const WARDING_BELL = deepFreeze({
   sparks: 8,
 });
 
-/** The four abilities by id. */
+/** All tier-four abilities by id. */
 export const ABILITIES = Object.freeze({
   'iron-gyre': IRON_GYRE,
   'lingering-shade': LINGERING_SHADE,
   'kindling-pillar': KINDLING_PILLAR,
   'warding-bell': WARDING_BELL,
+  ...CASTS,
 });
 
-/** Whether an id names one of the four new abilities. */
+/** Whether an id names a learned ability. */
 export function isAbilityId(id: string): id is AbilityId {
   return id in ABILITIES;
 }

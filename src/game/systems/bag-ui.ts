@@ -1,3 +1,7 @@
+import type { ArmorView } from './armory.ts';
+import { heroPanels, mark, type BagHero } from './bag-hero.ts';
+import { hotbarIndex, keyNames } from '../engine/keybinds.ts';
+
 /**
  * The hand's screen parts (T-055, D-048): the hotbar on the HUD (DOM, drawn with the dig sheet's icons, touched only
  * when a slot changes), the bag and crafting panel's HTML, and the hand's marks over the world (dropped items, the
@@ -54,7 +58,7 @@ export class Hotbar {
 
   /** Shows the bag's hotbar; the DOM changes only when something in it did. */
   update(bag: Bag, visible: boolean): void {
-    const key = `${visible}|${bag.selected}|${bag.hotbar.map((id) => (id ? `${id}:${bag.count(id)}` : '')).join(',')}`;
+    const key = `${keyNames('hotbar').join(',')}|${visible}|${bag.selected}|${bag.hotbar.map((id) => (id ? `${id}:${bag.count(id)}` : '')).join(',')}`;
     if (key === this.last) return;
     this.last = key;
     this.el.hidden = !visible;
@@ -63,7 +67,7 @@ export class Hotbar {
       s.setAttribute('aria-pressed', String(i === bag.selected));
       const label = id ? `${ITEMS[id].name}${ITEMS[id].stack > 1 ? `, ${bag.count(id)}` : ''}` : 'Empty';
       s.setAttribute('aria-label', `Slot ${i + 1}: ${label}`);
-      s.innerHTML = `<span class="g-slot-key" aria-hidden="true">${i + 1}</span>${
+      s.innerHTML = `<span class="g-slot-key" aria-hidden="true">${keyNames('hotbar')[i]}</span>${
         id ? `<i class="g-slot-icon" aria-hidden="true" style='${iconStyle(id, 2)}'></i>${ITEMS[id].stack > 1 ? `<b>${bag.count(id)}</b>` : ''}` : ''
       }`;
     });
@@ -83,9 +87,38 @@ export interface BagView {
   tab: CraftAt;
   recipe: string | null;
   picked: ItemId | null;
+  skillPage?: boolean;
+  armorView?: ArmorView;
+  sets?: import('../data/looks.ts').ClassId;
+  confirm?: ItemId;
+  discarded?: { id: ItemId; slot: number };
 }
 
 export const newBagView = (): BagView => ({ tab: 'hand', recipe: null, picked: null });
+
+/** The bin removes a single item after confirmation. Undo never replaces another item. */
+export function discardItem(bag: Bag, view: BagView): string {
+  const id = view.picked;
+  if (id) {
+    if (view.confirm !== id) {
+      view.confirm = id;
+      return 'Discard one ' + ITEMS[id].name + '? Press the bin again to confirm.';
+    }
+    delete view.confirm;
+    const slot = bag.hotbar.indexOf(id);
+    view.picked = null;
+    if (!bag.take(id)) return 'Item no longer available.';
+    view.discarded = { id, slot };
+    return 'Discarded one ' + ITEMS[id].name + '. Undo before closing the bag.';
+  }
+  if (!view.discarded) return 'Select an item to discard.';
+  const removed = view.discarded;
+  if (!bag.add(removed.id)) return 'No room to restore that item.';
+  if (removed.slot === -1) bag.unhold(removed.id);
+  else if (!bag.hotbar[removed.slot]) bag.hold(removed.id, removed.slot);
+  delete view.discarded;
+  return 'Restored ' + ITEMS[removed.id].name + '.';
+}
 
 /** The inventory's columns, and the fewest rows it shows, so the grid reads as a bag with room in it. */
 const INV_COLS = 10;
@@ -94,12 +127,10 @@ const INV_ROWS = 4;
 const plural = (name: string, n: number) => (n > 1 && !/s$/.test(name) ? `${name}s` : name);
 
 /**
- * The bag screen (T-067, D-053): one window, nothing to scroll. On the left, the hotbar and a grid of everything
- * carried, with a line about the item under the pointer; on the right, crafting by tabs (by hand and at each station),
- * recipes as an icon grid, and the chosen recipe's needs with a Craft button. A station's tab shows its recipes even
- * when none is near, so the way ahead can be read.
+ * A live character preview and statistics share the screen with the bag and crafting stations.
+ * Stations remain browsable outside their crafting radius.
  */
-export function renderBag(bag: Bag, note = '', near: ReadonlySet<CraftAt> = new Set(), view: BagView = newBagView()): string {
+export function renderBag(bag: Bag, note = '', near: ReadonlySet<CraftAt> = new Set(), view: BagView = newBagView(), hero?: BagHero): string {
   const carried = bag.entries();
   // The hotbar is the bag's first row, as in the games this follows: the grid holds the rest.
   const rest = carried.filter(([id]) => !bag.hotbar.includes(id));
@@ -109,7 +140,7 @@ export function renderBag(bag: Bag, note = '', near: ReadonlySet<CraftAt> = new 
     .map((id, i) => {
       const cls = `g-islot${i === bag.selected ? ' is-hand' : ''}${id && view.picked === id ? ' is-picked' : view.picked ? ' is-target' : ''}`;
       const label = `Hotbar slot ${i + 1}: ${id ? ITEMS[id].name : 'empty'}${i === bag.selected ? ', in hand' : ''}`;
-      return `<button type="button" class="${cls}" data-hslot="${i}" aria-label="${esc(label)}"${id ? ` data-id="${esc(id)}" data-info="${info(id)}"` : ''}><span class="g-islot-key" aria-hidden="true">${i + 1}</span>${
+      return `<button type="button" class="${cls}" data-hslot="${i}" aria-label="${esc(label)}"${id ? ` data-id="${esc(id)}" data-info="${info(id)}"` : ''}><span class="g-islot-key" aria-hidden="true">${keyNames('hotbar')[i]}</span>${
         id ? `<i class="g-slot-icon" aria-hidden="true" style='${iconStyle(id, 2)}'></i>${ITEMS[id].stack > 1 ? `<b>${bag.count(id)}</b>` : ''}` : ''
       }</button>`;
     })
@@ -173,16 +204,30 @@ export function renderBag(bag: Bag, note = '', near: ReadonlySet<CraftAt> = new 
       ${here ? '' : `<p class="g-irec-away">${tab.away}</p>`}
       <button type="button" class="btn btn--primary g-icraft" data-craft="${esc(chosen.id)}"${can ? ' data-autofocus' : ' aria-disabled="true"'}>Craft</button>`;
   }
-  const hint = view.picked
-    ? `Now choose a hotbar slot for the ${esc(ITEMS[view.picked].name.toLowerCase())}.`
-    : 'Click an item, then a hotbar slot to hold it there. Or point at it and press 1–9.';
+  const restoring = !view.picked && view.discarded;
+  const bin = restoring ? 'Undo discard' : view.confirm ? 'Confirm discard' : 'Discard one';
+  const inspecting = view.picked ?? bag.held;
+  const hint = view.picked ? 'Choose a hotbar slot, or use the bin to discard one.'
+    : inspecting ? esc(ITEMS[inspecting].note) : 'Select an item and a slot, or point at an item and press its hotbar key.';
+  const heldIcon = bag.held ? `<i class="g-slot-icon" aria-hidden="true" style='${iconStyle(bag.held, 2)}'></i>` : '';
   return `<div class="g-inv" data-bag data-nav="menu">
     <h2 class="sr-only" id="g-panel-h">Bag and crafting</h2>
-    <section class="g-inv-side" aria-labelledby="g-inv-h">
-      <h3 class="g-inv-title" id="g-inv-h">Inventory <span>${carried.length} kinds</span></h3>
-      <div class="g-inv-hot" role="group" aria-label="Hotbar">${hot}</div>
-      <div class="g-inv-grid" role="group" aria-label="Carried" style="--cols:${INV_COLS}">${grid}</div>
-      <div class="g-inv-info" data-info-box aria-live="polite"><strong data-info-name>${view.picked ? esc(ITEMS[view.picked].name) : 'Your bag'}</strong><span data-info-note>${hint}</span></div>
+    <nav class="g-pack-jumps" aria-label="Inventory sections">
+      <button type="button" data-jump="g-pack-bag">Bag</button>
+      <button type="button" data-jump="g-pack-hero">Gear</button>
+      <button type="button" data-jump="g-pack-stats">Stats</button>
+      <button type="button" data-jump="g-inv-craft">Craft</button>
+    </nav>
+    ${hero ? heroPanels(hero, !!view.skillPage, heldIcon, view.armorView, view.sets) : ''}
+    <section class="g-inv-side g-pack-bag" aria-labelledby="g-inv-h">
+      <h3 class="g-inv-title" id="g-inv-h">Inventory <span>${carried.length} kinds${hero ? ' · ' + hero.souls + ' souls' : ''}</span></h3>
+      <div class="g-pack-store">
+        <div class="g-inv-hot" role="group" aria-label="Hotbar">${hot}
+          <button type="button" class="g-islot g-bin${view.confirm ? ' is-armed' : ''}" data-bin aria-label="${bin}" title="${bin}" data-info="${bin}|${restoring ? 'Restore the last item you discarded.' : 'Discarding requires confirmation.'}"${!view.picked && !restoring ? ' disabled' : ''}>${mark(restoring ? 7 : 6)}</button>
+        </div>
+        <div class="g-inv-grid" role="group" aria-label="Carried" style="--cols:${INV_COLS}">${grid}</div>
+      </div>
+      <div class="g-inv-info" data-info-box aria-live="polite"><strong data-info-name>${inspecting ? esc(ITEMS[inspecting].name) : 'Your bag'}</strong><span data-info-note>${hint}</span><p class="g-inv-note" data-bag-note role="status">${esc(note)}</p></div>
     </section>
     <section class="g-inv-side g-inv-craft" aria-labelledby="g-craft-h">
       <h3 class="g-inv-title" id="g-craft-h">Crafting <span>${here ? '' : 'none near'}</span></h3>
@@ -190,7 +235,6 @@ export function renderBag(bag: Bag, note = '', near: ReadonlySet<CraftAt> = new 
       <div class="g-irecs" role="group" aria-label="${tab.title} recipes">${recipes}</div>
       <div class="g-irec">${detail}</div>
     </section>
-    <p class="g-inv-note" data-bag-note role="status">${esc(note)}</p>
   </div>`;
 }
 
@@ -199,6 +243,13 @@ export function renderBag(bag: Bag, note = '', near: ReadonlySet<CraftAt> = new 
  * puts the item under the pointer into that hotbar slot.
  */
 export function wireBag(root: HTMLElement, hold: (id: ItemId, slot: number) => void): void {
+  root.querySelectorAll<HTMLButtonElement>('[data-jump]').forEach(button => {
+    button.addEventListener('click', () => {
+      const section = root.querySelector<HTMLElement>('.' + button.dataset.jump);
+      section?.scrollIntoView({ block: 'start' });
+      section?.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+    });
+  });
   const name = root.querySelector<HTMLElement>('[data-info-name]');
   const note = root.querySelector<HTMLElement>('[data-info-note]');
   const rest = [name?.textContent ?? '', note?.textContent ?? ''];
@@ -215,10 +266,10 @@ export function wireBag(root: HTMLElement, hold: (id: ItemId, slot: number) => v
   root.addEventListener('focusin', (e) => show(e.target as HTMLElement));
   root.addEventListener('pointerleave', () => show(null));
   root.addEventListener('keydown', (e) => {
-    const k = /^Digit([1-9])$/.exec(e.code);
-    if (!k || !over || e.repeat) return;
+    const k = hotbarIndex(e.code);
+    if (k < 0 || !over || e.repeat) return;
     e.preventDefault();
-    hold(over, Number(k[1]) - 1);
+    hold(over, k);
   });
 }
 

@@ -8,6 +8,7 @@
  */
 import { store } from '../../scripts/storage.ts';
 import { CAPES, type CapeOption, type HeroLook } from '../data/looks.ts';
+import type { Armor } from '../data/armor.ts';
 import { drawLookFrame, recolouredSheet } from './look.ts';
 import { esc } from './widgets.ts';
 
@@ -110,10 +111,10 @@ export function renderWardrobe(rows: readonly CapeRow[], purse: number, focus?: 
 }
 
 /** Draws the wanderer wearing `look` (a cape being looked at, or the one worn) into the panel's preview. */
-export function drawWardrobePreview(canvas: HTMLCanvasElement, sheet: HTMLImageElement, look: HeroLook): void {
+export function drawWardrobePreview(canvas: HTMLCanvasElement, sheet: HTMLImageElement, look: HeroLook, armor?: Armor): void {
   const g = canvas.getContext('2d');
   if (!g) return;
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, canvas.width, canvas.height);
-  drawLookFrame(g, recolouredSheet(sheet, look), look, 'hero.idle.0', 14, 12, 20, 24);
+  drawLookFrame(g, recolouredSheet(sheet, look), look, 'hero.idle.0', (canvas.width - 20) / 2, (canvas.height - 24) / 2, 20, 24, armor);
 }

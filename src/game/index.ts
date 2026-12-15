@@ -22,10 +22,10 @@ export function injectGameStyles(): void {
 
 export async function startAdventure(stage: HTMLElement, opts: GameOptions): Promise<() => void> {
   injectGameStyles();
-  const [atlas, sky, far, lights, mid, fog, padPrompt, heroLook, dig, items] = await Promise.all(
-    [ATLAS_URL, art.sky.url, art.far.url, art['far-lights'].url, art.mid.url, art.fog.url, art['pad-prompt'].url, HERO_LOOK.url, DIG_ART.url, ITEM_ICONS.url].map(loadImage),
+  const [atlas, sky, far, lights, mid, fog, padPrompt, heroLook, dig, items, vesper, fenFx, castFx, riteFx] = await Promise.all(
+    [ATLAS_URL, art.sky.url, art.far.url, art['far-lights'].url, art.mid.url, art.fog.url, art['pad-prompt'].url, HERO_LOOK.url, DIG_ART.url, ITEM_ICONS.url, art.vesper.url, new URL('./world/vesper-fx.png', import.meta.url).href, new URL('./world/skill-casts.png', import.meta.url).href, new URL('./world/rites.png', import.meta.url).href].map(loadImage),
   );
-  const game = new Game(stage, { atlas, sky, far, lights, mid, fog, padPrompt, heroLook, dig, items }, opts);
+  const game = new Game(stage, { atlas, sky, far, lights, mid, fog, padPrompt, heroLook, dig, items, vesper, fenFx, castFx, riteFx }, opts);
   game.start();
   // Dev-only handle for debugging from the console; stripped from production builds.
   if (import.meta.env.DEV) (window as unknown as { __game?: Game }).__game = game;

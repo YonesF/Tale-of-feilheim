@@ -41,7 +41,7 @@ control bar sits in the black band above the picture, not on its top edge, so it
 real film is in place (2026-12-14); with sound on, on real hardware, in Safari and Firefox and on a real phone it is
 `[VALIDATE]`. Feature doc: [T-082](../features/T-082-opening-film.md).
 
-### Start your adventure (T-045, D-036)
+### Create your wanderer (T-098, D-076)
 
 The title's New game opens `src/game/systems/creator.ts` on a fresh adventure. Choose Blade, Wind, Ember or
 Bulwark from a row of four tiles, each with its pixel glyph; the caption beside the preview gives the class's story,
@@ -50,17 +50,10 @@ enlarged pixel preview uses the same recoloured hero layers as play. A helm cove
 are kept when it is toggled. The Cape choice offers "No cape" and every cape bought at the Cloakwright's stall; the
 others show a padlock and their price and stay locked (T-046).
 
-Since T-051 (D-042) the creator looks like the main menu: no boxed panel, but a dark field with an ember glow, carved
-pixel rules and corner ornaments. The wanderer stands on a lit stone altar painted in pixels, at ×6 (×4 on small
-screens), always scaled by whole pixels. One framed panel holds the choices as pixel tiles: words for hair styles and
-faces, shaded swatches for colours, a pixel switch for the helm, two-line tiles for capes. Each field names its
-choice, so a colour is never recognised by sight alone; one short note says what the helm hides and where locked
-capes are sold. The markup, icons and altar are in `src/game/systems/creator-view.ts`, the styles in
-`src/styles/creator.css`. At 1280 × 720 everything fits without scrolling; smaller screens scroll above a fixed
-Back/Begin footer, and on a phone the altar comes first. Keyboard and gamepad use the shared widget focus/choice
-functions, and every tile shows a focus outline; Tab stays inside the creator. Back, Escape or gamepad B return to the
-title without creating a save or unlocking The Awakening. Begin starts play with the chosen look. The redraw's
-criteria and checks: [T-051](../features/T-051-start-screen.md).
+[The moon chapel](../features/T-098-moon-chapel.md) opens with the helm off. Offer a name, eyes and outfit
+dye independently of class. Random look and Undo affect appearance only. Keep the live preview visible
+during customization with a sticky miniature on narrow screens. Show all choices together at 1280 × 720.
+Keep Back and Begin journey reachable while scrolling. Back, Escape and gamepad B leave without saving.
 
 ### The Cloakwright's stall (T-046, D-038)
 
@@ -71,15 +64,21 @@ wanderer, the souls carried and one row per cape, each saying what pressing it d
 confirmation: souls are the only cost and a cape is kept for good. On a phone the rows wrap. Feature criteria and
 checks: [T-046](../features/T-046-capes.md).
 
-### The bag screen (T-067, D-053)
+### Inventory and equipment (T-101, D-079)
 
-- One window, nothing to scroll at 1280 × 720 and up (`renderBag()` in `src/game/systems/bag-ui.ts`, styles under
-  `.g-inv` in `src/game/game.css`). It sets the pixel style D-053 asks of every screen: bevelled slots (a dark well
-  with a lit lower-right edge), a gold edge on the slot in hand, an ember edge on the item picked up, counts in the
-  pixel font with a one-pixel black outline, titles in Jersey 10 and everything else in Pixel Operator.
-- **Inventory:** the hotbar as the first row and a 10 × 4 grid of everything else carried, then a line naming the item
-  under the pointer or focus. Click an item, then a hotbar slot to hold it there; click a held item, then an empty
-  slot, to take it off the hotbar; or point at an item and press 1–9.
+- Keep the [four armor sockets](../features/T-107-armor.md) below the character.
+  Sets previews all classes without changing the hero. Enable whole-set swaps only when all four pieces are owned.
+  Show rarity by text and color, display penalties alongside bonuses and confirm soul purchases.
+
+- Keep the bag sharp. Blur and desaturate only the frozen viewport. Reduced motion skips
+  the transition. Keep the inventory music running across redraws until panel close (T-102, D-080).
+
+- [The bag screen](../features/T-101-inventory.md) groups crafting, the character, statistics and inventory in
+  wood and bronze panels. At compact sizes use the sticky navigation to reach each section.
+- Keep the nine hotbar slots separate from the discard button. Use a gold outline for the held slot
+  and orange for the item being moved. Empty bag cells return a selected hotbar item to storage.
+  Point at an item and press a bound hotbar key to assign it. Confirm before discarding one unit.
+- Use the live character layers, modifiers and skills. The two gauges show health and level progress.
 - **Crafting:** a tab per place (by hand, workbench, furnace, anvil; a station not near is greyed, an ember dot marks
   a tab with something that can be made now), recipes as an icon grid (greyed when they cannot be made), and the
   chosen recipe: its icon, name and note, each need with have/need in green or red, and a Craft button. It opens on
@@ -88,9 +87,14 @@ checks: [T-046](../features/T-046-capes.md).
 
 ### The skill tree (T-076, D-058)
 
+- T-078 and T-092 through T-094 give each branch a painted shrine and visible labels for all 40 skills. Each candle counts one owned skill including the free root.
+
 - One window, nothing to scroll at 1280 × 720 and up (`renderTree()` in `src/game/systems/tree-ui.ts`, styles under
   `.g-tree` and `.g-tnode` in `src/game/game.css`), in the bag's pixel style: bevelled node slots on dark wells,
   Jersey 10 titles, Pixel Operator text. Its words come from `src/content/strings.ts`.
+- On smaller frames, use the branch shortcuts above the scrolling board. The details stay beside it
+  or below on narrow screens. Page Up and Page Down scroll long descriptions. Touch selects a skill
+  without spending points. Learn, Rank up and Take back appear in the details when available.
 - Opened by P, LS on a pad, or Skills in the pause menu (the way in on touch); closed by the same key, Esc, B or Menu.
 - Four branch columns (Blade, Wind, Ember, Bulwark) with 2-px connectors lit in the branch colour, the hybrids in a row
   under them, an info pane on the right (name, kind, rank, cost, now and next, a breakpoint line, what it needs), and
@@ -122,7 +126,7 @@ checks: [T-046](../features/T-046-capes.md).
   above Skill and is hidden while slot 2 is empty (T-077).
 - **Prompts:** the Controls lists have a row for the skill (`R`, `LB`, Skill) and one for slot 2 (`Q`, `RB`, the button above
   Skill; T-077), and the fight tips end with the skill. RB casts slot 2, so the pad's dash reads "B or RT". Since
-  T-055 they also list the hand: use the held item (the left mouse button or F; LT aimed with the right stick), choose a
+  T-055 they also list the hand: strike with left click, use the held item (the right mouse button or F; LT aimed with the right stick), choose a
   hotbar slot (1–9 or the wheel; the D-pad's ↑ and ↓) and the bag (I; a press of the right stick) (D-048).
 - **The hotbar** (T-055): nine slots centred along the bottom, each with its key number, the item's icon and its count;
   the slot in hand has a gold edge. It shows in an editable area or once something is carried, and is hidden on touch
@@ -168,8 +172,9 @@ the chosen look is kept for this visit. Feature criteria and checks: [T-045](../
 | --- | --- | --- |
 | Display, titles | Jersey 10 (pixel) | `--font-display` |
 
-The title screen stands in front of the kingdom's own backdrop (sky, far hills, middle distance), drawn at whole-pixel
-scale and drifting west at three speeds (T-070); reduced motion stills it.
+The title uses an original 480 × 270 dusk scene and a 183 × 44 gilded wordmark (T-090).
+The heading keeps its HTML text. New game or Continue leads in crimson and gold. Diamonds mark
+focus, and the portrait layout places the menu below the keep. Reduced motion hides the embers.
 
 | Labels, buttons, HUD | Pixel Operator (pixel; 400 and 700) | `--font-pixel` |
 | Reading text (dialogue, panels) | Pixel Operator too, since T-070 (D-055); Alegreya Sans still ships for the credits but is unused | `--font-body` |
@@ -262,7 +267,7 @@ and others).
 
 | Screen | Milestone | Notes |
 | --- | --- | --- |
-| Start your adventure | M1 (T-045) `[IMPLEMENTED]` | Class and appearance choices with an enlarged preview; first adventure only (D-036) |
+| Create your wanderer | M1 (T-045, T-098) `[IMPLEMENTED]` | Class and appearance choices with an enlarged preview; first adventure only (D-036) |
 | Pause menu | M1 (T-009) `[IMPLEMENTED]` | Resume · Settings · Controls · Return to title (D-034) |
 | Settings | M1 basic `[IMPLEMENTED]` (T-009, T-083), M8 full | M1: four audio volumes, screen shake on/off and the reduced motion override (`System` / `On` / `Off`) (D-034); in the browser, Fullscreen (live, never stored) and Resolution (Auto · 1280 × 720 · 1600 × 900 · 1920 × 1080; Auto only on touch) (T-083, D-061). Later (M8): text size, key rebinding; native window modes in the desktop wrapper (D-013) |
 | Main menu | M1 (T-047) `[IMPLEMENTED]`, slots M2 | Continue · New game · Settings · Watch the opening · Credits replace the single Begin button (D-037; the film's item T-082); save slots in M2 |
@@ -276,3 +281,20 @@ and others).
 **Implementation:** `src/game/systems/widgets.ts` provides list, slider, switch, choice, tabs and focus navigation
 (`moveFocus()`, `stepControl()`, `stepTabs()`), built with the pause menu and ready to reuse; a grid component is still
 to come for M2's inventory (TD-010). Keep the panel HTML escaping rule (`esc()`).
+
+### Keyboard settings (T-096)
+
+Settings → Controls edits gameplay keys on title and pause. Pause → Controls keeps device help
+and links to the editor. Use the live key names for gameplay hints and the HUD. Keep Escape,
+panel navigation and film controls independent. See [keyboard bindings](../features/T-096-keybinds.md).
+
+### Realm HUD (T-097)
+
+Use the [outdoor compass](../features/T-097-realm-hud.md#outdoor-compass-t-106) for horizontal
+landmark positions. Keep the teal player marker on the scale and landmarks above it.
+
+Keep the area name readable against the sky and put gameplay status below the artwork.
+Match the banner to the active location title. Reserve the right edge for the landmark.
+Keep the teal experience gauge and level badge consistent across biomes (T-105).
+Use the [realm HUD layout](../features/T-097-realm-hud.md) for both combat and exploration.
+Panel controls must remain above HUD buttons when the two share screen space.

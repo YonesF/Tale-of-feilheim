@@ -7,6 +7,8 @@
  * for pixel; `heroLookSheet()` checks that and throws if they differ.
  */
 import { Pixmap, hex, type Color } from '../lib/pixmap.ts';
+import { armorLayer } from './armor.ts';
+import { PIECES } from '../../src/game/data/armor.ts';
 import { P } from './palette.ts';
 import { heroFrames, heroCombatFrames, heroLayer, HERO_COLORS, type HeroLayerHooks } from './sprites.ts';
 import { CAPES, FACES, HAIR_COLOURS, HAIR_STYLES, HERO_CLASSES, SKIN_TONES } from '../../src/game/data/looks.ts';
@@ -44,12 +46,22 @@ const BARE_HEAD = [
 ];
 
 const FACE_ROWS: Record<string, string[]> = {
+  freckles: ['', '', '', '', '', '........z..z', '', '........z.z.z'],
+  stache: ['', '', '', '', '', '', '', '.........aAAa', '........a...a'],
+  rune: ['', '', '', '', '........w', '.........w', '........w', '.........w'],
+  patch: ['', '', '', '', '.......o', '........oo', '..........oo', '..........o'],
   scar: ['', '', '', '', '...........r', '............r', '', '...........r'],
   paint: ['', '', '', '', '', '.........e', '........ee.e', '.........e'],
   beard: ['', '', '', '', '', '', '', '.......aAAAAa', '........aAAa', '.........aa'],
 };
 
 const HAIR_ROWS: Record<string, string[]> = {
+  curls: ['', '.......aa.aa', '.....aaAAaAAa', '....aAxAAAxAAa', '....aAAaAxAaA', '.....aAa.aa.a', '.....aAa', '......a'],
+  coils: ['......aa.aa', '....aaAAaAAaa', '...aAAAxAAxAAa', '...aAxAAAAAAaxa', '...aAAAaAAaAAa', '....aAAAa..a', '....aaAAa', '.....aAa', '......a'],
+  locs: ['', '........aaaa', '......aaAxAAa', '.....aAxAAaAAa', '.....AaAaA.aA', '....aAaAa..a', '....aA.aA', '....aA.a', '....Aa.a', '...aAa.x', '...aA..a', '...aA..', '....x'],
+  bob: ['', '.........aaa', '......aaaAAxa', '.....aAAxxAAAa', '.....aAAAaaaaa', '.....aAAa', '.....aAAa', '.....aAAa', '.....aaaa'],
+  tail: ['', '......aaaaaa', '..aaaaxAAxxAa', '.aAAAxAAaaaaa', '.aAa..aAAa', '.aA...aa', '.aA', '.aA', '..aA', '..aa', '...a'],
+  hawk: ['........aaa', '......aaAAxa', '.....aAxAAxAa', '.....aAaaAAaa', '.....aa..aa', '.....a'],
   cropped: ['', '', '.......aaaaa', '......aAAAxxa', '......aAAa', '......aa'],
   long: ['', '', '.......aaaaa', '......aAAAxxa', '.....aAAAa', '.....aAAa', '.....aAAa', '.....aAa', '....aAAa', '....aAa', '....aa'],
   braid: ['', '', '.......aaaaa', '......aAAAxxa', '......aAAa', '.....aAa', '.....aa', '....aAa', '....aa', '....aAa', '....aa', '.....x'],
@@ -194,6 +206,7 @@ export function heroLookSheet(atlasFrames: ReadonlyMap<string, Pixmap>): HeroLoo
   for (const f of FACES) if (FACE_ROWS[f.id]) layers.set(`face.${f.id}`, paintFrames({ head: { rows: pad(FACE_ROWS[f.id]), pal: HEAD_PAL } }));
   for (const h of HAIR_STYLES) if (HAIR_ROWS[h.id]) layers.set(`hair.${h.id}`, paintFrames({ head: { rows: pad(HAIR_ROWS[h.id]), pal: HEAD_PAL } }));
   for (const c of CAPES) if (CAPE_STYLES[c.id]) layers.set(`cape.${c.id}`, paintFrames({ cape: paintCape(CAPE_STYLES[c.id]) }));
+  for (const p of PIECES) layers.set('armor.' + p.id, paintFrames(armorLayer(p)));
   layers.set('front', paintFrames({ front: true }));
 
   const frames = [...atlasFrames.keys()];

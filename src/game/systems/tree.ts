@@ -90,7 +90,8 @@ export function canRefund(tree: SaveTree, cls: ClassId, id: string, pending: Rea
   const node = treeNode(id);
   if (!node || isOwnRoot(node, cls) || (tree.ranks[id] ?? 0) <= 0) return 'none';
   if ((pending[id] ?? 0) <= 0) return 'not-pending';
-  const after: SaveTree = { ...tree, ranks: { ...tree.ranks } };
+  // refund() clears a slotted ability as well as its rank. Preview on independent copies.
+  const after: SaveTree = { ...tree, ranks: { ...tree.ranks }, slots: [...tree.slots] };
   refund(after, id);
   for (const other of TREE) if (rankOf(after, cls, other.id) > 0 && !isOwnRoot(other, cls) && !gatesMet(after, cls, other)) return 'needed';
   return 'ok';

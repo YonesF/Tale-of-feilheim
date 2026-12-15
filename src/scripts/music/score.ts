@@ -9,9 +9,10 @@
  *   a `!` after a token plays it louder, a `?` softer.
  */
 
-export type TrackId = 'tavern' | 'feilheim' | 'feilheim-below' | 'vesperfen';
+export type TrackId = 'inventory' | 'tavern' | 'feilheim' | 'feilheim-below' | 'vesperfen';
 
 export type Instrument =
+  | 'felt'
   | 'lute'
   | 'harp'
   | 'fiddle'

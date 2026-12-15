@@ -16,6 +16,7 @@ import {
   followCamY,
   isTall,
   lookAhead,
+  roadHorizonY,
   snapCamY,
   type CamYBounds,
   type VerticalCam,
@@ -148,5 +149,42 @@ test('whatever happens, the wanderer stays in view and the camera inside its bou
       if (y > b.min) assert.ok(bd.y - CAM_V.topMargin >= y - 1e-9, 'head below the top margin unless at the top');
       if (y < b.max) assert.ok(feet + CAM_V.bottomMargin <= y + VIEW + 1e-9, 'feet above the bottom margin unless at the bottom');
     }
+  }
+});
+
+test('the East Road holds its frame over small hills, ordinary jumps and dips', () => {
+  const area = { rows: 112, outdoor: true, horizon: [40, 39, 38, 39, 40, 41, 42] };
+  const st = { anchor: 0 };
+  const start = cameraY(area, T, VIEW, 0, st, body(40 * T), true);
+  let y = start;
+  for (const col of [0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0]) {
+    const x = (col + 0.5) * T;
+    for (const lift of [0, 22, 44, 22, 2, 0]) {
+      const player = { ...body(area.horizon[col] * T - lift, lift === 2 ? 270 : 0, !lift), x };
+      y = cameraY(area, T, VIEW, y, st, player, false, DT);
+      assert.equal(y, start);
+      assert.equal(roadHorizonY(area.horizon, x, y, VIEW, T), Math.round(VIEW * CAM_V.feetAt));
+    }
+  }
+});
+
+test('the road follows long climbs and returns to normal fall tracking below ground', () => {
+  const area = { rows: 112, outdoor: true, horizon: [40, 34] };
+  for (const height of [158, 216, 240]) {
+    const st = { anchor: 0 };
+    const start = cameraY(area, T, height, 0, st, body(40 * T), true);
+    let y = start;
+    for (let i = 0; i < 90; i++) {
+      y = cameraY(area, T, height, y, st, { ...body(34 * T), x: T }, false, DT);
+    }
+    assert.ok(y < start);
+    assert.ok(34 * T - H - y > 0);
+    for (let step = 1; step <= 70; step++) {
+      const feet = 34 * T + step * 6;
+      y = cameraY(area, T, height, y, st, { ...body(feet, 360, false), x: T }, false, DT);
+      assert.ok(feet - y <= height - CAM_V.bottomMargin);
+    }
+    assert.equal(st.anchor, 34 * T + 420);
+    assert.ok(roadHorizonY(area.horizon, T, y, height, T) < 0);
   }
 });

@@ -136,7 +136,7 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
     `Traps` and reading gate cells from `BossArena`, computes the crypt's lit rims, shuffles random entity groups and
     returns the kept entity definitions;
   - instantiates the kept entities and spawns foes in one pass in `Game` (keeping `ents`, `foes` and RNG order intact),
-    adds the crypt's region triggers and the memory portal when the Guardian is beaten;
+    adds the crypt's region triggers and the Vesperfen portal when the Guardian is beaten;
   - readies the tile caches (`WorldRenderer.buildCaches()`), whose chunks are painted as they near the view (D-047).
 - **`AreaId`** is a closed union: `kingdom`, `hall`, `library`, `guild`, `crypt`, `aurelheim`, `well` (the Old Well since T-055, the Undercroft since T-059). Adding an area means
   editing it (TD-004).
@@ -249,8 +249,8 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
 - `src/game/aurelheim/index.ts` exports `loadAurelheimBundle()`. It dynamically imports Realm II's code (its own
   Vite chunk, including `src/game/data/aurelheim.ts` and `AURELHEIM_FOES`) and loads its art, then returns the foe
   registry entries (`foes`), combat hazard table (`combat: AURELHEIM_COMBAT`), draw functions, images and audio.
-- `Game` preloads the bundle when the player enters the crypt (`preloadAurelheim()`). The memory portal appears once
-  the Guardian is beaten.
+- `Game` preloads the bundle on entering Vesperfen or resuming with Maera beaten. The memory portal requires both
+  victories. [T-085](features/T-085-vesperfen.md) documents the area builder, combat and renderer.
 - `enterAurelheim()` and `leaveAurelheim()` start and stop the realm's music and theme.
 
 This is the seed of the realm module pattern (D-015). Today the realm's state (`auProjectiles`, `auBeams`, …), its
@@ -469,6 +469,9 @@ interface SaveV1 {                     // src/game/systems/save.ts
 - **Future changes:** any change to the save shape adds `version: n+1`, a migration step in `migrate()` and tests.
 - **Character creation (T-045):** routing uses `parseSave()` without mutating storage. The creator does not save
   drafts; `Game` applies `GameOptions.look` only to a fresh save, through the existing optional `character.look`.
+- [Armor](features/T-107-armor.md) stores collection and slot IDs separately in optional `character.armor`.
+  The same equipment drives the portrait, pose atlas and stat modifiers. Armor loot uses a separate
+  seeded stream and saves with the source flag or the roaming boss reward.
   Existing saves retain their look, or the original Blade when absent. The title keeps a chosen look in memory
   after starting so returning to play still uses it when storage is unavailable.
 - **New game (T-047, D-037):** `startOver(store, look)` returns `started`, `unwritable` (nothing stored and storage

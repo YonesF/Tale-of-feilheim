@@ -22,6 +22,7 @@ import { createCharacter } from './game/systems/creator.ts';
 import { playOpening, type OpeningResult } from './game/systems/opening.ts';
 import { loadOpening, saveOpening, shouldPlayOpening } from './game/systems/opening-state.ts';
 import { loadOwnedCapes } from './game/systems/wardrobe.ts';
+import { wireKeyEditor } from './game/systems/key-editor.ts';
 import { applySettingChange, renderSettings } from './game/systems/pause.ts';
 import { createLocalStorageSaveStore, startOver } from './game/systems/save.ts';
 import { renderCredits, renderNewGame, titleState, type TitleState } from './game/systems/title.ts';
@@ -266,6 +267,7 @@ function openPanel(html: string, from: HTMLElement): void {
   panelAbort = abort;
   panelFrom = from;
   menu.inert = true;
+  wireKeyEditor(el, signal);
   wireWidgets(el, signal, () => el.querySelector<HTMLElement>('.g-panel-frame'));
   el.addEventListener('g-change', (e) => applySettingChange((e as CustomEvent<WidgetChange>).detail), { signal });
   el.addEventListener('click', (e) => {

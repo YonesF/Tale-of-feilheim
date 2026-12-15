@@ -5,6 +5,21 @@ export const art = {
     "w": 960,
     "h": 270
   },
+  "wordmark": {
+    "url": "./art/wordmark.png?v=275be8b2",
+    "w": 183,
+    "h": 44
+  },
+  "title": {
+    "url": "./art/title.png?v=54107582",
+    "w": 480,
+    "h": 270
+  },
+  "vesper": {
+    "url": "./art/vesper.png?v=24eddf56",
+    "w": 1920,
+    "h": 480
+  },
   "far": {
     "url": "./art/far.png?v=2fb5ec36",
     "w": 960,
@@ -45,15 +60,110 @@ export const art = {
     "w": 24,
     "h": 24
   },
+  "socket-sealed": {
+    "url": "./art/socket-sealed.png?v=c55ea500",
+    "w": 24,
+    "h": 24
+  },
+  "socket-ready": {
+    "url": "./art/socket-ready.png?v=5d889bc4",
+    "w": 24,
+    "h": 24
+  },
+  "socket-held": {
+    "url": "./art/socket-held.png?v=d8161ecc",
+    "w": 24,
+    "h": 24
+  },
+  "socket-new": {
+    "url": "./art/socket-new.png?v=52d4e780",
+    "w": 24,
+    "h": 24
+  },
+  "socket-crown": {
+    "url": "./art/socket-crown.png?v=1426f4cd",
+    "w": 24,
+    "h": 24
+  },
+  "shrine-blade": {
+    "url": "./art/shrine-blade.png?v=cb3c4aa2",
+    "w": 112,
+    "h": 240
+  },
+  "shrine-wind": {
+    "url": "./art/shrine-wind.png?v=f294ad27",
+    "w": 112,
+    "h": 240
+  },
+  "shrine-ember": {
+    "url": "./art/shrine-ember.png?v=3af2e913",
+    "w": 112,
+    "h": 240
+  },
+  "shrine-bulwark": {
+    "url": "./art/shrine-bulwark.png?v=85cf831f",
+    "w": 112,
+    "h": 240
+  },
+  "inv-wood": {
+    "url": "./art/inv-wood.png?v=5cfdb80e",
+    "w": 96,
+    "h": 64
+  },
+  "inv-rim": {
+    "url": "./art/inv-rim.png?v=aecd1c5a",
+    "w": 19,
+    "h": 19
+  },
+  "inv-marks": {
+    "url": "./art/inv-marks.png?v=73c9ef6f",
+    "w": 96,
+    "h": 12
+  },
+  "chapel": {
+    "url": "./art/chapel.png?v=b7d48fda",
+    "w": 168,
+    "h": 144
+  },
+  "realm-crest": {
+    "url": "./art/realm-crest.png?v=3a441a5d",
+    "w": 29,
+    "h": 32
+  },
+  "realm-sky": {
+    "url": "./art/realm-sky.png?v=93800465",
+    "w": 94,
+    "h": 810
+  },
+  "compass": {
+    "url": "./art/compass.png?v=dde2c869",
+    "w": 9,
+    "h": 225
+  },
+  "armor": {
+    "url": "./art/armor.png?v=6fd4d90d",
+    "w": 1280,
+    "h": 16
+  },
+  "realm-frame": {
+    "url": "./art/realm-frame.png?v=00ce60ec",
+    "w": 23,
+    "h": 23
+  },
+  "realm-hearts": {
+    "url": "./art/realm-hearts.png?v=35b906e3",
+    "w": 33,
+    "h": 10
+  },
   "pad-prompt": {
     "url": "./art/pad-prompt.png?v=b0522611",
     "w": 9,
     "h": 9
   },
   "atlas": {
-    "url": "./art/atlas.png?v=c5bbe62a",
+    "url": "./art/atlas.png?v=c39db7f9",
     "w": 512,
-    "h": 736
+    "h": 766
   }
 } as const;
 

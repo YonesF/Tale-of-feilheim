@@ -85,7 +85,7 @@ says "Wake up."
 
 | Act | Beats |
 | --- | --- |
-| I. Embers | Wake in Feilheim; descend; lay the Guardian to rest; the first memory (Aurelheim) shows the wanderer's past and the face of the false light |
+| I. Embers | Wake in Feilheim; descend; lay the Guardian to rest; free Maera from the drowned bells of Vesperfen; the first memory (Aurelheim) shows the wanderer's past and the face of the false light |
 | II. Roads | Restore Feilheim's services. Travel the Forgotten Road to new realms whose rulers bargain with the same crimson radiance; each boss opens a memory that returns a piece of the wanderer |
 | III. The gate below | Learn that the radiance is what the Ember Order held back. Rekindle the Order's flame and descend through the gate to face its source. The ending depends on what the wanderer chose to remember |
 

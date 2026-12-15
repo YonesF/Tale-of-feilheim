@@ -5,6 +5,7 @@
  *   B  stone block    =  one-way plank       F  interior floor
  *   I  illusory wall (drawn like stone, but you can walk through it)
  */
+import { vesper } from './vesper.ts';
 import { journeySorted } from '../../content/journey.ts';
 import { skillTree } from '../../content/skills.ts';
 import { FACADE_DOOR_X, FRAMES } from '../../generated/atlas.ts';
@@ -289,5 +290,5 @@ function guild(): AreaDef {
 }
 
 export function buildWorld(): Record<Exclude<AreaId, 'aurelheim'>, AreaDef> {
-  return { kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: undercroft(), wilds: wilds() };
+  return { vesper: vesper(), kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: undercroft(), wilds: wilds() };
 }

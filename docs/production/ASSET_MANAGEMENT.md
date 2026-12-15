@@ -1,13 +1,27 @@
 # Asset management
 
+For player abilities, use the [original PixelFX workflow](../features/T-093-skill-casts.md#art-workflow).
+All new player skill effects are authored from scratch with PixelFX core and baked offline.
+
 Single source of truth for where assets live, how they are named and generated, and their licences and provenance.
 The visual rules are in [ART_DIRECTION.md](ART_DIRECTION.md).
+
+## Vesperfen combat effects
+
+[IMPLEMENTED] T-087. The project skill and `skills-lock.json` pin patch-gg/pixelfx at
+`5294518ce7c72e48b6100a744596e0acf57f2826`. For a rebake, place that checkout beside the project
+as `../pixelfx`, then run `node scripts/bake-vesper-fx.mjs` from the game root. This regenerates
+`src/game/world/vesper-fx.png` and `public/licenses/pixelfx.txt` (MIT, Patch and Hugo Duprez).
+The 1536 × 560 atlas contains sixteen 96 × 112 cells per row. Water Orb, Spin Slash, Holy Pillar,
+Splash and Wave Crash use custom palettes, source crops and timed samples. Normal builds bundle
+the checked-in image with Vite. Combat time drives playback, and gameplay boxes stay in Singer.
+No live simulation dependency. All five source effects passed the upstream checker.
 
 ## Inventory `[IMPLEMENTED]` (2026-12-07)
 
 | Location | Content | Made by | Edit by hand? |
 | --- | --- | --- | --- |
-| `public/art/` (15 PNGs) | Atlases (`atlas.png`, `aurelheim-atlas.png`), parallax layers (`sky`, `far`, `far-lights`, `mid`, `fog`, `aurelheim-sky`, `aurelheim-far`, `aurelheim-mid`, `aurelheim-palace`), `bonfire.png`, `items.png`, `frame-stone.png`, `frame-gold.png` | `npm run art` | No |
+| `public/art/` | Atlases (`atlas.png`, `aurelheim-atlas.png`), parallax layers (`sky`, `far`, `far-lights`, `mid`, `fog`, `aurelheim-sky`, `aurelheim-far`, `aurelheim-mid`, `aurelheim-palace`), `bonfire.png`, `items.png`, `frame-stone.png`, `frame-gold.png`, `shrine-*.png` and `socket-*.png` (T-078) | `npm run art` | No |
 | `src/generated/` | `art.ts`, `atlas.ts`, `aurelheim-atlas.ts`, `ui-icons.ts`: frame rectangles, URLs with `?v=<hash>`, the icon sprite | `npm run art` | No |
 | `public/favicon.svg` | Favicon | `npm run art` | No |
 | `public/art/item-icons.png`, `src/generated/item-icons.ts` (added 2026-12-12, T-065) | Every catalogue item's 16 × 16 icon: 512 × 272, 32 columns, cell i is `CATALOGUE[i]` (`src/game/data/catalogue.ts`); an indexed PNG (colour type 3) of at most 256 colours, 31 KB. `ITEM_ICONS` holds its URL, size, `cell` 16, `cols` 32, `count` 530 and `catalogue`, a hash of the ids and templates it was painted for | `npm run art`, from `scripts/art/icons/` | No |

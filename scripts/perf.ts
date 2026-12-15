@@ -223,9 +223,10 @@ const HARNESS = String.raw`(async () => {
   };
 
   const toAurelheim = async () => {
-    // The harness way in (TESTING_AND_QA): the crypt's portal, then Game's own enterAurelheim().
+    // The harness way in (TESTING_AND_QA): Vesperfen's portal, then Game's own enterAurelheim().
     g.save.progress.flags.guardian = true;
-    g.enter('crypt', 'portal', false);
+    g.save.progress.flags.maera = true;
+    g.enter('vesper', 'memory', false);
     g.portalAppearT = 1;
     settle();
     g.enterAurelheim();

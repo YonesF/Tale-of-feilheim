@@ -16,7 +16,10 @@ import { TREE_FX, TREE_RULES, treeNode, type TreeRule } from '../data/tree.ts';
 import type { Foe } from '../combat/foes.ts';
 import type { World } from '../combat/types.ts';
 
+import type { Bonus } from '../data/armor.ts';
+
 export interface ModsInput {
+  armor?: Bonus;
   relics: readonly string[];
   lean: ClassLean;
   /** Ranks learned per node id (the class's own root need not be listed). */
@@ -25,12 +28,14 @@ export interface ModsInput {
 }
 
 export interface Mods {
+  set?: Bonus['set'];
   /** Maximum hearts (hearts). */
   maxHearts: number;
   /** Run speed factors, kept apart so `PHYS.run × relic × lean × tree` multiplies in the old order (ratios). */
   runRelic: number;
   runLean: number;
   runTree: number;
+  runArmor: number;
   /** The dash's cooldown after it ends (s). */
   dashCooldown: number;
   /** The dash's shield past its travel (s). */
@@ -139,22 +144,30 @@ export function computeMods(input: ModsInput): Mods {
     (input.windBlessing ? BLESSINGS.wind.dashCooldownMultiplier : 1) *
     input.lean.dashCooldownScale;
   const dashCooldown = (dashTree === 1 ? dashBase : Math.min(dashBase, Math.max(TREE_RULES.dashCooldownFloor, dashBase * dashTree))) + dashAdd;
+  const gear = input.armor;
+  const set = gear?.set;
+  if (gear) maxHearts += gear.hearts;
   const cooldown = Object.fromEntries(
     [...SKILL_IDS, ...ABILITY_IDS].map((id) => [id, cooldownAdd === 0 ? baseCooldown[id] : Math.max(TREE_RULES.abilityCooldownFloor, baseCooldown[id] + cooldownAdd)]),
   ) as Record<ActionId, number>;
+  if (gear?.haste) for (const id of Object.keys(cooldown) as ActionId[]) {
+    cooldown[id] = Math.max(TREE_RULES.abilityCooldownFloor, cooldown[id] * (1 - gear.haste / 100));
+  }
   return {
     maxHearts: Math.max(1, maxHearts),
     runRelic: has('wanderers-grace') ? RELICS['wanderers-grace'].runMultiplier : 1,
     runLean: input.lean.runScale,
     runTree,
-    dashCooldown,
-    dashShieldExtra: has('phantom-sigil') ? RELICS['phantom-sigil'].dashShieldExtra : DASH.shieldExtra,
+    runArmor: 1 + (gear?.speed ?? 0) / 100,
+    ...(set ? {set} : {}),
+    dashCooldown: set?.dash ? Math.min(dashCooldown, Math.max(TREE_RULES.dashCooldownFloor, dashCooldown * (1-set.dash/100))) : dashCooldown,
+    dashShieldExtra: (has('phantom-sigil') ? RELICS['phantom-sigil'].dashShieldExtra : DASH.shieldExtra) + (set?.shield ?? 0)/1000,
     airDashes,
-    bladeBonus: has('bloodstone') ? RELICS.bloodstone.bladeBonus : 0,
-    swing1,
-    swing2,
+    bladeBonus: (has('bloodstone') ? RELICS.bloodstone.bladeBonus : 0) + (gear?.blade ?? 0),
+    swing1: swing1 + (set?.opener ?? 0),
+    swing2: swing2 + (set?.finisher ?? 0),
     skillDamage,
-    abilityBonus,
+    abilityBonus: abilityBonus + (set?.magic ?? 0),
     cooldown,
     bashStun,
     phantomTravel,

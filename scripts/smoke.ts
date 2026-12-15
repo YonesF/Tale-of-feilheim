@@ -178,7 +178,7 @@ async function run(): Promise<void> {
     });
 
     // 3. Player moves under injected input through window.__game.
-    await step(3, 'Player moves under injected input', async () => {
+    await step(3, 'Player moves and left click strikes once', async () => {
       const move = await cdp.evaluate<MoveResult>(
         `(() => {
           const g = window.__game;
@@ -189,6 +189,12 @@ async function run(): Promise<void> {
           g.render(1);
           g.input.down.clear();
           const endX = g.player.x;
+          const click = () => g.r.canvas.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', button: 0 }));
+          click();
+          g.update(1 / 60);
+          if (!g.pc.atk || g.mouseUse) throw new Error('Left click must strike without using an item');
+          for (let i = 0; i < 24; i++) g.update(1 / 60);
+          if (g.pc.atk) throw new Error('A single press repeated the strike');
           g.loop.start();
           return { startX, endX, deltaX: endX - startX, running: g.loop.isRunning };
         })()`,

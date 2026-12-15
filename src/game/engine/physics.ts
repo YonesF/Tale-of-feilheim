@@ -40,8 +40,22 @@ function boxHitsSolid(map: TileMap, x: number, y: number, w: number, h: number):
   return false;
 }
 
+/** Slip past a shallow ceiling lip only if the whole swept body fits beside it.
+ * Other actors and forced knockback use the strict vertical collision. */
+function clearLip(b: Body, ny: number, map: TileMap, allowance: number): boolean {
+  for (let dx = 1; dx <= allowance; dx++) {
+    for (const side of [-1, 1]) {
+      const x = b.x + side * dx;
+      if (boxHitsSolid(map, x, ny, b.w, b.h + b.y - ny)) continue;
+      b.x = x;
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Moves a body and resolves collisions. Returns true when it just landed. */
-export function moveBody(b: Body, dt: number, map: TileMap): boolean {
+export function moveBody(b: Body, dt: number, map: TileMap, cornerAssist = 0): boolean {
   const s = map.size;
   const wasGrounded = b.grounded;
 
@@ -83,7 +97,7 @@ export function moveBody(b: Body, dt: number, map: TileMap): boolean {
       b.grounded = true;
     } else b.y = ny;
   } else if (b.vy < 0) {
-    if (boxHitsSolid(map, b.x, ny, b.w, 1)) {
+    if (boxHitsSolid(map, b.x, ny, b.w, 1) && !clearLip(b, ny, map, cornerAssist)) {
       b.y = Math.ceil(ny / s) * s;
       b.vy = 0;
     } else b.y = ny;

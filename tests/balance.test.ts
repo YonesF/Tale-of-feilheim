@@ -487,12 +487,12 @@ test('the XP curve, sources, ledger, bosses and level-up moment match the approv
   assert.deepEqual(XP_CURVE, { base: 20, linear: 12, quad: 1.5, levelCap: 30 });
   assert.equal(LEVEL_CAP, 30);
   assert.deepEqual(XP, {
-    kills: { crow: 2, skeleton: 5, rarch: 6, rsword: 7, rsent: 9, rchamp: 16, dummy: 0, guardian: 0, aldric: 0, hound: 4, wight: 6, beetle: 6, thorn: 5, imp: 7, rustknight: 10, moorking: 120, colossus: 120, wyrm: 120 },
+    kills: { skiff: 7, cantor: 6, maera: 0, crow: 2, skeleton: 5, rarch: 6, rsword: 7, rsent: 9, rchamp: 16, dummy: 0, guardian: 0, aldric: 0, hound: 4, wight: 6, beetle: 6, thorn: 5, imp: 7, rustknight: 10, moorking: 120, colossus: 120, wyrm: 120 },
     firstKill: 8,
     ledger: { full: 3, half: 6 },
     dig: { k: 1, u: 2, i: 4, v: 6, e: 10 },
     discovery: { chest: 15, milestone: 10, relic: 30, ossuary: 25, illusory: 15, aurelheim: 40, region: 10 },
-    bosses: { guardian: { xp: 120, points: 1 }, aldric: { xp: 200, points: 1 } },
+    bosses: { maera: { xp: 160, points: 1 }, guardian: { xp: 120, points: 1 }, aldric: { xp: 200, points: 1 } },
   });
   assert.deepEqual(LEVELUP_FX, { frame: 0.15, frames: 3, light: 0.3, lightRadius: 28, lightStrength: 0.7, embers: 6, hearts: 1, note: 2.5 });
   // The spec's table (computed exactly): XP for each level and the running total, levels 1 -> 30.

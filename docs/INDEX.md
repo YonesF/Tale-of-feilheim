@@ -1,5 +1,8 @@
 # Documentation index
 
+- [T-107 · Armor](features/T-107-armor.md) covers equipment, stats, appearance and loot.
+- [T-085 · Vesperfen](features/T-085-vesperfen.md) covers the crossing, Maera, the art and verification.
+
 The map of the project's documentation. Each topic has **one** owning document, its single source of truth. Other
 documents link to it instead of repeating it. If two documents disagree, the owner below wins and the other one gets
 fixed.

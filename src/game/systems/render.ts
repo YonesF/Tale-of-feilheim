@@ -5,6 +5,7 @@
  * No browser globals at import time; no runtime imports from Aurelheim or
  * world/areas.ts; offscreen canvases are created via host.createCanvas().
  */
+import { drawSkillCast } from '../world/cast-art.ts';
 import { FRAMES } from '../../generated/atlas.ts';
 import { DIG_ART } from '../../generated/dig.ts';
 import { BLADE } from '../data/player.ts';
@@ -13,10 +14,13 @@ import type { Particles, Renderer } from '../engine/core.ts';
 import type { Body } from '../engine/physics.ts';
 import type { Feel } from '../engine/feel.ts';
 import type { Lighting } from '../engine/light.ts';
+import { Singer } from '../combat/vesper.ts';
+import { drawCast, drawFen, drawRushes } from '../world/fen-art.ts';
 import type { Foe } from '../combat/foes.ts';
 import type { Light } from '../combat/types.ts';
 import { backdropTint, drawRoadBackdrop } from '../world/road-backdrop.ts';
 import type { AreaDef, EntityDef } from '../world/types.ts';
+import { roadHorizonY } from './camera.ts';
 import type { PlayerController } from './player.ts';
 import type { PlayerCombat } from './combat.ts';
 import type { Loot } from './pickups.ts';
@@ -70,6 +74,10 @@ const STATION_ITEM: Readonly<Record<string, string>> = { n: 'timber-station', f:
 
 export interface Images {
   atlas: HTMLImageElement;
+  vesper: HTMLImageElement;
+  fenFx: HTMLImageElement;
+  castFx: HTMLImageElement;
+  riteFx: HTMLImageElement;
   sky: HTMLImageElement;
   far: HTMLImageElement;
   lights: HTMLImageElement;
@@ -724,21 +732,13 @@ export class WorldRenderer {
     ctx.drawImage(dig, f[0], f[1], f[2], f[3], Math.round(x - f[2] / 2), Math.round(y - f[3]), f[2], f[3]);
   }
 
-  /**
-   * Where the outdoor horizon sits on screen: on rolling land (T-069) the average ground row across the view and well
-   * beyond it, so it rises with the hills and mountains and never jumps; else the area's sky row, or the kingdom's
-   * ground at row 12.
-   */
+  /** Hold the road skyline steady as the foreground climbs and falls. */
   groundScreenY(camY: number): number {
     const a = this.host.area;
     const T = this.tileSize;
     const h = a?.horizon;
     if (!h?.length) return (a?.skyRow ?? 12) * T - camY;
-    const mid = (this.host.cam.x + this.r.w / 2) / T;
-    let sum = 0;
-    let n = 0;
-    for (let c = Math.round(mid) - 64; c <= Math.round(mid) + 64; c += 4, n++) sum += h[Math.max(0, Math.min(h.length - 1, c))];
-    return (sum / n) * T - camY;
+    return roadHorizonY(h, this.body.x + this.body.w / 2, camY, this.r.h, T);
   }
 
   /** How much of the view is Frostfell (T-069), 0 to 1, sampled across the screen so the change fades as one walks. */
@@ -777,7 +777,6 @@ export class WorldRenderer {
       for (let x = -off; x < w; x += img.width) ctx.drawImage(img, Math.round(x), top);
       ctx.globalAlpha = 1;
     };
-    layer(this.img.sky, 0.04);
     // The Wildlands (T-099, D-077): painted lands that never repeat, one look per biome, in place of the town's layers.
     const area = this.host.area;
     if (withMid && area?.id === 'wilds' && area.biomes) {
@@ -790,6 +789,7 @@ export class WorldRenderer {
       }
       return;
     }
+    layer(this.img.sky, 0.04);
     layer(this.img.far, 0.12);
     const t = this.host.time;
     const flicker = 0.85 + (Math.sin(t * 2.1) > 0.97 ? -0.3 : 0) + Math.sin(t * 7) * 0.05;
@@ -1121,7 +1121,8 @@ export class WorldRenderer {
     const isAu = area.theme === 'aurelheim' && Boolean(au);
     const reduced = this.host.reduced;
 
-    if (isAu) au!.drawBackdrop(this.r, au!.images, camX, camY, t, reduced);
+    if (area.id === 'vesper') drawFen(this.r, this.img.vesper, camX, camY, reduced ? 0 : t);
+    else if (isAu) au!.drawBackdrop(this.r, au!.images, camX, camY, t, reduced);
     else if (area.outdoor) this.drawOutdoorBackdrop(camX, camY);
     else if (crypt) this.drawCryptBackdrop(camX, camY);
     else if (area.theme === 'cave') this.drawCaveBackdrop(camX, camY);
@@ -1130,15 +1131,22 @@ export class WorldRenderer {
     const ents = this.host.ents;
     // Back entities (facades, shelves, windows, Aurelheim houses/trees/pillars…)
     for (const e of ents) if (e.back) this.drawEnt(e, camX, camY, t);
-    this.drawChunks('fore', camX, camY);
+    if (area.id !== 'vesper') this.drawChunks('fore', camX, camY);
     if (isAu) au!.drawDynamicTiles(this.r, area, camX, camY, t, reduced, this.host.auBarricades, this.host.auTimedGate, this.bossArena.gates);
     else this.drawDynamicTiles(camX, camY);
     for (const e of ents) if (!e.back) this.drawEnt(e, camX, camY, t);
+    if (area.id === 'vesper') drawRushes(this.r.ctx,camX,camY,this.body.x,reduced?0:t);
     this.host.drawDig?.(camX, camY, t);
     if (isAu) au!.drawAmbientLife(this.r, camX, camY, t, reduced);
     this.loot.drawPickups(this.r, camX, camY, t);
 
-    for (const f of this.host.foes) if (f.x > camX - 60 && f.x < camX + w + 60) f.draw(this.r, camX, camY, t);
+    for (const f of this.host.foes) {
+      const margin = f instanceof Singer ? 150 : 60;
+      if ((f.x > camX - margin && f.x < camX + w + margin) || (area.id === 'vesper' && f.isBoss)) {
+        f.draw(this.r, camX, camY, t);
+        if (f instanceof Singer) drawCast(ctx, this.img.fenFx, f, camX, camY);
+      }
+    }
     this.bossArena.drawShocks(this.r, camX, camY);
     if (isAu) {
       au!.drawCombatFx(
@@ -1160,6 +1168,8 @@ export class WorldRenderer {
     this.skills?.drawBack(this.r, camX, camY, px, py);
     this.pc.draw(this.r, camX, camY, px, py, blink, this.combat.hurtT > 0.12);
     this.skills?.draw(this.r, camX, camY, px, py, this.host.foes, t);
+    if (this.skills) for (const rite of this.skills.rites) rite.draw(ctx,this.img.riteFx,camX,camY);
+    if (this.pc.skill) drawSkillCast(ctx, this.img.castFx, this.pc.skill, px + p.w / 2, py, p.h, camX, camY);
     this.drawLevelUp(camX, camY, px, py);
 
     this.fx.draw(ctx, camX, camY, t);

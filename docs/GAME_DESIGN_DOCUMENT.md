@@ -19,9 +19,9 @@ restore the town. The direction was approved on 2026-12-12 (D-043, D-044); the d
 | **Hub** | Feilheim, the Awakening Grounds: a town whose buildings open portfolio panels | The buildings become services (D-045); townsfolk found in the world move into homes the player builds and bring more ([design/DIGGING_AND_BUILDING.md](design/DIGGING_AND_BUILDING.md#homes-and-feilheims-restoration-proposed)) |
 | **The surface** | One strip, 200 columns by 15 rows | Feilheim far larger: the Ashen Wood, the Awakening Grounds, the town, the Forgotten Road and the Barrow Moor, with the Bell Spire above |
 | **The strata** | The Hollow Crypt below the mausoleum | The Undercroft (around the crypt), the Buried Kingdom and the Gate Below. Deeper is older, and all of it can be dug |
-| **Memories** | Aurelheim, a golden memory after the Guardian | Each era as it was, handcrafted and story-led; Aurelheim is the Buried Kingdom before its fall |
+| **Memories** | Aurelheim, a golden memory after Maera in Vesperfen | Each era as it was, handcrafted and story-led; Aurelheim is the Buried Kingdom before its fall |
 | **Descents** | The crypt's random spawn groups and blessing | Seeded descents behind the Gate Below, late in the game ([design/ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md)) |
-| **Travel** | The map's fast travel to every Feilheim landmark and room, and to the memory portal after the Guardian | Between kindled shrines, and back to the last shrine from anywhere ([design/EXPLORATION.md](design/EXPLORATION.md#the-map-and-travel-proposed)) |
+| **Travel** | The map's fast travel to every Feilheim landmark and room, and to Vesperfen after the Guardian and the memory portal after Maera | Between kindled shrines, and back to the last shrine from anywhere ([design/EXPLORATION.md](design/EXPLORATION.md#the-map-and-travel-proposed)) |
 
 The layout, the regions and the atlas of existing places: [design/WORLD_BUILDING.md](design/WORLD_BUILDING.md).
 

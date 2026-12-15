@@ -59,6 +59,15 @@ export const PLAYER_MOVEMENT = deepFreeze({
   apexVyThreshold: 45,
 });
 
+/** Player-only handling. Keep normal run, jump arcs and dash travel independent. */
+export const FLOW = deepFreeze({
+  turnBrake: 2100, // px/s² while holding against momentum on foot
+  airTurnBrake: 1500,
+  cornerAssist: 3, // px of head clearance on ascent
+  vaultBoost: 60, // extra px/s on a forward jump out of a grounded dash
+  vaultDecay: 300, // px/s²
+});
+
 /** Player blade swing timings, hit box, damage and recoil. */
 export const BLADE = deepFreeze({
   /** Time after swing start when the blade hit box becomes active (s). */

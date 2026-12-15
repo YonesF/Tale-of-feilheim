@@ -6,6 +6,58 @@ The main menu now looks out on a living world. The sun sets behind the castle, w
 spires, northern lights cross the winter sky, and spring and summer follow. Days and seasons turn slowly while the
 title is open.
 
+## 2026-12-15 · Full sets and legendary rites (T-109)
+
+- All 20 suits now grant a distinct bonus at four matching pieces. Inspect bonuses and worn counts in Inventory → Sets.
+- Casting either equipped skill in a legendary suit also releases its power. Four original PixelFX animations share impact timing with combat.
+
+## 2026-12-15 · Class armor (T-108)
+
+- Redrew the original twelve suits and added eight. Every class has five looks from Common to Legendary.
+- Open Inventory → Sets to preview all 80 pieces as outfits, check ownership and wear a completed outfit.
+- Rare, Epic and Legendary drops favor missing pieces for the current class. Existing equipment IDs and drop rates stay the same.
+
+## 2026-12-15 · Armor (T-107)
+
+Four equipment slots now change the hero's appearance and stats. Every class has a starter kit.
+Find new pieces in chests and on defeated bosses, or spend souls on common and uncommon gear.
+
+## 2026-12-15 · Outdoor compass (T-106)
+
+The compass shows a teal player gem, west and east bearings and pixel landmarks.
+Read the nearest place below the scale or hover over another marker to check its distance.
+
+## 2026-12-15 · Location artwork and XP gauge (T-105)
+
+The HUD shows a different miniature landscape in each named place. The level badge
+and bronze-framed teal XP gauge keep the same colors throughout the journey.
+
+## 2026-12-15 · Steadier view on the East Road (T-104)
+
+The skyline stays level over the hills. Small rises and dips no longer pull the camera up
+and down on every step. Steep climbs and deep falls still bring the player into view.
+
+## 2026-12-15 · High Watch on the East Road (T-103)
+
+A lantern-lit keep now overlooks the Reach. Birds fly over scarlet maples and a stone viaduct.
+The crescent shines through eight changing skies along the road, with occasional shooting stars.
+
+## 2026-12-15 · Where the Lantern Rests (T-102)
+
+Opening the inventory softens the frozen world and fades the realm into a quiet piano theme.
+Closing the bag brings the scene back into focus and restores the area's audio.
+
+## 2026-12-15 · Inventory and equipment (T-101)
+
+The bag now shows your character, equipment, skills and current stats alongside crafting.
+Select a hotbar item to hold it. Change your helm and owned capes from the portrait.
+The bin asks for confirmation and can undo the last discard while the bag is open.
+
+## 2026-12-15 · Mouse combat (T-100)
+
+Left click swings your blade. Click again to chain attacks. Hold the right mouse button to dig or
+place the selected item. Keyboard bindings, touch and controller controls are unchanged.
+
 ## 2026-12-15 · The long East Road (T-099, D-077)
 
 The Wildlands now run four times as far. Past Frostfell come the Barrow Moor, the Bonefields, the Cinder Wastes, the
@@ -13,17 +65,92 @@ Thornwood and the Hollow Crown, a fallen city at the road's end. Six new foes wa
 east, and rare bosses (the Moor King, the Bone Colossus, the Cinder Wyrm) may wait at a few sites. The distance is
 painted anew for every land and never repeats.
 
+## 2026-12-15 · Create your wanderer (T-098)
+
+Name your character in a moonlit chapel. Choose new hairstyles, colours, skin tones,
+facial details, eyes and outfit dyes. Try a random appearance and undo it before starting.
+
+## 2026-12-15 · Realm HUD (T-097)
+
+A knight's crest, moon over ruined towers and bronze filigree frame the location name.
+Jewel hearts distinguish health, lost health and wards. The level and XP bar share the
+available width with the skill point prompt. Short screens use compact art.
+
+## 2026-12-14 · Keyboard controls (T-096)
+
+Change gameplay keys from Settings → Controls on the title screen or while paused.
+Press an occupied key twice to swap. Esc cancels. Restore defaults resets the keyboard only.
+
+## 2026-12-14 · Movement and combat rhythm (T-095)
+
+Hold forward and press jump during a ground dash to carry speed into the air. Turning around is
+quicker, narrow ceiling edges catch fewer jumps, and landing a melee hit restores stride during
+recovery. A missed swing still commits you to its slowdown.
+
+## 2026-12-14 · Tier-five abilities (T-094)
+
+Crownfall, Echo Wing, Pyre Heart and Star Aegis bring the tree to 40 nodes and 16 slottable actions.
+Each has a hand-drawn sigil, a HUD icon and a new PixelFX animation. Existing builds keep their slots.
+
+## 2026-12-14 · Four new tier-four abilities (T-093)
+
+Rift Cross, Gale Snare, Ash Comet and Frostwake join the tree. All 12 slottable actions have
+original PixelFX casting effects. Checking whether a rank can be refunded no longer clears its slot.
+
+## 2026-12-14 · The four skill shrines (T-078)
+
+Each skill has its own illustrated icon. Learning a new skill lights another candle in its branch.
+A brief flash and sparks mark new ranks. Hybrid requirements underline the branches you have satisfied.
+
+## 2026-12-14 · A larger skill tree (T-092)
+
+Named all 32 skills on the board. Enlarged the panel and text, marked affordable ranks and added
+explicit actions in the details. Small screens have branch shortcuts and touch previews.
+
 ## 2026-12-14 · An illustrated world map (T-091, D-068)
 
 The map is now a painted parchment map of the world: the town, the Forgotten Road, the Wildlands, Vesperfen, the
 crypt and the Undercroft below, and Aurelheim as a golden memory. Places are markers on it with their names, the
 regions you have not reached lie under haze, and a card shows where you are, the next step, and Travel.
 
+## 2026-12-14 · The last watch (T-090)
+
+A knight stands across the ravine from a moonlit fortress. Gilded pixel lettering, drifting embers and
+a crimson New game or Continue button replace the title's scrolling hills and stacked stone buttons.
+
 ## 2026-12-14 · Music for the realms and the title (T-089, D-066)
 
 The title plays *The Last Lantern*, a tavern jig with a fiddle hook. Feilheim has *Embers of Feilheim*, heard
 slower and muffled from below in the crypt, the Undercroft and the well. Vesperfen has *Bells Beneath the Flood*.
 The themes sit low under the game, fall silent for boss fights, and leave Aurelheim its own score.
+
+## 2026-12-14 · Vesperfen difficulty (T-088)
+
+Skiffs close faster, Marshlights travel faster and reeds erupt as runners cross them. Maera wards every cast after the first hit. Jumping the toll and baiting Bellfall still earn longer openings.
+
+## 2026-12-14 · Vesperfen ferries
+
+Lowered all four ferries to the quay waterline and painted curved hulls, ripples and lantern reflections.
+
+## 2026-12-14 · Vesperfen attack visibility
+
+Removed rectangular overlays from enemy attacks, Maera and reed vents. Sparks, arrows and animated effects show danger while damage and timing stay unchanged.
+
+## 2026-12-14 · Vesperfen combat effects (T-087)
+
+Skiff Bearers sweep both sides and Cantors fire Marshlights. Maera recalls the lights above the
+player. Five PixelFX clips now accompany attacks, with separate cues for warning and release.
+
+## 2026-12-14 · Maera's second beat (T-086)
+
+Lure a falling bell onto Maera, leap the converging tides and step back into the choir's first note.
+A gold ring marks a protected cast. The rope sign explains the new timing.
+
+## 2026-12-14 · Vesperfen (T-085, D-062)
+
+The art pass adds a moonlit estuary, half-sunken ferries, stained glass, willow groves, and new enemy silhouettes.
+The Guardian now opens a drowned sanctuary. Find the hidden ferry fare, leap the last toll and release Maera
+to reach Aurelheim. Existing characters keep their prior rewards and must make the new crossing once.
 
 What changed, newest first. Every session that changes the project adds an entry: what changed, why (with links to
 `T-`, `D-`, `BUG-` IDs), and what was verified.

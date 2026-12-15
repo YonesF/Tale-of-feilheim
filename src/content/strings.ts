@@ -25,6 +25,11 @@ export const NODE_TEXT: Readonly<Record<string, NodeText>> = Object.freeze({
   },
   'opening-strike': { name: 'Opening Strike', line: 'Strike where the guard fell.', ranks: ['Blade hits on an Exposed foe deal +1, with a gold flash.'] },
   'third-cut': { name: 'Third Cut', line: 'Two cuts, then the hammer.', ranks: ['A third chain swing: a heavy crescent, +1 over the second, that throws foes back and Exposes them.'] },
+  'crownfall': { name: 'Crownfall', line: 'A sentence in gold.', ranks: ['A blade drops 36 px ahead for 2 damage, or 3 at half health or lower. Recharges in 7 s.'] },
+  'echo-wing': { name: 'Echo Wing', line: 'Even the sky remembers.', ranks: ['Send a crescent out 64 px and back. Deals 1 per pass. Recharges in 6 s.'] },
+  'pyre-heart': { name: 'Pyre Heart', line: 'The last fire folds inward.', ranks: ['Flame wings hit both sides for 1. The core flares again for 1 within 18 px. Recharges in 8 s.'] },
+  'star-aegis': { name: 'Star Aegis', line: 'Break the siege.', ranks: ['A shield burst deals 2 on both sides and throws lighter foes outward. Recharges in 9 s.'] },
+  'rift-cross': { name: 'Rift Cross', line: 'The scar opens twice.', ranks: ['Two cuts cross 24 px ahead for 1 each. Recharges in 5 s.'] },
   'iron-gyre': {
     name: 'Iron Gyre',
     line: 'A spinning ring of steel.',
@@ -44,6 +49,7 @@ export const NODE_TEXT: Readonly<Record<string, NodeText>> = Object.freeze({
     ranks: ['A blow that meets your dash: skill recharge −1.5 s, and every foe in sight is Exposed for 1 s. Once per dash.'],
   },
   'second-wind': { name: 'Second Wind', line: 'Dash twice in the air.', ranks: ['One more dash in the air.'] },
+  'gale-snare': { name: 'Gale Snare', line: 'The wind brings them back.', ranks: ['A vortex ahead deals 1 and pulls lighter foes toward you. Recharges in 6 s.'] },
   'lingering-shade': {
     name: 'Lingering Shade',
     line: 'A shade fights beside you.',
@@ -55,6 +61,7 @@ export const NODE_TEXT: Readonly<Record<string, NodeText>> = Object.freeze({
   'twin-bolt': { name: 'Twin Bolt', line: 'Two embers, one breath.', ranks: ['The burst also deals 1 to foes close by.', 'The burst splashes, and a second bolt follows for 1.'] },
   scorch: { name: 'Scorch', line: 'Fire that lingers.', ranks: ['Every Ember hit sets the foe burning: 1 damage a second, twice.'] },
   'cinder-feast': { name: 'Cinder Feast', line: 'Feed on the flame.', ranks: ['A foe killed by fire leaves a mote that heals 1 heart, once every 20 s.'] },
+  'ash-comet': { name: 'Ash Comet', line: 'A coal torn from the sky.', ranks: ['A low comet pierces enemies up to 96 px ahead for 2. Walls stop it. Recharges in 7 s.'] },
   'kindling-pillar': {
     name: 'Kindling Pillar',
     line: 'Fire from the floor.',
@@ -66,6 +73,7 @@ export const NODE_TEXT: Readonly<Record<string, NodeText>> = Object.freeze({
   'iron-bash': { name: 'Iron Bash', line: 'Through the line.', ranks: ['The bash stuns for 1.8 s.', 'The bash stuns for 1.8 s and carries through the first foe to the second.'] },
   'aegis-flask': { name: 'Aegis Flask', line: 'Every flask a shield.', ranks: ['An ember flask also grants a ward heart.'] },
   'ward-riposte': { name: 'Ward Riposte', line: 'The shield answers.', ranks: ['When your guard or a ward heart takes a blow, a pulse deals 1 and stuns foes near you. Once a second.'] },
+  'frostwake': { name: 'Frostwake', line: 'Even the bells fall silent.', ranks: ['Ice erupts on both sides for 1 and stuns ordinary foes for 1 s. Recharges in 8 s.'] },
   'warding-bell': {
     name: 'Warding Bell',
     line: 'Ring the blows back.',
@@ -86,7 +94,9 @@ export const NODE_TEXT: Readonly<Record<string, NodeText>> = Object.freeze({
 
 /** The tree screen's own words. */
 export const TREE_TEXT = Object.freeze({
-  title: 'Skills',
+  title: 'Skill tree',
+  rankUp: 'Rank up',
+  undo: 'Take back',
   branch: { blade: 'Blade', wind: 'Wind', ember: 'Ember', bulwark: 'Bulwark', hybrid: 'Hybrids' },
   kind: { ability: 'Skill', stat: 'Stat', upgrade: 'Upgrade', notable: 'Notable', keystone: 'Keystone', root: 'Root skill', hybrid: 'Hybrid keystone' },
   points: (n: number) => (n === 1 ? '1 point' : `${n} points`),
@@ -115,7 +125,7 @@ export const TREE_TEXT = Object.freeze({
   learnedSlotted: (name: string) => `Learned ${name}. It is in slot 2.`,
   refunded: (name: string) => `Took back ${name}.`,
   poor: 'Not enough points yet.',
-  locked: 'Locked: own more of this branch first.',
+  locked: 'Meet the requirements above to unlock.',
   needed: 'Other skills you hold need this one.',
   notPending: 'Learned before this visit: a respec at a shrine takes it back.',
   slottedNote: (name: string, n = 1) => `${name} is in slot ${n}.`,

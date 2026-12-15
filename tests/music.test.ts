@@ -8,8 +8,9 @@ import { compile, hzOf, midiOf, stepTime, tokens, trackFor, type Song } from '..
 import { tavern } from '../src/scripts/music/songs/tavern.ts';
 import { feilheim, feilheimBelow } from '../src/scripts/music/songs/feilheim.ts';
 import { vesperfen } from '../src/scripts/music/songs/vesperfen.ts';
+import { inventory } from '../src/scripts/music/songs/inventory.ts';
 
-const SONGS: Song[] = [tavern, feilheim, feilheimBelow, vesperfen];
+const SONGS: Song[] = [inventory, tavern, feilheim, feilheimBelow, vesperfen];
 
 test('notes read as MIDI and Hz', () => {
   assert.equal(midiOf('A4'), 69);
@@ -68,6 +69,13 @@ for (const song of SONGS) {
     for (const v of song.voices) assert.ok(v.vol <= 0.25);
   });
 }
+
+test('the inventory has a slow, percussion-free loop with room for the final chord to decay', () => {
+  const c = compile(inventory);
+  assert.equal(c.loopSteps * c.stepSeconds, 80);
+  assert.ok(c.events.every((e) => !e.hit));
+  assert.ok(c.events.at(-1)!.step <= c.loopSteps - c.song.stepsPerBar);
+});
 
 test('each place gets its realm theme', () => {
   assert.equal(trackFor('kingdom', 'kingdom', false), 'feilheim');

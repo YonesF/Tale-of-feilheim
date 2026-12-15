@@ -15,6 +15,9 @@ import { fileURLToPath } from 'node:url';
 import { Pixmap } from './lib/pixmap.ts';
 import { encodePNG } from './lib/png.ts';
 import { P } from './art/palette.ts';
+import { paintWordmark } from './art/wordmark.ts';
+import { paintTitle } from './art/title.ts';
+import { paintVesper } from './art/vesper.ts';
 import { paintSky, paintFar, paintMid, paintFog } from './art/scenes.ts';
 import { heroFrames, heroCombatFrames, slashFrames, npcFrames, bonfireFrames, chestFrames, torchFrames, promptFrames, padPromptFrame, glow } from './art/sprites.ts';
 import { tiles, facades, props } from './art/world.ts';
@@ -29,6 +32,14 @@ import { heroLookSheet, LOOK_CELL } from './art/hero-look.ts';
 import { paintCapeStall, STALL_H, STALL_W } from './art/cloakwright.ts';
 import { skillFxSprites } from './art/skill-fx.ts';
 import { growthFxSprites } from './art/growth-fx.ts';
+import { pointGem, shrine, skillFrame, treeSigils } from './art/skill-tree.ts';
+import { inventoryWood, inventoryRim, inventoryMarks } from './art/inventory.ts';
+import { chapel } from './art/creator.ts';
+import { armorIcons } from './art/armor.ts';
+import { compassArt } from './art/compass.ts';
+import { hudSkies } from './art/hud-scenes.ts';
+import { realmCrest, realmFrame, realmHearts } from './art/realm-hud.ts';
+import { CASTS } from '../src/game/data/casts.ts';
 import { treeFxSprites } from './art/tree-fx.ts';
 import { abilityFxSprites } from './art/ability-fx.ts';
 import { digSheet } from './art/dig.ts';
@@ -75,6 +86,9 @@ const { far, lights } = paintFar();
 const mid = paintMid();
 const fog = paintFog();
 save('sky.png', sky);
+save('wordmark.png', paintWordmark());
+save('title.png', paintTitle());
+save('vesper.png', paintVesper());
 save('far.png', far);
 save('far-lights.png', lights);
 save('mid.png', mid);
@@ -99,8 +113,20 @@ const iconIndex = Object.fromEntries(iconList.map((i, n) => [i.key, n]));
 // 9-slice frames (panels and toasts)
 save('frame-stone.png', frameImage('stone'));
 save('frame-gold.png', frameImage('gold'));
+for (const state of ['sealed', 'ready', 'held', 'new', 'crown'] as const) save(`socket-${state}.png`, skillFrame(state));
+for (const branch of ['blade', 'wind', 'ember', 'bulwark'] as const) save(`shrine-${branch}.png`, shrine(branch));
 
 // The gamepad's Y button over what is in reach (T-010), outside the atlas so no frame moves.
+save('inv-wood.png', inventoryWood());
+save('inv-rim.png', inventoryRim());
+save('inv-marks.png', inventoryMarks());
+save('chapel.png', chapel());
+save('realm-crest.png', realmCrest());
+save('realm-sky.png', hudSkies());
+save('compass.png', compassArt());
+save('armor.png', armorIcons());
+save('realm-frame.png', realmFrame());
+save('realm-hearts.png', realmHearts());
 save('pad-prompt.png', padPromptFrame());
 
 // ── Game atlas (shelf-packed) ─────────────────────────────────────────────
@@ -159,7 +185,11 @@ frames['prop.capestall.0'] = [0, stallY, STALL_W, STALL_H];
 // The class skills' effects and icons (T-048) are packed in rows of their own below the stall, so none above moves;
 // the level-up's frames (T-075) come after them, so none of theirs moves either, and the skill tree's Burn flame, node
 // glyphs and lock (T-076) after those, and the four new abilities' effects and icons (T-077) after those.
-const skillFx = [...skillFxSprites(), ...growthFxSprites(), ...treeFxSprites(), ...abilityFxSprites()];
+const skillFx = [...skillFxSprites(), ...growthFxSprites(), ...treeFxSprites(), ...abilityFxSprites(), ...treeSigils(), pointGem()];
+for (const id of Object.keys(CASTS)) {
+  const icon = skillFx.find(s => s.name === 'sigil.' + id)!;
+  skillFx.push({ name: 'skill.' + id, img: icon.img.crop(2, 2, 12, 12) });
+}
 let fxX = 0;
 let fxY = stallY + STALL_H + 1;
 let fxRowH = 0;

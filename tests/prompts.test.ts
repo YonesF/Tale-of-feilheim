@@ -41,7 +41,7 @@ test('the Old Wanderer and the Warning tablet read word for word as before T-010
   const areas = await loadAllAreas();
   const before = {
     walk: 'Walk with A and D or the arrow keys, jump with Space, and press E or ↑ to talk, read and open. M shows the map, and Esc pauses: settings, controls and the way back to the title screen.',
-    fight: 'Strike with J or X and dash with L, C or Shift — the straw post by the mausoleum will not mind.',
+    fight: 'Strike with left click, J or X and dash with L, C or Shift — the straw post by the mausoleum will not mind.',
     tablet: 'Where the gap is too wide to leap, be swift: jump, then dash (L, C or Shift) mid-air.',
   };
   const wanderer = linesOf(areas, 'Old Wanderer');
@@ -74,11 +74,11 @@ test('the controls list keeps its keyboard and touch rows and gives a gamepad it
   assert.deepEqual(controlRows('keyboard'), [
     ['A / D or ← / →', 'Walk'],
     ['Space, Z or K', 'Jump (W / ↑ also jumps when nothing is nearby)'],
-    ['J or X', 'Strike with your blade'],
+    ['Left click, J or X', 'Strike with your blade'],
     ['L, C or Shift', 'Dash, also in mid-air — attacks pass through you while dashing'],
     ['R', 'The skill in slot 1: your class skill until you slot another'],
     ['Q', 'The skill in slot 2, once you learn a second skill or ability in the skill tree'],
-    ['Hold the left mouse button, or F', 'Use the item in your hand where the cursor points: dig with a pick, place a block (F aims ahead; ↑ or ↓ aim up or down)'],
+    ['Hold the right mouse button, or F', 'Use the item in your hand where the cursor points: dig with a pick, place a block (F aims ahead; ↑ or ↓ aim up or down)'],
     ['1–9 or the mouse wheel', 'Choose a hotbar slot'],
     ['I', 'Bag and crafting'],
     ['P', 'Skill tree: spend skill points'],
@@ -107,7 +107,7 @@ test('the hint bar and the tips name the device used last, and touch keeps its o
   assert.deepEqual((['keyboard', 'touch', 'gamepad'] as PromptDevice[]).map(actName), ['E', 'Act', 'Y']);
   assert.deepEqual((['keyboard', 'touch', 'gamepad'] as PromptDevice[]).map(skipName), ['Space / E', 'Tap', 'A / Y']);
   assert.equal(TIPS.move.keyboard, '← → or A D — Walk · Space — Jump · E — Talk, read, enter');
-  assert.equal(TIPS.fight.keyboard, 'J or X — Strike · Shift, L or C — Dash through attacks · R — Class skill');
+  assert.equal(TIPS.fight.keyboard, 'Left click / J / X — Strike · Shift, L or C — Dash through attacks · R — Class skill');
   assert.equal(TIPS.move.gamepad, 'Left stick or D-pad — Walk · A — Jump · Y — Talk, read, enter');
   assert.equal(TIPS.fight.gamepad, 'X — Strike · B or RT — Dash through attacks · LB — Class skill');
 });

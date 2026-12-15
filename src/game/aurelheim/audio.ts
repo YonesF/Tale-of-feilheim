@@ -98,6 +98,12 @@ export class AurelheimAudio {
     return { ctx: graph.ctx, bus: this.bus, filter: this.filter };
   }
 
+  pauseForInventory(): () => void {
+    const previous = this.mood;
+    this.setMood('silent');
+    return () => this.setMood(previous);
+  }
+
   setMood(next: AurelheimMusicMood): void {
     if (this.disposed || this.mood === next) return;
     this.mood = next;
