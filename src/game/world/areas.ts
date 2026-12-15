@@ -5,10 +5,12 @@
  *   B  stone block    =  one-way plank       F  interior floor
  *   I  illusory wall (drawn like stone, but you can walk through it)
  */
+import { havens, rooms } from './havens.ts';
 import { vesper } from './vesper.ts';
 import { stjernheim } from './stjernheim.ts';
 import { journeySorted } from '../../content/journey.ts';
 import { skillTree } from '../../content/skills.ts';
+import { TOWN } from '../../content/town.ts';
 import { FACADE_DOOR_X, FRAMES } from '../../generated/atlas.ts';
 import type { AreaDef, AreaId, EntityDef } from './types.ts';
 import { crypt } from './crypt.ts';
@@ -87,35 +89,34 @@ function kingdom(): AreaDef {
       flip: true,
       verb: 'Talk',
       lines: [
-        'Ah — a traveller wakes. Welcome to Feilheim, the realm of Yones Feili: junior developer of maps, data and AI.',
-        'Each house in town keeps a part of his story: the Hall of Memories, the Ancient Library, the Guild Hall and the Blacksmith.',
+        ...TOWN.welcome,
         // {walk}, {jump} and the rest name the keys or the gamepad's buttons (systems/prompts.ts, D-035).
         'Walk with {walk}, jump with {jump}, and press {interact} to talk, read and open. {map} shows the map, and {pause} pauses: settings, controls and the way back to the title screen.',
         'Strike with {strike} and dash with {dash} — the straw post by the mausoleum will not mind.',
-        'Beneath that mausoleum lies the Hollow Crypt. The dead there are restless; go down only if you want a fight. Nothing of his story is hidden below.',
+        TOWN.crypt,
       ],
     },
     { kind: 'decor', ...at(18), sprite: 'prop.grave' },
     { kind: 'decor', x: mausoleumX, y: gy(21), sprite: 'prop.mausoleum', back: true },
-    { kind: 'door', x: mausoleumX, y: gy(21), to: { area: 'crypt', spawn: 'entry' }, verb: 'Descend into the Hollow Crypt (optional)' },
+    { kind: 'door', x: mausoleumX, y: gy(21), to: { area: 'hartgate', spawn: 'entry' }, verb: 'Hartgate · Road to the Hollow Crypt' },
     { kind: 'foe', foe: 'dummy', ...at(24) },
     { kind: 'decor', ...at(26), sprite: 'prop.deadtree', back: true },
     { kind: 'sign', ...at(27), sprite: 'prop.signpost', name: 'Signpost', verb: 'Read', lines: ['East → the town of Feilheim, the Forgotten Road and, at its end, the Bonfire.', 'Down → the Hollow Crypt, for those who seek a fight. Nothing there is required.'] },
     { kind: 'lamp', ...at(30) },
     { kind: 'decor', ...at(33), sprite: 'prop.swordstone' },
     { kind: 'decor', ...at(34), sprite: 'prop.rock' },
-    { kind: 'chest', x: px(37) + 8, y: 8 * T, id: 'hill', panel: { kind: 'loot', id: 'cv' }, verb: 'Open' },
+    { kind: 'chest', x: px(37) + 8, y: 8 * T, id: 'hill', panel: TOWN.hillChest, verb: 'Open' },
     { kind: 'decor', ...at(39), sprite: 'prop.mushroom' },
     { kind: 'decor', ...at(42), sprite: 'prop.bush' },
     { kind: 'decor', ...at(44), sprite: 'prop.fern' },
     // Gate and town
     { kind: 'decor', x: px(48), y: gy(48), sprite: 'prop.gate', back: true },
     { kind: 'trigger', x: px(48), y: gy(48), title: 'Feilheim', subtitle: 'The town of memories' },
-    ...facade('hall', 53, gy(53), { area: 'hall', spawn: 'entry' }, 'Hall of Memories (About)'),
+    ...facade('hall', 53, gy(53), { area: 'hall', spawn: 'entry' }, TOWN.doors.hall),
     { kind: 'lamp', ...at(61) },
-    ...facade('library', 63, gy(63), { area: 'library', spawn: 'entry' }, 'Ancient Library (Skills)'),
+    ...facade('library', 63, gy(63), { area: 'library', spawn: 'entry' }, TOWN.doors.library),
     { kind: 'lamp', ...at(70) },
-    ...facade('guild', 72, gy(72), { area: 'guild', spawn: 'entry' }, 'Guild Hall (Projects)'),
+    ...facade('guild', 72, gy(72), { area: 'guild', spawn: 'entry' }, TOWN.doors.guild),
     { kind: 'lamp', ...at(80) },
     ...facade('forge', 82, gy(82)),
     {
@@ -125,16 +126,15 @@ function kingdom(): AreaDef {
       name: 'Blacksmith',
       flip: true,
       verb: 'Talk',
-      lines: ['Every tool he carries was tempered at this forge. Have a look at the arsenal.'],
-      panel: { kind: 'arsenal' },
+      lines: ['I can set a hart rivet in your gear. It will hold even when you change your armour.'],
     },
     { kind: 'decor', ...at(89), sprite: 'prop.anvil' },
     { kind: 'decor', ...at(91), sprite: 'prop.rack', back: true },
     { kind: 'decor', ...at(93), sprite: 'prop.barrel' },
     // The Cloakwright's stall (T-046, D-038): capes for souls.
     { kind: 'stall', ...at(96), sprite: 'prop.capestall', name: 'The Cloakwright', verb: 'Browse capes', back: true },
-    { kind: 'sign', ...at(99), sprite: 'prop.signpost', name: 'Signpost', verb: 'Read', lines: ['The Forgotten Road. Each milestone along it marks a step of the journey so far.'] },
-    { kind: 'trigger', x: px(101), y: gy(101), title: 'The Forgotten Road', subtitle: 'Experience' },
+    { kind: 'sign', ...at(99), sprite: 'prop.signpost', name: 'Signpost', verb: 'Read', lines: [TOWN.roadSign] },
+    { kind: 'trigger', x: px(101), y: gy(101), title: 'The Forgotten Road', subtitle: TOWN.subtitles.road },
     // The road: one milestone per journey entry, oldest first.
     ...journeySorted.map((j, i): EntityDef => ({
       kind: 'milestone',
@@ -162,12 +162,12 @@ function kingdom(): AreaDef {
     { kind: 'decor', ...at(162), sprite: 'prop.mushroom' },
     { kind: 'decor', ...at(165), sprite: 'prop.deadtree', back: true },
     { kind: 'decor', ...at(168), sprite: 'prop.fern' },
-    { kind: 'trigger', x: px(171), y: gy(171), title: 'The Bonfire', subtitle: 'Contact' },
+    { kind: 'trigger', x: px(171), y: gy(171), title: 'The Bonfire', subtitle: TOWN.subtitles.bonfire },
     // The old well (T-055): the way down to the first dig site.
     { kind: 'door', ...at(50), sprite: 'dig.well', to: { area: 'well', spawn: 'entry' }, verb: 'Climb down', name: 'The old well' },
     { kind: 'decor', ...at(176), sprite: 'prop.bush' },
     { kind: 'bonfire', ...at(184), panel: { kind: 'contact' }, verb: 'Rest' },
-    { kind: 'sign', ...at(190), sprite: 'prop.signpost', name: 'Signpost', verb: 'Read', lines: ['The road runs on east, out of the town and into the Wildlands. Rest at the bonfire to send word to Yones.'] },
+    { kind: 'sign', ...at(190), sprite: 'prop.signpost', name: 'Signpost', verb: 'Read', lines: [TOWN.eastSign] },
     { kind: 'decor', ...at(195), sprite: 'prop.cross' },
     // The East Road (T-069): out of the town into the Wildlands.
     { kind: 'door', ...at(197), sprite: 'prop.gate', to: { area: 'wilds', spawn: 'west' }, verb: 'Travel', name: 'The East Road' },
@@ -235,29 +235,29 @@ function room(id: AreaId, name: string, subtitle: string, cols: number, entities
 }
 
 function hall(): AreaDef {
-  return room('hall', 'The Hall of Memories', 'About me', 29, (gy) => [
+  return room('hall', 'The Hall of Memories', TOWN.subtitles.hall, 29, (gy) => [
     { kind: 'torch', x: px(4) + 8, y: 8 * T },
     { kind: 'decor', x: px(7), y: gy - 40, sprite: 'prop.window', back: true },
     { kind: 'decor', x: px(10), y: gy - 56, sprite: 'prop.banner', back: true },
-    { kind: 'wisp', x: px(8), y: gy - 18, sprite: 'prop.wisp', name: 'Memory', verb: 'Listen', lines: ['I am a memory of this hall. Let me tell you of the one who keeps it…'], panel: { kind: 'about' } },
-    { kind: 'portrait', x: px(13), y: gy - 44, sprite: 'prop.portrait', name: 'Portrait', verb: 'Inspect', panel: { kind: 'about' }, back: true },
+    { kind: 'wisp', x: px(8), y: gy - 18, sprite: 'prop.wisp', name: 'Memory', verb: 'Listen', ...TOWN.hall.wisp },
+    { kind: 'portrait', x: px(13), y: gy - 44, sprite: 'prop.portrait', name: 'Portrait', verb: 'Inspect', ...TOWN.hall.portrait, back: true },
     { kind: 'decor', x: px(19), y: gy - 40, sprite: 'prop.window', back: true },
     { kind: 'decor', x: px(16), y: gy - 56, sprite: 'prop.banner', back: true },
     { kind: 'decor', x: px(22), y: gy - 56, sprite: 'prop.banner', back: true },
     { kind: 'decor', x: px(25), y: gy - 40, sprite: 'prop.window', back: true },
-    { kind: 'pedestal', x: px(17), y: gy, sprite: 'prop.trophy', name: 'Expo Challenge trophy', verb: 'Inspect', panel: { kind: 'deed', id: 'expo' } },
-    { kind: 'pedestal', x: px(20), y: gy, sprite: 'prop.trophy', name: 'CreativeArt trophy', verb: 'Inspect', panel: { kind: 'deed', id: 'expo-creativeart' } },
-    { kind: 'pedestal', x: px(23), y: gy, sprite: 'prop.scroll', name: 'Certificate', verb: 'Inspect', panel: { kind: 'deed', id: 'google-cyber' } },
-    { kind: 'pedestal', x: px(26), y: gy, sprite: 'prop.medal', name: 'Medal', verb: 'Inspect', panel: { kind: 'deed', id: 'microsoft-ai' } },
+    { kind: 'pedestal', x: px(17), y: gy, sprite: 'prop.trophy', verb: 'Inspect', ...TOWN.hall.keepsakes[0] },
+    { kind: 'pedestal', x: px(20), y: gy, sprite: 'prop.trophy', verb: 'Inspect', ...TOWN.hall.keepsakes[1] },
+    { kind: 'pedestal', x: px(23), y: gy, sprite: 'prop.scroll', verb: 'Inspect', ...TOWN.hall.keepsakes[2] },
+    { kind: 'pedestal', x: px(26), y: gy, sprite: 'prop.medal', verb: 'Inspect', ...TOWN.hall.keepsakes[3] },
     { kind: 'torch', x: px(27) + 6, y: 8 * T },
   ]);
 }
 
 function library(): AreaDef {
   const branches = skillTree.map((b) => b.id);
-  return room('library', 'The Ancient Library', 'Skills', 30, (gy) => [
+  return room('library', 'The Ancient Library', TOWN.subtitles.library, 30, (gy) => [
     { kind: 'torch', x: px(4) + 8, y: 8 * T },
-    { kind: 'npc', x: px(5), y: gy, sprite: 'npc.archivist', name: 'Archivist', verb: 'Talk', lines: ['Six tomes for six branches of craft. Each lists what he has studied — and the quests where it was put to use.'] },
+    { kind: 'npc', x: px(5), y: gy, sprite: 'npc.archivist', name: 'Archivist', verb: 'Talk', lines: [TOWN.archivist] },
     ...[7, 10, 13, 16, 19, 22, 25].map((c): EntityDef => ({ kind: 'decor', x: px(c) + 8, y: gy, sprite: 'prop.bookshelf', back: true })),
     ...branches.map((b, i): EntityDef => ({
       kind: 'lectern',
@@ -275,15 +275,15 @@ function library(): AreaDef {
 }
 
 function guild(): AreaDef {
-  return room('guild', 'The Guild Hall', 'Projects', 26, (gy) => [
+  return room('guild', 'The Guild Hall', 'Lodge contracts', 26, (gy) => [
     { kind: 'torch', x: px(4) + 8, y: 8 * T },
-    { kind: 'npc', x: px(6), y: gy, sprite: 'npc.guildmaster', name: 'Guild Master', verb: 'Talk', lines: ['Every quest he has taken is pinned to that board. The two trophies beside it are from his expo wins.'] },
+    { kind: 'npc', x: px(6), y: gy, sprite: 'npc.guildmaster', name: 'Guild Master', verb: 'Talk', lines: ['Our lodges share a ledger. Take a job here and collect your pay at any gate.'] },
     { kind: 'decor', x: px(9), y: gy - 56, sprite: 'prop.banner', back: true },
-    { kind: 'board', x: px(12), y: gy, sprite: 'prop.questboard', name: 'Quest board', verb: 'Read', panel: { kind: 'quests' } },
+    { kind: 'board', x: px(12), y: gy, sprite: 'prop.questboard', name: 'Quest board', verb: 'Read' },
     { kind: 'torch', x: px(14) + 8, y: 8 * T },
     { kind: 'decor', x: px(15), y: gy - 56, sprite: 'prop.banner', back: true },
-    { kind: 'pedestal', x: px(17), y: gy, sprite: 'prop.trophy', name: 'Atlas trophy', verb: 'Inspect', panel: { kind: 'quests', focus: 'atlas' } },
-    { kind: 'pedestal', x: px(19), y: gy, sprite: 'prop.trophy', name: 'Renate Online trophy', verb: 'Inspect', panel: { kind: 'quests', focus: 'renate-online' } },
+    { kind: 'pedestal', x: px(17), y: gy, sprite: 'prop.trophy', verb: 'Inspect', ...TOWN.guild.trophies[0] },
+    { kind: 'pedestal', x: px(19), y: gy, sprite: 'prop.trophy', verb: 'Inspect', ...TOWN.guild.trophies[1] },
     { kind: 'decor', x: px(21), y: gy, sprite: 'prop.rack', back: true },
     { kind: 'decor', x: px(23), y: gy, sprite: 'prop.rack', back: true },
     { kind: 'decor', x: px(24) + 4, y: gy, sprite: 'prop.barrel' },
@@ -291,5 +291,5 @@ function guild(): AreaDef {
 }
 
 export function buildWorld(): Record<Exclude<AreaId, 'aurelheim'>, AreaDef> {
-  return { vesper: vesper(), stjernheim: stjernheim(), kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: undercroft(), wilds: wilds() };
+  return { ...rooms, ...havens, vesper: vesper(), stjernheim: stjernheim(), kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: undercroft(), wilds: wilds() };
 }
