@@ -7,6 +7,7 @@
  * objects. usePads() is the browser half: one shared poller, whose frames go to the newest listener
  * only (the game over the title screen), so a press never reaches both.
  */
+import { desktop, isAway } from '../../scripts/desktop.ts';
 import type { Action } from './core.ts';
 
 /** The standard mapping's buttons in index order, with Xbox names (https://w3c.github.io/gamepad/#remapping). */
@@ -188,6 +189,11 @@ const reader = new PadReader();
 let raf = 0;
 let live = false;
 let watching = false;
+/** How long the desktop game stays deaf to the pads once its window is back in front (ms). */
+const COMING_BACK = 250;
+let deafUntil = 0;
+/** Whether the window has come back since the pads were last read. No frame runs out of sight, so nothing was read there. */
+let returned = false;
 
 /**
  * Hands every pad frame to `frame` until `signal` aborts, and calls `lost` when the last pad goes
@@ -209,6 +215,11 @@ export function usePads(signal: AbortSignal, frame: (f: PadFrame) => void, lost:
   if (!watching) {
     watching = true;
     window.addEventListener('gamepadconnected', wake);
+    if (desktop) {
+      const back = () => (returned = live);
+      window.addEventListener('focus', back);
+      document.addEventListener('visibilitychange', back);
+    }
   }
   wake();
 }
@@ -240,10 +251,16 @@ function poll(now: number): void {
     }
     return;
   }
+  // Another window is in front of the desktop game, or was until now, and the pad is meant for that one. The reader
+  // follows it all the same, so a button still held on the way back is not a new press.
+  if (isAway() || returned) deafUntil = now + COMING_BACK;
+  returned = false;
   live = true;
+  const f = reader.next(s, now / 1000);
+  if (now < deafUntil) return wake();
   // A listener that throws must not stop the pads for good (a key handler that throws does not stop the keys).
   try {
-    top.frame(reader.next(s, now / 1000));
+    top.frame(f);
   } finally {
     wake();
   }
