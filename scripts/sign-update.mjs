@@ -18,7 +18,11 @@ for (const entry of readdirSync(root, { recursive: true, withFileTypes: true }))
   parts.push(data);
   files.push([file.slice(root.length + 1).replaceAll('\\', '/'), data.length, updater.digest(data)]);
 }
-const key = readFileSync(join(process.env.LOCALAPPDATA, 'FeiliheimPublisher', 'release.pem'));
+// The release environment exposes the key to this step alone. Local builds keep using the publisher's key.
+const key = process.env.GITHUB_ACTIONS === 'true'
+  ? Buffer.from(process.env.FEILHEIM_SIGNING_KEY || '', 'base64')
+  : readFileSync(join(process.env.LOCALAPPDATA, 'FeiliheimPublisher', 'release.pem'));
+if (!key.length) throw Error('Missing Windows release signing key');
 const body = JSON.stringify({ format: 1, version, files });
 const signature = sign(null, Buffer.from(body), key).toString('base64');
 const raw = Buffer.from(JSON.stringify({ body, signature }));
