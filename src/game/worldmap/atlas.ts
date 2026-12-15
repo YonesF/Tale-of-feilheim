@@ -6,6 +6,7 @@
  * of anchors (column → point), so a place or the wanderer is put on the map from the column it stands at.
  * Pure data and functions: no DOM, so the tests can read all of it.
  */
+import { TOWN } from '../../content/town.ts';
 
 export const MAP_W = 640;
 export const MAP_H = 400;
@@ -113,6 +114,11 @@ export const ROUTES: Readonly<Record<string, Route>> = {
     [0, 168, 214], [12, 182, 212], [22, 196, 214], [48, 226, 206], [56, 232, 205], [66, 240, 204], [76, 248, 203],
     [88, 256, 203], [101, 270, 202], [185, 384, 192], [199, 402, 190],
   ],
+  // The streets span the short walk at each threshold.
+  hartgate: [[0,195,214],[53,199,218]],
+  lastbell: [[0,240,298],[53,248,300]],
+  meridian: [[0,379,56],[53,386,57]],
+  vigil: [[0,498,57],[53,504,54]],
   // The rooms stand in the town: their whole width is their door.
   hall: [[0, 234, 202], [99, 234, 202]],
   library: [[0, 242, 201], [99, 242, 201]],
@@ -282,16 +288,16 @@ export interface Marker {
 export const MARKERS: readonly Marker[] = [
   // Feilheim and the kingdom's road.
   { id: 'start', name: 'Awakening Grounds', kind: 'home', region: 'awakening', area: 'kingdom', col: 11, spawn: 'start', about: 'Where the wanderer woke. A crow watches the wall to the west.', travel: 'kingdom:start' },
-  { id: 'crypt-door', name: 'The Mausoleum', kind: 'dungeon', region: 'awakening', area: 'kingdom', col: 21, spawn: 'crypt', about: 'Its stair leads down to the Hollow Crypt, an optional trial.', travel: 'kingdom:crypt' },
+  { id: 'crypt-door', name: 'The Mausoleum', kind: 'dungeon', region: 'awakening', area: 'kingdom', col: 21, spawn: 'crypt', about: 'Through Hartgate to the Hollow Crypt. The lodge, smith, market and archive line the road.', travel: 'kingdom:crypt' },
   { id: 'town', name: 'Feilheim', kind: 'town', region: 'feilheim', area: 'kingdom', col: 62, about: 'The town of memories: the Hall, the Library, the Guild and the smithy.', travel: 'kingdom:hall' },
   { id: 'well', name: 'The Old Well', kind: 'dungeon', region: 'feilheim', area: 'kingdom', col: 50, spawn: 'well', about: 'A rope down into the Undercroft, where the ground can be dug.' },
-  { id: 'hall', name: 'Hall of Memories', kind: 'landmark', region: 'feilheim', area: 'hall', col: 3, about: 'About Yones, kept by a memory.', travel: 'hall:entry' },
-  { id: 'library', name: 'Ancient Library', kind: 'landmark', region: 'feilheim', area: 'library', col: 3, about: 'The skills, shelved.', travel: 'library:entry' },
-  { id: 'guild', name: 'Guild Hall', kind: 'landmark', region: 'feilheim', area: 'guild', col: 3, about: 'The projects, posted as tasks.', travel: 'guild:entry' },
+  { id: 'hall', name: 'Hall of Memories', kind: 'landmark', region: 'feilheim', area: 'hall', col: 3, about: TOWN.places.hall, travel: 'hall:entry' },
+  { id: 'library', name: 'Ancient Library', kind: 'landmark', region: 'feilheim', area: 'library', col: 3, about: TOWN.places.library, travel: 'library:entry' },
+  { id: 'guild', name: 'Guild Hall', kind: 'landmark', region: 'feilheim', area: 'guild', col: 3, about: TOWN.places.guild, travel: 'guild:entry' },
   { id: 'smith', name: 'Blacksmith', kind: 'service', region: 'feilheim', area: 'kingdom', col: 85, spawn: 'smith', about: 'Tools and their making.', travel: 'kingdom:smith' },
   { id: 'cloakwright', name: 'The Cloakwright', kind: 'service', region: 'feilheim', area: 'kingdom', col: 94, spawn: 'cloakwright', about: 'Capes, for souls.', travel: 'kingdom:cloakwright' },
-  { id: 'road', name: 'The Forgotten Road', kind: 'landmark', region: 'road', area: 'kingdom', col: 103, spawn: 'road', about: 'Each milestone marks a step of the journey so far.', travel: 'kingdom:road' },
-  { id: 'bonfire', name: 'The Bonfire', kind: 'shrine', region: 'road', area: 'kingdom', col: 181, spawn: 'bonfire', about: 'Rest, and send word to Yones.', travel: 'kingdom:bonfire' },
+  { id: 'road', name: 'The Forgotten Road', kind: 'landmark', region: 'road', area: 'kingdom', col: 103, spawn: 'road', about: TOWN.places.road, travel: 'kingdom:road' },
+  { id: 'bonfire', name: 'The Bonfire', kind: 'shrine', region: 'road', area: 'kingdom', col: 181, spawn: 'bonfire', about: TOWN.places.bonfire, travel: 'kingdom:bonfire' },
   { id: 'east', name: 'The East Road', kind: 'landmark', region: 'road', area: 'kingdom', col: 194, spawn: 'east', about: 'Out of the town and into the Wildlands.', travel: 'kingdom:east' },
   // The Wildlands.
   { id: 'reach', name: 'The Feilheim Reach', kind: 'landmark', region: 'wilds.r', area: 'wilds', col: 120, about: 'Open ground east of the town, good for forage.' },
@@ -308,7 +314,7 @@ export const MARKERS: readonly Marker[] = [
   { id: 'crypt-cloister', name: 'Shrine of the Fallen Vault', kind: 'shrine', region: 'crypt', area: 'crypt', col: 76, spawn: 'cloister', about: 'A rest under the moon, past the Trial of Steps.' },
   { id: 'crypt-shrine2', name: 'Last Shrine', kind: 'shrine', region: 'crypt', area: 'crypt', col: 111, spawn: 'shrine2', about: 'Rest before the gate.' },
   { id: 'guardian', name: 'The Forgotten Guardian', kind: 'boss', region: 'crypt', area: 'crypt', col: 132, about: 'The crypt’s keeper. Beating it opens the bell ferry.', beatenBy: 'guardian' },
-  { id: 'ferry', name: 'The Bell Ferry', kind: 'portal', region: 'crypt', area: 'crypt', col: 136, spawn: 'portal', about: 'A ferry beneath the ground, to Vesperfen.', travel: 'crypt:portal', needs: ['guardian'] },
+  { id: 'ferry', name: 'The Bell Ferry', kind: 'portal', region: 'crypt', area: 'crypt', col: 136, spawn: 'portal', about: 'Lastbell Wharf and its lodges stand before Vesperfen.', travel: 'crypt:portal', needs: ['guardian'] },
   // Beneath Feilheim: the Undercroft.
   { id: 'mine', name: 'Shrine of the Old Mine', kind: 'shrine', region: 'well', area: 'well', col: 125, row: 61, spawn: 'mine', about: 'A rest deep in the old workings.' },
   { id: 'order', name: 'The Ember Order’s Chamber', kind: 'landmark', region: 'well', area: 'well', col: 307, row: 124, about: 'Where the Order kept its last watch.' },
@@ -317,7 +323,7 @@ export const MARKERS: readonly Marker[] = [
   { id: 'reed', name: 'Reed Chapel', kind: 'shrine', region: 'vesper', area: 'vesper', col: 39, spawn: 'reed', about: 'A rest among the reeds.', needs: ['guardian'] },
   { id: 'choir', name: 'The Last Ferry', kind: 'shrine', region: 'vesper', area: 'vesper', col: 87, spawn: 'choir', about: 'Rest before the crossing.', needs: ['guardian'] },
   { id: 'maera', name: 'Maera', kind: 'boss', region: 'vesper', area: 'vesper', col: 100, about: 'The bells answer her. Beating her opens the way up to Stjernheim.', needs: ['guardian'], beatenBy: 'maera' },
-  { id: 'memory', name: 'The Way Up', kind: 'portal', region: 'vesper', area: 'vesper', col: 111, spawn: 'memory', about: 'A column of still light, up to Stjernheim.', travel: 'vesper:memory', needs: ['guardian', 'maera'] },
+  { id: 'memory', name: 'The Way Up', kind: 'portal', region: 'vesper', area: 'vesper', col: 111, spawn: 'memory', about: 'A column of light up to Meridian Reach and Stjernheim.', travel: 'vesper:memory', needs: ['guardian', 'maera'] },
   // Stjernheim. A rest can be travelled to once it has been kindled.
   { id: 'star-quay', name: 'The Skyquay', kind: 'shrine', region: 'stjernheim', area: 'stjernheim', col: 8, row: 38, spawn: 'quay', about: 'Where the light sets you down, on a quay for ships that flew.', travel: 'stjernheim:quay', needs: ['maera', 'stjern.rest.quay'] },
   { id: 'star-court', name: 'The Orrery Court', kind: 'shrine', region: 'stjernheim', area: 'stjernheim', col: 165, row: 38, spawn: 'court', about: 'The great orrery, the star chart and the sealed door. Three wings leave it.', travel: 'stjernheim:court', needs: ['maera', 'stjern.rest.court'] },
@@ -326,7 +332,7 @@ export const MARKERS: readonly Marker[] = [
   { id: 'star-deeps', name: 'Shrine of the Pooled Light', kind: 'shrine', region: 'stjernheim', area: 'stjernheim', col: 157, row: 60, spawn: 'deeps', about: 'A rest in the Glass Deeps. The Lens of Dusk lies west of it.', travel: 'stjernheim:deeps', needs: ['maera', 'stjern.rest.deeps'] },
   { id: 'star-zenith', name: 'The Zenith Shrine', kind: 'shrine', region: 'stjernheim', area: 'stjernheim', col: 340, row: 38, spawn: 'zenith', about: 'The last rest before the dome.', travel: 'stjernheim:zenith', needs: ['maera', 'stjern.rest.zenith'] },
   { id: 'sorenna', name: 'Sorenna', kind: 'boss', region: 'stjernheim', area: 'stjernheim', col: 355, row: 38, about: 'She stopped the sky to keep one golden day. Three lenses open her door.', needs: ['maera'], beatenBy: 'sorenna' },
-  { id: 'star-memory', name: 'The Memory Portal', kind: 'portal', region: 'stjernheim', area: 'stjernheim', col: 369, row: 38, spawn: 'memory', about: 'A golden memory: Aurelheim, before its fall.', travel: 'stjernheim:memory', needs: ['guardian', 'maera', 'sorenna'] },
+  { id: 'star-memory', name: 'The Memory Portal', kind: 'portal', region: 'stjernheim', area: 'stjernheim', col: 369, row: 38, spawn: 'memory', about: 'The Gilded Vigil stands before the memory of Aurelheim.', travel: 'stjernheim:memory', needs: ['guardian', 'maera', 'sorenna'] },
   // Aurelheim, a memory.
   { id: 'au-crossing', name: 'The Sunlit Crossing', kind: 'shrine', region: 'aurelheim', area: 'aurelheim', col: 8, spawn: 'au-crossing', about: 'A meadow and a bridge, and the first knight.' },
   { id: 'au-town', name: 'The Silent Kingdom', kind: 'shrine', region: 'aurelheim', area: 'aurelheim', col: 179, spawn: 'au-town', about: 'A shuttered town under decrees.' },
