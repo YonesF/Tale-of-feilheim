@@ -31,6 +31,9 @@ This table covers the crypt and Aurelheim. The other foes are in their feature d
 | --- | --- | ---: | --- | --- | --- |
 | **Restless Skeleton** | Crypt | 3 | Lies dormant, then rises; can be hit once its bones gather (0.35 s into the rise). Patrols or chases, winds up, lunges, recovers | Strike it while it rises, or after the lunge. Do not stand in its reach (tested) | 3–5 souls, flask 25% |
 | **Cursed Crow** | Crypt | 1 | Perches, takes off, hovers inside ±7 tiles of its post, flashes red, dives, recovers | Watch for the red tint, step or dash aside, strike during the recovery | 1–2 souls, flask 10% |
+| **Ashen Acolyte** | Crypt | 4 | Keeps preferred caster spacing and alternates between Cinder Bolt (wall-stopped `cinderOrb`) and Ember Pillar (`ashRune` floor lock → `emberPillar` eruption), with baked PixelFX telegraphs | Jump or dash through the bolt, step off the glowing ash rune before eruption, close in during recovery | 5–7 souls, flask 28% |
+| **Crypt Wraith** | Crypt | 4 | Drifts through the dark; uses Phantom Step (`wraithMist` + safe-stone `wraithOmen` destination) from mid range, always followed by a full Soul Reap wind-up and wide `soulScythe` crescent | Read the violet floor omen to turn or dash away, then punish after the scythe sweep | 6–8 souls, flask 30% |
+| **Oathbound Sentinel** (elite) | Crypt | 9 | Marches behind a cracked heater shield that **blocks frontal blade hits** (clang + shove); swings shield open for Cinder Cleave (2 dmg, `cinderCleave`) and mid-range Ember Fissure (3 staggered `emberSpike` eruptions, 1 dmg) | Dash behind its shield, or punish while the shield drops during cleave/fissure wind-ups and long recovery | 10–14 souls, flask 60% |
 | **Training dummy** | Feilheim | 9999 | Idle | Practice | — |
 | **Royal Swordsman** | Aurelheim | 4 | Patrols, approaches carefully, slashes after a wind-up, recovers, takes a short guard step. Barks loyalist lines | Bait the slash, punish the recovery | 3 souls, flask 28% |
 | **Royal Sentinel** | Aurelheim | 5 | Marches slowly behind a tower shield that **blocks frontal hits**, bashes after a wind-up, recovers | Hit it from behind, or during its wind-up or recovery (tested) | 5 souls, flask 35% |
@@ -38,12 +41,11 @@ This table covers the crypt and Aurelheim. The other foes are in their feature d
 | **Gilded Champion** (elite) | Aurelheim | 9 | Patrols, engages, and after a wind-up attacks with a **two-hit golden combo**, then recovers with a fair punish window. Raises its guard briefly after taking damage | Wait out the combo, punish the recovery (tested) | 10 souls, flask 75% |
 
 - **Placements:**
-  - The crypt places 6 skeletons, 3 crows and the Guardian. Random spawn groups keep 4 skeletons and 2 crows each
-    descent.
+  - The expanded Hollow Crypt (T-136) places 7 skeletons, 4 crows, 3 Ashen Acolytes, 3 Crypt Wraiths, 2 Oathbound Sentinels and the Forgotten Guardian. Random spawn groups keep 5 skeletons and 3 crows alongside the fixed deeper-wing encounters.
   - Aurelheim places 6 Swordsmen, 2 Sentinels, 3 Archers, 1 Champion and King Aldric.
 - **Gaps:**
-  - Feilheim's own realm has only two enemy types, and no elites or mini-boss.
-  - The Gilded Champion is the only elite-like foe, and it is a separate class, not a modifier.
+  - Realm I now has a full 5-foe family including its Oathbound Sentinel elite (`src/game/combat/crypt-foes.ts`), while a dedicated Realm I mini-boss remains planned.
+  - Elite enemies (Oathbound Sentinel, Gilded Champion) are currently distinct classes rather than general modifiers.
   - Enemy stats live in `src/game/data/` (T-004) and enemy spawning runs through `FoeRegistry` (T-005, D-025); boss
     hook wiring (`Game.wireBoss()`) still lives in `Game` until realm modules (TD-005).
 
