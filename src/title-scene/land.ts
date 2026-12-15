@@ -1,6 +1,6 @@
 /**
  * The title scene's land (T-110): far peaks, a ridge, forested hills, the castle on its crag with its bridge, the
- * valley wood, the cliff where the knight kneels, and dark firs at the edges, each a parallax layer.
+ * valley wood, the cliff where the wanderer stands, and dark firs at the edges, each a parallax layer.
  *
  * The layers are painted once as material maps (land-paint.ts). For each light and season they are recoloured
  * (land-light.ts) into offscreen canvases, a few rows per frame within a small time budget; when a new set is ready
@@ -10,7 +10,9 @@
 import type { Env, Frame } from './types.ts';
 import { M, type Sheet } from './land-sheet.ts';
 import { albedo, buildPalette, lightAt, recolor, recolorMist, type Light, type Palette, type RGB } from './land-light.ts';
-import { CAPE_PHASES, CAPE_WINDS, X0, X1, WID, paintCapes, paintLand, type LandArt, type Mist } from './land-paint.ts';
+import { X0, X1, WID, paintLand, type LandArt, type Mist } from './land-paint.ts';
+import { drawWanderer } from './wanderer.ts';
+import { drawWatch, drawHearth } from './watch.ts';
 import { clamp, h01, noise1, smoothstep } from './land-util.ts';
 import type { LandMessage } from './land-worker.ts';
 
@@ -35,7 +37,6 @@ interface State {
   art: LandArt;
   layers: { sheet: Sheet; t: Target }[];
   mists: { m: Mist & { after: string }; t: Target; off: number }[];
-  capes: Target[];
   all: Target[];
   /** The light shown, and the light being made ready. */
   shown: Light | null;
@@ -48,7 +49,6 @@ interface State {
   rate: number;
   /** The scene woke to a light far from the one shown: make the new one a little faster and fade to it sooner. */
   catchUp: boolean;
-  capePhase: number;
   /** The land rising out of the placeholder when it first shows: eased 0..1, and its progress 0..1. */
   appear: number;
   appearT: number;
@@ -79,7 +79,7 @@ function load(): void {
   const done = (m: LandMessage) => {
     if (settled) return;
     settled = true;
-    st = init(m.art, m.capes);
+    st = init(m.art);
     if (STATS) (globalThis as unknown as { __landAt?: number }).__landAt = Math.round(performance.now());
     notify();
   };
@@ -87,7 +87,7 @@ function load(): void {
     if (settled) return;
     const run = () => {
       if (settled) return;
-      try { done({ art: paintLand(), capes: paintCapes() }); }
+      try { done({ art: paintLand() }); }
       catch (e) { settled = true; console.warn('Title scene: the land could not be painted.', e); }
     };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 400 });
@@ -111,9 +111,8 @@ function canvas(w: number, h: number): HTMLCanvasElement {
   return c;
 }
 
-/** A sheet to recolour; sheets of one kind (the cape's frames) may share their palette. */
-function sheetTarget(s: Sheet, shared?: { pal?: Palette; L?: Light }): Target {
-  const own: { pal?: Palette; L?: Light } = shared ?? {};
+function sheetTarget(s: Sheet): Target {
+  const own: { pal?: Palette; L?: Light } = {};
   return {
     w: s.w, h: s.h, img: null, buf: null, cv: [canvas(s.w, s.h), canvas(s.w, s.h)], front: 0,
     begin(L) { if (own.L !== L) { own.pal = buildPalette(s, L, own.pal); own.L = L; } },
@@ -140,12 +139,10 @@ export function mistColor(L: Light, depth: number): RGB {
   ];
 }
 
-function init(art: LandArt, capeSheets: Sheet[]): State {
+function init(art: LandArt): State {
   const layers = art.sheets.map((sheet) => ({ sheet, t: sheetTarget(sheet) }));
   const mists = art.mists.map((m) => ({ m, t: mistTarget(m), off: 0 }));
-  const capePal = {};
-  const capes = capeSheets.map((c) => sheetTarget(c, capePal));
-  const all = [...layers.map((l) => l.t), ...mists.map((m) => m.t), ...capes];
+  const all = [...layers.map((l) => l.t), ...mists.map((m) => m.t)];
   // A soft warm halo for lit windows and the gate.
   const g = canvas(32, 32);
   const gc = g.getContext('2d')!;
@@ -155,7 +152,7 @@ function init(art: LandArt, capeSheets: Sheet[]): State {
   grad.addColorStop(1, 'rgba(255, 120, 50, 0)');
   gc.fillStyle = grad;
   gc.fillRect(0, 0, 32, 32);
-  return { art, layers, mists, capes, all, shown: null, job: null, fade: 1, fadeDur: 2, look: lookOf(null), glowSprite: g, lastT: NaN, rate: 1, catchUp: false, capePhase: 0, appear: 1, appearT: 1 };
+  return { art, layers, mists, all, shown: null, job: null, fade: 1, fadeDur: 2, look: lookOf(null), glowSprite: g, lastT: NaN, rate: 1, catchUp: false, appear: 1, appearT: 1 };
 }
 
 const css = (c: RGB, a = 1): string => `rgba(${Math.round(clamp(c[0]) * 255)}, ${Math.round(clamp(c[1]) * 255)}, ${Math.round(clamp(c[2]) * 255)}, ${a})`;
@@ -305,9 +302,19 @@ function drawLandInner(f: Frame, env: Env): void {
   for (const { sheet, t } of s.layers) {
     const dx = -sheet.depth * f.px * 6, dy = -sheet.depth * f.py * 2;
     blit(ctx, s, t, sheet.x0 + dx, sheet.y0 + dy);
-    if (sheet.name === 'castle') castleLife(f, s, env, dx, dy, now);
+    if (sheet.name === 'castle') {
+      castleLife(f, s, env, dx, dy, now);
+      ctx.save();
+      ctx.translate(dx, dy);
+      drawWatch(ctx, env, now, s.appear, s.glowSprite);
+      ctx.restore();
+    }
     if (sheet.name === 'cliff') {
-      cape(f, s, wind, dx, dy);
+      drawWanderer(ctx, s.art.heroAt.x + dx, s.art.heroAt.y + dy, now, env, s.appear, s.glowSprite);
+      ctx.save();
+      ctx.translate(dx + 248, dy + 204);
+      drawHearth(ctx, env, now, s.appear, s.glowSprite);
+      ctx.restore();
       fireflies(f, s, now, dx, dy);
     }
     if (sheet.name === 'edge' && f.viewB > 270) {
@@ -399,16 +406,6 @@ function castleLife(f: Frame, s: State, env: Env, dx: number, dy: number, now: n
   ctx.drawImage(s.glowSprite, g.x + dx - 30, g.y + dy - 22, 60, 44);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
-}
-
-/** The knight's cape, streaming in the wind. */
-function cape(f: Frame, s: State, wind: number, dx: number, dy: number): void {
-  const w = Math.abs(wind);
-  let wi = 0;
-  for (let i = 1; i < CAPE_WINDS.length; i++) if (Math.abs(CAPE_WINDS[i] - w) < Math.abs(CAPE_WINDS[wi] - w)) wi = i;
-  if (!f.reduced) s.capePhase = (s.capePhase + f.dt * (0.7 + w * 1.6)) % 1;
-  const p = f.reduced ? 0 : Math.floor(s.capePhase * CAPE_PHASES) % CAPE_PHASES;
-  blit(f.ctx, s, s.capes[wi * CAPE_PHASES + p], s.art.capeAt.x + dx, s.art.capeAt.y + dy);
 }
 
 /** Fireflies over the cliff and the wood on summer nights. */
