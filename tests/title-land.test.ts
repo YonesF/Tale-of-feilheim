@@ -6,9 +6,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Env, SeasonId } from '../src/title-scene/types.ts';
 import { M, decNx, decNy, encN, type Sheet } from '../src/title-scene/land-sheet.ts';
-import { CAPE_AX, CAPE_AY, WID, X0, X1, paintCape, paintLand } from '../src/title-scene/land-paint.ts';
+import { WID, X0, X1, paintLand } from '../src/title-scene/land-paint.ts';
 import { buildPalette, keyDir, lightAt, recolor, recolorMist, sunWeight } from '../src/title-scene/land-light.ts';
 import { envAt } from '../src/title-scene/clock.ts';
+import { hem } from '../src/title-scene/wanderer.ts';
 import { lightDiff, mistColor } from '../src/title-scene/land.ts';
 import { fbmP, h01, hash } from '../src/title-scene/land-util.ts';
 
@@ -80,7 +81,7 @@ test('layers go back to front and cover the world from the far west to past the 
   for (const m of art.mists) assert.equal(m.dens.length, WID * m.h);
 });
 
-test('the castle stands on the right with windows, a gate, banners and chimneys; the knight kneels on the cliff', () => {
+test('the castle stands on the right with windows, a gate, banners and chimneys; the cliff leaves room for the saved portrait', () => {
   const castle = sheet('castle');
   let windows = 0, roofs = 0;
   for (let i = 0; i < castle.mat.length; i++) { if (castle.mat[i] === M.WINDOW) windows++; if (castle.mat[i] === M.ROOF) roofs++; }
@@ -90,22 +91,18 @@ test('the castle stands on the right with windows, a gate, banners and chimneys;
   assert.ok(art.gate.x > 320 && art.gate.x < 350);
   assert.ok(art.banners.length >= 3 && art.chimneys.length >= 2 && art.falls.length >= 1);
   const cliff = sheet('cliff');
-  let steel = 0, minX = Infinity, maxX = -Infinity;
-  for (let y = 0; y < cliff.h; y++)
-    for (let x = 0; x < cliff.w; x++)
-      if (cliff.mat[y * cliff.w + x] === M.STEEL) { steel++; minX = Math.min(minX, x + cliff.x0); maxX = Math.max(maxX, x + cliff.x0); }
-  assert.ok(steel > 200, `${steel} px of armour`);
-  assert.ok(minX >= 260 && maxX <= 310, `knight spans ${minX}..${maxX}`);
+  assert.ok(!cliff.mat.includes(M.STEEL), 'no baked-in armour behind the portrait');
+  const { x, y } = art.heroAt;
+  assert.ok(x > 270 && x < 300 && y > 197 && y < 211);
+  assert.ok(cliff.mat[(y + 2 - cliff.y0) * cliff.w + x - cliff.x0]);
 });
 
-test('the cape hangs from its anchor and moves with its phase', () => {
-  const a = paintCape(0, 0.5), b = paintCape(0.5, 0.5);
-  let cape = 0;
-  for (let i = 0; i < a.mat.length; i++) if (a.mat[i] === M.CAPE) cape++;
-  assert.ok(cape > 150, `${cape} px of cape`);
-  assert.ok(a.mat[(CAPE_AY + 2) * a.w + CAPE_AX - 4], 'cloth near the shoulders');
-  assert.notEqual(digest(a.mat), digest(b.mat));
-  assert.equal(digest(paintCape(0.25, 1).mat), digest(paintCape(0.25, 1).mat));
+test('the cape stays pinned at the neck as the hem moves with time and wind', () => {
+  for (const length of [17, 28, 29, 31]) {
+    for (const t of [0, 1, 2]) assert.equal(hem(0, length, t, 1), 0);
+    assert.notEqual(hem(length, length, 0, .5), hem(length, length, 1, .5));
+    assert.ok(hem(length, length, 0, 1) > hem(length, length, 0, 0));
+  }
 });
 
 test('the light rig: dark blue nights, bright days, warm low suns', () => {
@@ -170,7 +167,7 @@ test('mist recolours to its colour with stepped alpha', () => {
   recolorMist(m.dens, WID, m.h, [0.5, 0.5, 0.6], 1, out);
   const alphas = new Set<number>();
   for (let i = 0; i < out.length; i++) { alphas.add(out[i] >>> 24); if (!m.dens[i]) assert.equal(out[i], 0); }
-  assert.ok(alphas.size >= 3 && alphas.size <= 6, `alpha steps ${[...alphas]}`);
+  assert.ok(alphas.size >= 7 && alphas.size <= 13, `alpha steps ${[...alphas]}`);
 });
 
 test('the key light never flips: over two days its direction, colour and rim move only a little each 0.1 s', () => {
