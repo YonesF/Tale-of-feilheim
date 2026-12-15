@@ -17,9 +17,9 @@ Single source of truth for currencies, sources and sinks, merchants and services
   - **A crypt descent:** random groups spawn 4 skeletons, 2 crows and 5 urns, worth 19–39 souls. The Guardian adds 30
     once, since it stays beaten. The Blessing of Souls doubles all of it.
   - **Aurelheim:** 6 Swordsmen, 2 Sentinels, 3 Archers, the Champion and the keepsake chest give 62 souls.
-- **Farming:** foes respawn on every area entry and every respawn, so souls can be farmed without limit. That does no
-  harm while souls have no use, but becomes an exploit once they buy things (see the rules below).
-- **No merchants besides the stall.** The Blacksmith, Archivist and Guild Master open portfolio panels.
+- **Farming:** foes respawn on every area entry and every respawn, so souls can be farmed without limit. Farming remains a tuning risk.
+- **[Gate towns](../features/T-113-gate-towns.md).** Four markets sell materials and stations.
+  Smiths offer permanent tempering and picks. Nine contracts pay souls once each.
 
 ## Proposed economy `[PROPOSED]` (D-011)
 
