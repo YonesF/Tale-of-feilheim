@@ -7,7 +7,7 @@ night, sunrise, winter, snow and northern lights, for a "WOW" from players.
 ## What it is
 
 - **A painted world behind the menu** (`src/title-scene/`): a many-spired castle on its crag, a bridge and waterfall,
-  mountains, woods and valley mist, and the kneeling knight with a moving cape. All of it is painted in code.
+  mountains, woods and valley mist, and the saved wanderer with a windblown scarf. All of it is painted in code.
 - **Days and seasons.** A day lasts 160 s and each season one day: autumn, winter, spring, summer. The scene opens
   on an autumn sunset. Night falls, the windows light up, and winter follows with snow. Each change takes about 40 s.
 - **Weather and light.** Northern lights on clear winter nights (and some late autumn ones), falling snow, leaves,
@@ -42,3 +42,65 @@ night, sunrise, winter, snow and northern lights, for a "WOW" from players.
 
 Left as it is: switching reduced motion on snaps to the still frame, and the scene keeps about 25 MB during play.
 `[VALIDATE]`: the owner's look, and a real phone.
+
+## The night watch (T-116, D-093)
+
+The foreground branch in `bough.ts` uses the existing seasonal weights to blend
+four cached paintings. Bare snow-covered twigs give way to blossom, green leaves
+and copper foliage. The branch stays anchored to the corner at every aspect ratio.
+
+`watch.ts` draws the patrol, rose window and banners in castle coordinates.
+The fire and rising embers move with the knight's cliff. Both layers use the
+land's time, fade and glow sprite. Reduced motion holds these effects still.
+
+`scripts/art/title-button.ts` paints three transparent plates. Run `npm run art`
+to rebuild them. The primary action wears crimson with or without a save.
+The secondary buttons light up on hover or focus. Gold arrows mark focus.
+
+Verified 2026-12-15 with type checking, 596 tests including the new plate test,
+production build, 15 smoke checks and an exact balance match. In Chrome, check
+the scene at 0, 45, 140, 300 and 450 seconds for dusk, night and all four seasons.
+Checked keyboard focus, fresh and saved titles, narrow portrait and short
+landscape viewports, and identical screenshots 600 ms apart with reduced motion.
+Physical phone review remains open.
+
+## The saved wanderer (T-117, D-094)
+
+On load and each return to the title, `refreshMenu` parses the stored journey
+once for both the summary and the hero. The title never writes to the save.
+A fresh title shows a Blade with the royal cape. That preview grants no items.
+A saved character with no cape wears only the class scarf. A legacy save
+without appearance data uses the gameplay default. With storage unavailable
+the creator's look can survive this visit, but gear needs a readable save.
+
+The worker paints an empty cliff and returns its footing. `wanderer.ts` uses
+`recolouredSheet` and `drawLookFrame` to render the same layers as gameplay.
+Day and night portraits are cached per outfit. The standing pose keeps boots
+planted during breathing and weight shifts. A separate cloth pass gives the
+five capes their own length, folds and trim, with an 18 fps native pixel buffer
+to avoid scaling seams. Cold breath follows the exhale. Reduced motion freezes
+these effects. The sky has smaller colour steps, valley fog has more opacity
+steps. T-118 restored nearest-neighbor terrain.
+
+To verify, change armor and cape, return to title, then reload. Compare the
+helmet and uncovered face, mixed pieces and bare slots against the inventory.
+Chrome checks used isolated saves for Blood Regent, Hollow Saint in snow,
+mixed armor and an unarmored Wind with no cape. Also checked the fresh title,
+portrait layout and a stationary reduced-motion canvas. The land tests cover
+the anchor, absence of baked-in armor, moving hem and mist steps.
+
+## Facing the castle (T-118, D-095)
+
+The title shows the wanderer from behind, looking up and right. The cached
+portrait fills the back of each helmet using its suit palette, keeping crests
+and horns. Without a helmet, hair and skin follow the saved colors. The face
+is turned away, so the head lift replaces the blink and lantern glance.
+
+The body shifts over planted boots. The cape now crosses the back with a
+traveling fold, curling hem and a stitched star on the royal cape. The tilt
+pivots at the neck. Reduced motion holds the pose. The land renderer inherits
+the scene's disabled image smoothing for all terrain layers.
+
+Compare the bridge and mountain silhouettes at dusk, then check a crested
+helmet by moonlight, uncovered hair at sunset, no cape in spring and a dark
+cloak against winter snow. Verify that the title holds still under reduced motion.
