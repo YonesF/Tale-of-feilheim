@@ -12,6 +12,14 @@ TO PLAY
   Smart App Control that blocks the game. That warning has no such choice, and this trial cannot run while it is on.
 
 
+AUTOMATIC UPDATES
+
+  From 0.1.3, opening the game checks GitHub Releases for a newer signed game.
+  No account is needed. If offline, you can play the last verified version.
+  Updates live in %APPDATA%\Tale of Feiliheim\updates, separate from saves.
+  New Windows runtime versions still require the full ZIP.
+
+
 CONTROLS
 
   Keyboard, or an Xbox-style controller. Press H in the game for the full list; Esc pauses.
@@ -34,8 +42,8 @@ TO REMOVE THE GAME
 
 IF SOMETHING GOES WRONG
 
-  %APPDATA%\Tale of Feiliheim\logs\game.log says what happened. The game uses no network, so nothing is sent
-  anywhere unless you send it.
+  %APPDATA%\Tale of Feiliheim\logs\game.log says what happened. The update check does not
+  send your saves or logs.
 
 
 © 2026 Yones Feili. All rights reserved.
