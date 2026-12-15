@@ -167,7 +167,10 @@ async function begin(id: TrackId): Promise<void> {
   const now = ctx.currentTime;
   out.gain.setValueAtTime(0.0001, now);
   const offset = interrupted?.id === id ? interrupted.offset : 0;
-  if (id === 'inventory' || interrupted?.id === id) {
+  if (id === 'tavern') {
+    // Give the opening pickup room to speak on the first gesture.
+    out.gain.linearRampToValueAtTime(c.song.gain, now + .52);
+  } else if (id === 'inventory' || interrupted?.id === id) {
     // A quick, soft entrance keeps even short visits audible.
     out.gain.linearRampToValueAtTime(c.song.gain, now + 0.72);
   } else out.gain.exponentialRampToValueAtTime(c.song.gain, now + FADE_IN);
