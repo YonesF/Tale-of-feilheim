@@ -11,6 +11,7 @@ export interface BagHero {
   look: HeroLook;
   armor?: Armor;
   mods: Mods;
+  forged?: ReturnType<typeof armorBonus>;
   hp: number;
   ward: number;
   souls: number;
@@ -46,7 +47,7 @@ export function heroPanels(hero: BagHero, skillPage: boolean, heldIcon: string, 
   const {look, mods, xp, skills} = hero;
   const cape = CAPES.find(c => c.id === look.cape)?.name ?? 'No cape';
   const cls = heroClass(look.cls);
-  const gear = hero.armor && armorBonus(hero.armor,look.cls);
+  const gear = hero.forged ?? (hero.armor && armorBonus(hero.armor,look.cls));
   const relics = RELIC_IDS.map(id => hero.relics.includes(id)
     ? socket(sprite('relic.' + id), RELICS[id].name, RELICS[id].text)
     : socket(mark(3), 'Relic slot', 'Find a relic in the crypt to unlock its permanent effect.')).join('');
