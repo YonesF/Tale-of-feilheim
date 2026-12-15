@@ -20,6 +20,8 @@ const { SaveFiles } = require('./store.cjs');
 
 const NAME = 'Tale of Feiliheim';
 const { selectGame } = require('./update.cjs');
+const { identity, runtimeManager } = require('./runtime.cjs');
+let runtime;
 let GAME = path.join(__dirname, 'game');
 /**
  * The smallest the window may be made (CSS px): the title and the pause menu still show every button. Electron counts the
@@ -280,6 +282,10 @@ function openWindow() {
     if (level === 'error' || level === 'warning') log(`${level}: ${message} (${sourceId}:${lineNumber})`);
   });
   // Asked a little later: until its graphics process has answered, Chromium says that everything runs in software.
+  page.once('did-finish-load', () => {
+    try { runtime?.ready(process.execPath); }
+    catch (error) { log('Runtime cleanup deferred: ' + error.message); }
+  });
   page.once('did-finish-load', () => setTimeout(() => log(`graphics: ${JSON.stringify(app.getGPUFeatureStatus())}`), 5000));
   // Without its bridge the page would take itself for a website and keep its saves where the game never looks.
   page.on('preload-error', (_event, _file, err) => fail(err));
@@ -354,17 +360,26 @@ async function start() {
   }
   const timer = unattended ? null : setTimeout(() => show('Checking for updates…'), 650);
   let last = -1;
-  GAME = await selectGame({ home, bundled: GAME, version: app.getVersion(), online: !unattended, log,
-    progress(fraction) {
+  if (!unattended) runtime = runtimeManager({
+    home, version: app.getVersion(), id: identity(__dirname, process.versions.electron),
+    key: require('./updates.json').key, log,
+    launch(execPath) {
+      log('Switching to verified Windows runtime');
+      app.relaunch({ execPath, args: ['--user-data-dir=' + home] });
+    },
+  });
+  GAME = await selectGame({ home, bundled: GAME, version: app.getVersion(), online: !unattended, log, runtime,
+    progress(fraction, full) {
       const percent = Math.floor(fraction * 100);
       if (splash?.isDestroyed() || percent === last) return;
-      if (last < 0) { clearTimeout(timer); show('Downloading the latest game…'); }
+      if (last < 0) { clearTimeout(timer); show(full ? 'Updating the Windows runtime…' : 'Downloading the latest game…'); }
       last = percent;
       splash.setProgressBar(fraction);
       splash.setTitle('Updating — ' + percent + '%');
     },
   });
   clearTimeout(timer);
+  if (!GAME) return app.quit();
   log(GAME === path.join(__dirname, 'game') ? 'Playing bundled game' : 'Playing update ' + path.basename(path.dirname(GAME)));
   protocol.handle(SCHEME, createServer(GAME));
   saves = openSaves();
