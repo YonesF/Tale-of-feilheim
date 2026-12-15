@@ -5,7 +5,7 @@
  * crash. The game reaches it only through preload.cjs.
  *
  * Everything it keeps is in %APPDATA%\Tale of Feiliheim: saves\ (store.cjs), window.json, logs\, and browser\, which is
- * Chromium's own and safe to delete. It uses no network.
+ * Chromium's own and safe to delete. Only the main process checks GitHub for signed game updates.
  *
  * For scripts/desktop-smoke.ts: --user-data-dir=<folder> keeps all of that in another folder, and --unattended opens the
  * window outside the screen, never in front, without a sound or a question.
@@ -19,7 +19,8 @@ const { ORIGIN, SCHEME, createServer } = require('./serve.cjs');
 const { SaveFiles } = require('./store.cjs');
 
 const NAME = 'Tale of Feiliheim';
-const GAME = path.join(__dirname, 'game');
+const { selectGame } = require('./update.cjs');
+let GAME = path.join(__dirname, 'game');
 /**
  * The smallest the window may be made (CSS px): the title and the pause menu still show every button. Electron counts the
  * frame in, except while the window has the size it gives itself (roomy()).
@@ -341,14 +342,36 @@ function guard() {
   own.on('will-download', (event) => event.preventDefault());
 }
 
-function start() {
+async function start() {
   Menu.setApplicationMenu(null);
   guard();
+  let splash;
+  function show(message) {
+    splash ??= new BrowserWindow({ width: 400, height: 145, title: NAME, resizable: false,
+      backgroundColor: '#121018', webPreferences: { sandbox: true, nodeIntegration: false, contextIsolation: true } });
+    const page = '<body style="color:#efd49c;text-align:center;font:20px Georgia;padding:24px">Tale of Feiliheim<br><small>' + message + '</small>';
+    void splash.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(page)).catch(() => {});
+  }
+  const timer = unattended ? null : setTimeout(() => show('Checking for updates…'), 650);
+  let last = -1;
+  GAME = await selectGame({ home, bundled: GAME, version: app.getVersion(), online: !unattended, log,
+    progress(fraction) {
+      const percent = Math.floor(fraction * 100);
+      if (splash?.isDestroyed() || percent === last) return;
+      if (last < 0) { clearTimeout(timer); show('Downloading the latest game…'); }
+      last = percent;
+      splash.setProgressBar(fraction);
+      splash.setTitle('Updating — ' + percent + '%');
+    },
+  });
+  clearTimeout(timer);
+  log(GAME === path.join(__dirname, 'game') ? 'Playing bundled game' : 'Playing update ' + path.basename(path.dirname(GAME)));
   protocol.handle(SCHEME, createServer(GAME));
   saves = openSaves();
   if (!saves) return app.exit(1);
   listen();
   openWindow();
+  splash?.destroy();
 }
 
 // ── The run ────────────────────────────────────────────────────────────
