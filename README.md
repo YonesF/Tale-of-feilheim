@@ -1,5 +1,7 @@
 # Tale of Feiliheim
 
+My cool 2D pixel dark fantasy mmo RPG roguelike gameplay
+
 The pixel-art adventure from Yones Feili's portfolio ("Adventure Mode"), as a standalone game.
 You wake in the kingdom of Feilheim, walk its town and descend into the Hollow Crypt. From there the way
 leads through Vesperfen (Realm II) and Stjernheim (Realm III) into the golden memory of Aurelheim (Realm IV).
@@ -14,7 +16,9 @@ Tested with Node 24. The art scripts and tests run TypeScript directly, which ne
 ```sh
 npm install
 npm run dev       # paints the art, then serves the game at http://localhost:5173
-npm run build     # paints the art, then builds the game into dist/
+npm run build     # build dist/ and refresh the local Windows game if present
+npm run desktop   # package the Windows game with the app closed
+npm run desktop:archive  # make and smoke-test a clean zip while the app is open
 npm run preview   # serves dist/ to check the build
 npm test          # combat, physics and level tests
 npm run check     # type check
@@ -23,6 +27,13 @@ npm run art       # repaints public/art/*.png and src/generated/*.ts only
 
 `dist/` uses relative paths, so it runs from any folder or host path (a static server is
 needed, because browsers do not run module scripts from `file://`).
+
+## Local Windows updates
+
+Both editions use this project. On Windows, `npm run dev` refreshes the local
+desktop game at startup and after game source edits. `npm run build` also
+refreshes it. Relaunch the app to load changes. See the
+[desktop workflow](docs/features/T-130-desktop-game.md#shared-source-and-local-refresh-t-132).
 
 ## Where things are
 
