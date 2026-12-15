@@ -10,7 +10,15 @@ starting point is [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 | Item | State |
 | --- | --- |
 | Current phase | **Phase 1 (M1, Core foundation) in progress.** T-001, T-015, T-002–T-012, T-013, T-016, T-018, T-019, T-020, T-023–T-056, T-059, T-061, T-063, T-065, T-075, T-076, T-077, T-082 and T-083 done (TD-001/TD-006/TD-018/TD-019/TD-021/TD-022/TD-031/TD-036 paid, BUG-001, BUG-002, BUG-003 and BUG-005 fixed, D-014, D-034, D-035 and D-036 implemented), and all nine M1 acceptance criteria are met; M1's P2 clean-ups are done, and the two P3 tasks left (T-014, T-017) wait on the owner. The open-world direction is approved (D-043–D-045), and M2's first stage has begun: T-053, the vertical camera, T-054, the chunked tile world, T-055, digging and placing in the Old Well, T-056, Save v2, T-063, crafting v2, and T-059, the world painter, are done. The owner chose on 2026-12-12 to grow the Old Well into the Undercroft, about 512 × 192 tiles, with the world painter (D-051), built in T-059, and approved an item catalogue of tiers × families with icons painted by code (D-050), built as data and art in T-065 |
-| Last change | T-111 Stjernheim, a new realm between Vesperfen and Aurelheim (D-089). [Feature doc](features/T-111-stjernheim.md). |
+| Last change | T-132 Shared Windows builds and cursor aim (D-112). |
+| Before T-132 | T-119 The Crow & Crown (D-096). Desktop edition updated separately to 0.1.1. |
+| Before T-119 | T-118 [Facing the castle](features/T-110-living-title.md#facing-the-castle-t-118-d-095) (D-095). |
+| Before T-118 | T-117 [The saved wanderer](features/T-110-living-title.md#the-saved-wanderer-t-117-d-094) (D-094). |
+| Before T-117 | T-116 [The night watch](features/T-110-living-title.md#the-night-watch-t-116-d-093) (D-093). |
+| Before T-116 | T-115 [Keepers at work](features/T-113-gate-towns.md#keepers-at-work-t-115-d-092) (D-092). |
+| Before T-115 | T-114 [Gate town interiors](features/T-113-gate-towns.md#enterable-buildings-t-114-d-091) and street life (D-091). |
+| Before T-114 | T-113 [The gate towns](features/T-113-gate-towns.md), nine contracts and smith marks (D-090). |
+| Before T-113 | T-111 Stjernheim, a new realm between Vesperfen and Aurelheim (D-089). [Feature doc](features/T-111-stjernheim.md). |
 | Before T-111 | T-109 Full sets and legendary rites (D-087). |
 | Before T-109 | T-108 Class armor and set gallery (D-086). |
 | Before T-108 | T-107 Visible armor and loot (D-085). |
