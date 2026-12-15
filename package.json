@@ -10,6 +10,7 @@
     "postbuild": "node scripts/desktop.ts --refresh",
     "desktop": "node scripts/build-art.ts && node scripts/desktop.ts",
     "desktop:archive": "node scripts/build-art.ts && node scripts/desktop.ts --archive && node scripts/desktop-smoke.ts --archive",
+    "desktop:release": "npm run desktop:archive && node scripts/sign-update.mjs --archive",
     "desktop:smoke": "node scripts/desktop-smoke.ts",
     "preview": "vite preview",
     "check": "tsc",
