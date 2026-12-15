@@ -72,6 +72,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-056 | 2026-12-12 | The dig cursor stays on the mouse's tile within reach, aims toward the mouse past it, and shows only where it means something, as pixel corners (T-073) | Claude's call, on the owner's report |
 | D-055 | 2026-12-12 | Every word in the pixel type, and the world behind the title screen (T-070) | Claude's call under D-053 |
 | D-054 | 2026-12-12 | The Wildlands: the surface world joined east of the town by the East Road, 1280 × 112 tiles in the kingdom's art, three biomes (the Reach, the Ashwood, Frostfell) (T-069) | Claude's call under D-053 |
+| D-115 | 2026-12-15 | T-135 uses signed side-by-side installations and a verified relaunch to preserve the original shortcut and offline fallback. | Owner requested automatic Electron upgrades for players. |
 | D-114 | 2026-12-15 | T-134 automates tested releases on main using a branch-restricted signing environment and a draft for upload verification. | Owner requested hands-free publishing on push. |
 | D-113 | 2026-12-15 | T-133 distributes signed game content through the public game repository. Only the launcher checks GitHub. Keep the bundled game for offline recovery. | Owner requested updates at launch from the same repository. |
 | D-112 | 2026-12-15 | T-132 shares game source across web and Windows. The desktop build retains its storage and privacy boundary. Mouse aim is independent of travel and committed actions keep their direction. | Owner requested automatic local Windows updates and facing the cursor. |
