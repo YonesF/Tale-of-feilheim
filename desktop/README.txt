@@ -17,7 +17,8 @@ AUTOMATIC UPDATES
   From 0.1.3, opening the game checks GitHub Releases for a newer signed game.
   No account is needed. If offline, you can play the last verified version.
   Updates live in %APPDATA%\Tale of Feiliheim\updates, separate from saves.
-  New Windows runtime versions still require the full ZIP.
+  From 0.1.5 the launcher also installs signed Windows runtime upgrades under
+  %APPDATA%\Tale of Feiliheim\runtimes. Keep using your original shortcut.
 
 
 CONTROLS
