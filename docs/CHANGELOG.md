@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 · Windows game updates (T-133, D-113)
+
+- Windows 0.1.3 checks for signed releases on startup and can launch offline.
+- Build the tested Windows ZIP and its signed game content with `npm run desktop:release`.
+
 ## 2026-12-15 · Shared Windows builds and cursor aim (T-132, D-112)
 
 - Refresh the local Windows game on development edits and successful production builds.
