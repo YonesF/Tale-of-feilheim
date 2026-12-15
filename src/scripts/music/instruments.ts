@@ -249,7 +249,73 @@ const tambour: Play = ({ ctx, out, t, hit, vol }) => {
   noiseBurst(ctx, out, t, hit === 'X' ? 0.18 : 0.08, vol * (hit === 'X' ? 1.2 : 1), 'highpass', 6500);
 };
 
+// The cittern has paired courses. Plucking away from the bridge leaves
+// notches in the overtone series. The thinner string rings a little sharp.
+const courses = new WeakMap<BaseAudioContext, PeriodicWave>();
+const cittern: Play = ({ ctx, out, t, hz, vol }) => {
+  let wave = courses.get(ctx);
+  if (!wave) {
+    const partials = new Float32Array(25);
+    for (let n = 1; n < partials.length; n++) partials[n] = Math.sin(n * .43) / n ** 1.16;
+    wave = ctx.createPeriodicWave(new Float32Array(25), partials);
+    courses.set(ctx, wave);
+  }
+  for (const [i, f] of hz.entries()) {
+    const at = t + i * .015;
+    const filter = lowpass(ctx, 4800);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(700, f * 1.8), at + .31);
+    const g = ctx.createGain();
+    const peak = vol / Math.sqrt(hz.length);
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(peak, at + .004);
+    g.gain.exponentialRampToValueAtTime(peak * .28, at + .16);
+    g.gain.exponentialRampToValueAtTime(.0001, at + 1.32);
+    for (const cents of [-3, 4]) {
+      const string = ctx.createOscillator();
+      string.setPeriodicWave(wave);
+      string.frequency.value = f;
+      string.detune.setValueAtTime(cents + 9, at);
+      string.detune.exponentialRampToValueAtTime(1, at + .035);
+      string.detune.linearRampToValueAtTime(cents, at + .08);
+      string.connect(filter);
+      string.start(at + (cents > 0 ? .0011 : 0));
+      string.stop(at + 1.33);
+    }
+    filter.connect(g).connect(out);
+    noiseBurst(ctx, out, at, .026, peak * .22, 'bandpass', 2100);
+  }
+};
+
+// A single bowed string with a little pitch scoop, a dark wooden body
+// and a swell into long notes. Short bow strokes have almost no vibrato.
+const viol: Play = ({ ctx, out, t, hz, dur, vol }) => {
+  for (const f of hz) {
+    const end = t + dur + .12;
+    const bow = osc(ctx, 'sawtooth', f, t, end);
+    bow.detune.setValueAtTime(dur > .4 ? -26 : -8, t);
+    bow.detune.linearRampToValueAtTime(0, t + .065);
+    vibrato(ctx, [bow], t, end, 5.1 + .25 * Math.sin(t), dur > .4 ? 15 : 4, .32);
+    const body = ctx.createBiquadFilter();
+    body.type = 'peaking';
+    body.frequency.value = 520;
+    body.Q.value = 1.2;
+    body.gain.value = 3;
+    const tone = lowpass(ctx, 2100);
+    tone.frequency.exponentialRampToValueAtTime(1150, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol * .78, t + .045);
+    g.gain.linearRampToValueAtTime(vol, t + dur * .57);
+    g.gain.linearRampToValueAtTime(vol * .65, t + dur);
+    g.gain.exponentialRampToValueAtTime(.0001, end);
+    bow.connect(body).connect(tone).connect(g).connect(out);
+    noiseBurst(ctx, out, t, .09, vol * .14, 'bandpass', 1650);
+  }
+};
+
 export const INSTRUMENTS: Record<Instrument, Play> = {
+  cittern,
+  viol,
   felt,
   lute,
   harp,
