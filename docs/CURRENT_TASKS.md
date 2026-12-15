@@ -64,6 +64,7 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 
 | ID | Task | Completed | Notes |
 | --- | --- | --- | --- |
+| T-133 | [Signed game updates](features/T-130-desktop-game.md#signed-game-updates-t-133) (D-113) | 2026-12-15 | Check public releases before opening the Windows game. |
 | T-132 | [Shared Windows builds](features/T-130-desktop-game.md#shared-source-and-local-refresh-t-132) and cursor aiming (D-112) | 2026-12-15 | Local desktop updates on development saves and production builds. |
 | T-119 | [The Crow & Crown](features/T-089-music.md) (D-096) | 2026-12-15 | New menu theme, also in Windows 0.1.1. |
 | T-118 | [Facing the castle](features/T-110-living-title.md#facing-the-castle-t-118-d-095) (D-095) | 2026-12-15 | Rear view, new idle motion and sharp mountain ridges. |
