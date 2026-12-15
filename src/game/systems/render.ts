@@ -19,6 +19,8 @@ import type { Body } from '../engine/physics.ts';
 import type { Feel } from '../engine/feel.ts';
 import type { Lighting } from '../engine/light.ts';
 import { Singer } from '../combat/vesper.ts';
+import { CryptFoe } from '../combat/crypt-foes.ts';
+import type { CryptSheets } from '../world/crypt-art.ts';
 import { drawCast, drawFen, drawRushes } from '../world/fen-art.ts';
 import { drawStarFront, drawStarSky, drawStarStone, drawStarWorks, lightStars, type StarScene, type StarSheets } from '../world/star-art.ts';
 import type { Skyworks } from './skyworks.ts';
@@ -84,6 +86,8 @@ export interface Images {
   fenFx: HTMLImageElement;
   castFx: HTMLImageElement;
   riteFx: HTMLImageElement;
+  /** Hollow Crypt's expanded foe & PixelFX sheets (world/crypt-art.ts). */
+  crypt?: CryptSheets;
   /** Stjernheim's own sheets (world/star-art.ts). */
   stars?: StarSheets;
   sky: HTMLImageElement;
@@ -1084,7 +1088,10 @@ export class WorldRenderer {
     }
     const lights = this.lights;
     lights.length = 0;
-    for (const f of this.host.foes) if (f.x > camX - 60 && f.x < camX + w + 60) f.lights(lights);
+    for (const f of this.host.foes) {
+      const margin = f instanceof CryptFoe ? 200 : 60;
+      if ((f.x > camX - margin && f.x < camX + w + margin) || (area.id === 'crypt' && f.isBoss)) f.lights(lights);
+    }
     for (const [x, y, r, s] of lights) L.light(x - camX, y - camY, r, s);
     this.loot.addLights(L, camX, camY);
     this.bossArena.addShockLights(L, camX, camY);
@@ -1174,9 +1181,9 @@ export class WorldRenderer {
     this.loot.drawPickups(this.r, camX, camY, t);
 
     for (const f of this.host.foes) {
-      // A star's beams and rings reach far past whoever throws them.
-      const margin = scene ? 230 : f instanceof Singer ? 150 : 60;
-      if ((f.x > camX - margin && f.x < camX + w + margin) || ((area.id === 'vesper' || scene) && f.isBoss)) {
+      // A star's beams and rings, and the Hollow Crypt's ranged spells & boss rites, reach far past whoever casts them.
+      const margin = scene ? 230 : f instanceof CryptFoe ? 200 : f instanceof Singer ? 150 : 60;
+      if ((f.x > camX - margin && f.x < camX + w + margin) || ((area.id === 'vesper' || area.id === 'crypt' || scene) && f.isBoss)) {
         f.draw(this.r, camX, camY, t);
         if (f instanceof Singer) drawCast(ctx, this.img.fenFx, f, camX, camY);
       }
