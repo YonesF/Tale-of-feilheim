@@ -24,14 +24,22 @@ No live simulation dependency. All five source effects passed the upstream check
 effect used. Their frames are in `src/game/data/star-fx.ts`. The realm's other sheets (`public/art/stjernheim-*.png`,
 `sorenna.png`) come from `npm run art`.
 
+## Hollow Crypt combat effects
+
+[IMPLEMENTED] T-136. `node scripts/bake-crypt-fx.mjs` writes the 19 original effects of `src/game/world/crypt-fx.png`
+(2464 × 1356, about 871 kB) from the same pinned PixelFX core painter (`../pixelfx`), with no stock catalogue effect
+used. Their frame dimensions and anchors live in `src/game/data/crypt-fx.ts` and are drawn by `src/game/world/crypt-art.ts`.
+The expanded bestiary sprite sheet `public/art/crypt-foes.png` (520 × 132, 3 rows × 10 frames at 52 × 44) is painted by
+`scripts/art/crypt-foes.ts` via `npm run art` without moving any frame in `public/art/atlas.png`.
+
 ## Inventory `[IMPLEMENTED]` (2026-12-07)
 
 | Location | Content | Made by | Edit by hand? |
 | --- | --- | --- | --- |
-| `public/art/` | Atlases (`atlas.png`, `aurelheim-atlas.png`), parallax layers (`sky`, `far`, `far-lights`, `mid`, `fog`, `aurelheim-sky`, `aurelheim-far`, `aurelheim-mid`, `aurelheim-palace`), `bonfire.png`, `items.png`, `frame-stone.png`, `frame-gold.png`, `shrine-*.png` and `socket-*.png` (T-078), `title.png` and `wordmark.png` (T-090), `vesper.png` (T-085), `realm-*.png` (the HUD, T-097, T-105), `compass.png` (T-106), `chapel.png` (T-098), `inv-*.png` (T-101), `armor.png` (T-107), `stjernheim-*.png` and `sorenna.png` (T-111) | `npm run art` | No |
+| `public/art/` | Atlases (`atlas.png`, `aurelheim-atlas.png`), parallax layers (`sky`, `far`, `far-lights`, `mid`, `fog`, `aurelheim-sky`, `aurelheim-far`, `aurelheim-mid`, `aurelheim-palace`), `bonfire.png`, `items.png`, `frame-stone.png`, `frame-gold.png`, `shrine-*.png` and `socket-*.png` (T-078), `title.png` and `wordmark.png` (T-090), `vesper.png` (T-085), `realm-*.png` (the HUD, T-097, T-105), `compass.png` (T-106), `chapel.png` (T-098), `inv-*.png` (T-101), `armor.png` (T-107), `stjernheim-*.png` and `sorenna.png` (T-111), `crypt-foes.png` (T-136) | `npm run art` | No |
 | `src/generated/` | `art.ts`, `atlas.ts`, `aurelheim-atlas.ts`, `ui-icons.ts`: frame rectangles, URLs with `?v=<hash>`, the icon sprite | `npm run art` | No |
 | `public/favicon.svg` | Favicon | `npm run art` | No |
-| `src/game/world/*.png` (4 sheets) | Baked effects: `vesper-fx.png` (T-087), `skill-casts.png` (T-093, T-094), `rites.png` (T-109) and `stjernheim-fx.png` (T-111). Vite bundles them | `scripts/bake-*.mjs`, run by hand with the PixelFX checkout at `../pixelfx`; `npm run art` does not rebuild them | No |
+| `src/game/world/*.png` (5 sheets) | Baked effects: `vesper-fx.png` (T-087), `skill-casts.png` (T-093, T-094), `rites.png` (T-109), `stjernheim-fx.png` (T-111), and `crypt-fx.png` (T-136). Vite bundles them | `scripts/bake-*.mjs`, run by hand with the PixelFX checkout at `../pixelfx`; `npm run art` does not rebuild them | No |
 | `public/art/item-icons.png`, `src/generated/item-icons.ts` (added 2026-12-12, T-065) | Every catalogue item's 16 × 16 icon: 512 × 272, 32 columns, cell i is `CATALOGUE[i]` (`src/game/data/catalogue.ts`); an indexed PNG (colour type 3) of at most 256 colours, 31 KB. `ITEM_ICONS` holds its URL, size, `cell` 16, `cols` 32, `count` 530 and `catalogue`, a hash of the ids and templates it was painted for | `npm run art`, from `scripts/art/icons/` | No |
 | `scripts/art/` | **The art sources:** painters and palettes | People | Yes |
 | `src/styles/fonts/` (6 woff2) | Jersey 10; Pixel Operator 400 and 700; Alegreya Sans 400, 400 italic and 700 | Third parties | No |
