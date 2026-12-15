@@ -44,6 +44,9 @@ habits: [../CODING_STANDARDS.md](../CODING_STANDARDS.md#performance-habits-imple
   Since the painted edition (2026-12-14): `opening.webm` 24,774,383 bytes, `opening.mp4` 41,713,809 bytes and
   `opening-poster.jpg` 149,544 bytes, about 66.6 MB in the build.
 
+  Measured again on 2026-12-15, after T-085 to T-111: `public/art` holds 46 PNGs, 950,140 bytes in all. The four baked
+  effect sheets in `src/game/world/` add 1,413,118 bytes.
+
 - **The Undercroft, a probe** (2026-12-12, T-059): measured once by a script on the development PC with the CPU
   throttled 4×, not by `npm run perf`, whose scenes do not enter the Undercroft (planned for T-060, queued):
 

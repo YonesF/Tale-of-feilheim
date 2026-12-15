@@ -78,3 +78,9 @@ licences):
   themes fit, and the levels sit right under effects and the wind is for the owner's ear (the listening check in
   [AUDIO_DIRECTION.md](../production/AUDIO_DIRECTION.md#listening-check-validate)).
 - `[VALIDATE]` The synthesis's cost on a weak machine (perf runs muted); Firefox and Safari.
+
+## Since then
+
+T-102 added a thirteenth instrument, a felt piano, and the bag's own theme at gain 0.44, so song gains run from 0.34 to
+0.44. Opening or closing the bag fades the old theme out over 0.85 s and the new one in over 0.72 s, and the area's theme
+resumes at the start of the bar it left. T-111 added Stjernheim's theme, the sixth song.

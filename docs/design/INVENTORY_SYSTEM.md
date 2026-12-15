@@ -32,6 +32,12 @@ or by pointing at it and pressing 1–9, and a held item goes back to the bag by
 (`Bag.unhold()`). The "To slot N" buttons are gone. Crafting sits beside it, a tab per place with its recipes as
 icons and the chosen recipe's needs and a Craft button (`renderBag()`, `wireBag()` in `systems/bag-ui.ts`).
 
+Since T-101 (D-079) the bag also shows the character, with pages for Stats, Skills and Sets, and the helm and cape can be
+changed on the portrait. The nine hotbar slots sit before the storage grid. A bin discards one unit after a second press
+and can restore the last one while the bag is open. The bag has its own music (T-102). Armour has four slots of its own,
+saved in `character.armor`, and takes no bag space. See [T-101](../features/T-101-inventory.md) and
+[T-107](../features/T-107-armor.md).
+
 ## Proposed design `[PROPOSED]`
 
 ### Structure

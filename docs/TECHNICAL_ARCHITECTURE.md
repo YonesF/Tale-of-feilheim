@@ -46,6 +46,18 @@ public/licenses/         the fonts' licence texts and README.txt, copied into ev
 tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, aurelheim-art.test.ts, aurelheim-scenes.test.ts, balance.test.ts, barks.test.ts, catalogue.test.ts, combat.test.ts, creator.test.ts, edits.test.ts, foe-registry.test.ts, gamepad.test.ts, item-icons.test.ts, licenses.test.ts, looks.test.ts, oneway.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, title.test.ts, wardrobe.test.ts, skills.test.ts, traps.test.ts, balance-baseline.json
 ```
 
+Added by T-085 to T-111:
+
+- `engine/keybinds.ts`: the keyboard layout (T-096).
+- `data/`: `vesper.ts`, `stjernheim.ts`, `star-fx.ts`, `casts.ts`, `armor.ts`, `set-boons.ts`, `hud-scenes.ts`.
+- `world/`: `vesper.ts` (Realm II and the gates between realms), `stjernheim.ts` (Realm III), the painters `fen-art.ts`,
+  `star-art.ts` and `cast-art.ts`, and the baked effect sheets (`*.png`).
+- `combat/`: `vesper.ts` (its foes and Maera), `stars.ts` (Stjernheim's foes), `sorenna.ts`.
+- `systems/`: `key-editor.ts` (Settings → Controls), `bag-hero.ts` (the bag's character and stats), `armory.ts` (armour
+  lists and Sets), `compass.ts`, `rites.ts` (legendary set powers), `skyworks.ts` (Stjernheim's rules).
+- `src/title-scene/`: the living title screen (T-110).
+- `scripts/bake-*.mjs`: bake the PixelFX effect sheets, by hand, with the pinned checkout at `../pixelfx`.
+
 ## Runtime flow
 
 1. **Boot** (`src/main.ts`):
@@ -72,7 +84,8 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
    - If anything throws, the stage shows an error and a way back.
 3. **Load** (`src/game/index.ts`):
    - injects `game.css` once;
-   - loads the main atlas and five background images in parallel;
+   - loads 20 images in parallel: the main atlas, the shared backgrounds and item sheets, and the art and effects of
+     Vesperfen, the skill casts, the rites and Stjernheim. Aurelheim's art stays in its lazy bundle;
    - constructs `Game` and calls `game.start()`;
    - in dev builds, exposes `window.__game`;
    - returns `() => game.destroy()`.
@@ -101,6 +114,7 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
 | `core.ts` `Loop` | The fixed-step loop with perf stats |
 | `core.ts` `Input` | Maps key codes to 11 `Action`s. Keeps `down`, `padDown` and `pressed` sets, takes gamepad actions via `pad()`, tracks `usingPad` (`<html data-pad>`), calls `onAction` on presses, binds touch buttons (`bindButton`), and passes keys to the UI while `uiCapture` is set |
 | `gamepad.ts` | Standard-mapping Gamepad API reader (`readPads()`, `PadReader`, `padActions()`) and shared newest-listener `requestAnimationFrame` poller (`usePads()`, D-035) |
+| `keybinds.ts` | The keyboard layout: defaults, stored changes and labels (T-096). `Input` looks each key up here and remembers which action a held key started. `Input.mouseStrike()` adds one strike per left click (T-100) |
 | `rng.ts` | Seeded gameplay RNG (`Rng`, `createRng()` sfc32 + splitmix32 with 12 warm-up draws, `randomSeed()`, `parseSeed()`, `MAX_SEED`; Node-safe, T-011, D-014) |
 | `core.ts` `Renderer` | Integer-scaled canvas, sized from the game's frame (on a fixed Resolution the frame, not the window, T-083): the logical height targets 216 px (230 in portrait), the width is at most 560 px, and the height at most 270 px (300 in portrait). Draws atlas frames by key (`draw`, `drawFeet`), pre-tints frames, and draws glows |
 | `core.ts` `Particles` | A fixed-size pool (140 or 320) of typed particles |
@@ -187,6 +201,8 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
   text), behind a Node-safe `WorldRendererHost` (injecting canvas creation) and `WorldRendererDeps` (sharing `Game`'s
   live engine and system instances). `Game.render(alpha = 1)` delegates to `this.view.render(alpha)`, and `resize()`,
   `enter()` and `destroy()` call `dropVignettes()`, `dropCeilingGradient()` and `dropCaches()` at their exact hooks.
+  Vesperfen and Stjernheim draw their own backdrop and stone (`world/fen-art.ts`, `world/star-art.ts`). Foes are culled
+  60 px outside the view, 150 px for Vesperfen's and 230 px in Stjernheim; those realms' bosses are always drawn.
 - **Camera height:** pure `cameraY()` and its parts in `src/game/systems/camera.ts` (D-046, T-053). Areas one view tall
   (`VIEW_ROWS`, 15) keep the fixed height (`fixedCamY()`). In taller ones the camera frames the floor the wanderer
   stood on (`VerticalCam.anchor`) at `CAM_V.feetAt`, holds still through jumps, follows falls with a look-ahead, keeps
@@ -302,7 +318,7 @@ update code and its defeat sequence still live in `Game` (TD-005).
   `boss2`, `defeat`, `silent`) through the `music` bus from `audioGraph()`.
 - `src/scripts/music/` (T-089, D-066) plays one theme at a time on the `music` bus: `score.ts` (the step notation,
   `compile()`, `trackFor()`: Realm I's theme, the same from below in the crypt and caves, Vesperfen's, none in
-  Aurelheim or a boss fight), `instruments.ts` (twelve synthesised instruments and a generated reverb), `player.ts`
+  Aurelheim or a boss fight), `instruments.ts` (thirteen synthesised instruments and a generated reverb), `player.ts`
   (`wantMusic()`, called by the title and every frame by `Game.update()`; notes scheduled 0.35 s ahead on the audio
   clock every 90 ms; cross-fades; nothing before the first gesture or while sound is off; a hidden tab fades out). The
   songs (`songs/`) are their own lazy chunks.
@@ -342,6 +358,7 @@ update code and its defeat sequence still live in `Game` (TD-005).
 | `yf:ach` | `scripts/achievements.ts` | A JSON array of unlocked achievement ids |
 | `yf:settings` | `scripts/settings.ts` | Player settings JSON (`SettingsV1`: four volumes, `screenShake`, `motion`, `resolution`: `'auto' \| '1280x720' \| '1600x900' \| '1920x1080'`, added in version 1 by T-083 and read as `'auto'` when missing) |
 | `yf:sound` | `scripts/settings.ts`, `scripts/sound.ts` | Legacy: `'off'` is a mute request, turned into master 0 at load and removed (stops new sounds at once) |
+| `yf:keyboard-v1` | `engine/keybinds.ts` | A JSON array of 35 key codes in slot order (T-096). A malformed, duplicate or unsupported entry restores the defaults. Kept outside the journey, so a New game keeps it |
 | `yf:opening` | `src/main.ts`, `systems/opening.ts` (format: `systems/opening-state.ts`) | The opening film (T-082): `{"version":1,"seen":true,"captions":true}`. `seen` once it was shown; `captions`, the player's C. Outside the journey, so a New game keeps it; anything unreadable reads as not seen, captions on |
 
 All storage access never throws: `SaveStore` (`src/game/systems/save.ts`) wraps `localStorage` for the adventure save

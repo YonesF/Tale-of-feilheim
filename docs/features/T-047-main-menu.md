@@ -16,6 +16,9 @@ The menu still uses the same buttons, journey summary, focus handlers and confir
 Check fresh and returning layouts at 1280 × 720, 390 × 844 and 568 × 320. Focus should move with
 the arrows, and reduced motion should leave the scene still.
 
+Since [T-110](T-110-living-title.md) (2026-12-15) a living scene is drawn over this painting, which stays as the backdrop
+if that scene fails. The wordmark and menu styling are still in use.
+
 ## 1. The existing system
 
 The title screen had one Begin button. It opened the creator on a fresh adventure (T-045) and resumed any other save.

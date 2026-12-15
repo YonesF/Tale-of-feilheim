@@ -565,8 +565,12 @@ lying identical ([feature doc](../features/T-056-save-v2.md)).
 
 **`tests/music.test.ts`:**
 
+- the realms and systems of T-085 to T-111: `tests/vesper.test.ts` and `tests/vesper-art.test.ts` (Vesperfen's gates,
+  attacks and painting), `tests/stjernheim.test.ts` (its map, foes, Sorenna, wells, lenses, shards and trials),
+  `tests/armor.test.ts` (pieces, saves, odds and set bonuses), `tests/keybinds.test.ts`, `tests/realm-hud.test.ts`,
+  `tests/compass.test.ts`, and `tests/title-clock.test.ts` and `tests/title-land.test.ts` (T-110);
 - the music's step notation and songs (T-089, D-066) in Node: note names to MIDI and Hz; a part of the wrong length
-  refused; holds, chords, accents and drum hits read; swing; for each of the four themes every part fits its section,
+  refused; holds, chords, accents and drum hits read; swing; for each of the six songs every part fits its section,
   every note lies between A1 and D7, every voice plays and every section has a voice, the loop runs 30–150 s, and the
   levels stay low (song gain at most 0.45, notes at most 0.25); `trackFor()` for every kind of place, Aurelheim and a
   boss fight.
@@ -626,13 +630,14 @@ It fails on any `console.error`, uncaught exception, or failed HTTP/network load
 T-082's review and its title lines, against the stand-ins, with step 14 taking 1.7 s of it):
 
 1. The title screen loads cleanly with "Tale of Feiliheim" and its leading menu button (`[data-start]`).
-2. The first Begin opens "Start your adventure" (T-045) without saving; Back returns to Begin; every class changes
+2. The first Begin opens "Create your wanderer" (T-045, T-098) without saving; Back returns to Begin; every class changes
    the preview and each line of its caption, and every appearance control changes the preview and the name its field
    shows (T-051). At `1280×720` every choice shows without scrolling; at `1280×720`, `360×640` and `640×360` the
    altar is scaled by whole pixels (×5 or more on a desktop, ×3 or more elsewhere) and never smoothed, on a phone it
    comes before the classes, and Back and Begin stay on screen. Each size is measured two frames after the resize.
    Begin starts play, and a reload keeps a saved Bulwark's look and six hearts.
 3. Holding `right` for 60 fixed steps via `window.__game` moves the player at least 40 px and resumes the loop.
+   One left click starts one strike, does not use the held item and does not repeat (T-100).
 4. Pressing `M` opens the Map panel (`#g-panel-h`, pausing the loop) and pressing `Esc` closes it and resumes play.
 5. Pressing `Esc` opens the pause menu (stopping the first game's loop and focusing `Resume`), choosing Return to title
    exits to the title screen, and clicking Begin a second time mounts a fresh `Game` instance.
@@ -973,10 +978,10 @@ g.loop.start();                             // hand the clock back
   build with `?opening=force`, which plays it before every start, Continue too. The title's "Watch the opening"
   replays it in any build. Set `yf:sound = 'off'` first in a pane the owner can hear (CLAUDE.md rule 11).
 - **To jump to Aurelheim:**
-  1. In an isolated test save set `g.save.progress.flags.guardian = g.save.progress.flags.maera = true`,
-     then `g.enter('vesper', 'memory', false)` and `g.portalAppearT = 1`.
+  1. In an isolated test save set `guardian`, `maera` and `sorenna` to `true` in `g.save.progress.flags`,
+     then `g.enter('stjernheim', 'memory', false)` and `g.portalAppearT = 1`.
   2. Reset `g.fade = { a: 0, dir: 0, then: null }` and `g.transitioning = false`.
-  3. Call `g.enterAurelheim()`.
+  3. Call `g.enterAurelheim()`. It does nothing while any of the three flags is missing (T-111).
 - **Read state** from `g.player`, `g.area`, `g.foes`, `g.ents`, `g.enter()`, `g.r`, `g.fx`, `g.lighting`, `g.render()`,
   `g.cam`, `g.prev`, `g.look`, `g.near`, `g.fade`, `g.time`, `g.maxHp`, `g.save`, `g.aldric`, `g.defeatSeq`,
   `g.portalAppearT`, `g.clampCam()`, `g.panelKind`, `g.pauseView`, `g.openPause()`, `g.showPause(view)`, `g.reduced`

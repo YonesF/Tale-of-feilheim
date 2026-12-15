@@ -94,7 +94,7 @@ handcrafted dungeon inside the Undercroft; replayable descents move behind the G
 | Lost embers, heart shards, ember vessels | `[PROPOSED]` | [EXPLORATION](design/EXPLORATION.md#what-rewards-curiosity-proposed) | Save v2 |
 | Levels, attributes | `[PROPOSED]`; Q-016 asks to set them aside | [PLAYER_PROGRESSION](design/PLAYER_PROGRESSION.md) | Balance config |
 | Abilities and skill tree | `[PROPOSED]` | [SKILL_TREE](design/SKILL_TREE.md) | Combat, progression |
-| Equipment | `[PROPOSED]` | [WEAPONS_AND_ARMOR](design/WEAPONS_AND_ARMOR.md) | Items, inventory, modifiers |
+| Equipment | Armour `[IMPLEMENTED]` ([T-107](features/T-107-armor.md)); weapons and trinkets `[PROPOSED]` | [WEAPONS_AND_ARMOR](design/WEAPONS_AND_ARMOR.md) | Items, inventory, modifiers |
 | Items and loot | `[PROPOSED]` | [ITEMIZATION_AND_LOOT](design/ITEMIZATION_AND_LOOT.md) | Item data model, seeded RNG *(done, T-011)* |
 | Inventory | `[PROPOSED]` | [INVENTORY_SYSTEM](design/INVENTORY_SYSTEM.md) | Item data model, save, UI components |
 | Merchants and economy | `[PROPOSED]` | [ECONOMY_AND_MERCHANTS](design/ECONOMY_AND_MERCHANTS.md) | Inventory, souls |

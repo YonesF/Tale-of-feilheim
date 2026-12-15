@@ -4,6 +4,10 @@ Single source of truth for item categories, rarity, modifiers, drop sources and 
 
 ## Today `[IMPLEMENTED]`
 
+Armour is the first loot with rarity (T-107, T-108): a newly opened chest or a beaten boss rolls one missing piece from a
+five-rank table in `src/game/data/armor.ts` (`findArmor()`). Rare and better rolls favour the current class. Odds and
+sources: [T-107](../features/T-107-armor.md#sources-and-rarity). Other items have no rarity or modifiers yet.
+
 Drop values live in `src/game/data/drops.ts`, `src/game/data/feilheim.ts` and `src/game/data/aurelheim.ts` (T-004).
 Pickup state, drops (`drop()`, `relicFrom()`), relic grants (`grant()`, `claim()`, `reveal()`), pickup
 updates/rendering/lights and breakable urns (`strikeUrns()`) live in `src/game/systems/pickups.ts` (`Loot`, T-024,

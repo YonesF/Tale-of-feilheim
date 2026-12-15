@@ -22,5 +22,5 @@ takes optional corner clearance. No save or binding changes.
 Run the player tests for turns in both directions, dash timing, air limits, narrow and deep
 overhangs and hit versus miss. Repeat a forward dash jump in the opening area. In Chrome
 the Blade reached 152 px/s, returned to 92 after twelve steps and landed normally.
-Only the walk and jump reversal traces changed in the balance fixture, affecting horizontal
+Only the walk, jump and jump-buffer traces changed in the balance fixture, affecting horizontal
 position, speed and hero drawing. Check controller and touch feel on physical devices during playtesting.

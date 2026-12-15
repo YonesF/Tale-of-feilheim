@@ -171,16 +171,16 @@ the chosen look is kept for this visit. Feature criteria and checks: [T-045](../
 | Use | Font | Token |
 | --- | --- | --- |
 | Display, titles | Jersey 10 (pixel) | `--font-display` |
-
-The title uses an original 480 × 270 dusk scene and a 183 × 44 gilded wordmark (T-090).
-The heading keeps its HTML text. New game or Continue leads in crimson and gold. Diamonds mark
-focus, and the portrait layout places the menu below the keep. Reduced motion hides the embers.
-
 | Labels, buttons, HUD | Pixel Operator (pixel; 400 and 700) | `--font-pixel` |
 | Reading text (dialogue, panels) | Pixel Operator too, since T-070 (D-055); Alegreya Sans still ships for the credits but is unused | `--font-body` |
 
 The sizes are tokens in `src/styles/tokens.css` (`--fs-label` 14 px, `--fs-meta` 15 px, `--fs-h2` clamped 44–64 px,
 and others).
+
+The title shows the living scene of [T-110](../features/T-110-living-title.md) behind the menu; reduced motion holds it
+on one still frame. The 480 × 270 dusk painting and its embers (T-090) are the backdrop if that scene fails. The gilded
+wordmark (T-090) is drawn over either, and the heading keeps its HTML text. New game or Continue leads in crimson and
+gold, diamonds mark focus, and tall screens place the menu below the castle.
 
 ### Components
 

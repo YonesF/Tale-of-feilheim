@@ -4,7 +4,7 @@
 
 - **Task:** T-077 · **Milestone:** M2 · **Priority:** P1
 - **Status:** done 2026-12-13 (uncommitted; the owner commits)
-- **Owning docs:** [Skill tree](../design/SKILL_TREE.md#4-new-abilities-4-implemented-t-077) (the spec, §3 slots, §4
+- **Owning docs:** [Skill tree](../design/SKILL_TREE.md#4-original-tier-four-abilities-4-implemented-t-077) (the spec, §3 slots, §4
   abilities, build order C)
 - **Approval:** [D-058](../DECISION_LOG.md#d-058-growth-by-xp-and-levels-and-the-skill-tree-owner-2026-12-12). This is
   step C of three; step A was T-075 and step B T-076.

@@ -84,7 +84,8 @@ Victory grants 160 XP and one bonus skill point once per save. There is no repea
   Reduced motion freezes decorative cycles. The existing effects bus plays two new inharmonic bells
   in `scripts/sound.ts` under src. Wind continues beneath them.
 - `scripts/measure.ts` sets both unlocks in isolated Aurelheim fixtures. `scripts/perf.ts` enters
-  through the new memory landing. The baseline JSON is unchanged.
+  through the new memory landing. The baseline JSON is unchanged. Since T-111 both also set `sorenna`, and
+  `scripts/perf.ts` goes in from Stjernheim's `memory` landing.
 
 ## Validation
 

@@ -43,7 +43,7 @@ src/main.ts
  │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types), engine/gamepad.ts, systems/widgets.ts
  │       ├─ systems/hud.ts ── data/relics.ts, generated/atlas.ts
  │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts, systems/prompts.ts
- │       ├─ systems/prompts.ts (control names by device; no imports)
+ │       ├─ systems/prompts.ts ── engine/keybinds.ts (control names by device; live key names since T-096)
  │       ├─ systems/widgets.ts (menu list, slider, switch, choice, tabs, focus navigation)
  │       ├─ systems/pause.ts ── scripts/settings.ts, scripts/display.ts (the Display tab's Fullscreen and Resolution, T-083), systems/panels.ts, systems/prompts.ts (types), systems/widgets.ts
  │       ├─ systems/save.ts (Save v2, SaveStore, SaveManager; no top-level browser globals; T-056)
@@ -105,6 +105,11 @@ tests/*.test.ts (incl. rng.test.ts) ── data/*, combat/registry.ts, combat/fo
   `events`; `Game` supplies both and owns the input, sounds and the re-painting.
 - Aurelheim reaches `Game` only through its bundle object and the same `World` API.
 - Area files are pure data builders.
+
+Added by T-085 to T-111, and not drawn in the graph above: `engine/keybinds.ts`; `systems/key-editor.ts`,
+`bag-hero.ts`, `armory.ts`, `compass.ts`, `rites.ts` and `skyworks.ts`; `combat/vesper.ts`, `stars.ts` and
+`sorenna.ts`; the painters `world/fen-art.ts`, `star-art.ts` and `cast-art.ts`; and `src/title-scene/`, which only
+`src/main.ts` imports. What each owns: [TECHNICAL_ARCHITECTURE.md](TECHNICAL_ARCHITECTURE.md#repository-layout).
 
 ## Runtime couplings `[IMPLEMENTED]`
 

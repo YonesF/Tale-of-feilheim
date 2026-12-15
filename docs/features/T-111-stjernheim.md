@@ -9,11 +9,11 @@ scratch with PixelFX, and a boss whose fall opens the portal to Aurelheim. It sh
 An observatory above the clouds. Its wardens stopped the sky so that one golden day would never end; Sorenna, the
 keeper, has not slept since. The realm is 380 × 66 tiles and has no straight road through it:
 
-1. **The Skyquay** (c 0) and **the Falling Field** (c 43): arrival, falling stars, the first trial.
-2. **The Orrery Court** (c 163): the middle. A star chart, a shrine, and the dome's door with three empty sockets.
+1. **The Skyquay** (c 1) and **the Falling Field** (c 28): arrival, falling stars, the first trial.
+2. **The Orrery Court** (c 132): the middle. A star chart, a shrine, and the dome's door with three empty sockets.
 3. **Three wings**, in any order, each with a lens guarded by an elite warden: **the Drifting Isles** above (star
    wells, thin islands), **the Silent Archive** to the east, **the Glass Deeps** below.
-4. **The Zenith Dome** (c 326): opens when all three lenses are lit. Sorenna wakes in it.
+4. **The Zenith Dome** (c 334): opens when all three lenses are lit. Sorenna wakes in it.
 
 Star wells (tap jump in the light to ride it) replace ladders. A fall costs half a heart and returns the wanderer to
 the last firm footing. Every wing has a star gate back to the court.
@@ -32,6 +32,14 @@ the rules of D-017 and R-P4 in spirit and turns the game against its player), an
   catch it before its light is spent. Those beaten stay down until the next visit.
 
 No timers, streaks, paid choices or rewards for leaving and coming back. Nothing found is ever lost.
+
+**What changes and what it pays.** Three elites always guard the lenses. The other three and the Wandering Star are each
+drawn from six places on every arrival from another realm. Once woken, the star runs for 15 s and pays 30 souls. A shard
+drops 4 souls, a newly lit lens 20 souls and a flask. A trial pays 35 souls and an armour roll the first time, then 10
+souls, and a flask both times. XP, once a save: shard 10, lens 30, trial 25.
+
+**Arriving heals.** Coming into Vesperfen or Stjernheim restores full health, removes a held ward or blessing and moves
+the checkpoint. Inside Stjernheim the same happens at every star gate, at the dome's open door and by map travel.
 
 ## Foes (`src/game/data/stjernheim.ts`)
 

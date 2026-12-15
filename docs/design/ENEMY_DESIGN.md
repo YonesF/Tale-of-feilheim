@@ -23,6 +23,10 @@ Single source of truth for the enemy roster, enemy stats and behaviour rules, an
 Values live in `src/game/data/feilheim.ts` and `src/game/data/aurelheim.ts` (moved unchanged in T-004). Damage is 1
 unless stated otherwise.
 
+This table covers the crypt and Aurelheim. The other foes are in their feature docs: the East Road
+([T-099](../features/T-099-long-road.md)), Vesperfen ([T-085](../features/T-085-vesperfen.md)) and Stjernheim
+([T-111](../features/T-111-stjernheim.md)), whose six foes each have an elite form with twice the health.
+
 | Enemy | Realm | HP | Behaviour (states) | Counterplay | Drops |
 | --- | --- | ---: | --- | --- | --- |
 | **Restless Skeleton** | Crypt | 3 | Lies dormant, then rises; can be hit once its bones gather (0.35 s into the rise). Patrols or chases, winds up, lunges, recovers | Strike it while it rises, or after the lunge. Do not stand in its reach (tested) | 3–5 souls, flask 25% |

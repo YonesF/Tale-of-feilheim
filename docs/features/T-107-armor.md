@@ -88,6 +88,9 @@ ranks, the pool includes all missing pieces in the tier. An exhausted tier falls
 if all are exhausted. Existing loot stays intact. The two purchasable grades require
 a second press to pay and equip. No equipment uses backpack capacity.
 
+Stjernheim adds rolls (T-111). At the boss odds: the first win over Sorenna, the star chart's twelfth shard, and a relic
+reward once every relic is held. At the chest odds: the first win of each trial.
+
 ## Implementation and checks
 
 - `src/game/data/armor.ts` owns the catalog, rolls, validation and item effects.

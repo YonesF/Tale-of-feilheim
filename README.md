@@ -1,8 +1,8 @@
 # Tale of Feiliheim
 
 The pixel-art adventure from Yones Feili's portfolio ("Adventure Mode"), as a standalone game.
-You wake in the kingdom of Feilheim, walk its town, descend into the optional Hollow Crypt
-and pass through the golden memory into Realm IV, Aurelheim.
+You wake in the kingdom of Feilheim, walk its town and descend into the Hollow Crypt. From there the way
+leads through Vesperfen (Realm II) and Stjernheim (Realm III) into the golden memory of Aurelheim (Realm IV).
 
 The art is painted by TypeScript scripts, the sound is synthesised with WebAudio, and the game
 runs on a plain Canvas.
@@ -35,6 +35,7 @@ needed, because browsers do not run module scripts from `file://`).
 | `src/scripts/` | Procedural sound effects, achievements, settings storage |
 | `src/content/` | The text the world is built from: profile, projects (quests), journey, skills, arsenal, achievements |
 | `scripts/build-art.ts`, `scripts/art/` | The pixel-art painters. Their output goes to `public/art/` and `src/generated/` |
+| `scripts/bake-*.mjs` | Rebuild the combat effect sheets in `src/game/world/`, by hand, with the PixelFX checkout pinned in `skills-lock.json` at `../pixelfx`. Normal builds use the committed images |
 | `public/assets/` | Images the in-game panels show (portrait, project pictures, logos) and the CV |
 | `tests/` | Node tests for combat, physics and the levels |
 

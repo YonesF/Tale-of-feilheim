@@ -10,6 +10,9 @@ numbers per system live in their own docs: player in [COMBAT_SYSTEM.md](COMBAT_S
 - **Hand-tuned constants** live in deep-frozen tables under `src/game/data/` (TD-002 paid in T-004), pinned by
   `tests/balance.test.ts` and `npm run measure`. There is no difficulty setting. Reduced motion only removes screen
   shake.
+- **Later tables:** `FLOW` in `data/player.ts` (T-095), `data/vesper.ts`, `data/casts.ts` (T-093, T-094), `data/armor.ts`
+  and `data/set-boons.ts` (T-107 to T-109), and `data/stjernheim.ts` (T-111). The armour and set tables are not
+  deep-frozen. Of these, `tests/balance.test.ts` pins only XP values; feature tests cover the behaviour.
 - **Tuning evidence in the code:**
   - King Aldric was tuned with playtest bots playing as a careful player, a masher, an idle player and an evader;
     a careful player reaches his final threshold in about a minute.

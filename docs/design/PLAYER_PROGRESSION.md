@@ -7,7 +7,9 @@ Per-run boons: [ROGUELIKE_SYSTEMS.md](ROGUELIKE_SYSTEMS.md). Currency: [ECONOMY_
 ## Today `[IMPLEMENTED]`
 
 The lasting progression is **four relics**, passive upgrades kept in the save (`relics`), and since T-075 **XP and
-levels** (below). There are no attributes or equipment yet; skill points bank until the tree (T-076) spends them.
+levels** (below). Armour is worn in four slots
+([T-107](../features/T-107-armor.md)), and skill points are spent in the skill tree (T-076). There are no attributes yet.
+Stjernheim's foes pay 5 to 13 XP, its elites 12 to 28, and its shards, lenses and trials 10, 30 and 25 once each (T-111).
 
 | Relic | Effect (code) | Source |
 | --- | --- | --- |

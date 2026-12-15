@@ -12,7 +12,7 @@ Run `npm run art` to bake the HUD images from `scripts/art/realm-hud.ts` and
 `scripts/art/hud-scenes.ts`. The crest is 29 × 32, the frame 23 × 23 with ten-pixel
 slices and the heart strip 33 × 10. The main atlas is unchanged.
 
-The 94 × 810 panorama strip has 30 rows of 94 × 27. The Awakening Grounds keeps
+The 94 × 1026 panorama strip has 38 rows of 94 × 27, the last eight for Stjernheim (T-111). The Awakening Grounds keeps
 its original sunset and serves as the fallback. Add new names to
 `src/game/data/hud-scenes.ts` and paint their landmarks in the corresponding switch.
 `GameUI.setArea` updates the CSS row only on a title change, including region boxes

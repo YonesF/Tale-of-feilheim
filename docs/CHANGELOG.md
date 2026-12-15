@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-15 · Documentation brought up to date
+
+- An audit compared every change from T-085 to T-111 and the remade opening film with these docs. It corrected what had
+  gone out of date, such as "there is no equipment", the armour's sources, the test guide and the module lists.
+- `tests/balance-baseline.json` had been re-recorded without an entry here: T-095's faster turns changed the hero's
+  position, speed and drawing in the `walk`, `jump` and `jumpBuffer` traces, and the larger atlas of T-093 and T-094
+  changed two hurt-flash hashes.
+- What the audit found but did not change is proposed in [CURRENT_TASKS.md](CURRENT_TASKS.md) as T-112.
+
 ## 2026-12-15 · Stjernheim (T-111, D-089)
 
 A new realm above the clouds lies between Vesperfen and Aurelheim. Cross the Falling Field, light three lenses in any

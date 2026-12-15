@@ -65,7 +65,7 @@ starting point is [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 | Main menu | `[IMPLEMENTED]` (`index.html`, `src/main.ts`, `systems/title.ts`; T-047, D-037) | M2: save slots |
 | XP and levels | `[IMPLEMENTED]` (`data/xp.ts`, `systems/growth.ts`, T-075, D-058): XP, levels to 30, skill points banked, the level-up and the HUD's XP bar; spent in the tree since T-076 | — |
 | Items, inventory, merchants, upgrades, quests | Missing | M2's second stage |
-| Skills, attributes, crafting | `[PARTIAL]`: one signature skill per class (`data/skills.ts`, `systems/skills.ts`, T-048, D-039); the skill tree (T-076, T-077, D-058: all 32 nodes working, the four new abilities, two slots, respec at shrines); crafting is in the row on digging and building | T-079, the fight-time bot pass with the abilities; the Archivist's respec |
+| Skills, attributes, crafting | `[PARTIAL]`: one signature skill per class (`data/skills.ts`, `systems/skills.ts`, T-048, D-039); the skill tree (T-076, T-077, T-093, T-094; D-058, D-071, D-072: all 40 nodes working, 16 slottable actions, two slots, respec at shrines); crafting is in the row on digging and building | T-079, the fight-time bot pass with the abilities; the Archivist's respec |
 
 ## Last verification
 

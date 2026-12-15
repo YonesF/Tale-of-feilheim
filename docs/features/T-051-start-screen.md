@@ -4,7 +4,7 @@
 
 - **Task:** T-051 · **Milestone:** M1 · **Priority:** P2
 - **Status:** done 2026-12-12
-- **Owning doc:** [UI and UX guidelines](../production/UI_UX_GUIDELINES.md#start-your-adventure-t-045-d-036)
+- **Owning doc:** [UI and UX guidelines](../production/UI_UX_GUIDELINES.md#create-your-wanderer-t-098-d-076)
 - **Approval:** on 2026-12-12 the owner called the "Start your adventure" screen not good and asked for it to be clean,
   with a dark fantasy look; a quiz settled the layout, the frame, the choices and the text
   ([D-042](../DECISION_LOG.md#d-042-start-your-adventure-redrawn-in-pixels-t-051)).

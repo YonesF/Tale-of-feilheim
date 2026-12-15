@@ -9,7 +9,8 @@ Single source of truth for sound effects, music, ambience and audio settings.
   - `src/scripts/sound.ts` owns one `AudioContext`, created on first use. Three buses (`music`, `effects`, `ambience`)
     feed one `master` gain. Each gain is `(percent / 100)²`, and master's is also × 0.6, so 100 % keeps the old level.
     Changes glide over 20 ms. There's also a shared noise buffer.
-  - `sfx(name)` plays one of 42 named effects:
+  - `sfx(name)` plays one of 56 named effects. The table lists the first 42; Vesperfen added `bellChain`,
+    `answerBell`, `undertow`, `deepBell` and `reedBell`, and Stjernheim reuses `answerBell` and `undertow`:
 
   | Group | Effects |
   | --- | --- |
@@ -29,6 +30,7 @@ Single source of truth for sound effects, music, ambience and audio settings.
   | Realm I below (the crypt, the Undercroft, the well) | The same theme from below: slower, muffled, sparser, more reverb, about 51 s |
   | Realm II, Vesperfen | *Bells Beneath the Flood*: drowned bells, a far choir, drips and a glassy whistle in B minor, about 120 s; in B minor and G so it sits with Vesperfen's bell effects |
   | Realm III, Stjernheim | *The Day That Would Not End*: a turning harp and glass in D with a raised fourth, at 72 beats a minute (T-111) |
+  | The bag | *Where the Lantern Rests* (T-102): felt piano, choir and harp at 60 beats a minute, an 80 s loop; the area's theme returns when the bag closes |
   | Realm IV, Aurelheim | Its own score: `AurelheimAudio` (`src/game/aurelheim/audio.ts`) in six moods (`peaceful`, `tension`, `boss1`, `boss2`, `defeat`, `silent`) that follow the story beats |
   | A boss fight (the Guardian, Maera, Sorenna) | No theme, so the telegraphs stay clear; it returns when the fight ends |
 

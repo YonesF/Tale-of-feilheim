@@ -29,6 +29,11 @@ T-006, D-026). Player health, ward, invulnerability, stun, flash, death state, `
 | `coyote` | 0.1 s | Grace period to jump after leaving a ledge |
 | `buffer` | 0.12 s | A jump pressed this early before landing still happens |
 
+`FLOW` in the same file (T-095) brakes a reversal at 2100 px/s² on the ground and 1500 in the air, clears up to 3 px of
+ceiling corner while rising, and adds 60 px/s to a forward jump out of a ground dash. The skill tree has 16 slottable
+actions (T-077, T-093, T-094). Armour and full sets change hearts, speed, damage, cooldowns and the dash
+([T-107](../features/T-107-armor.md)).
+
 The body is 10×22 px. Its hurt box is inset by 1 px at the sides and 3 px at the top.
 
 ### Blade (`BLADE` in `src/game/data/player.ts`)

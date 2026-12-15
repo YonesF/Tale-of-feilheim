@@ -6,8 +6,13 @@ Single source of truth for equipment slots, weapon families and armour. Rarity, 
 
 ## Today `[IMPLEMENTED]`
 
-There is no equipment. The wanderer carries one implicit blade with fixed timings (a 30×27 px box, 1 damage; see
-[COMBAT_SYSTEM.md](COMBAT_SYSTEM.md)). Relics are the only "gear".
+Since T-107 (D-085 to D-087) the hero wears a helmet, chestplate, leggings and boots, drawn on the sprite: 20 suits of four
+pieces, five for each class from Common to Legendary. Any class can wear any piece. Four matching pieces give a set
+bonus, and the legendary suits add a power to skill casts. Numbers, drops and prices:
+[T-107](../features/T-107-armor.md). This replaces the single body slot proposed below.
+
+There are still no weapon items or trinkets. The wanderer carries one implicit blade with fixed timings (a 30×27 px box, 1 damage; see
+[COMBAT_SYSTEM.md](COMBAT_SYSTEM.md)).
 
 The Blacksmith in Feilheim opens the "arsenal" panel, which lists the developer's tools (portfolio content,
 `src/content/arsenal.ts`). The item icons drawn for that panel (`scripts/art/items.ts`) are technology artifacts, not

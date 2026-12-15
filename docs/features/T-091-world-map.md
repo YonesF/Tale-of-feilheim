@@ -118,3 +118,9 @@ One screen, nothing to scroll, at every size the smoke test checks (1280 × 600 
   gamepad.
 - A browser that kills the tab without a `pagehide` loses a discovery made since the last save; the next visit finds
   it again.
+
+## Since then
+
+T-099 and T-111 grew the atlas to 44 markers. Stjernheim lies over the Northern Crags and, like the Undercroft, places its
+markers by row as well as column. Each of its shrines shows once it has been rested at. The next step is now the Guardian,
+Maera, Sorenna, then King Aldric.
