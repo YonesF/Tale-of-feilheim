@@ -12,6 +12,8 @@
 export type TrackId = 'inventory' | 'tavern' | 'feilheim' | 'feilheim-below' | 'vesperfen' | 'stjernheim';
 
 export type Instrument =
+  | 'cittern'
+  | 'viol'
   | 'felt'
   | 'lute'
   | 'harp'
