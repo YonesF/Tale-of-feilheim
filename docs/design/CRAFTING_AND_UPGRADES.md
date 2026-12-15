@@ -8,8 +8,8 @@ Single source of truth for upgrading gear, enchanting, crafting and salvaging. C
 Crafting by hand, since T-055 (D-048): the bag makes a stone pick from 3 sticks and 3 stones, and 2 planks from a
 stick (`src/game/systems/craft.ts`, [DIGGING_AND_BUILDING.md](DIGGING_AND_BUILDING.md)). The owner's direction is that
 tools, blocks and items are made from gathered materials, and rare weapons are found in dungeons. Benches and more
-recipes are T-063. Gear is not upgraded yet: the Blacksmith NPC exists in Feilheim (at the `smith` landmark), but only
-opens the portfolio arsenal panel, and relics cannot be improved.
+recipes are T-063. [Gate town smiths](../features/T-113-gate-towns.md) sell picks and four
+permanent character upgrades for souls. Relic enhancement is still proposed.
 
 Since T-065 (D-050) the recipes are data in the item catalogue (`CATALOGUE_RECIPES` in `src/game/data/catalogue.ts`,
 [feature doc](../features/T-065-item-catalogue.md)): 324 recipes, 3 by hand, 249 at a workbench, 6 at a furnace and 66
