@@ -203,6 +203,14 @@ test('usePads: frames go to the newest listener only, a held press never reaches
     assert.deepEqual([...got.game.at(-1)!.pressed], ['a']);
     assert.equal(got.title.length, 1, 'the title stays deaf under the game');
 
+    // A browser tab that stood still hears the first press on the way back. Only the desktop game waits a moment (T-130).
+    pads = [pad([])];
+    flush();
+    now += 5000;
+    pads = [pad(['a'])];
+    flush();
+    assert.deepEqual([...got.game.at(-1)!.pressed], ['a']);
+
     // The game ends with A still down (Return to title by A): the title hears frames but no new press.
     game.abort();
     flush();
