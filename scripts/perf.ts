@@ -284,14 +284,15 @@ const HARNESS = String.raw`(async () => {
       // Blows until it crosses into phase two and roars, as in play.
       for (let i = 0; i < 400 && !boss.phase2 && !boss.dead; i++) boss.hit(1, 1, g.api);
       if (!boss.phase2 || boss.dead) throw new Error('guardian: phase two did not start');
-      bot = patrol(120 * T, 143 * T);
+      const [gEnt, gExit] = g.area.arena.gates;
+      bot = patrol((gEnt + 2) * T, (gExit - 2) * T);
       const attacks = windUps(boss);
       watch = (seen) => {
         attacks(seen);
         most(seen, 'shockwaves', g.bossArena.shocks.length);
         if (g.bossArena.arena !== 'fight') return 'the fight ended (' + g.bossArena.arena + ')';
         if (!boss.phase2 || boss.dead) return 'the Guardian left phase two';
-        if (!inside(118 * T, 145 * T)) return 'left the arena (x ' + Math.round(centre()) + ')';
+        if (!inside(gEnt * T, gExit * T)) return 'left the arena (x ' + Math.round(centre()) + ')';
         return playing();
       };
       need = { attacks: 2 };
