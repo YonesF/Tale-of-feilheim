@@ -5,6 +5,10 @@
  * No browser globals at import time; no runtime imports from Aurelheim or
  * world/areas.ts; offscreen canvases are created via host.createCanvas().
  */
+import { drawKeeper } from '../world/keeper-art.ts';
+import { drawRoom } from '../world/room-art.ts';
+import { drawHaven } from '../world/haven-art.ts';
+import { isHaven } from '../world/havens.ts';
 import { drawSkillCast } from '../world/cast-art.ts';
 import { FRAMES } from '../../generated/atlas.ts';
 import { DIG_ART } from '../../generated/dig.ts';
@@ -135,6 +139,7 @@ export interface WorldRendererDeps {
 
 /** Live read-only state getters and canvas factory provided by Game (stubbed in Node tests). */
 export interface WorldRendererHost {
+  readonly lamps?:number;
   readonly area: AreaDef | undefined;
   readonly ents: readonly RenderEntity[];
   readonly foes: readonly Foe[];
@@ -953,6 +958,10 @@ export class WorldRenderer {
       case 'crow': {
         const frame = Math.floor(t * 1.6 + e.phase) % 2;
         const faceLeft = e.kind === 'npc' ? this.body.x + this.body.w / 2 < e.x : Boolean(e.flip);
+        if (e.kind === 'npc' && this.host.area?.counter) {
+          drawKeeper(this.r.ctx,this.host.area.counter,x,y,this.host.reduced?0:t,faceLeft);
+          return;
+        }
         this.r.drawFeet(`${e.sprite}.${frame}`, x, y, e.kind === 'npc' ? faceLeft : false);
         return;
       }
@@ -1139,7 +1148,9 @@ export class WorldRenderer {
     const reduced = this.host.reduced;
 
     const scene = this.starScene(area);
-    if (scene) drawStarSky(this.r, camX, camY, reduced ? 0 : t);
+    if (area.counter) drawRoom(ctx,area.counter,camX,camY,reduced?0:t,this.host.lamps??0);
+    else if (isHaven(area.id)) drawHaven(ctx,area.id,camX,camY,reduced?0:t,this.host.lamps??0);
+    else if (scene) drawStarSky(this.r, camX, camY, reduced ? 0 : t);
     else if (area.id === 'vesper') drawFen(this.r, this.img.vesper, camX, camY, reduced ? 0 : t);
     else if (isAu) au!.drawBackdrop(this.r, au!.images, camX, camY, t, reduced);
     else if (area.outdoor) this.drawOutdoorBackdrop(camX, camY);
@@ -1153,7 +1164,7 @@ export class WorldRenderer {
     if (scene) {
       drawStarStone(this.r, area, camX, camY);
       drawStarWorks(this.r, scene, camX, camY);
-    } else if (area.id !== 'vesper') this.drawChunks('fore', camX, camY);
+    } else if (!area.counter && area.id !== 'vesper') this.drawChunks('fore', camX, camY);
     if (isAu) au!.drawDynamicTiles(this.r, area, camX, camY, t, reduced, this.host.auBarricades, this.host.auTimedGate, this.bossArena.gates);
     else if (!scene) this.drawDynamicTiles(camX, camY);
     for (const e of ents) if (!e.back) this.drawEnt(e, camX, camY, t);
@@ -1233,7 +1244,7 @@ export class WorldRenderer {
     const near = this.host.near;
     if (near && !this.host.uiBusy) {
       const bob = Math.round(Math.sin(t * 5) * 1.5);
-      const top = near.kind === 'door' ? near.y - 42 : near.y - near.h - 6;
+      const top = near.kind === 'door' ? near.y - 42 : area.counter ? near.y - 47 : near.y - near.h - 6;
       if (this.host.usingPad) ctx.drawImage(this.img.padPrompt, Math.round(near.x - 4 - camX), Math.round(top - 9 + bob - camY));
       else this.r.draw(this.host.isTouch ? 'prompt.0' : 'prompt.1', near.x - 4 - camX, top - 9 + bob - camY);
     }
