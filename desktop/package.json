@@ -1,0 +1,9 @@
+{
+  "name": "tale-of-feiliheim-desktop",
+  "productName": "Tale of Feiliheim",
+  "version": "0.1.2",
+  "private": true,
+  "description": "Tale of Feiliheim",
+  "author": "Yones Feili",
+  "main": "main.cjs"
+}
