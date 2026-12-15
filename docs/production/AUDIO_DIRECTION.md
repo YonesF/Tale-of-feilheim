@@ -25,7 +25,7 @@ Single source of truth for sound effects, music, ambience and audio settings.
 
   | Where | Theme |
   | --- | --- |
-  | The title and its menus | *The Last Lantern*: a tavern jig in D minor (fiddle hook, lute, frame drum, hurdy-gurdy drone, a whistle turn to F, a low-string stomp), about 43 s a loop |
+  | The title and its menus | *The Crow & Crown*, an original E-minor tavern dance with cittern, bowed viol, whistle and frame drum in 6/8. One loop lasts 80 s |
   | Realm I above ground (town, rooms, the Wildlands) | *Embers of Feilheim*: a slow waltz in A minor (low whistle, harp, cello, a far bell), about 60 s |
   | Realm I below (the crypt, the Undercroft, the well) | The same theme from below: slower, muffled, sparser, more reverb, about 51 s |
   | Realm II, Vesperfen | *Bells Beneath the Flood*: drowned bells, a far choir, drips and a glassy whistle in B minor, about 120 s; in B minor and G so it sits with Vesperfen's bell effects |
@@ -35,7 +35,7 @@ Single source of truth for sound effects, music, ambience and audio settings.
   | A boss fight (the Guardian, Maera, Sorenna) | No theme, so the telegraphs stay clear; it returns when the fight ends |
 
   Levels, measured offline at master and music 100%: the realm themes average about −37 to −39 dBFS, the tavern
-  theme −32 dBFS; nothing clips. The title's theme waits for the first click or key (the browser's rule).
+  theme about −37 dBFS; nothing clips. The title's theme waits for the first click or key (the browser's rule).
 - **Settings:** four volume sliders (`master`, `music`, `effects`, `ambience`, default 100%) in the pause menu's
   Settings → Sound tab, persisted in `yf:settings` through the storage adapter (`src/scripts/settings.ts`, D-034).
   Master `0` is mute. `yf:sound` is now only a legacy mute request: `'off'` stops new sounds at once (wind that is
