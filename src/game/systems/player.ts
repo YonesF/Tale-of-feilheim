@@ -370,6 +370,7 @@ export class PlayerController {
     locked: boolean,
     stunned: boolean,
     dying: boolean,
+    aim = 0,
   ): void {
     const p = this.body;
     if (!locked && !stunned) {
@@ -399,11 +400,14 @@ export class PlayerController {
     const moving = this.phantomMoving || this.skill?.id === 'shield-bash' || (this.skill?.id === 'iron-gyre' && this.skill.t < IRON_GYRE.dashFrom);
     // One skill in flight at a time; a press of either slot waits in its buffer until the wanderer is free.
     const free = canAct && !this.skill && !this.dash;
+    const direction = aim || move || this.facing;
+    if (free && !this.atk && aim) this.facing = aim;
+    if (canAct && aim && this.skill?.id === 'warding-bell') this.facing = this.skill.dir = aim;
     if (canAct && this.dashBuffer > 0 && !this.dash && !moving && this.dashCd <= 0 && (p.grounded || this.airDash || this.airExtra > 0)) this.startDash(move || this.facing);
-    else if (free && skillId && this.skillBuffer > 0 && (this.cds[skillId] ?? 0) <= 0) this.startSkill(skillId, move || this.facing, 0);
-    else if (free && skill2Id && this.skillBuffer2 > 0 && (this.cds[skill2Id] ?? 0) <= 0) this.startSkill(skill2Id, move || this.facing, 1);
+    else if (free && skillId && this.skillBuffer > 0 && (this.cds[skillId] ?? 0) <= 0) this.startSkill(skillId, direction, 0);
+    else if (free && skill2Id && this.skillBuffer2 > 0 && (this.cds[skill2Id] ?? 0) <= 0) this.startSkill(skill2Id, direction, 1);
     else if (canAct && this.atkBuffer > 0 && !this.dash && !this.skill && (!this.atk || this.atk.t >= BLADE.chainAt)) {
-      if (move) this.facing = move;
+      this.facing = direction;
       this.startAttack();
     }
 
@@ -470,9 +474,9 @@ export class PlayerController {
         }
         p.vx += move * PHYS.accel * control * drive;
         p.vx = Math.max(-cap, Math.min(cap, p.vx));
-        if (!this.atk && !s) this.facing = move;
+        if (!this.atk && !s) this.facing = direction;
         // Warding Bell (T-077): planted, but the wanderer can turn.
-        else if (s?.id === 'warding-bell') this.facing = s.dir = move;
+        else if (s?.id === 'warding-bell') this.facing = s.dir = direction;
       } else {
         const d = PHYS.decel * sdt * (p.grounded ? 1 : PLAYER_MOVEMENT.airDecelFactor);
         p.vx = Math.abs(p.vx) <= d ? 0 : p.vx - Math.sign(p.vx) * d;
