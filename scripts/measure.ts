@@ -1972,11 +1972,11 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         for (let i = 0; i < 22; i++) stepCombatFrame(playerEdges);
         g.input.down.clear();
 
-        // 2d. Area change through a real door (kingdom -> crypt) while dashCd, dashShield, buffers and hurtFlash are running
-        resetCombatSeg(0xc204, { area: 'kingdom', spawn: 'start', relics: ['phantom-sigil'] });
+        // 2d. Area change through a real door (Hartgate -> crypt) while dashCd, dashShield, buffers and hurtFlash are running
+        resetCombatSeg(0xc204, { area: 'hartgate', spawn: 'return', relics: ['phantom-sigil'] });
         g.foes = [];
         const door = g.ents.find((e) => e.kind === 'door' && e.to?.area === 'crypt');
-        if (!door) throw new Error('combatTrace: crypt door not found in kingdom');
+        if (!door) throw new Error('combatTrace: crypt door not found in Hartgate');
         placePlayer(door.x - g.player.w / 2);
         // Step 1 frame so g.near picks up the door, then press interact to begin fade-out.
         stepCombatFrame(playerEdges);
