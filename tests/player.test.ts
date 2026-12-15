@@ -102,7 +102,7 @@ interface Rig {
   sfxLog: Sfx[];
   dustCount: number;
   dashBurstCount: number;
-  step(opts?: { locked?: boolean; stunned?: boolean; dying?: boolean; nearPresent?: boolean }): void;
+  step(opts?: { aim?: number; locked?: boolean; stunned?: boolean; dying?: boolean; nearPresent?: boolean }): void;
 }
 
 function makeRig(opts?: {
@@ -171,7 +171,7 @@ function makeRig(opts?: {
         if (inp.isDown('left')) move -= 1;
         if (inp.isDown('right')) move += 1;
       }
-      pc.stepMovement(DT, map, inp, move, nearPresent, locked, stunned, dying);
+      pc.stepMovement(DT, map, inp, move, nearPresent, locked, stunned, dying, stepOpts.aim);
       if (pc.advanceSwing(DT)) pc.finishSwingIfDone();
       pc.ageGhosts(DT);
       pc.updateAnimation(DT, stunned, dying, 0, false);
@@ -535,4 +535,31 @@ test('only a connected swing restores stride during recovery', () => {
     assert.ok(r.pc.atk);
     assert.equal(r.body.vx > PHYS.run * .6, struck);
   }
+});
+
+test('cursor turns an idle player, allows backpedalling and commits the swing to its original side', () => {
+  const { pc, body, inp, step } = makeRig();
+  step({ aim: -1 });
+  assert.equal(pc.facing, -1);
+  inp.down.add('right');
+  step({ aim: -1 });
+  assert.ok(body.vx > 0);
+  assert.equal(pc.facing, -1);
+  inp.pressed.add('attack');
+  step({ aim: -1 });
+  assert.equal(pc.atk?.dir, -1);
+  step({ aim: 1 });
+  assert.equal(pc.facing, -1);
+  for (let i = 0; i < 45; i++) step();
+  assert.equal(pc.facing, 1);
+});
+
+test('movement directs a dash even when aiming back, and locked poses ignore the cursor', () => {
+  const { pc, inp, step } = makeRig();
+  step({ aim: -1, locked: true });
+  assert.equal(pc.facing, 1);
+  inp.down.add('right');
+  inp.pressed.add('dash');
+  step({ aim: -1 });
+  assert.equal(pc.dash?.dir, 1);
 });
