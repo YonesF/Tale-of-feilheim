@@ -15,6 +15,21 @@ export const art = {
     "w": 480,
     "h": 270
   },
+  "menu-play": {
+    "url": "./art/menu-play.png?v=186240aa",
+    "w": 161,
+    "h": 29
+  },
+  "menu-iron": {
+    "url": "./art/menu-iron.png?v=09719c67",
+    "w": 161,
+    "h": 25
+  },
+  "menu-lit": {
+    "url": "./art/menu-lit.png?v=f3250144",
+    "w": 161,
+    "h": 25
+  },
   "vesper": {
     "url": "./art/vesper.png?v=24eddf56",
     "w": 1920,
