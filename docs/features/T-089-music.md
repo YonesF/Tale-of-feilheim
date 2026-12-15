@@ -24,7 +24,7 @@ licences):
 
 | Theme | Where | Music |
 | --- | --- | --- |
-| **The Last Lantern** | The title and its menus (the creator included) | A tavern jig in D minor, 6/8 at 108: a fiddle hook (bars 1 and 5 the same) over lute, upright bass, frame drum and a hurdy-gurdy drone; the whistle doubles the hook, then leads a turn to F major with a second fiddle a third under it; a four-bar stomp on the low strings closes each loop. About 43 s a loop |
+| **The Crow & Crown** | Title and creator | E minor in 6/8 at 96 dotted quarters per minute. A paired-course cittern passes the hook to a viol, then a whistle leads a reel in G. A quiet bridge and ensemble reprise lead back to the opening. 80 seconds (T-119) |
 | **Embers of Feilheim** | Realm I above ground: the town, its rooms, the Wildlands | A slow waltz in A minor at 84: a low whistle over a harp's turning arpeggio and a cello holding each root, a far bell; the second verse goes to a bowed voice an octave down; a lift through F and G to the high A. About 60 s |
 | **Embers of Feilheim, from below** | The crypt, the Undercroft, the well | The same tune slower (70), muffled (low-pass 1.5 kHz), with more reverb: a sparse harp, cello, a low drone, the whistle only for the lift. About 51 s |
 | **The Day That Would Not End** | Realm III, Stjernheim (T-111) | D with a raised fourth at 72: a turning harp over glass, for a sky that stands still |
@@ -34,10 +34,10 @@ licences):
 - **Boss fights** (`bossArena.arena === 'fight'`: the Guardian, Maera, Sorenna) have no theme under them, so the telegraphs
   stay clear; it comes back when the fight ends.
 - **The opening film** plays without the tavern theme (the film has its own score); the game's theme starts after it.
-- **Low volume:** each theme's level is set in its song (`gain` 0.36 to 0.42, notes at most 0.25) and goes through the
+- **Low volume:** each theme's level is set in its song (`gain` 0.34 to 0.45, notes at most 0.25) and goes through the
   `music` slider. Measured offline at master and music 100%: the realm themes average −37 to −39 dBFS (peaks −23 to
-  −25), the tavern −32 dBFS (peaks −16). No sample clips.
-- **Crossfades:** a change of place fades the old theme out over 1.6 s and the new one in over 2.2 s; the same theme
+  −25), the tavern −36.6 dBFS (peak −18.1). No sample clips.
+- **Crossfades:** a change of place fades the old theme out over 1.6 s and the new one in over 2.2 s (the title rises in 0.52 s), the same theme
   carries on through doors that keep the realm.
 
 ## 3. How it works
@@ -74,7 +74,7 @@ licences):
 
 ## 5. Not verified
 
-- `[VALIDATE]` **No one has listened.** The test browsers are muted; whether the tavern theme is catchy, the realm
+- `[VALIDATE]` **Review on speakers.** The test browsers are muted; whether the tavern theme is catchy, the realm
   themes fit, and the levels sit right under effects and the wind is for the owner's ear (the listening check in
   [AUDIO_DIRECTION.md](../production/AUDIO_DIRECTION.md#listening-check-validate)).
 - `[VALIDATE]` The synthesis's cost on a weak machine (perf runs muted); Firefox and Safari.
@@ -82,5 +82,5 @@ licences):
 ## Since then
 
 T-102 added a thirteenth instrument, a felt piano, and the bag's own theme at gain 0.44, so song gains run from 0.34 to
-0.44. Opening or closing the bag fades the old theme out over 0.85 s and the new one in over 0.72 s, and the area's theme
+0.44 before T-119. Opening or closing the bag fades the old theme out over 0.85 s and the new one in over 0.72 s, and the area's theme
 resumes at the start of the bar it left. T-111 added Stjernheim's theme, the sixth song.
