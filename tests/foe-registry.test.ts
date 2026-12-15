@@ -9,6 +9,7 @@ import { registerHooks } from 'node:module';
 import { deepFreeze } from '../src/game/data/freeze.ts';
 import { CROW } from '../src/game/data/feilheim.ts';
 import { FEILHEIM_FOES, Foe } from '../src/game/combat/foes.ts';
+import { CRYPT_NEW_FOES } from '../src/game/combat/crypt-foes.ts';
 import { ROAD_FOES } from '../src/game/combat/road.ts';
 import { SINGERS } from '../src/game/combat/vesper.ts';
 import { STAR_FOES } from '../src/game/combat/stars.ts';
@@ -51,6 +52,7 @@ async function loadAllAreas(): Promise<AreaDef[]> {
 
 test('every foe placed in any Feilheim or Aurelheim area has a registry entry', async () => {
   const registry = new FoeRegistry(FEILHEIM_FOES);
+  registry.registerAll(CRYPT_NEW_FOES);
   registry.registerAll(AURELHEIM_FOES);
   registry.registerAll(SINGERS);
   registry.registerAll(ROAD_FOES);
@@ -68,7 +70,7 @@ test('every foe placed in any Feilheim or Aurelheim area has a registry entry', 
       placedKinds.add(ent.foe);
     }
   }
-  const expectedKinds = ['skeleton', 'crow', 'guardian', 'dummy', 'rsword', 'rsent', 'rarch', 'rchamp', 'aldric'];
+  const expectedKinds = ['skeleton', 'crow', 'ashen-acolyte', 'crypt-wraith', 'oathbound', 'guardian', 'dummy', 'rsword', 'rsent', 'rarch', 'rchamp', 'aldric'];
   for (const kind of expectedKinds) {
     assert.ok(placedKinds.has(kind), `expected known foe kind "${kind}" to be placed in at least one area`);
   }
@@ -76,9 +78,10 @@ test('every foe placed in any Feilheim or Aurelheim area has a registry entry', 
 
 test('every realm entry creates a foe whose kind matches its def and honours spawn context', () => {
   const registry = new FoeRegistry(FEILHEIM_FOES);
+  registry.registerAll(CRYPT_NEW_FOES);
   registry.registerAll(AURELHEIM_FOES);
 
-  for (const entry of [...FEILHEIM_FOES, ...AURELHEIM_FOES]) {
+  for (const entry of [...FEILHEIM_FOES, ...CRYPT_NEW_FOES, ...AURELHEIM_FOES]) {
     assert.deepEqual(Object.keys(entry.def), ['kind'], `entry def for "${entry.def.kind}" holds only kind`);
     const foe = registry.spawn(entry.def.kind, 320, 192, DEFAULT_CTX);
     assert.ok(foe instanceof Foe, `entry "${entry.def.kind}" must create a Foe`);
@@ -167,9 +170,22 @@ test('a new foe registers with only its own class, data and entry', () => {
 });
 
 test("spawning rolls each foe's start from ctx.rng in order, never from Math.random()", () => {
-  const registry = new FoeRegistry([...FEILHEIM_FOES, ...AURELHEIM_FOES]);
+  const registry = new FoeRegistry([...FEILHEIM_FOES, ...CRYPT_NEW_FOES, ...AURELHEIM_FOES]);
   // Every foe rolls its idle phase first; a skeleton then rolls its facing and a crow its first wait.
-  const expected: Record<string, number> = { skeleton: 2, crow: 2, guardian: 1, dummy: 1, rsword: 1, rsent: 1, rarch: 1, rchamp: 1, aldric: 1 };
+  const expected: Record<string, number> = {
+    skeleton: 2,
+    crow: 2,
+    'ashen-acolyte': 1,
+    'crypt-wraith': 1,
+    oathbound: 1,
+    guardian: 1,
+    dummy: 1,
+    rsword: 1,
+    rsent: 1,
+    rarch: 1,
+    rchamp: 1,
+    aldric: 1,
+  };
   assert.deepEqual(registry.kinds().sort(), Object.keys(expected).sort(), 'every registered kind is covered');
   const origRandom = Math.random;
   Math.random = () => {
