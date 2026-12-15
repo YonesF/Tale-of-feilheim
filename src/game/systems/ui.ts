@@ -1,6 +1,7 @@
 /** DOM layer of Adventure Mode: HUD, dialogue box, panels, touch controls. */
 import { bearing, compassRow, nearestMark, type Waymark } from './compass.ts';
 import { hudSceneRow } from '../data/hud-scenes.ts';
+import { touchButtons } from '../../scripts/desktop.ts';
 import { sfx } from '../../scripts/sound.ts';
 import type { Input } from '../engine/core.ts';
 import { PAD, type PadFrame } from '../engine/gamepad.ts';
@@ -161,8 +162,7 @@ export class GameUI {
     this.dialogue.addEventListener('click', () => this.advance(), { signal });
 
     // Touch controls for coarse pointers.
-    const coarse = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-    if (coarse) {
+    if (touchButtons()) {
       this.touch.hidden = false;
       root.classList.add('has-touch');
     }
