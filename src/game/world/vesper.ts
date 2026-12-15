@@ -1,7 +1,13 @@
+import { isHaven } from './havens.ts';
 import { FEN } from '../data/vesper.ts';
 import type { AreaDef, AreaId, EntityDef } from './types.ts';
 
 export function unlocked(id: AreaId, flags: Readonly<Record<string, boolean>>): boolean {
+  const town=id.split('.')[0];
+  if(isHaven(town)) id=town;
+  if (id === 'lastbell') id = 'vesper';
+  if (id === 'meridian') id = 'stjernheim';
+  if (id === 'vigil') id = 'aurelheim';
   if (id === 'vesper') return !!flags.guardian;
   if (id === 'stjernheim') return !!flags.guardian && !!flags.maera;
   // The golden memory waits beyond the stopped sky: Sorenna's fall opens it.
@@ -42,8 +48,8 @@ export function vesper(): AreaDef {
       kind: 'door',
       ...at(2),
       sprite: 'prop.door',
-      verb: 'Return to the Crypt',
-      to: { area: 'crypt', spawn: 'portal' },
+      verb: 'Return to Lastbell Wharf',
+      to: { area: 'lastbell', spawn: 'return' },
     },
     {
       kind: 'sign',
