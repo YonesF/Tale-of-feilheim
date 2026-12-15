@@ -354,9 +354,10 @@ test('cellOfTile() maps every legend character across all four themes and build(
   const unbeatenCols = BASELINE.browser.areaTrace.builds.cryptUnbeaten.split('|');
   const beatenCols = BASELINE.browser.areaTrace.builds.cryptBeaten.split('|');
 
-  const cRig = makeRig({ ossuary: false, closedGates: [145] });
+  const [gEnt, gExit] = cryptDef.arena!.gates;
+  const cRig = makeRig({ ossuary: false, closedGates: [gExit] });
   cRig.grid.build(cryptDef);
-  assert.equal(cRig.grid.map.cols, 160);
+  assert.equal(cRig.grid.map.cols, 288);
   assert.equal(cRig.grid.map.rows, 15);
   assert.equal(cRig.grid.dyn.length, parseCountedHash(unbeatenCols[2]));
   assert.equal(cRig.grid.rims.length, parseCountedHash(unbeatenCols[3]));
@@ -366,8 +367,8 @@ test('cellOfTile() maps every legend character across all four themes and build(
     [3, 4, 5].map((r) => cRig.grid.map.cell(103, r)),
     [Cell.Solid, Cell.Solid, Cell.Solid],
   );
-  assert.equal(cRig.grid.map.cell(118, 8), Cell.Air);
-  assert.equal(cRig.grid.map.cell(145, 8), Cell.Solid);
+  assert.equal(cRig.grid.map.cell(gEnt, 8), Cell.Air);
+  assert.equal(cRig.grid.map.cell(gExit, 8), Cell.Solid);
 
   cRig.clearLogs();
   cRig.save.progress.flags.ossuary = true;
@@ -379,7 +380,7 @@ test('cellOfTile() maps every legend character across all four themes and build(
     [3, 4, 5].map((r) => cRig.grid.map.cell(103, r)),
     [Cell.Air, Cell.Air, Cell.Air],
   );
-  assert.equal(cRig.grid.map.cell(145, 8), Cell.Air);
+  assert.equal(cRig.grid.map.cell(gExit, 8), Cell.Air);
 });
 
 test('crypt rims cover #, B and = beneath ., ^ or t, close at right edge, skip row 0 and non-crypt themes', () => {
@@ -642,8 +643,13 @@ test('hollow wall strikeHollowWall(), hitWall() (all 9 effects in order) and tic
   assert.equal(afterSwing.hit.size, 0);
   assert.deepEqual(rig.events, []);
 
-  // tickWallShake(): matches baseline break frame hollowWall[83] after one 1/60 s tick, and stops once <= 0.
-  const baselineBreakCracked = BASELINE.browser.areaTrace.hollowWall[83].split('|')[2].split(',');
+  // tickWallShake(): matches the first baseline break frame after one 1/60 s tick, and stops once <= 0.
+  const breakFrame = BASELINE.browser.areaTrace.hollowWall.find((row) => {
+    const c = row.split('|')[2].split(',');
+    return Number(c[0]) === BLADE.crackedWallHits && Number(c[1]) === 1;
+  });
+  assert.ok(breakFrame, 'baseline contains the hollow-wall break frame');
+  const baselineBreakCracked = breakFrame.split('|')[2].split(',');
   assert.equal(Number(baselineBreakCracked[0]), BLADE.crackedWallHits);
   assert.equal(Number(baselineBreakCracked[1]), 1);
   rig.grid.tickWallShake(DT);
