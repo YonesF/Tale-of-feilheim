@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-15 · The living title screen (T-110, D-088)
+
+The main menu now looks out on a living world. The sun sets behind the castle, windows light up, snow settles on the
+spires, northern lights cross the winter sky, and spring and summer follow. Days and seasons turn slowly while the
+title is open.
+
 ## 2026-12-15 · The long East Road (T-099, D-077)
 
 The Wildlands now run four times as far. Past Frostfell come the Barrow Moor, the Bonefields, the Cinder Wastes, the

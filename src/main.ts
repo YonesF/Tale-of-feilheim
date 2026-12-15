@@ -25,6 +25,7 @@ import { loadOwnedCapes } from './game/systems/wardrobe.ts';
 import { applySettingChange, renderSettings } from './game/systems/pause.ts';
 import { createLocalStorageSaveStore, startOver } from './game/systems/save.ts';
 import { renderCredits, renderNewGame, titleState, type TitleState } from './game/systems/title.ts';
+import { mountTitleScene } from './title-scene/scene.ts';
 import { focusables, moveFocus, stepControl, stepTabs, wireWidgets, type WidgetChange } from './game/systems/widgets.ts';
 import type { HeroLook } from './game/data/looks.ts';
 
@@ -51,6 +52,8 @@ document.body.insertAdjacentHTML(
 );
 
 const title = document.querySelector<HTMLElement>('[data-title]')!;
+// The living scene behind the menu: days and seasons pass slowly over the castle (T-110).
+try { mountTitleScene(title); } catch (e) { console.warn(e); }
 const menu = title.querySelector<HTMLElement>('[data-title-menu]')!;
 const startButton = menu.querySelector<HTMLButtonElement>('[data-start]')!;
 const newGameButton = menu.querySelector<HTMLButtonElement>('[data-new-game]')!;

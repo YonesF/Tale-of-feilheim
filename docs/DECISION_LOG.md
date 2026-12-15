@@ -72,6 +72,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-056 | 2026-12-12 | The dig cursor stays on the mouse's tile within reach, aims toward the mouse past it, and shows only where it means something, as pixel corners (T-073) | Claude's call, on the owner's report |
 | D-055 | 2026-12-12 | Every word in the pixel type, and the world behind the title screen (T-070) | Claude's call under D-053 |
 | D-054 | 2026-12-12 | The Wildlands: the surface world joined east of the town by the East Road, 1280 × 112 tiles in the kingdom's art, three biomes (the Reach, the Ashwood, Frostfell) (T-069) | Claude's call under D-053 |
+| D-088 | 2026-12-15 | The title screen is a living scene painted in code, with slow days and four seasons behind the menu (T-110) | The owner's request; implemented (T-110) |
 | D-077 | 2026-12-15 | The East Road goes four times as far through five new lands, with six new foes that grow denser eastward, three rare bosses that appear at their sites on some visits only, and a painted backdrop per land that never repeats (T-099) | The owner's request; implemented (T-099) |
 | D-068 | 2026-12-14 | The map is an illustrated parchment world map painted in code, with the places on it as markers (towns, services, rest points, bosses, portals, ways down), names lettered on the map, haze over regions not yet reached, where you are, the next step, a card with fast travel, and zoom and pan; it replaces the travel list (T-091) | The owner's request; implemented (T-091) |
 | D-066 | 2026-12-14 | Music: an original theme for each realm (Realm I above ground and the same theme from below in the crypt and caves, Realm II Vesperfen; Aurelheim keeps its own score) and a catchy tavern theme for the title, synthesised live like every sound, low under the game and silent in boss fights (T-089) | The owner's request; implemented (T-089) |
@@ -1563,6 +1564,15 @@ fight in the open, without an arena, at ten fixed sites, each there on 30% of vi
 RNG when the area is built). In the Wildlands a backdrop painted in code from deterministic hashes replaces the
 town's repeating layers, with a look and landmarks for each land. Kill XP covers the new kinds; a boss is worth 120
 under the same ledger. Feature doc: [T-099](features/T-099-long-road.md).
+
+### D-088: The living title screen (owner, 2026-12-15)
+
+The owner asked for a better, smoother main menu whose seasons slowly change, with night, sunrise, winter, snow and
+northern lights. Decided: a scene painted in code and drawn live on a canvas replaces the still backdrop, because a
+picture or a film cannot turn through every light and season smoothly at a small size. A day lasts 160 s and a season
+one day, starting at an autumn sunset. The scene must never cost the menu anything: it is painted off the main thread,
+stops while the game runs, stands still under reduced motion, and gives way to the page's own backdrop if it fails.
+Feature doc: [T-110](features/T-110-living-title.md).
 
 ## Open questions
 
