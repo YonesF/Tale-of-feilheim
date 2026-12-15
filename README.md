@@ -32,7 +32,8 @@ needed, because browsers do not run module scripts from `file://`).
 
 [Download the latest Windows ZIP](https://github.com/YonesF/Tale-of-feilheim/releases/latest)
 and extract it before playing. From 0.1.3 the game checks for signed updates
-on launch. Older copies need the ZIP once. [Publishing instructions](docs/features/T-130-desktop-game.md#signed-game-updates-t-133).
+on launch. Older copies need the ZIP once. Pushes to `main` automatically build, test,
+sign and publish a new Windows release. [Publishing instructions](docs/features/T-130-desktop-game.md#signed-game-updates-t-133).
 
 ## Local Windows updates
 
