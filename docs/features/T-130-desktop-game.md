@@ -185,10 +185,30 @@ The public key in `desktop/updates.json` must match existing players' copies.
 For local verification, `npm run desktop:release` still reads the key from
 `%LOCALAPPDATA%\FeiliheimPublisher\release.pem` and creates local files only.
 
-Only game code, licenses and assets travel in the signed update. For changes
-to Electron, preload or the launcher, distribute a fresh ZIP. Keep format 1
-compatible with the original shell or increase the format for incompatible
-changes. Builds before 0.1.3 need a fresh ZIP to start checking for updates.
+### Windows runtime upgrades (T-135)
 
-Run `node --test tests/desktop-update.test.ts` for installation, rejection,
+Players on 0.1.3 and 0.1.4 can receive renderer updates only. They need one
+new ZIP to enable native updates. Starting with 0.1.5 the same signed manifest
+also binds the Electron version and desktop scripts through a runtime ID,
+the Windows archive size and SHA-256 digest, and a digest covering all extracted
+paths and file contents. Old clients ignore these extra fields.
+
+A matching runtime ID keeps the small game download. A different ID triggers a
+streamed ZIP download (512 MiB limit, ten minute timeout). Only a verified
+archive reaches Windows tar. The launcher checks the extracted tree before
+installing under the profile's `runtimes` directory, then relaunches the
+verified executable with the same profile. The original shortcut still works,
+including offline. The original executable remains the bootstrap, so keep its
+folder. Saves stay outside all installations.
+
+Each launch checks the cached tree before handoff. A startup marker prevents
+loops if a replacement fails before the game page loads. The next launch
+skips a failed copy and can use an earlier release. Successful startups keep
+one older runtime alongside the original. Disk, network and integrity errors
+fall back to the current compatible game. Release automation verifies the
+signed ZIP using the same extractor before publishing. Electron is pinned in
+`scripts/lib/electron.ts`. A maintainer updates the pin and checksum when
+adopting a new version. A push distributes that version automatically.
+
+Run `node --test tests/desktop-update.test.ts tests/desktop-runtime.test.ts` for installation, rejection,
 rollback protection, offline recovery and cache repair.
