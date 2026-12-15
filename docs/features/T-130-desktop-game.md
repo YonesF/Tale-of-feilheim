@@ -18,7 +18,7 @@ in a separate copy of the project, Electron 45 from its official releases, and t
 - **Another program in front:** the game pauses and falls silent, also when the player left while it was loading. It
   hears no gamepad there, and the click that brings it back presses nothing but Resume.
 - **Saves are files** in `%APPDATA%\Tale of Feiliheim\saves`, outside the game's folder, so a new version finds them.
-- **No network.** The game needs none, and the browser inside it is kept from using any.
+- **Offline play.** The browser stays offline. The Windows launcher checks GitHub for updates.
 
 ## What stays out of the package
 
@@ -140,7 +140,7 @@ The desktop edition still swaps out portfolio content and saves to files.
 - Use `npm run desktop` with the app closed for a clean package including
   the Electron runtime and Windows file metadata. `npm run desktop:archive`
   builds and tests an isolated package in `.archive` and writes the ZIP into
-  the release directory. ZIPs are snapshots. Other machines do not poll for updates.
+  the release directory. ZIPs contain a playable snapshot and, from 0.1.3, the updater below.
 
 Cursor aiming uses the last drawn camera and the viewport-scaled pointer.
 A two-pixel center zone keeps the previous side. Walking can oppose aim.
@@ -151,3 +151,41 @@ leaving the canvas or losing focus clears mouse aim.
 Verification included 657 unit tests, 15 browser smoke checks, an exact balance
 match, nine packaged smoke checks and a mouse playtest moving right while
 striking left. The dev watcher was exercised with a player source timestamp change.
+
+## Signed game updates (T-133)
+
+Windows 0.1.3 and later ask the public YonesF/Tale-of-feilheim repository for
+`releases/latest/download/feilheim-update.json` on each normal launch.
+The main process gives the check 4.5 seconds and a new download two minutes.
+Unattended smoke runs use local files. The renderer remains offline.
+
+The Ed25519 signature covers the format, version and ordered list of paths,
+byte counts and SHA-256 digests. Only a newer three-part numeric version may
+replace the current game. The launcher downloads the versioned binary, checks
+each slice and stages it under the player's `updates` folder before renaming
+the directory. It checks cached files on every launch and retains the previous
+working copy. Offline, interrupted or invalid updates leave the last verified
+game available. Saves and the bundled game are separate.
+
+### Publish a game release
+
+1. Increase `desktop/package.json` version, test, commit and push the source.
+2. On the Windows signing machine run `npm run desktop:release`. This packages
+   the game, checks privacy, runs the desktop smoke suite and signs the game
+   using `%LOCALAPPDATA%\FeiliheimPublisher\release.pem`. Keep a secure backup
+   of that private key outside Git. The public key is in `desktop/updates.json`.
+3. Draft a GitHub Release for the tested commit with tag `vX.Y.Z` matching
+   the version. Attach all three files from the desktop release folder,
+   `Tale-of-Feiliheim-X.Y.Z-windows.zip`, `feilheim-X.Y.Z.bin` and
+   `feilheim-update.json`. Publish as the latest stable release. A source push
+   alone leaves players on the current release.
+4. Check the latest release anonymously. Launch an older updater-enabled build
+   in a separate test profile, check the version in its log and relaunch offline.
+
+Only game code, licenses and assets travel in the signed update. For changes
+to Electron, preload or the launcher, distribute a fresh ZIP. Keep format 1
+compatible with the original shell or increase the format for incompatible
+changes. Builds before 0.1.3 need a fresh ZIP to start checking for updates.
+
+Run `node --test tests/desktop-update.test.ts` for installation, rejection,
+rollback protection, offline recovery and cache repair.
