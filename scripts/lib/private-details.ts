@@ -16,6 +16,7 @@ const ASSETS = fileURLToPath(new URL('../../public/assets/', import.meta.url));
 export const SAID_ON_PURPOSE: readonly string[] = [
   'A game by</dt><dd>Yones Feili</dd>',
   '© 2026 Yones Feili. All rights reserved.',
+  '"repository": "YonesF/Tale-of-feilheim"',
   'by:`Google`',
   'Gemini 3.8 Flash TTS by Google',
   'Google Gemini API terms',
