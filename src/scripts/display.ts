@@ -8,10 +8,12 @@
  * it; the renderer counts the frame's CSS pixels as its screen pixels, so its integer scaling works from the size. The frame is a size container (`container: frame / size` in base.css), so the layout's breakpoints
  * read the frame and not the window.
  *
- * Fullscreen is live and never stored: browsers enter it only from a user gesture.
+ * Fullscreen is live and never stored: browsers enter it only from a user gesture. The desktop game's fullscreen is its
+ * window's, which remembers it (T-130, desktop/main.cjs).
  *
  * Everything above "The live display of this page" is pure, so Node tests import it without a browser.
  */
+import { desktop } from './desktop.ts';
 import { RESOLUTIONS, getSettings, onSettingsChange, updateSettings, type Resolution } from './settings.ts';
 
 export const RESOLUTION_LABELS: Record<Resolution, string> = {
@@ -105,6 +107,7 @@ export function activeResolution(): Resolution {
  * 'unavailable' where the page cannot go fullscreen (an iPhone, an iframe without permission).
  */
 export function fullscreenState(): FullscreenState {
+  if (desktop) return desktop.isFullscreen() ? 'on' : 'off';
   if (typeof document === 'undefined') return 'unavailable';
   if (document.fullscreenElement) return 'on';
   if (media(BROWSER_FULLSCREEN)?.matches) return 'browser';
@@ -149,6 +152,8 @@ export function syncFullscreen(extraNote = ''): void {
 export function setFullscreen(on: boolean): void {
   const state = fullscreenState();
   if (state === 'unavailable' || state === 'browser' || (state === 'on') === on) return syncFullscreen();
+  // The window answers through onFullscreen (initDisplay), which points the switch at the new state.
+  if (desktop) return desktop.setFullscreen(on);
   try {
     const asked = on ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }) : document.exitFullscreen();
     void Promise.resolve(asked).then(
@@ -241,5 +246,22 @@ export function initDisplay(frame: HTMLElement): void {
     if (next.resolution !== prev.resolution) refit();
   });
   document.addEventListener('fullscreenchange', () => syncFullscreen());
+  if (desktop) {
+    desktop.onFullscreen(() => syncFullscreen());
+    // As players expect from a game. Esc belongs to the game's own menus.
+    // Alt may be let go first, and the Enter that stays down would go on as an ordinary one and press a button.
+    let altEnter = false;
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Enter' && !e.repeat) altEnter = e.altKey && !e.ctrlKey && !e.metaKey;
+        if (e.key !== 'F11' && !(e.key === 'Enter' && altEnter)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) setFullscreen(fullscreenState() !== 'on');
+      },
+      true,
+    );
+  }
   media(BROWSER_FULLSCREEN)?.addEventListener('change', () => syncFullscreen());
 }
