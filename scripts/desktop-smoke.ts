@@ -83,6 +83,10 @@ async function start(data: string): Promise<Run> {
   });
   for (const domain of ['Page', 'Runtime', 'Log']) await cdp.send(`${domain}.enable`);
 
+  // Exercise the video path even on Windows runners configured for reduced motion.
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+  });
   const js = <T>(expression: string) => cdp.evaluate<T>(expression);
   const run: Run = {
     proc,
@@ -93,7 +97,13 @@ async function start(data: string): Promise<Run> {
     js,
     async until(expression, what, ms = 20_000) {
       for (const end = Date.now() + ms; Date.now() < end; await sleep(25)) if (await js<boolean>(`Boolean(${expression})`)) return;
-      throw new Error(`timed out waiting for: ${what}${errors.length ? `\n  ${errors.join('\n  ')}` : ''}`);
+      const state = await js<string>(`JSON.stringify({
+        visible: document.visibilityState, focused: document.hasFocus(),
+        reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        video: [...document.querySelectorAll('video')].map(v => [v.currentTime, v.readyState, v.paused, v.error?.message]),
+        panel: document.body.innerText.slice(0, 150)
+      })`);
+      throw new Error(`timed out waiting for: ${what} ${state}${errors.length ? `\n  ${errors.join('\n  ')}` : ''}`);
     },
     click: (selector) => js<void>(`document.querySelector(${JSON.stringify(selector)}).click()`),
     leave: (expression) => js<void>(expression).catch(() => undefined),
