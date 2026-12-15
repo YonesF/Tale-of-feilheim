@@ -23,15 +23,18 @@ The last of the Ember Order. "It does not hate you. It simply no longer remember
 
 | Aspect | Detail |
 | --- | --- |
-| Arena | The Guardian's Chamber (crypt columns 118–145). Portcullises close when you cross the trigger |
-| Health | 24 (`GUARDIAN` in `src/game/data/feilheim.ts`). Phase two at 12 or less (half) |
-| Sweep | A quick close-range cut (under 44 px). 1 damage |
-| Slam | An overhead strike at mid range (under 70 px). 2 damage; dust and embers |
-| Charge | From range (over 120 px), a running charge. 2 damage. It **always ends against a wall**, and the impact staggers the Guardian for a free punish (tested) |
-| Pattern | Picks an attack by distance with some randomness; never the same attack three times in a row; a roar before slams and charges |
-| Phase two | A roar that **shoves** the player away (no damage). Then a faster tempo (×0.78), more sweeps, a faster charge (235 against 215 px/s), slams that send ground shockwaves both ways, shorter recoveries |
-| Reduced motion | No shudder on the wind-ups |
-| Reward | 30 souls, an ember flask, a relic the player lacks, the `guardian` achievement. The exit gates open and, after a beat, the bell ferry to Vesperfen appears |
+| Arena | The Guardian's Chamber (crypt columns 239–271, 31 interior tiles with twin flank ledges). Portcullises close when you cross the trigger |
+| Health | 40 (`GUARDIAN` in `src/game/data/feilheim.ts`). Phase two at 20 or less (half) |
+| Sweep | A quick close-range cut (under 44 px) with a baked `guardSweep` arc. 1 damage |
+| Slam | An overhead strike at mid range (under 74 px) with a baked `guardSlam` shock burst. 2 damage |
+| Charge | From range (over 120 px), a running charge trailing `guardCharge` embers. 2 damage. It **always ends against a wall**, and the impact staggers the Guardian for a free punish (tested) |
+| Ember Leap Slam | Locks player X inside the arena with a pulsing `craterMark` telegraph, vaults overhead, and slams down into an `emberCrater` detonation (2 damage). Phase II adds twin ground shockwaves |
+| Ashfall Pillars | Raises its greatsword to mark floor columns (`ashRune`, guaranteed safe dodge gaps `>= 72 px`) that erupt into towering `pyrePillar` fire columns (3 in P1, 1 damage). Phase II summons 4 pillars followed immediately by a shifted second wave into the previous gaps |
+| Crucible Nova | Draws the wanderer gently inward (`cruciblePull`, slower than player run speed and wall-safe) before detonating `cinderNova` (radius 66 px, 2 damage). Phase II launches 3 wall-stopped `emberShard` projectiles (1 damage each) |
+| Pattern | Picks across all 6 moves by distance using seeded RNG; never the same attack three times in a row; clears active hazards cleanly on Phase II roar and death (R-C8) |
+| Phase two | A roaring shockwave (`guardRoar`) that **shoves** the player away (no damage) and clears hazards. Faster tempo (×0.74), faster walk/charge (255 vs 225 px/s), twin shockwaves on both Slam and Ember Leap, two-wave Ashfall Pillars, and Crucible Nova ember shards |
+| Reduced motion | No shudder on the wind-ups; floor runes, rings and lights carry every telegraph clearly |
+| Reward | 50 souls, an ember flask, a relic the player lacks, 120 XP + 1 skill point, the `guardian` achievement. The exit gates open and, after a beat, the bell ferry to Vesperfen appears |
 | Persistence | `save.progress.flags.guardian`: later visits find it at rest and the arena open |
 
 ## Maera, Last Cantor of the Flood [IMPLEMENTED]
