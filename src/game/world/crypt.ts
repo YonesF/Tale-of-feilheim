@@ -95,7 +95,7 @@ export function crypt(): AreaDef {
 
   const entities: EntityDef[] = [
     // A · Sanctuary of the First Flame
-    { kind: 'door', ...at(3), sprite: 'prop.door', to: { area: 'kingdom', spawn: 'crypt' }, verb: 'Ascend', back: true },
+    { kind: 'door', ...at(3), sprite: 'prop.door', to: { area: 'hartgate', spawn: 'return' }, verb: 'Ascend to Hartgate', back: true },
     torch(2, 9),
     decor(4, 'prop.bones'),
     chain(6, 3, 40),
@@ -232,7 +232,7 @@ export function crypt(): AreaDef {
     decor(150, 'prop.candles'),
     { kind: 'chest', ...at(152), id: 'reliquary', relic: true, verb: 'Open' },
     torch(154, 10),
-    { kind: 'door', ...at(156), sprite: 'prop.door', to: { area: 'kingdom', spawn: 'crypt' }, verb: 'Ascend', back: true },
+    { kind: 'door', ...at(156), sprite: 'prop.door', to: { area: 'hartgate', spawn: 'return' }, verb: 'Ascend to Hartgate', back: true },
   ];
 
   return {
