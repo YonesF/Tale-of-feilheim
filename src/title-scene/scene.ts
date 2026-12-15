@@ -11,6 +11,7 @@ import { onSettingsChange, reducedMotion } from '../scripts/settings.ts';
 import { envAt, startTime, titleSpeed, wrapTime } from './clock.ts';
 import { drawLand, onLandChange } from './land.ts';
 import { drawSky } from './sky.ts';
+import { drawBough } from './bough.ts';
 import { drawWeather } from './weather.ts';
 import { H, LEFT, W, type Env, type Frame } from './types.ts';
 import './scene.css';
@@ -18,14 +19,14 @@ import './scene.css';
 /** The largest canvas width drawn (device pixels): beyond it the browser scales up, which costs nothing. */
 const MAX_W = 1920;
 
-/** On tall screens: the native y the knight kneels on (with a little air), and the width the knight and castle need. */
+/** On tall screens: the native y the wanderer stands on (with a little air), and the width the knight and castle need. */
 const KNEEL_Y = 212;
 const TALL_SPAN = 236;
 
 /**
  * Where the native view sits on a canvas of cw × ch device pixels: cover the screen, keep the castle in view.
  * `logoTop` (device px from the canvas's top) is where the logo begins on a tall screen, where it stacks with the
- * menu across the middle: the castle and the kneeling knight are framed in the space above it.
+ * menu across the middle: the castle and the wanderer are framed in the space above it.
  */
 export function frameFor(cw: number, ch: number, logoTop?: number): { s: number; ox: number; oy: number } {
   const aspect = cw / ch;
@@ -181,6 +182,7 @@ function mount(title: HTMLElement): () => void {
       const t2 = FRAMES ? performance.now() : 0;
       drawWeather(frame, env);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
+      drawBough(ctx, env, Math.min(s, cw / 380, ch / 290));
       if (box && box.width) shadeMenu(ctx, shade, cw, ch, cw / box.width, box, nameBox, menuBox, env);
       if (FRAMES && FRAMES.length < 600) {
         const t3 = performance.now();
@@ -219,6 +221,7 @@ function mount(title: HTMLElement): () => void {
       tx = Math.max(-1, Math.min(1, (e.clientX / innerWidth) * 2 - 1));
       ty = Math.max(-1, Math.min(1, (e.clientY / innerHeight) * 2 - 1));
     }, { signal, passive: true });
+    window.addEventListener('title-portrait-ready', wake, { signal });
     window.addEventListener('resize', wake, { signal });
     title.addEventListener('scroll', invalidate, { signal, passive: true });
     document.addEventListener('visibilitychange', wake, { signal });
