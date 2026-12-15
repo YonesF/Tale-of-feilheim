@@ -210,7 +210,7 @@ function entities(): EntityDef[] {
     place('The Zenith Dome', 'The sky has stood still here', [334, 0, 379, 65]),
 
     // ── The Skyquay ──
-    { kind: 'door', ...at(3, 38), sprite: 'prop.door', verb: 'Return to Vesperfen', to: { area: 'vesper', spawn: 'memory' } },
+    { kind: 'door', ...at(3, 38), sprite: 'prop.door', verb: 'Return to Meridian Reach', to: { area: 'meridian', spawn: 'return' } },
     shrine(8, 38, 'quay', 'Skyquay shrine'),
     sign(12, 38, 'The wardens’ notice', [
       'They stopped the sky above the golden kingdom, so that its last day would never end.',
