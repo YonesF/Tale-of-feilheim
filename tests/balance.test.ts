@@ -13,7 +13,7 @@ import { BLESSINGS, BLESSING_LIST, RELICS, RELIC_IDS } from '../src/game/data/re
 import { DROPS } from '../src/game/data/drops.ts';
 import { LEVELUP_FX, LEVEL_CAP, XP, XP_CURVE, levelFromTotal, xpForLevel, xpToNext } from '../src/game/data/xp.ts';
 import { DIGGABLE, LOOSE, PLACEABLE } from '../src/game/systems/dig.ts';
-import { CROW, DUMMY, GUARDIAN, SKELETON } from '../src/game/data/feilheim.ts';
+import { ASHEN_ACOLYTE, CROW, CRYPT_WRAITH, DUMMY, GUARDIAN, OATHBOUND, SKELETON } from '../src/game/data/feilheim.ts';
 import {
   ALDRIC,
   AURELHEIM_COMBAT,
@@ -178,6 +178,9 @@ test('Feilheim foes, Guardian and drops tables match the original values and are
   assertDeepFrozen(SKELETON, 'SKELETON');
   assertDeepFrozen(CROW, 'CROW');
   assertDeepFrozen(GUARDIAN, 'GUARDIAN');
+  assertDeepFrozen(ASHEN_ACOLYTE, 'ASHEN_ACOLYTE');
+  assertDeepFrozen(CRYPT_WRAITH, 'CRYPT_WRAITH');
+  assertDeepFrozen(OATHBOUND, 'OATHBOUND');
   assertDeepFrozen(DUMMY, 'DUMMY');
   assertDeepFrozen(DROPS, 'DROPS');
 
@@ -230,56 +233,100 @@ test('Feilheim foes, Guardian and drops tables match the original values and are
   });
 
   assert.deepEqual(GUARDIAN, {
-    hp: 24,
+    hp: 40,
     phase2HpDivisor: 2,
     body: { width: 22, height: 44, hurtInsetTop: 4 },
-    damage: { sweep: 1, slam: 2, charge: 2 },
-    phase2: { tempoMultiplier: 0.78, roarDuration: 1.1, roarShoveForce: 220 },
+    damage: { sweep: 1, slam: 2, charge: 2, leap: 2, pillar: 1, nova: 2, shard: 1 },
+    phase2: { tempoMultiplier: 0.74, roarDuration: 1.15, roarShoveForce: 230 },
     riseDuration: 1.5,
     dyingDuration: 1.7,
-    idleDuration: 0.55,
-    walk: { speedP1: 27, speedP2: 36, stopRange: 66, maxDuration: 1.8 },
+    idleDuration: 0.48,
+    walk: { speedP1: 34, speedP2: 46, stopRange: 66, maxDuration: 1.6 },
     ai: {
       chargeRange: 120,
-      chargeChanceAtRange: 0.6,
+      chargeChanceAtRange: 0.38,
+      leapRange: 108,
+      leapChanceAtRange: 0.34,
+      pillarChanceMid: 0.32,
       sweepRange: 44,
-      sweepChanceP1: 0.4,
-      sweepChanceP2: 0.55,
-      slamRange: 70,
-      sweepAtSlamRangeChanceP2: 0.3,
+      sweepChanceP1: 0.35,
+      sweepChanceP2: 0.38,
+      novaRange: 58,
+      novaChanceP1: 0.32,
+      novaChanceP2: 0.38,
+      slamRange: 74,
+      sweepAtSlamRangeChanceP2: 0.25,
       maxConsecutiveRepeats: 2,
     },
     slam: {
-      windupDuration: 0.75,
+      windupDuration: 0.72,
       activeDuration: 0.14,
       stateDuration: 0.16,
-      recoverDuration: 1.05,
-      recoverP2Multiplier: 0.85,
+      recoverDuration: 0.98,
+      recoverP2Multiplier: 0.84,
       box: { offsetX: 2, leftOffsetX: 35, offsetY: -36, width: 33, height: 36 },
     },
     charge: {
-      windupDuration: 0.7,
-      speedP1: 215,
-      speedP2: 235,
-      maxDuration: 2.6,
+      windupDuration: 0.68,
+      speedP1: 225,
+      speedP2: 255,
+      maxDuration: 3.0,
       wallCheckGrace: 0.08,
       wallStallFactor: 0.5,
       recoverDuration: 0.5,
-      staggerDuration: 1.6,
+      staggerDuration: 1.55,
       box: { offsetX: -10, leftOffsetX: 34, offsetY: -42, width: 44, height: 34 },
     },
     sweep: {
-      windupDuration: 0.55,
+      windupDuration: 0.52,
       activeDuration: 0.16,
       lungeDuration: 0.12,
-      lungeSpeed: 160,
+      lungeSpeed: 165,
       stateDuration: 0.22,
-      recoverDuration: 0.6,
+      recoverDuration: 0.58,
       box: { offsetX: 2, leftOffsetX: 34, offsetY: -30, width: 32, height: 24 },
     },
-    shockwave: { speed: 125, duration: 1.6, damage: 1, box: { halfWidth: 6, height: 10, width: 12 } },
-    drops: { souls: 30, flaskChance: 1 },
+    leap: {
+      windupDuration: 0.62,
+      flightDuration: 0.52,
+      arcHeight: 74,
+      blastActive: 0.18,
+      blastHalfWidth: 42,
+      blastHeight: 36,
+      recoverDuration: 0.95,
+      recoverP2Multiplier: 0.84,
+    },
+    pillar: {
+      windupDuration: 0.86,
+      beatGap: 0.72,
+      strikeDuration: 0.3,
+      width: 30,
+      height: 102,
+      countP1: 3,
+      countP2: 4,
+      minGap: 72,
+      recoverDuration: 0.9,
+      recoverP2Multiplier: 0.85,
+    },
+    nova: {
+      windupDuration: 0.76,
+      pullSpeed: 46,
+      strikeDuration: 0.26,
+      radius: 66,
+      recoverDuration: 0.88,
+      recoverP2Multiplier: 0.84,
+      shardCountP2: 3,
+      shardSpeed: 145,
+      shardLife: 1.9,
+      shardSize: 12,
+    },
+    shockwave: { speed: 128, duration: 1.85, damage: 1, box: { halfWidth: 6, height: 10, width: 12 } },
+    drops: { souls: 50, flaskChance: 1 },
   });
+
+  assert.equal(ASHEN_ACOLYTE.hp, 4);
+  assert.equal(CRYPT_WRAITH.hp, 4);
+  assert.equal(OATHBOUND.hp, 9);
 
   assert.deepEqual(DUMMY, {
     hp: 9999,
@@ -487,7 +534,7 @@ test('the XP curve, sources, ledger, bosses and level-up moment match the approv
   assert.deepEqual(XP_CURVE, { base: 20, linear: 12, quad: 1.5, levelCap: 30 });
   assert.equal(LEVEL_CAP, 30);
   assert.deepEqual(XP, {
-    kills: { skiff: 7, cantor: 6, maera: 0, crow: 2, skeleton: 5, rarch: 6, rsword: 7, rsent: 9, rchamp: 16, dummy: 0, guardian: 0, aldric: 0, hound: 4, wight: 6, beetle: 6, thorn: 5, imp: 7, rustknight: 10, moorking: 120, colossus: 120, wyrm: 120,
+    kills: { skiff: 7, cantor: 6, maera: 0, crow: 2, skeleton: 5, 'ashen-acolyte': 8, 'crypt-wraith': 9, oathbound: 16, rarch: 6, rsword: 7, rsent: 9, rchamp: 16, dummy: 0, guardian: 0, aldric: 0, hound: 4, wight: 6, beetle: 6, thorn: 5, imp: 7, rustknight: 10, moorking: 120, colossus: 120, wyrm: 120,
       sentry: 8, acolyte: 8, lensbearer: 8, cometling: 5, umbral: 9, prismknight: 13, wanderstar: 25, starfall: 0, sorenna: 0,
       'sentry-elite': 18, 'acolyte-elite': 18, 'lensbearer-elite': 18, 'cometling-elite': 12, 'umbral-elite': 20, 'prismknight-elite': 28 },
     firstKill: 8,
