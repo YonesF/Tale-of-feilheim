@@ -10,7 +10,8 @@ starting point is [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 | Item | State |
 | --- | --- |
 | Current phase | **Phase 1 (M1, Core foundation) in progress.** T-001, T-015, T-002–T-012, T-013, T-016, T-018, T-019, T-020, T-023–T-056, T-059, T-061, T-063, T-065, T-075, T-076, T-077, T-082 and T-083 done (TD-001/TD-006/TD-018/TD-019/TD-021/TD-022/TD-031/TD-036 paid, BUG-001, BUG-002, BUG-003 and BUG-005 fixed, D-014, D-034, D-035 and D-036 implemented), and all nine M1 acceptance criteria are met; M1's P2 clean-ups are done, and the two P3 tasks left (T-014, T-017) wait on the owner. The open-world direction is approved (D-043–D-045), and M2's first stage has begun: T-053, the vertical camera, T-054, the chunked tile world, T-055, digging and placing in the Old Well, T-056, Save v2, T-063, crafting v2, and T-059, the world painter, are done. The owner chose on 2026-12-12 to grow the Old Well into the Undercroft, about 512 × 192 tiles, with the world painter (D-051), built in T-059, and approved an item catalogue of tiers × families with icons painted by code (D-050), built as data and art in T-065 |
-| Last change | T-135 Windows runtime upgrades (D-115). |
+| Last change | T-136 Expanded Hollow Crypt (Realm I), three new Ember Order foes and upgraded 6-move Forgotten Guardian with 19 original PixelFX effects (D-116). |
+| Before T-136 | T-135 Windows runtime upgrades (D-115). |
 | Before T-135 | T-134 Automatic Windows releases (D-114). |
 | Before T-134 | T-133 Signed Windows game updates (D-113). |
 | Before T-133 | T-132 Shared Windows builds and cursor aim (D-112). |
