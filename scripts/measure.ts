@@ -1878,7 +1878,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
           if (boss.state === 'idle') break;
         }
         if (boss.state !== 'idle') throw new Error('combatTrace: guardian did not wake (state=' + boss.state + ')');
-        boss.hp = 13; // 1 hit above maxHp/2 (12) -> next hit triggers phase2 roar + in-frame w.shove()
+        boss.hp = Math.floor(boss.maxHp / 2) + 1; // 1 hit above maxHp/2 -> next hit triggers phase2 roar + in-frame w.shove()
         cb.hp = g.maxHp;
         cb.inv = 0;
         cb.hurtT = 0;
@@ -1892,7 +1892,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         }
         // Advance roar until just 3 frames remain before returning to idle, then swing so the
         // swing's active window overlaps 2 roar-refused frames and then lands once roar ends!
-        while (boss.state === 'roar' && boss.t < 1.0) g.update(DT);
+        while (boss.state === 'roar' && boss.t < 1.05) g.update(DT);
         cb.shoveT = 0;
         g.feel.reset();
         placePlayer(boss.x - 28);
@@ -2036,12 +2036,14 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         resetCombatSeg(0xc301, { area: 'crypt', spawn: 'shrine2', guardianDefeated: false, blessing: 'ward' });
         const bossW = ar.boss;
         if (!bossW) throw new Error('combatTrace: no guardian for wardAndInvuln');
-        // Wake Guardian and position at slam range (52 px: > sweepRange 44, < slamRange 70).
+        // Wake Guardian and position at slam range (52 px: > sweepRange 44, < slamRange 74).
         placePlayer(bossW.x - 52);
         let slamReady = false;
-        for (let i = 0; i < 240; i++) {
+        for (let i = 0; i < 1800; i++) {
+          cb.inv = 1;
+          if (bossW.state === 'idle') placePlayer(bossW.x - 52);
           g.update(DT);
-          if (bossW.state === 'slamWind' && bossW.t >= 0.7) {
+          if (bossW.state === 'slamWind' && bossW.t >= 0.66) {
             slamReady = true;
             break;
           }
@@ -3622,19 +3624,22 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         //   k falls at 3/s, landing burst fires once when k hits 1, Guardian rises, title & bar update, cam frames chamber
         const guardianLockIn = [];
         resetArenaSeg(0xaa01, { area: 'crypt', spawn: 'shrine2', guardianDefeated: false });
+        const [gEnt, gExit] = g.area.arena.gates;
+        const trig = g.area.arena.trigger;
+        const midX = Math.round(((gEnt + gExit) / 2) * T);
         if (hasGuardianAch() !== 0) {
           throw new Error('arenaTrace: guardian achievement should start locked');
         }
         // 1a. Past trigger while playerActive() is false (shrine rest timer g.resting = 0.06)
-        placePlayer(1950);
+        placePlayer(trig + 6);
         g.resting = 0.06;
         for (let i = 0; i < 3; i++) stepArenaFrame(guardianLockIn);
         if (ar.arena !== 'idle') {
           throw new Error('arenaTrace: lock-in fired while playerActive() was false (arena=' + ar.arena + ')');
         }
-        // 1b. Active, standing at p.x = 1941 (left edge <= 1944, centre 1946 > 1944) -> must stay idle
+        // 1b. Active, standing at p.x = trig - 3 (left edge <= trigger, centre > trigger) -> must stay idle
         g.resting = 0;
-        placePlayer(1941);
+        placePlayer(trig - 3);
         for (let i = 0; i < 3; i++) stepArenaFrame(guardianLockIn);
         if (ar.arena !== 'idle') {
           throw new Error('arenaTrace: lock-in triggered on player centre instead of p.x (arena=' + ar.arena + ')');
@@ -3647,7 +3652,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         if (ar.arena !== 'fight' || !ar.boss || ar.boss.state !== 'rise') {
           throw new Error('arenaTrace: lock-in did not enter fight with rising Guardian (arena=' + ar.arena + ', state=' + ar.boss?.state + ')');
         }
-        const entGate = ar.gates.get(118);
+        const entGate = ar.gates.get(gEnt);
         if (!entGate || !entGate.closed || entGate.k !== 1) {
           throw new Error('arenaTrace: entrance gate did not finish closing (k=' + entGate?.k + ')');
         }
@@ -3668,11 +3673,11 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         boss2a.phase2 = true;
         boss2a.hp = 10;
         let p2SlamReady = false;
-        for (let i = 0; i < 300; i++) {
+        for (let i = 0; i < 1800; i++) {
           cb.inv = 1;
           if (boss2a.state === 'idle') placePlayer(boss2a.x - 52);
           g.update(DT);
-          if (boss2a.state === 'slamWind' && boss2a.t >= 0.56) {
+          if (boss2a.state === 'slamWind' && boss2a.t >= 0.48) {
             p2SlamReady = true;
             break;
           }
@@ -3687,10 +3692,10 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         }
         if (!sawLiveShock) throw new Error('arenaTrace: phase-2 Guardian slam did not spawn shockwaves');
 
-        // 2b. Harnessed shockwaves: knockback from right (dir=-1), knockback from left (dir=+1), wall stop, expiry at 1.6 s
+        // 2b. Harnessed shockwaves: knockback from right (dir=-1), knockback from left (dir=+1), wall stop, expiry in open chamber
         resetArenaSeg(0xaa03, { area: 'crypt', spawn: 'shrine2', guardianDefeated: false });
         g.foes = []; // isolate shockwave behaviour without Guardian interference
-        placePlayer(2100);
+        placePlayer(midX);
         // Right-side shock moving left (x = pCenter + 4, dir = -1): correct fromX = pCenter + 14 -> knocks LEFT (vx < 0)
         ar.shocks.push({ x: g.player.x + g.player.w / 2 + 4, y: g.player.y + g.player.h, dir: -1, t: 0 });
         for (let i = 0; i < 4; i++) stepArenaFrame(guardianFight);
@@ -3699,17 +3704,17 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         }
         // Left-side shock moving right (x = pCenter - 4, dir = +1): correct fromX = pCenter - 14 -> knocks RIGHT (vx > 0)
         cb.inv = 0; cb.hurtT = 0; g.feel.reset(); ar.shocks = [];
-        placePlayer(2100);
+        placePlayer(midX);
         ar.shocks.push({ x: g.player.x + g.player.w / 2 - 4, y: g.player.y + g.player.h, dir: 1, t: 0 });
         for (let i = 0; i < 4; i++) stepArenaFrame(guardianFight);
         if (g.player.vx <= 0) {
           throw new Error('arenaTrace: dir=+1 shockwave expected vx > 0 (vx=' + g.player.vx + ')');
         }
-        // Wall stop against closed exit gate at col 145 (x = 2320) + expiry at 1.6 s in open chamber
+        // Wall stop against closed exit gate + expiry in open chamber
         cb.inv = 0; cb.hurtT = 0; g.feel.reset(); ar.shocks = [];
-        placePlayer(2100);
-        ar.shocks.push({ x: 2306, y: 12 * T, dir: 1, t: 0 });
-        ar.shocks.push({ x: 2020, y: 12 * T, dir: 1, t: 1.52 });
+        placePlayer(midX);
+        ar.shocks.push({ x: gExit * T - 14, y: 12 * T, dir: 1, t: 0 });
+        ar.shocks.push({ x: (gEnt + 6) * T, y: 12 * T, dir: 1, t: 1.77 });
         for (let i = 0; i < 8; i++) stepArenaFrame(guardianFight);
         if (ar.shocks.length !== 0) {
           throw new Error('arenaTrace: wall-stopped and expired shockwaves did not clear (len=' + ar.shocks.length + ')');
@@ -3751,9 +3756,9 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         }
         // No block during Guardian charge: trigger a real charge from range (> 140 px)
         let sawCharge = false;
-        for (let i = 0; i < 360; i++) {
+        for (let i = 0; i < 1800; i++) {
           cb.inv = 1;
-          if (boss2c.state === 'idle') placePlayer(boss2c.x > 2110 ? 1930 : 2290);
+          if (boss2c.state === 'idle') placePlayer(boss2c.x > midX ? (gEnt + 2) * T : (gExit - 2) * T);
           g.update(DT);
           if (boss2c.state === 'charge') {
             sawCharge = true;
@@ -3768,7 +3773,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         // 2d. Death in the fight: boss bar stops refreshing while dying, then respawn resets crypt/gates/Guardian
         resetArenaSeg(0xaa05, { area: 'crypt', spawn: 'shrine2', guardianDefeated: false, hp: 1 });
         g.checkpoint = { area: 'crypt', spawn: 'shrine2' };
-        placePlayer(1960);
+        placePlayer(trig + 16);
         for (let i = 0; i < 4; i++) stepArenaFrame(guardianFight);
         if (ar.arena !== 'fight' || g.hud.boss.hidden) {
           throw new Error('arenaTrace: death sub-case did not enter fight with visible boss bar');
@@ -3812,8 +3817,8 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
           ar.arena !== 'won' ||
           !g.save.progress.flags.guardian ||
           hasGuardianAch() !== 1 ||
-          ar.gates.get(118)?.k !== 0 ||
-          ar.gates.get(145)?.k !== 0 ||
+          ar.gates.get(gEnt)?.k !== 0 ||
+          ar.gates.get(gExit)?.k !== 0 ||
           !lt.pickups.some((k) => k.kind === 'relic')
         ) {
           throw new Error('arenaTrace: victory state mismatch (arena=' + ar.arena + ', flag=' + g.save.progress.flags.guardian + ', ach=' + hasGuardianAch() + ')');
@@ -3830,10 +3835,10 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         stepArenaFrame(guardianVictoryAndReload);
         g.enter('crypt', 'shrine2', false);
         g.fade = { a: 0, dir: 0, then: null };
-        if (ar.arena !== 'won' || ar.gates.get(118)?.k !== 0 || ar.gates.get(145)?.k !== 0 || g.portalAppearT !== 1) {
+        if (ar.arena !== 'won' || ar.gates.get(gEnt)?.k !== 0 || ar.gates.get(gExit)?.k !== 0 || g.portalAppearT !== 1) {
           throw new Error('arenaTrace: crypt reload state mismatch (arena=' + ar.arena + ', portalT=' + g.portalAppearT + ')');
         }
-        placePlayer(1940);
+        placePlayer(trig - 4);
         g.input.down.add('right');
         for (let i = 0; i < 10; i++) stepArenaFrame(guardianVictoryAndReload);
         g.input.down.clear();
@@ -4265,8 +4270,8 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
             [49 * T + 8, 11 * T + 8], // OneWay '='
             [53 * T + 8, 10 * T + 8], // Crumble 'C' (OneWay)
             [103 * T + 8, 4 * T + 8], // Hollow wall 'X' (Solid when unbeaten)
-            [118 * T + 8, 10 * T + 8], // Open gate 'G' (Air)
-            [145 * T + 8, 10 * T + 8], // Closed exit gate 'G' (Solid)
+            [239 * T + 8, 10 * T + 8], // Open gate 'G' (Air)
+            [271 * T + 8, 10 * T + 8], // Closed exit gate 'G' (Solid)
             [73 * T + 8, 11 * T + 8], // Timed spike 't' (Air)
           ],
         );
@@ -4284,8 +4289,8 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
             [49 * T + 8, 11 * T + 8],
             [53 * T + 8, 10 * T + 8],
             [103 * T + 8, 4 * T + 8], // Hollow wall 'X' (Air when ossuary flag set)
-            [118 * T + 8, 10 * T + 8],
-            [145 * T + 8, 10 * T + 8], // Exit gate 'G' (Air when guardian beaten)
+            [239 * T + 8, 10 * T + 8],
+            [271 * T + 8, 10 * T + 8], // Exit gate 'G' (Air when guardian beaten)
             [73 * T + 8, 11 * T + 8],
           ],
         );
