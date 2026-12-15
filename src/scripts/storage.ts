@@ -1,24 +1,26 @@
-/** localStorage that never throws (private mode, disabled storage, quota). */
+/** localStorage that never throws (private mode, disabled storage, quota). The desktop game keeps files instead (T-130). */
+import { savedFiles } from './desktop.ts';
+
 const PREFIX = 'yf:';
 
 export const store = {
   get(key: string): string | null {
     try {
-      return localStorage.getItem(PREFIX + key);
+      return (savedFiles ?? localStorage).getItem(PREFIX + key);
     } catch {
       return null;
     }
   },
   set(key: string, value: string): void {
     try {
-      localStorage.setItem(PREFIX + key, value);
+      (savedFiles ?? localStorage).setItem(PREFIX + key, value);
     } catch {
       /* storage unavailable: settings last for this visit only */
     }
   },
   remove(key: string): void {
     try {
-      localStorage.removeItem(PREFIX + key);
+      (savedFiles ?? localStorage).removeItem?.(PREFIX + key);
     } catch {
       /* storage unavailable */
     }
