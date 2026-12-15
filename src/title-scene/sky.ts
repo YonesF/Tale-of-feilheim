@@ -21,7 +21,7 @@ const ONE_OFF_MS = 3;
 /** Gradient stops (native y). */
 const STOPS = [0, 44, 92, 136, 178];
 /** Ordered-dither quantum for the sky bands (colour units). */
-const Q = 6;
+const Q = 3;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const bayer = (x: number, y: number): number => (BAYER[(y & 3) * 4 + (x & 3)]! + 0.5) / 16 - 0.5;
 
