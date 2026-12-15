@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 · Windows runtime upgrades (T-135, D-115)
+
+- The 0.1.5 launcher installs signed Electron and desktop updates alongside the portable game.
+- CI extracts and verifies each signed Windows package before release.
+
 ## 2026-12-15 · Automatic Windows releases (T-134, D-114)
 
 - Every push to main queues a Windows build. Tests and upload checks must pass before publication.
