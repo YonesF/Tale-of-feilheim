@@ -640,6 +640,9 @@ test('timestamped backups are pruned to the newest few of each kind; the v0, v1 
   assert.equal(of(SAVE_BACKUP_REPLACED_PREFIX).length, SAVE_BACKUPS_KEPT);
   assert.equal(of(SAVE_BACKUP_CORRUPTED_PREFIX).length, SAVE_BACKUPS_KEPT);
   assert.equal(s.data.get(of(SAVE_BACKUP_REPLACED_PREFIX)[0]), 'r3');
+  // The copy just made stays, even when the clock has gone back or the others were renamed to sort after it (T-130).
+  assert.equal(store.backup('replaced', 'now', '2001-01-01T00:00:00.000Z'), true);
+  assert.deepEqual(of(SAVE_BACKUP_REPLACED_PREFIX).map((k) => s.data.get(k)), ['now', 'r3', 'r4', 'r5']);
   assert.equal(s.data.get(SAVE_BACKUP_V0_KEY), 'v0');
   assert.equal(s.data.get(SAVE_BACKUP_V1_KEY), 'v1');
   assert.equal(s.data.get(SAVE_BACKUP_V2_KEY), 'v2');
