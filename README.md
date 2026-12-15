@@ -28,6 +28,12 @@ npm run art       # repaints public/art/*.png and src/generated/*.ts only
 `dist/` uses relative paths, so it runs from any folder or host path (a static server is
 needed, because browsers do not run module scripts from `file://`).
 
+## Windows downloads
+
+[Download the latest Windows ZIP](https://github.com/YonesF/Tale-of-feilheim/releases/latest)
+and extract it before playing. From 0.1.3 the game checks for signed updates
+on launch. Older copies need the ZIP once. [Publishing instructions](docs/features/T-130-desktop-game.md#signed-game-updates-t-133).
+
 ## Local Windows updates
 
 Both editions use this project. On Windows, `npm run dev` refreshes the local
