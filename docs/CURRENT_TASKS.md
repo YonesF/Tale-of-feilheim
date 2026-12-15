@@ -64,6 +64,14 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 
 | ID | Task | Completed | Notes |
 | --- | --- | --- | --- |
+| T-132 | [Shared Windows builds](features/T-130-desktop-game.md#shared-source-and-local-refresh-t-132) and cursor aiming (D-112) | 2026-12-15 | Local desktop updates on development saves and production builds. |
+| T-119 | [The Crow & Crown](features/T-089-music.md) (D-096) | 2026-12-15 | New menu theme, also in Windows 0.1.1. |
+| T-118 | [Facing the castle](features/T-110-living-title.md#facing-the-castle-t-118-d-095) (D-095) | 2026-12-15 | Rear view, new idle motion and sharp mountain ridges. |
+| T-117 | [The saved wanderer](features/T-110-living-title.md#the-saved-wanderer-t-117-d-094) (D-094) | 2026-12-15 | The title reflects the saved character and equipment. Check idle animation on a real phone. |
+| T-116 | [The night watch](features/T-110-living-title.md#the-night-watch-t-116-d-093) (D-093) | 2026-12-15 | Seasonal foreground, castle patrol, campfire and pixel menu plates. Check on physical phones. |
+| T-115 | [Keepers at work](features/T-113-gate-towns.md#keepers-at-work-t-115-d-092) (D-092) | 2026-12-15 | Sixteen keeper appearances and four work cycles. Next, check animation readability on handheld screens. |
+| T-114 | [Gate town interiors](features/T-113-gate-towns.md#enterable-buildings-t-114-d-091) (D-091) | 2026-12-15 | Sixteen interiors, one keeper each, street life and return doors. Next, playtest service discovery on handheld screens. |
+| T-113 | [The gate towns](features/T-113-gate-towns.md) (D-090) | 2026-12-15 | Four streets, smiths, merchants, archives and nine contracts. Next, tune the soul economy over a fresh journey. |
 | T-111 | Stjernheim, Realm III (D-089, the owner's request; [feature doc](features/T-111-stjernheim.md)) | 2026-12-15 | 380 × 66 tiles, six foes with elites, Sorenna, three trials, twelve shards, its own music and art. Maera's portal leads there and Sorenna's fall opens Aurelheim. Next: a person's playthrough to judge difficulty and length. |
 | T-110 | The living title screen (D-088, the owner's request; [feature doc](features/T-110-living-title.md)) | 2026-12-15 | A scene painted in code behind the menu (`src/title-scene/`): castle, knight, sky and weather through slow days and four seasons, with snow and northern lights; still under reduced motion, and the page's backdrop if it fails. Verified: check, tests (new `title-clock`, `title-land`), build, smoke, headless screenshots and timing at 4× CPU; an independent review and re-check, findings fixed. `[VALIDATE]`: the owner's look, a real phone |
 | T-109 | Set bonuses (D-087) | 2026-12-15 | [20 full-set bonuses and four legendary rites](features/T-107-armor.md). |
