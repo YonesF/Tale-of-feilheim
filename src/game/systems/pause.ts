@@ -1,7 +1,9 @@
 /**
  * The pause menu (T-009, D-034): Resume · Settings · Controls · Return to title, as three views of
  * one panel. Esc (or Back) in Settings and Controls returns to the list; Esc on the list resumes.
+ * The desktop game adds Quit to desktop (T-130).
  */
+import { desktop } from '../../scripts/desktop.ts';
 import {
   RESOLUTIONS,
   VOLUME_CHANNELS,
@@ -41,6 +43,7 @@ export function renderPause(focus: string = 'resume', name?: string): string {
       { id: 'settings', label: 'Settings' },
       { id: 'controls', label: 'Controls' },
       { id: 'title', label: 'Return to title' },
+      ...(desktop ? [{ id: 'quit', label: 'Quit to desktop' }] : []),
     ],
     focus,
   )}<p class="g-faint">Progress is saved as you play.</p></div>`;
