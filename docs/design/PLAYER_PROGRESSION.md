@@ -60,7 +60,7 @@ are in `src/game/data/xp.ts` and the rules in `src/game/systems/growth.ts`; the 
 | `treasure` | Treasure Hunter | Open any chest |
 | `scholar` | Scholar | Read 3 skill lecterns in the Library (counted per session) |
 | `questgiver` | Quest Giver | Read the Guild's quest board |
-| `quartermaster` | Quartermaster | Finish the Blacksmith's dialogue (opens the arsenal) |
+| `quartermaster` | Quartermaster | Finish the Blacksmith's dialogue (opens the smithy) |
 | `illusory` | Not What It Seems | Walk through the illusory wall |
 | `ossuary` | Hollow Walls | Break the cracked wall (3 hits) |
 | `guardian` | The Guardian's Rest | Defeat the Forgotten Guardian |
