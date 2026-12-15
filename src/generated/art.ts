@@ -60,6 +60,11 @@ export const art = {
     "w": 880,
     "h": 88
   },
+  "crypt-foes": {
+    "url": "./art/crypt-foes.png?v=61149bbe",
+    "w": 520,
+    "h": 132
+  },
   "far": {
     "url": "./art/far.png?v=2fb5ec36",
     "w": 960,
