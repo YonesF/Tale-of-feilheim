@@ -1,13 +1,15 @@
 /**
  * In-game panels. They render the same portfolio content as the page —
- * nothing here exists only inside the game.
+ * nothing here exists only inside the game. The desktop build reads
+ * src/desktop/panels.ts in this file's place (T-130, D-110).
  */
 import { profile, projects, journey, skillTree, arsenal, projectsUsingSkill, projectsUsingItem } from '../../content/index.ts';
 import type { Project } from '../../content/index.ts';
 import { art, iconIndex } from '../../generated/art.ts';
 import { PORTFOLIO_URL } from '../../lib/url.ts';
 import type { PanelRequest } from '../world/types.ts';
-import { controlRows, type PromptDevice } from './prompts.ts';
+
+export { renderHelp } from './help.ts';
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -198,12 +200,4 @@ export function renderPanel(req: PanelRequest): string {
     case 'loot':
       return loot(req.id);
   }
-}
-
-/** The controls list: the keys, the touch pads or the gamepad buttons, whichever was used last (D-035). */
-export function renderHelp(device: PromptDevice): string {
-  return `${head('How to play', 'Controls', 'g-panel-h')}
-  <dl class="g-keys">${controlRows(device).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-  <p class="g-faint">Everything here is also in the regular portfolio — the game is just another way to read it.</p>
-  <p class="g-faint">The Hollow Crypt beneath the mausoleum is an optional challenge with enemies, traps and relics. Nothing about Yones is hidden there, and you can leave at any time.</p>`;
 }
