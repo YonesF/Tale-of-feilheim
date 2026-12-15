@@ -12,6 +12,7 @@ import { uiIconSprite } from './generated/ui-icons.ts';
 import { unlock } from './scripts/achievements.ts';
 import { sfx, wantAmbient } from './scripts/sound.ts';
 import { applyMotionAttribute, getSettings, onSettingsChange } from './scripts/settings.ts';
+import { desktop, dropReturnClick } from './scripts/desktop.ts';
 import { initDisplay } from './scripts/display.ts';
 import { wantMusic } from './scripts/music/player.ts';
 import { store } from './scripts/storage.ts';
@@ -24,8 +25,10 @@ import { loadOpening, saveOpening, shouldPlayOpening } from './game/systems/open
 import { loadOwnedCapes } from './game/systems/wardrobe.ts';
 import { wireKeyEditor } from './game/systems/key-editor.ts';
 import { applySettingChange, renderSettings } from './game/systems/pause.ts';
-import { createLocalStorageSaveStore, startOver } from './game/systems/save.ts';
-import { renderCredits, renderNewGame, titleState, type TitleState } from './game/systems/title.ts';
+import { createLocalStorageSaveStore, parseSave, startOver } from './game/systems/save.ts';
+import { neverPlayed, renderCredits, renderNewGame, summarizeJourney, titleState, type TitleState } from './game/systems/title.ts';
+import { setWanderer } from './title-scene/wanderer.ts';
+import { DEFAULT_LOOK } from './game/data/looks.ts';
 import { mountTitleScene } from './title-scene/scene.ts';
 import { focusables, moveFocus, stepControl, stepTabs, wireWidgets, type WidgetChange } from './game/systems/widgets.ts';
 import type { HeroLook } from './game/data/looks.ts';
@@ -42,6 +45,9 @@ onSettingsChange(() => applyMotionAttribute());
 
 // The resolution's frame around the whole game, and the Fullscreen switch kept true to the browser (T-083, D-061).
 initDisplay(document.querySelector<HTMLElement>('[data-game-frame]')!);
+
+// The desktop game's window hands the page the click that brings it to the front (T-130).
+dropReturnClick();
 
 // The title's tavern theme (T-089). It waits for the first key or click, which browsers require before any sound.
 wantMusic('tavern');
@@ -83,7 +89,10 @@ function readState(): TitleState {
 
 /** Continue leads when there is a journey (or one played this visit without storage); else New game does. */
 function refreshMenu(): void {
-  state = readState();
+  const parsed = parseSave(createLocalStorageSaveStore().load());
+  state = summarizeJourney(parsed);
+  const hero = state.kind === 'saved' ? parsed.save.character : undefined;
+  setWanderer(hero ? hero.look ?? DEFAULT_LOOK : sessionLook, hero?.armor);
   const journey = state.kind !== 'none' || startedThisVisit;
   startButton.textContent = journey ? 'Continue' : 'New game';
   newGameButton.hidden = !journey;
@@ -109,7 +118,8 @@ function loadFailed(err: unknown): void {
 
 /**
  * The game itself. `look` reaches only a fresh save: the game rechecks, since another tab may have saved.
- * `isNew`: the creator's Begin, so the opening film plays first while it has not been seen (T-082, D-060).
+ * `isNew`: the creator's Begin, or a journey never played since, so the opening film plays first while it has not been
+ * seen (T-082, D-060).
  */
 async function play(viaPad: boolean, look?: HeroLook, isNew = false): Promise<void> {
   if (stop || loading) return;
@@ -197,7 +207,10 @@ async function create(viaPad: boolean, replacing: boolean): Promise<void> {
       onBegin: (look, usingPad) => {
         closeCreator?.();
         closeCreator = null;
-        if (!replacing) return void play(usingPad, look, true);
+        // With nothing to replace, the game writes the new journey itself, after the film. The desktop game writes it here: a
+        // graphics card lost during the film starts its page again (desktop/main.cjs), and the new wanderer would be gone.
+        // Continue shows such a journey its film.
+        if (!replacing && !desktop) return void play(usingPad, look, true);
         const result = startOver(createLocalStorageSaveStore(), look);
         if (result === 'kept') return quit('Your journey could not be set aside safely, so nothing was changed.');
         // 'unwritable': there was nothing to replace and storage cannot write, so the look lives in memory.
@@ -304,7 +317,7 @@ const viaPad = () => {
 startButton.addEventListener('click', () => {
   const pad = viaPad();
   if (state.kind === 'none' && !startedThisVisit) void create(pad, false);
-  else void play(pad);
+  else void play(pad, undefined, Boolean(desktop) && neverPlayed(createLocalStorageSaveStore().load()));
 });
 newGameButton.addEventListener('click', () => {
   viaPad();
@@ -321,6 +334,16 @@ menu.querySelector('[data-title-credits]')!.addEventListener('click', (e) => {
   viaPad();
   openPanel(renderCredits(), e.currentTarget as HTMLElement);
 });
+// The desktop game is left from its own menu (T-130); in a browser the tab is simply closed.
+if (desktop) {
+  const leave = document.createElement('button');
+  leave.type = 'button';
+  leave.className = 'btn';
+  leave.dataset.titleQuit = '';
+  leave.textContent = 'Quit';
+  leave.addEventListener('click', () => desktop?.quit());
+  menu.append(leave);
+}
 // The keyboard walks the menu with the arrows, and Esc closes a panel.
 title.addEventListener('keydown', (e) => {
   document.documentElement.removeAttribute('data-pad');
