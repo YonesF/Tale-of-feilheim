@@ -1,5 +1,8 @@
 # Vesperfen · Realm II
 
+Since [T-111](T-111-stjernheim.md) (D-089), Maera's portal leads to Stjernheim, and Aurelheim also needs Sorenna beaten.
+The passages below that send the wanderer straight on to the memory describe T-085 as first built.
+
 [IMPLEMENTED] 2026-12-14 · T-085 · [D-062](../DECISION_LOG.md). A warded crossing from the Hollow Crypt
 to the first golden memory. There is no second town or crafting tier.
 

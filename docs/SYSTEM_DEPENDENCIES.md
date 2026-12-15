@@ -113,7 +113,9 @@ These links are not visible in the imports, but break things when changed:
 | If you change… | …this depends on it |
 | --- | --- |
 | Save field `guardian` | The Guardian spawns already defeated. The crypt's exit gate is open. The Vesperfen portal spawns (`spawnCryptPortal`). The map lists the bell ferry |
-| Save field `maera` | With `guardian`, unlock the Aurelheim portal and its map destination. Suppress Maera on re-entry |
+| Save field `maera` | With `guardian`, unlock the Stjernheim portal and its map destination. Suppress Maera on re-entry |
+| Save flag `progress.flags.sorenna` | With `guardian` and `maera`, unlock the Aurelheim portal and its map destination. Suppress Sorenna on re-entry |
+| Save flags `progress.flags["stjern.…"]` | Lenses (the dome's door), shards and chart rewards, won trials, rested shrines (map markers) |
 | Save field `relics` | `maxHp` (Emberheart), dash cooldown and shield (Phantom Sigil), blade damage (Bloodstone), run speed (Wanderer's Grace), the HUD's relic icons, the `relics` achievement |
 | Save fields `chests` and `read` | Chests stay open. Lore and milestones count as read. The `scholar` achievement uses the read Library branches (session only) |
 | Content ids (chest, shrine, relic, achievement ids) | Saved progress. Renaming one orphans the player's data (CODING_STANDARDS: ids are save data) |

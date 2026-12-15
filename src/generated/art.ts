@@ -20,6 +20,31 @@ export const art = {
     "w": 1920,
     "h": 480
   },
+  "stjernheim-tiles": {
+    "url": "./art/stjernheim-tiles.png?v=1f49d9f3",
+    "w": 1024,
+    "h": 80
+  },
+  "stjernheim-sky": {
+    "url": "./art/stjernheim-sky.png?v=0cf63e48",
+    "w": 640,
+    "h": 2400
+  },
+  "stjernheim-props": {
+    "url": "./art/stjernheim-props.png?v=4c9cf01c",
+    "w": 768,
+    "h": 96
+  },
+  "stjernheim-foes": {
+    "url": "./art/stjernheim-foes.png?v=a57a4ab9",
+    "w": 504,
+    "h": 392
+  },
+  "sorenna": {
+    "url": "./art/sorenna.png?v=ce6279d1",
+    "w": 880,
+    "h": 88
+  },
   "far": {
     "url": "./art/far.png?v=2fb5ec36",
     "w": 960,
@@ -131,9 +156,9 @@ export const art = {
     "h": 32
   },
   "realm-sky": {
-    "url": "./art/realm-sky.png?v=93800465",
+    "url": "./art/realm-sky.png?v=0d70fec3",
     "w": 94,
-    "h": 810
+    "h": 1026
   },
   "compass": {
     "url": "./art/compass.png?v=dde2c869",

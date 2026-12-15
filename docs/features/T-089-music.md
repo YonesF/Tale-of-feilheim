@@ -27,10 +27,11 @@ licences):
 | **The Last Lantern** | The title and its menus (the creator included) | A tavern jig in D minor, 6/8 at 108: a fiddle hook (bars 1 and 5 the same) over lute, upright bass, frame drum and a hurdy-gurdy drone; the whistle doubles the hook, then leads a turn to F major with a second fiddle a third under it; a four-bar stomp on the low strings closes each loop. About 43 s a loop |
 | **Embers of Feilheim** | Realm I above ground: the town, its rooms, the Wildlands | A slow waltz in A minor at 84: a low whistle over a harp's turning arpeggio and a cello holding each root, a far bell; the second verse goes to a bowed voice an octave down; a lift through F and G to the high A. About 60 s |
 | **Embers of Feilheim, from below** | The crypt, the Undercroft, the well | The same tune slower (70), muffled (low-pass 1.5 kHz), with more reverb: a sparse harp, cello, a low drone, the whistle only for the lift. About 51 s |
+| **The Day That Would Not End** | Realm III, Stjernheim (T-111) | D with a raised fourth at 72: a turning harp over glass, for a sky that stands still |
 | **Bells Beneath the Flood** | Realm II, Vesperfen | B minor at 64: drowned bells ring a falling figure over a far choir and a deep cello, drips in the dark, and a glassy whistle sings the second half while low bells answer. Kept in B minor and G, so it sits with Vesperfen's own bell effects (D, G, B). About 120 s |
 
-- **Aurelheim** (Realm III) keeps its own score (`AurelheimAudio`); the realm theme is silent there.
-- **Boss fights** (`bossArena.arena === 'fight'`: the Guardian, Maera) have no theme under them, so the telegraphs
+- **Aurelheim** (Realm IV) keeps its own score (`AurelheimAudio`); the realm theme is silent there.
+- **Boss fights** (`bossArena.arena === 'fight'`: the Guardian, Maera, Sorenna) have no theme under them, so the telegraphs
   stay clear; it comes back when the fight ends.
 - **The opening film** plays without the tavern theme (the film has its own score); the game's theme starts after it.
 - **Low volume:** each theme's level is set in its song (`gain` 0.36 to 0.42, notes at most 0.25) and goes through the

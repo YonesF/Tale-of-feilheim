@@ -902,7 +902,9 @@ Run it before marking a gameplay or UI task done; skip the parts the change cann
 8. Break an urn; collect souls; pick up a flask when hurt.
 9. Guardian (with a save where it is not beaten): the gates close; phase two roars; victory opens the gates; a relic
    comes out; the Vesperfen portal appears. Cross the loft, rest, die and retry. Jump the toll, avoid
-   the choir and defeat Maera. Reload and confirm one memory portal and no repeat boss reward.
+   the choir and defeat Maera. Reload and confirm one portal and no repeat boss reward.
+   Rise to Stjernheim (T-111): ride a star well, light the three lenses, lose and win a trial, beat Sorenna, and
+   confirm the memory portal appears. Before that, Aurelheim stays locked on the map.
 10. Enter Aurelheim: its music mood changes, if sound is on in a private pane; rest at a shrine; the barricade breaks;
     the pressure plate opens its gate.
 11. Aldric: Phase II dialogue, then the defeat sequence; wake in Feilheim with "The memory fades."

@@ -3,7 +3,9 @@ import type { AreaDef, AreaId, EntityDef } from './types.ts';
 
 export function unlocked(id: AreaId, flags: Readonly<Record<string, boolean>>): boolean {
   if (id === 'vesper') return !!flags.guardian;
-  if (id === 'aurelheim') return !!flags.guardian && !!flags.maera;
+  if (id === 'stjernheim') return !!flags.guardian && !!flags.maera;
+  // The golden memory waits beyond the stopped sky: Sorenna's fall opens it.
+  if (id === 'aurelheim') return !!flags.guardian && !!flags.maera && !!flags.sorenna;
   return true;
 }
 
@@ -80,7 +82,7 @@ export function vesper(): AreaDef {
       verb: 'Read',
       name: 'The bell rope',
       lines: [
-        'She cut the rope instead. Her choir sank in silence. Free her and the road to Aurelheim will remember you.',
+        'She cut the rope instead. Her choir sank in silence. Free her and a way will open to the sky above.',
         'Leap the low toll. Lure the falling bell over her crown, then slip away.',
         'Jump the low lights. Stay grounded when they return.',
         'Jump when the tides meet. The choir sings twice. Step back into the first note. Strike when the golden ring fades.',

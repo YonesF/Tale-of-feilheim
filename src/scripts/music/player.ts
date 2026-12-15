@@ -17,6 +17,7 @@ const SONGS: Record<TrackId, () => Promise<Song>> = {
   feilheim: () => import('./songs/feilheim.ts').then((m) => m.feilheim),
   'feilheim-below': () => import('./songs/feilheim.ts').then((m) => m.feilheimBelow),
   vesperfen: () => import('./songs/vesperfen.ts').then((m) => m.vesperfen),
+  stjernheim: () => import('./songs/stjernheim.ts').then((m) => m.stjernheim),
 };
 
 /** How far ahead notes are put on the clock, and how often the player looks. */

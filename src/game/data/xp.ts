@@ -12,6 +12,7 @@
  */
 import { deepFreeze } from './freeze.ts';
 import { ROAD_BOSS_XP, ROAD_XP } from './road.ts';
+import { STAR_XP } from './stjernheim.ts';
 
 /** The level curve: `xpToNext(L) = round(base + linear·(L−1) + quad·(L−1)²)`. */
 export const XP_CURVE = deepFreeze({
@@ -74,6 +75,8 @@ export const XP = deepFreeze({
     /** The East Road's foes and its rare bosses (T-099, D-077): a boss's lump is its kill XP, under the same ledger. */
     ...ROAD_XP,
     ...ROAD_BOSS_XP,
+    /** Stjernheim's foes and their elites (D-089); Sorenna's XP is her lump below. */
+    ...STAR_XP,
   } as Readonly<Record<string, number>>,
   /** Added to the first kill of each kind worth XP, once per save (XP). */
   firstKill: 8,
@@ -101,6 +104,10 @@ export const XP = deepFreeze({
     illusory: 15,
     /** Aurelheim entered for the first time (XP). */
     aurelheim: 40,
+    /** Stjernheim: one of its twelve star shards, a lens lit, a trial won for the first time (XP). */
+    shard: 10,
+    lens: 30,
+    trial: 25,
     /** A region's title card seen for the first time (XP). */
     region: 10,
   },
@@ -108,6 +115,8 @@ export const XP = deepFreeze({
   bosses: {
     /** The Forgotten Guardian, on `BossArena.winBoss` (XP, points). */
     maera: { xp: 160, points: 1 },
+    /** Sorenna, who keeps Stjernheim's stopped sky (XP, points). */
+    sorenna: { xp: 180, points: 1 },
     guardian: { xp: 120, points: 1 },
     /** King Aldric, when the memory of Aurelheim is completed (XP, points). */
     aldric: { xp: 200, points: 1 },

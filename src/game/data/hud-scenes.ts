@@ -8,6 +8,8 @@ export const HUD_SCENES = [
   'The Bonefields', 'The Cinder Wastes', 'The Thornwood', 'The Hollow Crown',
   'Vesperfen', 'The Choir Loft', 'The Last Ferry',
   'The Sunlit Crossing', 'The Royal Gardens', 'The Silent Kingdom', "The Crown's Approach", 'The Sunlit Court',
+  'The Skyquay', 'The Falling Field', 'The Orrery Court', 'The Drifting Isles', 'The Silent Archive',
+  'The Open Roof', 'The Glass Deeps', 'The Zenith Dome',
 ] as const;
 
 export type HudScene = typeof HUD_SCENES[number];

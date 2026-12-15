@@ -17,6 +17,13 @@ Splash and Wave Crash use custom palettes, source crops and timed samples. Norma
 the checked-in image with Vite. Combat time drives playback, and gameplay boxes stay in Singer.
 No live simulation dependency. All five source effects passed the upstream checker.
 
+## Stjernheim combat effects
+
+[IMPLEMENTED] T-111. `node scripts/bake-stjernheim-fx.mjs` writes the 27 effects of `src/game/world/stjernheim-fx.png`
+(about 885 kB) from the same pinned checkout. They are original drawings on PixelFX's core painter, with no stock
+effect used. Their frames are in `src/game/data/star-fx.ts`. The realm's other sheets (`public/art/stjernheim-*.png`,
+`sorenna.png`) come from `npm run art`.
+
 ## Inventory `[IMPLEMENTED]` (2026-12-07)
 
 | Location | Content | Made by | Edit by hand? |

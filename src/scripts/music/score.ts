@@ -9,7 +9,7 @@
  *   a `!` after a token plays it louder, a `?` softer.
  */
 
-export type TrackId = 'inventory' | 'tavern' | 'feilheim' | 'feilheim-below' | 'vesperfen';
+export type TrackId = 'inventory' | 'tavern' | 'feilheim' | 'feilheim-below' | 'vesperfen' | 'stjernheim';
 
 export type Instrument =
   | 'felt'
@@ -141,12 +141,14 @@ export function stepTime(c: Compiled, step: number): number {
 
 /**
  * The song for a place in the game: Realm I (Feilheim, its town, rooms and the Wildlands) has its
- * theme, and the same theme from below in the crypt, the Undercroft and the well; Realm II has Vesperfen's.
+ * theme, and the same theme from below in the crypt, the Undercroft and the well; Realm II has Vesperfen's
+ * and Realm III Stjernheim's.
  * Aurelheim keeps the score it already has (AurelheimAudio), and a boss fight has no theme under it.
  */
 export function trackFor(areaId: string, theme: string, bossFight: boolean): TrackId | null {
   if (bossFight || areaId === 'aurelheim') return null;
   if (areaId === 'vesper') return 'vesperfen';
+  if (areaId === 'stjernheim') return 'stjernheim';
   if (theme === 'crypt' || theme === 'cave') return 'feilheim-below';
   return 'feilheim';
 }

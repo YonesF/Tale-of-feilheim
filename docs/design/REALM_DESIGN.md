@@ -89,7 +89,12 @@ Undercroft around the crypt.
 A warded bell sanctuary between the crypt and the memory. Two shrines, two drowned enemy types, rising reeds,
 a concealed passage and an upper relic route lead to Maera. See [T-085](../features/T-085-vesperfen.md).
 
-### Realm III: Aurelheim (a memory) `[IMPLEMENTED]`, as a memory realm
+### Realm III: Stjernheim `[IMPLEMENTED]`
+
+An observatory above the clouds, built around a court with three wings the player takes in any order. Star wells in
+place of ladders, six foes with elites, three optional trials, twelve shards. See [T-111](../features/T-111-stjernheim.md).
+
+### Realm IV: Aurelheim (a memory) `[IMPLEMENTED]`, as a memory realm
 
 | Component | State |
 | --- | --- |

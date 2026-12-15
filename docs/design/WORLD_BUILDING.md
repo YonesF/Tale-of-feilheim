@@ -15,9 +15,12 @@ realm framework is in [REALM_DESIGN.md](REALM_DESIGN.md); lore and characters in
                          A→B→C→D→E→F (Guardian)→G       interiors (29, 30, 26 cols)
                                     │ bell ferry (after the Guardian)
                          Vesperfen, Realm II (120 cols)
-                                    │ golden memory (after Maera)
+                                    │ the way up (after Maera)
                                     ▼
-                         Aurelheim, Realm III (300 cols, a memory)
+                         Stjernheim, Realm III (380 × 66)
+                                    │ golden memory (after Sorenna)
+                                    ▼
+                         Aurelheim, Realm IV (300 cols, a memory)
                          I→II→III→IV→V (King Aldric) ──► scripted defeat ──► wake at Awakening
 ```
 
@@ -64,7 +67,7 @@ realm framework is in [REALM_DESIGN.md](REALM_DESIGN.md); lore and characters in
   area that can be dug and built in (D-048).
 - **Travel:**
   - Doors connect areas.
-  - The map (M) is a parchment world map with the places found as markers on it (T-091, D-068); its card fast-travels to any Feilheim landmark or room, and to the bell ferry after the Guardian and the memory portal after Maera.
+  - The map (M) is a parchment world map with the places found as markers on it (T-091, D-068); its card fast-travels to any Feilheim landmark or room, and to the bell ferry after the Guardian, Stjernheim after Maera and the memory portal after Sorenna.
   - Losing to Aldric always ends the memory: you wake at the Awakening Grounds.
 
 ## World rules

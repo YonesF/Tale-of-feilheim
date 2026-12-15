@@ -33,7 +33,7 @@ are in `src/game/data/xp.ts` and the rules in `src/game/systems/growth.ts`; the 
 - **XP** comes from foes (by kind, +8 for the first of each kind, with a per-area ledger: kills 1–3 of a kind full,
   4–6 half rounded up, then 0, all reset on a level-up), from digging bone and ore (1–10; never placeable ground or
   forage), and from discoveries, each once per save (chests 15, milestones 10, relics 30, the ossuary 25, the illusory
-  wall 15, Aurelheim 40, each region title 10). The Guardian gives 120, Maera 160 and King Aldric 200, each with a bonus skill
+  wall 15, Aurelheim 40, each region title 10). The Guardian gives 120, Maera 160, Sorenna 180 and King Aldric 200, each with a bonus skill
   point, once per save. Achievements never give XP. XP is never lost.
 - **Levels** come from the total: `xpToNext(L) = round(20 + 12(L−1) + 1.5(L−1)²)`, so level 2 at 20, level 10 at 920,
   the cap of 30 at 17,030. XP keeps counting at the cap.

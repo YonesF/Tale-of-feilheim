@@ -72,6 +72,7 @@ owner answers; the linked `Q-###` asks the question.
 | D-056 | 2026-12-12 | The dig cursor stays on the mouse's tile within reach, aims toward the mouse past it, and shows only where it means something, as pixel corners (T-073) | Claude's call, on the owner's report |
 | D-055 | 2026-12-12 | Every word in the pixel type, and the world behind the title screen (T-070) | Claude's call under D-053 |
 | D-054 | 2026-12-12 | The Wildlands: the surface world joined east of the town by the East Road, 1280 × 112 tiles in the kingdom's art, three biomes (the Reach, the Ashwood, Frostfell) (T-069) | Claude's call under D-053 |
+| D-089 | 2026-12-15 | Stjernheim is Realm III, between Vesperfen and Aurelheim (now Realm IV). Sorenna's fall opens Aurelheim on every save. Secrets, trials and elites keep it engaging, with no deceptive design (T-111) | The owner's request and answers; implemented (T-111) |
 | D-088 | 2026-12-15 | The title screen is a living scene painted in code, with slow days and four seasons behind the menu (T-110) | The owner's request; implemented (T-110) |
 | D-087 | 2026-12-15 | Derive bonuses from four matching worn pieces. Legendary powers accompany either skill slot and share its cooldown. | [T-109](features/T-107-armor.md) keeps class mixing and existing controls. |
 | D-086 | 2026-12-15 | Give each class one suit per rarity. Prioritize missing class pieces for Rare and higher rolls. | [T-108](features/T-107-armor.md) keeps the original drop rates and free mixing across classes. |
@@ -1609,6 +1610,19 @@ picture or a film cannot turn through every light and season smoothly at a small
 one day, starting at an autumn sunset. The scene must never cost the menu anything: it is painted off the main thread,
 stops while the game runs, stands still under reduced motion, and gives way to the page's own backdrop if it fails.
 Feature doc: [T-110](features/T-110-living-title.md).
+
+### D-089: Stjernheim, between Vesperfen and Aurelheim (owner, 2026-12-15)
+
+The owner asked for a big new realm after Vesperfen with its own map, foes, attacks and boss, and for the way to
+Aurelheim to open after that boss. Decided with them:
+
+- **The portal.** Maera's portal leads to Stjernheim. Aurelheim needs Sorenna beaten on every save, returning ones
+  included, as D-062 did for Maera.
+- **What keeps a player playing.** They asked for dark patterns. Deceptive or manipulative design was declined; from the
+  honest options they chose secrets and relics, challenge rooms, and elites and rare foes. A boss rematch was not chosen.
+- **PixelFX.** The local copy is used to bake original effects offline. Nothing was installed and nothing of it ships.
+
+Feature doc: [T-111](features/T-111-stjernheim.md).
 
 ## Open questions
 

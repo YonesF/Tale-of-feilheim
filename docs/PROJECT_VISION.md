@@ -21,7 +21,7 @@ Feilheim to explore, dig into and build on (D-043, D-044).
 
 A 2D side-scrolling pixel-art action-platformer. A wanderer wakes in the moonlit kingdom of **Feilheim** and walks its
 town. Below the mausoleum lies the optional **Hollow Crypt**: shrines, traps, skeletons, cursed crows and the
-**Forgotten Guardian**. Past the Guardian and Maera in Vesperfen, a golden memory leads into **Aurelheim**, a sunlit kingdom before its fall.
+**Forgotten Guardian**. Past the Guardian, Maera in Vesperfen and Sorenna in Stjernheim, a golden memory leads into **Aurelheim**, a sunlit kingdom before its fall.
 The journey ends in a scripted defeat by **King Aldric the Radiant**, and the wanderer wakes again in Feilheim.
 
 The game started as the "Adventure Mode" of a developer portfolio. Its town still presents that portfolio: the

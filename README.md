@@ -2,7 +2,7 @@
 
 The pixel-art adventure from Yones Feili's portfolio ("Adventure Mode"), as a standalone game.
 You wake in the kingdom of Feilheim, walk its town, descend into the optional Hollow Crypt
-and pass through the golden memory into Realm II, Aurelheim.
+and pass through the golden memory into Realm IV, Aurelheim.
 
 The art is painted by TypeScript scripts, the sound is synthesised with WebAudio, and the game
 runs on a plain Canvas.
@@ -29,7 +29,7 @@ needed, because browsers do not run module scripts from `file://`).
 | Path | What it is |
 | --- | --- |
 | `index.html`, `src/main.ts` | The page: title screen, the stage the game mounts into, achievement toasts |
-| `src/game/` | The game: engine, world, combat, HUD and panels, and `aurelheim/` (Realm II, loaded lazily) |
+| `src/game/` | The game: engine, world, combat, HUD and panels, and `aurelheim/` (Realm IV, loaded lazily) |
 | `src/game/game.css` | The game's own styles |
 | `src/styles/` | Fonts, design tokens, and the portfolio styles the game uses (buttons, frames, toasts) |
 | `src/scripts/` | Procedural sound effects, achievements, settings storage |

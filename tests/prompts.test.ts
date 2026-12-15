@@ -67,7 +67,7 @@ test('no line anywhere in the world is left with an unfilled control name', asyn
       for (const d of ['keyboard', 'touch', 'gamepad'] as PromptDevice[]) assert.doesNotMatch(fillControls(line, d), /[{}]/, `${e.name ?? e.kind}: ${line}`);
     }
   }
-  assert.equal(filled, 4, 'the Wanderer’s two control lines, the tablet’s dash hint and the Old Well’s scratched stone (T-055)');
+  assert.equal(filled, 5, 'the Wanderer’s two control lines, the tablet’s dash hint, the Old Well’s scratched stone (T-055) and Stjernheim’s star well (T-111)');
 });
 
 test('the controls list keeps its keyboard and touch rows and gives a gamepad its Xbox names', () => {

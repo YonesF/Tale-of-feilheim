@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-15 · Stjernheim (T-111, D-089)
+
+A new realm above the clouds lies between Vesperfen and Aurelheim. Cross the Falling Field, light three lenses in any
+order, and wake Sorenna, who stopped the sky. Six new foes, elites, three optional trials, twelve star shards and a
+rare Wandering Star wait on the way. Maera's portal now leads here, and Aurelheim opens once Sorenna falls, on old
+saves too.
+
 ## 2026-12-15 · The living title screen (T-110, D-088)
 
 The main menu now looks out on a living world. The sun sets behind the castle, windows light up, snow settles on the

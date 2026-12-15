@@ -32,7 +32,7 @@ function fixture(kind: keyof typeof FEN.hp = 'maera') {
   return { f, w, step, player, drops: () => drops };
 }
 
-test('Vesperfen and Aurelheim require sequential victories even on old completed saves', () => {
+test('Vesperfen, Stjernheim and Aurelheim require sequential victories even on old completed saves', () => {
   const s = emptySave();
   const flags = s.progress.flags;
   assert.ok(!unlocked('vesper', flags));
@@ -43,7 +43,9 @@ test('Vesperfen and Aurelheim require sequential victories even on old completed
   flags.maera = true;
   assert.equal(grant(s, { kind: 'boss', boss: 'maera' }).gained, 160);
   const loaded = parseSave(JSON.stringify(s)).save;
-  assert.ok(unlocked('aurelheim', loaded.progress.flags));
+  assert.ok(unlocked('stjernheim', loaded.progress.flags));
+  assert.ok(!unlocked('aurelheim', loaded.progress.flags), 'Aurelheim waits for Sorenna, on old saves too');
+  assert.ok(unlocked('aurelheim', { ...loaded.progress.flags, sorenna: true }));
   assert.equal(grant(loaded, { kind: 'boss', boss: 'maera' }).gained, 0);
   assert.deepEqual(loaded.character.tree.bonusPoints, ['maera']);
 });

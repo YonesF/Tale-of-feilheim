@@ -28,8 +28,9 @@ Single source of truth for sound effects, music, ambience and audio settings.
   | Realm I above ground (town, rooms, the Wildlands) | *Embers of Feilheim*: a slow waltz in A minor (low whistle, harp, cello, a far bell), about 60 s |
   | Realm I below (the crypt, the Undercroft, the well) | The same theme from below: slower, muffled, sparser, more reverb, about 51 s |
   | Realm II, Vesperfen | *Bells Beneath the Flood*: drowned bells, a far choir, drips and a glassy whistle in B minor, about 120 s; in B minor and G so it sits with Vesperfen's bell effects |
-  | Realm III, Aurelheim | Its own score: `AurelheimAudio` (`src/game/aurelheim/audio.ts`) in six moods (`peaceful`, `tension`, `boss1`, `boss2`, `defeat`, `silent`) that follow the story beats |
-  | A boss fight (the Guardian, Maera) | No theme, so the telegraphs stay clear; it returns when the fight ends |
+  | Realm III, Stjernheim | *The Day That Would Not End*: a turning harp and glass in D with a raised fourth, at 72 beats a minute (T-111) |
+  | Realm IV, Aurelheim | Its own score: `AurelheimAudio` (`src/game/aurelheim/audio.ts`) in six moods (`peaceful`, `tension`, `boss1`, `boss2`, `defeat`, `silent`) that follow the story beats |
+  | A boss fight (the Guardian, Maera, Sorenna) | No theme, so the telegraphs stay clear; it returns when the fight ends |
 
   Levels, measured offline at master and music 100%: the realm themes average about −37 to −39 dBFS, the tavern
   theme −32 dBFS; nothing clips. The title's theme waits for the first click or key (the browser's rule).
@@ -71,7 +72,7 @@ Single source of truth for sound effects, music, ambience and audio settings.
 Automated test browsers run muted, so the owner checks live audio by ear:
 
 - at 100% everything sounds as before;
-- `Music` changes the themes (the title, Feilheim, Vesperfen) and Aurelheim's music, and `Ambience` only the wind
+- `Music` changes the themes (the title, Feilheim, Vesperfen, Stjernheim) and Aurelheim's music, and `Ambience` only the wind
   outdoors in Feilheim;
 - the themes (T-089): the tavern theme is catchy and sits under the menu sounds; Embers of Feilheim and its muffled
   form below, and Bells Beneath the Flood, fit their realms and stay under the effects and the wind; the cross-fades

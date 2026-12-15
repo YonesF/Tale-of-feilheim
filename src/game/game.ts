@@ -4,7 +4,7 @@ import { padActions, usePads, type PadFrame } from './engine/gamepad.ts';
 import { createRng, randomSeed, type Rng } from './engine/rng.ts';
 import { Cell, type Body } from './engine/physics.ts';
 import { PLAYER_BODY, PLAYER_HEALTH } from './data/player.ts';
-import { BLESSINGS, BLESSING_LIST, type BlessingId } from './data/relics.ts';
+import { BLESSINGS, BLESSING_LIST, RELIC_IDS, type BlessingId } from './data/relics.ts';
 import { DROPS } from './data/drops.ts';
 import { Feel } from './engine/feel.ts';
 import { Lighting } from './engine/light.ts';
@@ -14,6 +14,12 @@ import type { AreaDef, AreaId, EntityDef, PanelRequest } from './world/types.ts'
 import { FEN } from './data/vesper.ts';
 import { unlocked } from './world/vesper.ts';
 import { Singer, SINGERS } from './combat/vesper.ts';
+import { STAR_FLAGS } from './data/stjernheim.ts';
+import { DOME } from './world/stjernheim.ts';
+import { Star, STAR_FOES } from './combat/stars.ts';
+import { SORENNA_FOE, type Sorenna } from './combat/sorenna.ts';
+import { Skyworks } from './systems/skyworks.ts';
+import { setStarArt } from './world/star-art.ts';
 import { FEILHEIM_FOES, type Foe, type Guardian } from './combat/foes.ts';
 import { ROAD_FOES } from './combat/road.ts';
 import { FoeRegistry } from './combat/registry.ts';
@@ -160,14 +166,16 @@ export class Game {
   private area!: AreaDef;
   private ents: Ent[] = [];
   private foes: Foe[] = [];
-  private foeRegistry = new FoeRegistry([...FEILHEIM_FOES, ...SINGERS, ...ROAD_FOES]);
+  private foeRegistry = new FoeRegistry([...FEILHEIM_FOES, ...SINGERS, ...ROAD_FOES, ...STAR_FOES, SORENNA_FOE]);
   private aldric: KingAldric | null = null;
   private loot: Loot;
   private traps: Traps;
   private bossArena: BossArena;
+  /** Stjernheim's own rules: wells, lenses, shards and trials. Asleep everywhere else. */
+  private skyworks: Skyworks;
   private grid: AreaGrid;
   private view: WorldRenderer;
-  // ── Realm III — Aurelheim (lazy-loaded on demand) ──
+  // ── Realm IV — Aurelheim (lazy-loaded on demand) ──
   private au: AurelheimBundle | null = null;
   private auLoad: Promise<AurelheimBundle> | null = null;
   private auAudio: AurelheimAudio | null = null;
@@ -456,6 +464,38 @@ export class Game {
         return game.rng;
       },
     });
+    if (img.stars) setStarArt(img.stars);
+    this.skyworks = new Skyworks({
+      body: this.player,
+      get flags() {
+        return game.save.progress.flags;
+      },
+      foes: () => this.foes,
+      spawnFoe: (kind, x, y) => {
+        const n = this.foes.length;
+        this.spawnFoe({ kind: 'foe', foe: kind, x, y });
+        const foe = this.foes[n];
+        if (foe instanceof Star) foe.appear();
+        return foe ?? null;
+      },
+      wall: (col, rows, solid) => {
+        // Opening puts back what the map has there: a ledge may cross the wall's line.
+        for (let r = rows[0]; r <= rows[1]; r++)
+          this.grid.cells[r * this.area.cols + col] = solid ? Cell.Solid : cellOfTile(this.area.tiles[r]![col]!, this.area.theme);
+      },
+      playerActive: () => this.playerActive(),
+      jumpHeld: () => this.input.isDown('jump') || this.input.isDown('up'),
+      dashing: () => Boolean(this.pc.dash),
+      write: () => this.writeSave(),
+      say: (name, lines) => this.ui.say(name, this.spoken(lines), () => undefined),
+      title: (title, subtitle) => this.ui.showTitle(title, subtitle),
+      sfx: (name) => sfx(name),
+      discover: (what) => this.grantXp({ kind: 'discovery', what }),
+      drop: (x, y, souls, flask) => this.loot.drop(x, y, souls, flask),
+      relic: (x, y) => this.starRelic(x, y),
+      armor: (boss) => this.awardArmor(boss),
+      travel: (spawn) => this.enter('stjernheim', spawn),
+    });
     this.view = new WorldRenderer(
       {
         r: this.r,
@@ -470,6 +510,7 @@ export class Game {
         bossArena: this.bossArena,
         grid: this.grid,
         skills: this.skills,
+        skyworks: this.skyworks,
         img,
         tileSize: T,
       },
@@ -663,7 +704,7 @@ export class Game {
     if (this.opts.opening) this.wakeFromOpening();
     this.ui.showTitle('The Awakening Grounds', 'Home');
     if (this.saves.notice) this.ui.showNotice(this.saves.notice);
-    if (this.save.progress.flags.maera) void this.preloadAurelheim();
+    if (this.save.progress.flags.sorenna) void this.preloadAurelheim();
     if (!this.ui.isTouch) {
       const x0 = this.player.x;
       this.tip = { id: 'move', t: 20, done: () => this.tried.interact || Math.abs(this.player.x - x0) > 160 };
@@ -853,7 +894,7 @@ export class Game {
     wantAmbient(!document.hidden);
   }
 
-  /** Transitions through the ancient golden portal into Realm III — Aurelheim. */
+  /** Transitions through the ancient golden portal into Realm IV — Aurelheim. */
   private enterAurelheim(): void {
     if (!unlocked('aurelheim',this.save.progress.flags)) return;
     if (this.transitioning || this.fade.dir !== 0 || this.portalAppearT < 0.85) return;
@@ -879,7 +920,7 @@ export class Game {
           this.writeSave();
           this.ui.setRealmTheme('aurelheim');
           this.enter('aurelheim', 'crossing', false);
-          this.ui.showTitle('AURELHEIM', 'The Kingdom Before the Fall', 'REALM III');
+          this.ui.showTitle('AURELHEIM', 'The Kingdom Before the Fall', 'REALM IV');
           if (firstEntry) this.grantXp({ kind: 'discovery', what: 'aurelheim' });
           this.transitioning = false;
           this.fade = { a: 1, dir: -1, then: null };
@@ -904,6 +945,7 @@ export class Game {
   private enter(id: AreaId, spawn: string, transition = true, respawn = false): void {
     if (!unlocked(id,this.save.progress.flags)) return;
     if (id === 'vesper' && spawn === 'memory' && !this.save.progress.flags.maera) spawn = 'entry';
+    if (id === 'stjernheim' && spawn === 'memory' && !this.save.progress.flags[STAR_FLAGS.boss]) spawn = 'entry';
     if (this.area) {
       this.carryMap();
       this.saves.flush();
@@ -915,8 +957,8 @@ export class Game {
       if (!target) return;
       this.area = target;
       this.buildArea(spawn);
-      if (id === 'vesper' && !respawn) this.checkpoint = {area:id, spawn};
-      if (id === 'vesper') void this.preloadAurelheim();
+      if ((id === 'vesper' || id === 'stjernheim') && !respawn) this.checkpoint = {area:id, spawn};
+      if (id === 'stjernheim') void this.preloadAurelheim();
       if (id === 'crypt' && from !== 'crypt') {
         // A new descent: full health, a fresh blessing waits at the first shrine.
         this.blessing = null;
@@ -967,12 +1009,14 @@ export class Game {
       this.prev = { x: p.x, y: p.y, cam: this.cam.x, camY: this.cam.y };
       this.look = this.pc.facing * 24;
       this.view.dropCeilingGradient();
-      this.ui.setRealmTheme(id === 'vesper' || id === 'aurelheim' ? id : 'feilheim');
+      this.ui.setRealmTheme(id === 'vesper' || id === 'stjernheim' || id === 'aurelheim' ? id : 'feilheim');
       this.ui.setArea(this.area.name);
       this.ui.setMinimap(this.area.outdoor, this.area.landmarks, this.area.cols, T);
       if (this.area.outdoor) this.ui.setMinimapPlayer((p.x + p.w / 2) / T);
       this.hud.hideBoss();
-      if (transition && !this.area.outdoor && !respawn) this.ui.showTitle(this.area.name, this.area.subtitle, id === 'vesper' ? 'REALM II' : undefined);
+      // The gates inside Stjernheim lead from one part of it to another: its name is said once, on arriving.
+      if (transition && !this.area.outdoor && !respawn && !(id === 'stjernheim' && from === id))
+        this.ui.showTitle(this.area.name, this.area.subtitle, id === 'vesper' ? 'REALM II' : id === 'stjernheim' ? 'REALM III' : undefined);
     };
     if (!transition) {
       go();
@@ -1020,11 +1064,12 @@ export class Game {
     }
     const defs = this.grid.build(a);
     this.foes = [];
+    this.skyworks.enter(a);
     this.bossArena.clearBossAndShocks();
     this.loot.clearForArea();
     this.pc.clearGhosts();
     this.ents = [];
-    for (const d of defs) {
+    for (const d of this.skyworks.roster(a, defs)) {
       if (d.kind === 'foe') {
         this.spawnFoe(d);
         continue;
@@ -1034,7 +1079,8 @@ export class Game {
         continue;
       }
       const key = frameKey(d, 0, (k) => this.r.has(k));
-      const f = this.r.size(key);
+      // Stjernheim's furniture has a sheet of its own, so its size is said here.
+      const f = d.sprite?.startsWith('star.') ? [0, 0, 40, 48] : this.r.size(key);
       const fw = f[2] || 16;
       const fh = f[3] || 16;
       this.ents.push({
@@ -1059,7 +1105,7 @@ export class Game {
       // If the Guardian has already been defeated, the bell ferry stands ready.
       if (this.save.progress.flags.guardian) this.spawnCryptPortal(false);
     }
-    if (a.id === 'vesper' && this.save.progress.flags.maera) {
+    if ((a.id === 'vesper' && this.save.progress.flags.maera) || (a.id === 'stjernheim' && this.save.progress.flags[STAR_FLAGS.boss])) {
       this.bossArena.arena = 'won';
       this.spawnPortal(false);
     }
@@ -1081,18 +1127,19 @@ export class Game {
 
   private spawnPortal(animate: boolean): void {
     const fen = this.area.id === 'vesper';
-    if (!unlocked(fen ? 'aurelheim' : 'vesper',this.save.progress.flags)) return;
+    const sky = this.area.id === 'stjernheim';
+    if (!unlocked(sky ? 'aurelheim' : fen ? 'stjernheim' : 'vesper',this.save.progress.flags)) return;
     if (this.ents.some((e) => e.kind === 'portal')) return;
     const f = FRAMES['prop.portal.0'] ?? [0, 0, 36, 48];
-    const x = (fen ? FEN.portal : 141) * T + T / 2;
-    const y = 12 * T;
+    const x = (sky ? DOME.portal : fen ? FEN.portal : 141) * T + T / 2;
+    const y = (sky ? DOME.floor : 12) * T;
     this.portalAppearT = animate ? 0 : 1;
     this.ents.push({
       kind: 'portal',
       x,
       y,
       sprite: 'prop.portal',
-      verb: fen ? 'Enter Aurelheim' : 'Cross to Vesperfen',
+      verb: sky ? 'Enter Aurelheim' : fen ? 'Rise to Stjernheim' : 'Cross to Vesperfen',
       w: f[2],
       h: f[3],
       phase: 0,
@@ -1112,8 +1159,20 @@ export class Game {
     }
   }
 
+  /** Stjernheim's relics: once none is missing, a piece of armour and a full purse of souls instead. */
+  private starRelic(x: number, y: number): void {
+    if (RELIC_IDS.some((id) => !this.save.character.relics.includes(id))) {
+      this.loot.relicFrom(x, y);
+      return;
+    }
+    this.awardArmor(true);
+    this.writeSave();
+    this.loot.drop(x, y, DROPS.maxSoulsPerDrop, 1);
+  }
+
   private spawnFoe(d: EntityDef): void {
     if (d.foe === 'maera' && this.save.progress.flags.maera) return;
+    if (d.foe === 'sorenna' && this.save.progress.flags[STAR_FLAGS.boss]) return;
     const foe = this.foeRegistry.spawn(d.foe, d.x, d.y, {
       tileSize: T,
       flags: this.save.progress.flags,
@@ -1221,12 +1280,16 @@ export class Game {
     if (this.transitioning || this.defeatSeq) return;
     this.player.vx = 0;
     this.tried.interact = true;
+    if (this.skyworks.interact(e)) return;
     switch (e.kind) {
       case 'portal':
         if (this.area.id === 'crypt') {
           sfx('reedBell');
           this.enter('vesper','entry');
-        } else if (this.area.id === 'vesper') this.enterAurelheim();
+        } else if (this.area.id === 'vesper') {
+          sfx('portalEnter');
+          this.enter('stjernheim', 'entry');
+        } else if (this.area.id === 'stjernheim') this.enterAurelheim();
         return;
       case 'door':
         if (e.to) this.enter(e.to.area, e.to.spawn);
@@ -1244,7 +1307,8 @@ export class Game {
           for (let i = 0; i < 18; i++)
             this.fx.emit(e.x + (Math.random() - 0.5) * 10, e.y - 10, (Math.random() - 0.5) * 50, -40 - Math.random() * 60, 0.9, i % 2 ? '#f6b462' : '#e3c891', 1, 0);
           if (e.relic) {
-            this.loot.relicFrom(e.x, e.y - 12);
+            if (this.area.id === 'stjernheim') this.starRelic(e.x, e.y - 12);
+            else this.loot.relicFrom(e.x, e.y - 12);
             return;
           }
           if (e.lines?.length) {
@@ -1322,6 +1386,11 @@ export class Game {
     this.combat.hp = this.maxHp;
     this.treeFx.recharge();
     if (e.id) this.checkpoint = { area: this.area.id, spawn: e.id };
+    if (e.id && this.area.id === 'stjernheim' && !this.save.progress.flags[STAR_FLAGS.rest + e.id]) {
+      // The map offers the way back to a rest once it has been found.
+      this.save.progress.flags[STAR_FLAGS.rest + e.id] = true;
+      this.writeSave();
+    }
     sfx('shrine');
     for (let i = 0; i < 16; i++)
       this.fx.emit(e.x + 6 + (Math.random() - 0.5) * 8, e.y - 26, (Math.random() - 0.5) * 30, -30 - Math.random() * 40, 1.2, i % 2 ? '#f6b462' : '#fde3a0', 1, 0);
@@ -2280,7 +2349,21 @@ export class Game {
         this.hud.showBoss(boss.second ? 'Maera · The Drowned Choir' : 'Maera · Last Cantor',boss.hp/boss.maxHp);
       return;
     }
-    // ── King Aldric — The Sunlit Court (Realm III) ──
+    if (this.area.id === 'stjernheim') {
+      const boss = this.foes.find((f) => f.kind === 'sorenna') as Sorenna | undefined;
+      if (!boss || boss.dead) return;
+      if (this.bossArena.arena === 'idle' && this.player.x > a.trigger && this.player.y > (DOME.floor - 14) * T && this.playerActive()) {
+        this.bossArena.arena = 'fight';
+        for (const gate of a.gates) this.bossArena.setGate(gate, true);
+        boss.wake();
+        sfx('deepBell');
+        this.ui.showTitle('Sorenna', 'Keeper of the Stopped Sky');
+      }
+      if (this.bossArena.arena === 'fight' && !this.combat.dying)
+        this.hud.showBoss(['Sorenna · Keeper of the Stopped Sky', 'Sorenna · The Second Noon', 'Sorenna · The Falling Dark'][boss.sky]!, boss.hp / boss.maxHp);
+      return;
+    }
+    // ── King Aldric — The Sunlit Court (Realm IV) ──
     const king = this.aldric;
     if (king && this.area.id === 'aurelheim') {
       const p = this.player;
@@ -2658,6 +2741,7 @@ export class Game {
       for (const e of this.ents) {
         if (!INTERACTIVE.has(e.kind) || (e.kind === 'chest' && e.opened && !e.panel && !e.lines)) continue;
         if (e.kind === 'portal' && this.portalAppearT < 0.85) continue;
+        if (this.skyworks.quiet(e)) continue;
         const dx = Math.abs(cx - e.x);
         const reach = Math.max(14, Math.min(e.w / 2, 28)) + 8;
         if (dx > reach) continue;
@@ -2702,6 +2786,7 @@ export class Game {
       }
     }
     this.pc.stepMovement(sdt, this.grid.map, inp, move, Boolean(this.near), locked, stunned, Boolean(this.combat.dying));
+    this.skyworks.update(sdt);
     this.traps.recordSafeFooting(this.grid.map, this.grid.cells);
 
     // The blade.
@@ -2791,7 +2876,20 @@ export class Game {
         for (const gate of this.area.arena!.gates) this.bossArena.setGate(gate,false);
         this.hud.hideBoss();
         this.feel.slowmo(.72,.42);
-        this.ui.showTitle('The last bell falls silent','Aurelheim remembers');
+        this.ui.showTitle('The last bell falls silent','A way opens to the sky above');
+        this.spawnPortal(true);
+      }
+      if (f.kind === 'sorenna' && !this.save.progress.flags[STAR_FLAGS.boss]) {
+        this.save.progress.flags[STAR_FLAGS.boss] = true;
+        this.grantXp({ kind: 'boss', boss: 'sorenna' });
+        this.awardArmor(true);
+        this.writeSave();
+        this.saves.flush();
+        this.bossArena.arena = 'won';
+        for (const gate of this.area.arena!.gates) this.bossArena.setGate(gate, false);
+        this.hud.hideBoss();
+        this.feel.slowmo(0.8, 0.4);
+        this.ui.showTitle('The sky turns again', 'Beyond it, a golden memory: Aurelheim');
         this.spawnPortal(true);
       }
       if (this.area.id === 'wilds' && f.isBoss) this.awardArmor(true);
@@ -2841,7 +2939,7 @@ export class Game {
     // Only where the hand can work (D-057): beneath the well and in the Wildlands, not in the town or the crypt.
     this.hotbar.update(this.hand.bag, Boolean(this.area.editable));
 
-    const combatArea = this.area.id === 'vesper' || this.area.theme === 'crypt' || this.area.theme === 'aurelheim';
+    const combatArea = this.area.id === 'vesper' || this.area.id === 'stjernheim' || this.area.theme === 'crypt' || this.area.theme === 'aurelheim';
     this.hud.update({
       visible: combatArea || this.save.character.souls > 0 || this.save.character.relics.length > 0,
       hearts: combatArea,
@@ -2949,6 +3047,10 @@ export class Game {
       if (Math.random() < dt * 2.8 * rate) {
         this.fx.emit(this.cam.x + Math.random() * this.r.w, this.cam.y + this.r.h * (0.2 + Math.random() * 0.55), 5, 2, 4.5 + Math.random() * 3, Math.random() > 0.3 ? '#F5DDA0' : '#FFFDF6', 1, 2);
       }
+    } else if (this.area.id === 'stjernheim') {
+      // Star dust, hanging in air that has not moved for a long time.
+      if (Math.random() < dt * 3.5 * rate)
+        this.fx.emit(this.cam.x + Math.random() * this.r.w, this.cam.y + Math.random() * this.r.h * 0.8, 2, 3, 4 + Math.random() * 3, Math.random() > 0.4 ? '#ffd27a' : '#6fe3ff', 1, 2);
     } else if (this.area.biomes?.[Math.floor((this.cam.x + this.r.w / 2) / T)] === 's') {
       // Frostfell (T-069): snow drifting down across the whole view, slow and a little sideways.
       if (Math.random() < dt * 9 * rate)

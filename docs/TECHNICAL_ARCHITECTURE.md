@@ -246,11 +246,11 @@ tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelhe
 
 ## Realm bundles
 
-- `src/game/aurelheim/index.ts` exports `loadAurelheimBundle()`. It dynamically imports Realm II's code (its own
+- `src/game/aurelheim/index.ts` exports `loadAurelheimBundle()`. It dynamically imports Realm IV's code (its own
   Vite chunk, including `src/game/data/aurelheim.ts` and `AURELHEIM_FOES`) and loads its art, then returns the foe
   registry entries (`foes`), combat hazard table (`combat: AURELHEIM_COMBAT`), draw functions, images and audio.
-- `Game` preloads the bundle on entering Vesperfen or resuming with Maera beaten. The memory portal requires both
-  victories. [T-085](features/T-085-vesperfen.md) documents the area builder, combat and renderer.
+- `Game` preloads the bundle on entering Stjernheim or resuming with Sorenna beaten. The memory portal requires the
+  Guardian, Maera and Sorenna. Stjernheim's own rules live in `Skyworks` (`systems/skyworks.ts`, [T-111](features/T-111-stjernheim.md)). [T-085](features/T-085-vesperfen.md) documents the area builder, combat and renderer.
 - `enterAurelheim()` and `leaveAurelheim()` start and stop the realm's music and theme.
 
 This is the seed of the realm module pattern (D-015). Today the realm's state (`auProjectiles`, `auBeams`, …), its

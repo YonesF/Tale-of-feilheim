@@ -156,7 +156,7 @@ test('noteDiscovery() sets the region (and the Wildlands) once, and reports the 
 });
 
 test('visibleMarkers() hides undiscovered regions, unmet needs and areas the game lacks', () => {
-  const all = new Set(['kingdom', 'hall', 'library', 'guild', 'crypt', 'well', 'wilds', 'vesper', 'aurelheim']);
+  const all = new Set(['kingdom', 'hall', 'library', 'guild', 'crypt', 'well', 'wilds', 'vesper', 'stjernheim', 'aurelheim']);
   const fresh = visibleMarkers({}, all).map((m) => m.id);
   for (const id of ['start', 'crypt-door', 'town', 'hall', 'bonfire', 'east']) assert.ok(fresh.includes(id), `${id} shows from the start`);
   for (const id of ['crypt-shrine1', 'guardian', 'mine', 'reach', 'reed', 'au-crossing']) assert.ok(!fresh.includes(id), `${id} is hidden at first`);
@@ -169,23 +169,26 @@ test('visibleMarkers() hides undiscovered regions, unmet needs and areas the gam
   const vesper = visibleMarkers({ [flagOf('vesper')]: true }, all).map((m) => m.id);
   assert.ok(!vesper.includes('reed'), "Vesperfen's places need the Guardian too");
 
-  const every = Object.fromEntries([...REGIONS.map((r) => [flagOf(r.id), true]), ['guardian', true], ['maera', true]]);
+  const every = Object.fromEntries([...REGIONS.map((r) => [flagOf(r.id), true]), ...MARKERS.flatMap((m) => m.needs ?? []).map((f) => [f, true])]);
   const noAu = new Set([...all].filter((a) => a !== 'aurelheim'));
   assert.ok(!visibleMarkers(every, noAu).some((m) => m.area === 'aurelheim'), 'no marker of an area the game lacks');
   assert.equal(visibleMarkers(every, all).length, MARKERS.length, 'everything shows once everything is found');
 });
 
-test('objective(): the Guardian, then Maera, then King Aldric, then nothing', () => {
+test('objective(): the Guardian, then Maera, then Sorenna, then King Aldric, then nothing', () => {
   assert.equal(objective({})?.marker, 'guardian');
   assert.equal(objective({})?.way, 'crypt-door');
   assert.equal(objective({ guardian: true })?.marker, 'maera');
   assert.equal(objective({ guardian: true })?.way, 'ferry');
-  assert.equal(objective({ guardian: true, maera: true })?.marker, 'aldric');
-  assert.equal(objective({ guardian: true, maera: true, aurelheimCompleted: true }), null);
+  assert.equal(objective({ guardian: true, maera: true })?.marker, 'sorenna');
+  assert.equal(objective({ guardian: true, maera: true })?.way, 'memory');
+  assert.equal(objective({ guardian: true, maera: true, sorenna: true })?.marker, 'aldric');
+  assert.equal(objective({ guardian: true, maera: true, sorenna: true })?.way, 'star-memory');
+  assert.equal(objective({ guardian: true, maera: true, sorenna: true, aurelheimCompleted: true }), null);
   // A game without Vesperfen: from the Guardian to the memory.
   assert.equal(objective({ guardian: true }, new Set(['kingdom', 'crypt', 'aurelheim']))?.marker, 'aldric');
   assert.equal(objective({ guardian: true }, new Set(['kingdom', 'vesper']))?.marker, 'maera');
-  const steps: Array<Record<string, boolean>> = [{}, { guardian: true }, { guardian: true, maera: true }];
+  const steps: Array<Record<string, boolean>> = [{}, { guardian: true }, { guardian: true, maera: true }, { guardian: true, maera: true, sorenna: true }];
   for (const f of steps) {
     const o = objective(f)!;
     assert.ok(MARKERS.some((m) => m.id === o.marker) && MARKERS.some((m) => m.id === o.way), 'both markers exist');
@@ -194,7 +197,7 @@ test('objective(): the Guardian, then Maera, then King Aldric, then nothing', ()
 
 // ── The screen ─────────────────────────────────────────────────────────
 
-const ALL_AREAS = new Set(['kingdom', 'hall', 'library', 'guild', 'crypt', 'well', 'wilds', 'vesper', 'aurelheim']);
+const ALL_AREAS = new Set(['kingdom', 'hall', 'library', 'guild', 'crypt', 'well', 'wilds', 'vesper', 'stjernheim', 'aurelheim']);
 const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
 const cardOf = (html: string) => {
   const i = html.indexOf('data-wm-card');
@@ -250,7 +253,7 @@ test('renderWorldMap(): with no place for the wanderer, the next step is selecte
 
 test('renderWorldMap(): everything found and done shows every marker, the realms by name and no haze label', async () => {
   const { areas, screen } = await loaded;
-  const flags = Object.fromEntries([...REGIONS.map((r) => [flagOf(r.id), true]), ['guardian', true], ['maera', true], ['aurelheimCompleted', true]]);
+  const flags = Object.fromEntries([...REGIONS.map((r) => [flagOf(r.id), true]), ...MARKERS.flatMap((m) => m.needs ?? []).map((f) => [f, true]), ['aurelheimCompleted', true]]);
   const html = screen.renderWorldMap({ area: 'well', col: 125, row: 61, flags, areas: ALL_AREAS, spawnCols: spawnColsOf(areas), touch: false });
   for (const m of MARKERS) assert.match(html, new RegExp(`data-marker="${m.id}"`));
   assert.doesNotMatch(html, />Unexplored</);

@@ -41,7 +41,13 @@ point. At half health the choir sings twice, attacking its previous gaps. Lanter
 during these longer casts and drops on recovery.
 [Attacks, tells, balance and reward](../features/T-085-vesperfen.md#maera).
 
-## King Aldric the Radiant `[IMPLEMENTED]` (Realm III, Aurelheim, a memory)
+## Sorenna, Keeper of the Stopped Sky `[IMPLEMENTED]`
+
+Six verses in three phases, each with its own answer: stand between the stars, dash through noon, run from the eclipse
+and back when it rings twice. Her longest opening follows the Fallen Moon.
+[Attacks, tells, balance and reward](../features/T-111-stjernheim.md#sorenna-keeper-of-the-stopped-sky-srcgamecombatsorennats).
+
+## King Aldric the Radiant `[IMPLEMENTED]` (Realm IV, Aurelheim, a memory)
 
 A noble, composed elderly king whose golden light hides crimson corruption. The fight is **a scripted defeat**: the
 memory shows how Aurelheim fell.

@@ -1320,6 +1320,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.fade = { a: 0, dir: 0, then: null };
         g.transitioning = false;
         g.save.progress.flags.maera = true;
+        g.save.progress.flags.sorenna = true;
         g.enterAurelheim();
         for (let i = 0; i < 60 && g.area.id !== 'aurelheim'; i++) g.update(DT);
         if (g.area.id !== 'aurelheim') {
@@ -2218,6 +2219,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.fade = { a: 0, dir: 0, then: null };
         g.transitioning = false;
         g.save.progress.flags.maera = true;
+        g.save.progress.flags.sorenna = true;
         g.enterAurelheim();
         for (let i = 0; i < 60 && g.area.id !== 'aurelheim'; i++) g.update(DT);
         if (g.area.id !== 'aurelheim') throw new Error('combatTrace: failed to enter aurelheim');
@@ -2830,6 +2832,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.transitioning = false;
         g.portalAppearT = 1;
         g.save.progress.flags.maera = true;
+        g.save.progress.flags.sorenna = true;
         g.enterAurelheim();
         for (let i = 0; i < 60 && g.area.id !== 'aurelheim'; i++) g.update(DT);
         if (g.area.id !== 'aurelheim') throw new Error('lootTrace: failed to enter aurelheim');
@@ -3847,6 +3850,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.fade = { a: 0, dir: 0, then: null };
         g.transitioning = false;
         g.save.progress.flags.maera = true;
+        g.save.progress.flags.sorenna = true;
         g.enterAurelheim();
         for (let i = 0; i < 60 && g.area.id !== 'aurelheim'; i++) g.update(DT);
         if (g.area.id !== 'aurelheim') throw new Error('arenaTrace: failed to enter aurelheim');
@@ -4292,6 +4296,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
             g.save.progress.flags.guardian = true;
             g.save.progress.flags.ossuary = false;
             g.save.progress.flags.maera = true;
+            g.save.progress.flags.sorenna = true;
             g.enterAurelheim();
             for (let i = 0; i < 60 && g.area.id !== 'aurelheim'; i++) g.update(DT);
             if (g.area.id !== 'aurelheim') throw new Error('areaTrace: failed to enter aurelheim');
@@ -4760,6 +4765,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.transitioning = false;
         g.player.grounded = true;
         g.save.progress.flags.maera = true;
+        g.save.progress.flags.sorenna = true;
         g.enterAurelheim();
         for (let i = 0; i < 60 && g.area.id !== 'aurelheim'; i++) g.update(DT);
         if (g.area.id !== 'aurelheim') throw new Error('renderTrace: failed to enter aurelheim');
@@ -4824,6 +4830,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
           g.save.progress.flags.guardian = true;
           g.save.progress.flags.ossuary = false;
           g.save.progress.flags.maera = true;
+          g.save.progress.flags.sorenna = true;
           g.enterAurelheim();
           for (let i = 0; i < 60 && g.area.id !== 'aurelheim'; i++) g.update(DT);
           if (g.area.id !== 'aurelheim') throw new Error('renderTrace: failed to build aurelheim');
@@ -5284,6 +5291,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.fade = { a: 0, dir: 0, then: null };
         g.transitioning = false;
         g.save.progress.flags.maera = true;
+        g.save.progress.flags.sorenna = true;
         g.enterAurelheim();
         for (let i = 0; i < 60 && g.area.id !== 'aurelheim'; i++) g.update(DT);
         if (g.area.id !== 'aurelheim') throw new Error('obstacleTrace: failed to enter aurelheim');

@@ -8,9 +8,10 @@ import { compile, hzOf, midiOf, stepTime, tokens, trackFor, type Song } from '..
 import { tavern } from '../src/scripts/music/songs/tavern.ts';
 import { feilheim, feilheimBelow } from '../src/scripts/music/songs/feilheim.ts';
 import { vesperfen } from '../src/scripts/music/songs/vesperfen.ts';
+import { stjernheim } from '../src/scripts/music/songs/stjernheim.ts';
 import { inventory } from '../src/scripts/music/songs/inventory.ts';
 
-const SONGS: Song[] = [inventory, tavern, feilheim, feilheimBelow, vesperfen];
+const SONGS: Song[] = [inventory, tavern, feilheim, feilheimBelow, vesperfen, stjernheim];
 
 test('notes read as MIDI and Hz', () => {
   assert.equal(midiOf('A4'), 69);
@@ -85,6 +86,7 @@ test('each place gets its realm theme', () => {
   assert.equal(trackFor('well', 'cave', false), 'feilheim-below');
   assert.equal(trackFor('undercroft', 'cave', false), 'feilheim-below');
   assert.equal(trackFor('vesper', 'cave', false), 'vesperfen');
+  assert.equal(trackFor('stjernheim', 'cave', false), 'stjernheim');
   // Aurelheim keeps its own score, and a boss fight has none.
   assert.equal(trackFor('aurelheim', 'aurelheim', false), null);
   assert.equal(trackFor('crypt', 'crypt', true), null);

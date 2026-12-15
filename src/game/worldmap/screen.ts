@@ -147,7 +147,7 @@ function model(s: MapState): Model {
     let best = Infinity;
     for (const { m } of marks) {
       if (m.area !== s.area) continue;
-      const d = Math.abs(markerCol(m, s) - s.col) + (s.area === 'well' ? Math.abs((m.row ?? 0) - s.row) : 0);
+      const d = Math.abs(markerCol(m, s) - s.col) + (s.area === 'well' || s.area === 'stjernheim' ? Math.abs((m.row ?? 0) - s.row) : 0);
       if (d < best) {
         best = d;
         near = m;

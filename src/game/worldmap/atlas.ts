@@ -91,6 +91,10 @@ export const BUILDINGS: readonly { kind: 'town' | 'mausoleum' | 'spire' | 'chape
   { kind: 'chapel', at: [292, 318], size: 6 },
   { kind: 'ruin', at: [338, 340], size: 8 },
   { kind: 'ruin', at: [604, 116], size: 6 },
+  // Stjernheim's towers, on the highest of the crags.
+  { kind: 'spire', at: [404, 52], size: 10 },
+  { kind: 'spire', at: [446, 44], size: 12 },
+  { kind: 'chapel', at: [482, 50], size: 7 },
 ];
 
 /** The two insets painted on the sea: the land beneath Feilheim, and Aurelheim as it is remembered. */
@@ -126,10 +130,13 @@ export const ROUTES: Readonly<Record<string, Route>> = {
 /** The Undercroft is deep as well as wide: its rows run down the inset too. */
 export const UNDERCROFT = { cols: 512, rows: 192, x: 16, y: 356, w: 178, h: 32 } as const;
 
-/** Where `col` (and, in the Undercroft, `row`) of `area` lies on the map; null for an area the map does not know. */
+/** Stjernheim is built on many levels over the crags: its rows run down the map as its columns run across. */
+export const STJERNHEIM = { cols: 380, rows: 66, x: 384, y: 24, w: 118, h: 58 } as const;
+
+/** Where `col` (and, in the Undercroft and Stjernheim, `row`) of `area` lies on the map; null for an area the map does not know. */
 export function placeOf(area: string, col: number, row = 0): Pt | null {
-  if (area === 'well') {
-    const u = UNDERCROFT;
+  if (area === 'well' || area === 'stjernheim') {
+    const u = area === 'well' ? UNDERCROFT : STJERNHEIM;
     const cx = Math.min(Math.max(col / (u.cols - 1), 0), 1);
     const cy = Math.min(Math.max(row / (u.rows - 1), 0), 1);
     return [u.x + cx * u.w, u.y + cy * u.h];
@@ -187,7 +194,8 @@ export const REGIONS: readonly Region[] = [
   { id: 'wilds.c', name: 'The Cinder Wastes', scale: 'region', label: [548, 272], fog: { at: [598, 270], rx: 34, ry: 24 } },
   { id: 'wilds.t', name: 'The Thornwood', scale: 'region', label: [540, 318], fog: { at: [588, 314], rx: 36, ry: 22 } },
   { id: 'wilds.h', name: 'The Hollow Crown', scale: 'region', label: [536, 384], fog: { at: [566, 362], rx: 52, ry: 24 } },
-  { id: 'crags', name: 'The Northern Crags', scale: 'region', label: [380, 60], tilt: 2 },
+  { id: 'crags', name: 'The Northern Crags', scale: 'region', label: [340, 88], tilt: 2 },
+  { id: 'stjernheim', name: 'Stjernheim', scale: 'realm', label: [443, 18], fog: { at: [443, 54], rx: 70, ry: 40 }, provenBy: ['sorenna'] },
   { id: 'spire', name: 'The Bell Spire', scale: 'region', label: [262, 80], rumour: true },
   { id: 'ashen', name: 'The Ashen Wood', scale: 'region', label: [142, 214], tilt: -80, rumour: true },
   { id: 'vesper', name: 'Vesperfen', scale: 'realm', label: [300, 284], fog: { at: [300, 326], rx: 70, ry: 46 }, provenBy: ['maera'] },
@@ -213,7 +221,7 @@ export function regionAt(area: string, col: number): string | null {
     for (const [from, id] of [[4320, 'h'], [3560, 't'], [2800, 'c'], [2040, 'b'], [1280, 'm'], [820, 's'], [400, 'f']] as const) if (col >= from) return `wilds.${id}`;
     return 'wilds.r';
   }
-  if (area === 'crypt' || area === 'well' || area === 'vesper' || area === 'aurelheim') return area;
+  if (area === 'crypt' || area === 'well' || area === 'vesper' || area === 'stjernheim' || area === 'aurelheim') return area;
   return null;
 }
 
@@ -255,7 +263,7 @@ export interface Marker {
   kind: MarkerKind;
   /** The region it belongs to: it shows once the region is found. */
   region: string;
-  /** Where it stands: the area and column (a spawn's column when it has one), and a row in the Undercroft. */
+  /** Where it stands: the area and column (a spawn's column when it has one), and a row in the Undercroft and Stjernheim. */
   area: string;
   col: number;
   row?: number;
@@ -308,8 +316,17 @@ export const MARKERS: readonly Marker[] = [
   { id: 'vesper-entry', name: 'The Quay', kind: 'portal', region: 'vesper', area: 'vesper', col: 4, spawn: 'entry', about: 'Where the bell ferry comes in.', needs: ['guardian'] },
   { id: 'reed', name: 'Reed Chapel', kind: 'shrine', region: 'vesper', area: 'vesper', col: 39, spawn: 'reed', about: 'A rest among the reeds.', needs: ['guardian'] },
   { id: 'choir', name: 'The Last Ferry', kind: 'shrine', region: 'vesper', area: 'vesper', col: 87, spawn: 'choir', about: 'Rest before the crossing.', needs: ['guardian'] },
-  { id: 'maera', name: 'Maera', kind: 'boss', region: 'vesper', area: 'vesper', col: 100, about: 'The bells answer her. Beating her opens the way to the memory.', needs: ['guardian'], beatenBy: 'maera' },
-  { id: 'memory', name: 'The Memory Portal', kind: 'portal', region: 'vesper', area: 'vesper', col: 111, spawn: 'memory', about: 'A golden memory: Aurelheim, before its fall.', travel: 'vesper:memory', needs: ['guardian', 'maera'] },
+  { id: 'maera', name: 'Maera', kind: 'boss', region: 'vesper', area: 'vesper', col: 100, about: 'The bells answer her. Beating her opens the way up to Stjernheim.', needs: ['guardian'], beatenBy: 'maera' },
+  { id: 'memory', name: 'The Way Up', kind: 'portal', region: 'vesper', area: 'vesper', col: 111, spawn: 'memory', about: 'A column of still light, up to Stjernheim.', travel: 'vesper:memory', needs: ['guardian', 'maera'] },
+  // Stjernheim. A rest can be travelled to once it has been kindled.
+  { id: 'star-quay', name: 'The Skyquay', kind: 'shrine', region: 'stjernheim', area: 'stjernheim', col: 8, row: 38, spawn: 'quay', about: 'Where the light sets you down, on a quay for ships that flew.', travel: 'stjernheim:quay', needs: ['maera', 'stjern.rest.quay'] },
+  { id: 'star-court', name: 'The Orrery Court', kind: 'shrine', region: 'stjernheim', area: 'stjernheim', col: 165, row: 38, spawn: 'court', about: 'The great orrery, the star chart and the sealed door. Three wings leave it.', travel: 'stjernheim:court', needs: ['maera', 'stjern.rest.court'] },
+  { id: 'star-isles', name: 'Shrine of the Long Drop', kind: 'shrine', region: 'stjernheim', area: 'stjernheim', col: 114, row: 17, spawn: 'isles', about: 'A rest high in the Drifting Isles, on the long way west to the Lens of Dawn.', travel: 'stjernheim:isles', needs: ['maera', 'stjern.rest.isles'] },
+  { id: 'star-archive', name: 'Reading-Room Shrine', kind: 'shrine', region: 'stjernheim', area: 'stjernheim', col: 305, row: 32, spawn: 'archive', about: 'A rest deep in the Silent Archive, under the Lens of Noon.', travel: 'stjernheim:archive', needs: ['maera', 'stjern.rest.archive'] },
+  { id: 'star-deeps', name: 'Shrine of the Pooled Light', kind: 'shrine', region: 'stjernheim', area: 'stjernheim', col: 157, row: 60, spawn: 'deeps', about: 'A rest in the Glass Deeps. The Lens of Dusk lies west of it.', travel: 'stjernheim:deeps', needs: ['maera', 'stjern.rest.deeps'] },
+  { id: 'star-zenith', name: 'The Zenith Shrine', kind: 'shrine', region: 'stjernheim', area: 'stjernheim', col: 340, row: 38, spawn: 'zenith', about: 'The last rest before the dome.', travel: 'stjernheim:zenith', needs: ['maera', 'stjern.rest.zenith'] },
+  { id: 'sorenna', name: 'Sorenna', kind: 'boss', region: 'stjernheim', area: 'stjernheim', col: 355, row: 38, about: 'She stopped the sky to keep one golden day. Three lenses open her door.', needs: ['maera'], beatenBy: 'sorenna' },
+  { id: 'star-memory', name: 'The Memory Portal', kind: 'portal', region: 'stjernheim', area: 'stjernheim', col: 369, row: 38, spawn: 'memory', about: 'A golden memory: Aurelheim, before its fall.', travel: 'stjernheim:memory', needs: ['guardian', 'maera', 'sorenna'] },
   // Aurelheim, a memory.
   { id: 'au-crossing', name: 'The Sunlit Crossing', kind: 'shrine', region: 'aurelheim', area: 'aurelheim', col: 8, spawn: 'au-crossing', about: 'A meadow and a bridge, and the first knight.' },
   { id: 'au-town', name: 'The Silent Kingdom', kind: 'shrine', region: 'aurelheim', area: 'aurelheim', col: 179, spawn: 'au-town', about: 'A shuttered town under decrees.' },
@@ -329,6 +346,7 @@ export function visibleMarkers(flags: Flags, areas: ReadonlySet<string>): Marker
 export function objective(flags: Flags, areas?: ReadonlySet<string>): { marker: string; way: string; text: string } | null {
   if (!flags.guardian) return { marker: 'guardian', way: 'crypt-door', text: 'Optional: face the Forgotten Guardian beneath the mausoleum. It opens the bell ferry.' };
   if (!flags.maera && (!areas || areas.has('vesper'))) return { marker: 'maera', way: 'ferry', text: 'Take the bell ferry to Vesperfen and face Maera.' };
-  if (!flags.aurelheimCompleted) return { marker: 'aldric', way: 'memory', text: 'Enter the golden memory and reach King Aldric.' };
+  if (!flags.sorenna && (!areas || areas.has('stjernheim'))) return { marker: 'sorenna', way: 'memory', text: 'Rise to Stjernheim, light its three lenses and face Sorenna.' };
+  if (!flags.aurelheimCompleted) return { marker: 'aldric', way: 'star-memory', text: 'Enter the golden memory and reach King Aldric.' };
   return null;
 }

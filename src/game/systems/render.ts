@@ -16,6 +16,8 @@ import type { Feel } from '../engine/feel.ts';
 import type { Lighting } from '../engine/light.ts';
 import { Singer } from '../combat/vesper.ts';
 import { drawCast, drawFen, drawRushes } from '../world/fen-art.ts';
+import { drawStarFront, drawStarSky, drawStarStone, drawStarWorks, lightStars, type StarScene, type StarSheets } from '../world/star-art.ts';
+import type { Skyworks } from './skyworks.ts';
 import type { Foe } from '../combat/foes.ts';
 import type { Light } from '../combat/types.ts';
 import { backdropTint, drawRoadBackdrop } from '../world/road-backdrop.ts';
@@ -78,6 +80,8 @@ export interface Images {
   fenFx: HTMLImageElement;
   castFx: HTMLImageElement;
   riteFx: HTMLImageElement;
+  /** Stjernheim's own sheets (world/star-art.ts). */
+  stars?: StarSheets;
   sky: HTMLImageElement;
   far: HTMLImageElement;
   lights: HTMLImageElement;
@@ -123,6 +127,8 @@ export interface WorldRendererDeps {
   readonly grid: AreaGrid;
   /** The class skill's effects (T-048). Left out, none are drawn. */
   readonly skills?: ClassSkills;
+  /** Stjernheim's shards, wells, lenses and trials, which it draws itself. */
+  readonly skyworks?: Skyworks;
   readonly img: Images;
   readonly tileSize: number;
 }
@@ -226,6 +232,7 @@ export class WorldRenderer {
   readonly bossArena: BossArena;
   readonly grid: AreaGrid;
   readonly skills: ClassSkills | undefined;
+  readonly skyworks: Skyworks | undefined;
   readonly img: Images;
   readonly tileSize: number;
   readonly host: WorldRendererHost;
@@ -266,6 +273,7 @@ export class WorldRenderer {
     this.bossArena = deps.bossArena;
     this.grid = deps.grid;
     this.skills = deps.skills;
+    this.skyworks = deps.skyworks;
     this.img = deps.img;
     this.tileSize = deps.tileSize;
     this.host = host;
@@ -1071,6 +1079,8 @@ export class WorldRenderer {
     for (const [x, y, r, s] of lights) L.light(x - camX, y - camY, r, s);
     this.loot.addLights(L, camX, camY);
     this.bossArena.addShockLights(L, camX, camY);
+    const scene = this.starScene(area);
+    if (scene) lightStars(L, scene, camX, camY, w);
     this.skills?.addLights(L, camX, camY);
     // A level-up (T-075): a small disc of light at the feet for its first 0.3 s.
     const lu = this.host.levelUpT;
@@ -1092,6 +1102,13 @@ export class WorldRenderer {
     this.grid.drawDynamicTiles(this.r, area, camX, camY, this.host.time, reduced);
     this.traps.drawSlabs(this.r, camX, camY, reduced);
     this.bossArena.drawGates(this.r, area.arena, camX, camY);
+  }
+
+  /** What Stjernheim's own drawing needs, or null in every other place. */
+  private starScene(area: AreaDef): StarScene | null {
+    const sky = this.skyworks;
+    if (area.id !== 'stjernheim' || !sky) return null;
+    return { area, sky, time: this.host.time, reduced: this.host.reduced, crumbles: this.traps.crumbles, spikePhase: (c) => this.traps.spikePhase(c), gates: this.bossArena.gates, ents: this.host.ents };
   }
 
   /** Renders one interpolated frame of the world, entities, lights and overlays. */
@@ -1121,7 +1138,9 @@ export class WorldRenderer {
     const isAu = area.theme === 'aurelheim' && Boolean(au);
     const reduced = this.host.reduced;
 
-    if (area.id === 'vesper') drawFen(this.r, this.img.vesper, camX, camY, reduced ? 0 : t);
+    const scene = this.starScene(area);
+    if (scene) drawStarSky(this.r, camX, camY, reduced ? 0 : t);
+    else if (area.id === 'vesper') drawFen(this.r, this.img.vesper, camX, camY, reduced ? 0 : t);
     else if (isAu) au!.drawBackdrop(this.r, au!.images, camX, camY, t, reduced);
     else if (area.outdoor) this.drawOutdoorBackdrop(camX, camY);
     else if (crypt) this.drawCryptBackdrop(camX, camY);
@@ -1131,9 +1150,12 @@ export class WorldRenderer {
     const ents = this.host.ents;
     // Back entities (facades, shelves, windows, Aurelheim houses/trees/pillars…)
     for (const e of ents) if (e.back) this.drawEnt(e, camX, camY, t);
-    if (area.id !== 'vesper') this.drawChunks('fore', camX, camY);
+    if (scene) {
+      drawStarStone(this.r, area, camX, camY);
+      drawStarWorks(this.r, scene, camX, camY);
+    } else if (area.id !== 'vesper') this.drawChunks('fore', camX, camY);
     if (isAu) au!.drawDynamicTiles(this.r, area, camX, camY, t, reduced, this.host.auBarricades, this.host.auTimedGate, this.bossArena.gates);
-    else this.drawDynamicTiles(camX, camY);
+    else if (!scene) this.drawDynamicTiles(camX, camY);
     for (const e of ents) if (!e.back) this.drawEnt(e, camX, camY, t);
     if (area.id === 'vesper') drawRushes(this.r.ctx,camX,camY,this.body.x,reduced?0:t);
     this.host.drawDig?.(camX, camY, t);
@@ -1141,8 +1163,9 @@ export class WorldRenderer {
     this.loot.drawPickups(this.r, camX, camY, t);
 
     for (const f of this.host.foes) {
-      const margin = f instanceof Singer ? 150 : 60;
-      if ((f.x > camX - margin && f.x < camX + w + margin) || (area.id === 'vesper' && f.isBoss)) {
+      // A star's beams and rings reach far past whoever throws them.
+      const margin = scene ? 230 : f instanceof Singer ? 150 : 60;
+      if ((f.x > camX - margin && f.x < camX + w + margin) || ((area.id === 'vesper' || scene) && f.isBoss)) {
         f.draw(this.r, camX, camY, t);
         if (f instanceof Singer) drawCast(ctx, this.img.fenFx, f, camX, camY);
       }
@@ -1171,6 +1194,8 @@ export class WorldRenderer {
     if (this.skills) for (const rite of this.skills.rites) rite.draw(ctx,this.img.riteFx,camX,camY);
     if (this.pc.skill) drawSkillCast(ctx, this.img.castFx, this.pc.skill, px + p.w / 2, py, p.h, camX, camY);
     this.drawLevelUp(camX, camY, px, py);
+
+    if (scene) drawStarFront(this.r, scene, camX, camY);
 
     this.fx.draw(ctx, camX, camY, t);
 

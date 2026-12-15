@@ -63,6 +63,7 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 
 | ID | Task | Completed | Notes |
 | --- | --- | --- | --- |
+| T-111 | Stjernheim, Realm III (D-089, the owner's request; [feature doc](features/T-111-stjernheim.md)) | 2026-12-15 | 380 × 66 tiles, six foes with elites, Sorenna, three trials, twelve shards, its own music and art. Maera's portal leads there and Sorenna's fall opens Aurelheim. Next: a person's playthrough to judge difficulty and length. |
 | T-110 | The living title screen (D-088, the owner's request; [feature doc](features/T-110-living-title.md)) | 2026-12-15 | A scene painted in code behind the menu (`src/title-scene/`): castle, knight, sky and weather through slow days and four seasons, with snow and northern lights; still under reduced motion, and the page's backdrop if it fails. Verified: check, tests (new `title-clock`, `title-land`), build, smoke, headless screenshots and timing at 4× CPU; an independent review and re-check, findings fixed. `[VALIDATE]`: the owner's look, a real phone |
 | T-109 | Set bonuses (D-087) | 2026-12-15 | [20 full-set bonuses and four legendary rites](features/T-107-armor.md). |
 | T-108 | Class armor (D-086) | 2026-12-15 | [20 sets, class loot priority and inventory previews](features/T-107-armor.md). |

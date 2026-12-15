@@ -180,6 +180,37 @@ function panorama(scene: HudScene): Pixmap {
       } else if (scene === 'The Choir Loft') arch(68,1,jade);
       else for (const x of [49,52,73,90]) p.line(x,25,x-3,14,ink);
       break;
+    case 'The Skyquay':
+    case 'The Falling Field':
+    case 'The Orrery Court':
+    case 'The Drifting Isles':
+    case 'The Silent Archive':
+    case 'The Open Roof':
+    case 'The Glass Deeps':
+    case 'The Zenith Dome': {
+      const glass = scene === 'The Glass Deeps', inside = scene === 'The Silent Archive';
+      sky(glass ? '0b1030' : '15103f', glass ? '2f9fc4' : inside ? '8b5a9e' : 'e58bb0', glass || inside ? 0 : 70, hex('fff4d0'));
+      if (glass) for (const [x,y,h] of [[50,10,15],[58,15,10],[66,7,18],[76,12,13],[84,5,20],[90,13,12]]) {
+        for (let i = 0; i < h; i++) p.hline(x-Math.min(3,i>>1),x+Math.min(3,i>>1),y+i,mix(hex('163a66'),blue,.15+.5*(1-i/h)));
+        p.vline(x,y,y+h-4,pearl);
+      } else if (inside) for (const x of [44,58,72,86]) {
+        p.rect(x,2,10,24,ink);
+        for (let y = 4; y < 22; y += 6) { for (let i = 1; i < 9; i += 2) p.rect(x+i,y+roll(2),1,4,[gold,hex('c86aa0'),blue][roll(3)]); p.hline(x,x+9,y+5,hex('6c4a8a')); }
+      } else if (scene === 'The Drifting Isles' || scene === 'The Falling Field') {
+        for (const [x,y,w] of [[50,15,7],[66,9,8],[84,14,8]]) {
+          for (let i = 0; i < 7; i++) p.hline(x-w+i,x+w-i,y+i,ink);
+          p.hline(x-w,x+w,y,hex('9fe0d0'));
+        }
+        if (scene === 'The Falling Field') for (const [x,y] of [[58,3],[78,2],[90,6]]) { p.line(x,y,x-7,y+8,gold); p.rect(x-8,y+8,2,2,pearl); }
+        else tower(66,1,2);
+      } else if (scene === 'The Zenith Dome' || scene === 'The Orrery Court') {
+        for (let i = 0; i <= 30; i++) { const a = Math.PI*i/30; p.rect(Math.round(70+Math.cos(a)*19),Math.round(23-Math.sin(a)*19),2,2,ink); p.set(Math.round(70+Math.cos(a)*16),Math.round(23-Math.sin(a)*16),gold); }
+        p.disc(70,14,3,gold); p.set(70,14,pearl);
+        if (scene === 'The Orrery Court') for (const [x,y] of [[58,11],[82,9],[76,20]]) { p.disc(x,y,2,blue); p.set(x-1,y-1,pearl); }
+        else p.vline(70,2,24,ink);
+      } else { tower(82,3,3); tower(56,9,2); if (scene === 'The Skyquay') p.rect(40,20,30,2,ink); else arch(70,4,gold); }
+      break;
+    }
     case 'The Sunlit Crossing':
     case 'The Royal Gardens':
     case "The Crown's Approach":

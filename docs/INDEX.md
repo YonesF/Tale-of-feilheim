@@ -1,6 +1,7 @@
 # Documentation index
 
 - [T-107 · Armor](features/T-107-armor.md) covers equipment, stats, appearance and loot.
+- [T-111 · Stjernheim](features/T-111-stjernheim.md) covers the third realm, its foes, Sorenna, trials and secrets.
 - [T-085 · Vesperfen](features/T-085-vesperfen.md) covers the crossing, Maera, the art and verification.
 
 The map of the project's documentation. Each topic has **one** owning document, its single source of truth. Other

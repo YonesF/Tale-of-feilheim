@@ -200,10 +200,10 @@ export class GameUI {
     this.title.classList.add('is-on');
   }
 
-  setRealmTheme(realm: 'feilheim' | 'aurelheim' | 'vesper'): void {
+  setRealmTheme(realm: 'feilheim' | 'aurelheim' | 'vesper' | 'stjernheim'): void {
     this.root.classList.toggle('is-aurelheim', realm === 'aurelheim');
     const kicker = this.root.querySelector<HTMLElement>('.g-area-kicker');
-    if (kicker) kicker.textContent = realm === 'aurelheim' ? 'Realm III · Aurelheim' : realm === 'vesper' ? 'Realm II · Vesperfen' : 'Realm I · Feilheim';
+    if (kicker) kicker.textContent = realm === 'aurelheim' ? 'Realm IV · Aurelheim' : realm === 'stjernheim' ? 'Realm III · Stjernheim' : realm === 'vesper' ? 'Realm II · Vesperfen' : 'Realm I · Feilheim';
   }
 
   setHint(text: string | null): void {
