@@ -9,7 +9,7 @@ import { DROPS } from './data/drops.ts';
 import { Feel } from './engine/feel.ts';
 import { Lighting } from './engine/light.ts';
 import { buildWorld, T } from './world/areas.ts';
-import { CRYPT_REGIONS } from './world/crypt.ts';
+import { CRYPT_PORTAL_COL, CRYPT_REGIONS } from './world/crypt.ts';
 import type { AreaDef, AreaId, EntityDef, PanelRequest } from './world/types.ts';
 import { lamps } from './data/havens.ts';
 import { isHaven, services, sites, type Haven, type Service } from './world/havens.ts';
@@ -23,6 +23,8 @@ import { Star, STAR_FOES } from './combat/stars.ts';
 import { SORENNA_FOE, type Sorenna } from './combat/sorenna.ts';
 import { Skyworks } from './systems/skyworks.ts';
 import { setStarArt } from './world/star-art.ts';
+import { setCryptArt } from './world/crypt-art.ts';
+import { CRYPT_NEW_FOES } from './combat/crypt-foes.ts';
 import { FEILHEIM_FOES, type Foe, type Guardian } from './combat/foes.ts';
 import { ROAD_FOES } from './combat/road.ts';
 import { FoeRegistry } from './combat/registry.ts';
@@ -170,7 +172,7 @@ export class Game {
   private area!: AreaDef;
   private ents: Ent[] = [];
   private foes: Foe[] = [];
-  private foeRegistry = new FoeRegistry([...FEILHEIM_FOES, ...SINGERS, ...ROAD_FOES, ...STAR_FOES, SORENNA_FOE]);
+  private foeRegistry = new FoeRegistry([...FEILHEIM_FOES, ...CRYPT_NEW_FOES, ...SINGERS, ...ROAD_FOES, ...STAR_FOES, SORENNA_FOE]);
   private aldric: KingAldric | null = null;
   private loot: Loot;
   private traps: Traps;
@@ -469,6 +471,7 @@ export class Game {
         return game.rng;
       },
     });
+    if (img.crypt) setCryptArt(img.crypt);
     if (img.stars) setStarArt(img.stars);
     this.skyworks = new Skyworks({
       body: this.player,
@@ -1149,7 +1152,7 @@ export class Game {
     if (!unlocked(sky ? 'aurelheim' : fen ? 'stjernheim' : 'vesper',this.save.progress.flags)) return;
     if (this.ents.some((e) => e.kind === 'portal')) return;
     const f = FRAMES['prop.portal.0'] ?? [0, 0, 36, 48];
-    const x = (sky ? DOME.portal : fen ? FEN.portal : 141) * T + T / 2;
+    const x = (sky ? DOME.portal : fen ? FEN.portal : CRYPT_PORTAL_COL) * T + T / 2;
     const y = (sky ? DOME.floor : 12) * T;
     this.portalAppearT = animate ? 0 : 1;
     this.ents.push({
