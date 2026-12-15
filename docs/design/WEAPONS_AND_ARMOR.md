@@ -14,9 +14,8 @@ bonus, and the legendary suits add a power to skill casts. Numbers, drops and pr
 There are still no weapon items or trinkets. The wanderer carries one implicit blade with fixed timings (a 30×27 px box, 1 damage; see
 [COMBAT_SYSTEM.md](COMBAT_SYSTEM.md)).
 
-The Blacksmith in Feilheim opens the "arsenal" panel, which lists the developer's tools (portfolio content,
-`src/content/arsenal.ts`). The item icons drawn for that panel (`scripts/art/items.ts`) are technology artifacts, not
-game items.
+The Blacksmith in Feilheim shares Hartgate's first tempering upgrade and pick.
+The former arsenal remains available through Old records. See [T-113](../features/T-113-gate-towns.md).
 
 Since T-065 (D-050) the item catalogue lists weapons and armour as `planned` data with icons, nothing more: no stats,
 movesets or slots, and nothing gives them out ([feature doc](../features/T-065-item-catalogue.md)). Every one of the
