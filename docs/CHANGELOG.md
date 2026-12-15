@@ -1,5 +1,57 @@
 # Changelog
 
+## 2026-12-15 · Shared Windows builds and cursor aim (T-132, D-112)
+
+- Refresh the local Windows game on development edits and successful production builds.
+- Face the cursor during play, including when walking backward. Aim attacks
+  and skills with the mouse while movement keys direct dashes.
+
+## 2026-12-15 · The Crow & Crown (T-119, D-096)
+
+- Wrote an 80-second instrumental tavern theme for the title and creator.
+
+## 2026-12-15 · Facing the castle (T-118, D-095)
+
+- Turned the saved wanderer toward the castle. The head lifts and shoulders
+  shift while the scarf and cape catch the wind.
+- Restored crisp pixel edges to the mountain ranges.
+
+## 2026-12-15 · The saved wanderer (T-117, D-094)
+
+- Replaced the fixed knight with your saved character and equipped armor on the title screen.
+- Added idle breathing, blinking, lantern glances, windblown cloth and visible breath in snow.
+- Softened distant ridges, sky bands and valley mist.
+
+## 2026-12-15 · The night watch (T-116, D-093)
+
+- Added a seasonal bough, a torchlit patrol on the bridge, a glowing rose window,
+  castle banners and a campfire beside the knight.
+- Painted stepped bronze menu buttons with inset jewels, a crimson main action
+  and gold selection arrows.
+
+## 2026-12-15 · Keepers at work (T-115, D-092)
+
+- Gave the 16 shopkeepers distinct outfits, faces and animated work. They turn to look
+  at visitors between tasks. Smiths strike heated metal, guild staff seal contracts,
+  merchants flip coins and archivists turn pages.
+- Adjusted the anvil height and prompt clearance. Reduced motion holds the idle pose.
+
+## 2026-12-15 · Gate town interiors (T-114, D-091)
+
+- Enter the lodges, smithies, markets and archives in all four gate towns.
+  One named keeper stands near the arrival point. The left arch returns to the shop entrance.
+- Added district-specific interiors, animated firelight, walkers, cats and rooks.
+  Lodge lights reflect completed contracts both indoors and outside.
+
+## 2026-12-15 · The gate towns (T-113, D-090)
+
+- Added Hartgate, Lastbell Wharf, Meridian Reach and the Gilded Vigil. Local lodges, smithies,
+  shops and archives share a road before each realm. Nine contracts light the lodge windows.
+- The old smith and Guild board retain their former panels under Old records.
+- Re-recorded the Hartgate → Crypt door segment in `browser.combatTrace.playerEdges`
+  (position, camera, draws, cosmetic random calls) and the smith and board panel kinds in
+  `browser.interactionTrace`. No balance values changed in the other measurements.
+
 ## 2026-12-15 · Documentation brought up to date
 
 - An audit compared every change from T-085 to T-111 and the remade opening film with these docs. It corrected what had
