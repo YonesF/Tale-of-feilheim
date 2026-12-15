@@ -1,6 +1,9 @@
 import { defineConfig } from 'vite';
 
+import { refreshDesktop } from './scripts/lib/desktop-watch.ts';
+
 export default defineConfig({
+  plugins: [refreshDesktop()],
   // Relative URLs, so the built game in dist/ runs from any folder or host path.
   base: './',
   build: {
