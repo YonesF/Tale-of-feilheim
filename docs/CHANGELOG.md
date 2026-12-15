@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-15 · Automatic Windows releases (T-134, D-114)
+
+- Every push to main queues a Windows build. Tests and upload checks must pass before publication.
+
 ## 2026-12-15 · Windows game updates (T-133, D-113)
 
 - Windows 0.1.3 checks for signed releases on startup and can launch offline.
