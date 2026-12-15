@@ -169,18 +169,21 @@ game available. Saves and the bundled game are separate.
 
 ### Publish a game release
 
-1. Increase `desktop/package.json` version, test, commit and push the source.
-2. On the Windows signing machine run `npm run desktop:release`. This packages
-   the game, checks privacy, runs the desktop smoke suite and signs the game
-   using `%LOCALAPPDATA%\FeiliheimPublisher\release.pem`. Keep a secure backup
-   of that private key outside Git. The public key is in `desktop/updates.json`.
-3. Draft a GitHub Release for the tested commit with tag `vX.Y.Z` matching
-   the version. Attach all three files from the desktop release folder,
-   `Tale-of-Feiliheim-X.Y.Z-windows.zip`, `feilheim-X.Y.Z.bin` and
-   `feilheim-update.json`. Publish as the latest stable release. A source push
-   alone leaves players on the current release.
-4. Check the latest release anonymously. Launch an older updater-enabled build
-   in a separate test profile, check the version in its log and relaunch offline.
+Push to `main`. The [Windows release workflow](../../.github/workflows/windows-release.yml)
+queues builds and increments the latest release version in the runner checkout.
+It skips commits already shipped. There is no version commit or tag push loop.
+Each build runs the type checker, unit tests, package privacy check and packaged
+smoke tests. The workflow signs the game and checks the SHA-256 digest of every
+uploaded asset before promoting the draft. Failed builds leave the last stable
+release in place. Retry from GitHub Actions or push a fix to main.
+
+The `windows-release` environment restricts deployment to the main branch.
+Only the signing step receives `FEILHEIM_SIGNING_KEY`, the base64-encoded
+Ed25519 PEM stored as an environment secret. Keep the original private key
+backed up outside Git. Treat write access to main as release authority.
+The public key in `desktop/updates.json` must match existing players' copies.
+For local verification, `npm run desktop:release` still reads the key from
+`%LOCALAPPDATA%\FeiliheimPublisher\release.pem` and creates local files only.
 
 Only game code, licenses and assets travel in the signed update. For changes
 to Electron, preload or the launcher, distribute a fresh ZIP. Keep format 1
