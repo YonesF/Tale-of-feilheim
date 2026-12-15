@@ -321,7 +321,7 @@ for (const m of [M.WINDOW, M.GATE, M.WATER, M.STEEL, M.CAPE, M.PLUME, M.GOLD, M.
 const NORIM = new Uint8Array(MAT_COUNT);
 for (const m of [M.WINDOW, M.GATE]) NORIM[m] = 1;
 /** How much of a level the ordered dither spreads over: small, so most pixels are flat colour. */
-const DITH = 0.55;
+const DITH = 0.23;
 
 /** Write rows y0..y1 of a sheet's pixels (packed ABGR, 0 = clear) under a palette. */
 export function recolor(s: Sheet, p: Palette, out: Uint32Array, y0 = 0, y1 = s.h): void {
@@ -359,7 +359,7 @@ export function recolor(s: Sheet, p: Palette, out: Uint32Array, y0 = 0, y1 = s.h
 
 /** Mist: a density map (0..255) to colour with alpha, dithered into a few steps so it stays pixel art. */
 export function recolorMist(dens: Uint8Array, w: number, h: number, c: RGB, alpha: number, out: Uint32Array, y0 = 0, y1 = h): void {
-  const steps = 4;
+  const steps = 12;
   const tones: number[] = [];
   for (let k = 0; k <= steps; k++) tones.push(pack(mix3(c, add3(c, [0.08, 0.08, 0.1]), k / steps), clamp((k / steps) * alpha)));
   for (let y = y0; y < y1; y++)
