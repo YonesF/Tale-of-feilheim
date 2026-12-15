@@ -93,10 +93,10 @@ export const CROW = deepFreeze({
   drops: { soulsMin: 1, soulsSpan: 2, flaskChance: 0.1 },
 });
 
-/** The Forgotten Guardian (Realm I Hollow Crypt boss). */
+/** The Forgotten Guardian (Realm I Hollow Crypt boss — expanded 6-move PixelFX kit). */
 export const GUARDIAN = deepFreeze({
   /** Maximum health (HP). */
-  hp: 24,
+  hp: 40,
   /** Phase II triggers when HP drops to or below maxHp / phase2HpDivisor (divisor). */
   phase2HpDivisor: 2,
   /** Physics collider and hurtbox top inset (px). */
@@ -109,69 +109,254 @@ export const GUARDIAN = deepFreeze({
     slam: 2,
     /** Arena-crossing charge damage (hearts). */
     charge: 2,
+    /** Ember Leap crater impact damage (hearts). */
+    leap: 2,
+    /** Ashfall Pillar eruption damage (hearts). */
+    pillar: 1,
+    /** Crucible Nova detonation damage (hearts). */
+    nova: 2,
+    /** Phase II Crucible Nova ember shard damage (hearts). */
+    shard: 1,
   },
   /** Phase II modifiers and roar transition (ratio, s, px/s). */
-  phase2: { tempoMultiplier: 0.78, roarDuration: 1.1, roarShoveForce: 220 },
+  phase2: { tempoMultiplier: 0.74, roarDuration: 1.15, roarShoveForce: 230 },
   /** Wake-up rise duration (s). */
   riseDuration: 1.5,
   /** Death collapse duration before onDefeat fires (s). */
   dyingDuration: 1.7,
   /** Base idle pause before choosing the next action (s, scaled by tempo in Phase II). */
-  idleDuration: 0.55,
+  idleDuration: 0.48,
   /** Stalking walk speeds and duration cap (px/s, px, s). */
-  walk: { speedP1: 27, speedP2: 36, stopRange: 66, maxDuration: 1.8 },
+  walk: { speedP1: 34, speedP2: 46, stopRange: 66, maxDuration: 1.6 },
   /** Attack selection distance thresholds and weights (px, ratio, count). */
   ai: {
     chargeRange: 120,
-    chargeChanceAtRange: 0.6,
+    chargeChanceAtRange: 0.38,
+    leapRange: 108,
+    leapChanceAtRange: 0.34,
+    pillarChanceMid: 0.32,
     sweepRange: 44,
-    sweepChanceP1: 0.4,
-    sweepChanceP2: 0.55,
-    slamRange: 70,
-    sweepAtSlamRangeChanceP2: 0.3,
+    sweepChanceP1: 0.35,
+    sweepChanceP2: 0.38,
+    novaRange: 58,
+    novaChanceP1: 0.32,
+    novaChanceP2: 0.38,
+    slamRange: 74,
+    sweepAtSlamRangeChanceP2: 0.25,
     maxConsecutiveRepeats: 2,
   },
   /** Overhead slam timings and hit box (s, ratio, px). */
   slam: {
-    windupDuration: 0.75,
+    windupDuration: 0.72,
     activeDuration: 0.14,
     stateDuration: 0.16,
-    recoverDuration: 1.05,
-    recoverP2Multiplier: 0.85,
+    recoverDuration: 0.98,
+    recoverP2Multiplier: 0.84,
     box: { offsetX: 2, leftOffsetX: 35, offsetY: -36, width: 33, height: 36 },
   },
   /** Running charge speeds, timings, wall-stagger rule and hit box (s, px/s, ratio, px). */
   charge: {
-    windupDuration: 0.7,
-    speedP1: 215,
-    speedP2: 235,
-    /** Long enough to cross the whole chamber so it always ends against a wall (s). */
-    maxDuration: 2.6,
+    windupDuration: 0.68,
+    speedP1: 225,
+    speedP2: 255,
+    /** Long enough to cross the full 31-tile chamber so it always ends against a wall (s). */
+    maxDuration: 3.0,
     wallCheckGrace: 0.08,
     wallStallFactor: 0.5,
     recoverDuration: 0.5,
-    staggerDuration: 1.6,
+    staggerDuration: 1.55,
     box: { offsetX: -10, leftOffsetX: 34, offsetY: -42, width: 44, height: 34 },
   },
   /** Close-range low sweep timings, lunge speed and hit box (s, px/s, px). */
   sweep: {
-    windupDuration: 0.55,
+    windupDuration: 0.52,
     activeDuration: 0.16,
     lungeDuration: 0.12,
-    lungeSpeed: 160,
+    lungeSpeed: 165,
     stateDuration: 0.22,
-    recoverDuration: 0.6,
+    recoverDuration: 0.58,
     box: { offsetX: 2, leftOffsetX: 34, offsetY: -30, width: 32, height: 24 },
   },
-  /** Phase II ground shockwaves spawned on slam impact (px/s, s, hearts, px). */
+  /** Ember Leap Slam: vaulted leap to locked player X, crater blast on landing (+ P2 twin shockwaves) (s, px, ratio). */
+  leap: {
+    windupDuration: 0.62,
+    flightDuration: 0.52,
+    arcHeight: 74,
+    blastActive: 0.18,
+    blastHalfWidth: 42,
+    blastHeight: 36,
+    recoverDuration: 0.95,
+    recoverP2Multiplier: 0.84,
+  },
+  /** Ashfall Pillars: telegraphed floor sigils erupting into fire columns (P2 fires a shifted second wave) (s, px, count, ratio). */
+  pillar: {
+    windupDuration: 0.86,
+    beatGap: 0.72,
+    strikeDuration: 0.3,
+    width: 30,
+    height: 102,
+    countP1: 3,
+    countP2: 4,
+    minGap: 72,
+    recoverDuration: 0.9,
+    recoverP2Multiplier: 0.85,
+  },
+  /** Crucible Nova: inward ember draw (slower than run) followed by radial detonation (+ P2 ember shards) (s, px/s, px, count, ratio). */
+  nova: {
+    windupDuration: 0.76,
+    pullSpeed: 46,
+    strikeDuration: 0.26,
+    radius: 66,
+    recoverDuration: 0.88,
+    recoverP2Multiplier: 0.84,
+    shardCountP2: 3,
+    shardSpeed: 145,
+    shardLife: 1.9,
+    shardSize: 12,
+  },
+  /** Phase II ground shockwaves spawned on slam & leap impact (px/s, s, hearts, px). */
   shockwave: {
-    speed: 125,
-    duration: 1.6,
+    speed: 128,
+    duration: 1.85,
     damage: 1,
     box: { halfWidth: 6, height: 10, width: 12 },
   },
   /** Guaranteed rewards on defeat (souls, flask chance 0..1). */
-  drops: { souls: 30, flaskChance: 1 },
+  drops: { souls: 50, flaskChance: 1 },
+});
+
+/** Ashen Acolyte (Hollow Crypt Ember Order censer-caster). */
+export const ASHEN_ACOLYTE = deepFreeze({
+  /** Maximum health (HP). */
+  hp: 4,
+  /** Attack damage (hearts). */
+  damage: 1,
+  /** Physics collider and hurtbox margins (px). */
+  body: { width: 12, height: 26, hurtPadX: 2, hurtInsetTop: 2 },
+  /** Awareness and aggro ranges (px, s). */
+  detection: { wakeRangeX: 185, seeRangeX: 215, rangeY: 64, loseSightDuration: 3.0 },
+  /** Patrol, spacing and drag values (px, px/s, 1/s). */
+  movement: {
+    patrolSpeed: 15,
+    patrolRadius: 36,
+    approachSpeed: 28,
+    retreatSpeed: 34,
+    preferredMinX: 66,
+    preferredMaxX: 145,
+    frictionRate: 9,
+  },
+  /** Cinder Bolt horizontal projectile attack (s, px/s, px). */
+  bolt: {
+    warn: 0.68,
+    speed: 150,
+    range: 176,
+    size: 12,
+    strikeHold: 0.24,
+    recover: 0.85,
+    cooldown: 1.0,
+  },
+  /** Ember Pillar ground sigil eruption under the wanderer (s, px). */
+  pillar: {
+    warn: 0.78,
+    strike: 0.28,
+    width: 24,
+    height: 76,
+    reachX: 156,
+    recover: 0.95,
+    cooldown: 1.15,
+  },
+  /** Stagger, knockback, poise and death timings (s, px/s). */
+  hit: { hurtDuration: 0.28, knockbackVx: 105, poiseCooldown: 0.9, dyingDuration: 0.85 },
+  /** Rewards on defeat: 5..7 souls, 28% flask. */
+  drops: { soulsMin: 5, soulsSpan: 3, flaskChance: 0.28 },
+});
+
+/** Crypt Wraith (Hollow Crypt spectral scythe stalker). */
+export const CRYPT_WRAITH = deepFreeze({
+  /** Maximum health (HP). */
+  hp: 4,
+  /** Attack damage (hearts). */
+  damage: 1,
+  /** Physics collider and hurtbox margins (px). */
+  body: { width: 12, height: 26, hurtPadX: 2, hurtInsetTop: 2 },
+  /** Awareness and aggro ranges (px, s). */
+  detection: { wakeRangeX: 175, seeRangeX: 210, rangeY: 68, loseSightDuration: 3.0 },
+  /** Drift and chase movement (px, px/s, 1/s). */
+  movement: { patrolSpeed: 22, patrolRadius: 48, chaseSpeed: 48, hoverAmp: 3, frictionRate: 8 },
+  /** Soul Reap wide scythe slash (px, s, px/s). */
+  reap: {
+    rangeX: 56,
+    rangeY: 32,
+    warn: 0.58,
+    strike: 0.2,
+    lungeSpeed: 115,
+    lungeDuration: 0.12,
+    width: 40,
+    height: 28,
+    recover: 0.85,
+    cooldown: 0.85,
+  },
+  /** Phantom Step blink behind/beside the wanderer on safe stone, always followed by a full reap warn (px, s). */
+  blink: {
+    minRangeX: 64,
+    maxRangeX: 165,
+    fadeDuration: 0.48,
+    appearDuration: 0.16,
+    offsetBehind: 34,
+    cooldown: 3.6,
+  },
+  /** Stagger, knockback, poise and death timings (s, px/s). */
+  hit: { hurtDuration: 0.26, knockbackVx: 115, poiseCooldown: 0.85, dyingDuration: 0.8 },
+  /** Rewards on defeat: 6..8 souls, 30% flask. */
+  drops: { soulsMin: 6, soulsSpan: 3, flaskChance: 0.3 },
+});
+
+/** Oathbound Sentinel (Hollow Crypt shielded Ember Order halberd elite). */
+export const OATHBOUND = deepFreeze({
+  /** Maximum health (HP). */
+  hp: 9,
+  /** Attack damage by move (hearts). */
+  damage: { cleave: 2, fissure: 1 },
+  /** Physics collider and hurtbox margins (px). */
+  body: { width: 16, height: 32, hurtPadX: 2, hurtInsetTop: 2 },
+  /** Awareness and aggro ranges (px, s). */
+  detection: { wakeRangeX: 165, seeRangeX: 195, rangeY: 56, loseSightDuration: 3.2 },
+  /** Patrol and march movement (px, px/s, 1/s). */
+  movement: { patrolSpeed: 14, patrolRadius: 44, marchSpeed: 28, stopDist: 34, frictionRate: 10 },
+  /** Frontal heater shield guard while idle/patrolling/marching (px/s, s). */
+  guard: { shoveForce: 85, clangCooldown: 0.32 },
+  /** Cinder Cleave heavy overhead halberd chop (px, s, px/s). */
+  cleave: {
+    rangeX: 54,
+    rangeY: 34,
+    warn: 0.64,
+    strike: 0.2,
+    lungeSpeed: 120,
+    lungeDuration: 0.1,
+    width: 42,
+    height: 34,
+    recover: 1.05,
+    cooldown: 0.95,
+  },
+  /** Ember Fissure halberd slam sending 3 staggered ember spikes along the floor (px, s, count). */
+  fissure: {
+    minRangeX: 52,
+    maxRangeX: 150,
+    warn: 0.76,
+    first: 28,
+    step: 30,
+    count: 3,
+    every: 0.14,
+    live: 0.2,
+    width: 22,
+    height: 38,
+    recover: 1.0,
+    cooldown: 1.35,
+  },
+  /** Stagger, knockback, poise and death timings (s, px/s). */
+  hit: { hurtDuration: 0.22, knockbackVx: 55, poiseCooldown: 1.6, dyingDuration: 1.1 },
+  /** Rewards on defeat: 10..14 souls, 60% flask. */
+  drops: { soulsMin: 10, soulsSpan: 5, flaskChance: 0.6 },
 });
 
 /** Training dummy in the Awakening Grounds. */
