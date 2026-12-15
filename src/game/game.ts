@@ -11,6 +11,9 @@ import { Lighting } from './engine/light.ts';
 import { buildWorld, T } from './world/areas.ts';
 import { CRYPT_REGIONS } from './world/crypt.ts';
 import type { AreaDef, AreaId, EntityDef, PanelRequest } from './world/types.ts';
+import { lamps } from './data/havens.ts';
+import { isHaven, services, sites, type Haven, type Service } from './world/havens.ts';
+import { counter, tempered, trade } from './systems/havens.ts';
 import { FEN } from './data/vesper.ts';
 import { unlocked } from './world/vesper.ts';
 import { Singer, SINGERS } from './combat/vesper.ts';
@@ -48,6 +51,7 @@ import { CHUNK } from './systems/chunks.ts';
 import { VIEW_ROWS, cameraY, fixedCamY, isTall, type VerticalCam } from './systems/camera.ts';
 import { WorldRenderer, frameKey, type Images } from './systems/render.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
+import { desktop, isAway } from '../scripts/desktop.ts';
 import { getSettings, reducedMotion, shakeAllowed } from '../scripts/settings.ts';
 import { applySettingChange, renderControls, renderPause, renderSettings, type PauseView } from './systems/pause.ts';
 import { moveFocus, type WidgetChange } from './systems/widgets.ts';
@@ -223,7 +227,8 @@ export class Game {
   }
   private ac = new AbortController();
   /** Which panel is open, so M and H can close their own panel again. */
-  private panelKind: 'map' | 'help' | 'content' | 'pause' | 'wardrobe' | 'bag' | 'tree' | null = null;
+  private counterAt?: {home:Haven; service:Service};
+  private panelKind: 'counter' | 'map' | 'help' | 'content' | 'pause' | 'wardrobe' | 'bag' | 'tree' | null = null;
   /** A region found on the map (T-091) that no save has carried yet. */
   private mapFound = false;
   /** The skill tree screen's focus, this visit's pending ranks and its note (T-076). */
@@ -515,6 +520,10 @@ export class Game {
         tileSize: T,
       },
       {
+        get lamps() {
+          const id=game.area?.counter?.home ?? game.area?.id;
+          return isHaven(id) ? lamps(id,game.save.progress.flags) : 0;
+        },
         get area() {
           return game.area;
         },
@@ -676,6 +685,7 @@ export class Game {
           this.carryMap();
           this.saves.flush();
           this.loop.stop();
+          this.pauseWhileAway();
         } else if (!this.ui.panelOpen) this.loop.start();
         // The wind falls silent in a background tab and returns with you (only in Feilheim).
         if (this.area?.theme !== 'aurelheim') wantAmbient(!document.hidden && this.panelKind !== 'bag');
@@ -687,6 +697,9 @@ export class Game {
       this.carryMap();
       this.saves.flush();
     }, { signal });
+    // The desktop game waits while another window is in front (T-130). The focus may be gone for an instant only, as while
+    // Windows rearranges its windows, so whether the player really left is asked a moment later.
+    if (desktop) window.addEventListener('blur', () => this.later(() => this.pauseWhileAway(), 150), { signal });
     this.ui.root.addEventListener('click', (e) => this.onPanelClick(e), { signal });
     // At the Cloakwright's, the cape you move to is the one the preview shows.
     this.ui.root.addEventListener('focusin', (e) => {
@@ -711,6 +724,8 @@ export class Game {
     }
     this.loop.start();
     wantAmbient(true);
+    // The player may have gone to another window while the game was loading.
+    this.pauseWhileAway();
   }
 
   destroy(): void {
@@ -780,7 +795,7 @@ export class Game {
     if (!this.modsCache || key !== this.modsKey || this.modsSave !== c) {
       this.modsKey = key;
       this.modsSave = c;
-      this.modsCache = computeMods({ armor: armorBonus(this.armor, this.heroLook.cls), relics: c.relics, lean: this.lean, ranks: { ...c.tree.ranks }, windBlessing: wind });
+      this.modsCache = computeMods({ armor: tempered(armorBonus(this.armor, this.heroLook.cls), this.save), relics: c.relics, lean: this.lean, ranks: { ...c.tree.ranks }, windBlessing: wind });
     }
     return this.modsCache;
   }
@@ -951,6 +966,7 @@ export class Game {
       this.saves.flush();
     }
     const go = () => {
+      const leavingShop = this.area?.counter?.home === id;
       const from = this.area?.id;
       if (from === 'aurelheim' && id !== 'aurelheim') this.leaveAurelheim();
       const target = this.areas[id];
@@ -1009,13 +1025,15 @@ export class Game {
       this.prev = { x: p.x, y: p.y, cam: this.cam.x, camY: this.cam.y };
       this.look = this.pc.facing * 24;
       this.view.dropCeilingGradient();
-      this.ui.setRealmTheme(id === 'vesper' || id === 'stjernheim' || id === 'aurelheim' ? id : 'feilheim');
+      if (isHaven(id)) this.portalAppearT = 1;
+      const region=target.counter?.home ?? id;
+      this.ui.setRealmTheme(region === 'lastbell' ? 'vesper' : region === 'meridian' ? 'stjernheim' : region === 'vigil' ? 'aurelheim' : region === 'vesper' || region === 'stjernheim' || region === 'aurelheim' ? region : 'feilheim');
       this.ui.setArea(this.area.name);
       this.ui.setMinimap(this.area.outdoor, this.area.landmarks, this.area.cols, T);
       if (this.area.outdoor) this.ui.setMinimapPlayer((p.x + p.w / 2) / T);
       this.hud.hideBoss();
       // The gates inside Stjernheim lead from one part of it to another: its name is said once, on arriving.
-      if (transition && !this.area.outdoor && !respawn && !(id === 'stjernheim' && from === id))
+      if (transition && !target.counter && !leavingShop && (!this.area.outdoor || isHaven(id)) && !respawn && !(id === 'stjernheim' && from === id))
         this.ui.showTitle(this.area.name, this.area.subtitle, id === 'vesper' ? 'REALM II' : id === 'stjernheim' ? 'REALM III' : undefined);
     };
     if (!transition) {
@@ -1139,7 +1157,7 @@ export class Game {
       x,
       y,
       sprite: 'prop.portal',
-      verb: sky ? 'Enter Aurelheim' : fen ? 'Rise to Stjernheim' : 'Cross to Vesperfen',
+      verb: sky ? 'Gilded Vigil · Aurelheim' : fen ? 'Meridian Reach · Stjernheim' : 'Lastbell Wharf · Vesperfen',
       w: f[2],
       h: f[3],
       phase: 0,
@@ -1233,7 +1251,10 @@ export class Game {
 
   /** One gamepad frame (T-010, D-035): the open panel's controls, or else play and dialogue. */
   private onPad(f: PadFrame): void {
-    if (f.used) this.input.usingPad = true;
+    if (f.used) {
+      this.input.usingPad = true;
+      this.pointer = null;
+    }
     if (this.ui.panelOpen) {
       this.input.pad([]);
       // Menu closes any panel, B is Esc (back from Settings and Controls, else close) and View is M.
@@ -1266,6 +1287,13 @@ export class Game {
     this.openPause();
   }
 
+  /** Another window is in front: pause. A portal's crossing or a boss's fall cannot pause, so it is asked again. */
+  private pauseWhileAway(): void {
+    if (!isAway()) return;
+    this.openPause();
+    if (!this.ui.panelOpen) this.later(() => this.pauseWhileAway(), 250);
+  }
+
   /** Whose names the prompts use: the gamepad's if it was used last, else the touch pads' or the keyboard's. */
   private get promptDevice(): PromptDevice {
     return this.input.usingPad ? 'gamepad' : this.ui.isTouch ? 'touch' : 'keyboard';
@@ -1281,18 +1309,25 @@ export class Game {
     this.player.vx = 0;
     this.tried.interact = true;
     if (this.skyworks.interact(e)) return;
+    const here = this.area.id;
+    const counter=this.area.counter;
+    if (counter && e.kind === 'npc' && e.id === counter.service) {
+      this.openCounter(counter.home,counter.service);
+      return;
+    }
     switch (e.kind) {
       case 'portal':
         if (this.area.id === 'crypt') {
           sfx('reedBell');
-          this.enter('vesper','entry');
+          this.enter('lastbell','entry');
         } else if (this.area.id === 'vesper') {
           sfx('portalEnter');
-          this.enter('stjernheim', 'entry');
-        } else if (this.area.id === 'stjernheim') this.enterAurelheim();
+          this.enter('meridian', 'entry');
+        } else if (here === 'stjernheim') this.enter('vigil','entry');
         return;
       case 'door':
-        if (e.to) this.enter(e.to.area, e.to.spawn);
+        if (here === 'vigil' && e.to?.area === 'aurelheim') this.enterAurelheim();
+        else if (e.to) this.enter(e.to.area, e.to.spawn);
         return;
       case 'chest':
         if (!e.opened) {
@@ -1361,17 +1396,17 @@ export class Game {
         return;
       case 'board':
         unlock('questgiver');
-        if (e.panel) this.openContent(e.panel);
+        this.openCounter('hartgate','guild');
         return;
       default:
         if (e.kind === 'npc') this.pc.facing = this.player.x < e.x ? 1 : -1;
         if (e.lines?.length) {
           sfx('blip');
           this.ui.say(e.name ?? '', this.spoken(e.lines), () => {
-            if (e.panel) {
-              if (e.panel.kind === 'arsenal') unlock('quartermaster');
-              this.openContent(e.panel);
-            }
+            if (e.sprite === 'npc.smith' || e.panel?.kind === 'arsenal') {
+              unlock('quartermaster');
+              this.openCounter('hartgate','smith');
+            } else if (e.panel) this.openContent(e.panel);
           });
         } else if (e.panel) this.openContent(e.panel);
     }
@@ -1473,6 +1508,19 @@ export class Game {
     return { level: x.level, fill: Math.floor(x.frac * XP_BAR_W), points: pointsAvailable(this.save), key: d === 'gamepad' ? 'LS' : d === 'touch' ? '' : primaryKey('tree') };
   }
 
+  private openCounter(home:Haven,service:Service):void {
+    if (this.ui.panelOpen) return;
+    this.loop.stop();
+    this.input.uiCapture = true;
+    this.input.clear();
+    this.counterAt = {home,service};
+    this.ui.openPanel(counter(home,service,this.save,this.hand.bag), () => {
+      this.counterAt = undefined;
+      this.resume();
+    });
+    this.panelKind = 'counter';
+  }
+
   private openContent(req: PanelRequest, onClose?: () => void): void {
     this.loop.stop();
     this.input.uiCapture = true;
@@ -1522,8 +1570,8 @@ export class Game {
       spawnCols[id] = Object.fromEntries(Object.entries(a.spawns).map(([k, x]) => [k, (x as number) / T]));
     }
     const state: MapState = {
-      area: this.area.id,
-      col: (this.player.x + this.player.w / 2) / T,
+      area: this.area.counter?.home ?? this.area.id,
+      col: this.area.counter ? sites[services.indexOf(this.area.counter.service)]+0.5 : (this.player.x + this.player.w / 2) / T,
       row: (this.player.y + this.player.h) / T,
       flags: this.save.progress.flags,
       // Aurelheim's area is built when it is first entered; the map knows it all along.
@@ -1671,6 +1719,24 @@ export class Game {
 
   private onPanelClick(e: MouseEvent): void {
     const t = e.target as HTMLElement;
+    if (this.panelKind === 'counter' && this.counterAt) {
+      const {home,service} = this.counterAt;
+      if (t.closest('[data-atlas]')) return this.openMap();
+      if (t.closest('[data-records]')) {
+        this.ui.closePanel();
+        return this.openContent({kind:service === 'guild' ? 'quests' : 'arsenal'});
+      }
+      const button = t.closest<HTMLButtonElement>('[data-offer]');
+      if (!button?.dataset.offer || button.getAttribute('aria-disabled') === 'true') return;
+      const id = button.dataset.offer;
+      const note = trade(home,service,id,this.save,this.hand.bag);
+      this.modsCache = null;
+      this.writeSave();
+      this.saves.flush();
+      sfx('select');
+      this.ui.replacePanel(counter(home,service,this.save,this.hand.bag,note,id));
+      return;
+    }
     if (this.panelKind === 'tree') {
       if (t.closest('[data-tree-close]')) this.ui.closePanel();
       else if (t.closest('[data-respec]')) this.treeRespec();
@@ -1827,6 +1893,12 @@ export class Game {
       else if (what === 'settings' || what === 'controls') this.showPause(what);
       else if (what === 'back') this.showPause('main', this.pauseView);
       else if (what === 'title') this.exit();
+      else if (what === 'quit') {
+        // Saved here, with the menu still open: if the last save will not write, the window asks before it closes.
+        this.carryMap();
+        this.saves.flush();
+        desktop?.quit();
+      }
       return;
     }
     const quest = t.closest<HTMLElement>('[data-quest]');
@@ -1902,8 +1974,12 @@ export class Game {
     canvas.addEventListener('contextmenu', e => e.preventDefault(), { signal });
     const releaseItem = () => { this.mouseUse = false; };
     window.addEventListener('mouseup', e => { if (e.button === 2) releaseItem(); }, { signal });
-    canvas.addEventListener('pointercancel', releaseItem, { signal });
-    window.addEventListener('blur', releaseItem, { signal });
+    const resetMouse = () => { this.pointer = null; releaseItem(); };
+    canvas.addEventListener('pointercancel', resetMouse, { signal });
+    window.addEventListener('blur', resetMouse, { signal });
+    window.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'mouse') resetMouse();
+    }, { capture: true, signal });
     canvas.addEventListener(
       'wheel',
       (e) => {
@@ -2023,7 +2099,7 @@ export class Game {
     const bag = this.hand.bag;
     const tool = bag.held ? ITEMS[bag.held] : null;
     const render = () => renderBag(bag, note, near, this.bagView, {
-      look: this.heroLook, armor: this.armor, mods: this.mods, hp: this.combat.hp, ward: this.combat.ward,
+      look: this.heroLook, armor: this.armor, forged: tempered(armorBonus(this.armor,this.heroLook.cls), this.save), mods: this.mods, hp: this.combat.hp, ward: this.combat.ward,
       souls: this.save.character.souls, relics: this.save.character.relics, xp: xpProgress(this.save),
       skills: [this.skillId, this.skill2Id], points: pointsAvailable(this.save),
       mining: tool?.family === 'pick' ? tool.power ?? 0 : 0, hand: tool?.name ?? 'Empty hand',
@@ -2110,7 +2186,7 @@ export class Game {
       mods: this.mods,
       modsWith: (id) => {
         const ranks = { ...c.tree.ranks, [id]: (c.tree.ranks[id] ?? 0) + 1 };
-        return computeMods({ armor: armorBonus(this.armor, this.heroLook.cls), relics: c.relics, lean: this.lean, ranks, windBlessing: this.blessing === 'wind' });
+        return computeMods({ armor: tempered(armorBonus(this.armor, this.heroLook.cls), this.save), relics: c.relics, lean: this.lean, ranks, windBlessing: this.blessing === 'wind' });
       },
     };
   }
@@ -2785,7 +2861,14 @@ export class Game {
         move = 0;
       }
     }
-    this.pc.stepMovement(sdt, this.grid.map, inp, move, Boolean(this.near), locked, stunned, Boolean(this.combat.dying));
+    // Aim through the last rendered camera, including shake and resolution scaling.
+    // A two-pixel dead zone keeps the current side when the pointer is on the player.
+    let aim = 0;
+    if (this.pointer && !inp.usingPad && this.view.drawnCam && this.playerActive() && !locked && !stunned) {
+      const dx = this.pointer.x + this.view.drawnCam.x - (p.x + p.w / 2);
+      aim = Math.abs(dx) <= 2 ? this.pc.facing : Math.sign(dx);
+    }
+    this.pc.stepMovement(sdt, this.grid.map, inp, move, Boolean(this.near), locked, stunned, Boolean(this.combat.dying), aim);
     this.skyworks.update(sdt);
     this.traps.recordSafeFooting(this.grid.map, this.grid.cells);
 
@@ -2910,8 +2993,9 @@ export class Game {
 
     for (const e of this.ents) if (e.opened && e.openT < 1) e.openT += sdt * 5;
 
-    // Camera with a gentle look-ahead that eases when you turn around.
-    this.look += (this.pc.facing * 24 - this.look) * Math.min(1, dt * 3);
+    // Mouse aiming must not pan the camera and move the player under the cursor.
+    const ahead = aim ? move : this.pc.facing;
+    if (ahead) this.look += (ahead * 24 - this.look) * Math.min(1, dt * 3);
     const target = p.x + p.w / 2 - this.r.w / 2 + this.look;
     const bounded = this.clampCam(target);
     this.camFollows = bounded === target;
