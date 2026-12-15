@@ -12,8 +12,9 @@ New quest: copy [../templates/QUEST_TEMPLATE.md](../templates/QUEST_TEMPLATE.md)
 - **Title cards:** region names and story beats ("Rest now, Guardian", "The memory fades.").
 - **Persistent flags:** a few booleans and lists in the save: `chests`, `read`, `guardian`, `ossuary`,
   `aurelheimEntered`, `aurelheimCompleted`.
-- **"Quests" today** are the developer's case studies on the Guild's quest board (portfolio content). There is no
-  quest state, log or reward.
+- **Guild contracts (T-113).** The [gate towns](../features/T-113-gate-towns.md) track nine
+  contracts in Save v3. The shared ledger shows objectives, acceptance and payout. Old
+  records retains the former case studies.
 
 ## Proposed design `[PROPOSED]`
 
