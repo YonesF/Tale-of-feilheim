@@ -11,8 +11,9 @@ a shorter, story-led variant without a settlement economy.
 
 Under D-043 and D-044 the realms become the regions and strata of one far larger Feilheim
 ([WORLD_BUILDING.md](WORLD_BUILDING.md#target-world-feilheim-far-larger-approved-direction-d-043-d-044-details-proposed)).
-Each region keeps the components below, except that Feilheim is the settlement for all of them; Aurelheim stays a
-memory realm `[PROPOSED]`.
+[T-113](../features/T-113-gate-towns.md) adds local services before each realm under D-090.
+Hartgate serves the Crypt, Lastbell Wharf serves Vesperfen and Meridian Reach serves Stjernheim.
+The Gilded Vigil is outside Aurelheim. The memory retains its original story and economy.
 
 ### Required components
 
@@ -70,13 +71,13 @@ Undercroft around the crypt.
 
 | Component | State |
 | --- | --- |
-| Settlement | `[PARTIAL]` The town exists (4 buildings, 3 NPCs, a crow), but its services are portfolio panels; D-045 turns them into services |
+| Settlement | `[PARTIAL]` The Guild and smith share Hartgate services. Other legacy town rooms retain their records |
 | Identity | `[IMPLEMENTED]` Moonlit dark fantasy, fog, parallax, dithered crypt light |
 | Lore | `[IMPLEMENTED]` The Ember Order and the Guardian (5 tablets) |
 | Enemies | `[PARTIAL]` 2 types (Restless Skeleton, Cursed Crow) and a training dummy. No elites |
 | Mini-boss | Missing |
 | Boss | `[IMPLEMENTED]` The Forgotten Guardian |
-| Side quests | Missing |
+| Side quests | `[IMPLEMENTED]` Three Hartgate contracts |
 | Secrets | `[IMPLEMENTED]` The illusory wall with the `secret` chest; the hollow wall to the ossuary (relic) |
 | Dungeon | `[IMPLEMENTED]` The Hollow Crypt: 7 regions, 3 shrines, random spawn groups, a blessing |
 | Material and gear | `[PARTIAL]` 4 relics; since T-063 and T-059 the Undercroft's ores (bone, copper, iron, silver, emberstone), bars, picks and bricks are crafted at stations (D-052); no gear yet |
