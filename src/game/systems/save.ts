@@ -21,6 +21,7 @@
  * and exercise it directly. Storage access never throws.
  */
 
+import { savedFiles } from '../../scripts/desktop.ts';
 import { cleanArmor, type Armor } from '../data/armor.ts';
 import { cleanLook, type HeroLook } from '../data/looks.ts';
 
@@ -178,8 +179,8 @@ export interface StorageLike {
 }
 
 /**
- * Storage boundary for the adventure save. Backed by localStorage today;
- * replaceable by filesystem or Steam Cloud later without touching game logic.
+ * Storage boundary for the adventure save. Backed by localStorage in a browser and by files in the desktop game
+ * (T-130); replaceable by Steam Cloud later without touching game logic.
  * None of these methods may throw.
  */
 export interface SaveStore {
@@ -658,13 +659,14 @@ export function loadSave(store: SaveStore, now = new Date().toISOString()): Save
 }
 
 /**
- * Creates a SaveStore backed by localStorage (or an injected StorageLike).
+ * Creates a SaveStore backed by localStorage, the desktop game's save files, or an injected StorageLike.
  * Every method catches storage errors (private mode, disabled storage, quota)
  * so save access never throws.
  */
 export function createLocalStorageSaveStore(storage?: StorageLike): SaveStore {
   const resolveStorage = (): StorageLike | null => {
     if (storage) return storage;
+    if (savedFiles) return savedFiles;
     try {
       return typeof globalThis.localStorage !== 'undefined' ? globalThis.localStorage : null;
     } catch {
@@ -718,14 +720,18 @@ export function createLocalStorageSaveStore(storage?: StorageLike): SaveStore {
         /* backup failed (storage full or disabled): caller avoids overwriting */
         return false;
       }
-      if (!once) pruneBackups(s, prefix);
+      if (!once) pruneBackups(s, prefix, key);
       return true;
     },
   };
 }
 
-/** Removes all but the newest SAVE_BACKUPS_KEPT backups under a timestamped prefix (T-056). Never throws. */
-export function pruneBackups(s: StorageLike, prefix: string): number {
+/**
+ * Removes all but the newest SAVE_BACKUPS_KEPT backups under a timestamped prefix (T-056), and never the one just `made`:
+ * the clock may have gone back, or a player may have renamed the desktop game's files so that they sort after it. Never
+ * throws.
+ */
+export function pruneBackups(s: StorageLike, prefix: string, made?: string): number {
   try {
     if (typeof s.key !== 'function' || typeof s.removeItem !== 'function' || typeof s.length !== 'number') return 0;
     const keys: string[] = [];
@@ -735,7 +741,7 @@ export function pruneBackups(s: StorageLike, prefix: string): number {
     }
     // ISO timestamps sort as text in time order.
     keys.sort();
-    const old = keys.slice(0, Math.max(0, keys.length - SAVE_BACKUPS_KEPT));
+    const old = keys.slice(0, Math.max(0, keys.length - SAVE_BACKUPS_KEPT)).filter((k) => k !== made);
     for (const k of old) s.removeItem(k);
     return old.length;
   } catch {
