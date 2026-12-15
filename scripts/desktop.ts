@@ -26,7 +26,7 @@ const stage = refresh && hasDesktop() ? mkdtempSync(join(OUT, '.update-')) : OUT
 const GAME = join(stage, 'game');
 
 /** The window's own code, which desktop/package.json starts. */
-const SHELL = ['package.json', 'main.cjs', 'preload.cjs', 'serve.cjs', 'store.cjs', 'log.cjs', 'update.cjs', 'updates.json'];
+const SHELL = ['package.json', 'main.cjs', 'preload.cjs', 'serve.cjs', 'store.cjs', 'log.cjs', 'update.cjs', 'runtime.cjs', 'updates.json'];
 /** What the game uses of public/. The rest of it, public/assets, is the portfolio's. */
 const PUBLIC = ['art', 'licenses', 'favicon.svg'];
 
