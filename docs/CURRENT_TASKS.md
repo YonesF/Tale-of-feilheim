@@ -64,6 +64,11 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 
 | ID | Task | Completed | Notes |
 | --- | --- | --- | --- |
+| T-149 | [The cards redrawn](features/T-148-colosseum-cards.md#the-look-t-149) (the owner's request) | 2026-12-16 | Black and gold playing cards with the game's creatures on them. |
+| T-148 | [The Colosseum's cards](features/T-148-colosseum-cards.md) (D-126, the owner's request) | 2026-12-16 | A beginner's kit at the gate; four cards and a skill point after each boss, stacking until the run ends. |
+| T-147 | [Camera zoom](features/T-147-camera-zoom.md) (D-125, the owner's request) | 2026-12-16 | Normal, Far and Farthest in Settings → Display. |
+| T-146 | [The Ossuary Colosseum](features/T-146-colosseum.md) (D-124, the owner’s request) | 2026-12-16 | An arena by the town gate: every boss in turn, five new vermin, a skeleton crowd, for one to four players. |
+| T-144 | [Waystones, and friends on the map](features/T-144-waystones.md) (D-123, the owner's request) | 2026-12-16 | A permanent travel stone in each of the road's 13 lands; the other players on the map and the compass. |
 | T-143 | [The online test](features/T-143-online-test.md) (D-121, the owner's request) | 2026-12-16 | Up to four in one world with a join code, in the released desktop game (D-122). Next: the owner tries it with a friend, then decides whether co-op is built for real. |
 | T-142 | [The East Road rebuilt](features/T-142-east-road-delves.md) (D-120, the owner's request) | 2026-12-16 | 33 ruins, 12 ordeals, six delves, three secret levels, five foes and four wardens; relics bought, 20 smiths' works, blows of 1–3 hearts, 12 rests. Next: the owner plays the road and says whether it is too hard, and whether souls come fast enough for the prices. |
 | T-141 | Ability slots along the bottom, everywhere (the owner's request) | 2026-12-16 | `.g-dock` in `systems/hud.ts` holds both slots and the hotbar. Checked in 33 areas and six window sizes; the smoke test covers six areas. |
