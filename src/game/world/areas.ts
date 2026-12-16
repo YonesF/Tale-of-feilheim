@@ -16,6 +16,7 @@ import { FACADE_DOOR_X, FRAMES } from '../../generated/atlas.ts';
 import type { AreaDef, AreaId, EntityDef } from './types.ts';
 import { crypt } from './crypt.ts';
 import { undercroft } from './undercroft.ts';
+import { colosseum } from './colosseum.ts';
 import { wilds } from './wilds.ts';
 import { buildDelve } from './delves.ts';
 import { DELVE_IDS, type DelveId } from '../data/delves.ts';
@@ -139,6 +140,8 @@ function kingdom(): AreaDef {
     // The East Road (T-069): out of the town into the Wildlands. Beside the Cloakwright since T-140.
     { kind: 'door', ...at(102), sprite: 'prop.gate', to: { area: 'wilds', spawn: 'west' }, verb: 'Travel', name: 'The East Road', back: true },
     { kind: 'sign', ...at(99), sprite: 'prop.signpost', name: 'Signpost', verb: 'Read', lines: [TOWN.roadSign] },
+    // The Colosseum (T-146), past the East Road's gate.
+    { kind: 'door', ...at(109), sprite: 'col.gate', to: { area: 'colosseum', spawn: 'entry' }, verb: 'Enter', name: 'The Colosseum', back: true, glow: [84, 0.9] },
     { kind: 'trigger', x: px(101), y: gy(101), title: 'The Forgotten Road', subtitle: TOWN.subtitles.road },
     // The road: one milestone per journey entry, oldest first.
     ...journeySorted.map((j, i): EntityDef => ({
@@ -150,7 +153,6 @@ function kingdom(): AreaDef {
       panel: { kind: 'journey', id: j.id },
       verb: 'Read',
     })),
-    { kind: 'decor', ...at(108), sprite: 'prop.deadtree', back: true },
     { kind: 'decor', ...at(113), sprite: 'prop.statue', back: true },
     { kind: 'lamp', ...at(116) },
     { kind: 'decor', ...at(122), sprite: 'prop.rock' },
@@ -198,6 +200,7 @@ function kingdom(): AreaDef {
       bonfire: px(181),
       well: px(50),
       east: px(101),
+      arena: px(109),
     },
     landmarks: [
       { label: 'Awakening', x: px(11) },
@@ -298,5 +301,5 @@ export function buildWorld(): Record<Exclude<AreaId, 'aurelheim'>, AreaDef> {
   const delves = Object.fromEntries(DELVE_IDS.map((id) => [id, buildDelve(id)])) as Record<DelveId, AreaDef>;
   return { ...rooms, ...havens, ...delves,
     charnel: vigil('charnel'), soundings: vigil('soundings'), orbits: vigil('orbits'), eclipse: vigil('eclipse'),
-    vesper: vesper(), stjernheim: stjernheim(), kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: undercroft(), wilds: wilds() };
+    vesper: vesper(), stjernheim: stjernheim(), kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: undercroft(), wilds: wilds(), colosseum: colosseum() };
 }
