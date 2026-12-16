@@ -106,15 +106,15 @@ export const GUARDIAN = deepFreeze({
     /** Quick low sweep damage (hearts). */
     sweep: 1,
     /** Overhead slam damage (hearts). */
-    slam: 2,
+    slam: 3,
     /** Arena-crossing charge damage (hearts). */
     charge: 2,
     /** Ember Leap crater impact damage (hearts). */
-    leap: 2,
+    leap: 3,
     /** Ashfall Pillar eruption damage (hearts). */
-    pillar: 1,
+    pillar: 2,
     /** Crucible Nova detonation damage (hearts). */
-    nova: 2,
+    nova: 3,
     /** Phase II Crucible Nova ember shard damage (hearts). */
     shard: 1,
   },
@@ -276,7 +276,7 @@ export const CRYPT_WRAITH = deepFreeze({
   /** Maximum health (HP). */
   hp: 4,
   /** Attack damage (hearts). */
-  damage: 1,
+  damage: 2,
   /** Physics collider and hurtbox margins (px). */
   body: { width: 12, height: 26, hurtPadX: 2, hurtInsetTop: 2 },
   /** Awareness and aggro ranges (px, s). */
@@ -316,7 +316,7 @@ export const OATHBOUND = deepFreeze({
   /** Maximum health (HP). */
   hp: 9,
   /** Attack damage by move (hearts). */
-  damage: { cleave: 2, fissure: 1 },
+  damage: { cleave: 3, fissure: 2 },
   /** Physics collider and hurtbox margins (px). */
   body: { width: 16, height: 32, hurtPadX: 2, hurtInsetTop: 2 },
   /** Awareness and aggro ranges (px, s). */
