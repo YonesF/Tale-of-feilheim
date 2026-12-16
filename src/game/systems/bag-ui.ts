@@ -27,7 +27,7 @@ export function iconFrame(id: ItemId): readonly [number, number, number, number]
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** An item's icon as a styled element, scaled from the item sheet. */
-function iconStyle(id: ItemId, scale: number): string {
+export function iconStyle(id: ItemId, scale: number): string {
   const f = iconFrame(id);
   if (!f) return '';
   return `width:${f[2] * scale}px;height:${f[3] * scale}px;background-image:url("${ITEM_ICONS.url}");background-position:${-f[0] * scale}px ${-f[1] * scale}px;background-size:${ITEM_ICONS.w * scale}px auto`;
@@ -124,7 +124,7 @@ export function discardItem(bag: Bag, view: BagView): string {
 const INV_COLS = 10;
 const INV_ROWS = 4;
 
-const plural = (name: string, n: number) => (n > 1 && !/s$/.test(name) ? `${name}s` : name);
+export const plural = (name: string, n: number) => (n > 1 && !/s$/.test(name) ? `${name}s` : name);
 
 /**
  * A live character preview and statistics share the screen with the bag and crafting stations.
