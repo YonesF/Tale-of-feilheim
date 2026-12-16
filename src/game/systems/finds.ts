@@ -28,9 +28,9 @@ export class Finds {
     const def=ALL_RELICS[id as keyof typeof ALL_RELICS];
     if(def) this.add(id,def.name,sprite('relic.'+id,2),'#ffce71');
   }
-  soul() { this.add('soul','Soul',sprite('prop.soul.0',2),'#e1c4ff'); }
+  soul(n=1) { this.add('soul','Soul',sprite('prop.soul.0',2),'#e1c4ff',undefined,n); }
   flask() { this.add('flask','Ember Flask',sprite('prop.flask.0',2),'#ff9a70'); }
-  private add(key:string,name:string,icon:HTMLElement,color:string,rarity?:string) {
+  private add(key:string,name:string,icon:HTMLElement,color:string,rarity?:string,n=1) {
     let row=this.rows.get(key);
     if(!row) {
       if(this.rows.size>=3) this.remove(this.rows.keys().next().value!);
@@ -59,7 +59,7 @@ export class Finds {
     this.rows.set(key,row);
     row.life=key==='soul'?1.35:2.35;
     row.el.style.opacity='1';
-    row.el.querySelector('b')!.textContent='+'+(++row.count);
+    row.el.querySelector('b')!.textContent='+'+(row.count+=n);
     if(!rarity) row.el.lastChild!.textContent=plural(name,row.count);
   }
   private remove(key:string) {
