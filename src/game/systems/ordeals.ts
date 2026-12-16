@@ -42,6 +42,11 @@ export class Ordeals {
     return this.run !== null;
   }
 
+  /** Where the stone of the ordeal going on stands (px), or null. */
+  get stoneX(): number | null {
+    return this.run?.stone.x ?? null;
+  }
+
   /** A new area: whatever was going on is over, and the stones are ready again. */
   clear(): void {
     if (this.run) this.host.hideBar();
