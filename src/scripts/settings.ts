@@ -12,6 +12,10 @@ export type VolumeChannel = 'master' | 'music' | 'effects' | 'ambience';
 export type Resolution = 'auto' | '1280x720' | '1600x900' | '1920x1080';
 export const RESOLUTIONS: readonly Resolution[] = ['auto', '1280x720', '1600x900', '1920x1080'];
 
+/** How far out the camera stands (T-147, src/game/engine/view.ts). */
+export type Zoom = 'normal' | 'far' | 'farthest';
+export const ZOOMS: readonly Zoom[] = ['normal', 'far', 'farthest'];
+
 export interface SettingsV1 {
   version: 1;
   /** Whole percent, 0–100. Master 0 is mute: nothing is synthesised. */
@@ -20,6 +24,8 @@ export interface SettingsV1 {
   motion: MotionMode;
   /** Added by T-083 within version 1: settings stored before it simply lack it and read as 'auto'. */
   resolution: Resolution;
+  /** Added by T-147 within version 1: settings stored before it read as 'normal'. */
+  zoom: Zoom;
 }
 
 /** The storage this module needs; `store` from storage.ts in the game, a Map in tests. */
@@ -44,6 +50,7 @@ export function defaultSettings(): SettingsV1 {
     screenShake: true,
     motion: 'system',
     resolution: 'auto',
+    zoom: 'normal',
   };
 }
 
@@ -79,6 +86,7 @@ export function parseSettings(raw: string | null): { settings: SettingsV1; writa
       screenShake: typeof r.screenShake === 'boolean' ? r.screenShake : d.screenShake,
       motion: r.motion === 'system' || r.motion === 'reduce' || r.motion === 'full' ? r.motion : d.motion,
       resolution: RESOLUTIONS.includes(r.resolution as Resolution) ? (r.resolution as Resolution) : d.resolution,
+      zoom: ZOOMS.includes(r.zoom as Zoom) ? (r.zoom as Zoom) : d.zoom,
     },
     writable: true,
   };
