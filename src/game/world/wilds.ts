@@ -18,12 +18,14 @@
 import { DREADS, DREAD_SITES } from '../data/dreads.ts';
 import { HORRORS, HORROR_SITES, WATCHFIRES } from '../data/horrors.ts';
 import { ROAD_BOSSES } from '../data/road.ts';
+import { doorSpawns, raise, RUIN_EASE, RUIN_EDGE, siteRuins } from './ruins.ts';
+import { delve } from '../data/delves.ts';
 import { Grid, WORLD_SEED, fbm, hash32, rand01 } from './paint.ts';
 import type { AreaDef, EntityDef } from './types.ts';
 
 export const WILDS_COLS = 8320;
 export const WILDS_ROWS = 112;
-export const WILDS_VERSION = 3;
+export const WILDS_VERSION = 4;
 /** The ground's resting height: the sky's horizon sits on it (`AreaDef.skyRow`). */
 export const WILDS_SURFACE = 40;
 
@@ -43,21 +45,21 @@ export const BIOMES = [
   { id: 'r', name: 'The Feilheim Reach', subtitle: 'The road east of the town', from: 0, hills: 3, mount: 0, gully: 0, jag: 0, plateau: 0, every: 70, foes: ['hound', 'wight'] },
   { id: 'f', name: 'The Ashwood', subtitle: 'Where the old trees died standing', from: 400, hills: 6, mount: 0, gully: 0, jag: 0, plateau: 0, every: 55, foes: ['beetle', 'thorn', 'hound'] },
   { id: 's', name: 'Frostfell', subtitle: 'Snow on the high ground', from: 820, hills: 7, mount: 15, gully: 0, jag: 0, plateau: 0, every: 45, foes: ['wight', 'rustknight', 'hound'] },
-  { id: 'm', name: 'The Barrow Moor', subtitle: 'Mist over the barrows of forgotten kings', from: 1280, hills: 2, mount: 0, gully: 0, jag: 0, plateau: 0, every: 40, foes: ['wight', 'hound'] },
-  { id: 'b', name: 'The Bonefields', subtitle: 'Where the old beasts lay down to die', from: 2040, hills: 5, mount: 0, gully: 6, jag: 0, plateau: 0, every: 34, foes: ['beetle', 'rustknight', 'wight'] },
+  { id: 'm', name: 'The Barrow Moor', subtitle: 'Mist over the barrows of forgotten kings', from: 1280, hills: 2, mount: 0, gully: 0, jag: 0, plateau: 0, every: 40, foes: ['wight', 'hound', 'ghoul'] },
+  { id: 'b', name: 'The Bonefields', subtitle: 'Where the old beasts lay down to die', from: 2040, hills: 5, mount: 0, gully: 6, jag: 0, plateau: 0, every: 34, foes: ['beetle', 'rustknight', 'wight', 'bloat'] },
   { id: 'c', name: 'The Cinder Wastes', subtitle: 'Ash and ember under a burning mountain', from: 2800, hills: 5, mount: 4, gully: 0, jag: 3, plateau: 0, every: 30, foes: ['imp', 'hound', 'beetle'] },
-  { id: 't', name: 'The Thornwood', subtitle: 'The briars that drink the dusk', from: 3560, hills: 7, mount: 0, gully: 0, jag: 0, plateau: 0, every: 27, foes: ['thorn', 'beetle', 'imp'] },
-  { id: 'h', name: 'The Hollow Crown', subtitle: 'The fallen city where the maps end', from: 4320, hills: 1, mount: 0, gully: 0, jag: 0, plateau: 4, every: 24, foes: ['rustknight', 'imp', 'wight'] },
+  { id: 't', name: 'The Thornwood', subtitle: 'The briars that drink the dusk', from: 3560, hills: 7, mount: 0, gully: 0, jag: 0, plateau: 0, every: 27, foes: ['thorn', 'beetle', 'imp', 'stalker'] },
+  { id: 'h', name: 'The Hollow Crown', subtitle: 'The fallen city where the maps end', from: 4320, hills: 1, mount: 0, gully: 0, jag: 0, plateau: 4, every: 24, foes: ['rustknight', 'imp', 'wight', 'lantern'] },
   // The Far Road (T-138): each land holds one horror, and each horror is worse than the last.
-  { id: 'd', name: 'The Sunken Shore', subtitle: 'The bells still ring beneath the black water', from: 5120, hills: 2, mount: 0, gully: 2, jag: 0, plateau: 0, every: 23, foes: ['wight', 'thorn', 'beetle'] },
-  { id: 'g', name: 'The Gallowmarch', subtitle: 'Everyone who turned back is still here', from: 5760, hills: 5, mount: 0, gully: 0, jag: 0, plateau: 0, every: 22, foes: ['hound', 'wight', 'rustknight'] },
-  { id: 'n', name: 'The Glass Nave', subtitle: 'A cathedral with no walls, and the hymn has not stopped', from: 6400, hills: 1, mount: 0, gully: 0, jag: 0, plateau: 3, every: 21, foes: ['rustknight', 'imp', 'wight'] },
-  { id: 'a', name: 'The Pale Orchard', subtitle: 'It flowers all year. Do not ask on what', from: 7040, hills: 7, mount: 0, gully: 0, jag: 0, plateau: 0, every: 20, foes: ['beetle', 'thorn', 'hound'] },
-  { id: 'e', name: 'The Last Dark', subtitle: 'Where the sun went', from: 7680, hills: 4, mount: 3, gully: 2, jag: 2, plateau: 0, every: 19, foes: ['rustknight', 'imp', 'beetle'] },
+  { id: 'd', name: 'The Sunken Shore', subtitle: 'The bells still ring beneath the black water', from: 5120, hills: 2, mount: 0, gully: 2, jag: 0, plateau: 0, every: 23, foes: ['ghoul', 'thorn', 'bloat', 'lantern'] },
+  { id: 'g', name: 'The Gallowmarch', subtitle: 'Everyone who turned back is still here', from: 5760, hills: 5, mount: 0, gully: 0, jag: 0, plateau: 0, every: 22, foes: ['hound', 'ghoul', 'flayer', 'stalker'] },
+  { id: 'n', name: 'The Glass Nave', subtitle: 'A cathedral with no walls, and the hymn has not stopped', from: 6400, hills: 1, mount: 0, gully: 0, jag: 0, plateau: 3, every: 21, foes: ['rustknight', 'lantern', 'stalker'] },
+  { id: 'a', name: 'The Pale Orchard', subtitle: 'It flowers all year. Do not ask on what', from: 7040, hills: 7, mount: 0, gully: 0, jag: 0, plateau: 0, every: 20, foes: ['bloat', 'thorn', 'ghoul', 'flayer'] },
+  { id: 'e', name: 'The Last Dark', subtitle: 'Where the sun went', from: 7680, hills: 4, mount: 3, gully: 2, jag: 2, plateau: 0, every: 19, foes: ['flayer', 'stalker', 'lantern', 'imp'] },
 ] as const;
 
 /** Every foe kind the Wildlands place, and the rare bosses (a site's factory decides whether the boss is there). */
-export const WILDS_FOES = ['wight', 'hound', 'beetle', 'imp', 'thorn', 'rustknight'] as const;
+export const WILDS_FOES = ['wight', 'hound', 'beetle', 'imp', 'thorn', 'rustknight', 'ghoul', 'lantern', 'flayer', 'stalker', 'bloat'] as const;
 export const WILDS_BOSSES = ROAD_BOSSES;
 /** The flier is set down this many tiles above the ground (the Imp lifts itself a little more). */
 export const FLIER_LIFT = 1;
@@ -95,6 +97,26 @@ export const ARENAS: readonly { foe: string; biome: string; col: number }[] = HO
   return { foe: s.foe, biome: s.biome, col: Math.round(BIOMES[i].from + (to - BIOMES[i].from) * s.at) };
 });
 const inArena = (c: number) => ARENAS.some((a) => Math.abs(a.col - c) <= ARENA);
+
+/** The column a share `at` of the way across a land. */
+const across = (biome: string, at: number): number => {
+  const i = BIOMES.findIndex((b) => b.id === biome);
+  return Math.round(BIOMES[i].from + ((BIOMES[i + 1]?.from ?? WILDS_COLS - 16) - 1 - BIOMES[i].from) * at);
+};
+/** Where the search for each fire's level spot starts (it goes west): its own place, or a short walk before a horror. */
+const FIRE_FROM = WATCHFIRES.map((f) => ('at' in f ? across(f.biome, f.at) : ARENAS.find((a) => a.biome === f.biome)!.col - ARENA * 2 - 6));
+
+/** The ruins (T-142), clear of the horrors and their fires, the roaming bosses and the other fires. */
+export const RUIN_SITES = siteRuins(BIOMES, WILDS_COLS - 24, [
+  ...ARENAS.map((a) => [a.col - 46, a.col + 34] as const),
+  ...BOSS_SITES.filter((s) => !ARENAS.some((a) => a.foe === s.foe)).map((s) => [across(s.biome, s.at) - 30, across(s.biome, s.at) + 30] as const),
+  ...FIRE_FROM.map((c) => [c - 26, c + 15] as const),
+]);
+/** Whether column `c` is a ruin's, or within `pad` of one. */
+export const inRuin = (c: number, pad = 0): boolean => ruinGap[c] <= pad;
+/** Columns from each column to the nearest ruin (0 in one, at most 255): asked many times while the land is painted. */
+const ruinGap = new Uint8Array(WILDS_COLS).fill(255);
+for (const s of RUIN_SITES) for (let c = Math.max(0, s.c0 - 60); c <= Math.min(WILDS_COLS - 1, s.c1 + 60); c++) ruinGap[c] = Math.min(ruinGap[c], c < s.c0 ? s.c0 - c : c > s.c1 ? c - s.c1 : 0);
 
 /** Silver lies under these biomes. */
 const SILVER: readonly string[] = ['s', 'h', 'n', 'e'];
@@ -150,6 +172,16 @@ export function surface(): number[] {
     const level = h[a.col];
     for (let c = a.col - ARENA * 2; c <= a.col + ARENA * 2; c++) {
       const t = smooth(Math.max(0, Math.min(1, (Math.abs(c - a.col) - ARENA) / ARENA)));
+      h[c] = Math.round(level + (h[c] - level) * t);
+    }
+  }
+  // And under the ruins (T-142), so each stands as it was drawn.
+  for (const s of RUIN_SITES) {
+    const a = s.c0 - RUIN_EDGE;
+    const b = s.c1 + RUIN_EDGE;
+    const level = h[Math.round((a + b) / 2)];
+    for (let c = a - RUIN_EASE; c <= b + RUIN_EASE; c++) {
+      const t = smooth(Math.max(0, Math.min(1, (c < a ? a - c : c > b ? c - b : 0) / RUIN_EASE)));
       h[c] = Math.round(level + (h[c] - level) * t);
     }
   }
@@ -232,7 +264,7 @@ export function wilds(): AreaDef {
 
   // Forage set into the ground (T-068): twigs where the trees are, stones on open ground and on cave floors.
   for (let c = 8; c < COLS - 8; c++) {
-    if (inArena(c)) continue;
+    if (inArena(c) || inRuin(c, RUIN_EDGE)) continue;
     const b = biomeAt(c).id;
     const h = hash32(WORLD_SEED, c, top[c], SALT.forage);
     const every = b === 'f' || b === 't' ? 6 : 11;
@@ -246,6 +278,11 @@ export function wilds(): AreaDef {
   // dead tree in Frostfell; further east barrows and standing stones, old bones, ash and rock, briars, and the fallen
   // city's statues, tombs and broken pillars. Decor only: it does not block, and it stands back from the gate.
   const entities: EntityDef[] = [];
+  const doors: Record<string, [number, number]> = {};
+  for (const s of RUIN_SITES) {
+    entities.push(...raise(g, s, top[s.c0]));
+    Object.assign(doors, doorSpawns(s, top[s.c0]));
+  }
   const on = (c: number) => ({ x: px(c), y: feet(top[c]) });
   const deco = (c: number, sprite: string, back = false): void => {
     entities.push(back ? { kind: 'decor', ...on(c), sprite, back: true } : { kind: 'decor', ...on(c), sprite });
@@ -265,9 +302,9 @@ export function wilds(): AreaDef {
     a: [[0.07, 'prop.bones'], [0.09, 'prop.wisp']],
     e: [[0.07, 'prop.rock'], [0.11, 'prop.bones'], [0.125, 'prop.wisp']],
   };
-  // A watchfire a short walk west of each horror, on level ground with nothing over it.
-  const fires = WATCHFIRES.map((f) => {
-    let c = ARENAS.find((a) => a.biome === f.biome)!.col - ARENA * 2 - 6;
+  // The watchfires, on level ground with nothing over them: two along the old road, two a short walk before a horror.
+  const fires = WATCHFIRES.map((f, i) => {
+    let c = FIRE_FROM[i];
     while (top[c - 1] !== top[c] || top[c + 1] !== top[c] || g.at(c, top[c] - 1) !== '.') c--;
     entities.push({ kind: 'shrine', ...on(c), sprite: 'prop.shrine', id: f.id, name: f.name, verb: 'Rest' });
     return { id: f.id, col: c };
@@ -275,7 +312,7 @@ export function wilds(): AreaDef {
   let clear = 0;
   for (let c = 5120 + 14; c < COLS - 22; c++) {
     if (g.at(c, top[c] - 1) !== '.') continue;
-    if (fires.some((f) => Math.abs(f.col - c) < 6)) continue;
+    if (fires.some((f) => Math.abs(f.col - c) < 6) || inRuin(c, 5)) continue;
     const b = biomeAt(c).id;
     const level = top[c - 1] === top[c] && top[c + 1] === top[c];
     const roll = rand01(WORLD_SEED, c, 0, SALT.decor);
@@ -293,7 +330,7 @@ export function wilds(): AreaDef {
   const GATE: Record<string, string> = { d: 'far.steeple', g: 'far.gallows', n: 'far.window', a: 'far.blossom', e: 'far.obelisk' };
   for (const a of ARENAS) for (const s of [-1, 1]) entities.push({ kind: 'decor', ...on(a.col + s * (ARENA - 1)), sprite: GATE[a.biome], back: true, glow: [56, 0.9] });
   for (let c = 26; c < 5120; c++) {
-    if (g.at(c, top[c] - 1) !== '.') continue;
+    if (g.at(c, top[c] - 1) !== '.' || inRuin(c, 2) || fires.some((f) => Math.abs(f.col - c) < 4)) continue;
     const b = biomeAt(c).id;
     const roll = rand01(WORLD_SEED, c, 0, SALT.decor);
     const level = top[c - 1] === top[c] && top[c + 1] === top[c];
@@ -402,7 +439,7 @@ export function wilds(): AreaDef {
     for (let d = 0; d < 120; d++) {
       const c = want + (d % 2 ? -1 : 1) * Math.ceil(d / 2);
       if (c < from + 16 || c > to - 16 || nearBorder(c)) continue;
-      if (!levelAt(c, 2) || sites.some((x) => Math.abs(x - c) < 24)) continue;
+      if (!levelAt(c, 2) || inRuin(c, 25) || sites.some((x) => Math.abs(x - c) < 24)) continue;
       sites.push(c);
       const hunt=DREAD_SITES.find(h=>h.foe===s.foe);
       if(hunt) hunts.push({label:DREADS[hunt.foe].name.replace(/^THE /,''),x:px(c)});
@@ -417,7 +454,7 @@ export function wilds(): AreaDef {
     const start = Math.floor(rand01(WORLD_SEED, c0, 1, SALT.foe) * span);
     for (let k = 0; k < span; k++) {
       const c = c0 + ((start + k) % span);
-      if (c >= COLS - 16 || nearBorder(c) || !levelAt(c, 1)) continue;
+      if (c >= COLS - 16 || nearBorder(c) || !levelAt(c, 1) || inRuin(c, 8)) continue;
       if (foes.length && c - foes[foes.length - 1] < FOE_GAP) continue;
       if (sites.some((x) => Math.abs(x - c) < SITE_CLEAR) || fires.some((f) => Math.abs(f.col - c) < 14)) continue;
       const here = biomeAt(c);
@@ -450,8 +487,8 @@ export function wilds(): AreaDef {
     theme: 'kingdom',
     editable: true,
     entities,
-    spawns: { west: px(7), ...Object.fromEntries(fires.map((f) => [f.id, px(f.col - 2)])) },
-    spawnRows: { west: top[7] - 2, ...Object.fromEntries(fires.map((f) => [f.id, top[f.col - 2] - 2])) },
+    spawns: { west: px(7), ...Object.fromEntries(fires.map((f) => [f.id, px(f.col - 2)])), ...Object.fromEntries(Object.entries(doors).map(([k, [c]]) => [k, px(c)])) },
+    spawnRows: { ...Object.fromEntries(Object.entries(doors).map(([k, [, r]]) => [k, r])), west: top[7] - 2, ...Object.fromEntries(fires.map((f) => [f.id, top[f.col - 2] - 2])) },
     skyRow: WILDS_SURFACE,
     horizon: top,
     biomes,
@@ -459,6 +496,8 @@ export function wilds(): AreaDef {
       { label: 'Gate', x: px(4) },
       ...BIOMES.slice(1).map((b) => ({ label: b.name.replace(/^The /, ''), x: px(b.from) })),
       ...hunts,
+      // The delves' mouths (T-142). Where they come out again, and what has no mouth, is for the wanderer to find.
+      ...RUIN_SITES.filter((s) => s.ruin === 'mouth').map((s) => ({ label: delve(s.to!).name.replace(/^The /, ''), x: px(s.c0 + 5) })),
     ].sort((a,b)=>a.x-b.x),
   };
 }
