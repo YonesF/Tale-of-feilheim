@@ -1960,7 +1960,7 @@ async function run(): Promise<void> {
       await mouseClick('[data-title-settings]');
       await mouseClick('[data-title-panel] [data-tab="display"]');
       const fields = await cdp.evaluate<string>(`[...document.querySelectorAll('[data-title-panel] .g-field-label')].map((e) => e.textContent).join()`);
-      expect(fields.endsWith('Screen shake,Reduced motion,Fullscreen,Resolution'), `Display shows ${fields}`);
+      expect(fields.endsWith('Screen shake,Reduced motion,Fullscreen,Camera zoom,Resolution'), `Display shows ${fields}`);
       const win = await cdp.evaluate<{ w: number; h: number }>(`({ w: innerWidth, h: innerHeight })`);
       await mouseClick('[data-setting="resolution"] [data-value="1280x720"]');
       const frame = () =>
@@ -1992,13 +1992,30 @@ async function run(): Promise<void> {
       await waitFor(`Boolean(window.__game.pointer)`, 'the pointer over the canvas');
       const got = await cdp.evaluate<{ x: number; y: number }>(`window.__game.pointer`);
       expect(Math.abs(got.x - at.vx) < 0.2 && Math.abs(got.y - at.vy) < 0.2, `the mouse at view (${at.vx}, ${at.vy}) read as (${got.x}, ${got.y})`);
+      // Camera zoom (T-147), from the pause menu: more of the town, sky and soil past its edges, and the mouse still exact.
+      await cdp.evaluate<void>(`window.__game.openPause()`);
+      await waitFor(`Boolean(document.querySelector('[data-pause="settings"]'))`, 'the pause menu');
+      await mouseClick('[data-pause="settings"]');
+      await waitFor(`Boolean(document.querySelector('[data-tab="display"]'))`, 'the settings');
+      await mouseClick('[data-tab="display"]');
+      await mouseClick('[data-setting="zoom"] [data-value="far"]');
+      const z = await cdp.evaluate<{ s: number; w: number; h: number; skirt: number }>(`({ s: __game.r.scale, w: __game.r.w, h: __game.r.h, skirt: document.querySelector('.g-skirt')?.height ?? 0 })`);
+      expect(z.s === 2 && z.w === 640 && z.h === 240 && z.skirt === 360, `zoomed out: ${JSON.stringify(z)}`);
+      await cdp.evaluate<void>(`window.__game.ui.closePanel()`);
+      const far = await cdp.evaluate<{ x: number; y: number; vx: number; vy: number }>(`(() => {
+        const fr = document.querySelector('[data-game-frame]'), c = __game.r.canvas, b = fr.getBoundingClientRect(), k = b.width / fr.offsetWidth;
+        let ox = 0, oy = parseFloat(c.style.transform.slice(11)) || 0; for (let e = c; e && e !== fr; e = e.offsetParent) { ox += e.offsetLeft; oy += e.offsetTop; }
+        const vx = 223.4, vy = 87.6; return { vx, vy, x: b.left + k * (ox + vx * 2), y: b.top + k * (oy + vy * 2) };
+      })()`);
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: far.x, y: far.y });
+      await waitFor(`Math.abs((window.__game.pointer?.x ?? 0) - ${far.vx}) < 0.3 && Math.abs((window.__game.pointer?.y ?? 0) - ${far.vy}) < 0.3`, 'the mouse reading exactly while zoomed out');
       // Back to Auto: the frame is the window again.
       await cdp.evaluate<void>(`(window.__game.exit(), localStorage.removeItem('yf:settings'))`);
       await cdp.send('Page.navigate', { url: baseUrl });
       await waitFor(`document.readyState === 'complete' && Boolean(document.querySelector('[data-start]'))`, 'title on Auto');
       f = await frame();
       expect(f.res === null && f.w === win.w && f.h === win.h, `Auto: ${JSON.stringify(f)}`);
-      return `frame ${f.w} × ${f.h} on Auto, 1280 × 720 scaled by ${k.toFixed(3)}, renderer 3× 426 × 240, mouse exact`;
+      return `frame ${f.w} × ${f.h} on Auto, 1280 × 720 scaled by ${k.toFixed(3)}, renderer 3× 426 × 240, zoomed out 2× 640 × 240, mouse exact`;
     });
 
 
