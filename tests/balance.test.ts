@@ -236,7 +236,7 @@ test('Feilheim foes, Guardian and drops tables match the original values and are
     hp: 40,
     phase2HpDivisor: 2,
     body: { width: 22, height: 44, hurtInsetTop: 4 },
-    damage: { sweep: 1, slam: 2, charge: 2, leap: 2, pillar: 1, nova: 2, shard: 1 },
+    damage: { sweep: 1, slam: 3, charge: 2, leap: 3, pillar: 2, nova: 3, shard: 1 },
     phase2: { tempoMultiplier: 0.74, roarDuration: 1.15, roarShoveForce: 230 },
     riseDuration: 1.5,
     dyingDuration: 1.7,
@@ -336,6 +336,10 @@ test('Feilheim foes, Guardian and drops tables match the original values and are
   assert.deepEqual(DROPS, {
     maxSoulsPerDrop: 40,
     urn: { soulsMin: 1, soulsSpan: 3, flaskChance: 0.18, box: { halfWidth: 5, height: 13, width: 10 } },
+    scarcity: { flask: 0.3 },
+    hoard: { souls: 110 },
+    plainChest: { souls: 12, flaskChance: 0.1 },
+    armor: { chest: 0.07, boss: 0.12, lord: 0.35 },
     relicChestFallback: { souls: 12, flaskChance: 0.5 },
     keepsakeChest: { souls: 12, flaskChance: 1 },
     pickup: {
@@ -376,7 +380,7 @@ test('Aurelheim foes, King Aldric and combat-hazard tables match the original va
 
   assert.deepEqual(ROYAL_SWORDSMAN, {
     hp: 4,
-    damage: 1,
+    damage: 2,
     body: { width: 10, height: 24, hurtPadX: 1, hurtInsetTop: 2 },
     attackBox: { activeDuration: 0.16, offsetX: 2, leftOffsetX: 18, offsetY: -22, width: 16, height: 16 },
     detection: { rangeX: 130, rangeY: 52, loseSightDuration: 2.8 },
@@ -398,7 +402,7 @@ test('Aurelheim foes, King Aldric and combat-hazard tables match the original va
 
   assert.deepEqual(ROYAL_SENTINEL, {
     hp: 5,
-    damage: 1,
+    damage: 2,
     body: { width: 14, height: 26, hurtPadX: 1, hurtInsetTop: 2 },
     attackBox: { activeDuration: 0.18, offsetX: 2, leftOffsetX: 20, offsetY: -24, width: 18, height: 20 },
     detection: { rangeX: 136, rangeY: 52, loseSightDuration: 3 },
@@ -440,7 +444,7 @@ test('Aurelheim foes, King Aldric and combat-hazard tables match the original va
 
   assert.deepEqual(GILDED_CHAMPION, {
     hp: 9,
-    damage: 1,
+    damage: 3,
     body: { width: 14, height: 30, hurtPadX: 1, hurtInsetTop: 3 },
     detection: { rangeX: 155, rangeY: 58, loseSightDuration: 3 },
     movement: { patrolSpeed: 18, patrolRadius: 36, engageSpeed: 42, engageStopDist: 34, frictionRate: 9 },
@@ -474,7 +478,7 @@ test('Aurelheim foes, King Aldric and combat-hazard tables match the original va
     finalHp: 9,
     phase1StallLimit: 42,
     phase2Patience: 55,
-    damage: 1,
+    damage: 2,
     body: { width: 20, height: 46, hurtInsetTop: 4 },
     phase2: { tempoMultiplier: 0.82, shiftDuration: 1.15 },
     idleDuration: 0.62,
@@ -512,8 +516,8 @@ test('Aurelheim foes, King Aldric and combat-hazard tables match the original va
       arrowBox: { halfWidth: 6, halfHeight: 3, width: 12, height: 6 },
       orbBox: { halfWidth: 5, halfHeight: 5, width: 10, height: 10 },
     },
-    beam: { activeDuration: 0.34, halfWidth: 8, width: 16, damage: 1 },
-    rune: { activeDuration: 0.42, halfWidth: 10, width: 20, height: 46, damage: 1 },
+    beam: { activeDuration: 0.34, halfWidth: 8, width: 16, damage: 2 },
+    rune: { activeDuration: 0.42, halfWidth: 10, width: 20, height: 46, damage: 2 },
     barricadeHits: 2,
     timedGate: { openDuration: 6.2, openRate: 2.4, closeRate: 1.4 },
   });
@@ -535,12 +539,13 @@ test('the XP curve, sources, ledger, bosses and level-up moment match the approv
   assert.equal(LEVEL_CAP, 30);
   assert.deepEqual(XP, {
     kills: { sexton: 12, mourner: 16, augur: 21, herald: 26, skiff: 7, cantor: 6, maera: 0, crow: 2, skeleton: 5, 'ashen-acolyte': 8, 'crypt-wraith': 9, oathbound: 16, rarch: 6, rsword: 7, rsent: 9, rchamp: 16, dummy: 0, guardian: 0, aldric: 0, hound: 4, wight: 6, beetle: 6, thorn: 5, imp: 7, rustknight: 10, moorking: 120, colossus: 120, wyrm: 120, hart: 85, rime: 115, maw: 175, seraph: 230, bride: 270, gallows: 320, choir: 380, marrow: 450, god: 560,
+      ghoul: 6, lantern: 10, flayer: 16, stalker: 10, bloat: 8, 'ghoul-warden': 110, 'lantern-warden': 140, 'flayer-warden': 190, 'stalker-warden': 170,
       sentry: 8, acolyte: 8, lensbearer: 8, cometling: 5, umbral: 9, prismknight: 13, wanderstar: 25, starfall: 0, sorenna: 0,
       'sentry-elite': 18, 'acolyte-elite': 18, 'lensbearer-elite': 18, 'cometling-elite': 12, 'umbral-elite': 20, 'prismknight-elite': 28 },
     firstKill: 8,
     ledger: { full: 3, half: 6 },
     dig: { k: 1, u: 2, i: 4, v: 6, e: 10 },
-    discovery: { chest: 15, milestone: 10, relic: 30, ossuary: 25, illusory: 15, aurelheim: 40, shard: 10, lens: 30, trial: 25, region: 10 },
+    discovery: { chest: 15, milestone: 10, relic: 30, ossuary: 25, illusory: 15, aurelheim: 40, shard: 10, lens: 30, trial: 25, ordeal: 25, region: 10 },
     bosses: { maera: { xp: 160, points: 1 }, sorenna: { xp: 180, points: 1 }, guardian: { xp: 120, points: 1 }, aldric: { xp: 200, points: 1 } },
   });
   assert.deepEqual(LEVELUP_FX, { frame: 0.15, frames: 3, light: 0.3, lightRadius: 28, lightStrength: 0.7, embers: 6, hearts: 1, note: 2.5 });
