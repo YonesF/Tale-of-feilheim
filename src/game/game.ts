@@ -768,7 +768,10 @@ export class Game {
 
   start(): void {
     this.resize();
-    if (this.opts.online) this.gather(this.opts.online.room);
+    if (this.opts.online) {
+      this.gather(this.opts.online.room);
+      desktop?.setShared?.(true);
+    }
     this.enter('kingdom', 'start', false);
     if (this.opts.opening) this.wakeFromOpening();
     this.ui.showTitle('The Awakening Grounds', 'Home');
@@ -957,7 +960,10 @@ export class Game {
   }
 
   destroy(): void {
-    this.opts.online?.room.close();
+    if (this.opts.online) {
+      this.opts.online.room.close();
+      desktop?.setShared?.(false);
+    }
     this.carryMap();
     this.saves.dispose();
     this.loop.stop();
@@ -2037,7 +2043,8 @@ export class Game {
     if (press.kind === 'buy') {
       // The souls and the cape are written together, so neither outlives the other.
       this.ownedCapes.add(press.cape.id);
-      saveOwnedCapes(this.ownedCapes);
+      // The souls of a shared world are not kept, so neither is what they bought (T-143).
+      if (!this.together) saveOwnedCapes(this.ownedCapes);
       this.save.character.souls = press.souls;
       sfx('soul');
     }
