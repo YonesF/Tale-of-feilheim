@@ -9,7 +9,7 @@
 import type { Renderer } from '../engine/core.ts';
 import { moveBody, PHYS, type Body } from '../engine/physics.ts';
 import type { Rng } from '../engine/rng.ts';
-import { BEETLE, COLOSSUS, HOUND, IMP, MOORKING, RARE_CHANCE, ROAD_BOSS_NAMES, RUSTKNIGHT, THORN, WIGHT, WYRM } from '../data/road.ts';
+import { BEETLE, COLOSSUS, HOUND, IMP, MOORKING, RARE_CHANCE, ROAD_BOSS_NAMES, roadHp, RUSTKNIGHT, THORN, WIGHT, WYRM } from '../data/road.ts';
 import { Foe } from './foes.ts';
 import type { FoeRegistryEntry, FoeSpawnContext } from './registry.ts';
 import { overlap, type Box, type Light, type World } from './types.ts';
@@ -1026,14 +1026,14 @@ export class RustKnight extends RoadFoe {
 // ── Rare bosses ─────────────────────────────────────────────────────────────────
 
 /** A boss fought in the open: its bar over its head, a phase change under half health, a rich death. */
-abstract class RoadBoss extends RoadFoe {
+export abstract class RoadBoss extends RoadFoe {
   phase2 = false;
   protected awake = false;
   /** Seconds before it picks its next attack. */
   protected rest = 0;
 
   constructor(x: number, y: number, rng: Rng, hp: number, absent: boolean) {
-    super(x, y, rng, hp, absent ? 'absent' : 'dormant');
+    super(x, y, rng, roadHp(hp, x), absent ? 'absent' : 'dormant');
     if (absent) {
       // Not home this visit: built gone, so the game drops it on the next frame.
       this.hp = 0;
