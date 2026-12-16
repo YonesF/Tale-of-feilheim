@@ -15,6 +15,8 @@ export const VIEW_ROWS = 15;
 export const CAM_V = deepFreeze({
   /** Where the floor being framed sits, as a share of the view's height from its top (ratio). */
   feetAt: 0.68,
+  /** The same while a horror of the Far Road is awake (T-138): lower, so something nine times your height fits above. */
+  feetAtHorror: 0.82,
   /** The wanderer's head never comes closer than this to the view's top edge (px). */
   topMargin: 56,
   /** The wanderer's feet never come closer than this to the view's bottom edge (px). */
@@ -112,13 +114,14 @@ export interface FramedArea {
 /** Hold the framing across ordinary road steps. Only the distance beyond
  * the band moves the anchor, so reversing on a slope doesn't bounce the view.
  * Leave room for a normal jump above the band, even on shorter screens. */
-function followRoad(y: number, st: VerticalCam, body: FramedBody, viewH: number, tile: number, b: CamYBounds, dt: number): number {
+function followRoad(y: number, st: VerticalCam, body: FramedBody, viewH: number, tile: number, b: CamYBounds, dt: number, feetAt: number): number {
   const feet = body.y + body.h;
-  const floor = Math.round(viewH * CAM_V.feetAt);
+  const floor = Math.round(viewH * feetAt);
   const headroom = Math.min(CAM_V.topMargin, Math.round(viewH * 0.16));
   if (body.grounded) {
     const rise = Math.max(0, Math.min(2 * tile, floor - body.h - headroom - 3 * tile));
-    const dip = Math.max(0, Math.min(2 * tile, viewH - floor - CAM_V.bottomMargin));
+    // For a horror the floor is framed exactly; the road's own band would spend the room it needs.
+    const dip = feetAt === CAM_V.feetAt ? Math.max(0, Math.min(2 * tile, viewH - floor - CAM_V.bottomMargin)) : 0;
     st.anchor = Math.max(feet - dip, Math.min(st.anchor, feet + rise));
   }
   const target = Math.round(st.anchor) - floor;
@@ -149,13 +152,14 @@ export function cameraY(
   body: FramedBody,
   snap: boolean,
   dt = 0,
+  feetAt: number = CAM_V.feetAt,
 ): number {
   if (!isTall(area.rows)) return fixedCamY(area.rows * tile, area.outdoor, viewH);
   const b = camYBounds(area.rows * tile, area.outdoor, viewH);
   if (snap) return snapCamY(st, body, viewH, b);
   if (area.horizon?.length && body.x !== undefined) {
     const col = Math.max(0, Math.min(area.horizon.length - 1, Math.floor((body.x + (body.w ?? 0) / 2) / tile)));
-    if (body.y + body.h <= (area.horizon[col] + 2) * tile) return followRoad(y, st, body, viewH, tile, b, dt);
+    if (body.y + body.h <= (area.horizon[col] + 2) * tile) return followRoad(y, st, body, viewH, tile, b, dt, feetAt);
   }
   return followCamY(y, st, body, viewH, b, dt);
 }
