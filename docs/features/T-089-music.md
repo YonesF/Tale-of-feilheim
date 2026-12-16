@@ -81,6 +81,8 @@ licences):
 
 ## Since then
 
+[T-139](T-139-far-road-music.md) added eleven songs and eleven instruments, songs for the Far Road's boss fights, and the pause menu's.
+
 T-102 added a thirteenth instrument, a felt piano, and the bag's own theme at gain 0.44, so song gains run from 0.34 to
 0.44 before T-119. Opening or closing the bag fades the old theme out over 0.85 s and the new one in over 0.72 s, and the area's theme
 resumes at the start of the bar it left. T-111 added Stjernheim's theme, the sixth song.
