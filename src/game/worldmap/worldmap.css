@@ -176,6 +176,7 @@
 .wm-name,
 .wm-mark,
 .wm-here,
+.wm-friend,
 .wm-ring {
   position: absolute;
   left: calc((var(--ox) + var(--fx) * var(--z)) * 100%);
@@ -332,6 +333,9 @@
 .wm-mark--shrine {
   --k: #ffb35c;
 }
+.wm-mark--waystone {
+  --k: #8ff0e0;
+}
 .wm-mark--boss {
   --k: #ff8a78;
   background: #4d1512;
@@ -434,6 +438,32 @@
   transform: translateX(-50%);
   background: var(--ink);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+/* The other players of a shared world (T-144): a dot on the spot and the name under it, in their own colour. */
+.wm-friend {
+  z-index: 6;
+  pointer-events: none;
+}
+.wm-friend i {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 8px;
+  height: 8px;
+  background: var(--who);
+  border: 2px solid var(--ink);
+  transform: rotate(45deg);
+}
+.wm-friend b {
+  position: absolute;
+  top: calc(var(--mk) / 2 + var(--row) * 21px);
+  transform: translateX(-50%);
+  padding: 1px 6px 2px;
+  font: 400 14px/1 var(--font-pixel);
+  white-space: nowrap;
+  color: #17101a;
+  background: var(--who);
+  border: 2px solid var(--ink);
 }
 .wm-here.is-selected {
   background: var(--gold-bright);
