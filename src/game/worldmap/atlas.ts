@@ -6,6 +6,7 @@
  * of anchors (column → point), so a place or the wanderer is put on the map from the column it stands at.
  * Pure data and functions: no DOM, so the tests can read all of it.
  */
+import { LANDS, WAY, WAYSTONES, waySpawn, type Land } from '../data/waystones.ts';
 import { TOWN } from '../../content/town.ts';
 
 export const MAP_W = 640;
@@ -262,13 +263,14 @@ export function noteDiscovery(flags: Record<string, boolean>, area: string, col:
 
 // ── The markers ─────────────────────────────────────────────────────────
 
-export type MarkerKind = 'town' | 'service' | 'shrine' | 'boss' | 'dungeon' | 'portal' | 'landmark' | 'home';
+export type MarkerKind = 'town' | 'service' | 'shrine' | 'waystone' | 'boss' | 'dungeon' | 'portal' | 'landmark' | 'home';
 
 export const KIND_NAMES: Readonly<Record<MarkerKind, string>> = {
   home: 'Where you wake',
   town: 'Town',
   service: 'Service',
   shrine: 'Rest point',
+  waystone: 'Waystone',
   boss: 'Boss',
   dungeon: 'Way down',
   portal: 'Portal',
@@ -297,7 +299,15 @@ export interface Marker {
   beatenBy?: string;
 }
 
+/** Where each land's waystone stands (T-144), by column: the test holds them to the painted road. */
+const WAY_COLS: Readonly<Record<Land, number>> = { r: 24, f: 408, s: 827, m: 1288, b: 2049, c: 2811, t: 3568, h: 4327, d: 5127, g: 5767, n: 6407, a: 7048, e: 7687 };
+
 export const MARKERS: readonly Marker[] = [
+  // The waystones show, and can be travelled to, once they are awake.
+  ...LANDS.map((b): Marker => ({
+    id: waySpawn(b), name: WAYSTONES[b].name, kind: 'waystone', region: `wilds.${b}`, area: 'wilds', col: WAY_COLS[b] - 2, spawn: waySpawn(b),
+    about: WAYSTONES[b].about, travel: `wilds:${waySpawn(b)}`, needs: [WAY + b],
+  })),
   // Feilheim and the kingdom's road.
   { id: 'start', name: 'Awakening Grounds', kind: 'home', region: 'awakening', area: 'kingdom', col: 11, spawn: 'start', about: 'Where the wanderer woke. A crow watches the wall to the west.', travel: 'kingdom:start' },
   { id: 'crypt-door', name: 'The Mausoleum', kind: 'dungeon', region: 'awakening', area: 'kingdom', col: 21, spawn: 'crypt', about: 'Through Hartgate to the Hollow Crypt. The lodge, smith, market and archive line the road.', travel: 'kingdom:crypt' },
@@ -309,6 +319,7 @@ export const MARKERS: readonly Marker[] = [
   { id: 'smith', name: 'Blacksmith', kind: 'service', region: 'feilheim', area: 'kingdom', col: 85, spawn: 'smith', about: 'Tools and their making.', travel: 'kingdom:smith' },
   { id: 'cloakwright', name: 'The Cloakwright', kind: 'service', region: 'feilheim', area: 'kingdom', col: 94, spawn: 'cloakwright', about: 'Capes, for souls.', travel: 'kingdom:cloakwright' },
   { id: 'road', name: 'The Forgotten Road', kind: 'landmark', region: 'road', area: 'kingdom', col: 103, spawn: 'road', about: TOWN.places.road, travel: 'kingdom:road' },
+  { id: 'colosseum', name: 'The Colosseum', kind: 'dungeon', region: 'road', area: 'kingdom', col: 109, spawn: 'arena', about: 'Twenty-five bouts before a house full of bones, each worse than the last.', travel: 'kingdom:arena' },
   { id: 'bonfire', name: 'The Bonfire', kind: 'shrine', region: 'road', area: 'kingdom', col: 181, spawn: 'bonfire', about: TOWN.places.bonfire, travel: 'kingdom:bonfire' },
   { id: 'east', name: 'The East Road', kind: 'landmark', region: 'road', area: 'kingdom', col: 101, spawn: 'east', about: 'The gate beside the Cloakwright, out into the Wildlands.', travel: 'kingdom:east' },
   // The Wildlands.
