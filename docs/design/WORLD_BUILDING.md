@@ -31,9 +31,10 @@ realm framework is in [REALM_DESIGN.md](REALM_DESIGN.md); lore and characters in
   - the `hill` chest sits on a rise;
   - the town of Feilheim starts at column 48: the Hall of Memories, the Ancient Library, the Guild Hall and the
     Blacksmith;
+  - the gate to the East Road stands at column 102, beside the Cloakwright's stall (T-140; it was at column 197);
   - the Forgotten Road starts at column 101, with 9 milestones (columns 106–162);
   - the Bonfire stands at column 185;
-  - a signpost at column 190 says this is the end of the road "for now".
+  - a signpost at column 190 says the road ends here and points back to the gate.
 - **Interiors:** the Hall of Memories (29 columns), the Ancient Library (30) and the Guild Hall (26), one door each.
 - **The Hollow Crypt** (`crypt`) has seven regions in a row ([`CRYPT_REGIONS`](../../src/game/world/crypt.ts)):
 
