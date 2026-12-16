@@ -8,6 +8,11 @@ import { drawSinger } from '../world/fen-art.ts';
 
 type Note = (typeof D.firstPhrase)[number] | (typeof D.lastPhrase)[number] | 'answer' | 'orb' | 'sweep' | 'return';
 type Kind = keyof typeof D.hp;
+/** The columns of the hall Maera floods: her own, or the ring of the Colosseum (T-146). */
+let hall: readonly [gate: number, exit: number] = [D.gate, D.exit];
+export function setHall(gate: number = D.gate, exit: number = D.exit): void {
+  hall = [gate, exit];
+}
 const shards = ['#ffe8a8', '#d39052', '#72fbd7', '#478397'] as const;
 export class Singer extends Foe {
   readonly kind: Kind;
@@ -110,7 +115,7 @@ export class Singer extends Foe {
       return [-1, 1].map((d) => ({ x: this.target + d * offset - width / 2, y: this.y - height, w: width, h: height }));
     }
     if (this.move === 'toll')
-      return [{ x: (D.gate + 1) * 16, y: this.y - D.wave, w: (D.exit - D.gate - 1) * 16, h: D.wave }];
+      return [{ x: (hall[0] + 1) * 16, y: this.y - D.wave, w: (hall[1] - hall[0] - 1) * 16, h: D.wave }];
     if (this.move === 'rush') {
       const width = this.state === 'strike' ? 24 : D.lunge * D.rush + 24;
       return [{ x: this.x - 12 - (this.facing < 0 ? width - 24 : 0), y: this.y - 22, w: width, h: 22 }];
@@ -274,7 +279,7 @@ export class Singer extends Foe {
       this.second = true;
       this.hp = this.maxHp * D.toll;
       this.pattern = 0;
-      this.drift = (this.x < (D.gate + 1 + D.exit) * 8 ? 1 : -1) * D.retreat;
+      this.drift = (this.x < (hall[0] + 1 + hall[1]) * 8 ? 1 : -1) * D.retreat;
       this.set('dirge');
       w.sfx('deepBell');
       w.shake(0.22);
