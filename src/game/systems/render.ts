@@ -29,6 +29,7 @@ import type { Skyworks } from './skyworks.ts';
 import type { Foe } from '../combat/foes.ts';
 import type { Light } from '../combat/types.ts';
 import { backdropTint, drawRoadBackdrop } from '../world/road-backdrop.ts';
+import { drawFarCap, drawFarProp } from '../world/far-art.ts';
 import type { AreaDef, EntityDef } from '../world/types.ts';
 import { roadHorizonY } from './camera.ts';
 import type { PlayerController } from './player.ts';
@@ -588,7 +589,7 @@ export class WorldRenderer {
             if (a.biomes?.[c] === 's') {
               const f = open && this.img.dig ? DIG_ART.frames[(key.endsWith('-l') ? 'snowcap-l' : key.endsWith('-r') ? 'snowcap-r' : `snowcap-${v}`) as keyof typeof DIG_ART.frames] : undefined;
               if (f) g.drawImage(this.img.dig!, f[0], f[1], f[2], f[3], x, y - 3, f[2], f[3]);
-            } else if (above === '.' && (c * 13 + r) % 4 !== 0) put(g, `tile.tuft-${(c * 5) % 3}`, x, y - 7);
+            } else if (!(open && drawFarCap(g, a.biomes?.[c], c, x, y)) && above === '.' && (c * 13 + r) % 4 !== 0) put(g, `tile.tuft-${(c * 5) % 3}`, x, y - 7);
           } else if (ch === 'B') put(g, open ? `tile.crypt-floor-${v}` : `tile.crypt-wall-2-${q}`, x, y);
           else if (ch === '=') put(g, 'tile.plank', x, y);
         } else if (a.theme === 'crypt') {
@@ -920,6 +921,10 @@ export class WorldRenderer {
     const T = this.tileSize;
     const x = e.x - camX;
     const y = e.y - camY;
+    if (e.sprite?.startsWith('far.')) {
+      drawFarProp(this.r.ctx, e.sprite, x, y + 2);
+      return;
+    }
     if (e.sprite?.startsWith('dig.')) {
       this.drawDigSprite(e.sprite, x, y, e.y);
       return;
@@ -1091,7 +1096,7 @@ export class WorldRenderer {
     const lights = this.lights;
     lights.length = 0;
     for (const f of this.host.foes) {
-      const margin = isVigil(area.id) || f instanceof CryptFoe ? 200 : 60;
+      const margin = isVigil(area.id) || f instanceof CryptFoe || (area.id === 'wilds' && f.isBoss) ? 200 : 60;
       if ((f.x > camX - margin && f.x < camX + w + margin) || (area.id === 'crypt' && f.isBoss)) f.lights(lights);
     }
     for (const [x, y, r, s] of lights) L.light(x - camX, y - camY, r, s);
@@ -1189,7 +1194,7 @@ export class WorldRenderer {
 
     for (const f of this.host.foes) {
       // A star's beams and rings, and the Hollow Crypt's ranged spells & boss rites, reach far past whoever casts them.
-      const margin = scene ? 230 : isVigil(area.id) || f instanceof CryptFoe ? 200 : f instanceof Singer ? 150 : 60;
+      const margin = area.id === 'wilds' && f.isBoss ? 320 : scene ? 230 : isVigil(area.id) || f instanceof CryptFoe ? 200 : f instanceof Singer ? 150 : 60;
       if ((f.x > camX - margin && f.x < camX + w + margin) || ((area.id === 'vesper' || area.id === 'crypt' || scene) && f.isBoss)) {
         f.draw(this.r, camX, camY, t);
         if (f instanceof Singer) drawCast(ctx, this.img.fenFx, f, camX, camY);
