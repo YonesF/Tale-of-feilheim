@@ -29,7 +29,7 @@ import { createLocalStorageSaveStore, parseSave, startOver } from './game/system
 import { neverPlayed, renderCredits, renderNewGame, summarizeJourney, titleState, type TitleState } from './game/systems/title.ts';
 import { setWanderer } from './title-scene/wanderer.ts';
 import { DEFAULT_LOOK } from './game/data/looks.ts';
-import { codeFrom, onlineWorld, renderOnline } from './game/net/lobby.ts';
+import { codeFrom, nameWanderer, onlineWorld, renderOnline } from './game/net/lobby.ts';
 import type { Room, Welcome } from './game/net/room.ts';
 import { mountTitleScene } from './title-scene/scene.ts';
 import { focusables, moveFocus, stepControl, stepTabs, wireWidgets, type WidgetChange } from './game/systems/widgets.ts';
@@ -360,7 +360,7 @@ onlineButton.addEventListener('click', () => {
 });
 
 function openOnline(): void {
-  openPanel(renderOnline(), onlineButton);
+  openPanel(renderOnline(parseSave(createLocalStorageSaveStore().load()).save.character.look?.name), onlineButton);
   const el = panel!;
   const say = (text: string) => {
     const line = el.querySelector<HTMLElement>('[data-online-says]');
@@ -368,8 +368,15 @@ function openOnline(): void {
   };
   const input = el.querySelector<HTMLInputElement>('[data-online-code]')!;
   let busy = false;
+  const nameField = el.querySelector<HTMLInputElement>('[data-online-name]')!;
   const go = async (start: typeof startHost, doing: string) => {
     if (busy) return;
+    // The name goes onto the wanderer for good, so it is asked for once.
+    if (!nameWanderer(createLocalStorageSaveStore(), nameField.value)) {
+      say('Give your wanderer a name first, so the others know who you are.');
+      nameField.focus();
+      return;
+    }
     busy = true;
     el.querySelectorAll<HTMLButtonElement>('[data-online-host], [data-online-join]').forEach((b) => (b.disabled = true));
     say(doing);
@@ -409,6 +416,9 @@ function openOnline(): void {
   });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') join();
+  });
+  nameField.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') (input.value ? input : el.querySelector<HTMLElement>('[data-online-host]')!).focus();
   });
 }
 
