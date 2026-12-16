@@ -19,6 +19,8 @@ export interface DesktopBridge {
   /** Calls `changed` after every move into or out of fullscreen, the game's own and F11's. */
   onFullscreen(changed: () => void): void;
   quit(): void;
+  /** True in the online test's own program (T-143), whose window lets it reach the other players. */
+  readonly online?: boolean;
 }
 
 /** The bridge, or null in a browser. */
