@@ -10,6 +10,7 @@
  * the pinned foe tables stay as they are. Pure, deep-frozen and free of browser globals (pinned in
  * tests/balance.test.ts).
  */
+import { KEEPERS } from './vigils.ts';
 import { deepFreeze } from './freeze.ts';
 import { ROAD_BOSS_XP, ROAD_XP } from './road.ts';
 import { STAR_XP } from './stjernheim.ts';
@@ -66,6 +67,7 @@ export const XP = deepFreeze({
     'crypt-wraith': 9,
     /** Oathbound Sentinel (Hollow Crypt elite, XP). */
     oathbound: 16,
+    sexton: KEEPERS.sexton.xp, mourner: KEEPERS.mourner.xp, augur: KEEPERS.augur.xp, herald: KEEPERS.herald.xp,
     /** Dawn Archer (XP). */
     rarch: 6,
     /** Royal Swordsman (XP). */
