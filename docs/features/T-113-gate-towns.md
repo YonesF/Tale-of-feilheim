@@ -31,7 +31,7 @@ portal. Aurelheim keeps its original ending. Continue starts in Feilheim as befo
   accepting. Claim once at any unlocked lodge. Each claim lights a window on the home lodge.
   The Last Ledger displays all nine. Feilheim’s original Guild board shares these contracts.
 - **Smith.** Each stamp is a permanent character upgrade that works across armour swaps.
-  It costs souls once. The maximum HP upgrade does not heal. The original town smith
+  It costs souls once (since T-142 each smith has five works, 250–3,200 souls: [T-142](T-142-east-road-delves.md)). The maximum HP upgrade does not heal. The original town smith
   offers Hartgate’s stock. Old records at either service retain the former content.
 - **Market.** Three bundles per street, from sticks and stones to refined bars and stations.
   A purchase must fit in full. Items go straight to the existing crafting bag.
