@@ -27,18 +27,18 @@ const RUST = ['#8a4b2e', '#b8693a', '#545058'] as const;
 const SPARK = ['#f6f1e6', '#f6d98a', '#d99256'] as const;
 
 /** The top of the ground near feet height at x (within two rows up or down), or null where there is none. */
-function surfaceNear(w: World, x: number, y: number): number | null {
+export function surfaceNear(w: World, x: number, y: number): number | null {
   for (let yy = y - 34; yy <= y + 34; yy += 2) if (w.solidAt(x, yy)) return w.solidAt(x, yy - 2) ? null : Math.floor(yy / 16) * 16;
   return null;
 }
 
 /** Ground to walk on ahead: level, or one tile up or down (T-099). */
-function footing(w: World, x: number, y: number): boolean {
+export function footing(w: World, x: number, y: number): boolean {
   return w.groundAt(x, y + 2) || w.groundAt(x, y + 18);
 }
 
 /** A wall ahead: two tiles high. A single tile is a step the walkers take. */
-function wallAt(w: World, x: number, y: number): boolean {
+export function wallAt(w: World, x: number, y: number): boolean {
   return w.solidAt(x, y - 6) && w.solidAt(x, y - 22);
 }
 
@@ -52,7 +52,7 @@ function floorAt(w: World, x: number, y: number): number {
  * The walkers' movement (T-099): as foes.ts walk(), with gravity and ledge sense, but they climb a step one tile
  * high and go down one, so the Wildlands' rolling ground does not pen them in.
  */
-function stride(b: Body, dt: number, w: World): void {
+export function stride(b: Body, dt: number, w: World): void {
   if (b.vx !== 0) {
     const dir = Math.sign(b.vx);
     const ax = b.x + b.w / 2 + dir * (b.w / 2 + 2);
