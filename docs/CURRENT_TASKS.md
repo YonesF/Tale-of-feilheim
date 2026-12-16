@@ -64,7 +64,7 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 
 | ID | Task | Completed | Notes |
 | --- | --- | --- | --- |
-| T-143 | [The online test](features/T-143-online-test.md) (D-121, the owner's request) | 2026-12-16 | Up to four in one world with a join code; a program of its own, not in the released game. Next: the owner tries it with a friend, then decides whether co-op is built for real. |
+| T-143 | [The online test](features/T-143-online-test.md) (D-121, the owner's request) | 2026-12-16 | Up to four in one world with a join code, in the released desktop game (D-122). Next: the owner tries it with a friend, then decides whether co-op is built for real. |
 | T-142 | [The East Road rebuilt](features/T-142-east-road-delves.md) (D-120, the owner's request) | 2026-12-16 | 33 ruins, 12 ordeals, six delves, three secret levels, five foes and four wardens; relics bought, 20 smiths' works, blows of 1–3 hearts, 12 rests. Next: the owner plays the road and says whether it is too hard, and whether souls come fast enough for the prices. |
 | T-141 | Ability slots along the bottom, everywhere (the owner's request) | 2026-12-16 | `.g-dock` in `systems/hud.ts` holds both slots and the hotbar. Checked in 33 areas and six window sizes; the smoke test covers six areas. |
 | T-140 | Hearts on the East Road, and its gate in town (the owner's request) | 2026-12-16 | `combatArea` in `game.ts` now includes the Wildlands, so hearts and skill chips show there. The gate moved from column 197 to 102. Proposed, not done: the Undercroft (`well`) has skeletons and hides the hearts for the same reason. |
