@@ -1061,11 +1061,14 @@ export abstract class RoadBoss extends RoadFoe {
   }
 
   protected bar(r: Renderer, camX: number, camY: number): void {
-    if (!this.awake || this.dead) return;
+    if (!this.awake || this.dead || this.loose) return;
     drawBossBar(r.ctx, this.x - camX, this.y - camY - this.barHeight, this.hp / this.maxHp, ROAD_BOSS_NAMES[this.kind] ?? '', this.phase2);
   }
 
-  protected wake(w: World): void {
+  /** Fights in a ring (T-146): it neither sleeps nor forgets because you stand far off. */
+  loose = false;
+
+  wake(w: World): void {
     this.awake = true;
     this.set('roar');
     w.sfx('roar');
@@ -1576,6 +1579,14 @@ export class CinderWyrm extends RoadBoss {
     this.facing = -1;
   }
 
+  /** It does not rear and roar like the others: it starts to dig. */
+  wake(w: World): void {
+    this.awake = true;
+    this.set('burrow');
+    w.sfx('crumble');
+    w.shake(0.2);
+  }
+
   /** Under the ash: nothing to hit. */
   private get buried(): boolean {
     return this.state === 'dormant' || this.state === 'burrow' || this.state === 'warn' || (this.state === 'dive' && this.t > WYRM.dive * 0.5);
@@ -1612,10 +1623,7 @@ export class CinderWyrm extends RoadBoss {
     switch (this.state) {
       case 'dormant':
         if (w.playerActive && Math.abs(dx) < Y.detection.wakeX && Math.abs(dy) < Y.detection.rangeY) {
-          this.awake = true;
-          this.set('burrow');
-          w.sfx('crumble');
-          w.shake(0.2);
+          this.wake(w);
         }
         break;
       case 'burrow': {
@@ -1831,7 +1839,7 @@ export class CinderWyrm extends RoadBoss {
 
 /** A rare-boss site: the boss is home with `RARE_CHANCE`, rolled from the spawn RNG; otherwise it is built gone. */
 function rare<T extends Foe>(make: (absent: boolean) => T, ctx: FoeSpawnContext): T {
-  return make(ctx.rng.next() >= RARE_CHANCE);
+  return make(!ctx.certain && ctx.rng.next() >= RARE_CHANCE);
 }
 
 /** Registry entries for the East Road (the Wildlands). */
