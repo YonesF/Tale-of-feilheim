@@ -25,8 +25,8 @@ import {
   paletteFor,
 } from '../src/game/world/road-backdrop.ts';
 
-const STARTS: [string, number][] = [['r', 0], ['f', 400], ['s', 820], ['m', 1280], ['b', 2040], ['c', 2800], ['t', 3560], ['h', 4320]];
-const LAND = Array.from({ length: 5120 }, (_, c) => {
+const STARTS: [string, number][] = [['r', 0], ['f', 400], ['s', 820], ['m', 1280], ['b', 2040], ['c', 2800], ['t', 3560], ['h', 4320], ['d', 5120], ['g', 5760], ['n', 6400], ['a', 7040], ['e', 7680]];
+const LAND = Array.from({ length: 8320 }, (_, c) => {
   let b = 'r';
   for (const [k, s] of STARTS) if (c >= s) b = k;
   return b;
@@ -40,9 +40,9 @@ function differs(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
   return n / (a.length / 4);
 }
 
-test('a single crescent stays aligned as the eight skies dissolve into each other', () => {
+test('a single crescent stays aligned as the eight old skies dissolve into each other', () => {
   for (const width of [320, 560]) {
-    const skies = STARTS.map(([id]) => paintRoadSky(id, width));
+    const skies = STARTS.slice(0, 8).map(([id]) => paintRoadSky(id, width));
     assert.deepEqual(skies[0], paintRoadSky('r', width));
     const edge = (121 * width + Math.round(width * 0.55) - 16) * 4;
     for (const sky of skies) {
@@ -51,6 +51,17 @@ test('a single crescent stays aligned as the eight skies dissolve into each othe
     }
     assert.equal(new Set(skies.map((s) => s.slice(135 * width * 4, 135 * width * 4 + 3).join())).size, 8);
   }
+});
+
+test('past the Crown the moon keeps its place but not its colour, and over the Last Dark it is gone', () => {
+  const width = 384;
+  const lit = (121 * width + Math.round(width * 0.55) - 16) * 4;
+  const at = (id: string, o: number) => [...paintRoadSky(id, width).slice(o, o + 3)];
+  const colours = ['h', 'd', 'g', 'n', 'a'].map((id) => at(id, lit));
+  assert.equal(new Set(colours.map(String)).size, 5);
+  for (const c of colours) assert.ok(Math.max(...c) > 230, 'still a moon');
+  assert.deepEqual(at('e', lit), [2, 1, 4], 'a black disc where it hung');
+  assert.deepEqual(at('e', lit + 16 * 4), [2, 1, 4]);
 });
 
 test('a tile is the same bytes every time', () => {
@@ -76,7 +87,7 @@ test('the land is drawn: the tile is solid under the ground line and partly sky 
 test('the road never repeats: far-apart tiles of one biome differ', () => {
   for (let L = 0; L < LAYERS.length; L++) {
     for (const [b, s] of STARTS) {
-      const end = STARTS[STARTS.indexOf(STARTS.find(([k]) => k === b) as [string, number]) + 1]?.[1] ?? 5120;
+      const end = STARTS[STARTS.indexOf(STARTS.find(([k]) => k === b) as [string, number]) + 1]?.[1] ?? 8320;
       const a = paintTile(L, tileAtCol(L, s + 60), biomeAt);
       const z = paintTile(L, tileAtCol(L, end - 60), biomeAt);
       if (tileAtCol(L, s + 60) === tileAtCol(L, end - 60)) continue;
