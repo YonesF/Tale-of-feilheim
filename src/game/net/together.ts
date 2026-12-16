@@ -220,7 +220,7 @@ export class Together {
   // ── Foes ───────────────────────────────────────────────────────────
   /** Bosses take less from each hit the more players there are. */
   private harden(f: Foe): void {
-    if (!f.isBoss) return;
+    if (!f.isBoss || Object.hasOwn(f, 'hit')) return;
     const hit = f.hit.bind(f);
     f.hit = (dmg, dir, w) => hit(dmg / (1 + BOSS_PER_PLAYER * this.company.length), dir, w);
   }
