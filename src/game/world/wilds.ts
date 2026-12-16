@@ -3,7 +3,8 @@
  * fixed seed, in the kingdom's own art (the theme `kingdom`: its ground, red grass and night sky), with biomes along
  * its length: the Feilheim Reach (graves and dead trees, as in the town), the Ashwood (a dense dead forest) and
  * Frostfell (snow over high ground), and beyond them the East Road's far reaches (T-099, D-077): the Barrow Moor, the Bonefields, the
- * Cinder Wastes, the Thornwood and, at the road's end, the Hollow Crown. Under the grass lie soil, rock, caves and
+ * Cinder Wastes, the Thornwood and the Hollow Crown; and past the maps' edge the Far Road (T-138): the Sunken Shore, the
+ * Gallowmarch, the Glass Nave, the Pale Orchard and the Last Dark. Under the grass lie soil, rock, caves and
  * ore, to be dug and built on. Foes walk the land, more of them the further east, and a few sites may hold a rare
  * boss (the foe factory decides, per visit, whether the boss is there).
  *
@@ -14,12 +15,15 @@
  * Pure and deterministic, like the Undercroft: no Math.random, Date or the game's rng. A change to the land must bump
  * WILDS_VERSION and move the pin in tests/wilds.test.ts (saved edits of changed chunks are skipped).
  */
+import { DREADS, DREAD_SITES } from '../data/dreads.ts';
+import { HORRORS, HORROR_SITES, WATCHFIRES } from '../data/horrors.ts';
+import { ROAD_BOSSES } from '../data/road.ts';
 import { Grid, WORLD_SEED, fbm, hash32, rand01 } from './paint.ts';
 import type { AreaDef, EntityDef } from './types.ts';
 
-export const WILDS_COLS = 5120;
+export const WILDS_COLS = 8320;
 export const WILDS_ROWS = 112;
-export const WILDS_VERSION = 2;
+export const WILDS_VERSION = 3;
 /** The ground's resting height: the sky's horizon sits on it (`AreaDef.skyRow`). */
 export const WILDS_SURFACE = 40;
 
@@ -43,12 +47,18 @@ export const BIOMES = [
   { id: 'b', name: 'The Bonefields', subtitle: 'Where the old beasts lay down to die', from: 2040, hills: 5, mount: 0, gully: 6, jag: 0, plateau: 0, every: 34, foes: ['beetle', 'rustknight', 'wight'] },
   { id: 'c', name: 'The Cinder Wastes', subtitle: 'Ash and ember under a burning mountain', from: 2800, hills: 5, mount: 4, gully: 0, jag: 3, plateau: 0, every: 30, foes: ['imp', 'hound', 'beetle'] },
   { id: 't', name: 'The Thornwood', subtitle: 'The briars that drink the dusk', from: 3560, hills: 7, mount: 0, gully: 0, jag: 0, plateau: 0, every: 27, foes: ['thorn', 'beetle', 'imp'] },
-  { id: 'h', name: 'The Hollow Crown', subtitle: 'The fallen city at the end of the road', from: 4320, hills: 1, mount: 0, gully: 0, jag: 0, plateau: 4, every: 24, foes: ['rustknight', 'imp', 'wight'] },
+  { id: 'h', name: 'The Hollow Crown', subtitle: 'The fallen city where the maps end', from: 4320, hills: 1, mount: 0, gully: 0, jag: 0, plateau: 4, every: 24, foes: ['rustknight', 'imp', 'wight'] },
+  // The Far Road (T-138): each land holds one horror, and each horror is worse than the last.
+  { id: 'd', name: 'The Sunken Shore', subtitle: 'The bells still ring beneath the black water', from: 5120, hills: 2, mount: 0, gully: 2, jag: 0, plateau: 0, every: 23, foes: ['wight', 'thorn', 'beetle'] },
+  { id: 'g', name: 'The Gallowmarch', subtitle: 'Everyone who turned back is still here', from: 5760, hills: 5, mount: 0, gully: 0, jag: 0, plateau: 0, every: 22, foes: ['hound', 'wight', 'rustknight'] },
+  { id: 'n', name: 'The Glass Nave', subtitle: 'A cathedral with no walls, and the hymn has not stopped', from: 6400, hills: 1, mount: 0, gully: 0, jag: 0, plateau: 3, every: 21, foes: ['rustknight', 'imp', 'wight'] },
+  { id: 'a', name: 'The Pale Orchard', subtitle: 'It flowers all year. Do not ask on what', from: 7040, hills: 7, mount: 0, gully: 0, jag: 0, plateau: 0, every: 20, foes: ['beetle', 'thorn', 'hound'] },
+  { id: 'e', name: 'The Last Dark', subtitle: 'Where the sun went', from: 7680, hills: 4, mount: 3, gully: 2, jag: 2, plateau: 0, every: 19, foes: ['rustknight', 'imp', 'beetle'] },
 ] as const;
 
 /** Every foe kind the Wildlands place, and the rare bosses (a site's factory decides whether the boss is there). */
 export const WILDS_FOES = ['wight', 'hound', 'beetle', 'imp', 'thorn', 'rustknight'] as const;
-export const WILDS_BOSSES = ['moorking', 'colossus', 'wyrm'] as const;
+export const WILDS_BOSSES = ROAD_BOSSES;
 /** The flier is set down this many tiles above the ground (the Imp lifts itself a little more). */
 export const FLIER_LIFT = 1;
 
@@ -64,6 +74,8 @@ export const BOSS_SITES = [
   { foe: 'colossus', biome: 't', at: 0.75 },
   { foe: 'wyrm', biome: 'h', at: 0.3 },
   { foe: 'moorking', biome: 'h', at: 0.75 },
+  ...DREAD_SITES,
+  ...HORROR_SITES,
 ] as const;
 
 /** The biome at column `c`. */
@@ -75,8 +87,17 @@ export function biomeAt(c: number): (typeof BIOMES)[number] {
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
+/** The horrors' own ground: level for this many columns either side, easing back into the land over as many again. */
+const ARENA = 15;
+export const ARENAS: readonly { foe: string; biome: string; col: number }[] = HORROR_SITES.map((s) => {
+  const i = BIOMES.findIndex((b) => b.id === s.biome);
+  const to = (BIOMES[i + 1]?.from ?? WILDS_COLS - 16) - 1;
+  return { foe: s.foe, biome: s.biome, col: Math.round(BIOMES[i].from + (to - BIOMES[i].from) * s.at) };
+});
+const inArena = (c: number) => ARENAS.some((a) => Math.abs(a.col - c) <= ARENA);
+
 /** Silver lies under these biomes. */
-const SILVER: readonly string[] = ['s', 'h'];
+const SILVER: readonly string[] = ['s', 'h', 'n', 'e'];
 /** No foe this close to the gate; foes at least this far apart; nothing ordinary this close to a rare-boss site. */
 const FOE_FROM = 40;
 const FOE_GAP = 10;
@@ -123,6 +144,14 @@ export function surface(): number[] {
     // By the gate the road runs level, then the land wakes over 24 columns.
     const calm = smooth(Math.max(0, Math.min(1, (c - 12) / 24)));
     h.push(Math.round(WILDS_SURFACE - (rise + peak) * calm));
+  }
+  // Level ground where the horrors wait, so a fight is lost to them and not to a slope.
+  for (const a of ARENAS) {
+    const level = h[a.col];
+    for (let c = a.col - ARENA * 2; c <= a.col + ARENA * 2; c++) {
+      const t = smooth(Math.max(0, Math.min(1, (Math.abs(c - a.col) - ARENA) / ARENA)));
+      h[c] = Math.round(level + (h[c] - level) * t);
+    }
   }
   // No step of more than two rows, either way.
   for (let pass = 0; pass < 2; pass++)
@@ -203,10 +232,11 @@ export function wilds(): AreaDef {
 
   // Forage set into the ground (T-068): twigs where the trees are, stones on open ground and on cave floors.
   for (let c = 8; c < COLS - 8; c++) {
+    if (inArena(c)) continue;
     const b = biomeAt(c).id;
     const h = hash32(WORLD_SEED, c, top[c], SALT.forage);
     const every = b === 'f' || b === 't' ? 6 : 11;
-    if (h % every === 0 && g.at(c, top[c] - 1) === '.') g.set(c, top[c] - 1, b === 'f' || b === 't' || ((b === 'r' || b === 'm') && (h & 16)) ? 'q' : 'b');
+    if (h % every === 0 && g.at(c, top[c] - 1) === '.') g.set(c, top[c] - 1, b === 'f' || b === 't' || ((b === 'r' || b === 'm' || b === 'a' || b === 'g') && (h & 16)) ? 'q' : 'b');
   }
   for (let c = 2; c < COLS - 2; c++)
     for (let r = top[c] + 11; r < ROWS - 3; r++)
@@ -220,7 +250,49 @@ export function wilds(): AreaDef {
   const deco = (c: number, sprite: string, back = false): void => {
     entities.push(back ? { kind: 'decor', ...on(c), sprite, back: true } : { kind: 'decor', ...on(c), sprite });
   };
-  for (let c = 26; c < COLS - 16; c++) {
+  // The Far Road's great props stand apart from each other; small growth fills between. [chance, sprite, light, room]
+  const FAR: Record<string, readonly (readonly [number, string, number, number])[]> = {
+    d: [[0.022, 'far.steeple', 46, 12], [0.04, 'far.wreck', 34, 11], [0.065, 'far.bell', 22, 9], [0.15, 'far.reeds', 14, 5]],
+    g: [[0.03, 'far.gallows', 0, 10], [0.055, 'far.cage', 30, 8], [0.08, 'far.wheel', 0, 9], [0.12, 'far.stakes', 18, 7]],
+    n: [[0.04, 'far.window', 62, 11], [0.06, 'far.pipes', 24, 11], [0.085, 'far.mourner', 24, 9], [0.12, 'far.candles', 44, 8]],
+    a: [[0.07, 'far.blossom', 40, 8], [0.11, 'far.sapling', 18, 5], [0.14, 'far.roots', 18, 9], [0.16, 'far.skulls', 30, 8]],
+    e: [[0.03, 'far.obelisk', 50, 10], [0.055, 'far.shards', 34, 10], [0.075, 'far.hand', 42, 11], [0.1, 'far.chains', 26, 11]],
+  };
+  const FILL: Record<string, readonly (readonly [number, string])[]> = {
+    d: [[0.04, 'prop.rock'], [0.06, 'prop.wisp'], [0.08, 'prop.bones']],
+    g: [[0.04, 'prop.crow'], [0.08, 'prop.bones'], [0.12, 'prop.bush'], [0.14, 'prop.swordstone']],
+    n: [[0.03, 'prop.rock'], [0.05, 'prop.candles'], [0.065, 'prop.wisp']],
+    a: [[0.07, 'prop.bones'], [0.09, 'prop.wisp']],
+    e: [[0.07, 'prop.rock'], [0.11, 'prop.bones'], [0.125, 'prop.wisp']],
+  };
+  // A watchfire a short walk west of each horror, on level ground with nothing over it.
+  const fires = WATCHFIRES.map((f) => {
+    let c = ARENAS.find((a) => a.biome === f.biome)!.col - ARENA * 2 - 6;
+    while (top[c - 1] !== top[c] || top[c + 1] !== top[c] || g.at(c, top[c] - 1) !== '.') c--;
+    entities.push({ kind: 'shrine', ...on(c), sprite: 'prop.shrine', id: f.id, name: f.name, verb: 'Rest' });
+    return { id: f.id, col: c };
+  });
+  let clear = 0;
+  for (let c = 5120 + 14; c < COLS - 22; c++) {
+    if (g.at(c, top[c] - 1) !== '.') continue;
+    if (fires.some((f) => Math.abs(f.col - c) < 6)) continue;
+    const b = biomeAt(c).id;
+    const level = top[c - 1] === top[c] && top[c + 1] === top[c];
+    const roll = rand01(WORLD_SEED, c, 0, SALT.decor);
+    const big = c >= clear && level && !inArena(c) ? FAR[b].find((p) => roll < p[0]) : undefined;
+    if (big) {
+      entities.push({ kind: 'decor', ...on(c), sprite: big[1], back: true, ...(big[2] ? { glow: [big[2], 0.75] as [number, number] } : {}) });
+      clear = c + big[3];
+    } else {
+      const low = rand01(WORLD_SEED, c, 5, SALT.decor);
+      const small = FILL[b].find((p) => low < p[0]);
+      if (small && !inArena(c)) deco(c, small[1]);
+    }
+  }
+  // A lit pair stands at the edge of each horror's ground, so it is seen before it is entered.
+  const GATE: Record<string, string> = { d: 'far.steeple', g: 'far.gallows', n: 'far.window', a: 'far.blossom', e: 'far.obelisk' };
+  for (const a of ARENAS) for (const s of [-1, 1]) entities.push({ kind: 'decor', ...on(a.col + s * (ARENA - 1)), sprite: GATE[a.biome], back: true, glow: [56, 0.9] });
+  for (let c = 26; c < 5120; c++) {
     if (g.at(c, top[c] - 1) !== '.') continue;
     const b = biomeAt(c).id;
     const roll = rand01(WORLD_SEED, c, 0, SALT.decor);
@@ -293,7 +365,16 @@ export function wilds(): AreaDef {
     sprite: 'prop.signpost',
     name: 'The end of the road',
     verb: 'Read',
-    lines: ['The end of the road. Beyond the wall lies nothing the old maps name.'],
+    lines: ['The end of the road. Beyond the wall there is no land, and no one left to have named it.'],
+  });
+  // Where the maps used to end (T-138).
+  entities.push({
+    kind: 'sign',
+    ...on(5108),
+    sprite: 'prop.signpost',
+    name: 'The edge of the maps',
+    verb: 'Read',
+    lines: ['The old road stopped here. Someone has walked it on.', 'Five lands past this post, and one thing in each that was never given a grave. They only get worse.'],
   });
 
   // Foes. First the rare-boss sites, on wide level ground, then ordinary foes in slots one biome's spacing wide, so
@@ -311,6 +392,7 @@ export function wilds(): AreaDef {
     y: feet(top[c] - (foe === 'imp' ? FLIER_LIFT : 0)),
   });
   const sites: number[] = [];
+  const hunts: { label: string; x: number }[] = ARENAS.map((a) => ({ label: HORRORS[a.foe as keyof typeof HORRORS].name.replace(/^THE /, ''), x: px(a.col) }));
   for (const s of BOSS_SITES) {
     const i = BIOMES.findIndex((b) => b.id === s.biome);
     const from = BIOMES[i].from;
@@ -322,6 +404,8 @@ export function wilds(): AreaDef {
       if (c < from + 16 || c > to - 16 || nearBorder(c)) continue;
       if (!levelAt(c, 2) || sites.some((x) => Math.abs(x - c) < 24)) continue;
       sites.push(c);
+      const hunt=DREAD_SITES.find(h=>h.foe===s.foe);
+      if(hunt) hunts.push({label:DREADS[hunt.foe].name.replace(/^THE /,''),x:px(c)});
       entities.push(foeAt(c, s.foe));
       break;
     }
@@ -335,7 +419,7 @@ export function wilds(): AreaDef {
       const c = c0 + ((start + k) % span);
       if (c >= COLS - 16 || nearBorder(c) || !levelAt(c, 1)) continue;
       if (foes.length && c - foes[foes.length - 1] < FOE_GAP) continue;
-      if (sites.some((x) => Math.abs(x - c) < SITE_CLEAR)) continue;
+      if (sites.some((x) => Math.abs(x - c) < SITE_CLEAR) || fires.some((f) => Math.abs(f.col - c) < 14)) continue;
       const here = biomeAt(c);
       const kinds = here.foes;
       foes.push(c);
@@ -366,14 +450,15 @@ export function wilds(): AreaDef {
     theme: 'kingdom',
     editable: true,
     entities,
-    spawns: { west: px(7) },
-    spawnRows: { west: top[7] - 2 },
+    spawns: { west: px(7), ...Object.fromEntries(fires.map((f) => [f.id, px(f.col - 2)])) },
+    spawnRows: { west: top[7] - 2, ...Object.fromEntries(fires.map((f) => [f.id, top[f.col - 2] - 2])) },
     skyRow: WILDS_SURFACE,
     horizon: top,
     biomes,
     landmarks: [
       { label: 'Gate', x: px(4) },
       ...BIOMES.slice(1).map((b) => ({ label: b.name.replace(/^The /, ''), x: px(b.from) })),
-    ],
+      ...hunts,
+    ].sort((a,b)=>a.x-b.x),
   };
 }
