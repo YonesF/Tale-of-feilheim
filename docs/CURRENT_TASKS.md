@@ -64,6 +64,10 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 
 | ID | Task | Completed | Notes |
 | --- | --- | --- | --- |
+| T-141 | Ability slots along the bottom, everywhere (the owner's request) | 2026-12-16 | `.g-dock` in `systems/hud.ts` holds both slots and the hotbar. Checked in 33 areas and six window sizes; the smoke test covers six areas. |
+| T-140 | Hearts on the East Road, and its gate in town (the owner's request) | 2026-12-16 | `combatArea` in `game.ts` now includes the Wildlands, so hearts and skill chips show there. The gate moved from column 197 to 102. Proposed, not done: the Undercroft (`well`) has skeletons and hides the hearts for the same reason. |
+| T-139 | [Music for the Far Road and the pause menu](features/T-139-far-road-music.md) (D-119, the owner's request) | 2026-12-16 | Eleven original songs with wordless humming; boss songs grow with rage; a soft, warm blur behind the pause menu. Next: the owner listens, then levels and tempo are tuned per song. |
+| T-138 | [The Far Road](features/T-138-far-road.md) (D-118, the owner's request) | 2026-12-16 | Five lands (to column 8320), five bosses with sixteen PixelFX rites, five watchfires, health that never falls eastward. Next: the owner plays the five fights with real gear, then tune length and damage in `data/horrors.ts`. |
 | T-137 | [The keeper roads](features/T-137-keeper-roads.md) (D-117) | 2026-12-16 | Four longer realm routes, keeper magic, gear, relics and skill ranks. |
 | T-136 | Expanded Hollow Crypt (288 cols, 3 new wings, 3 new foes, upgraded 6-move Forgotten Guardian & 19 original PixelFX effects) (D-116) | 2026-12-15 | `world/crypt.ts`, `combat/crypt-foes.ts`, `combat/foes.ts`, `world/crypt-art.ts`, `scripts/bake-crypt-fx.mjs`, `scripts/art/crypt-foes.ts`; 671/671 tests, smoke 15/15, measure exact, live browser screenshots inspected. |
 | T-135 | [Windows runtime upgrades](features/T-130-desktop-game.md#windows-runtime-upgrades-t-135) (D-115) | 2026-12-15 | Verify and start updated Windows packages at launch. |
