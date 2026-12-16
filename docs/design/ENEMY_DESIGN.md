@@ -3,6 +3,10 @@
 Single source of truth for the enemy roster, enemy stats and behaviour rules, and elites. Bosses:
 [BOSS_DESIGN.md](BOSS_DESIGN.md). New enemy: copy [../templates/ENEMY_TEMPLATE.md](../templates/ENEMY_TEMPLATE.md).
 
+## Road keepers (T-137)
+
+The Cinder Sexton, Brine Widow, Blind Astronomer and Gilded Apostate use locked sequences with a shared one-hit budget. See [patterns and timings](../features/T-137-keeper-roads.md).
+
 ## Rules every enemy follows
 
 - `[IMPLEMENTED]` R-C1–R-C6 ([../CORE_DESIGN_RULES.md](../CORE_DESIGN_RULES.md)):
