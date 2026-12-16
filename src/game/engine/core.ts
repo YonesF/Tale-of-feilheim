@@ -2,6 +2,8 @@
  * Engine core: fixed-step loop, input, integer-scaled renderer and a pooled
  * particle system. Everything is torn down through one AbortSignal.
  */
+import type { Zoom } from '../../scripts/settings.ts';
+import { ZOOM_MAX, viewScale } from './view.ts';
 
 // ── Loop ──────────────────────────────────────────────────────────────────
 export class Loop {
@@ -242,6 +244,9 @@ export class Renderer {
   w = 384;
   h = 216;
   scale = 1;
+  /** What lies above and below a view shorter than the screen, behind the canvas (T-147); made when first needed. */
+  private skirt: HTMLCanvasElement | null = null;
+  private skirtRows = { top: 0, foot: 0 };
   /** The atlas, or a canvas copy with the wanderer's look painted over the hero frames (T-044). */
   private atlas: HTMLImageElement | HTMLCanvasElement;
   private frames: Record<string, Frame>;
@@ -291,22 +296,70 @@ export class Renderer {
    * Integer device-pixel scaling so every art pixel is the same size. `maxH` is the
    * world's height: a taller view would only show empty space above the vault.
    */
-  resize(cssW: number, cssH: number, portrait: boolean, maxH = Infinity): void {
+  resize(cssW: number, cssH: number, portrait: boolean, maxH = Infinity, zoom: Zoom = 'normal', areaW = Infinity): void {
     // A fixed Resolution (T-083, D-061) is laid out in CSS pixels and scaled to the screen: count those as its pixels.
     const dpr = document.documentElement.hasAttribute('data-resolution') ? 1 : Math.min(window.devicePixelRatio || 1, 3);
     const devW = Math.max(1, Math.floor(cssW * dpr));
     const devH = Math.max(1, Math.floor(cssH * dpr));
-    const targetH = portrait ? 230 : 216;
-    const minW = 184;
-    const s = Math.max(1, Math.min(Math.round(devH / targetH), Math.floor(devW / minW)));
+    const s = viewScale(devW, devH, portrait, zoom, areaW);
+    const out = zoom !== 'normal';
     this.scale = s;
-    this.w = Math.min(560, Math.floor(devW / s));
-    this.h = Math.min(maxH, portrait ? 300 : 270, Math.floor(devH / s));
+    this.w = Math.min(out ? ZOOM_MAX.w : 560, Math.floor(devW / s));
+    this.h = Math.min(maxH, out ? ZOOM_MAX.h : portrait ? 300 : 270, Math.floor(devH / s));
     this.canvas.width = this.w;
     this.canvas.height = this.h;
     this.canvas.style.width = `${(this.w * s) / dpr}px`;
     this.canvas.style.height = `${(this.h * s) / dpr}px`;
     this.ctx.imageSmoothingEnabled = false;
+    // A third of the room goes to the sky: more of it would have to invent treetops, and the ground is only ground.
+    const room = out ? Math.max(0, Math.ceil(devH / s) - this.h) : 0;
+    const top = Math.round(room * 0.32);
+    this.skirtRows = { top, foot: room - top };
+    this.canvas.classList.toggle('is-out', room > 0);
+    this.canvas.style.transform = room ? `translateY(${((top - room / 2) * s) / dpr}px)` : '';
+    if (room && !this.skirt) {
+      this.skirt = document.createElement('canvas');
+      this.skirt.className = 'g-skirt';
+      this.skirt.setAttribute('aria-hidden', 'true');
+      this.canvas.before(this.skirt);
+    }
+    if (!this.skirt) return;
+    this.skirt.hidden = !room;
+    this.skirt.width = this.w;
+    this.skirt.height = this.h + room;
+    this.skirt.style.width = this.canvas.style.width;
+    this.skirt.style.height = `${(this.skirt.height * s) / dpr}px`;
+  }
+
+  /** After a frame, zoomed out over a place one view tall: its sky and its ground go on past the edges, into the dark. */
+  drawSkirt(): void {
+    const { top: sky, foot } = this.skirtRows;
+    const g = sky + foot ? this.skirt?.getContext('2d') : null;
+    if (!g) return;
+    const { w, h } = this;
+    g.imageSmoothingEnabled = false;
+    for (const [top, edge, n] of [[true, sky, sky], [false, sky + h, foot]] as const) {
+      g.save();
+      g.translate(0, edge);
+      g.scale(1, -1);
+      if (top) g.drawImage(this.canvas, 0, 0, w, n, 0, 0, w, n);
+      g.restore();
+      // Only the deepest soil goes on, back and forth: more would mirror the town in it like a lake.
+      const soil = 14;
+      if (!top) for (let y = 0, k = 0; y < n; y += soil, k++) {
+        g.save();
+        g.translate(0, edge + y + (k % 2 ? 0 : soil));
+        if (k % 2 === 0) g.scale(1, -1);
+        g.drawImage(this.canvas, 0, h - soil, w, soil, 0, 0, w, soil);
+        g.restore();
+      }
+      const dark = g.createLinearGradient(0, edge, 0, top ? 0 : edge + n);
+      dark.addColorStop(0, 'rgba(7, 6, 12, 0)');
+      dark.addColorStop(0.45, `rgba(7, 6, 12, ${top ? 0.78 : 0.6})`);
+      dark.addColorStop(1, `rgba(7, 6, 12, ${top ? 1 : 0.94})`);
+      g.fillStyle = dark;
+      g.fillRect(0, top ? 0 : edge, w, n);
+    }
   }
 
   has(key: string): boolean {
