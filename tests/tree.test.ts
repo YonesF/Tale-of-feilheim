@@ -101,7 +101,7 @@ test('pinned: the rules, the prices and each branch’s total (own root free)', 
     branches: ['blade', 'wind', 'ember', 'bulwark'],
   });
   const total = (b: string) => TREE.filter((n) => n.branch === b && n.tier !== 1).reduce((s, n) => s + n.cost.reduce((a, c) => a + c, 0), 0);
-  assert.deepEqual(['blade', 'wind', 'ember', 'bulwark', 'hybrid'].map(total), [19, 18, 18, 18, 12]);
+  assert.deepEqual(['blade', 'wind', 'ember', 'bulwark', 'hybrid'].map(total), [23, 22, 22, 22, 12]);
   for (const n of TREE.filter((x) => x.tier === 1)) assert.deepEqual([...n.cost], [TREE_RULES.foreignRootCost], n.id);
   // The class's own root is the class skill.
   for (const cls of ['blade', 'wind', 'ember', 'bulwark'] as const) assert.equal(BRANCH_ROOT[CLASS_BRANCH[cls]], CLASS_SKILL[cls]);
@@ -204,17 +204,17 @@ test('take-backs are free only for ranks learned this visit, and never pull a ga
   assert.equal(canRefund(t, 'blade', 'keen-edge', pending), 'ok');
 });
 
-test('a press learns while it can, then takes back every rank learned this visit: 0 → 1 → 2 → 0 (the T-076 review)', () => {
+test('a press learns while it can, then takes back every rank learned this visit: 0 → 1 → 2 → 3 → 0 (the T-076 review)', () => {
   const t = blank();
   const pending: Record<string, number> = {};
   const ranks: number[] = [];
   const results: string[] = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     results.push(pressNode(t, 'blade', 'keen-edge', 10 - spentPoints(t, 'blade'), pending));
     ranks.push(rankOf(t, 'blade', 'keen-edge'));
   }
-  assert.deepEqual(ranks, [1, 2, 0, 1, 2, 0]);
-  assert.deepEqual(results, ['learned', 'learned', 'refunded', 'learned', 'learned', 'refunded']);
+  assert.deepEqual(ranks, [1, 2, 3, 0, 1, 2, 3, 0]);
+  assert.deepEqual(results, ['learned', 'learned', 'learned', 'refunded', 'learned', 'learned', 'learned', 'refunded']);
   assert.deepEqual(pending, {});
   // With points for rank 1 only, the second press takes it back.
   assert.equal(pressNode(t, 'blade', 'keen-edge', nextCost(t, 'blade', 'keen-edge'), pending), 'learned');
@@ -273,7 +273,7 @@ test('a saved tree is cleaned on load: unknown, unbuilt, own-root and ungated ra
   t.slots = ['ghost', 'keen-edge'];
   cleanRanks(t, 'blade');
   // Fleet Foot needs a Wind node, which went with nothing; Gale Dancer needs five.
-  assert.deepEqual(t.ranks, { 'keen-edge': 2 });
+  assert.deepEqual(t.ranks, { 'keen-edge': 3 });
   assert.deepEqual(t.slots, [null, null]);
 });
 
