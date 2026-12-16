@@ -31,6 +31,8 @@ const SONGS: Record<TrackId, () => Promise<Song>> = {
   'feilheim-below': () => import('./songs/feilheim.ts').then((m) => m.feilheimBelow),
   vesperfen: () => import('./songs/vesperfen.ts').then((m) => m.vesperfen),
   stjernheim: () => import('./songs/stjernheim.ts').then((m) => m.stjernheim),
+  colosseum: () => import('./songs/colosseum.ts').then((m) => m.games),
+  vermin: () => import('./songs/colosseum.ts').then((m) => m.pit),
 };
 
 /** How far ahead notes are put on the clock, and how often the player looks. */
@@ -41,7 +43,7 @@ const FADE_OUT = 1.6;
 /** Songs that only interrupt: the place's own comes back at the bar it was left on (T-102, T-139). In and out (s). */
 const INTERLUDES: Partial<Record<TrackId, { in: number; out: number }>> = { inventory: { in: 0.72, out: 0.85 }, pause: { in: 1.5, out: 1.1 } };
 /** A fight does not wait for its music to arrive. */
-const FIGHTS: ReadonlySet<TrackId> = new Set<TrackId>(['bride', 'gallows', 'choir', 'marrow', 'god']);
+const FIGHTS: ReadonlySet<TrackId> = new Set<TrackId>(['bride', 'gallows', 'choir', 'marrow', 'god', 'vermin']);
 const FIGHT_IN = 0.3;
 const FIGHT_OUT = 0.7;
 /** How long a waiting voice takes to join when the fight grows hotter. */
