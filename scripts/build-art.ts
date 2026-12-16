@@ -43,6 +43,7 @@ import { armorIcons } from './art/armor.ts';
 import { compassArt } from './art/compass.ts';
 import { hudSkies } from './art/hud-scenes.ts';
 import { realmCrest, realmFrame, realmHearts } from './art/realm-hud.ts';
+import { SEAL_RELICS } from '../src/game/data/relics.ts';
 import { CASTS } from '../src/game/data/casts.ts';
 import { treeFxSprites } from './art/tree-fx.ts';
 import { abilityFxSprites } from './art/ability-fx.ts';
@@ -169,7 +170,8 @@ for (const [who, anims] of Object.entries(bestiary))
   for (const [anim, frames] of Object.entries(anims)) frames.forEach((f, i) => add(`${who}.${anim}.${i}`, f));
 for (const [name, img] of Object.entries(cryptTiles())) add(`tile.${name}`, img);
 for (const [name, frames] of Object.entries(adventureProps())) frames.forEach((f, i) => add(`prop.${name}.${i}`, f));
-for (const [id, img] of Object.entries(relicIcons())) add(`relic.${id}`, img);
+const relicArt = relicIcons();
+for (const [id, img] of Object.entries(relicArt)) if (!Object.hasOwn(SEAL_RELICS,id)) add(`relic.${id}`, img);
 add('glow.soul', glow(12, P.mys4));
 add('glow.ember', glow(18, P.fire4));
 // Ancient golden memory portal in Feilheim's crypt (kept compact so Feilheim pays minimal weight).
@@ -203,6 +205,8 @@ for (const id of Object.keys(CASTS)) {
   const icon = skillFx.find(s => s.name === 'sigil.' + id)!;
   skillFx.push({ name: 'skill.' + id, img: icon.img.crop(2, 2, 12, 12) });
 }
+// Append keeper rewards here so they don't displace any original sprite.
+for (const id of Object.keys(SEAL_RELICS)) skillFx.push({name:'relic.' + id, img:relicArt[id]});
 let fxX = 0;
 let fxY = stallY + STALL_H + 1;
 let fxRowH = 0;
