@@ -3,14 +3,18 @@
 The live state of the project. Update it at the end of every session that changes something. The dated audit of the
 starting point is [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 
-**Last updated: 2026-12-15**
+**Last updated: 2026-12-16**
 
 ## Where we are
 
 | Item | State |
 | --- | --- |
 | Current phase | **Phase 1 (M1, Core foundation) in progress.** T-001, T-015, T-002–T-012, T-013, T-016, T-018, T-019, T-020, T-023–T-056, T-059, T-061, T-063, T-065, T-075, T-076, T-077, T-082 and T-083 done (TD-001/TD-006/TD-018/TD-019/TD-021/TD-022/TD-031/TD-036 paid, BUG-001, BUG-002, BUG-003 and BUG-005 fixed, D-014, D-034, D-035 and D-036 implemented), and all nine M1 acceptance criteria are met; M1's P2 clean-ups are done, and the two P3 tasks left (T-014, T-017) wait on the owner. The open-world direction is approved (D-043–D-045), and M2's first stage has begun: T-053, the vertical camera, T-054, the chunked tile world, T-055, digging and placing in the Old Well, T-056, Save v2, T-063, crafting v2, and T-059, the world painter, are done. The owner chose on 2026-12-12 to grow the Old Well into the Undercroft, about 512 × 192 tiles, with the world painter (D-051), built in T-059, and approved an item catalogue of tiers × families with icons painted by code (D-050), built as data and art in T-065 |
-| Last change | T-137 [The keeper roads](features/T-137-keeper-roads.md) (D-117) expands all four approaches and rewards. |
+| Last change | T-141 The ability slots (R, Q) along the bottom of the screen in every area. |
+| Before T-141 | T-140 Hearts and skills in the HUD on the East Road; its gate beside the Cloakwright. |
+| Before T-140 | T-139 [Music for the Far Road and the pause menu](features/T-139-far-road-music.md) (D-119). Not yet listened to by a person. |
+| Before T-139 | T-138 [The Far Road](features/T-138-far-road.md) (D-118): five lands and five bosses past the Hollow Crown, harder eastward, with watchfires. Not yet played through by a person. |
+| Before T-138 | T-137 [The keeper roads](features/T-137-keeper-roads.md) (D-117) expands all four approaches and rewards. |
 | Before T-137 | T-136 Expanded Hollow Crypt (Realm I), three new Ember Order foes and upgraded 6-move Forgotten Guardian with 19 original PixelFX effects (D-116). |
 | Before T-136 | T-135 Windows runtime upgrades (D-115). |
 | Before T-135 | T-134 Automatic Windows releases (D-114). |
