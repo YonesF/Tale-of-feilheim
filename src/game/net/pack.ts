@@ -10,7 +10,7 @@ type Plain = number | string | boolean | null | Plain[] | { [k: string]: Plain }
 export type Packed = { [k: string]: Plain };
 
 /** Never sent: the kind is sent apart, and these never change after birth. */
-const SKIP = new Set(['kind', 'maxHp', 'phase', 'home', 'origin']);
+const SKIP = new Set(['kind', 'maxHp', 'phase', 'home', 'origin', 'near']);
 const NAME = /^[a-zA-Z_]\w*$/;
 
 const isPlain = (v: object): boolean => {
