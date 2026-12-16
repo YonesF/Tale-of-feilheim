@@ -22,6 +22,20 @@ export const DROPS = deepFreeze({
     /** Urn hit box around its bottom-centre position (px). */
     box: { halfWidth: 5, height: 13, width: 10 },
   },
+  /**
+   * Scarcity (T-142). Every chance of an ember flask below 1 is multiplied by `flask`; a certain one (a boss, a lore
+   * keepsake) stays certain. (ratio)
+   */
+  scarcity: { flask: 0.3 },
+  /** What chests that once held a relic, and the Guardian, pay instead now that relics are bought (souls). */
+  hoard: { souls: 110 },
+  /** The little a chest gives when no armour lies in it (souls, 0..1). */
+  plainChest: { souls: 12, flaskChance: 0.1 },
+  /**
+   * The chance that armour is found at all (0..1), by source: any chest, a roaming boss each time it falls, a story
+   * boss the once. The feats (Stjernheim's trials and full chart, the roads' seals) still pay theirs for certain.
+   */
+  armor: { chest: 0.07, boss: 0.12, lord: 0.35 },
   /** Fallback drop when opening a relic chest after all relics are already owned. */
   relicChestFallback: {
     /** Souls dropped instead of a duplicate relic (souls). */
