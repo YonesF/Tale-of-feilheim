@@ -11,6 +11,8 @@ export interface Armor {
 }
 export interface Bonus {
   set?: Boon;
+  /** What the smiths' works add beyond the four stats (T-142). Units as in data/havens.ts. */
+  forge?: { opener: number; finisher: number; magic: number; shield: number; dash: number };
   hearts: number;
   speed: number;
   haste: number;
@@ -170,5 +172,5 @@ export function findArmor(a: Armor, boss: boolean, next: () => number, cls?: Cla
 
 /** Only the two lower tiers can be bought. */
 export function price(p: Piece): number | undefined {
-  return [35, 95][p.suit.tier];
+  return [180, 480][p.suit.tier];
 }
