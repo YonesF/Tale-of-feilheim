@@ -12,6 +12,22 @@ TO PLAY
   Smart App Control that blocks the game. That warning has no such choice, and this trial cannot run while it is on.
 
 
+PLAY TOGETHER (TEST)
+
+  Up to four players can share a world. Everyone needs the same version of the game.
+
+  1. On the title, choose "Play together (test)", then "Open my world". Your code stands at the top right.
+  2. The others write the code and choose "Join". In the Esc menu, "Go to ..." brings you to a friend.
+
+  It is a test: nothing in a shared world is saved, and your own journey is not touched. The world closes when the one
+  who opened it leaves. If Windows Firewall asks, allow the game. Some networks do not let two players connect; then
+  try a phone hotspot on one side.
+
+  The players' games connect straight to each other, so they learn each other's internet address. The public services
+  that introduce them (EMQX, HiveMQ and Cloudflare) see it too. Play with people you know. Nothing of this is used
+  until you open or join a world.
+
+
 AUTOMATIC UPDATES
 
   From 0.1.3, opening the game checks GitHub Releases for a newer signed game.
