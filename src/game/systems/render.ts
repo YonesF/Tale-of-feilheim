@@ -30,6 +30,9 @@ import type { Foe } from '../combat/foes.ts';
 import type { Light } from '../combat/types.ts';
 import { backdropTint, drawRoadBackdrop } from '../world/road-backdrop.ts';
 import { drawFarCap, drawFarProp } from '../world/far-art.ts';
+import { drawDelve, drawDelveDoor, stain } from '../world/delve-art.ts';
+import { isDelve } from '../data/delves.ts';
+import { Wretch } from '../combat/wretches.ts';
 import type { AreaDef, EntityDef } from '../world/types.ts';
 import { roadHorizonY } from './camera.ts';
 import type { PlayerController } from './player.ts';
@@ -592,6 +595,8 @@ export class WorldRenderer {
             } else if (!(open && drawFarCap(g, a.biomes?.[c], c, x, y)) && above === '.' && (c * 13 + r) % 4 !== 0) put(g, `tile.tuft-${(c * 5) % 3}`, x, y - 7);
           } else if (ch === 'B') put(g, open ? `tile.crypt-floor-${v}` : `tile.crypt-wall-2-${q}`, x, y);
           else if (ch === '=') put(g, 'tile.plank', x, y);
+          // The road's ruins (T-142) keep their spikes.
+          else if (ch === '^') put(g, 'tile.spikes-2', x, y + T - 12);
         } else if (a.theme === 'crypt') {
           if (ch === '#' || ch === 'B') {
             put(g, open ? `tile.crypt-floor-${v}` : ch === 'B' ? `tile.crypt-wall-2-${q}` : `tile.crypt-wall-1-${q}`, x, y);
@@ -671,6 +676,7 @@ export class WorldRenderer {
       }
       g.restore();
     }
+    if (isDelve(a.id)) stain(g, a.id, c0 * T, r0 * T, (c1 - c0) * T, (r1 - r0) * T);
   }
 
   /** Draws the chunks of a layer that meet the view, painting first any that are missing or stale (T-054). */
@@ -730,7 +736,7 @@ export class WorldRenderer {
           started = true;
         });
       ahead('fore', this.tileChunks);
-      if (a.theme === 'crypt' && !isVigil(a.id)) ahead('back', this.backChunks);
+      if (a.theme === 'crypt' && !isVigil(a.id) && !isDelve(a.id)) ahead('back', this.backChunks);
     }
     this.tileChunks.keepOnly(camX - CHUNK_KEEP, camY - CHUNK_KEEP, w + 2 * CHUNK_KEEP, h + 2 * CHUNK_KEEP, T);
     this.backChunks.keepOnly(camX - CHUNK_KEEP, camY - CHUNK_KEEP, w + 2 * CHUNK_KEEP, h + 2 * CHUNK_KEEP, T);
@@ -914,8 +920,29 @@ export class WorldRenderer {
     void h;
   }
 
+  /** The old masonry behind a ruin's rooms (T-142): the crypt's dark wall, in shadow, its top edge broken. */
+  private drawRuinBack(e: RenderEntity, camX: number, camY: number): void {
+    if (!e.box) return;
+    const T = this.tileSize;
+    const { ctx, w, h } = this.r;
+    const [a, b, c, d] = e.box;
+    const c0 = Math.max(a, Math.floor(camX / T));
+    const c1 = Math.min(c, Math.floor((camX + w) / T));
+    const r0 = Math.max(b, Math.floor(camY / T));
+    const r1 = Math.min(d, Math.floor((camY + h) / T));
+    if (c0 > c1 || r0 > r1) return;
+    for (let col = c0; col <= c1; col++)
+      for (let r = r0; r <= r1; r++) this.r.draw(`tile.crypt-wall-1-${(r & 1) * 2 + (col & 1)}`, col * T - camX, r * T - camY);
+    ctx.fillStyle = 'rgba(8, 7, 14, 0.62)';
+    ctx.fillRect(c0 * T - camX, r0 * T - camY, (c1 - c0 + 1) * T, (r1 - r0 + 1) * T);
+  }
+
   drawEnt(e: RenderEntity, camX: number, camY: number, t: number): void {
     if (e.kind === 'trigger') return;
+    if (e.sprite === 'ruin.back') {
+      this.drawRuinBack(e, camX, camY);
+      return;
+    }
     const margin = 120;
     if (e.x < camX - margin || e.x > camX + this.r.w + margin) return;
     const T = this.tileSize;
@@ -927,6 +954,10 @@ export class WorldRenderer {
     }
     if (e.sprite?.startsWith('dig.')) {
       this.drawDigSprite(e.sprite, x, y, e.y);
+      return;
+    }
+    if (e.sprite?.startsWith('delve.') && e.to && isDelve(e.to.area)) {
+      drawDelveDoor(this.r.ctx, e.sprite, e.to.area, x, y, this.host.reduced ? 0 : t);
       return;
     }
     switch (e.kind) {
@@ -1096,7 +1127,7 @@ export class WorldRenderer {
     const lights = this.lights;
     lights.length = 0;
     for (const f of this.host.foes) {
-      const margin = isVigil(area.id) || f instanceof CryptFoe || (area.id === 'wilds' && f.isBoss) ? 200 : 60;
+      const margin = isVigil(area.id) || f instanceof Wretch || f instanceof CryptFoe || (area.id === 'wilds' && f.isBoss) ? 200 : 60;
       if ((f.x > camX - margin && f.x < camX + w + margin) || (area.id === 'crypt' && f.isBoss)) f.lights(lights);
     }
     for (const [x, y, r, s] of lights) L.light(x - camX, y - camY, r, s);
@@ -1169,6 +1200,7 @@ export class WorldRenderer {
     else if (isAu) au!.drawBackdrop(this.r, au!.images, camX, camY, t, reduced);
     else if (area.outdoor) this.drawOutdoorBackdrop(camX, camY);
     else if (isVigil(area.id)) drawVigil(ctx,area.id,w,camX,camY,reduced?0:t);
+    else if (isDelve(area.id)) drawDelve(ctx, area.id, w, h, camX, camY, reduced ? 0 : t);
     else if (crypt) this.drawCryptBackdrop(camX, camY);
     else if (area.theme === 'cave') this.drawCaveBackdrop(camX, camY);
     else this.drawInteriorBackdrop(camX, camY);
@@ -1194,7 +1226,7 @@ export class WorldRenderer {
 
     for (const f of this.host.foes) {
       // A star's beams and rings, and the Hollow Crypt's ranged spells & boss rites, reach far past whoever casts them.
-      const margin = area.id === 'wilds' && f.isBoss ? 320 : scene ? 230 : isVigil(area.id) || f instanceof CryptFoe ? 200 : f instanceof Singer ? 150 : 60;
+      const margin = f instanceof Wretch ? 260 : area.id === 'wilds' && f.isBoss ? 320 : scene ? 230 : isVigil(area.id) || f instanceof CryptFoe ? 200 : f instanceof Singer ? 150 : 60;
       if ((f.x > camX - margin && f.x < camX + w + margin) || ((area.id === 'vesper' || area.id === 'crypt' || scene) && f.isBoss)) {
         f.draw(this.r, camX, camY, t);
         if (f instanceof Singer) drawCast(ctx, this.img.fenFx, f, camX, camY);
