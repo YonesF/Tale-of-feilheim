@@ -1,6 +1,6 @@
 /** World data types for Adventure Mode. */
 
-export type AreaId = import('./havens.ts').RoomId | import('./havens.ts').Haven | 'kingdom' | 'hall' | 'library' | 'guild' | 'crypt' | 'aurelheim' | 'well' | 'wilds' | 'vesper' | 'stjernheim';
+export type AreaId = import('../data/vigils.ts').Vigil | import('./havens.ts').RoomId | import('./havens.ts').Haven | 'kingdom' | 'hall' | 'library' | 'guild' | 'crypt' | 'aurelheim' | 'well' | 'wilds' | 'vesper' | 'stjernheim';
 
 /** Open foe kind id; entries are registered in FoeRegistry and verified by tests/foe-registry.test.ts (D-025). */
 export type FoeKind = string;
