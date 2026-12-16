@@ -86,6 +86,8 @@ export class AreaGrid {
   cracked: CrackedWall = { hits: 0, broken: false, shake: 0 };
   rims: Array<[number, number, number]> = [];
   illusoryFound = false;
+  /** Outside the kingdom: the wanderer is in, or has just been in, the false stone nearby (T-142). */
+  seenThrough = false;
 
   constructor(body: Body, feel: Feel, save: Save, tileSize: number, host: AreaHost) {
     this.body = body;
@@ -105,6 +107,7 @@ export class AreaGrid {
     const cols = area.cols;
     this.cells = new Uint8Array(cols * area.rows);
     this.dyn = [];
+    this.seenThrough = false;
     this.cracked = { hits: 0, broken: this.save.progress.flags.ossuary, shake: 0 };
 
     for (let r = 0; r < area.rows; r++) {
@@ -250,7 +253,16 @@ export class AreaGrid {
 
   /** Reveals the kingdom's illusory wall once the player's centre enters an 'I' tile. */
   checkIllusoryWall(area: AreaDef): void {
-    if (!this.illusoryFound && area.id === 'kingdom') {
+    if (area.id !== 'kingdom') {
+      const T = this.tileSize;
+      const c = Math.floor((this.body.x + this.body.w / 2) / T);
+      const r = Math.floor((this.body.y + this.body.h / 2) / T);
+      const inside = area.tiles[r]?.[c] === 'I';
+      if (inside && !this.seenThrough) this.host.sfx('door');
+      this.seenThrough = inside || (this.seenThrough && this.dyn.some((d) => d.ch === 'I' && Math.abs(d.c - c) < 22 && Math.abs(d.r - r) < 10));
+      return;
+    }
+    if (!this.illusoryFound) {
       const T = this.tileSize;
       const p = this.body;
       const col = Math.floor((p.x + p.w / 2) / T);
@@ -278,7 +290,7 @@ export class AreaGrid {
           x,
           y,
           false,
-          this.illusoryFound ? 0.45 : 1,
+          (area.id === 'kingdom' ? this.illusoryFound : this.seenThrough) ? 0.45 : 1,
         );
       } else if (d.ch === 'X') {
         const jitter = this.cracked.shake > 0 && !reduced ? Math.round(Math.sin(time * 80)) : 0;
