@@ -6,8 +6,8 @@ Single source of truth for equipment slots, weapon families and armour. Rarity, 
 
 ## Today `[IMPLEMENTED]`
 
-Since T-107 (D-085 to D-087) the hero wears a helmet, chestplate, leggings and boots, drawn on the sprite: 20 suits of four
-pieces, five for each class from Common to Legendary. Any class can wear any piece. Four matching pieces give a set
+Since T-107 (D-085 to D-087) the hero wears a helmet, chestplate, leggings and boots, drawn on the sprite: 24 suits of four
+pieces, six for each class including one [keeper suit](../features/T-137-keeper-roads.md) per class, spanning from Common to Legendary. Any class can wear any piece. Four matching pieces give a set
 bonus, and the legendary suits add a power to skill casts. Numbers, drops and prices:
 [T-107](../features/T-107-armor.md). This replaces the single body slot proposed below.
 
