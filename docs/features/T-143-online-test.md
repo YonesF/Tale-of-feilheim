@@ -2,10 +2,11 @@
 
 ## Summary
 
-- **Task:** T-143 · **Decision:** D-121 · **Status:** `[PARTIAL]` a test for up to four players, 2026-12-16
-- **Not in the released game.** The button shows only in dev builds and in the test's own Windows program. The released
-  program's window is still shut off from the network, and its code is unchanged.
-- **Not done:** no person has played it with a friend yet. Two networks in two homes have not been tried `[VALIDATE]`.
+- **Task:** T-143 · **Decisions:** D-121, D-122 · **Status:** `[PARTIAL]` a test for up to four players, 2026-12-16
+- **In the released desktop game for everyone** (D-122, the owner's choice), marked as a test. The web edition does not
+  offer it. The window reaches the network only for this, and only the services named below.
+- **Not done:** no person has played it with a friend yet. Two networks in two homes have not been tried `[VALIDATE]`;
+  that the program learns its public address, which they need, has.
 
 ## What a player does
 
@@ -53,11 +54,12 @@ say that they are closed in the test.
 - A guest decides its own hits and health, so a changed game could cheat. Fine among friends, not for strangers.
 - The public brokers are for trying things out and promise nothing. A release needs Steam's lobbies and relay.
 - Others do not see your Ember Bolts, other flying or lingering ability effects, or your items lying about.
-- A host in a hidden browser tab stops the foes they keep. The Windows test program keeps running.
+- A host in a hidden browser tab stops the foes they keep. The desktop game keeps running behind other windows.
+- Everyone needs the same version. Players with a window from before this update get a full download first.
 
 ## Running and checking
 
-- `npm run desktop:online` makes `release/Tale of Feiliheim Online Test/` with its own saves, then lets two copies meet
-  through the public services. `-- --zip` also makes a zip to hand out.
+- `npm run desktop:online` opens two copies of the local desktop game, checks that they can learn their public address, and
+  lets them meet through the public services. It is run by hand, since it needs those services.
 - `npm run online-smoke` plays ten steps with four browsers on this computer; `-- --real` uses the public services.
 - `tests/net.test.ts`: rooms, 28 kinds of foe mirrored blow for blow, keepers leaving, and hostile messages.
