@@ -37,9 +37,9 @@ test('the Wildlands are painted the same every time, without Math.random (T-069)
   assert.ok(area.tiles.every((l) => l.length === WILDS_COLS));
 });
 
-const PINNED = 'f7c7eacf83001e2a';
+const PINNED = '3f85c4fe8efc43eb';
 test('pinned: a change to the painted land is deliberate (bump WILDS_VERSION; saved edits of changed chunks are skipped)', () => {
-  assert.equal(WILDS_VERSION, 2);
+  assert.equal(WILDS_VERSION, 3);
   assert.equal(createHash('sha256').update(area.tiles.join('\n')).digest('hex').slice(0, 16), PINNED);
 });
 
@@ -53,14 +53,14 @@ test('the surface is walked without a pick: no step of more than two rows, level
   }
 });
 
-test('eight biomes run west to east, named by boxes that do not overlap, with the kingdom look in the Reach', () => {
+test('thirteen biomes run west to east, named by boxes that do not overlap, with the kingdom look in the Reach', () => {
   assert.equal(area.biomes!.length, WILDS_COLS);
-  assert.deepEqual([...new Set(area.biomes!)], ['r', 'f', 's', 'm', 'b', 'c', 't', 'h']);
+  assert.deepEqual([...new Set(area.biomes!)], ['r', 'f', 's', 'm', 'b', 'c', 't', 'h', 'd', 'g', 'n', 'a', 'e']);
   assert.deepEqual(
     BIOMES.map((b) => b.from),
-    [0, 400, 820, 1280, 2040, 2800, 3560, 4320],
+    [0, 400, 820, 1280, 2040, 2800, 3560, 4320, 5120, 5760, 6400, 7040, 7680],
   );
-  assert.equal(area.landmarks!.length, BIOMES.length, 'the gate and one landmark per biome past the Reach');
+  assert.equal(area.landmarks!.length, BIOMES.length + 9, 'the gate, biome borders, four permanent hunts and five horrors');
   for (const b of BIOMES) assert.equal(biomeAt(b.from).id, b.id);
   assert.equal(area.theme, 'kingdom');
   assert.equal(area.outdoor, true);
@@ -89,6 +89,12 @@ test('the East Road joins the kingdom and the Wildlands both ways, and everythin
   assert.match(src, /to: \{ area: 'wilds', spawn: 'west' \}/);
   assert.match(src, /\beast: px\(\d+\)/);
   assert.ok('west' in area.spawns);
+  // The gate stands a few steps from the Cloakwright's stall, and the way home lands beside it (T-140).
+  const col = (re: RegExp) => Number(re.exec(src)?.[1]);
+  const stall = col(/kind: 'stall', \.\.\.at\((\d+)\)/);
+  const gate = col(/kind: 'door', \.\.\.at\((\d+)\), sprite: 'prop\.gate', to: \{ area: 'wilds'/);
+  assert.ok(gate > stall && gate - stall <= 8, `gate ${gate}, stall ${stall}`);
+  assert.ok(Math.abs(col(/\beast: px\((\d+)\)/) - gate) <= 2);
   const back = area.entities.find((e) => e.kind === 'door' && e.to?.area === 'kingdom')!;
   assert.equal(back.to!.spawn, 'east', 'the road home lands on the kingdom\'s east spawn');
   for (const e of area.entities) {
@@ -100,7 +106,7 @@ test('the East Road joins the kingdom and the Wildlands both ways, and everythin
   }
 });
 
-test('ore lies in the rock under the grass: copper and iron, and silver only under Frostfell and the Hollow Crown', () => {
+test('ore lies in the rock under the grass: copper and iron, and silver only under Frostfell, the Hollow Crown, the Glass Nave and the Last Dark', () => {
   const count = (ch: string, pred: (c: number) => boolean = () => true) => {
     let n = 0;
     for (let r = 0; r < WILDS_ROWS; r++) for (let c = 0; c < WILDS_COLS; c++) if (at(c, r) === ch && pred(c)) n++;
@@ -109,7 +115,7 @@ test('ore lies in the rock under the grass: copper and iron, and silver only und
   assert.ok(count('u') > 100, `copper ${count('u')}`);
   assert.ok(count('i') > 40, `iron ${count('i')}`);
   assert.ok(count('v') > 10, `silver ${count('v')}`);
-  assert.equal(count('v', (c) => !['s', 'h'].includes(biomeAt(c).id)), 0);
+  assert.equal(count('v', (c) => !['s', 'h', 'n', 'e'].includes(biomeAt(c).id)), 0);
   assert.ok(count('v', (c) => biomeAt(c).id === 'h') > 5, 'silver under the Hollow Crown');
 });
 
@@ -134,7 +140,7 @@ test('foes walk the Wildlands: known kinds, on level ground, apart, and none by 
   for (let i = 1; i < cols.length; i++) assert.ok(cols[i] - cols[i - 1] >= 10, `foes at ${cols[i - 1]} and ${cols[i]} too close`);
 });
 
-test('the land grows busier eastward: more foes per thousand columns in the Hollow Crown than in the Reach', () => {
+test('the land grows busier eastward: more foes per thousand columns in the Last Dark than in the Reach', () => {
   const per = (i: number) => {
     const from = BIOMES[i].from;
     const to = BIOMES[i + 1]?.from ?? WILDS_COLS;
@@ -142,15 +148,15 @@ test('the land grows busier eastward: more foes per thousand columns in the Holl
   };
   const first = per(0);
   const last = per(BIOMES.length - 1);
-  assert.ok(last > first * 2, `Reach ${first.toFixed(1)}, Hollow Crown ${last.toFixed(1)}`);
+  assert.ok(last > first * 2, `Reach ${first.toFixed(1)}, Last Dark ${last.toFixed(1)}`);
   for (let i = 0; i < BIOMES.length; i++) assert.ok(per(i) > 0, `foes in ${BIOMES[i].name}`);
 });
 
-test('rare-boss sites: two Moor Kings in the Moor, two Colossi in the Bonefields, two Wyrms in the Wastes, and more beyond', () => {
+test('ten rare sites and nine permanent bosses all have room to fight', () => {
   const sites = foes.filter((e) => isBoss(e.foe));
   assert.equal(sites.length, BOSS_SITES.length);
   const where = sites.map((e) => `${biomeAt(colOf(e)).id}:${e.foe}`).sort();
-  assert.deepEqual(where, ['b:colossus', 'b:colossus', 'c:wyrm', 'c:wyrm', 'h:moorking', 'h:wyrm', 'm:moorking', 'm:moorking', 't:colossus', 't:moorking']);
+  assert.deepEqual(where, ['a:marrow', 'b:colossus', 'b:colossus', 'c:wyrm', 'c:wyrm', 'd:bride', 'e:god', 'f:hart', 'g:gallows', 'h:moorking', 'h:seraph', 'h:wyrm', 'm:moorking', 'm:moorking', 'n:choir', 's:rime', 't:colossus', 't:maw', 't:moorking']);
   const top = surface();
   for (const s of sites) {
     const c = colOf(s);
@@ -163,7 +169,8 @@ test('the road ends at a signpost before the east wall', () => {
   const sign = area.entities.find((e) => e.kind === 'sign' && e.name === 'The end of the road');
   assert.ok(sign, 'the last signpost');
   assert.ok(colOf(sign) > WILDS_COLS - 20 && colOf(sign) < WILDS_COLS - 1);
-  assert.equal(at(5119, 10), 'B');
+  assert.equal(at(WILDS_COLS - 1, 10), 'B');
+  assert.equal(at(5119, 10), '.', 'the old wall is gone');
 });
 
 test('painting is quick enough to run when the game starts', () => {
