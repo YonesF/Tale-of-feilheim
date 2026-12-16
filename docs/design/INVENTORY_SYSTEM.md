@@ -1,5 +1,7 @@
 # Inventory system
 
+T-137 shows all eight passive relics in two rows. The set gallery lists six suits per class and the [road](../features/T-137-keeper-roads.md) where each keeper suit can be completed.
+
 Single source of truth for how items are stored, shown and managed. What items are:
 [ITEMIZATION_AND_LOOT.md](ITEMIZATION_AND_LOOT.md). Equipment slots: [WEAPONS_AND_ARMOR.md](WEAPONS_AND_ARMOR.md).
 
