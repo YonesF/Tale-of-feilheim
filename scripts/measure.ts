@@ -1972,9 +1972,15 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         for (let i = 0; i < 22; i++) stepCombatFrame(playerEdges);
         g.input.down.clear();
 
-        // 2d. Area change through a real door (Hartgate -> crypt) while dashCd, dashShield, buffers and hurtFlash are running
+        // 2d. Area change through a real door (Hartgate -> crypt, Cinder Stair already cleared) while dashCd, dashShield, buffers and hurtFlash are running
         resetCombatSeg(0xc204, { area: 'hartgate', spawn: 'return', relics: ['phantom-sigil'] });
         g.foes = [];
+        const previousProgress = g.save.progress;
+        g.save.progress = structuredClone(previousProgress);
+        for (const e of g.areas.charnel.entities) {
+          if (e.kind === 'foe') g.save.progress.flags['seal.charnel.' + Math.floor(e.x / 16)] = true;
+          if (e.kind === 'chest') g.save.progress.chests.push(e.id);
+        }
         const door = g.ents.find((e) => e.kind === 'door' && e.to?.area === 'crypt');
         if (!door) throw new Error('combatTrace: crypt door not found in Hartgate');
         placePlayer(door.x - g.player.w / 2);
@@ -1998,6 +2004,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         if (!doorSeeded || g.area.id !== 'crypt') {
           throw new Error('combatTrace: door area change did not complete (area=' + g.area.id + ')');
         }
+        g.save.progress = previousProgress;
         // Verify hurtFlash carried across door enter() and keep stepping through respawn too.
         // 2e. Area change on respawn while dashCd, dashShield, buffers and hurtFlash are running
         g.foes = [];
