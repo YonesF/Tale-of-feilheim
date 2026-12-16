@@ -344,6 +344,12 @@ update code and its defeat sequence still live in `Game` (TD-005).
 11. The "Wake up." echo text, in `ECHO_FONT` (the pixel font, T-018).
 12. After drawing, one chunk near the view is painted ahead, and chunks far from it are let go (`tendChunks()`, T-054).
 
+## Playing together `[PARTIAL]`
+
+The online test (T-143) hangs on `Game.together`, which is null in every ordinary game. With it, the panels no longer
+stop the loop, hitstop is off, the save goes nowhere, and foes are thought for by one player per area and mirrored by the
+others. Files, rules and limits: [the online test](features/T-143-online-test.md).
+
 ## Persistence
 
 | Key | Owner | Content |
