@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-16 · The online test (T-143, D-121)
+
+- Up to four players can [share one world](features/T-143-online-test.md): one opens it, the others join with a five-character code. They fight the same foes, dig the same ground and win ordeals and dungeons together.
+- It is a test: it has a Windows program of its own, saves nothing, and is not in the released game, whose window stays shut off from the network.
+- The single-player game plays as before: the balance comparison matches exactly.
+- Type check, build, 791 tests, 15 browser checks, ten checks with four connected games (also through the public services), and two copies of the Windows program meeting passed. Not yet tried between two homes.
+
 ## 2026-12-16 · The East Road rebuilt, and a harder economy (T-142, D-120)
 
 - The East Road has [33 ruins to climb, cross and plunder](features/T-142-east-road-delves.md), twelve cursed stones with wave fights, six dungeons that come out further east, and three secret levels.
