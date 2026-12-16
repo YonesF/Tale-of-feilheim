@@ -32,7 +32,8 @@ Single source of truth for sound effects, music, ambience and audio settings.
   | Realm III, Stjernheim | *The Day That Would Not End*: a turning harp and glass in D with a raised fourth, at 72 beats a minute (T-111) |
   | The bag | *Where the Lantern Rests* (T-102): felt piano, choir and harp at 60 beats a minute, an 80 s loop; the area's theme returns when the bag closes |
   | Realm IV, Aurelheim | Its own score: `AurelheimAudio` (`src/game/aurelheim/audio.ts`) in six moods (`peaceful`, `tension`, `boss1`, `boss2`, `defeat`, `silent`) that follow the story beats |
-  | A boss fight (the Guardian, Maera, Sorenna) | No theme, so the telegraphs stay clear; it returns when the fight ends |
+  | The Far Road's five lands, its five bosses and the pause menu | Eleven songs of their own ([T-139](../features/T-139-far-road-music.md)); these bosses have music by the owner's request (D-119) |
+  | An arena's boss fight (the Guardian, Maera, Sorenna) | No theme, so the telegraphs stay clear; it returns when the fight ends |
 
   Levels, measured offline at master and music 100%: the realm themes average about −37 to −39 dBFS, the tavern
   theme about −37 dBFS; nothing clips. The title's theme waits for the first click or key (the browser's rule).
@@ -79,6 +80,7 @@ Automated test browsers run muted, so the owner checks live audio by ear:
 - the themes (T-089): the tavern theme is catchy and sits under the menu sounds; Embers of Feilheim and its muffled
   form below, and Bells Beneath the Flood, fit their realms and stay under the effects and the wind; the cross-fades
   between places, the silence in boss fights and its return, and Vesperfen's theme against its bell effects;
+- the Far Road (T-139): each land's song, each boss's song with its rage, whether the attack warnings are still heard under them, and the pause song's fade in and out;
 - `Effects` changes everything else, UI sounds included;
 - `Master` `0` silences everything, and raising it brings the wind back;
 - the opening film: the narrator and the score (so far checked only by measurement: loudness, peaks, the voice over
