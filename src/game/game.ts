@@ -4,7 +4,7 @@ import { padActions, usePads, type PadFrame } from './engine/gamepad.ts';
 import { createRng, randomSeed, type Rng } from './engine/rng.ts';
 import { Cell, type Body } from './engine/physics.ts';
 import { PLAYER_BODY, PLAYER_HEALTH } from './data/player.ts';
-import { BLESSINGS, BLESSING_LIST, RELIC_IDS, type BlessingId } from './data/relics.ts';
+import { BLESSINGS, BLESSING_LIST, type BlessingId } from './data/relics.ts';
 import { DROPS } from './data/drops.ts';
 import { Feel } from './engine/feel.ts';
 import { Lighting } from './engine/light.ts';
@@ -13,7 +13,7 @@ import { CRYPT_PORTAL_COL, CRYPT_REGIONS } from './world/crypt.ts';
 import type { AreaDef, AreaId, EntityDef, PanelRequest } from './world/types.ts';
 import { lamps } from './data/havens.ts';
 import { isHaven, services, sites, type Haven, type Service } from './world/havens.ts';
-import { counter, tempered, trade } from './systems/havens.ts';
+import { counter, isRelic, tempered, trade } from './systems/havens.ts';
 import { FEN } from './data/vesper.ts';
 import { unlocked } from './world/vesper.ts';
 import { Singer, SINGERS } from './combat/vesper.ts';
@@ -30,6 +30,11 @@ import { DREAD_FOES } from './combat/dreads.ts';
 import { Horror, HORROR_FOES } from './combat/horrors.ts';
 import { FAR_REST, HORROR_TIMING, HORRORS } from './data/horrors.ts';
 import { ROAD_FOES } from './combat/road.ts';
+import { Wretch, WRETCH_FOES } from './combat/wretches.ts';
+import { WRETCHES } from './data/wretches.ts';
+import { delve, isDelve, wardenFlag, wardensLeft, type DelveId } from './data/delves.ts';
+import { delveColumn } from './world/delves.ts';
+import { Ordeals } from './systems/ordeals.ts';
 import { Keeper, KEEPER_FOES } from './combat/keepers.ts';
 import { isVigil, remaining, seal, VIGILS, vigilIds, type Vigil } from './data/vigils.ts';
 import { FoeRegistry } from './combat/registry.ts';
@@ -179,7 +184,7 @@ export class Game {
   private area!: AreaDef;
   private ents: Ent[] = [];
   private foes: Foe[] = [];
-  private foeRegistry = new FoeRegistry([...FEILHEIM_FOES, ...CRYPT_NEW_FOES, ...KEEPER_FOES, ...SINGERS, ...ROAD_FOES, ...DREAD_FOES, ...HORROR_FOES, ...STAR_FOES, SORENNA_FOE]);
+  private foeRegistry = new FoeRegistry([...FEILHEIM_FOES, ...CRYPT_NEW_FOES, ...KEEPER_FOES, ...SINGERS, ...ROAD_FOES, ...WRETCH_FOES, ...DREAD_FOES, ...HORROR_FOES, ...STAR_FOES, SORENNA_FOE]);
   private aldric: KingAldric | null = null;
   private loot: Loot;
   private traps: Traps;
@@ -257,6 +262,8 @@ export class Game {
   private combat: PlayerCombat;
   private blessing: BlessingId | null = null;
   private checkpoint: { area: AreaId; spawn: string } = { area: 'kingdom', spawn: 'start' };
+  /** The last rest before going down into a delve (T-142). */
+  private aboveDelve: { area: AreaId; spawn: string } | null = null;
   /** A one-off control tip for the hint bar (keyboard and gamepad players; touch buttons are labelled). */
   private tip: { id: TipId; t: number; done: () => boolean } | null = null;
   /** What the visitor has tried so far this session, so tips stop once they are learned. */
@@ -415,7 +422,7 @@ export class Game {
       },
       relicClaimed: () => this.grantXp({ kind: 'discovery', what: 'relic' }),
       // Aegis Flask (T-076): a flask also grants a ward heart.
-      soulTaken: () => this.finds.soul(),
+      soulTaken: (n) => this.finds.soul(n),
       relicShown: id => this.finds.relic(id),
       flaskTaken: () => {
         this.finds.flask();
@@ -448,9 +455,10 @@ export class Game {
       unlockGuardian: () => unlock('guardian'),
       bossWon: () => {
         this.grantXp({ kind: 'boss', boss: 'guardian' });
-        this.awardArmor(true);
+        this.findArmorAt('lord');
       },
-      relicFrom: (x, y) => this.loot.relicFrom(x, y),
+      // The Guardian leaves souls, not a relic: those are bought (T-142).
+      relicFrom: (x, y) => this.loot.hoard(x, y, DROPS.hoard.souls),
       later: (fn, ms) => this.later(fn, ms),
       spawnCryptPortal: (animate) => this.spawnCryptPortal(animate),
       solidAt: (x, y) => this.grid.solidAt(x, y),
@@ -881,6 +889,59 @@ export class Game {
 
   /** The horror being fought on the Far Road (T-138), if any: its bar in the HUD, and room above for it in the view. */
   private horror: Horror | null = null;
+  /** The warden of a delve being fought (T-142), for its bar. */
+  private warden: Wretch | null = null;
+  private frameWarden(): void {
+    const was = this.warden;
+    this.warden = isDelve(this.area.id) ? (this.foes.find((f): f is Wretch => f instanceof Wretch && f.warden && f.fighting && !f.dead) ?? null) : null;
+    if (this.warden) this.hud.showBoss(WRETCHES[this.warden.kind].name, this.warden.hp / this.warden.maxHp, 'guardian');
+    else if (was) this.hud.hideBoss();
+  }
+
+  /** A warden fell: it stays fallen, and with the last one the far door opens. */
+  private wardenFell(id: DelveId, warden: Wretch): void {
+    const def = this.area.entities.find((e) => e.kind === 'foe' && e.x === warden.origin && e.id?.startsWith('warden.'));
+    if (!def) return;
+    const flags = this.save.progress.flags;
+    const flag = wardenFlag(id, Number(def.id!.slice(7)));
+    if (flags[flag]) return;
+    flags[flag] = true;
+    const left = wardensLeft(id, flags);
+    this.feel.slowmo(0.6, 0.45);
+    this.findArmorAt('boss');
+    this.ui.showTitle(WRETCHES[warden.kind].name + ' falls', left ? left + ' more between you and the door' : 'The far door stands open');
+    this.writeSave();
+    this.saves.flush();
+  }
+
+  /** The cursed stones of the East Road (T-142). */
+  private readonly ordeals = new Ordeals({
+    flags: () => this.save.progress.flags,
+    playerX: () => this.player.x + this.player.w / 2,
+    standing: () => !this.combat.dying && !this.transitioning,
+    spawn: (kind, x, y) => {
+      const foe = this.foeRegistry.spawn(kind, x, y, { tileSize: T, flags: this.save.progress.flags, rng: this.rng });
+      if (foe) {
+        this.foes.push(foe);
+        this.burst(x, y - 8, 14, STONE, 80, 4, 0.8);
+      }
+      return foe;
+    },
+    dismiss: (foes) => {
+      for (const f of foes) this.burst(f.x, f.y - 10, 8, STONE, 50, 1, 0.5);
+      this.foes = this.foes.filter((f) => !foes.includes(f));
+    },
+    title: (title, subtitle) => this.ui.showTitle(title, subtitle),
+    bar: (name, frac) => this.hud.showBoss(name, frac, 'guardian'),
+    hideBar: () => this.hud.hideBoss(),
+    pay: (x, y, souls) => this.loot.hoard(x, y, souls),
+    won: () => {
+      this.grantXp({ kind: 'discovery', what: 'ordeal' });
+      this.writeSave();
+      this.saves.flush();
+    },
+    sfx: (name) => sfx(name),
+  });
   private frameHorror(): void {
     if (this.area.id !== 'wilds') return;
     const was = this.horror;
@@ -990,6 +1051,8 @@ export class Game {
       this.saves.flush();
     }
     const go = () => {
+      const below = isDelve(this.area?.id ?? '');
+      const health = this.combat.hp;
       const leavingShop = this.area?.counter?.home === id;
       const from = this.area?.id;
       if (from === 'aurelheim' && id !== 'aurelheim') this.leaveAurelheim();
@@ -997,6 +1060,14 @@ export class Game {
       if (!target) return;
       this.area = target;
       this.buildArea(spawn);
+      // A fall in a delve brings you back to the door you came in by; above ground the last rest counts again.
+      if (isDelve(id) && !respawn) {
+        if (!below) this.aboveDelve = this.checkpoint;
+        this.checkpoint = { area: id, spawn };
+      } else if (below && !isDelve(id) && this.aboveDelve) {
+        this.checkpoint = this.aboveDelve;
+        this.aboveDelve = null;
+      }
       if ((isVigil(id) || id === 'vesper' || id === 'stjernheim') && !respawn) this.checkpoint = {area:id, spawn};
       if (id === 'stjernheim') void this.preloadAurelheim();
       if (id === 'crypt' && from !== 'crypt') {
@@ -1022,6 +1093,8 @@ export class Game {
         this.combat.ward = 0;
         this.combat.hp = this.maxHp;
       }
+      // A delve's doors close no wounds (T-142): what you carry down, you carry back up.
+      if (!respawn && ((below && id === 'wilds') || (from === 'wilds' && isDelve(id)))) this.combat.hp = Math.max(1, Math.min(this.maxHp, health));
       if (respawn) {
         this.combat.hp = this.maxHp;
         this.combat.ward = this.blessing === 'ward' ? BLESSINGS.ward.wardHearts : 0;
@@ -1056,6 +1129,8 @@ export class Game {
       this.ui.setMinimap(this.area.outdoor, this.area.landmarks, this.area.cols, T);
       if (this.area.outdoor) this.ui.setMinimapPlayer((p.x + p.w / 2) / T);
       this.horror = null;
+      this.warden = null;
+      this.ordeals.clear();
       this.hud.hideBoss();
       // The gates inside Stjernheim lead from one part of it to another: its name is said once, on arriving.
       if (transition && !target.counter && !leavingShop && (!this.area.outdoor || isHaven(id)) && !respawn && !(id === 'stjernheim' && from === id)) {
@@ -1118,6 +1193,7 @@ export class Game {
     for (const d of this.skyworks.roster(a, defs)) {
       if (d.kind === 'foe') {
         if (isVigil(a.id) && this.save.progress.flags[seal(a.id, Math.floor(d.x/T))]) continue;
+        if (isDelve(a.id) && d.id?.startsWith('warden.') && this.save.progress.flags[wardenFlag(a.id, Number(d.id.slice(7)))]) continue;
         this.spawnFoe(d);
         continue;
       }
@@ -1206,15 +1282,10 @@ export class Game {
     }
   }
 
-  /** Stjernheim's relics: once none is missing, a piece of armour and a full purse of souls instead. */
+  /** Stjernheim's two great finds: they held relics until those were sold for souls (T-142). */
   private starRelic(x: number, y: number): void {
-    if (RELIC_IDS.some((id) => !this.save.character.relics.includes(id))) {
-      this.loot.relicFrom(x, y);
-      return;
-    }
-    this.awardArmor(true);
-    this.writeSave();
-    this.loot.drop(x, y, DROPS.maxSoulsPerDrop, 1);
+    this.loot.hoard(x, y, DROPS.hoard.souls);
+    this.findArmorAt('lord');
   }
 
   private spawnFoe(d: EntityDef): void {
@@ -1339,6 +1410,10 @@ export class Game {
     this.tried.interact = true;
     if (this.skyworks.interact(e)) return;
     const here = this.area.id;
+    if (e.id?.startsWith('ordeal-')) {
+      this.ordeals.begin({ id: e.id, x: e.x, y: e.y });
+      return;
+    }
     const counter=this.area.counter;
     if (counter && e.kind === 'npc' && e.id === counter.service) {
       this.openCounter(counter.home,counter.service);
@@ -1364,6 +1439,18 @@ export class Game {
             return;
           }
         }
+        if (isDelve(here) && e.id === 'far') {
+          const left = wardensLeft(here, this.save.progress.flags);
+          if (left) {
+            this.ui.showTitle('The door is kept', left > 1 ? left + ' wardens still stand' : 'Its warden still stands');
+            return;
+          }
+        }
+        if (here === 'wilds' && e.to && isDelve(e.to.area) && e.to.spawn === 'far' && wardensLeft(e.to.area, this.save.progress.flags)) {
+          sfx('thud');
+          this.ui.showTitle('Barred from within', delve(e.to.area).name + ' has another door, further west');
+          return;
+        }
         if (isVigil(here) && e.to?.area === VIGILS[here].realm) {
           const left = remaining(here, this.save.progress.flags);
           if (left.length) {
@@ -1384,7 +1471,8 @@ export class Game {
             if (isVigil(here)) {
               const path = VIGILS[here];
               this.vigilPiece(here, e.x < path.shrine*T ? 'boots' : 'helmet');
-            } else this.awardArmor(false);
+            } else if (!this.findArmorAt('chest') && !e.relic && !e.lines?.length && !e.souls) this.loot.drop(e.x, e.y - 10, DROPS.plainChest.souls, DROPS.plainChest.flaskChance);
+            if (e.souls) this.loot.hoard(e.x, e.y - 12, e.souls);
           }
           sfx('chest');
           unlock('treasure');
@@ -1392,7 +1480,7 @@ export class Game {
             this.fx.emit(e.x + (Math.random() - 0.5) * 10, e.y - 10, (Math.random() - 0.5) * 50, -40 - Math.random() * 60, 0.9, i % 2 ? '#f6b462' : '#e3c891', 1, 0);
           if (e.relic) {
             if (this.area.id === 'stjernheim') this.starRelic(e.x, e.y - 12);
-            else this.loot.relicFrom(e.x, e.y - 12);
+            else this.loot.hoard(e.x, e.y - 12, DROPS.hoard.souls);
             return;
           }
           if (e.lines?.length) {
@@ -1627,8 +1715,8 @@ export class Game {
       spawnCols[id] = Object.fromEntries(Object.entries(a.spawns).map(([k, x]) => [k, (x as number) / T]));
     }
     const state: MapState = {
-      area: isVigil(this.area.id) ? VIGILS[this.area.id].haven : this.area.counter?.home ?? this.area.id,
-      col: isVigil(this.area.id) ? 51.5 : this.area.counter ? sites[services.indexOf(this.area.counter.service)]+0.5 : (this.player.x + this.player.w / 2) / T,
+      area: isDelve(this.area.id) ? 'wilds' : isVigil(this.area.id) ? VIGILS[this.area.id].haven : this.area.counter?.home ?? this.area.id,
+      col: isDelve(this.area.id) ? (delveColumn(this.areas.wilds, this.area.id) ?? 4) : isVigil(this.area.id) ? 51.5 : this.area.counter ? sites[services.indexOf(this.area.counter.service)]+0.5 : (this.player.x + this.player.w / 2) / T,
       row: (this.player.y + this.player.h) / T,
       flags: this.save.progress.flags,
       // Aurelheim's area is built when it is first entered; the map knows it all along.
@@ -1730,8 +1818,9 @@ export class Game {
     const left = remaining(id, flags).length;
     if (!left) {
       this.vigilPiece(id, 'chestplate');
-      this.loot.grant(VIGILS[id].relic);
-      toast('All seals broken', 'East gate open · +1 skill point');
+      // The road's own relic is not given: it goes on sale in the town it belongs to (T-142).
+      this.loot.hoard(keeper.x, keeper.y - 14, DROPS.hoard.souls);
+      toast('All seals broken', 'East gate open · +1 skill point · a relic is for sale in town');
       this.treeRev++;
     } else {
       if (left === VIGILS[id].guards.length - 1) this.vigilPiece(id, 'leggings');
@@ -1739,6 +1828,14 @@ export class Game {
     }
     this.writeSave();
     this.saves.flush();
+  }
+
+  /** Rolls whether armour is found at all (T-142), then which. True when a piece was. */
+  private findArmorAt(source: keyof typeof DROPS.armor): boolean {
+    if (this.armorRng.next() >= DROPS.armor[source]) return false;
+    const had = this.armor.owned.length;
+    this.awardArmor(source !== 'chest');
+    return this.armor.owned.length > had;
   }
 
   private awardArmor(boss: boolean): void {
@@ -1814,8 +1911,14 @@ export class Game {
       const button = t.closest<HTMLButtonElement>('[data-offer]');
       if (!button?.dataset.offer || button.getAttribute('aria-disabled') === 'true') return;
       const id = button.dataset.offer;
+      const held = this.has(id);
       const note = trade(home,service,id,this.save,this.hand.bag);
       this.modsCache = null;
+      if (isRelic(id) && !held && this.has(id)) {
+        this.loot.settle(id);
+        this.finds.relic(id);
+        sfx('relic');
+      }
       this.writeSave();
       this.saves.flush();
       sfx('select');
@@ -2914,6 +3017,7 @@ export class Game {
         if (!INTERACTIVE.has(e.kind) || (e.kind === 'chest' && e.opened && !e.panel && !e.lines)) continue;
         if (e.kind === 'portal' && this.portalAppearT < 0.85) continue;
         if (this.skyworks.quiet(e)) continue;
+        if (this.ordeals.active && e.id?.startsWith('ordeal-')) continue;
         const dx = Math.abs(cx - e.x);
         const reach = Math.max(14, Math.min(e.w / 2, 28)) + 8;
         if (dx > reach) continue;
@@ -3046,11 +3150,12 @@ export class Game {
     for (const f of this.foes) {
       if (!f.dead || this.rewarded.has(f)) continue;
       this.rewarded.add(f);
+      if (f instanceof Wretch && f.warden && isDelve(this.area.id)) this.wardenFell(this.area.id, f);
       if (f instanceof Keeper && isVigil(this.area.id)) this.breakSeal(this.area.id, f);
       if (f.kind === 'maera' && !this.save.progress.flags.maera) {
         this.save.progress.flags.maera = true;
         this.grantXp({kind:'boss',boss:'maera'});
-        this.awardArmor(true);
+        this.findArmorAt('lord');
         this.writeSave();
         this.saves.flush();
         this.bossArena.arena = 'won';
@@ -3063,7 +3168,7 @@ export class Game {
       if (f.kind === 'sorenna' && !this.save.progress.flags[STAR_FLAGS.boss]) {
         this.save.progress.flags[STAR_FLAGS.boss] = true;
         this.grantXp({ kind: 'boss', boss: 'sorenna' });
-        this.awardArmor(true);
+        this.findArmorAt('lord');
         this.writeSave();
         this.saves.flush();
         this.bossArena.arena = 'won';
@@ -3073,11 +3178,13 @@ export class Game {
         this.ui.showTitle('The sky turns again', 'Beyond it, a golden memory: Aurelheim');
         this.spawnPortal(true);
       }
-      if (this.area.id === 'wilds' && f.isBoss) this.awardArmor(true);
+      if (this.area.id === 'wilds' && f.isBoss) this.findArmorAt('boss');
       this.grantXp({ kind: 'kill', foe: f.kind, area: this.area.id });
     }
     if (this.foes.some((f) => f.gone)) this.foes = this.foes.filter((f) => !f.gone);
     this.frameHorror();
+    this.frameWarden();
+    this.ordeals.update(sdt);
     this.bossArena.blockByBoss();
     this.bossArena.updateShocks(sdt);
     this.finds.update(sdt);
