@@ -133,7 +133,7 @@ test('Aurelheim outdoor world has all 5 handcrafted areas, obstacles, and safe c
 
   const map = auMap();
   const shrines = area.entities.filter((e) => e.kind === 'shrine');
-  assert.ok(shrines.length >= 4, 'each outdoor approach stage should have a sunlit shrine');
+  assert.ok(shrines.length === 2, 'a sunlit shrine where you arrive and one behind the gilded gate (T-142)');
   const foes = area.entities.filter((e) => e.kind === 'foe');
   for (const s of shrines) {
     const x = area.spawns[s.id!];
