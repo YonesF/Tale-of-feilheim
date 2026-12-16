@@ -107,6 +107,7 @@ and the sound is synthesised with WebAudio. Full picture: [docs/TECHNICAL_ARCHIT
 | `src/game/world/` | Areas as data: `areas.ts` (kingdom and interiors), `crypt.ts` (the Hollow Crypt), `undercroft.ts` (the Undercroft, built as `well`, painted by the world painter `paint.ts`, T-059), `well.ts` (the small Old Well the tests use), `vesper.ts` (Vesperfen, Realm II), `stjernheim.ts` (Realm III), the East Road's land (`wilds.ts`), its ruins (`ruins.ts`) and dungeons (`delves.ts`) built from text pieces (`stamps.ts`, T-142), their painters, and the effect sheets baked by `scripts/bake-*.mjs`, `types.ts` |
 | `src/game/combat/` | `FoeRegistry` (`registry.ts`), the `Foe` base class, Feilheim foes and `FEILHEIM_FOES` (`foes.ts`), Vesperfen (`vesper.ts`), Stjernheim (`stars.ts`, `sorenna.ts`), the East Road (`road.ts`, `dreads.ts`) and the Far Road's bosses (`horrors.ts`, T-138), the wretches and wardens of the road and its delves (`wretches.ts`, T-142), hit boxes and the `World` API (`types.ts`) |
 | `src/game/aurelheim/` | Realm IV, loaded lazily: world, foes (`+ AURELHEIM_FOES`), King Aldric, render, music |
+| `src/game/net/` | The online test (T-143), not in the released game: finding each other (`webrtc.ts`), rooms (`room.ts`), what the games share (`together.ts`), foes as messages (`pack.ts`), drawing the others (`others.ts`), the title panel (`lobby.ts`), the open places (`places.ts`) |
 | `src/game/systems/` | Player controller (`player.ts`), combat resolution (`combat.ts`), pickups, drops and urns (`pickups.ts`), level traps (`traps.ts`), arena and Guardian boss flow (`arena.ts`), the cursed stones' ordeals (`ordeals.ts`, T-142), area grid and dynamic tiles (`area.ts`), world renderer (`render.ts`), DOM UI (`ui.ts`), HUD (`hud.ts`), panels, map and help (`panels.ts`), control names in prompts (`prompts.ts`), menu components (`widgets.ts`), pause menu and settings views (`pause.ts`), Save v3 (`save.ts`) and its terrain edits per chunk (`edits.ts`), XP, levels and skill points (`growth.ts`, T-075) |
 | `src/scripts/` | Player settings (`settings.ts`), display settings: the resolution frame and fullscreen (`display.ts`, T-083), sound effects and volume buses (`sound.ts`), achievements, the `yf:` storage wrapper |
 | `src/content/` | Text the town's panels show (portfolio content; the panels become services, D-045) |
@@ -120,6 +121,8 @@ npm run dev      # paints the art, serves http://localhost:5173
 npm run check    # tsc, strict
 npm test         # node --test, needs Node 24 (native TypeScript)
 npm run smoke    # headless Chromium/Edge smoke test over CDP (needs Node 24)
+npm run online-smoke    # four connected games play the online test (T-143)
+npm run desktop:online  # makes the online test's own Windows program and lets two copies meet
 npm run measure  # verifies gameplay balance measurements against tests/balance-baseline.json
 npm run perf     # performance benchmark: the five scenes at 1× and 4× CPU (about 6 minutes)
 npm run build    # paints the art, builds dist/ with relative paths
