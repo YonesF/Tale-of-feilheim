@@ -211,6 +211,33 @@ function panorama(scene: HudScene): Pixmap {
       } else { tower(82,3,3); tower(56,9,2); if (scene === 'The Skyquay') p.rect(40,20,30,2,ink); else arch(70,4,gold); }
       break;
     }
+    case 'The Sunken Shore':
+      sky('071a26', '2c7d80', 62, hex('b8fff0')); water(jade);
+      for (const [x, y, w] of [[78, 4, 4], [88, 11, 3], [50, 13, 2]] as const) { tower(x, y, w, jade); p.hline(x - w - 2, x + w + 2, 21, hex('8fe8d8')); }
+      break;
+    case 'The Gallowmarch':
+      sky('1d0a16', 'b5402f', 62, hex('ff9a6a'));
+      for (const [x, y] of [[52, 8], [72, 3], [86, 9]] as const) {
+        p.vline(x, y, 25, ink); p.vline(x + 1, y, 25, ink); p.hline(x, x + 9, y, ink); p.line(x, y + 5, x + 5, y, ink);
+        p.vline(x + 8, y, y + 5, hex('c99a5a')); p.rect(x + 7, y + 6, 3, 7, ink); p.set(x + 8, y + 6, hex('e8c79a'));
+      }
+      break;
+    case 'The Glass Nave':
+      sky('170c33', '8d56b8', 0);
+      for (const [x, w] of [[50, 5], [70, 8], [87, 5]] as const) for (let i = -w; i <= w; i++) {
+        const t = Math.round(13 - w - Math.sqrt(w * w - i * i));
+        for (let y = t; y < 24; y++) p.set(x + i, y, Math.abs(i) === w || y === t || (y + x) % 5 === 0 || (i + 20) % 4 === 0 ? ink : mix([hex('c23f7a'), hex('4f7be0'), gold, jade][(Math.floor((i + 20) / 4) + Math.floor((y + x) / 5)) % 4], pearl, 0.12));
+      }
+      break;
+    case 'The Pale Orchard':
+      sky('2a1233', 'e08298', 66, hex('ffe9e0')); grove(hex('ffc4cd'));
+      for (let i = 0; i < 22; i++) p.set(40 + roll(54), 4 + roll(20), i % 3 ? hex('ffe3e0') : hex('e2526c'));
+      break;
+    case 'The Last Dark':
+      sky('030207', '3a1420', 0);
+      for (let y = 0; y < 27; y++) for (let x = 46; x < 94; x++) { const d = Math.hypot(x - 70, y - 11); if (d < 8) p.set(x, y, hex('020104')); else if (d < 9.2) p.set(x, y, pearl); else if (d < 11 + 3 * Math.abs(Math.sin(Math.atan2(y - 11, x - 70) * 6))) p.set(x, y, mix(gold, hex('d2401f'), (d - 9) / 5)); }
+      for (const [x, y] of [[50, 9], [56, 15], [85, 12], [90, 6]] as const) for (let i = 0; i < 26 - y; i++) p.hline(x - Math.floor(i / 5), x + Math.floor(i / 5), y + i, ink);
+      break;
     case 'The Sunlit Crossing':
     case 'The Royal Gardens':
     case "The Crown's Approach":
