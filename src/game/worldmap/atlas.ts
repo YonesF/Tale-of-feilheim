@@ -47,7 +47,8 @@ export const ROADS: readonly Road[] = [
   { path: [[168, 214], [182, 212], [196, 214], [214, 210], [230, 206], [250, 203], [270, 202], [300, 200], [330, 198], [360, 195], [384, 192], [402, 190]] },
   // The East Road through the Wildlands.
   { path: [[402, 190], [440, 186], [474, 180], [505, 172], [545, 158], [575, 140], [612, 124],
-    [616, 164], [600, 206], [608, 236], [600, 260], [590, 286], [582, 304], [592, 328], [584, 346], [566, 356], [548, 366]], dashed: true },
+    [616, 164], [600, 206], [608, 236], [600, 260], [590, 286], [582, 304], [592, 328], [584, 346], [566, 356], [548, 366],
+    [524, 374], [498, 376], [470, 372], [448, 360], [434, 342], [430, 322], [438, 302], [452, 286], [474, 280], [496, 288]], dashed: true },
   // The bell ferry's way, beneath the ground from the mausoleum to Vesperfen.
   { path: [[196, 216], [206, 240], [222, 266], [238, 288], [248, 300]], dashed: true },
 ];
@@ -126,7 +127,10 @@ export const ROUTES: Readonly<Record<string, Route>> = {
   wilds: [[0, 404, 190], [200, 440, 186], [400, 474, 180], [620, 505, 172], [820, 545, 158], [1050, 575, 140], [1279, 612, 124],
     // The long road (T-099): south down the east side, through five more lands to the Hollow Crown.
     [1600, 616, 164], [2040, 600, 206], [2400, 608, 236], [2800, 600, 260], [3200, 590, 286], [3560, 582, 304],
-    [3900, 592, 328], [4320, 584, 346], [4700, 566, 356], [5119, 548, 366]],
+    [3900, 592, 328], [4320, 584, 346], [4700, 566, 356], [5119, 548, 366],
+    // The Far Road (T-138): past the Crown it turns inland, and in on itself, until it stops.
+    [5440, 524, 374], [5760, 498, 376], [6080, 470, 372], [6400, 448, 360], [6720, 434, 342], [7040, 430, 322], [7360, 438, 302], [7680, 452, 286],
+    [8000, 474, 280], [8319, 496, 288]],
   vesper: [[0, 248, 300], [20, 260, 306], [39, 276, 306], [60, 296, 302], [87, 342, 312], [100, 354, 330], [119, 344, 354]],
   // In the insets.
   crypt: [
@@ -202,7 +206,12 @@ export const REGIONS: readonly Region[] = [
   { id: 'wilds.b', name: 'The Bonefields', scale: 'region', label: [556, 218], fog: { at: [604, 228], rx: 32, ry: 26 } },
   { id: 'wilds.c', name: 'The Cinder Wastes', scale: 'region', label: [548, 272], fog: { at: [598, 270], rx: 34, ry: 24 } },
   { id: 'wilds.t', name: 'The Thornwood', scale: 'region', label: [540, 318], fog: { at: [588, 314], rx: 36, ry: 22 } },
-  { id: 'wilds.h', name: 'The Hollow Crown', scale: 'region', label: [536, 384], fog: { at: [566, 362], rx: 52, ry: 24 } },
+  { id: 'wilds.h', name: 'The Hollow Crown', scale: 'region', label: [590, 372], fog: { at: [566, 362], rx: 52, ry: 24 } },
+  { id: 'wilds.d', name: 'The Sunken Shore', scale: 'region', label: [508, 358], fog: { at: [514, 374], rx: 32, ry: 20 } },
+  { id: 'wilds.g', name: 'The Gallowmarch', scale: 'region', label: [440, 389], fog: { at: [466, 368], rx: 30, ry: 22 } },
+  { id: 'wilds.n', name: 'The Glass Nave', scale: 'region', label: [396, 344], fog: { at: [430, 338], rx: 28, ry: 24 } },
+  { id: 'wilds.a', name: 'The Pale Orchard', scale: 'region', label: [396, 306], fog: { at: [438, 302], rx: 28, ry: 24 } },
+  { id: 'wilds.e', name: 'The Last Dark', scale: 'region', label: [478, 264], fog: { at: [480, 288], rx: 32, ry: 24 } },
   { id: 'crags', name: 'The Northern Crags', scale: 'region', label: [340, 88], tilt: 2 },
   { id: 'stjernheim', name: 'Stjernheim', scale: 'realm', label: [443, 18], fog: { at: [443, 54], rx: 70, ry: 40 }, provenBy: ['sorenna'] },
   { id: 'spire', name: 'The Bell Spire', scale: 'region', label: [262, 80], rumour: true },
@@ -227,7 +236,7 @@ export function found(flags: Flags, region: string): boolean {
 /** The region the wanderer stands in, for the haze to lift. */
 export function regionAt(area: string, col: number): string | null {
   if (area === 'wilds') {
-    for (const [from, id] of [[4320, 'h'], [3560, 't'], [2800, 'c'], [2040, 'b'], [1280, 'm'], [820, 's'], [400, 'f']] as const) if (col >= from) return `wilds.${id}`;
+    for (const [from, id] of [[7680, 'e'], [7040, 'a'], [6400, 'n'], [5760, 'g'], [5120, 'd'], [4320, 'h'], [3560, 't'], [2800, 'c'], [2040, 'b'], [1280, 'm'], [820, 's'], [400, 'f']] as const) if (col >= from) return `wilds.${id}`;
     return 'wilds.r';
   }
   if (area === 'crypt' || area === 'well' || area === 'vesper' || area === 'stjernheim' || area === 'aurelheim') return area;
@@ -301,7 +310,7 @@ export const MARKERS: readonly Marker[] = [
   { id: 'cloakwright', name: 'The Cloakwright', kind: 'service', region: 'feilheim', area: 'kingdom', col: 94, spawn: 'cloakwright', about: 'Capes, for souls.', travel: 'kingdom:cloakwright' },
   { id: 'road', name: 'The Forgotten Road', kind: 'landmark', region: 'road', area: 'kingdom', col: 103, spawn: 'road', about: TOWN.places.road, travel: 'kingdom:road' },
   { id: 'bonfire', name: 'The Bonfire', kind: 'shrine', region: 'road', area: 'kingdom', col: 181, spawn: 'bonfire', about: TOWN.places.bonfire, travel: 'kingdom:bonfire' },
-  { id: 'east', name: 'The East Road', kind: 'landmark', region: 'road', area: 'kingdom', col: 194, spawn: 'east', about: 'Out of the town and into the Wildlands.', travel: 'kingdom:east' },
+  { id: 'east', name: 'The East Road', kind: 'landmark', region: 'road', area: 'kingdom', col: 101, spawn: 'east', about: 'The gate beside the Cloakwright, out into the Wildlands.', travel: 'kingdom:east' },
   // The Wildlands.
   { id: 'reach', name: 'The Feilheim Reach', kind: 'landmark', region: 'wilds.r', area: 'wilds', col: 120, about: 'Open ground east of the town, good for forage.' },
   { id: 'ashwood', name: 'The Ashwood', kind: 'landmark', region: 'wilds.f', area: 'wilds', col: 600, about: 'Where the old trees died standing.' },
@@ -311,7 +320,18 @@ export const MARKERS: readonly Marker[] = [
   { id: 'bonefields', name: 'The Bonefields', kind: 'landmark', region: 'wilds.b', area: 'wilds', col: 2420, about: 'The bones of giants. Not all of them lie still.' },
   { id: 'cinder', name: 'The Cinder Wastes', kind: 'landmark', region: 'wilds.c', area: 'wilds', col: 3180, about: 'Ash and embers under a burning mountain. Something swims in the ash.' },
   { id: 'thornwood', name: 'The Thornwood', kind: 'landmark', region: 'wilds.t', area: 'wilds', col: 3940, about: 'A forest of briars that bite back.' },
-  { id: 'hollowcrown', name: 'The Hollow Crown', kind: 'landmark', region: 'wilds.h', area: 'wilds', col: 4900, about: 'A fallen city at the end of the road.' },
+  { id: 'hollowcrown', name: 'The Hollow Crown', kind: 'landmark', region: 'wilds.h', area: 'wilds', col: 4900, about: 'A fallen city where the maps end. The road does not.' },
+  // The Far Road (T-138). Each horror is always home: its place is marked once its land is found.
+  { id: 'bride', name: 'The Drowned Bride', kind: 'boss', region: 'wilds.d', area: 'wilds', col: 5516, about: 'She was married to the water. It has been generous with guests.' },
+  { id: 'gallowsking', name: 'The Gallows King', kind: 'boss', region: 'wilds.g', area: 'wilds', col: 6156, about: 'Hanged from his own scaffold, and still carrying it.' },
+  { id: 'glasschoir', name: 'The Choir of Glass', kind: 'boss', region: 'wilds.n', area: 'wilds', col: 6796, about: 'One congregation, one robe, one mouth.' },
+  { id: 'marrowqueen', name: 'The Marrow Queen', kind: 'boss', region: 'wilds.a', area: 'wilds', col: 7436, about: 'The blossom grows out of her. She feeds it.' },
+  { id: 'devouredgod', name: 'The Devoured God', kind: 'boss', region: 'wilds.e', area: 'wilds', col: 8204, about: 'It ate the sun. The sun is still burning.' },
+  { id: 'shorefire', name: 'The Wreckers’ Fire', kind: 'shrine', region: 'wilds.d', area: 'wilds', col: 5478, spawn: 'shorefire', about: 'Driftwood and lamp oil, a short walk from the water she keeps.', travel: 'wilds:shorefire', needs: ['far.rest.shorefire'] },
+  { id: 'gallowfire', name: 'The Last Mercy', kind: 'shrine', region: 'wilds.g', area: 'wilds', col: 6118, spawn: 'gallowfire', about: 'The hangmen warmed their hands here.', travel: 'wilds:gallowfire', needs: ['far.rest.gallowfire'] },
+  { id: 'navefire', name: 'The Unsung Candle', kind: 'shrine', region: 'wilds.n', area: 'wilds', col: 6756, spawn: 'navefire', about: 'One candle the choir never learned the name of.', travel: 'wilds:navefire', needs: ['far.rest.navefire'] },
+  { id: 'orchardfire', name: 'The Gardener’s Fire', kind: 'shrine', region: 'wilds.a', area: 'wilds', col: 7398, spawn: 'orchardfire', about: 'Dead branches only. He was careful about that.', travel: 'wilds:orchardfire', needs: ['far.rest.orchardfire'] },
+  { id: 'darkfire', name: 'The Last Light', kind: 'shrine', region: 'wilds.e', area: 'wilds', col: 8165, spawn: 'darkfire', about: 'Nothing past here burns for you.', travel: 'wilds:darkfire', needs: ['far.rest.darkfire'] },
   // Beneath Feilheim: the Hollow Crypt.
   { id: 'crypt-shrine1', name: 'Shrine of the First Flame', kind: 'shrine', region: 'crypt', area: 'crypt', col: 12, spawn: 'shrine1', about: 'The crypt’s first rest.' },
   { id: 'crypt-cloister', name: 'Shrine of the Fallen Vault', kind: 'shrine', region: 'crypt', area: 'crypt', col: 76, spawn: 'cloister', about: 'A rest under the moon, past the Trial of Steps.' },
