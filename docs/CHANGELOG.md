@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-16 · The keeper roads (T-137, D-117)
+
+- Added [four realm approaches](features/T-137-keeper-roads.md), 408 columns, 18 keepers, five original PixelFX strikes, eight high chests, four watchfires and persistent shortcuts.
+- Added 16 wearable pieces, four full-set bonuses, four seal relics, four earnable skill points and eight third ranks.
+- The combat door measurement now starts from a cleared Cinder Stair. All 353 prior atlas frames keep their coordinates. The atlas grew from 512×766 to 512×770 for the four relics. Only the two hurt-tint canvas hashes in `browser.renderTrace.overlaysAndBlink` (0–1) changed in the baseline.
+- Type check, build, 685 tests, 15 standard browser checks, four keeper-road browser checks and the balance comparison passed.
+
 ## 2026-12-15 · Expanded Hollow Crypt, Ember Order Bestiary & Guardian Rites (T-136, D-116)
 
 - Expanded the Hollow Crypt from 160 to 288 columns (10 regions, 4 shrines, 2 new keepsake chests), adding **The Cinder Nave**, **The Charnel Pit** (twin pendulums, crumbling abyss and high rafter route), and **The Hall of the Oathbound** with the **Shrine of the Dying Vigil**, while keeping existing checkpoints, relics and the hollow ossuary intact.
