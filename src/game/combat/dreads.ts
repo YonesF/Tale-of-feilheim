@@ -106,7 +106,7 @@ export class Dread extends RoadBoss {
     return hit??null;
   }
   hit(dmg:number,_dir:number,w:World) {
-    if(this.dead || Math.abs(w.player.x+w.player.w/2-this.x)>timing.leash ||
+    if(this.dead || (!this.loose && Math.abs(w.player.x+w.player.w/2-this.x)>timing.leash) ||
         Math.abs(w.player.y+w.player.h-this.y)>96) return false;
     this.hp=Math.max(0,this.hp-dmg);
     this.flash=.1;
@@ -122,7 +122,7 @@ export class Dread extends RoadBoss {
     if(this.dead) { if(this.t>=timing.death) this.gone=true; return; }
     const d=DREADS[this.kind];
     const aim=w.player.x+w.player.w/2,dx=aim-this.x;
-    if(!w.playerActive || Math.abs(dx)>timing.leash || Math.abs(w.player.y+w.player.h-this.y)>96) {
+    if(!w.playerActive || (!this.loose && Math.abs(dx)>timing.leash) || Math.abs(w.player.y+w.player.h-this.y)>96) {
       this.marks=[]; this.awake=false; this.set('dormant'); return;
     }
     if(!this.awake) {
