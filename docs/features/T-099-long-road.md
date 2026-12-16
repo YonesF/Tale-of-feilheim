@@ -4,6 +4,8 @@ Status: `[IMPLEMENTED]` 2026-12-15 · Decision: [D-077](../DECISION_LOG.md#d-077
 Owner's request, 2026-12-14: more and new enemies on the East Road, a far longer map, backgrounds that no longer repeat,
 and occasional rare bosses, all designed from scratch.
 
+> The road has since been carried on past the Hollow Crown: [T-138](T-138-far-road.md). Column counts and the road's end below are as of T-099.
+
 ## What it is
 
 - **Four times the road.** The Wildlands (`src/game/world/wilds.ts`) run 5120 columns instead of 1280
