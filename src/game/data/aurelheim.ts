@@ -12,7 +12,7 @@ export const ROYAL_SWORDSMAN = deepFreeze({
   /** Maximum health (HP). */
   hp: 4,
   /** Slash contact damage (hearts). */
-  damage: 1,
+  damage: 2,
   /** Physics collider and hurtbox margins (px). */
   body: { width: 10, height: 24, hurtPadX: 1, hurtInsetTop: 2 },
   /** Active strike hit box relative to feet centre (px) and active window (s). */
@@ -45,7 +45,7 @@ export const ROYAL_SENTINEL = deepFreeze({
   /** Maximum health (HP). */
   hp: 5,
   /** Shield bash damage (hearts). */
-  damage: 1,
+  damage: 2,
   /** Physics collider and hurtbox margins (px). */
   body: { width: 14, height: 26, hurtPadX: 1, hurtInsetTop: 2 },
   /** Active bash hit box relative to feet centre (px) and active window (s). */
@@ -107,7 +107,7 @@ export const GILDED_CHAMPION = deepFreeze({
   /** Maximum health (HP). */
   hp: 9,
   /** Slash contact damage (hearts). */
-  damage: 1,
+  damage: 3,
   /** Physics collider and hurtbox margins (px). */
   body: { width: 14, height: 30, hurtPadX: 1, hurtInsetTop: 3 },
   /** Sight ranges and aggro drop delay (px, s). */
@@ -155,7 +155,7 @@ export const ALDRIC = deepFreeze({
   /** Phase II patience: evading for this long ends the duel without recognition (s). */
   phase2Patience: 55,
   /** Sovereign's Blade contact damage (hearts). */
-  damage: 1,
+  damage: 2,
   /** Physics collider and hurtbox top inset (px). */
   body: { width: 20, height: 46, hurtInsetTop: 4 },
   /** Phase II speed-up and transition pause (ratio, s). */
@@ -207,9 +207,9 @@ export const AURELHEIM_COMBAT = deepFreeze({
     orbBox: { halfWidth: 5, halfHeight: 5, width: 10, height: 10 },
   },
   /** Royal Judgment vertical light pillars (s, px, hearts). */
-  beam: { activeDuration: 0.34, halfWidth: 8, width: 16, damage: 1 },
+  beam: { activeDuration: 0.34, halfWidth: 8, width: 16, damage: 2 },
   /** Sacred Dominion floor rune eruptions (s, px, hearts). */
-  rune: { activeDuration: 0.42, halfWidth: 10, width: 20, height: 46, damage: 1 },
+  rune: { activeDuration: 0.42, halfWidth: 10, width: 20, height: 46, damage: 2 },
   /** Swings needed to break an Aurelheim wooden barricade (hits). */
   barricadeHits: 2,
   /** Pressure-plate gilded gate timing (s, 1/s). */
