@@ -139,7 +139,7 @@ export class PlayerCombat {
       saved = true;
     } else this.hp = Math.max(0, this.hp - dmg);
     this.host.tree?.hurt();
-    this.inv = PLAYER_HEALTH.invulnerableDuration + (saved ? TREE_FX.lastStand.invulnerable : 0);
+    this.inv = PLAYER_HEALTH.invulnerableDuration + (this.host.mods?.().safe ?? 0) + (saved ? TREE_FX.lastStand.invulnerable : 0);
     this.hurtT = PLAYER_HEALTH.hurtStunDuration;
     this.pc.clearActionsOnHurt();
     const dir = Math.sign(p.x + p.w / 2 - fromX) || -this.pc.facing;
