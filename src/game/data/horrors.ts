@@ -26,16 +26,16 @@ export const HORROR_SITES = deepFreeze([
 ] as const);
 
 /**
- * The watchfires (T-138), one before each horror: where a fall brings you back to, and a place to travel to once lit.
- * The road is too long to walk again for every try. `FAR_REST + id` is the flag a lit one leaves in the save.
+ * The watchfires (T-138): where a fall brings you back to, and a place to travel to once lit. There were five, all on
+ * the Far Road; since T-142 four stand along the whole of it, so each is a long way from the next. `at` is how far
+ * across its land one burns; without it, it burns a short walk before that land's horror. `FAR_REST + id` is the flag a lit one leaves in the save.
  */
 export const FAR_REST = 'far.rest.';
 export const WATCHFIRES = deepFreeze([
+  { id: 'moorfire', biome: 'm', at: 0.07, name: 'The Pilgrim’s Ember' },
+  { id: 'thornfire', biome: 't', at: 0.07, name: 'The Woodcutter’s Fire' },
   { id: 'shorefire', biome: 'd', name: 'The Wreckers’ Fire' },
-  { id: 'gallowfire', biome: 'g', name: 'The Last Mercy' },
-  { id: 'navefire', biome: 'n', name: 'The Unsung Candle' },
   { id: 'orchardfire', biome: 'a', name: 'The Gardener’s Fire' },
-  { id: 'darkfire', biome: 'e', name: 'The Last Light' },
 ] as const);
 
 /**
@@ -45,14 +45,14 @@ export const WATCHFIRES = deepFreeze([
 export const DOOMS = deepFreeze({
   hands: { w: 34, h: 34, damage: 2, speed: 0, live: 0.2 },
   tide: { w: 30, h: 17, damage: 1, speed: 150, live: 1 },
-  bell: { w: 38, h: 58, damage: 2, speed: 0, live: 0.2 },
+  bell: { w: 38, h: 58, damage: 3, speed: 0, live: 0.2 },
   noose: { w: 18, h: 88, damage: 2, speed: 0, live: 0.2 },
   hook: { w: 58, h: 16, damage: 1, speed: 0, live: 0.2 },
-  blade: { w: 40, h: 66, damage: 2, speed: 0, live: 0.2 },
-  pipe: { w: 24, h: 92, damage: 2, speed: 0, live: 0.22 },
+  blade: { w: 40, h: 66, damage: 3, speed: 0, live: 0.2 },
+  pipe: { w: 24, h: 92, damage: 3, speed: 0, live: 0.22 },
   scream: { w: 34, h: 17, damage: 1, speed: 165, live: 0.95 },
   pane: { w: 30, h: 48, damage: 2, speed: 0, live: 0.2 },
-  fang: { w: 46, h: 38, damage: 2, speed: 0, live: 0.2 },
+  fang: { w: 46, h: 38, damage: 3, speed: 0, live: 0.2 },
   thread: { w: 14, h: 104, damage: 2, speed: 0, live: 0.22 },
   bloom: { w: 36, h: 32, damage: 2, speed: 0, live: 0.2 },
   eclipse: { w: 54, h: 54, damage: 3, speed: 0, live: 0.22 },
