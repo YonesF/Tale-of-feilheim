@@ -8,7 +8,7 @@
  * Pure and Node-safe.
  */
 import { BLADE, DASH, PLAYER_HEALTH } from '../data/player.ts';
-import { BLESSINGS, RELICS } from '../data/relics.ts';
+import { BLESSINGS, RELICS, SEAL_RELICS } from '../data/relics.ts';
 import { SKILL_RULES, SKILLS, type SkillId } from '../data/skills.ts';
 import { ABILITIES, type AbilityId, type ActionId } from '../data/abilities.ts';
 import type { ClassLean } from '../data/looks.ts';
@@ -76,10 +76,11 @@ export function computeMods(input: ModsInput): Mods {
   let dashTree = 1;
   let dashAdd = 0;
   let airDashes = 1;
-  let swing1 = 0;
-  let swing2 = 0;
+  let swing1 = has('coal-key') ? SEAL_RELICS['coal-key'].opener : 0;
+  let swing2 = has('oath-quill') ? SEAL_RELICS['oath-quill'].finisher : 0;
+  if (has('oath-quill')) maxHearts += SEAL_RELICS['oath-quill'].hearts;
   let abilityBonus = 0;
-  let cooldownAdd = 0;
+  let cooldownAdd = has('night-orb') ? -SEAL_RELICS['night-orb'].cooldown : 0;
   let bashStun: number = SKILLS['shield-bash'].stun;
   let phantomTravel: number = SKILLS['phantom-step'].duration;
   const skillDamage = Object.fromEntries([...SKILL_IDS.map((id) => [id, SKILLS[id].damage]), ...ABILITY_IDS.map((id) => [id, abilityDamage(id)])]) as Record<ActionId, number>;
@@ -161,7 +162,8 @@ export function computeMods(input: ModsInput): Mods {
     runArmor: 1 + (gear?.speed ?? 0) / 100,
     ...(set ? {set} : {}),
     dashCooldown: set?.dash ? Math.min(dashCooldown, Math.max(TREE_RULES.dashCooldownFloor, dashCooldown * (1-set.dash/100))) : dashCooldown,
-    dashShieldExtra: (has('phantom-sigil') ? RELICS['phantom-sigil'].dashShieldExtra : DASH.shieldExtra) + (set?.shield ?? 0)/1000,
+    dashShieldExtra: (has('phantom-sigil') ? RELICS['phantom-sigil'].dashShieldExtra : DASH.shieldExtra) + (set?.shield ?? 0)/1000 +
+      (has('salt-cup') ? SEAL_RELICS['salt-cup'].shield : 0),
     airDashes,
     bladeBonus: (has('bloodstone') ? RELICS.bloodstone.bladeBonus : 0) + (gear?.blade ?? 0),
     swing1: swing1 + (set?.opener ?? 0),
