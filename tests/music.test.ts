@@ -13,12 +13,13 @@ import { inventory } from '../src/scripts/music/songs/inventory.ts';
 import { pause } from '../src/scripts/music/songs/pause.ts';
 import { DARK, MARCH, NAVE, ORCHARD, SHORE, dark, gallowmarch, nave, orchard, shore } from '../src/scripts/music/songs/far-road.ts';
 import { bride, choir, gallows, god, marrow } from '../src/scripts/music/songs/horrors.ts';
+import { games, pit } from '../src/scripts/music/songs/colosseum.ts';
 import { bed, chordOf, play, roots, stretch } from '../src/scripts/music/kit.ts';
 import { HORROR_SITES } from '../src/game/data/horrors.ts';
 
 const LANDS: Song[] = [shore, gallowmarch, nave, orchard, dark];
 const FIGHTS: Song[] = [bride, gallows, choir, marrow, god];
-const SONGS: Song[] = [inventory, pause, tavern, feilheim, feilheimBelow, vesperfen, stjernheim, ...LANDS, ...FIGHTS];
+const SONGS: Song[] = [inventory, pause, tavern, feilheim, feilheimBelow, vesperfen, stjernheim, ...LANDS, ...FIGHTS, games, pit];
 
 test('notes read as MIDI and Hz', () => {
   assert.equal(midiOf('A4'), 69);
@@ -126,7 +127,7 @@ test('every horror has a song: faster than its land, driven by drums, and with m
     assert.ok(fight.voices.filter((v) => !v.heat).length >= 6, 'and is whole before that');
     assert.ok(fight.voices.some((v) => v.inst === 'hum' || v.inst === 'chant'));
   });
-  for (const s of SONGS.filter((x) => !FIGHTS.includes(x))) assert.ok(s.voices.every((v) => !v.heat), `${s.id} waits for nothing`);
+  for (const s of SONGS.filter((x) => !FIGHTS.includes(x) && x !== games && x !== pit)) assert.ok(s.voices.every((v) => !v.heat), `${s.id} waits for nothing`);
 });
 
 test('voices only hum, and never higher than someone hums', () => {
