@@ -11,6 +11,8 @@ import { CROW } from '../src/game/data/feilheim.ts';
 import { FEILHEIM_FOES, Foe } from '../src/game/combat/foes.ts';
 import { KEEPER_FOES } from '../src/game/combat/keepers.ts';
 import { CRYPT_NEW_FOES } from '../src/game/combat/crypt-foes.ts';
+import { DREAD_FOES } from '../src/game/combat/dreads.ts';
+import { HORROR_FOES } from '../src/game/combat/horrors.ts';
 import { ROAD_FOES } from '../src/game/combat/road.ts';
 import { SINGERS } from '../src/game/combat/vesper.ts';
 import { STAR_FOES } from '../src/game/combat/stars.ts';
@@ -58,6 +60,8 @@ test('every foe placed in any Feilheim or Aurelheim area has a registry entry', 
   registry.registerAll(AURELHEIM_FOES);
   registry.registerAll(SINGERS);
   registry.registerAll(ROAD_FOES);
+  registry.registerAll(DREAD_FOES);
+  registry.registerAll(HORROR_FOES);
   registry.registerAll([...STAR_FOES, SORENNA_FOE]);
 
   const areas = await loadAllAreas();
