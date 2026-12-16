@@ -12,7 +12,7 @@
 /** The Far Road's lands (T-139), and the horrors who wait in them: a song each. */
 export type LandTrack = 'shore' | 'gallowmarch' | 'nave' | 'orchard' | 'dark';
 export type HorrorTrack = 'bride' | 'gallows' | 'choir' | 'marrow' | 'god';
-export type TrackId = 'inventory' | 'pause' | 'tavern' | 'feilheim' | 'feilheim-below' | 'vesperfen' | 'stjernheim' | LandTrack | HorrorTrack;
+export type TrackId = 'inventory' | 'pause' | 'tavern' | 'feilheim' | 'feilheim-below' | 'vesperfen' | 'stjernheim' | 'colosseum' | 'vermin' | LandTrack | HorrorTrack;
 
 export type Instrument =
   | 'cittern'
@@ -168,6 +168,8 @@ export function stepTime(c: Compiled, step: number): number {
 export function trackFor(areaId: string, theme: string, bossFight: boolean, far: { land?: string | null; horror?: HorrorTrack | null } = {}): TrackId | null {
   if (bossFight || areaId === 'aurelheim') return null;
   if (areaId === 'wilds') return far.horror ?? LANDS[far.land ?? ''] ?? 'feilheim';
+  // The Colosseum (T-146): a horror brings its own song there too, and the Pit has one nobody asked for.
+  if (areaId === 'colosseum') return far.horror ?? (far.land === 'pit' ? 'vermin' : 'colosseum');
   if (areaId === 'vesper') return 'vesperfen';
   if (areaId === 'stjernheim') return 'stjernheim';
   if (theme === 'crypt' || theme === 'cave') return 'feilheim-below';
