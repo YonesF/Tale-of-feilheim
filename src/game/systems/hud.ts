@@ -27,7 +27,7 @@ function paint(el: HTMLElement, key: string, scale: number): void {
   el.style.backgroundSize = `${ATLAS_W * scale}px auto`;
 }
 
-function sprite(key: string, scale: number, cls = ''): HTMLElement {
+export function sprite(key: string, scale: number, cls = ''): HTMLElement {
   const el = document.createElement('i');
   el.className = `g-spr${cls ? ` ${cls}` : ''}`;
   el.setAttribute('aria-hidden', 'true');
@@ -49,6 +49,8 @@ export interface HudState {
   skill?: SkillChipState | null;
   /** Slot 2 (T-077), the same way; null while it is empty. */
   skill2?: SkillChipState | null;
+  /** Slot 2's key, shown while the slot is empty. */
+  skill2Key?: string;
   /**
    * Experience (T-075), once any has been earned: the level, the bar's fill in whole pixels (0 to XP_BAR_W) and the
    * skill points waiting; null or left out hides the bar.
@@ -72,6 +74,9 @@ export interface SkillChipState {
   left: number;
 }
 
+/** The 12 px skill icons at 3x, in a slot as tall as the hotbar beside it. */
+const SKILL_SCALE = 3;
+
 /** A slot's chip (T-048; two from T-077): the skill's icon, a veil that drains with the cooldown, and its key. */
 class SkillChip {
   readonly el: HTMLElement;
@@ -84,7 +89,7 @@ class SkillChip {
     this.el.className = 'g-skill';
     this.el.dataset.slot = String(slot);
     this.el.setAttribute('role', 'img');
-    this.icon = sprite('skill.rising-arc', 2, 'g-skill-icon');
+    this.icon = sprite('skill.rising-arc', SKILL_SCALE, 'g-skill-icon');
     this.cd = document.createElement('i');
     this.cd.className = 'g-skill-cd';
     this.keyEl = document.createElement('b');
@@ -92,13 +97,22 @@ class SkillChip {
     this.el.append(this.icon, this.cd, this.keyEl);
   }
 
-  update(sk: SkillChipState | null | undefined): void {
-    this.el.hidden = !sk;
-    if (!sk) return;
+  /** Null is an empty slot: it keeps its place and its key, so the player knows the button is there. */
+  update(sk: SkillChipState | null | undefined, emptyKey = ''): void {
+    this.el.classList.toggle('is-empty', !sk);
+    if (!sk) {
+      this.el.classList.remove('is-ready');
+      delete this.el.dataset.skill;
+      this.cd.style.height = '0%';
+      this.keyEl.textContent = emptyKey;
+      this.keyEl.hidden = !emptyKey;
+      this.el.setAttribute('aria-label', `Ability slot ${this.el.dataset.slot} empty${emptyKey ? ` (${emptyKey})` : ''}`);
+      return;
+    }
     const ready = sk.left <= 0;
     if (this.el.dataset.skill !== sk.id) {
       this.el.dataset.skill = sk.id;
-      paint(this.icon, `skill.${sk.id}`, 2);
+      paint(this.icon, `skill.${sk.id}`, SKILL_SCALE);
     }
     this.el.classList.toggle('is-ready', ready);
     this.cd.style.height = `${Math.ceil(sk.left * 20) * 5}%`;
@@ -114,6 +128,8 @@ function chipKey(sk: SkillChipState | null | undefined): string {
 }
 
 export class Hud {
+  /** The bar along the bottom (T-141): the abilities, always, and the hotbar where the hand can work. */
+  readonly dock: HTMLElement;
   private stats: HTMLElement;
   private hearts: HTMLElement;
   private souls: HTMLElement;
@@ -151,8 +167,16 @@ export class Hud {
     this.relics.className = 'g-relics';
     this.skill = new SkillChip(1);
     this.skill2 = new SkillChip(2);
-    this.skill2.el.hidden = true;
-    this.stats.append(this.hearts, this.skill.el, this.skill2.el, this.souls, this.relics);
+    this.dock = document.createElement('div');
+    this.dock.className = 'g-dock';
+    const abilities = document.createElement('div');
+    abilities.className = 'g-abilities';
+    abilities.setAttribute('role', 'group');
+    abilities.setAttribute('aria-label', 'Abilities');
+    abilities.append(this.skill.el, this.skill2.el);
+    this.dock.append(abilities);
+    root.append(this.dock);
+    this.stats.append(this.hearts, this.souls, this.relics);
     root.querySelector('.g-area')?.append(this.stats);
 
     // The XP bar (T-075): its own row in the place plate, under the hearts. The bar alone carries role="img" and the
@@ -183,16 +207,15 @@ export class Hud {
   update(s: HudState): void {
     // The cooldowns redraw in twentieths, so the DOM changes four times a second while they drain.
     const xp = s.xp ?? null;
-    const key = `${s.visible}|${s.hearts}|${s.hp}|${s.maxHp}|${s.ward}|${s.souls}|${s.relics.join(',')}|${chipKey(s.skill)}|${chipKey(s.skill2)}|${xp ? `${xp.level},${xp.fill},${xp.points},${xp.key ?? ''}` : ''}`;
+    const key = `${s.visible}|${s.hearts}|${s.hp}|${s.maxHp}|${s.ward}|${s.souls}|${s.relics.join(',')}|${chipKey(s.skill)}|${chipKey(s.skill2)}|${s.skill2Key ?? ''}|${xp ? `${xp.level},${xp.fill},${xp.points},${xp.key ?? ''}` : ''}`;
     if (key === this.key) return;
     this.key = key;
     this.updateXp(xp);
+    this.skill.update(s.skill);
+    this.skill2.update(s.skill2, s.skill2Key);
     this.stats.hidden = !s.visible;
     if (!s.visible) return;
     this.hearts.hidden = !s.hearts;
-    this.skill.update(s.skill);
-    // Slot 2 shows only where slot 1 does, and only once something is in it.
-    this.skill2.update(s.skill ? s.skill2 : null);
     const total = s.maxHp + s.ward;
     while (this.hearts.children.length < total) {
       const heart = document.createElement('i');
