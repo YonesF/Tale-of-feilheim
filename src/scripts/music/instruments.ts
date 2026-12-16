@@ -313,7 +313,191 @@ const viol: Play = ({ ctx, out, t, hz, dur, vol }) => {
   }
 };
 
+// ── The Far Road and the pause menu (T-139) ──────────────────────────────────────────────
+
+/** One person humming with closed lips: a warm, dark tone, a scoop up into the note, vibrato that comes late, a breath. */
+const hum: Play = ({ ctx, out, t, hz, dur, vol }) => {
+  for (const f of hz) {
+    const end = t + dur;
+    const a = osc(ctx, 'sawtooth', f, t, end + 0.4);
+    const b = osc(ctx, 'triangle', f, t, end + 0.4, 5);
+    for (const o of [a, b]) {
+      o.detune.setValueAtTime(-70, t);
+      o.detune.linearRampToValueAtTime(o === a ? 0 : 5, t + 0.11);
+    }
+    vibrato(ctx, [a, b], t, end + 0.4, 5.1, 17, Math.min(0.9, dur * 0.6 + 0.1));
+    const g = env(ctx, t, vol, 0.13, Math.max(0.14, dur - 0.03), 0.3);
+    // Closed lips: hardly anything above the first partials, and a little through the nose.
+    const lips = lowpass(ctx, Math.max(430, f * 1.5), 1.3);
+    a.connect(lips);
+    b.connect(lips);
+    lips.connect(g);
+    for (const [band, q, lvl] of [[290, 3, 0.5], [1020, 7, 0.16], [2250, 9, 0.05]] as const) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = band;
+      bp.Q.value = q;
+      const lg = ctx.createGain();
+      lg.gain.value = lvl;
+      a.connect(bp).connect(lg).connect(g);
+    }
+    g.connect(out);
+    noiseBurst(ctx, out, t, 0.12, vol * 0.05, 'bandpass', 900);
+  }
+};
+
+/** A row of people humming low together, never quite at once. No words, no vowels: only the weight of them. */
+const chant: Play = ({ ctx, out, t, hz, dur, vol }) => {
+  const g = env(ctx, t, vol / Math.sqrt(hz.length), 0.09, Math.max(0.12, dur - 0.05), 0.35);
+  const chest = lowpass(ctx, 520, 1.1);
+  const nose = ctx.createBiquadFilter();
+  nose.type = 'bandpass';
+  nose.frequency.value = 980;
+  nose.Q.value = 5;
+  const through = ctx.createGain();
+  through.gain.value = 0.22;
+  for (const f of hz) for (const [cents, late] of [[-11, 0], [2, 0.018], [12, 0.034]] as const) {
+    const o = osc(ctx, 'sawtooth', f, t + late, t + dur + 0.4, cents);
+    const part = ctx.createGain();
+    part.gain.value = 0.4;
+    o.connect(part);
+    part.connect(chest);
+    part.connect(nose);
+  }
+  chest.connect(g);
+  nose.connect(through).connect(g);
+  g.connect(out);
+};
+
+/** A pipe organ: one wave holding the stops, and the breath of the pipe as it speaks. */
+const stops = new WeakMap<BaseAudioContext, PeriodicWave>();
+const organ: Play = ({ ctx, out, t, hz, dur, vol }) => {
+  let wave = stops.get(ctx);
+  if (!wave) {
+    const partials = new Float32Array(13);
+    for (const [n, v] of [[1, 1], [2, 0.7], [3, 0.34], [4, 0.42], [6, 0.18], [8, 0.2], [12, 0.07]] as const) partials[n] = v;
+    wave = ctx.createPeriodicWave(new Float32Array(13), partials);
+    stops.set(ctx, wave);
+  }
+  for (const f of hz) {
+    const o = ctx.createOscillator();
+    o.setPeriodicWave(wave);
+    o.frequency.value = f;
+    o.start(t);
+    o.stop(t + dur + 0.25);
+    o.connect(env(ctx, t, vol / Math.sqrt(hz.length), 0.022, Math.max(0.04, dur - 0.02), 0.16)).connect(out);
+  }
+  noiseBurst(ctx, out, t, 0.04, vol * 0.1, 'bandpass', 1900);
+};
+
+/** Low brass: the tone opens as the breath arrives and closes as it goes. */
+const horn: Play = ({ ctx, out, t, hz, dur, vol }) => {
+  for (const f of hz) {
+    const tone = lowpass(ctx, 340, 1.1);
+    tone.frequency.setValueAtTime(Math.max(260, f), t);
+    tone.frequency.linearRampToValueAtTime(Math.min(2600, f * 6), t + Math.min(0.16, dur * 0.5));
+    tone.frequency.linearRampToValueAtTime(Math.max(320, f * 2.6), t + dur);
+    const g = env(ctx, t, vol / Math.sqrt(hz.length), 0.06, Math.max(0.08, dur - 0.04), 0.18);
+    for (const cents of [-6, 6]) osc(ctx, 'sawtooth', f, t, t + dur + 0.2, cents).connect(tone);
+    tone.connect(g).connect(out);
+  }
+};
+
+/** Low strings struck short with the bow: the engine under a fight. */
+const bite: Play = ({ ctx, out, t, hz, vol }) => {
+  for (const f of hz) {
+    const tone = lowpass(ctx, 2400, 1.4);
+    tone.frequency.setValueAtTime(Math.min(3200, f * 11), t);
+    tone.frequency.exponentialRampToValueAtTime(Math.max(300, f * 2), t + 0.13);
+    osc(ctx, 'sawtooth', f, t, t + 0.24, -5).connect(tone);
+    osc(ctx, 'sawtooth', f, t, t + 0.24, 6).connect(tone);
+    tone.connect(env(ctx, t, vol, 0.006, 0.05, 0.15)).connect(out);
+  }
+};
+
+/** A wet finger round the rim of a glass. */
+const glass: Play = ({ ctx, out, t, hz, dur, vol }) => {
+  for (const f of hz) {
+    const g = env(ctx, t, vol, 0.5, Math.max(0.5, dur), 1.4);
+    osc(ctx, 'sine', f, t, t + dur + 1.4).connect(g);
+    osc(ctx, 'sine', f * 1.004, t, t + dur + 1.4).connect(g);
+    const top = ctx.createGain();
+    top.gain.value = 0.12;
+    osc(ctx, 'sine', f * 2.76, t, t + dur + 1.4).connect(top).connect(g);
+    g.connect(out);
+  }
+};
+
+/** A music box: a tine, its glassy overtones, and the tick of the comb. */
+const box: Play = ({ ctx, out, t, hz, vol }) => {
+  for (const f of hz) for (const [ratio, lvl, ring] of [[1, 1, 1.9], [3.02, 0.22, 0.7], [6.1, 0.1, 0.25]] as const)
+    osc(ctx, 'sine', f * ratio, t, t + ring).connect(env(ctx, t, vol * lvl, 0.002, 0.002, ring)).connect(out);
+};
+
+/** A warm, slow bed that drifts a little, like an old tape of somewhere you used to live. */
+const pad: Play = ({ ctx, out, t, hz, dur, vol }) => {
+  const end = t + dur;
+  const tone = lowpass(ctx, 520, 0.6);
+  tone.frequency.setValueAtTime(420, t);
+  tone.frequency.linearRampToValueAtTime(980, t + dur * 0.6);
+  tone.frequency.linearRampToValueAtTime(520, end + 1.6);
+  const all: OscillatorNode[] = [];
+  for (const f of hz) for (const cents of [-8, 7]) {
+    const o = osc(ctx, 'sawtooth', f, t, end + 1.7, cents);
+    o.connect(tone);
+    all.push(o);
+  }
+  vibrato(ctx, all, t, end + 1.7, 0.45, 5, 0.6);
+  tone.connect(env(ctx, t, vol / hz.length, Math.min(1.3, dur * 0.5), Math.max(0.9, dur), 1.6)).connect(out);
+};
+
+/** An electric piano played softly: a round tone, a tine at the touch, a slow tremor. */
+const keys: Play = ({ ctx, out, t, hz, vol }) => {
+  const sway = ctx.createGain();
+  sway.gain.value = 1;
+  const lfo = osc(ctx, 'sine', 4.2, t, t + 4.2);
+  const depth = ctx.createGain();
+  depth.gain.value = 0.13;
+  lfo.connect(depth).connect(sway.gain);
+  for (const f of hz) for (const [ratio, lvl, ring] of [[1, 0.8, 4.1], [1.0018, 0.35, 3.2], [2, 0.16, 1.9], [7.02, 0.035, 0.22]] as const)
+    osc(ctx, 'sine', f * ratio, t, t + ring).connect(env(ctx, t, (vol * lvl) / Math.sqrt(hz.length), 0.009, 0.012, ring)).connect(sway);
+  sway.connect(out);
+};
+
+/** A drum as wide as a door. `o` the skin, `X` both arms, `x` the rim. */
+const taiko: Play = ({ ctx, out, t, hit, vol }) => {
+  if (hit === 'x') {
+    noiseBurst(ctx, out, t, 0.045, vol * 0.5, 'bandpass', 1250);
+    osc(ctx, 'triangle', 420, t, t + 0.07).connect(env(ctx, t, vol * 0.28, 0.002, 0.002, 0.06)).connect(out);
+    return;
+  }
+  const v = vol * (hit === 'X' ? 1.25 : 0.85);
+  const skin = osc(ctx, 'sine', hit === 'X' ? 118 : 104, t, t + 0.95);
+  skin.frequency.exponentialRampToValueAtTime(hit === 'X' ? 41 : 50, t + 0.17);
+  skin.connect(env(ctx, t, v, 0.003, 0.02, hit === 'X' ? 0.8 : 0.5)).connect(out);
+  noiseBurst(ctx, out, t, 0.11, v * 0.4, 'lowpass', 900, 160);
+};
+
+/** Iron on iron. */
+const anvil: Play = ({ ctx, out, t, hit, vol }) => {
+  const v = vol * (hit === 'X' ? 1.2 : 0.7);
+  for (const [f, lvl, ring] of [[587, 0.4, 0.5], [1423, 0.5, 0.42], [2291, 0.3, 0.26], [3677, 0.18, 0.14]] as const)
+    osc(ctx, 'triangle', f, t, t + ring).connect(env(ctx, t, v * lvl, 0.002, 0.002, ring)).connect(out);
+  noiseBurst(ctx, out, t, 0.03, v * 0.5, 'highpass', 3000);
+};
+
 export const INSTRUMENTS: Record<Instrument, Play> = {
+  hum,
+  chant,
+  organ,
+  horn,
+  bite,
+  glass,
+  box,
+  pad,
+  keys,
+  taiko,
+  anvil,
   cittern,
   viol,
   felt,
