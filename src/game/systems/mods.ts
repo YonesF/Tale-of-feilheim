@@ -147,6 +147,8 @@ export function computeMods(input: ModsInput): Mods {
   const dashCooldown = (dashTree === 1 ? dashBase : Math.min(dashBase, Math.max(TREE_RULES.dashCooldownFloor, dashBase * dashTree))) + dashAdd;
   const gear = input.armor;
   const set = gear?.set;
+  const forge = gear?.forge;
+  const quick = (set?.dash ?? 0) + (forge?.dash ?? 0);
   if (gear) maxHearts += gear.hearts;
   const cooldown = Object.fromEntries(
     [...SKILL_IDS, ...ABILITY_IDS].map((id) => [id, cooldownAdd === 0 ? baseCooldown[id] : Math.max(TREE_RULES.abilityCooldownFloor, baseCooldown[id] + cooldownAdd)]),
@@ -161,15 +163,15 @@ export function computeMods(input: ModsInput): Mods {
     runTree,
     runArmor: 1 + (gear?.speed ?? 0) / 100,
     ...(set ? {set} : {}),
-    dashCooldown: set?.dash ? Math.min(dashCooldown, Math.max(TREE_RULES.dashCooldownFloor, dashCooldown * (1-set.dash/100))) : dashCooldown,
-    dashShieldExtra: (has('phantom-sigil') ? RELICS['phantom-sigil'].dashShieldExtra : DASH.shieldExtra) + (set?.shield ?? 0)/1000 +
+    dashCooldown: quick ? Math.min(dashCooldown, Math.max(TREE_RULES.dashCooldownFloor, dashCooldown * (1 - quick / 100))) : dashCooldown,
+    dashShieldExtra: (has('phantom-sigil') ? RELICS['phantom-sigil'].dashShieldExtra : DASH.shieldExtra) + ((set?.shield ?? 0) + (forge?.shield ?? 0))/1000 +
       (has('salt-cup') ? SEAL_RELICS['salt-cup'].shield : 0),
     airDashes,
     bladeBonus: (has('bloodstone') ? RELICS.bloodstone.bladeBonus : 0) + (gear?.blade ?? 0),
-    swing1: swing1 + (set?.opener ?? 0),
-    swing2: swing2 + (set?.finisher ?? 0),
+    swing1: swing1 + (set?.opener ?? 0) + (forge?.opener ?? 0),
+    swing2: swing2 + (set?.finisher ?? 0) + (forge?.finisher ?? 0),
     skillDamage,
-    abilityBonus: abilityBonus + (set?.magic ?? 0),
+    abilityBonus: abilityBonus + (set?.magic ?? 0) + (forge?.magic ?? 0),
     cooldown,
     bashStun,
     phantomTravel,
