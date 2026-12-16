@@ -3,7 +3,9 @@ export const COMPASS = [
   'Star', 'Awakening', 'Crypt', 'Well', 'Hall', 'Library', 'Guild', 'Smith', 'Road',
   'Bonfire', 'East Road', 'Gate', 'Ashwood', 'Frostfell', 'Barrow Moor', 'Bonefields',
   'Cinder Wastes', 'Thornwood', 'Hollow Crown', 'Crossing', 'Gardens', 'Kingdom',
-  'Approach', 'Sunlit Court', 'Player',
+  'Approach', 'Sunlit Court', 'Player', 'HOLLOW HART', 'WIDOW OF RIME', 'BRIAR MAW', 'EYELESS SUN',
+  'Sunken Shore', 'Gallowmarch', 'Glass Nave', 'Pale Orchard', 'Last Dark',
+  'DROWNED BRIDE', 'GALLOWS KING', 'CHOIR OF GLASS', 'MARROW QUEEN', 'DEVOURED GOD',
 ] as const;
 
 export function compassRow(label: string): number {
