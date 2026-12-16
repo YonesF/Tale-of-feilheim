@@ -6,6 +6,8 @@ export const FEN = deepFreeze({
   exit: 117,
   portal: 114, // columns
   hp: { cantor: 3, skiff: 4, maera: 28, vent: 1 },
+  /** Hearts a blow costs, by weight (T-142). */
+  damage: { cantor: 1, skiff: 2, maera: 2, vent: 1 },
   notice: 104, // maximum awareness distance in px
   ventNotice: 72, // px, so a running player reaches the reeds as they erupt
   stride: 56,
