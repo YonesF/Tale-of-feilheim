@@ -200,7 +200,6 @@ export function crypt(): AreaDef {
     decor(73, 'prop.bones'),
 
     // D · Broken Cloister (75..103): shrine safe from waking foes; hollow ossuary wall at col 103.
-    { kind: 'shrine', ...at(76), sprite: 'prop.shrine', id: 'cloister', name: 'Shrine of the Fallen Vault', verb: 'Rest' },
     urn(78, 'urns-b'),
     decor(79, 'prop.grave', 12, true),
     glow(80, 'prop.runestone', 14),
@@ -349,7 +348,6 @@ export function crypt(): AreaDef {
         'Read the floor when ash gathers or embers draw inward; every rite opens a breath when its fury spends itself.',
       ],
     },
-    { kind: 'shrine', ...at(231), sprite: 'prop.shrine', id: 'shrine2', name: 'Last Shrine', verb: 'Rest' },
     { kind: 'flask', ...at(234), sprite: 'prop.flask' },
     torch(237, 9),
 
