@@ -19,6 +19,8 @@ import type { Body } from '../engine/physics.ts';
 import type { Feel } from '../engine/feel.ts';
 import type { Lighting } from '../engine/light.ts';
 import { Singer } from '../combat/vesper.ts';
+import { isVigil } from '../data/vigils.ts';
+import { drawSeal, drawVigil } from '../world/vigil-art.ts';
 import { CryptFoe } from '../combat/crypt-foes.ts';
 import type { CryptSheets } from '../world/crypt-art.ts';
 import { drawCast, drawFen, drawRushes } from '../world/fen-art.ts';
@@ -727,7 +729,7 @@ export class WorldRenderer {
           started = true;
         });
       ahead('fore', this.tileChunks);
-      if (a.theme === 'crypt') ahead('back', this.backChunks);
+      if (a.theme === 'crypt' && !isVigil(a.id)) ahead('back', this.backChunks);
     }
     this.tileChunks.keepOnly(camX - CHUNK_KEEP, camY - CHUNK_KEEP, w + 2 * CHUNK_KEEP, h + 2 * CHUNK_KEEP, T);
     this.backChunks.keepOnly(camX - CHUNK_KEEP, camY - CHUNK_KEEP, w + 2 * CHUNK_KEEP, h + 2 * CHUNK_KEEP, T);
@@ -1089,7 +1091,7 @@ export class WorldRenderer {
     const lights = this.lights;
     lights.length = 0;
     for (const f of this.host.foes) {
-      const margin = f instanceof CryptFoe ? 200 : 60;
+      const margin = isVigil(area.id) || f instanceof CryptFoe ? 200 : 60;
       if ((f.x > camX - margin && f.x < camX + w + margin) || (area.id === 'crypt' && f.isBoss)) f.lights(lights);
     }
     for (const [x, y, r, s] of lights) L.light(x - camX, y - camY, r, s);
@@ -1161,6 +1163,7 @@ export class WorldRenderer {
     else if (area.id === 'vesper') drawFen(this.r, this.img.vesper, camX, camY, reduced ? 0 : t);
     else if (isAu) au!.drawBackdrop(this.r, au!.images, camX, camY, t, reduced);
     else if (area.outdoor) this.drawOutdoorBackdrop(camX, camY);
+    else if (isVigil(area.id)) drawVigil(ctx,area.id,w,camX,camY,reduced?0:t);
     else if (crypt) this.drawCryptBackdrop(camX, camY);
     else if (area.theme === 'cave') this.drawCaveBackdrop(camX, camY);
     else this.drawInteriorBackdrop(camX, camY);
@@ -1175,6 +1178,10 @@ export class WorldRenderer {
     if (isAu) au!.drawDynamicTiles(this.r, area, camX, camY, t, reduced, this.host.auBarricades, this.host.auTimedGate, this.bossArena.gates);
     else if (!scene) this.drawDynamicTiles(camX, camY);
     for (const e of ents) if (!e.back) this.drawEnt(e, camX, camY, t);
+    if (isVigil(area.id)) {
+      const gate=ents.find(e=>e.kind==='door' && e.glow);
+      if (gate && gate.x-camX < w+28) drawSeal(ctx,area.id,gate.x-camX,gate.y-camY,this.host.foes.filter(f=>!f.dead).length,reduced?0:t);
+    }
     if (area.id === 'vesper') drawRushes(this.r.ctx,camX,camY,this.body.x,reduced?0:t);
     this.host.drawDig?.(camX, camY, t);
     if (isAu) au!.drawAmbientLife(this.r, camX, camY, t, reduced);
@@ -1182,7 +1189,7 @@ export class WorldRenderer {
 
     for (const f of this.host.foes) {
       // A star's beams and rings, and the Hollow Crypt's ranged spells & boss rites, reach far past whoever casts them.
-      const margin = scene ? 230 : f instanceof CryptFoe ? 200 : f instanceof Singer ? 150 : 60;
+      const margin = scene ? 230 : isVigil(area.id) || f instanceof CryptFoe ? 200 : f instanceof Singer ? 150 : 60;
       if ((f.x > camX - margin && f.x < camX + w + margin) || ((area.id === 'vesper' || area.id === 'crypt' || scene) && f.isBoss)) {
         f.draw(this.r, camX, camY, t);
         if (f instanceof Singer) drawCast(ctx, this.img.fenFx, f, camX, camY);
