@@ -32,6 +32,9 @@ import { backdropTint, drawRoadBackdrop } from '../world/road-backdrop.ts';
 import { drawFarCap, drawFarProp } from '../world/far-art.ts';
 import { drawDelve, drawDelveDoor, stain } from '../world/delve-art.ts';
 import { isDelve } from '../data/delves.ts';
+import { landOf } from '../data/waystones.ts';
+import { drawWaystone } from '../world/waystone-art.ts';
+import { drawColosseum, drawColosseumProp } from '../world/colosseum-art.ts';
 import { Wretch } from '../combat/wretches.ts';
 import type { AreaDef, EntityDef } from '../world/types.ts';
 import { roadHorizonY } from './camera.ts';
@@ -158,6 +161,10 @@ export interface WorldRendererHost {
   readonly near: RenderEntity | null;
   /** Draws the hand's work over the world (T-055): dropped items, the cursor, a breaking tile's cracks. */
   drawDig?(camX: number, camY: number, t: number): void;
+  /** The Colosseum (T-146): the ring being fought in, how wild the crowd is, and the bout on the sand (null: none). */
+  ring?: number;
+  hype?: number;
+  bout?: number | null;
   /** The other players of the online test and the light each carries (T-143). */
   drawOthers?(camX: number, camY: number): void;
   otherLights?(lights: Array<[number, number, number, number]>): void;
@@ -739,7 +746,7 @@ export class WorldRenderer {
           started = true;
         });
       ahead('fore', this.tileChunks);
-      if (a.theme === 'crypt' && !isVigil(a.id) && !isDelve(a.id)) ahead('back', this.backChunks);
+      if (a.theme === 'crypt' && !isVigil(a.id) && !isDelve(a.id) && a.id !== 'colosseum') ahead('back', this.backChunks);
     }
     this.tileChunks.keepOnly(camX - CHUNK_KEEP, camY - CHUNK_KEEP, w + 2 * CHUNK_KEEP, h + 2 * CHUNK_KEEP, T);
     this.backChunks.keepOnly(camX - CHUNK_KEEP, camY - CHUNK_KEEP, w + 2 * CHUNK_KEEP, h + 2 * CHUNK_KEEP, T);
@@ -940,6 +947,11 @@ export class WorldRenderer {
     ctx.fillRect(c0 * T - camX, r0 * T - camY, (c1 - c0 + 1) * T, (r1 - r0 + 1) * T);
   }
 
+  /** The Colosseum's gong sinks into the sand while a run goes on (T-146). */
+  private gongHidden(e: { id?: string }): boolean {
+    return e.id === 'gong' && (this.host.bout ?? null) !== null;
+  }
+
   drawEnt(e: RenderEntity, camX: number, camY: number, t: number): void {
     if (e.kind === 'trigger') return;
     if (e.sprite === 'ruin.back') {
@@ -957,6 +969,15 @@ export class WorldRenderer {
     }
     if (e.sprite?.startsWith('dig.')) {
       this.drawDigSprite(e.sprite, x, y, e.y);
+      return;
+    }
+    if (e.sprite?.startsWith('col.')) {
+      if (!this.gongHidden(e)) drawColosseumProp(this.r.ctx, e.sprite, x, y, this.host.reduced ? 0 : t);
+      return;
+    }
+    const way = landOf(e.id);
+    if (way) {
+      drawWaystone(this.r.ctx, way, Boolean(e.lit), x, y, this.host.reduced ? 0 : t);
       return;
     }
     if (e.sprite?.startsWith('delve.') && e.to && isDelve(e.to.area)) {
@@ -1120,7 +1141,7 @@ export class WorldRenderer {
     L.light(px + p.w / 2 + this.pc.facing * 4 - camX, py + 10 - camY, 94 + flick * 30, 1);
     const portalAppearT = this.host.portalAppearT;
     for (const e of this.host.ents) {
-      if (e.x < camX - 90 || e.x > camX + w + 90) continue;
+      if (e.x < camX - 90 || e.x > camX + w + 90 || this.gongHidden(e)) continue;
       if (e.kind === 'torch') L.light(e.x - camX, e.y - 14 - camY, 68 + flick * 40, 0.95);
       else if (e.kind === 'portal') L.light(e.x - camX, e.y - 24 - camY, 20 + 88 * portalAppearT + flick * 24, 1);
       else if (e.kind === 'shrine') L.light(e.x + 6 - camX, e.y - 24 - camY, e.lit ? 70 : 26, e.lit ? 1 : 0.5);
@@ -1130,7 +1151,7 @@ export class WorldRenderer {
     const lights = this.lights;
     lights.length = 0;
     for (const f of this.host.foes) {
-      const margin = isVigil(area.id) || f instanceof Wretch || f instanceof CryptFoe || (area.id === 'wilds' && f.isBoss) ? 200 : 60;
+      const margin = area.id === 'colosseum' ? 900 : isVigil(area.id) || f instanceof Wretch || f instanceof CryptFoe || (area.id === 'wilds' && f.isBoss) ? 200 : 60;
       if ((f.x > camX - margin && f.x < camX + w + margin) || (area.id === 'crypt' && f.isBoss)) f.lights(lights);
     }
     this.host.otherLights?.(lights);
@@ -1203,6 +1224,7 @@ export class WorldRenderer {
     else if (area.id === 'vesper') drawFen(this.r, this.img.vesper, camX, camY, reduced ? 0 : t);
     else if (isAu) au!.drawBackdrop(this.r, au!.images, camX, camY, t, reduced);
     else if (area.outdoor) this.drawOutdoorBackdrop(camX, camY);
+    else if (area.id === 'colosseum') drawColosseum(this.r, camX, camY, reduced ? 0 : t, this.host.ring ?? 0, this.host.hype ?? 0);
     else if (isVigil(area.id)) drawVigil(ctx,area.id,w,camX,camY,reduced?0:t);
     else if (isDelve(area.id)) drawDelve(ctx, area.id, w, h, camX, camY, reduced ? 0 : t);
     else if (crypt) this.drawCryptBackdrop(camX, camY);
@@ -1215,7 +1237,7 @@ export class WorldRenderer {
     if (scene) {
       drawStarStone(this.r, area, camX, camY);
       drawStarWorks(this.r, scene, camX, camY);
-    } else if (!area.counter && area.id !== 'vesper') this.drawChunks('fore', camX, camY);
+    } else if (!area.counter && area.id !== 'vesper' && area.id !== 'colosseum') this.drawChunks('fore', camX, camY);
     if (isAu) au!.drawDynamicTiles(this.r, area, camX, camY, t, reduced, this.host.auBarricades, this.host.auTimedGate, this.bossArena.gates);
     else if (!scene) this.drawDynamicTiles(camX, camY);
     for (const e of ents) if (!e.back) this.drawEnt(e, camX, camY, t);
@@ -1230,14 +1252,14 @@ export class WorldRenderer {
 
     for (const f of this.host.foes) {
       // A star's beams and rings, and the Hollow Crypt's ranged spells & boss rites, reach far past whoever casts them.
-      const margin = f instanceof Wretch ? 260 : area.id === 'wilds' && f.isBoss ? 320 : scene ? 230 : isVigil(area.id) || f instanceof CryptFoe ? 200 : f instanceof Singer ? 150 : 60;
+      const margin = area.id === 'colosseum' ? 900 : f instanceof Wretch ? 260 : area.id === 'wilds' && f.isBoss ? 320 : scene ? 230 : isVigil(area.id) || f instanceof CryptFoe ? 200 : f instanceof Singer ? 150 : 60;
       if ((f.x > camX - margin && f.x < camX + w + margin) || ((area.id === 'vesper' || area.id === 'crypt' || scene) && f.isBoss)) {
         f.draw(this.r, camX, camY, t);
         if (f instanceof Singer) drawCast(ctx, this.img.fenFx, f, camX, camY);
       }
     }
     this.bossArena.drawShocks(this.r, camX, camY);
-    if (isAu) {
+    if (isAu || (au && area.id === 'colosseum')) {
       au!.drawCombatFx(
         this.r,
         camX,
@@ -1282,7 +1304,7 @@ export class WorldRenderer {
       else if (e.kind === 'milestone' && e.read) this.r.glow('glow.mystic', e.x - camX, e.y - 10 - camY, 0.35);
       else if (e.kind === 'facade' && e.sprite === 'facade.forge') this.r.glow('glow.fire', e.x - camX, e.y - 16 - camY, 0.4 + flick);
       else if (e.kind === 'shrine' && e.lit) this.r.glow(isAu ? 'glow.sun' : 'glow.fire', e.x + (isAu ? 0 : 6) - camX, e.y - 24 - camY, (isAu ? 0.42 : 0.55) + flick * 2);
-      else if (!isAu && (e.glow || e.kind === 'tablet')) this.r.glow('glow.soul', e.x - camX, e.y - 6 - camY, 0.35 + Math.sin(t * 2 + e.phase) * 0.1);
+      else if (!isAu && (e.glow || e.kind === 'tablet') && !this.gongHidden(e)) this.r.glow('glow.soul', e.x - camX, e.y - 6 - camY, 0.35 + Math.sin(t * 2 + e.phase) * 0.1);
     }
     this.loot.drawGlows(this.r, camX, camY, t);
 
