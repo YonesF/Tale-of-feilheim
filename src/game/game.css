@@ -1053,6 +1053,7 @@ dl.g-stats dd {
 }
 .g-souls .g-spr { filter: drop-shadow(0 0 4px #9f60db88); }
 .g-souls b { color: #d9b6fd; }
+.g-relics:has(:nth-child(5)) { display: grid; grid-template-columns: repeat(4, auto); gap: 2px; }
 .g-relics:empty { display: none; }
 .g-relics {
   display: inline-flex;
@@ -2334,7 +2335,8 @@ body:has(.g-tree) .toasts {
 button.g-pack-socket { cursor: pointer; }
 .g-pack-socket:hover, .g-pack-socket:focus-visible { outline: 2px solid #ffdb84; outline-offset: -2px; }
 .g-pack-mark { width: 24px; height: 24px; background: var(--art-inv-marks) no-repeat 0 0 / 192px 24px; }
-.g-pack-relics { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+.g-pack-relics { display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; align-items: center; gap: 3px; }
+.g-pack-relics > span:first-child { grid-column: 1 / -1; }
 .g-pack-relics .g-pack-socket { width: 42px; height: 42px; }
 .g-pack-relics .g-pack-mark { opacity: .45; }
 .g-pack-stats { grid-area: stats; gap: 5px; }
