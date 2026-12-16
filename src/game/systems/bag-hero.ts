@@ -50,7 +50,7 @@ export function heroPanels(hero: BagHero, skillPage: boolean, heldIcon: string, 
   const gear = hero.forged ?? (hero.armor && armorBonus(hero.armor,look.cls));
   const relics = Object.entries(ALL_RELICS).map(([id,relic]) => hero.relics.includes(id)
     ? socket(sprite('relic.' + id), relic.name, relic.text)
-    : socket(mark(3), 'Relic slot', 'Explore the crypt and break keeper seals for permanent effects.')).join('');
+    : socket(mark(3), 'Relic slot', 'Sold for souls at the markets of the gate towns.')).join('');
   const skillIcons = skills.map(id => socket(id ? sprite('skill.' + id) : mark(4),
     id ? actionInfo(id).name : 'Empty skill slot', 'Choose your equipped skills in the skill tree.', 'tree')).join('');
   const line = (key: string, val: string | number) => `<div class="g-pack-line"><span>${esc(key)}</span><b>${val}</b></div>`;
