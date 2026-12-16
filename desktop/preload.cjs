@@ -23,5 +23,7 @@ contextBridge.exposeInMainWorld('feilheim', {
   isFullscreen: () => fullscreen,
   setFullscreen: (on) => ipcRenderer.send('window:set-fullscreen', on === true),
   onFullscreen: (changed) => void heard.push(changed),
+  online: true,
+  setShared: (on) => ipcRenderer.send('window:shared', on === true),
   quit: () => ipcRenderer.send('app:quit'),
 });
