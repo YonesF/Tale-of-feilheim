@@ -92,7 +92,7 @@ export class Dread extends RoadBoss {
     super(x,y,rng,DREADS[kind].hp,false);
     this.kind=kind;
     this.home=x;
-    this.damage=2;
+    this.damage=DREADS[kind].damage;
   }
   hurtbox() {
     if(this.dead) return null;
