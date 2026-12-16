@@ -13,6 +13,7 @@
 import { KEEPERS } from './vigils.ts';
 import { deepFreeze } from './freeze.ts';
 import { ROAD_BOSS_XP, ROAD_XP } from './road.ts';
+import { VERMIN } from './vermin.ts';
 import { WRETCHES } from './wretches.ts';
 import { STAR_XP } from './stjernheim.ts';
 
@@ -84,6 +85,8 @@ export const XP = deepFreeze({
     /** The East Road's foes and its rare bosses (T-099, D-077): a boss's lump is its kill XP, under the same ledger. */
     ...ROAD_XP,
     ...ROAD_BOSS_XP,
+    /** The Colosseum's own (T-146), by how long each stands (XP). */
+    ...Object.fromEntries(Object.entries(VERMIN).map(([id, d]) => [id, d.hp * 4])),
     /** The wretches of the road and its delves, and their wardens (T-142). */
     ...Object.fromEntries(Object.entries(WRETCHES).map(([id, d]) => [id, d.xp])),
     /** Stjernheim's foes and their elites (D-089); Sorenna's XP is her lump below. */
