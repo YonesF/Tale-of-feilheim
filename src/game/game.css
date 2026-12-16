@@ -31,6 +31,11 @@
   image-rendering: crisp-edges;
   box-shadow: 0 0 0 1px #14151d, 0 30px 80px rgba(0, 0, 0, 0.6);
 }
+/* Zoomed out over a place one view tall (T-147): what goes on above and below lies behind the picture. */
+.g-canvas, .g-skirt { grid-area: 1 / 1; }
+.g-canvas.is-out { box-shadow: none; z-index: 0; }
+.g-skirt { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.g-skirt[hidden] { display: none; }
 .g-vignette {
   position: absolute;
   inset: 0;
@@ -223,6 +228,13 @@
   pointer-events: none;
   filter: drop-shadow(0 2px #070510) drop-shadow(0 0 4px #27dfcf);
 }
+/* The other players of a shared world (T-144): a gem in their colour, or an arrow at the end they are beyond. */
+.g-mm-friend {
+  position: absolute; bottom: -9px; width: 9px; height: 9px; margin-left: -5px; pointer-events: none;
+  background: var(--who); box-shadow: 0 0 0 2px #0b0810; transform: rotate(45deg); transition: left 250ms linear;
+}
+.g-mm-friend.is-west, .g-mm-friend.is-east { width: 11px; height: 12px; box-shadow: none; filter: drop-shadow(0 0 1px #0b0810) drop-shadow(0 0 1px #0b0810); transform: none; clip-path: polygon(0 50%, 100% 0, 100% 100%); }
+.g-mm-friend.is-east { transform: scaleX(-1); }
 .g-mm-label {
   display: inline-block;
   margin-top: 14px;
@@ -304,7 +316,7 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--gold);
-  text-shadow: 0 2px 0 #000;
+  text-shadow: 0 2px 0 #000, 2px 0 0 #000, -2px 0 0 #000, 0 -2px 0 #000, 0 0 10px #000, 0 0 18px #000;
 }
 @keyframes g-title {
   0% {
@@ -1255,6 +1267,18 @@ dl.g-stats dd {
 }
 .g-boss-fill {
   background: linear-gradient(#c45a47, #873838 60%, #622427);
+}
+/* In the Colosseum the sand is low in the frame: the bar hangs over the crowd instead (T-146). */
+.g-root .g-boss.is-high {
+  bottom: auto;
+  top: 132px;
+}
+@container frame (min-width: 1000px) {
+  .g-root:not(.has-touch) .g-boss.is-high {
+    top: 26px;
+    left: 57%;
+    width: 44%;
+  }
 }
 .has-touch .g-boss {
   bottom: auto;
@@ -3034,7 +3058,62 @@ body:has(.g-panel:not([hidden]) .g-inv) .toasts { left: max(12px, env(safe-area-
 .g-online { margin-top: 14px; text-align: center; }
 .g-online strong { color: #ffdc88; letter-spacing: 0.12em; font-size: 1.2em; }
 .g-online .g-actions { justify-content: center; flex-wrap: wrap; }
-.g-lobby-row { display: flex; align-items: center; gap: 12px; margin: 12px 0; flex-wrap: wrap; }
+.g-lobby-row { display: flex; align-items: center; gap: 12px; margin: 4px 0; flex-wrap: wrap; }
+.g-lobby p { margin-block: 6px; }
+.g-lobby .g-faint { font-size: 0.82em; line-height: 1.3; }
 .g-lobby-row input { width: 7.5em; padding: 8px 10px; font: 400 24px/1 var(--font-pixel); letter-spacing: 0.16em; text-transform: uppercase; color: #ffe9bd; background: #120c17; border: 2px solid #8b623f; }
+.g-lobby-row .g-lobby-name { width: 12em; letter-spacing: 0.02em; text-transform: none; }
 .g-lobby-row input:focus-visible { outline: 2px solid #ffdc88; outline-offset: 2px; }
 .g-lobby [data-online-says] { min-height: 1.4em; color: #ffdc88; }
+
+/* The Display tab (T-147): two to a row where they fit, so it needs no scrolling at 1280 × 720. */
+@container frame (min-width: 700px) {
+  .g-fields--pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; align-items: start; }
+  .g-fields--pairs > :has([data-setting="resolution"]) { grid-column: 1 / -1; }
+}
+
+/* ── The Colosseum's cards (T-148) ─────────────────────────────────────── */
+.g-panel:has(.g-boons) { background: radial-gradient(ellipse at 50% 46%, #2a0f1acc, #07050cf2 72%); }
+.g-panel-frame:has(.g-boons) { width: min(1180px, 100%); max-height: 100cqh; border: 0; background: none; box-shadow: none; }
+.g-panel-frame:has(.g-boons)::before, .g-panel-frame:has(.g-boons)::after, .g-panel-frame:has(.g-boons) .g-panel-close { display: none; }
+.g-panel-body:has(> .g-boons) { overflow: visible; }
+.g-boons { --k: 3px; display: grid; justify-items: center; gap: 10px; text-align: center; }
+.g-boons-title { margin: 0; font: 400 clamp(26px, 4cqw, 44px) / 1 var(--font-display); color: var(--parchment); text-shadow: 0 3px 0 #000, 0 0 26px #b43c36; }
+.g-boons-lead { margin: 0 0 10px; color: #cdb894; min-height: 1.4em; }
+.g-boon-row { display: flex; justify-content: center; gap: clamp(8px, 2cqw, 26px); perspective: 1400px; }
+.g-boon { --glow: #ff8a5a; position: relative; width: calc(84 * var(--k)); height: calc(136 * var(--k)); padding: 0; border: 0; background: none; cursor: pointer; color: var(--parchment);
+  animation: boon-deal 520ms cubic-bezier(.2,.9,.3,1.1) calc(var(--i) * 130ms) both; transition: translate 160ms ease-out, filter 160ms ease-out; }
+.g-boon.is-life { --glow: #ff8c9c; } .g-boon.is-haste { --glow: #6fe0f0; } .g-boon.is-fate { --glow: #e0a0ff; }
+.g-boon-turn { position: absolute; inset: 0; transform-style: preserve-3d; animation: boon-turn 620ms cubic-bezier(.4,0,.2,1) calc(420ms + var(--i) * 150ms) both; }
+.g-boon-face { position: absolute; inset: 0; backface-visibility: hidden; background: var(--sheet) calc(var(--x) * var(--k) * -1) calc(var(--y) * var(--k) * -1) / calc(84 * var(--cols) * var(--k)) auto no-repeat; image-rendering: pixelated; }
+.g-boon-back { transform: rotateY(180deg); }
+.g-boon-face > span { position: absolute; left: calc(6 * var(--k)); right: calc(6 * var(--k)); top: calc(106 * var(--k)); height: calc(26 * var(--k)); display: grid; align-content: center; gap: calc(1.6 * var(--k)); }
+.g-boon-face strong { text-wrap: balance; font: 600 max(13px, calc(6 * var(--k))) / 1.08 var(--font-pixel); color: #ffe08a; text-shadow: 0 2px 0 #000; }
+.g-boon-face em { font: 400 max(11px, calc(4.7 * var(--k))) / 1 var(--font-pixel); color: #a08cae; white-space: nowrap; }
+.g-boon-word { margin: 18px 0 0; min-height: 1.4em; color: #cdb894; font-style: italic; }
+.g-boon:is(:hover, :focus-visible) { translate: 0 -14px; outline: none; filter: drop-shadow(0 0 4px var(--glow)) drop-shadow(0 12px 22px color-mix(in srgb, var(--glow) 55%, transparent)); z-index: 1; }
+.g-boon.is-taken { animation: boon-take 950ms ease-in both; }
+.g-boon.is-left { animation: boon-left 520ms ease-in both; }
+.g-boon:is(.is-taken, .is-left) .g-boon-turn { animation: none; }
+.g-boon-foot { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 44px; margin-top: 4px; color: #8f8798; }
+.g-boon-foot p { margin: 0; }
+.g-minis { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.g-mini { --glow: #c8502e; position: relative; width: 42px; height: 42px; border: 1px solid var(--glow); overflow: hidden; }
+.g-mini.is-life { --glow: #d0586c; } .g-mini.is-haste { --glow: #4a98aa; } .g-mini.is-fate { --glow: #9763b4; }
+.g-mini i { position: absolute; inset: 0; background: var(--sheet) calc((var(--x) + 22) * -1px) calc((var(--y) + 24) * -1px) / 420px auto no-repeat; image-rendering: pixelated; }
+.g-mini b { position: absolute; right: 2px; bottom: 0; font: 600 14px / 1 var(--font-pixel); color: #fff3d6; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+.g-hand { position: absolute; left: 16px; bottom: 16px; max-width: 34%; pointer-events: none; opacity: .92; }
+.g-hand[hidden], .g-root:has(.g-panel:not([hidden]) .g-boons) .g-hand { display: none; }
+.has-touch .g-hand { bottom: auto; top: 230px; }
+@keyframes boon-deal { from { opacity: 0; transform: translate(calc((1.5 - var(--i)) * 120px), 340px) rotate(calc((1.5 - var(--i)) * -14deg)); } }
+@keyframes boon-turn { from { transform: rotateY(180deg); } to { transform: rotateY(0); } }
+@keyframes boon-take { 30% { transform: scale(1.08) translateY(-10px); filter: brightness(1.7) drop-shadow(0 0 26px var(--glow)); } 60% { opacity: 1; transform: scale(1.04) translateY(-10px); } to { opacity: 0; transform: scale(.3) translateY(620px); } }
+@keyframes boon-left { to { opacity: 0; transform: translateY(60px) rotate(3deg); filter: grayscale(1) brightness(.3); } }
+@container frame (max-width: 1160px) { .g-boons { --k: 2px; } }
+@container frame (max-height: 690px) { .g-boons { --k: 2px; } }
+@container frame (max-width: 780px) { .g-boons { --k: 2px; } .g-boon-row { display: grid; grid-template-columns: auto auto; } }
+@container frame (max-height: 500px) { .g-boons { --k: 1.5px; gap: 4px; } }
+@container frame (max-width: 400px) { .g-boons { --k: 1.75px; } }
+:root[data-motion='reduce'] :is(.g-boon, .g-boon-turn) { animation: none; transition: none; }
+:root[data-motion='reduce'] .g-boon.is-left { opacity: .2; }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion='full']) :is(.g-boon, .g-boon-turn) { animation: none; transition: none; } :root:not([data-motion='full']) .g-boon.is-left { opacity: .2; } }
