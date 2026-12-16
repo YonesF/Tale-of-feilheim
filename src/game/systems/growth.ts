@@ -7,6 +7,7 @@
  * Deterministic: no `Math.random()` and no gameplay rng, so seeded traces only move where a grant shows something.
  * Pure and Node-safe: it reads and writes the save it is given and nothing else.
  */
+import { SEAL_RELICS } from '../data/relics.ts';
 import { LEVEL_CAP, XP, levelFromTotal, xpForLevel, xpToNext, type BossId, type DiscoveryId } from '../data/xp.ts';
 import type { Save } from './save.ts';
 import { spentPoints } from './tree.ts';
@@ -47,16 +48,16 @@ export function pointsSpent(save: Save): number {
 }
 
 /**
- * Bonus points from bosses (one per boss beaten, once per save). Only the table's own keys count: `in` would also
+ * Bonus points from cleared roads and bosses (one per seal relic and per boss). Only the table's own keys count: `in` would also
  * find inherited names such as "toString" in a damaged save and turn the sum into NaN.
  */
 export function bonusPoints(save: Save): number {
-  let n = 0;
+  let n = Object.keys(SEAL_RELICS).filter(id => save.character.relics.includes(id)).length;
   for (const id of save.character.tree.bonusPoints) if (Object.hasOwn(XP.bosses, id)) n += XP.bosses[id as BossId].points;
   return n;
 }
 
-/** Skill points available: one per level above 1, plus the bosses' bonus points, less those spent. */
+/** Skill points available: one per level above 1, plus road and boss bonus points, less those spent. */
 export function pointsAvailable(save: Save): number {
   return Math.max(0, levelOf(save) - 1 + bonusPoints(save) - pointsSpent(save));
 }
