@@ -64,6 +64,7 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 
 | ID | Task | Completed | Notes |
 | --- | --- | --- | --- |
+| T-137 | [The keeper roads](features/T-137-keeper-roads.md) (D-117) | 2026-12-16 | Four longer realm routes, keeper magic, gear, relics and skill ranks. |
 | T-136 | Expanded Hollow Crypt (288 cols, 3 new wings, 3 new foes, upgraded 6-move Forgotten Guardian & 19 original PixelFX effects) (D-116) | 2026-12-15 | `world/crypt.ts`, `combat/crypt-foes.ts`, `combat/foes.ts`, `world/crypt-art.ts`, `scripts/bake-crypt-fx.mjs`, `scripts/art/crypt-foes.ts`; 671/671 tests, smoke 15/15, measure exact, live browser screenshots inspected. |
 | T-135 | [Windows runtime upgrades](features/T-130-desktop-game.md#windows-runtime-upgrades-t-135) (D-115) | 2026-12-15 | Verify and start updated Windows packages at launch. |
 | T-134 | [Automatic Windows releases](features/T-130-desktop-game.md#publish-a-game-release) (D-114) | 2026-12-15 | Build, sign and publish from main. |
