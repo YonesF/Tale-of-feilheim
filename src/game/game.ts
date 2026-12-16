@@ -102,6 +102,11 @@ import type {
   KingAldric,
 } from './aurelheim/index.ts';
 
+import { Together, touches, type Other, type Shot } from './net/together.ts';
+import { drawOther, TINTS } from './net/others.ts';
+import { inTest } from './net/places.ts';
+import type { Room } from './net/room.ts';
+
 interface Ent extends EntityDef {
   w: number;
   h: number;
@@ -146,6 +151,8 @@ export interface GameOptions {
   usingPad?: boolean;
   /** The seed for gameplay randomness, a whole number from 0 to 4,294,967,295; a random one when left out (T-011). */
   seed?: number;
+  /** The online test (T-143): the room, and the save it plays on, which is never written back. */
+  online?: { room: Room; raw: string };
   /** A new character's look from the creator (T-045); applied only to a fresh save. */
   look?: HeroLook;
   /**
@@ -322,7 +329,9 @@ export class Game {
     this.hud = new Hud(this.ui.root);
     this.finds = new Finds(this.ui.root,()=>this.reduced);
     this.hotbar = new Hotbar(this.hud.dock);
-    this.saves = new SaveManager(createLocalStorageSaveStore());
+    // Online nothing is kept: the world is the host's and the test must not touch anyone's journey (T-143).
+    const online = opts.online;
+    this.saves = new SaveManager(online ? { load: () => online.raw, save: () => true, backup: () => true } : createLocalStorageSaveStore());
     this.save = this.saves.save;
     // Storage may have changed while the title/creator was loading its images.
     if (opts.look && this.saves.loadResult.status === 'fresh') {
@@ -337,6 +346,7 @@ export class Game {
     this.r.prepareTints(HIT_TINTS);
     this.wireHand(signal);
     this.feel = new Feel(() => !shakeAllowed());
+    this.feel.shared = Boolean(online);
     const lowEnd = (navigator.hardwareConcurrency ?? 8) <= 4 || this.reduced;
     this.fx = new Particles(lowEnd ? 140 : 320);
     const game = this;
@@ -565,6 +575,12 @@ export class Game {
           return game.near;
         },
         drawDig: (camX: number, camY: number, t: number) => game.drawDig(camX, camY, t),
+        drawOthers: (camX: number, camY: number) => {
+          for (const o of game.together?.company ?? []) drawOther(game.r, game.art, o, camX, camY);
+        },
+        otherLights: (lights: Array<[number, number, number, number]>) => {
+          for (const o of game.together?.company ?? []) lights.push([o.body.x + 5, o.body.y + 10, 74, 0.9]);
+        },
         get uiBusy() {
           return game.ui.busy;
         },
@@ -652,27 +668,44 @@ export class Game {
       get map() {
         return game.grid.map;
       },
+      // Online a foe goes for whoever is nearest, so its world may be looking at someone else (T-143).
       get player() {
-        return game.player;
+        return game.aim?.body ?? game.player;
       },
       get reduced() {
         return game.reduced;
       },
       get playerActive() {
-        return game.playerActive();
+        return game.aim ? Boolean(game.aim.shot?.active) : game.playerActive();
       },
       get rng() {
         return game.rng;
       },
       solidAt: (x, y) => this.grid.solidAt(x, y),
       groundAt: (x, y) => this.grid.groundAt(x, y),
-      hurtPlayer: (dmg, fromX) => this.combat.hurtPlayer(dmg, fromX),
-      shove: (fromX, force) => this.combat.shove(fromX, force),
-      burst: (x, y, n, colors, speed, kind, life) => this.burst(x, y, n, colors, speed, kind, life),
-      shake: (a) => this.feel.shake(a),
+      hurtPlayer: (dmg, fromX) => (this.aim ? this.together!.hurt(this.aim, dmg, fromX) : this.combat.hurtPlayer(dmg, fromX)),
+      shove: (fromX, force) => {
+        this.combat.shove(fromX, force);
+        this.together?.sure('shove', fromX, force);
+      },
+      burst: (x, y, n, colors, speed, kind, life) => {
+        this.burst(x, y, n, colors, speed, kind, life);
+        this.together?.event(x, 'burst', Math.round(x), Math.round(y), n, colors, speed, kind, life);
+      },
+      shake: (a) => {
+        this.feel.shake(a);
+        this.together?.event(this.actor?.x ?? this.player.x, 'shake', a);
+      },
       stop: (s) => this.feel.stop(s),
-      sfx: (n) => sfx(n),
-      drop: (x, y, souls, chance) => this.loot.drop(x, y, souls, chance),
+      sfx: (n) => {
+        sfx(n);
+        this.together?.event(this.actor?.x ?? this.player.x, 'sfx', n);
+      },
+      drop: (x, y, souls, chance) => {
+        this.loot.drop(x, y, souls, chance);
+        // Everyone near gets souls of their own.
+        this.together?.sure('drop', x, y, souls, chance);
+      },
       shock: (x, y, dir) => this.bossArena.spawnShock(x, y, dir),
       spawnProjectile: (p) => {
         const cfg = this.au!.combat.projectile;
@@ -703,7 +736,7 @@ export class Game {
     document.addEventListener(
       'visibilitychange',
       () => {
-        if (document.hidden) {
+        if (document.hidden && !this.together) {
           this.carryMap();
           this.saves.flush();
           this.loop.stop();
@@ -735,6 +768,7 @@ export class Game {
 
   start(): void {
     this.resize();
+    if (this.opts.online) this.gather(this.opts.online.room);
     this.enter('kingdom', 'start', false);
     if (this.opts.opening) this.wakeFromOpening();
     this.ui.showTitle('The Awakening Grounds', 'Home');
@@ -750,7 +784,180 @@ export class Game {
     this.pauseWhileAway();
   }
 
+  // ── Playing together (T-143, the online test) ────────────────────────
+  private together: Together | null = null;
+  /** The other player a foe's world is looking at just now, and the foe that is acting. */
+  private aim: Other | null = null;
+  private actor: Foe | null = null;
+  private party: HTMLElement | null = null;
+  private partyT = 0;
+  private lookSent = '';
+  /** Where to stand once the next area is built: beside a friend. */
+  private landing: { x: number; y: number } | null = null;
+
+  private gather(room: Room): void {
+    this.party = document.createElement('div');
+    this.party.className = 'g-party';
+    this.ui.root.append(this.party);
+    this.lookSent = this.lookNow();
+    this.together = new Together(room, {
+      area: () => this.area.id,
+      shot: () => this.shotNow(),
+      foes: () => this.foes,
+      setFoes: (foes) => {
+        this.foes = foes;
+      },
+      spawn: (kind, x, y) => this.foeRegistry.spawn(kind, x, y, { tileSize: T, flags: this.save.progress.flags, rng: this.rng }),
+      facing: (other, fn) => {
+        const was = this.aim;
+        this.aim = other;
+        fn();
+        this.aim = was;
+      },
+      strike: (f, dmg, dir) => {
+        this.actor = f;
+        f.hit(dmg, dir, this.api);
+        this.actor = null;
+      },
+      hurt: (dmg, fromX) => this.combat.hurtPlayer(dmg, fromX),
+      play: (e) => this.playEvent(e),
+      tile: (area, c, r, ch) => {
+        const a = this.areas[area as AreaId];
+        if (a?.editable && ch.length === 1 && c < a.cols && r < a.rows) this.editTile(c, r, ch, a, true);
+      },
+      flag: (key) => {
+        if (!/^(delve|road\.ordeal)\./.test(key)) return;
+        this.save.progress.flags[key] = true;
+      },
+      ordeal: (id, x, y) => {
+        if (id.startsWith('ordeal-')) this.ordeals.begin({ id, x, y });
+      },
+      setTime: (t) => {
+        // Blades and spikes keep the host's time, so all see them swing alike.
+        if (Math.abs(t - this.time) > 0.2) this.time = t;
+      },
+      changed: () => this.showParty(),
+    });
+    if (room.isHost) room.welcome = () => {
+      this.saves.beforeWrite?.();
+      return { progress: this.save.progress, world: this.save.world };
+    };
+    room.onEnd = () => {
+      toast('The world has closed', 'The host left or the connection was lost');
+      this.later(() => this.exit(), 0);
+    };
+    this.showParty();
+  }
+
+  private lookNow(): string {
+    return JSON.stringify([this.heroLook, this.armor.equipped]);
+  }
+
+  private shotNow(): Shot {
+    const p = this.player;
+    const { atk, skill } = this.pc;
+    const r = (n: number) => Math.round(n * 10) / 10;
+    return {
+      area: this.area.id, x: r(p.x), y: r(p.y), vx: r(p.vx), vy: r(p.vy), grounded: p.grounded, facing: this.pc.facing,
+      anim: this.pc.anim.name, frame: this.pc.anim.frame,
+      atk: atk ? { t: atk.t, dir: atk.dir, n: atk.n } : null,
+      skill: skill ? { id: skill.id, t: skill.t, dir: skill.dir } : null,
+      hp: this.combat.hp, max: this.maxHp, active: this.playerActive(), blink: this.combat.inv > 0 && Math.floor(this.combat.inv * 14) % 2 === 0,
+      time: this.time,
+    };
+  }
+
+  /** Something another game's foes, stones or players did, shown here as well. */
+  private playEvent(e: readonly unknown[]): void {
+    const [what, a, b, c, d, f, g, h] = e;
+    const n = (v: unknown, hi = 1e6) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-hi, Math.min(hi, v)) : 0);
+    const s = (v: unknown) => (typeof v === 'string' ? v.slice(0, 90) : '');
+    switch (what) {
+      case 'say':
+        return toast(s(a), `${(this.together?.others.size ?? 0) + 1} of 4 in this world`);
+      case 'sfx':
+        return sfx(s(a) as Sfx);
+      case 'shake':
+        return this.feel.shake(n(a, 1));
+      case 'burst': {
+        const colors = Array.isArray(d) ? (d as unknown[]).filter((x): x is string => typeof x === 'string' && /^#[0-9a-f]{3,8}$/i.test(x)) : [];
+        if (colors.length) this.burst(n(a), n(b), n(c, 40), colors, n(f, 400), (g as 1 | 3 | 4) ?? 1, n(h, 3) || undefined);
+        return;
+      }
+      case 'shove':
+        return this.combat.shove(n(a), n(b, 600));
+      case 'drop':
+        if (Math.abs(n(a) - this.player.x) < 900) this.loot.drop(n(a), n(b), Math.round(Math.max(0, n(c, 200))), n(d, 1));
+        return;
+      case 'pay':
+        this.loot.hoard(n(a), n(b), Math.round(Math.max(0, n(c, 2000))));
+        return;
+      case 'title':
+        return this.ui.showTitle(s(a), s(b));
+      case 'bar':
+        return this.hud.showBoss(s(a), n(b, 1), 'guardian');
+      case 'nobar':
+        return this.hud.hideBoss();
+      case 'ordeal-won':
+        return this.grantXp({ kind: 'discovery', what: 'ordeal' });
+    }
+  }
+
+  /** The list of who is here, and the code to read out to a friend. */
+  private showParty(): void {
+    if (!this.party || !this.together) return;
+    const { room, others } = this.together;
+    const row = (slot: number, name: string, hp: number, max: number, place: string) => {
+      const el = document.createElement('div');
+      el.className = 'g-party-row';
+      el.style.setProperty('--who', TINTS[slot] ?? TINTS[0]);
+      const b = document.createElement('b');
+      b.textContent = name;
+      const i = document.createElement('i');
+      i.style.setProperty('--hp', String(max ? Math.max(0, Math.min(1, hp / max)) : 0));
+      const small = document.createElement('small');
+      small.textContent = place;
+      el.append(b, i, small);
+      return el;
+    };
+    const code = document.createElement('p');
+    code.textContent = `Code ${room.code}`;
+    const here = this.area?.id;
+    const rows = [...others.values()].sort((a, b) => a.slot - b.slot).map((o) =>
+      row(o.slot, o.info.name, o.shot?.hp ?? 0, o.shot?.max ?? 1, !o.shot ? 'Arriving' : o.shot.area === here ? '' : (this.areas[o.shot.area as AreaId]?.name ?? '')));
+    this.party.replaceChildren(code, ...rows);
+  }
+
+  private updateParty(dt: number): void {
+    if (!this.together) return;
+    if ((this.partyT -= dt) > 0) return;
+    this.partyT = 0.25;
+    this.showParty();
+    const look = this.lookNow();
+    if (look === this.lookSent) return;
+    this.lookSent = look;
+    this.together.room.rename({ name: this.heroLook.name ?? '', look: this.heroLook, armor: this.armor });
+  }
+
+  /** The pause menu's part of the test: the code, and a way to each friend. */
+  private onlineMenu(): string {
+    if (!this.together) return '';
+    const { room, others } = this.together;
+    const go = [...others.values()].map((o) => `<button type="button" class="btn btn--sm" data-go-to="${o.slot}">Go to ${o.info.name}</button>`).join('');
+    return `<div class="g-online"><p>Online test · Code <strong>${room.code}</strong></p>${go ? `<div class="g-actions">${go}</div>` : ''}
+      <p class="g-faint">The world goes on while this menu is open. Nothing in the test is saved${room.isHost ? ', and leaving closes the world for everyone' : ''}.</p></div>`;
+  }
+
+  private goTo(slot: number): void {
+    const s = this.together?.others.get(slot)?.shot;
+    this.ui.closePanel();
+    if (!s || !this.areas[s.area as AreaId] || this.combat.dying || this.fade.dir > 0) return;
+    this.landing = { x: s.x, y: s.y };
+    this.enter(s.area as AreaId, 'start');
+  }
+
   destroy(): void {
+    this.opts.online?.room.close();
     this.carryMap();
     this.saves.dispose();
     this.loop.stop();
@@ -906,6 +1113,7 @@ export class Game {
     const flag = wardenFlag(id, Number(def.id!.slice(7)));
     if (flags[flag]) return;
     flags[flag] = true;
+    if (this.together?.keeps) this.together.flag(flag);
     const left = wardensLeft(id, flags);
     this.feel.slowmo(0.6, 0.45);
     this.findArmorAt('boss');
@@ -917,8 +1125,8 @@ export class Game {
   /** The cursed stones of the East Road (T-142). */
   private readonly ordeals = new Ordeals({
     flags: () => this.save.progress.flags,
-    playerX: () => this.player.x + this.player.w / 2,
-    standing: () => !this.combat.dying && !this.transitioning,
+    playerX: () => this.atStone().x,
+    standing: () => this.atStone().standing,
     spawn: (kind, x, y) => {
       const foe = this.foeRegistry.spawn(kind, x, y, { tileSize: T, flags: this.save.progress.flags, rng: this.rng });
       if (foe) {
@@ -931,17 +1139,43 @@ export class Game {
       for (const f of foes) this.burst(f.x, f.y - 10, 8, STONE, 50, 1, 0.5);
       this.foes = this.foes.filter((f) => !foes.includes(f));
     },
-    title: (title, subtitle) => this.ui.showTitle(title, subtitle),
-    bar: (name, frac) => this.hud.showBoss(name, frac, 'guardian'),
-    hideBar: () => this.hud.hideBoss(),
-    pay: (x, y, souls) => this.loot.hoard(x, y, souls),
+    title: (title, subtitle) => {
+      this.ui.showTitle(title, subtitle);
+      this.together?.sure('title', title, subtitle);
+    },
+    bar: (name, frac) => {
+      this.hud.showBoss(name, frac, 'guardian');
+      const now = name + frac;
+      if (now !== this.barTold) this.together?.sure('bar', name, frac);
+      this.barTold = now;
+    },
+    hideBar: () => {
+      this.hud.hideBoss();
+      this.together?.sure('nobar');
+    },
+    pay: (x, y, souls) => {
+      this.loot.hoard(x, y, souls);
+      this.together?.sure('pay', x, y, souls);
+    },
     won: () => {
+      this.together?.sure('ordeal-won');
       this.grantXp({ kind: 'discovery', what: 'ordeal' });
       this.writeSave();
       this.saves.flush();
     },
     sfx: (name) => sfx(name),
   });
+  private barTold = '';
+  /** Who holds a stone's ordeal: the player nearest the last one to have done so and still on their feet. */
+  private atStone(): { x: number; standing: boolean } {
+    const self = { x: this.player.x + this.player.w / 2, standing: !this.combat.dying && !this.transitioning };
+    const stone = this.ordeals.stoneX;
+    if (!this.together || stone === null) return self;
+    const up = this.together.company.filter((o) => o.shot!.hp > 0).map((o) => ({ x: o.body.x + o.body.w / 2, standing: true }));
+    if (self.standing) up.push(self);
+    return up.sort((a, b) => Math.abs(a.x - stone) - Math.abs(b.x - stone))[0] ?? self;
+  }
+
   private frameHorror(): void {
     if (this.area.id !== 'wilds') return;
     const was = this.horror;
@@ -1044,6 +1278,10 @@ export class Game {
 
   private enter(id: AreaId, spawn: string, transition = true, respawn = false): void {
     if (!unlocked(id,this.save.progress.flags)) return;
+    if (this.together && !inTest(id)) {
+      this.ui.showTitle('Closed in the online test', 'The town, the East Road and its dungeons are open');
+      return;
+    }
     if (id === 'vesper' && spawn === 'memory' && !this.save.progress.flags.maera) spawn = 'entry';
     if (id === 'stjernheim' && spawn === 'memory' && !this.save.progress.flags[STAR_FLAGS.boss]) spawn = 'entry';
     if (this.area) {
@@ -1112,6 +1350,11 @@ export class Game {
       const p = this.player;
       p.x = x - p.w / 2;
       p.y = this.grid.groundBelow(x, this.area.spawnRows?.[spawn]) - p.h;
+      if (this.landing) {
+        p.x = this.landing.x;
+        p.y = this.landing.y - 1;
+        this.landing = null;
+      }
       p.vx = 0;
       p.vy = 0;
       this.traps.setSafeOnEnter(p.x, p.y);
@@ -1132,6 +1375,7 @@ export class Game {
       this.warden = null;
       this.ordeals.clear();
       this.hud.hideBoss();
+      this.together?.arrive();
       // The gates inside Stjernheim lead from one part of it to another: its name is said once, on arriving.
       if (transition && !target.counter && !leavingShop && (!this.area.outdoor || isHaven(id)) && !respawn && !(id === 'stjernheim' && from === id)) {
         const seals = isVigil(id) ? remaining(id, this.save.progress.flags).length : undefined;
@@ -1389,7 +1633,7 @@ export class Game {
 
   /** Another window is in front: pause. A portal's crossing or a boss's fall cannot pause, so it is asked again. */
   private pauseWhileAway(): void {
-    if (!isAway()) return;
+    if (!isAway() || this.together) return;
     this.openPause();
     if (!this.ui.panelOpen) this.later(() => this.pauseWhileAway(), 250);
   }
@@ -1411,7 +1655,8 @@ export class Game {
     if (this.skyworks.interact(e)) return;
     const here = this.area.id;
     if (e.id?.startsWith('ordeal-')) {
-      this.ordeals.begin({ id: e.id, x: e.x, y: e.y });
+      if (this.together && !this.together.keeps) this.together.askOrdeal(e.id, e.x, e.y);
+      else this.ordeals.begin({ id: e.id, x: e.x, y: e.y });
       return;
     }
     const counter=this.area.counter;
@@ -1648,7 +1893,7 @@ export class Game {
 
   private openCounter(home:Haven,service:Service):void {
     if (this.ui.panelOpen) return;
-    this.loop.stop();
+    this.hold();
     this.input.uiCapture = true;
     this.input.clear();
     this.counterAt = {home,service};
@@ -1660,11 +1905,16 @@ export class Game {
   }
 
   private openContent(req: PanelRequest, onClose?: () => void): void {
-    this.loop.stop();
+    this.hold();
     this.input.uiCapture = true;
     this.input.clear();
     this.ui.openPanel(renderPanel(req), () => this.resume(onClose));
     this.panelKind = 'content';
+  }
+
+  /** Stops the world under a panel. Online it is everyone's, so it goes on (T-143). */
+  private hold(): void {
+    if (!this.together) this.loop.stop();
   }
 
   private resume(onClose?: () => void): void {
@@ -1678,14 +1928,14 @@ export class Game {
   /** Esc and the Menu button (T-009). Not over another panel, during the portal transition or during the defeat sequence. */
   private openPause(): void {
     if (this.ui.panelOpen || this.transitioning || this.defeatSeq) return;
-    this.loop.stop();
+    this.hold();
     this.input.uiCapture = true;
     this.input.clear();
     this.pauseView = 'main';
     // The world goes soft and its music gives way to a quiet one (T-139); both come back as they were.
     const restoreMood = this.auAudio?.pauseForInventory();
     wantMusic('pause');
-    this.ui.openPanel(renderPause('resume', this.heroLook.name), () => {
+    this.ui.openPanel(renderPause('resume', this.heroLook.name, this.onlineMenu()), () => {
       restoreMood?.();
       this.playAreaMusic();
       this.resume();
@@ -1697,7 +1947,7 @@ export class Game {
   private showPause(view: PauseView, from?: PauseView): void {
     if (this.panelKind !== 'pause') return;
     this.pauseView = view;
-    this.ui.replacePanel(view === 'settings' ? renderSettings(getSettings(), from === 'controls' ? 'controls' : 'sound') : view === 'controls' ? renderControls(this.promptDevice) : renderPause(from ?? 'resume', this.heroLook.name));
+    this.ui.replacePanel(view === 'settings' ? renderSettings(getSettings(), from === 'controls' ? 'controls' : 'sound') : view === 'controls' ? renderControls(this.promptDevice) : renderPause(from ?? 'resume', this.heroLook.name, this.onlineMenu()));
   }
 
   /** The illustrated world map (T-091, D-068): the parchment, the places found, where you are, and fast travel. */
@@ -1725,7 +1975,7 @@ export class Game {
       touch: this.ui.isTouch,
     };
     let cleanup: (() => void) | null = null;
-    this.loop.stop();
+    this.hold();
     this.input.uiCapture = true;
     this.ui.openPanel(
       renderWorldMap(state),
@@ -1747,7 +1997,7 @@ export class Game {
       return;
     }
     if (this.ui.panelOpen) this.ui.closePanel();
-    this.loop.stop();
+    this.hold();
     this.input.uiCapture = true;
     this.ui.openPanel(renderHelp(this.promptDevice), () => this.resume());
     this.panelKind = 'help';
@@ -1760,7 +2010,7 @@ export class Game {
     if (this.panelKind === 'wardrobe') this.ui.replacePanel(html);
     else {
       if (this.ui.panelOpen) return;
-      this.loop.stop();
+      this.hold();
       this.input.uiCapture = true;
       this.input.clear();
       this.ui.openPanel(html, () => this.resume());
@@ -2070,6 +2320,8 @@ export class Game {
       this.exit();
       return;
     }
+    const friend = t.closest<HTMLElement>('[data-go-to]');
+    if (friend) return this.goTo(Number(friend.dataset.goTo));
     const pause = t.closest<HTMLElement>('[data-pause]');
     if (pause && this.panelKind === 'pause') {
       const what = pause.dataset.pause;
@@ -2252,15 +2504,17 @@ export class Game {
   }
 
   /** A tile dug or built (T-055): the map the painter reads, the cell physics reads, and the chunks to paint again. */
-  private editTile(c: number, r: number, ch: string): void {
-    setTile(this.area.tiles, c, r, ch);
-    this.grid.cells[r * this.area.cols + c] = cellOfTile(ch, this.area.theme);
-    // The tile's neighbours change their edges too; only these tiles are painted again (TD-040).
-    this.view.repaintTiles(c - 1, r - 1, c + 2, r + 2);
+  private editTile(c: number, r: number, ch: string, a: AreaDef = this.area, told = false): void {
+    setTile(a.tiles, c, r, ch);
+    if (a === this.area) {
+      this.grid.cells[r * a.cols + c] = cellOfTile(ch, a.theme);
+      // The tile's neighbours change their edges too; only these tiles are painted again (TD-040).
+      this.view.repaintTiles(c - 1, r - 1, c + 2, r + 2);
+    }
+    if (!told) this.together?.tile(a.id, c, r, ch);
     // Save v2 (T-056): the chunk's edits, encoded again against the area as built.
-    const orig = this.originals[this.area.id];
+    const orig = this.originals[a.id];
     if (!orig) return;
-    const a = this.area;
     const key = chunkKey(c, r);
     const s = encodeChunk(orig, a.tiles, a.cols, a.rows, Math.floor(c / CHUNK), Math.floor(r / CHUNK));
     const chunks = (this.save.world.edits[a.id] ??= {});
@@ -2331,7 +2585,7 @@ export class Game {
     const at = (['anvil', 'furnace', 'workbench'] as const).find((s) => near.has(s));
     this.bagView = { ...newBagView(), tab: at ?? 'hand' };
     const html = render();
-    this.loop.stop();
+    this.hold();
     this.input.uiCapture = true;
     this.input.clear();
     this.mouseUse = false;
@@ -2420,7 +2674,7 @@ export class Game {
     const s = this.treeScreen();
     this.treeView = newTreeView();
     this.treeView.focus = firstFocus(s, this.treeView, CLASS_BRANCH[s.cls]);
-    this.loop.stop();
+    this.hold();
     this.input.uiCapture = true;
     this.input.clear();
     this.mouseUse = false;
@@ -3128,9 +3382,17 @@ export class Game {
     const tall = isTall(this.area.rows);
     const awakeT = this.cam.y - 200;
     const awakeB = this.cam.y + this.r.h + 200;
-    for (const f of this.foes) {
+    // Online (T-143) the keeper of a place thinks for its foes; the others show them, and take their own blows.
+    const tg = this.together;
+    tg?.update(sdt);
+    this.updateParty(dt);
+    if (tg && !tg.keeps) {
+      for (const f of this.foes)
+        if (f.stunT <= 0 && !f.dead && Math.abs(f.x - p.x) < 420 && touches(f, this.combat.hurtBox())) this.combat.hurtPlayer(f.damage, f.x);
+    }
+    for (const f of tg && !tg.keeps ? [] : this.foes) {
       // Only foes near the screen think; active bosses always do once awake.
-      const far = f.x < awakeL || f.x > awakeR || (tall && (f.y < awakeT || f.y > awakeB));
+      const far = (f.x < awakeL || f.x > awakeR || (tall && (f.y < awakeT || f.y > awakeB))) && !tg?.near(f);
       if (far && !(f.isBoss && this.bossArena.arena === 'fight')) continue;
       if (this.defeatSeq && f === this.aldric && this.defeatSeq.stage !== 'overwhelm') continue;
       if (f.stunT > 0 && !f.dead) {
@@ -3139,7 +3401,11 @@ export class Game {
         f.flash = Math.max(0, f.flash - sdt);
         continue;
       }
+      this.actor = f;
+      this.aim = tg?.quarry(f, p, this.playerActive()) ?? null;
       f.update(sdt, this.api);
+      this.aim = null;
+      this.actor = null;
       const hit = f.attackBox(this.combat.hurtBox());
       if (hit && overlap(hit, this.combat.hurtBox())) this.combat.hurtPlayer(f.damage, f.x);
     }
