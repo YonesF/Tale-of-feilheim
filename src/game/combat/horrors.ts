@@ -204,7 +204,7 @@ export class Horror extends RoadBoss {
   }
 
   private away(w: World): boolean {
-    return Math.abs(w.player.x + w.player.w / 2 - this.x) > TIMING.leash || Math.abs(w.player.y + w.player.h - this.y) > TIMING.leashY;
+    return (!this.loose && Math.abs(w.player.x + w.player.w / 2 - this.x) > TIMING.leash) || Math.abs(w.player.y + w.player.h - this.y) > TIMING.leashY;
   }
 
   hit(dmg: number, _dir: number, w: World): boolean {
