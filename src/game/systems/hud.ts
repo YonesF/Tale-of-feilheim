@@ -12,7 +12,7 @@
  * T-077 added slot 2's chip beside slot 1's: the same icon, cooldown veil and key (Q / RB), hidden while slot 2 is empty.
  */
 import { ATLAS_URL, FRAMES } from '../../generated/atlas.ts';
-import { RELICS } from '../data/relics.ts';
+import { ALL_RELICS } from '../data/relics.ts';
 import type { ActionId } from '../data/abilities.ts';
 import { TREE_TEXT } from '../../content/strings.ts';
 
@@ -60,12 +60,9 @@ export interface HudState {
 /** Progress is quantized to 64 steps and stretches to the available HUD width. */
 export const XP_BAR_W = 64;
 
-export const RELIC_NAMES: Record<string, string> = {
-  emberheart: RELICS.emberheart.name,
-  'phantom-sigil': RELICS['phantom-sigil'].name,
-  bloodstone: RELICS.bloodstone.name,
-  'wanderers-grace': RELICS['wanderers-grace'].name,
-};
+export const RELIC_NAMES: Record<string, string> = Object.fromEntries(
+  Object.entries(ALL_RELICS).map(([id, relic]) => [id, relic.name]),
+);
 
 /** One slot's chip on the HUD: what it holds, its key, and the share of its cooldown left. */
 export interface SkillChipState {
