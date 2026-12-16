@@ -26,6 +26,9 @@ import { setStarArt } from './world/star-art.ts';
 import { setCryptArt } from './world/crypt-art.ts';
 import { CRYPT_NEW_FOES } from './combat/crypt-foes.ts';
 import { FEILHEIM_FOES, type Foe, type Guardian } from './combat/foes.ts';
+import { DREAD_FOES } from './combat/dreads.ts';
+import { Horror, HORROR_FOES } from './combat/horrors.ts';
+import { FAR_REST, HORROR_TIMING, HORRORS } from './data/horrors.ts';
 import { ROAD_FOES } from './combat/road.ts';
 import { Keeper, KEEPER_FOES } from './combat/keepers.ts';
 import { isVigil, remaining, seal, VIGILS, vigilIds, type Vigil } from './data/vigils.ts';
@@ -42,6 +45,7 @@ import { PHANTOM_TINT, PlayerController, type PlayerAttack } from './systems/pla
 import { ClassSkills } from './systems/skills.ts';
 import { actionInfo, type ActionId } from './data/abilities.ts';
 import { PlayerCombat } from './systems/combat.ts';
+import { Finds } from './systems/finds.ts';
 import { Loot } from './systems/pickups.ts';
 import { Traps } from './systems/traps.ts';
 import { BossArena } from './systems/arena.ts';
@@ -52,7 +56,7 @@ import { ALL_RECIPES, ITEMS, type CraftAt } from './systems/craft.ts';
 import { editAllowed, setTile, stationsNear } from './systems/dig.ts';
 import { applyEdits, chunkKey, encodeChunk } from './systems/edits.ts';
 import { CHUNK } from './systems/chunks.ts';
-import { VIEW_ROWS, cameraY, fixedCamY, isTall, type VerticalCam } from './systems/camera.ts';
+import { CAM_V, VIEW_ROWS, cameraY, fixedCamY, isTall, type VerticalCam } from './systems/camera.ts';
 import { WorldRenderer, frameKey, type Images } from './systems/render.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
 import { desktop, isAway } from '../scripts/desktop.ts';
@@ -66,7 +70,7 @@ import { firstFocus, infoHtml, nearestNode, newTreeView, renderTree, wireTree, t
 import { CLASS_BRANCH, TREE, TREE_RULES, treeNode, type NodeBranch } from './data/tree.ts';
 import { NODE_TEXT, TREE_TEXT } from '../content/strings.ts';
 import { paintSets } from './systems/armory.ts';
-import { SUITS, wearSuit, armorBonus, armorName, equip, findArmor, piece, price, RARITIES, SLOTS, starterArmor } from './data/armor.ts';
+import { SUITS, wearSuit, armorBonus, armorName, equip, findArmor, piece, price, SLOTS, starterArmor } from './data/armor.ts';
 import { toast, unlock } from '../scripts/achievements.ts';
 import { createLocalStorageSaveStore, SaveManager, type Save } from './systems/save.ts';
 import { grant, pointsAvailable, xpProgress, type XpSource } from './systems/growth.ts';
@@ -154,6 +158,7 @@ export class Game {
   private readonly armorRng: Rng;
   private ui: GameUI;
   private hud: Hud;
+  private finds: Finds;
   private input: Input;
   private r: Renderer;
   private loop: Loop;
@@ -174,7 +179,7 @@ export class Game {
   private area!: AreaDef;
   private ents: Ent[] = [];
   private foes: Foe[] = [];
-  private foeRegistry = new FoeRegistry([...FEILHEIM_FOES, ...CRYPT_NEW_FOES, ...KEEPER_FOES, ...SINGERS, ...ROAD_FOES, ...STAR_FOES, SORENNA_FOE]);
+  private foeRegistry = new FoeRegistry([...FEILHEIM_FOES, ...CRYPT_NEW_FOES, ...KEEPER_FOES, ...SINGERS, ...ROAD_FOES, ...DREAD_FOES, ...HORROR_FOES, ...STAR_FOES, SORENNA_FOE]);
   private aldric: KingAldric | null = null;
   private loot: Loot;
   private traps: Traps;
@@ -308,7 +313,8 @@ export class Game {
       help: () => this.openHelp(),
     });
     this.hud = new Hud(this.ui.root);
-    this.hotbar = new Hotbar(this.ui.root);
+    this.finds = new Finds(this.ui.root,()=>this.reduced);
+    this.hotbar = new Hotbar(this.hud.dock);
     this.saves = new SaveManager(createLocalStorageSaveStore());
     this.save = this.saves.save;
     // Storage may have changed while the title/creator was loading its images.
@@ -409,7 +415,10 @@ export class Game {
       },
       relicClaimed: () => this.grantXp({ kind: 'discovery', what: 'relic' }),
       // Aegis Flask (T-076): a flask also grants a ward heart.
+      soulTaken: () => this.finds.soul(),
+      relicShown: id => this.finds.relic(id),
       flaskTaken: () => {
+        this.finds.flask();
         if (this.mods.rules.has('aegis-flask')) this.addWard();
       },
     });
@@ -867,7 +876,17 @@ export class Game {
 
   /** The camera's height (T-053): fixed in areas one view tall, framing the wanderer in taller ones. */
   private frameCamY(snap: boolean, dt = 0): number {
-    return cameraY(this.area, T, this.r.h, this.cam.y, this.camV, this.player, snap, dt);
+    return cameraY(this.area, T, this.r.h, this.cam.y, this.camV, this.player, snap, dt, this.horror ? CAM_V.feetAtHorror : CAM_V.feetAt);
+  }
+
+  /** The horror being fought on the Far Road (T-138), if any: its bar in the HUD, and room above for it in the view. */
+  private horror: Horror | null = null;
+  private frameHorror(): void {
+    if (this.area.id !== 'wilds') return;
+    const was = this.horror;
+    this.horror = this.foes.find((f): f is Horror => f instanceof Horror && f.fighting && Math.abs(f.x - this.player.x) < HORROR_TIMING.leash + 60) ?? null;
+    if (this.horror) this.hud.showBoss(HORRORS[this.horror.kind].title, this.horror.hp / this.horror.maxHp, this.horror.phase2 ? 'aldric2' : 'guardian');
+    else if (was) this.hud.hideBoss();
   }
 
   /** Stores the loaded Aurelheim bundle and registers its foe entries idempotently. */
@@ -1036,6 +1055,7 @@ export class Game {
       this.ui.setArea(this.area.name);
       this.ui.setMinimap(this.area.outdoor, this.area.landmarks, this.area.cols, T);
       if (this.area.outdoor) this.ui.setMinimapPlayer((p.x + p.w / 2) / T);
+      this.horror = null;
       this.hud.hideBoss();
       // The gates inside Stjernheim lead from one part of it to another: its name is said once, on arriving.
       if (transition && !target.counter && !leavingShop && (!this.area.outdoor || isHaven(id)) && !respawn && !(id === 'stjernheim' && from === id)) {
@@ -1450,9 +1470,10 @@ export class Game {
     this.combat.hp = this.maxHp;
     this.treeFx.recharge();
     if (e.id) this.checkpoint = { area: this.area.id, spawn: e.id };
-    if (e.id && this.area.id === 'stjernheim' && !this.save.progress.flags[STAR_FLAGS.rest + e.id]) {
+    const lit = this.area.id === 'stjernheim' ? STAR_FLAGS.rest : this.area.id === 'wilds' ? FAR_REST : null;
+    if (e.id && lit && !this.save.progress.flags[lit + e.id]) {
       // The map offers the way back to a rest once it has been found.
-      this.save.progress.flags[STAR_FLAGS.rest + e.id] = true;
+      this.save.progress.flags[lit + e.id] = true;
       this.writeSave();
     }
     sfx('shrine');
@@ -1573,7 +1594,14 @@ export class Game {
     this.input.uiCapture = true;
     this.input.clear();
     this.pauseView = 'main';
-    this.ui.openPanel(renderPause('resume', this.heroLook.name), () => this.resume());
+    // The world goes soft and its music gives way to a quiet one (T-139); both come back as they were.
+    const restoreMood = this.auAudio?.pauseForInventory();
+    wantMusic('pause');
+    this.ui.openPanel(renderPause('resume', this.heroLook.name), () => {
+      restoreMood?.();
+      this.playAreaMusic();
+      this.resume();
+    });
     this.panelKind = 'pause';
   }
 
@@ -1689,7 +1717,7 @@ export class Game {
     const item = piece(VIGILS[id].suit + '.' + slot)!;
     if (!this.armor.owned.includes(item.id)) {
       this.armor.owned.push(item.id);
-      toast('Keeper armour', armorName(item));
+      this.finds.armor(item);
     } else this.awardArmor(false);
     this.writeSave();
   }
@@ -1721,7 +1749,7 @@ export class Game {
     a.owned.push(p.id);
     // Roaming bosses have no permanent victory flag to trigger that write.
     if (boss && this.area.id === 'wilds') this.writeSave();
-    toast(RARITIES[p.suit.tier] + ' armor', armorName(p));
+    this.finds.armor(p);
   }
 
   private armorPress(gear: string): void {
@@ -2075,7 +2103,7 @@ export class Game {
         this.burst(c * T + T / 2, r * T + T / 2, 8, ch === 'r' ? ['#3a3b4c', '#5c5d70'] : ['#3b2a1f', '#5a4030'], 60, 1, 0.4);
       },
       placed: () => sfx('land'),
-      took: () => sfx('blip'),
+      took: id => { this.finds.item(id); sfx('blip'); },
     };
   }
 
@@ -2217,8 +2245,19 @@ export class Game {
     wire();
   }
 
+  /** The Far Road's land whose song plays (T-139). It changes a few steps inside a border, so pacing on one is quiet. */
+  private musicLand = '';
   private playAreaMusic(): void {
-    wantMusic(trackFor(this.area.id, this.area.theme, this.bossArena.arena === 'fight'));
+    const biomes = this.area.id === 'wilds' ? this.area.biomes : undefined;
+    if (biomes) {
+      const c = Math.floor((this.player.x + this.player.w / 2) / T);
+      const at = (d: number) => biomes[Math.max(0, Math.min(biomes.length - 1, c + d))]!;
+      if (at(-6) === at(6)) this.musicLand = at(0);
+    }
+    wantMusic(
+      trackFor(this.area.id, this.area.theme, this.bossArena.arena === 'fight', { land: this.musicLand, horror: this.horror?.kind ?? null }),
+      this.horror?.fury ?? 0,
+    );
   }
 
   // ── The skill tree (T-076, D-058) ─────────────────────────────────────
@@ -2978,8 +3017,9 @@ export class Game {
     this.grid.tickWallShake(sdt);
     this.traps.updateHazards(this.ents);
     this.updateAurelheimSystems(sdt);
-    const awakeL = this.cam.x - 200;
-    const awakeR = this.cam.x + this.r.w + 200;
+    const reach = this.area.id === 'wilds' ? 320 : 200;
+    const awakeL = this.cam.x - reach;
+    const awakeR = this.cam.x + this.r.w + reach;
     // In areas taller than the view, foes far above or below it rest as well (T-053).
     const tall = isTall(this.area.rows);
     const awakeT = this.cam.y - 200;
@@ -3037,8 +3077,10 @@ export class Game {
       this.grantXp({ kind: 'kill', foe: f.kind, area: this.area.id });
     }
     if (this.foes.some((f) => f.gone)) this.foes = this.foes.filter((f) => !f.gone);
+    this.frameHorror();
     this.bossArena.blockByBoss();
     this.bossArena.updateShocks(sdt);
+    this.finds.update(sdt);
     this.loot.updatePickups(sdt);
     this.pc.ageGhosts(sdt);
 
@@ -3081,7 +3123,7 @@ export class Game {
     // Only where the hand can work (D-057): beneath the well and in the Wildlands, not in the town or the crypt.
     this.hotbar.update(this.hand.bag, Boolean(this.area.editable));
 
-    const combatArea = this.area.id === 'vesper' || this.area.id === 'stjernheim' || this.area.theme === 'crypt' || this.area.theme === 'aurelheim';
+    const combatArea = this.area.id === 'vesper' || this.area.id === 'stjernheim' || this.area.id === 'wilds' || this.area.theme === 'crypt' || this.area.theme === 'aurelheim';
     this.hud.update({
       visible: combatArea || this.save.character.souls > 0 || this.save.character.relics.length > 0,
       hearts: combatArea,
@@ -3090,8 +3132,10 @@ export class Game {
       ward: this.combat.ward,
       souls: this.save.character.souls,
       relics: this.save.character.relics,
-      skill: combatArea ? this.skillHud(0) : null,
-      skill2: combatArea ? this.skillHud(1) : null,
+      // The abilities show everywhere (T-141), in the bar along the bottom.
+      skill: this.skillHud(0),
+      skill2: this.skillHud(1),
+      skill2Key: this.slotKey(1),
       xp: this.xpHud(),
     });
     this.ui.setSkill(actionInfo(this.skillId).short, this.pc.skillCd <= 0);
@@ -3115,9 +3159,13 @@ export class Game {
   private skillHud(slot: 0 | 1): { id: ActionId; name: string; key: string; left: number } | null {
     const id = slot === 0 ? this.skillId : this.skill2Id;
     if (!id) return null;
+    return { id, name: actionInfo(id).name, key: this.slotKey(slot), left: (slot === 0 ? this.pc.skillCd : this.pc.skillCd2) / this.pc.cooldownOf(id) };
+  }
+
+  /** A slot's key on the device used last; none on touch, which has buttons of its own. */
+  private slotKey(slot: 0 | 1): string {
     const d = this.promptDevice;
-    const key = d === 'touch' ? '' : d === 'gamepad' ? (slot === 0 ? 'LB' : 'RB') : primaryKey(slot === 0 ? 'skill' : 'skill2');
-    return { id, name: actionInfo(id).name, key, left: (slot === 0 ? this.pc.skillCd : this.pc.skillCd2) / this.pc.cooldownOf(id) };
+    return d === 'touch' ? '' : d === 'gamepad' ? (slot === 0 ? 'LB' : 'RB') : primaryKey(slot === 0 ? 'skill' : 'skill2');
   }
 
   private clampCam(x: number): number {
