@@ -22,8 +22,13 @@ import { drawSorenna } from '../world/star-art.ts';
 
 export type Verse = 'crescent' | 'starfall' | 'orrery' | 'noon' | 'eclipse' | 'dive';
 const T = 16;
-export const LEFT = (DOME.gates[0] + 1) * T;
-export const RIGHT = DOME.gates[1] * T;
+export let LEFT = (DOME.gates[0] + 1) * T;
+export let RIGHT = DOME.gates[1] * T;
+/** The floor she dances on (px): her dome, or the ring of the Colosseum (T-146). */
+export function setStage(left = (DOME.gates[0] + 1) * T, right = DOME.gates[1] * T): void {
+  LEFT = left;
+  RIGHT = right;
+}
 
 export class Sorenna extends Foe {
   readonly kind = 'sorenna';
