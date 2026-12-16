@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { emptySave,migrate } from '../src/game/systems/save.ts';
 import { Bag } from '../src/game/systems/craft.ts';
 import { trade,tempered,counter } from '../src/game/systems/havens.ts';
-import { contracts,lamps,stock,tools } from '../src/game/data/havens.ts';
+import { contracts,lamps,stock,tools,works,workFlag } from '../src/game/data/havens.ts';
 import { districts,HAVENS,services,havens,rooms,roomId } from '../src/game/world/havens.ts';
 import { unlocked } from '../src/game/world/vesper.ts';
 import { STAR_FLAGS } from '../src/game/data/stjernheim.ts';
@@ -71,18 +71,22 @@ test('contracts recognise old discoveries and pay once across lodges and reloads
   assert.equal(lamps('hartgate',s.progress.flags),3);
 });
 
-test('smith stamps survive outfit changes and do not charge for repeats or unavailable stock',()=>{
+test('every smith’s work survives outfit changes and none charges for repeats or unavailable stock',()=>{
   const s=emptySave(),bag=new Bag();
-  s.character.souls=1000;
+  s.character.souls=40000;
   trade('vigil','smith','stamp',s,bag);
-  assert.equal(s.character.souls,1000);
+  assert.equal(s.character.souls,40000);
   Object.assign(s.progress.flags,{guardian:true,maera:true,sorenna:true});
   for(const h of HAVENS){
     for(const service of services)assert.ok(counter(h,service,s,bag).includes(districts[h].name));
-    trade(h,'smith','stamp',s,bag);
-    const paid:number=s.character.souls;
-    trade(h,'smith','stamp',s,bag);
-    assert.equal(s.character.souls,paid);
+    assert.equal(works[h].length,5);
+    for(const w of works[h]){
+      const had:number=s.character.souls;
+      trade(h,'smith',w.id,s,bag);
+      assert.equal(s.character.souls,had-w.cost,w.name);
+      trade(h,'smith',w.id,s,bag);
+      assert.equal(s.character.souls,had-w.cost,w.name+' is bought once');
+    }
     const [pick]=tools[h];
     trade(h,'smith',pick,s,bag);
     assert.equal(bag.count(pick),1);
@@ -93,7 +97,14 @@ test('smith stamps survive outfit changes and do not charge for repeats or unava
     }
   }
   const stats=tempered({hearts:0,blade:0,speed:0,haste:0},migrate(JSON.parse(JSON.stringify(s))));
-  assert.deepEqual(stats,{hearts:1,blade:1,speed:4,haste:5});
+  assert.deepEqual(stats,{hearts:6,blade:1,speed:18,haste:21,forge:{opener:2,finisher:2,magic:1,shield:30,dash:10}});
+  const all=Object.values(works).flat();
+  assert.equal(all.length,20);
+  assert.ok(all.every(w=>w.cost>=250),'dear, every one');
+  assert.equal(new Set(HAVENS.flatMap(h=>works[h].map(w=>workFlag(h,w)))).size,20);
+  // A stamp paid for before there were works is still worn.
+  const worn=emptySave();worn.progress.flags['forge.vigil']=true;
+  assert.equal(tempered({hearts:0,blade:0,speed:0,haste:0},worn).blade,1);
   const balance=s.character.souls;
   bag.add('stick',bag.room('stick')-1);
   trade('hartgate','market','stick',s,bag);
@@ -122,4 +133,29 @@ test('each smith swing rises above the head and strikes the metal on the first s
     assert.equal(hammer(f+1).headY,hammer(f).headY);
     assert.ok(hammer(f+4).headY<hammer(f).headY);
   }
+});
+
+import { relicsFor } from '../src/game/systems/havens.ts';
+import { ALL_RELICS, RELIC_PRICES } from '../src/game/data/relics.ts';
+import { VIGILS, vigilIds, seal } from '../src/game/data/vigils.ts';
+import { bonusPoints } from '../src/game/systems/growth.ts';
+
+test('relics are bought, dear, once; a road’s own only in its town and once its seals are broken',()=>{
+  assert.deepEqual(Object.keys(RELIC_PRICES).sort(),Object.keys(ALL_RELICS).sort());
+  for(const p of Object.values(RELIC_PRICES))assert.ok(p>600);
+  const s=emptySave(),bag=new Bag();
+  s.character.souls=RELIC_PRICES.emberheart-1;
+  trade('hartgate','market','emberheart',s,bag);
+  assert.deepEqual(s.character.relics,[],'one soul short');
+  s.character.souls=RELIC_PRICES.emberheart*2;
+  trade('hartgate','market','emberheart',s,bag);
+  trade('hartgate','market','emberheart',s,bag);
+  assert.deepEqual(s.character.relics,['emberheart']);
+  assert.equal(s.character.souls,RELIC_PRICES.emberheart);
+  const road=VIGILS.charnel;
+  assert.ok(!relicsFor('hartgate',s.progress.flags).includes(road.relic));
+  for(const c of road.guards)s.progress.flags[seal('charnel',c)]=true;
+  assert.ok(relicsFor('hartgate',s.progress.flags).includes(road.relic));
+  assert.equal(bonusPoints(s),1,'the road’s skill point does not wait for the relic');
+  for(const id of vigilIds)if(VIGILS[id].haven!=='hartgate')assert.ok(!relicsFor('hartgate',s.progress.flags).includes(VIGILS[id].relic));
 });
