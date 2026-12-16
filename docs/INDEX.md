@@ -50,6 +50,7 @@ during each milestone, and what to look up only when needed. Every session also 
 | --- | --- |
 | [The Far Road's music](features/T-139-far-road-music.md) | The songs of the five far lands, their bosses and the pause menu, and the pause screen's blur |
 | [The East Road rebuilt](features/T-142-east-road-delves.md) | The road's ruins, ordeals, delves and secret levels, the wretches and wardens, and the prices, rests, drops and blows since T-142 |
+| [The online test](features/T-143-online-test.md) | Playing together: rooms, codes, who keeps the foes, what is shared, and the test's own Windows program |
 | [The Far Road](features/T-138-far-road.md) | The five lands and bosses past the Hollow Crown, their rites, watchfires and the road's rising boss health |
 | [The keeper roads](features/T-137-keeper-roads.md) | Four realm approaches, seals, combat patterns, caches, shortcuts and rewards |
 | [WORLD_BUILDING.md](design/WORLD_BUILDING.md) | World structure, how places connect, the atlas of existing areas |
