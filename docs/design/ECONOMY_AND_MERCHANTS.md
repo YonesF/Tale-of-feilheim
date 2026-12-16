@@ -9,7 +9,7 @@ Single source of truth for currencies, sources and sinks, merchants and services
   0.45 s (`DROPS.pickup` in `src/game/data/drops.ts`). They are stored in `save.character.souls` and written by
   `SaveManager` on a 1 s debounce (flushed immediately on area change, exit and page hide; T-003). They are kept on
   death. The HUD shows the count.
-- **Capes, armour and respecs.** In the bag a missing Common armour piece costs 35 souls and an Uncommon one 95; rarer
+- **Capes, armour and respecs.** In the bag a missing Common armour piece costs 180 souls and an Uncommon one 480 (T-142); rarer
   pieces are only found (T-107). A respec at a shrine also costs souls (T-076). The Cloakwright's stall in Feilheim sells five capes for 30–220 souls (T-046,
   D-038); a cape bought is kept for good, even through a New game. R-P4 is still only
   partly met.
@@ -19,7 +19,8 @@ Single source of truth for currencies, sources and sinks, merchants and services
   - **Aurelheim:** 6 Swordsmen, 2 Sentinels, 3 Archers, the Champion and the keepsake chest give 62 souls.
 - **Farming:** foes respawn on every area entry and every respawn, so souls can be farmed without limit. Farming remains a tuning risk.
 - **[Gate towns](../features/T-113-gate-towns.md).** Four markets sell materials and stations.
-  Smiths offer permanent tempering and picks. Nine contracts pay souls once each.
+  They are also the only source of relics, 650–2,000 souls (T-142). Smiths offer five permanent works each, 250–3,200
+  souls, and picks. Nine contracts pay souls once each.
 
 ## Proposed economy `[PROPOSED]` (D-011)
 
