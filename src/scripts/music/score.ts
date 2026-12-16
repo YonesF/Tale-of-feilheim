@@ -9,7 +9,10 @@
  *   a `!` after a token plays it louder, a `?` softer.
  */
 
-export type TrackId = 'inventory' | 'tavern' | 'feilheim' | 'feilheim-below' | 'vesperfen' | 'stjernheim';
+/** The Far Road's lands (T-139), and the horrors who wait in them: a song each. */
+export type LandTrack = 'shore' | 'gallowmarch' | 'nave' | 'orchard' | 'dark';
+export type HorrorTrack = 'bride' | 'gallows' | 'choir' | 'marrow' | 'god';
+export type TrackId = 'inventory' | 'pause' | 'tavern' | 'feilheim' | 'feilheim-below' | 'vesperfen' | 'stjernheim' | LandTrack | HorrorTrack;
 
 export type Instrument =
   | 'cittern'
@@ -26,7 +29,19 @@ export type Instrument =
   | 'bell'
   | 'drip'
   | 'drum'
-  | 'tambour';
+  | 'tambour'
+  // T-139: two voices that hum with closed lips (never a word), and what the Far Road and the pause menu play on.
+  | 'hum'
+  | 'chant'
+  | 'organ'
+  | 'horn'
+  | 'bite'
+  | 'glass'
+  | 'box'
+  | 'pad'
+  | 'keys'
+  | 'taiko'
+  | 'anvil';
 
 export interface Voice {
   inst: Instrument;
@@ -36,6 +51,8 @@ export interface Voice {
   pan?: number;
   /** Octaves to move every note by. */
   octave?: number;
+  /** Silent until the fight is this hot: a boss's rages bring in the voices that wait (T-139). */
+  heat?: number;
   /** Section name → tokens. A section the voice leaves out is silent for it. */
   parts: Record<string, string>;
 }
@@ -145,15 +162,20 @@ export function stepTime(c: Compiled, step: number): number {
  * The song for a place in the game: Realm I (Feilheim, its town, rooms and the Wildlands) has its
  * theme, and the same theme from below in the crypt, the Undercroft and the well; Realm II has Vesperfen's
  * and Realm III Stjernheim's.
- * Aurelheim keeps the score it already has (AurelheimAudio), and a boss fight has no theme under it.
+ * Aurelheim keeps the score it already has (AurelheimAudio), and an arena's boss fight has no theme under it.
+ * On the Far Road each land has its own song, and the horror being fought there brings its own in place of it.
  */
-export function trackFor(areaId: string, theme: string, bossFight: boolean): TrackId | null {
+export function trackFor(areaId: string, theme: string, bossFight: boolean, far: { land?: string | null; horror?: HorrorTrack | null } = {}): TrackId | null {
   if (bossFight || areaId === 'aurelheim') return null;
+  if (areaId === 'wilds') return far.horror ?? LANDS[far.land ?? ''] ?? 'feilheim';
   if (areaId === 'vesper') return 'vesperfen';
   if (areaId === 'stjernheim') return 'stjernheim';
   if (theme === 'crypt' || theme === 'cave') return 'feilheim-below';
   return 'feilheim';
 }
+
+/** The Wildlands' biome letters (world/wilds.ts) that have a song of their own. */
+const LANDS: Readonly<Record<string, LandTrack>> = { d: 'shore', g: 'gallowmarch', n: 'nave', a: 'orchard', e: 'dark' };
 
 /** A chord's tones as one token: `chord('D3', [0, 3, 7])` → `D3+F3+A3`. */
 export function chord(root: string, intervals: readonly number[]): string {
