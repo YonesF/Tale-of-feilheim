@@ -115,12 +115,13 @@ checks: [T-046](../features/T-046-capes.md).
 
 ### The class skill (T-048, D-039)
 
-- **HUD chip (`.g-skill`):** after the hearts, in areas with foes: the skill's 12 × 12 icon at 2×, its key on the
+- **Ability slots (`.g-skill` in `.g-dock`, T-141):** centred along the bottom in every area, with the hotbar beside
+  them where it shows; interaction hints and boss bars sit above. Each holds the 12 × 12 icon at 3×, its key on the
   device used last (`R`, or `LB` on a gamepad; none on touch), and a shade that drains from the top over the
   5 s cooldown. Its `aria-label` reads "Rising Arc ready (R)" or "Rising Arc recharging".
 - **Slot 2 (T-077):** a second chip after the first (`.g-skill[data-slot="2"]`), the same shape, with `Q` (`RB` on a
-  gamepad); hidden while slot 2 is empty. Each chip drains over its own skill's or ability's cooldown.
-- **Touch:** a Skill pad named after the skill (Arc, Step, Bolt, Bash) sits left of Strike; it dims while the skill
+  gamepad); while empty it keeps its place and its key. Each chip drains over its own skill's or ability's cooldown.
+- **Touch:** the touch buttons stand in for the slots. A Skill pad named after the skill (Arc, Step, Bolt, Bash) sits left of Strike; it dims while the skill
   recharges. The actions are a 3 × 2 grid; below 420 px wide the pads shrink so the walk pad and the actions fit.
   Slot 2's pad, named after what it holds (Gyre, Shade, Pillar, Bell, or a class skill), takes the free top-left cell
   above Skill and is hidden while slot 2 is empty (T-077).
