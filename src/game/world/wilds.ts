@@ -18,6 +18,7 @@
 import { DREADS, DREAD_SITES } from '../data/dreads.ts';
 import { HORRORS, HORROR_SITES, WATCHFIRES } from '../data/horrors.ts';
 import { ROAD_BOSSES } from '../data/road.ts';
+import { WAYSTONES, waySpawn, type Land } from '../data/waystones.ts';
 import { doorSpawns, raise, RUIN_EASE, RUIN_EDGE, siteRuins } from './ruins.ts';
 import { delve } from '../data/delves.ts';
 import { Grid, WORLD_SEED, fbm, hash32, rand01 } from './paint.ts';
@@ -309,14 +310,24 @@ export function wilds(): AreaDef {
     entities.push({ kind: 'shrine', ...on(c), sprite: 'prop.shrine', id: f.id, name: f.name, verb: 'Rest' });
     return { id: f.id, col: c };
   });
+  // A waystone a few steps into each land (T-144), on the first level spot clear of ruins and fires.
+  const ways = BIOMES.map((b, i) => {
+    for (let c = b.from + (i ? 7 : 22); ; c++) {
+      if (top[c - 1] !== top[c] || top[c + 1] !== top[c] || g.at(c, top[c] - 1) !== '.' || inRuin(c, 4) || fires.some((f) => Math.abs(f.col - c) < 8)) continue;
+      const land = b.id as Land;
+      entities.push({ kind: 'tablet', ...on(c), id: waySpawn(land), sprite: 'way.stone', name: WAYSTONES[land].name, verb: 'Wake', back: true, glow: [46, 0.7] });
+      return { id: waySpawn(land), col: c };
+    }
+  });
+  const byWay = (c: number, pad: number) => ways.some((w) => Math.abs(w.col - c) < pad);
   let clear = 0;
   for (let c = 5120 + 14; c < COLS - 22; c++) {
     if (g.at(c, top[c] - 1) !== '.') continue;
-    if (fires.some((f) => Math.abs(f.col - c) < 6) || inRuin(c, 5)) continue;
+    if (fires.some((f) => Math.abs(f.col - c) < 6) || byWay(c, 4) || inRuin(c, 5)) continue;
     const b = biomeAt(c).id;
     const level = top[c - 1] === top[c] && top[c + 1] === top[c];
     const roll = rand01(WORLD_SEED, c, 0, SALT.decor);
-    const big = c >= clear && level && !inArena(c) ? FAR[b].find((p) => roll < p[0]) : undefined;
+    const big = c >= clear && level && !inArena(c) && !byWay(c, 9) ? FAR[b].find((p) => roll < p[0]) : undefined;
     if (big) {
       entities.push({ kind: 'decor', ...on(c), sprite: big[1], back: true, ...(big[2] ? { glow: [big[2], 0.75] as [number, number] } : {}) });
       clear = c + big[3];
@@ -330,7 +341,7 @@ export function wilds(): AreaDef {
   const GATE: Record<string, string> = { d: 'far.steeple', g: 'far.gallows', n: 'far.window', a: 'far.blossom', e: 'far.obelisk' };
   for (const a of ARENAS) for (const s of [-1, 1]) entities.push({ kind: 'decor', ...on(a.col + s * (ARENA - 1)), sprite: GATE[a.biome], back: true, glow: [56, 0.9] });
   for (let c = 26; c < 5120; c++) {
-    if (g.at(c, top[c] - 1) !== '.' || inRuin(c, 2) || fires.some((f) => Math.abs(f.col - c) < 4)) continue;
+    if (g.at(c, top[c] - 1) !== '.' || inRuin(c, 2) || fires.some((f) => Math.abs(f.col - c) < 4) || byWay(c, 3)) continue;
     const b = biomeAt(c).id;
     const roll = rand01(WORLD_SEED, c, 0, SALT.decor);
     const level = top[c - 1] === top[c] && top[c + 1] === top[c];
@@ -456,7 +467,7 @@ export function wilds(): AreaDef {
       const c = c0 + ((start + k) % span);
       if (c >= COLS - 16 || nearBorder(c) || !levelAt(c, 1) || inRuin(c, 8)) continue;
       if (foes.length && c - foes[foes.length - 1] < FOE_GAP) continue;
-      if (sites.some((x) => Math.abs(x - c) < SITE_CLEAR) || fires.some((f) => Math.abs(f.col - c) < 14)) continue;
+      if (sites.some((x) => Math.abs(x - c) < SITE_CLEAR) || fires.some((f) => Math.abs(f.col - c) < 14) || byWay(c, 12)) continue;
       const here = biomeAt(c);
       const kinds = here.foes;
       foes.push(c);
@@ -487,8 +498,8 @@ export function wilds(): AreaDef {
     theme: 'kingdom',
     editable: true,
     entities,
-    spawns: { west: px(7), ...Object.fromEntries(fires.map((f) => [f.id, px(f.col - 2)])), ...Object.fromEntries(Object.entries(doors).map(([k, [c]]) => [k, px(c)])) },
-    spawnRows: { ...Object.fromEntries(Object.entries(doors).map(([k, [, r]]) => [k, r])), west: top[7] - 2, ...Object.fromEntries(fires.map((f) => [f.id, top[f.col - 2] - 2])) },
+    spawns: { west: px(7), ...Object.fromEntries([...fires, ...ways].map((f) => [f.id, px(f.col - 2)])), ...Object.fromEntries(Object.entries(doors).map(([k, [c]]) => [k, px(c)])) },
+    spawnRows: { ...Object.fromEntries(Object.entries(doors).map(([k, [, r]]) => [k, r])), west: top[7] - 2, ...Object.fromEntries([...fires, ...ways].map((f) => [f.id, top[f.col - 2] - 2])) },
     skyRow: WILDS_SURFACE,
     horizon: top,
     biomes,
