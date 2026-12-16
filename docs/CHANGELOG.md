@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-16 · The East Road rebuilt, and a harder economy (T-142, D-120)
+
+- The East Road has [33 ruins to climb, cross and plunder](features/T-142-east-road-delves.md), twelve cursed stones with wave fights, six dungeons that come out further east, and three secret levels.
+- Five new foes and four wardens, sculpted and animated from scratch.
+- Relics are bought for 650–2,000 souls at the gate towns' markets and come from nowhere else. Chests and bosses that gave one pay souls.
+- Five works at each smith instead of one, 250–3,200 souls.
+- Foes hit for one, two or three hearts by their weight.
+- Far fewer places to rest (12 instead of 27), rarer flasks, and armour from chests and bosses only now and then.
+- The balance baseline was retaken: blows cost more, and the fewer objects in the crypt and Aurelheim shift its seeded numbers. Movement, blade and dash did not change.
+- Type check, build, 753 tests, 15 browser checks, the performance run and the balance comparison passed. Not yet played through by a person.
+
 ## 2026-12-16 · Abilities along the bottom, everywhere (T-141)
 
 - The two ability slots (R and Q) moved from the top-left plate to the bottom of the screen, larger, and show in every area, towns and rooms included. An empty Q slot keeps its place.
