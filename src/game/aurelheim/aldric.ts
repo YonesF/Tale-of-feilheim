@@ -57,6 +57,8 @@ export class KingAldric extends Foe {
 
   /** Fires once when entering Phase II ("Enough." dialogue + music shift). */
   onPhase2: (() => void) | null = null;
+  /** In the Colosseum (T-146) he waits as long as it takes: nobody outlasts him by running. */
+  patient = false;
   /**
    * Fires once when the final judgment begins: `earned` when the player's blows forced
    * it (the skilled path), false when his Phase II patience ran out.
@@ -88,6 +90,11 @@ export class KingAldric extends Foe {
 
   beginBattle(): void {
     if (this.state === 'waiting') this.set('idle');
+  }
+
+  /** The Colosseum rouses its champions all alike (T-146). */
+  wake(): void {
+    this.beginBattle();
   }
 
   /** Called by the Cinematic Defeat Sequence so Aldric walks calmly to stand over the fallen player. */
@@ -207,6 +214,7 @@ export class KingAldric extends Foe {
     const crimson = this.bossPhase >= 2;
     let vx = 0;
 
+    if (this.patient) this.elapsedFight = this.phase2Elapsed = 0;
     if (w.playerActive && this.state !== 'phase2Shift' && this.state !== 'finalCast') {
       this.elapsedFight += dt;
       // Defensive-play safety net: if player stalls cleanly for 42s in Phase I, reveal Phase II so fight always progresses
