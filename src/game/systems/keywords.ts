@@ -286,7 +286,7 @@ export class TreeEffects {
         s.t += sdt;
         if (s.t >= (s.n + 1) * b.interval) {
           s.n++;
-          f.hit(capped(f, b.damage), 0, world);
+          f.hit(capped(f, b.damage) / f.vigor, 0, world);
           if (f.x >= viewL && f.x <= viewR) this.host.emit(f.x + (Math.random() - 0.5) * 6, f.y - 18, 0, -24, 0.7, FLAME[1], 1, 0);
           if (f.dead) this.emberKill(f, foes);
         }
