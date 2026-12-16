@@ -6,6 +6,7 @@
  *   I  illusory wall (drawn like stone, but you can walk through it)
  */
 import { havens, rooms } from './havens.ts';
+import { vigil } from './vigils.ts';
 import { vesper } from './vesper.ts';
 import { stjernheim } from './stjernheim.ts';
 import { journeySorted } from '../../content/journey.ts';
@@ -291,5 +292,7 @@ function guild(): AreaDef {
 }
 
 export function buildWorld(): Record<Exclude<AreaId, 'aurelheim'>, AreaDef> {
-  return { ...rooms, ...havens, vesper: vesper(), stjernheim: stjernheim(), kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: undercroft(), wilds: wilds() };
+  return { ...rooms, ...havens,
+    charnel: vigil('charnel'), soundings: vigil('soundings'), orbits: vigil('orbits'), eclipse: vigil('eclipse'),
+    vesper: vesper(), stjernheim: stjernheim(), kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: undercroft(), wilds: wilds() };
 }
