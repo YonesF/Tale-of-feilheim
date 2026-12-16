@@ -300,7 +300,8 @@ export class Hud {
     this.hearts.classList.add('is-hurt');
   }
 
-  showBoss(name: string, frac: number, style: 'guardian' | 'aldric1' | 'aldric2' = 'guardian'): void {
+  showBoss(name: string, frac: number, style: 'guardian' | 'aldric1' | 'aldric2' = 'guardian', high = false): void {
+    this.boss.classList.toggle('is-high', high);
     if (this.boss.hidden) {
       this.boss.hidden = false;
       this.bossName.textContent = name;
