@@ -28,6 +28,7 @@ export class Singer extends Foe {
   constructor(kind: Kind, x: number, y: number, rng: Rng) {
     super(x, y, rng, D.hp[kind], kind === 'maera' ? 'sealed' : 'seek');
     this.kind = kind;
+    this.damage = D.damage[kind];
   }
   override get isBoss() {
     return this.kind === 'maera';
