@@ -91,7 +91,7 @@ test('stats: Keen Edge, Stout Heart, Fleet Foot, Kindled Will, Second Wind and t
 });
 
 test('the boss cap: one hit deals at most 3 to a boss, integer damage everywhere', () => {
-  const boss = { isBoss: true } as Foe;
+  const boss = { isBoss: true, vigor: 1 } as Foe;
   const foe = { isBoss: false } as Foe;
   assert.equal(capped(boss, 9), TREE_RULES.bossHitCap);
   assert.equal(capped(boss, 2), 2);
