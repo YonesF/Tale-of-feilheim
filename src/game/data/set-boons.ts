@@ -22,6 +22,10 @@ export interface Boon {
   power?:Power;
 }
 export const BOONS: Record<string,Boon> = {
+  vestry: {name:'Burial Hymn', finisher:1, speed:4},
+  wake: {name:'Second Tide', dash:12, shield:35},
+  equinox: {name:'Midnight Sun', magic:1, haste:9},
+  votive: {name:'Crownless Oath', hearts:1, opener:1, shield:45},
   watch: {name:'First Watch', opener:1},
   reed: {name:'Fleetfoot', speed:5},
   cinder: {name:'Banked Coals', haste:5},
