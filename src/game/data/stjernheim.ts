@@ -18,6 +18,8 @@ export const STAR_FLAGS = deepFreeze({
 /** Every foe warns before it hurts (`warn`) and stands open after (`rest`). */
 export const STARS = deepFreeze({
   hp: { sentry: 5, acolyte: 4, lensbearer: 4, cometling: 2, umbral: 5, prismknight: 8, starfall: 1, wanderstar: 3 },
+  /** Hearts a blow costs, by weight; an elite's costs one more (T-142). */
+  damage: { sentry: 2, acolyte: 1, lensbearer: 1, cometling: 1, umbral: 2, prismknight: 2, starfall: 2, wanderstar: 1 },
   /** An elite has this many times the health, pays this many times the souls, and follows one attack with another. */
   elite: { hp: 2, souls: 3, flask: 0.6, link: 0.3 },
   souls: { sentry: 7, acolyte: 7, lensbearer: 7, cometling: 4, umbral: 8, prismknight: 12, starfall: 0, wanderstar: 30 },
@@ -56,6 +58,9 @@ export const STARS = deepFreeze({
 /** Sorenna, who keeps the stopped sky. */
 export const SORENNA = deepFreeze({
   hp: 66,
+  /** Hearts a blow of hers costs; her dive and the eclipse cost `great` (T-142). */
+  damage: 2,
+  great: 3,
   /** Health shares at which the sky turns (a guarded pause, all attacks cleared). */
   turns: [0.68, 0.34],
   wake: 1.9,
