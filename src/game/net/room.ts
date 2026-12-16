@@ -41,7 +41,7 @@ export type Handler = (type: string, data: unknown, from: number) => void;
 
 const clean = (v: unknown): PlayerInfo => {
   const i = (v && typeof v === 'object' ? v : {}) as Partial<PlayerInfo>;
-  const name = typeof i.name === 'string' ? i.name.replace(/[^\p{L}\p{N} .'’-]/gu, '').trim().slice(0, 16) : '';
+  const name = typeof i.name === 'string' ? i.name.replace(/[^\p{L}\p{N} .'’-]/gu, '').trim().slice(0, 18) : '';
   return { name: name || 'Wanderer', look: i.look ?? null, armor: i.armor ?? null };
 };
 
