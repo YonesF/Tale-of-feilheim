@@ -14,7 +14,8 @@
  * Everything above "The live display of this page" is pure, so Node tests import it without a browser.
  */
 import { desktop } from './desktop.ts';
-import { RESOLUTIONS, getSettings, onSettingsChange, updateSettings, type Resolution } from './settings.ts';
+import { RESOLUTIONS, ZOOMS, getSettings, onSettingsChange, updateSettings, type Resolution, type Zoom } from './settings.ts';
+import { zoomSteps } from '../game/engine/view.ts';
 
 export const RESOLUTION_LABELS: Record<Resolution, string> = {
   auto: 'Auto',
@@ -22,6 +23,8 @@ export const RESOLUTION_LABELS: Record<Resolution, string> = {
   '1600x900': '1600 × 900',
   '1920x1080': '1920 × 1080',
 };
+
+export const ZOOM_LABELS: Record<Zoom, string> = { normal: 'Normal', far: 'Far', farthest: 'Farthest' };
 
 /** The size of a fixed resolution in pixels (the frame's CSS pixels); null for Auto. */
 export function resolutionSize(res: Resolution): { w: number; h: number } | null {
@@ -86,6 +89,8 @@ export function zoomMeasuresInWindowPixels(measured: number): boolean {
 export interface ScreenOptions {
   fullscreen: FullscreenState;
   resolution: boolean;
+  /** The camera distances that differ on this screen (T-147); a single one is not offered. */
+  zooms?: readonly Zoom[];
 }
 
 // ── The live display of this page ──────────────────────────────────────
@@ -115,7 +120,12 @@ export function fullscreenState(): FullscreenState {
 }
 
 export function screenOptions(): ScreenOptions {
-  return { fullscreen: fullscreenState(), resolution: resolutionOffered() };
+  if (typeof window === 'undefined') return { fullscreen: fullscreenState(), resolution: resolutionOffered() };
+  const size = resolutionSize(activeResolution());
+  const dpr = size ? 1 : Math.min(window.devicePixelRatio || 1, 3);
+  const w = (size?.w ?? window.innerWidth) * dpr;
+  const h = (size?.h ?? window.innerHeight) * dpr;
+  return { fullscreen: fullscreenState(), resolution: resolutionOffered(), zooms: zoomSteps(w, h, h > w * 1.15) };
 }
 
 /**
@@ -173,6 +183,10 @@ export function applyDisplayChange({ name, value }: { name: string; value: unkno
   }
   if (name === 'resolution' && RESOLUTIONS.includes(value as Resolution)) {
     updateSettings((d) => void (d.resolution = value as Resolution));
+    return true;
+  }
+  if (name === 'zoom' && ZOOMS.includes(value as Zoom)) {
+    updateSettings((d) => void (d.zoom = value as Zoom));
     return true;
   }
   return false;
