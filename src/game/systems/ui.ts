@@ -296,6 +296,25 @@ export class GameUI {
     }
   }
 
+  /**
+   * The other players on the compass (T-144). One beyond the stretch it shows waits at that end, so you can always tell
+   * which way to go to them.
+   */
+  setMinimapFriends(friends: readonly { name: string; color: string; col: number }[]): void {
+    const track = this.mmPlayer.parentElement!;
+    const tags = [...track.querySelectorAll<HTMLElement>('.g-mm-friend')];
+    for (const extra of tags.splice(friends.length)) extra.remove();
+    const from = Math.max(0, Math.min(this.mmCols - this.mmSpan, this.mmCol - this.mmSpan / 2));
+    friends.forEach((f, i) => {
+      const el = tags[i] ?? track.appendChild(document.createElement('i'));
+      const at = (f.col - from) / this.mmSpan;
+      el.className = `g-mm-friend${at < 0 ? ' is-west' : at > 1 ? ' is-east' : ''}`;
+      el.style.left = `${Math.max(0, Math.min(1, at)) * 100}%`;
+      el.style.setProperty('--who', f.color);
+      el.title = f.name;
+    });
+  }
+
   setMinimapPlayer(col: number): void {
     // Half-column precision retains the centre of a tile, even on the long East Road.
     const next = Math.max(0, Math.min(this.mmCols, Math.round(col * 2) / 2));
@@ -417,8 +436,11 @@ export class GameUI {
     return !this.panel.hidden;
   }
 
+  /** While true the open panel asks for an answer and cannot be closed (the Colosseum's cards, T-148). */
+  locked = false;
+
   closePanel(): void {
-    if (this.panel.hidden) return;
+    if (this.panel.hidden || this.locked) return;
     this.panel.hidden = true;
     this.panelBody.innerHTML = '';
     this.panelFoot.innerHTML = '';
