@@ -134,6 +134,8 @@ function kingdom(): AreaDef {
     { kind: 'decor', ...at(93), sprite: 'prop.barrel' },
     // The Cloakwright's stall (T-046, D-038): capes for souls.
     { kind: 'stall', ...at(96), sprite: 'prop.capestall', name: 'The Cloakwright', verb: 'Browse capes', back: true },
+    // The East Road (T-069): out of the town into the Wildlands. Beside the Cloakwright since T-140.
+    { kind: 'door', ...at(102), sprite: 'prop.gate', to: { area: 'wilds', spawn: 'west' }, verb: 'Travel', name: 'The East Road', back: true },
     { kind: 'sign', ...at(99), sprite: 'prop.signpost', name: 'Signpost', verb: 'Read', lines: [TOWN.roadSign] },
     { kind: 'trigger', x: px(101), y: gy(101), title: 'The Forgotten Road', subtitle: TOWN.subtitles.road },
     // The road: one milestone per journey entry, oldest first.
@@ -170,8 +172,6 @@ function kingdom(): AreaDef {
     { kind: 'bonfire', ...at(184), panel: { kind: 'contact' }, verb: 'Rest' },
     { kind: 'sign', ...at(190), sprite: 'prop.signpost', name: 'Signpost', verb: 'Read', lines: [TOWN.eastSign] },
     { kind: 'decor', ...at(195), sprite: 'prop.cross' },
-    // The East Road (T-069): out of the town into the Wildlands.
-    { kind: 'door', ...at(197), sprite: 'prop.gate', to: { area: 'wilds', spawn: 'west' }, verb: 'Travel', name: 'The East Road' },
   ];
 
   return {
@@ -195,7 +195,7 @@ function kingdom(): AreaDef {
       road: px(103),
       bonfire: px(181),
       well: px(50),
-      east: px(194),
+      east: px(101),
     },
     landmarks: [
       { label: 'Awakening', x: px(11) },
@@ -205,9 +205,10 @@ function kingdom(): AreaDef {
       { label: 'Library', x: px(66) },
       { label: 'Guild', x: px(75) },
       { label: 'Smith', x: px(87) },
-      { label: 'Road', x: px(105) },
+      { label: 'East Road', x: px(102) },
+      // Along the road, not at its start: the gate's glyph stands there.
+      { label: 'Road', x: px(120) },
       { label: 'Bonfire', x: px(184) },
-      { label: 'East Road', x: px(197) },
     ],
   };
 }
