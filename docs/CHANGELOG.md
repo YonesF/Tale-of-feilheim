@@ -1,5 +1,34 @@
 # Changelog
 
+## 2026-12-16 · Abilities along the bottom, everywhere (T-141)
+
+- The two ability slots (R and Q) moved from the top-left plate to the bottom of the screen, larger, and show in every area, towns and rooms included. An empty Q slot keeps its place.
+- Interaction hints and boss bars sit above them, so the hotbar no longer covers the hints in the Wildlands and the Undercroft.
+- On touch screens the existing ability buttons stay as they were.
+
+## 2026-12-16 · Hearts on the East Road, and its gate in town (T-140)
+
+- Health and skill cooldowns now show on the East Road. They were hidden along its whole length.
+- The gate to the East Road stands beside the Cloakwright instead of at the far end of the Forgotten Road; coming home lands there too. The signposts, compass and map follow.
+- The balance baseline changed only in five snapshots of the town's objects (`areaTrace.builds.kingdom`, `renderTrace.entitiesAndCulling` 3–6).
+
+## 2026-12-16 · Music for the Far Road and the pause menu (T-139, D-119)
+
+- [Eleven original songs](features/T-139-far-road-music.md): one for each of the five far lands, an intense one for each of their bosses built on the same tune, and a calm one for the pause menu that remembers the town's theme. Voices hum; there are no words.
+- Boss songs gain more instruments each time the boss rages.
+- Pausing softly blurs and warms the frozen game and fades the HUD; the music you left returns at the same bar.
+- A far-off boss can no longer keep its health bar, camera and song after a sudden jump away.
+- Type check, build, 732 tests, 15 browser checks and the balance comparison passed. Not yet listened to by a person.
+
+## 2026-12-16 · The Far Road (T-138, D-118)
+
+- The East Road goes on past the Hollow Crown: [five lands](features/T-138-far-road.md), the Sunken Shore, the Gallowmarch, the Glass Nave, the Pale Orchard and the Last Dark.
+- Five fixed bosses, each harder than the last: the Drowned Bride, the Gallows King, the Choir of Glass, the Marrow Queen and the Devoured God, with sixteen attacks written from scratch on PixelFX core.
+- A watchfire before each boss: a rest, a place to return to, and fast travel once lit.
+- No boss on the road now has less health than one met before it. Rare bosses past column 2800 are tougher; the Briar Maw has 61 health (54) and the Eyeless Sun 70 (65).
+- The compass shows the stretch round the wanderer on very long roads. Boss names can now use P, Q and V.
+- Type check, build, 704 tests, 15 browser checks and the balance comparison passed. Not yet played through by a person.
+
 ## 2026-12-16 · The keeper roads (T-137, D-117)
 
 - Added [four realm approaches](features/T-137-keeper-roads.md), 408 columns, 18 keepers, five original PixelFX strikes, eight high chests, four watchfires and persistent shortcuts.
