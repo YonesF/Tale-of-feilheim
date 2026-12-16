@@ -969,6 +969,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
           reset({ relics, x: 120 });
           let dealt = 0;
           const target = {
+            vigor: 1,
             kind: 'skeleton',
             x: g.player.x + g.player.w / 2 + 12,
             y: g.player.y + g.player.h,
