@@ -6,6 +6,9 @@ Per-run boons: [ROGUELIKE_SYSTEMS.md](ROGUELIKE_SYSTEMS.md). Currency: [ECONOMY_
 
 ## Today `[IMPLEMENTED]`
 
+> Since T-142 all eight relics are bought at the gate towns' markets; the sources named below pay souls instead
+> ([T-142](../features/T-142-east-road-delves.md#economy-and-difficulty)).
+
 The lasting progression is **eight relics**, passive upgrades kept in the save (`relics`), and since T-075 **XP and
 levels** (below). Armour is worn in four slots
 ([T-107](../features/T-107-armor.md)), and skill points are spent in the skill tree (T-076). There are no attributes yet.
