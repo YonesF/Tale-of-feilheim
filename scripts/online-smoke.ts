@@ -1,0 +1,208 @@
+/**
+ * The online test with four real games (T-143): four headless browsers make a wanderer each, one opens a world, three
+ * join with its code over WebRTC, and they share foes, hits, an ordeal, digging, a dungeon and a farewell.
+ *
+ *   npm run online-smoke                 # its own introduction server, nothing leaves this computer
+ *   npm run online-smoke -- --real       # through the public servers the game uses
+ *   npm run online-smoke -- --shots DIR  # keeps a picture of each game
+ */
+import { createHash } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo, Socket } from 'node:net';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { sleep, withBrowserSession, type BrowserSession } from './lib/cdp.ts';
+
+const real = process.argv.includes('--real');
+const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
+const N = 4;
+
+/** An MQTT broker, as far as the game uses one: whoever listens at a topic gets what is posted to it. */
+function introducer(): Promise<Server> {
+  const here = new Map<string, Set<Socket>>();
+  const say = (s: Socket, body: Buffer) =>
+    s.write(Buffer.concat([body.length < 126 ? Buffer.from([0x82, body.length]) : Buffer.from([0x82, 126, body.length >> 8, body.length & 255]), body]));
+  const server = createServer();
+  server.on('upgrade', (req, socket: Socket) => {
+    const key = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Protocol: mqtt\r\nSec-WebSocket-Accept: ${key}\r\n\r\n`);
+    let held: Buffer = Buffer.alloc(0);
+    socket.on('data', (chunk: Buffer) => {
+      held = Buffer.concat([held, chunk]);
+      for (;;) {
+        if (held.length < 6) return;
+        let n = held[1]! & 127;
+        let at = 2;
+        if (n === 126) {
+          n = held.readUInt16BE(2);
+          at = 4;
+        }
+        if (held.length < at + 4 + n) return;
+        const mask = held.subarray(at, at + 4);
+        const p = Buffer.from(held.subarray(at + 4, at + 4 + n)).map((b, i) => b ^ mask[i & 3]!);
+        const op = held[0]! & 15;
+        held = held.subarray(at + 4 + n);
+        if (op === 8) return void socket.end();
+        let body = 1;
+        while (p[body]! & 128) body++;
+        body++;
+        const topic = (o: number) => Buffer.from(p.subarray(o + 2, o + 2 + ((p[o]! << 8) | p[o + 1]!))).toString();
+        if (p[0]! >> 4 === 1) say(socket, Buffer.from([0x20, 2, 0, 0]));
+        else if (p[0]! >> 4 === 8) {
+          const t = topic(body + 2);
+          here.set(t, (here.get(t) ?? new Set()).add(socket));
+          say(socket, Buffer.from([0x90, 3, 0, 1, 0]));
+        } else if (p[0]! >> 4 === 3) for (const s of here.get(topic(body)) ?? []) say(s, Buffer.from(p));
+      }
+    });
+    const gone = () => here.forEach((set) => set.delete(socket));
+    socket.on('close', gone);
+    socket.on('error', gone);
+  });
+  return new Promise((done) => server.listen(0, '127.0.0.1', () => done(server)));
+}
+
+const server = real ? null : await introducer();
+const address = server ? `?introducer=ws://127.0.0.1:${(server.address() as AddressInfo).port}` : '';
+
+/** Runs `fn` with `n` browsers open at once. */
+async function together(n: number, fn: (s: BrowserSession[]) => Promise<void>, open: BrowserSession[] = []): Promise<void> {
+  if (open.length === n) return fn(open);
+  return withBrowserSession(`feil-online-${open.length}-`, (s) => together(n, fn, [...open, s]));
+}
+
+let step = 0;
+const ok = (what: string) => console.log(`  [${++step}] ok  ${what}`);
+function must(cond: unknown, what: string): asserts cond {
+  if (!cond) throw new Error(what);
+}
+
+await together(N, async (games) => {
+  const [host, ...guests] = games;
+  const on = <T>(s: BrowserSession, code: string) => s.cdp.evaluate<T>(`(() => { const g = window.__game; ${code} })()`);
+  const all = <T>(code: string) => Promise.all(games.map((s) => on<T>(s, code)));
+  const until = (s: BrowserSession, expr: string, what: string, ms = 20_000) => s.waitFor(`(() => { const g = window.__game; return ${expr}; })()`, what, ms);
+
+  // A wanderer each, then the panel.
+  for (const s of games) {
+    await s.cdp.send('Page.navigate', { url: s.baseUrl + address });
+    await s.waitFor(`document.querySelector('[data-title-online]:not([hidden])')`, 'title');
+    await s.cdp.evaluate(`document.querySelector('[data-title-online]').click()`);
+    await s.waitFor(`document.querySelector('[data-creator-begin]:not(:disabled)')`, 'creator');
+    await s.cdp.evaluate(`document.querySelector('[data-creator-begin]').click()`);
+    await s.waitFor(`document.querySelector('[data-online-host]')`, 'online panel');
+  }
+  ok('each makes a wanderer and comes to the online panel');
+
+  await guests[0].cdp.evaluate(`(() => { const i = document.querySelector('[data-online-code]'); i.value = 'ZZZZZ'; document.querySelector('[data-online-join]').click(); })()`);
+  await guests[0].waitFor(`/No world answered/.test(document.querySelector('[data-online-says]').textContent)`, 'an unknown code is said to be one', 30_000);
+  ok('a wrong code is answered in words');
+
+  await host.cdp.evaluate(`document.querySelector('[data-online-host]').click()`);
+  await until(host, `g?.together?.room.code`, 'host in their world', 30_000);
+  const code = await on<string>(host, `return g.together.room.code`);
+  for (const s of guests) {
+    await s.waitFor(`!document.querySelector('[data-online-join]').disabled`, 'join ready');
+    await s.cdp.evaluate(`(() => { const i = document.querySelector('[data-online-code]'); i.value = ' ${code.toLowerCase()} '; i.dispatchEvent(new Event('input')); document.querySelector('[data-online-join]').click(); })()`);
+  }
+  for (const s of guests) await until(s, `g?.together`, 'guest in the world', 40_000);
+  for (const s of games) await until(s, `g.together.company.length === 3`, 'all four see each other');
+  ok(`four joined with code ${code} and see each other in the town`);
+
+  // Out on the road, beside a lone foe.
+  await on(host, `g.enter('wilds', 'west', false)`);
+  await until(host, `g.area.id === 'wilds' && g.together.keeps`, 'host keeps the road');
+  const foe = await on<{ x: number; y: number }>(host, `
+    const f = g.foes.find((f) => f.kind === 'hound' && f.x > 900 && !f.dead); g.combat.hp = 5;
+    g.player.x = f.x - 60; g.player.y = f.y - 24; return { x: f.x, y: f.y };`);
+  for (const s of guests) {
+    await until(s, `g.together.others.get(0).shot.area === 'wilds' && g.together.others.get(0).shot.x > 800`, 'the host is seen to go');
+    await on(s, `g.goTo(0)`);
+  }
+  for (const s of games) await until(s, `g.area.id === 'wilds' && g.together.company.length === 3`, 'all on the road');
+  for (const s of guests) await until(s, `g.foes.length > 100`, 'the host’s foes arrive');
+  const counts = await all<number>(`return g.foes.length`);
+  must(Math.max(...counts) - Math.min(...counts) <= 1, `foes: ${counts}`);
+  ok(`Go to a friend works, and all four have the same ${counts[0]} foes`);
+
+  // Four blades, one hound. The wanderers are made safe so only the foe can fall.
+  await all(`g.combat.hurtPlayer = () => undefined;`);
+  const where = await all<[number, number]>(`const f = g.foes.filter((f) => f.kind === 'hound').sort((a, b) => Math.abs(a.x - ${foe.x}) - Math.abs(b.x - ${foe.x}))[0]; return [Math.round(f.x), Math.round(f.y)];`);
+  must(where.every(([x]) => Math.abs(x - where[0][0]) < 40), `the hound stands at ${JSON.stringify(where)}`);
+  await all(`g.cam.x = g.player.x - g.r.w / 2; g.player.x += [0, 34, -30, 62][g.together.room.slot];`);
+  await sleep(1500);
+  if (shots) for (const [i, s] of games.entries()) {
+    const { data } = (await s.cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
+    writeFileSync(join(shots, `road-${i}.png`), Buffer.from(data, 'base64'));
+  }
+  const souls = await all<number>(`return g.save.character.souls`);
+  await on(guests[2], `
+    const f = g.foes.filter((f) => f.kind === 'hound').sort((a, b) => Math.abs(a.x - ${foe.x}) - Math.abs(b.x - ${foe.x}))[0];
+    window.__t = f; const t = setInterval(() => { if (f.dead) clearInterval(t); else f.hit(1, 1, g.api); }, 120);`);
+  await until(guests[2], `window.__t.dead`, 'a guest fells the hound');
+  for (const s of games) await until(s, `g.foes.filter((f) => f.kind === 'hound' && !f.dead && Math.abs(f.x - ${foe.x}) < 90).length === 0`, 'it falls for everyone');
+  await sleep(700);
+  const soulsLying = await all<number>(`return g.loot.pickups.filter((k) => k.kind === 'soul').length + g.save.character.souls`);
+  must(soulsLying.every((n, i) => n > souls[i]), `souls for each: ${souls} then ${soulsLying}`);
+  ok('a guest’s blade fells a foe for all four, and each gets souls');
+
+  // A blow of the keeper's foe on a guest.
+  await all(`delete g.combat.hurtPlayer;`);
+
+  // Panels do not stop the world.
+  await on(host, `g.openPause()`);
+  must(await host.cdp.evaluate<boolean>(`Boolean(document.querySelector('[data-go-to]')) && /${code}/.test(document.querySelector('.g-online').textContent)`), 'the pause menu shows the code and the friends');
+  const t0 = await on<number>(host, `return g.time`);
+  await sleep(1200);
+  const t1 = await on<number>(host, `return g.time`);
+  must(t1 > t0 + 0.2, `the world goes on under the host’s menu: ${t0} then ${t1}, loop ${await on(host, 'return g.loop.isRunning')}, hidden ${await on(host, 'return document.hidden')}, held ${await on(host, 'return g.feel.hitstop')}, frame ${await on(host, 'return JSON.stringify(g.perf)')}`);
+  if (shots) {
+    const { data } = (await host.cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
+    writeFileSync(join(shots, 'pause.png'), Buffer.from(data, 'base64'));
+  }
+  await on(host, `g.ui.closePanel()`);
+  ok('the pause menu shows the code, and the world goes on under it');
+
+  // Digging.
+  const dug = await on<[number, number]>(guests[0], `const c = Math.floor(g.player.x / 16) + 3; let r = 0; while (g.area.tiles[r][c] !== '#') r++; g.editTile(c, r, '.'); return [c, r];`);
+  for (const s of games) await until(s, `g.area.tiles[${dug[1]}][${dug[0]}] === '.' && g.grid.cells[${dug[1]} * g.area.cols + ${dug[0]}] === 0`, 'the hole is there for all');
+  ok('a tile dug by one is gone for all');
+
+  // An ordeal a guest begins.
+  await all(`const e = g.ents.find((e) => e.id?.startsWith('ordeal-')); g.player.x = e.x - 5; g.player.y = e.y - 24; g.combat.hp = g.maxHp;`);
+  await sleep(400);
+  await on(guests[1], `g.interact(g.ents.find((e) => e.id?.startsWith('ordeal-')))`);
+  await until(host, `g.ordeals.active`, 'the keeper runs the ordeal');
+  for (const s of games) await s.waitFor(`/ordeal/i.test(document.querySelector('.g-root, #adventure').textContent)`, 'the ordeal’s bar shows for all');
+  await all(`g.combat.hurtPlayer = () => undefined;`);
+  const before = await all<number>(`return g.save.character.souls`);
+  await on(guests[0], `const t = setInterval(() => { for (const f of g.foes) if (!f.dead && Math.abs(f.x - g.player.x) < 300) f.hit(9, 1, g.api); }, 250); window.__kill = t;`);
+  for (const [i, s] of games.entries()) await until(s, `g.save.character.souls >= ${before[i]} + 70`, 'everyone is paid', 40_000);
+  await on(guests[0], `clearInterval(window.__kill)`);
+  ok('a guest wakes a cursed stone, they win it together and all are paid');
+
+  // Down into a delve, and the keeper's farewell.
+  const slot = await on<number>(guests[0], `return g.together.room.slot`);
+  await on(guests[0], `g.enter('cellar', 'entry')`);
+  await until(guests[0], `g.area.id === 'cellar' && g.together.keeps && g.foes.length > 3`, 'a guest keeps the dungeon it enters first');
+  await until(guests[1], `g.together.others.get(${slot}).shot.area === 'cellar'`, 'the first is seen to go down');
+  await on(guests[1], `g.goTo(${slot})`);
+  await until(guests[1], `g.area.id === 'cellar' && !g.together.keeps && g.foes.length > 3`, 'the next one mirrors it');
+  await on(guests[0], `g.enter('crypt', 'entry')`);
+  await sleep(600);
+  must((await on<string>(guests[0], `return g.area.id`)) === 'cellar', 'the crypt is closed in the test');
+  await on(guests[0], `g.exit()`);
+  await until(guests[1], `g.together.keeps && g.foes.length > 3 && g.together.others.size === 2`, 'the one left there takes over');
+  for (const s of [host, guests[2]]) await until(s, `g.together.others.size === 2`, 'the leaver is gone from the list');
+  ok('a guest leaves a dungeon, and the one left takes over its foes');
+
+  const kept = await guests[0].cdp.evaluate<{ souls: number }>(`JSON.parse(localStorage.getItem('yf:adventure')).character`);
+  must(kept.souls === 0, `nothing was saved (souls ${kept.souls})`);
+  await on(host, `g.exit()`);
+  for (const s of [guests[1], guests[2]]) await s.waitFor(`!document.querySelector('[data-title]').hidden`, 'back at the title when the host leaves');
+  ok('nothing was saved, and the host leaving brings everyone to the title');
+  for (const s of games) s.assertNoErrors('the online test');
+});
+server?.close();
+console.log(`online smoke: ${step}/${step} passed${real ? ', through the public servers' : ''}`);
+process.exit(0);
