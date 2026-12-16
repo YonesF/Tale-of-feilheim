@@ -2,7 +2,7 @@ import { setGallery, armorSlots, armory, type ArmorView } from './armory.ts';
 import { armorBonus, type Armor } from '../data/armor.ts';
 import { FRAMES } from '../../generated/atlas.ts';
 import { CAPES, heroClass, type HeroLook } from '../data/looks.ts';
-import { RELICS, RELIC_IDS } from '../data/relics.ts';
+import { ALL_RELICS } from '../data/relics.ts';
 import { actionInfo, type ActionId } from '../data/abilities.ts';
 import { swingDamage, type Mods } from './mods.ts';
 import { esc } from './widgets.ts';
@@ -48,9 +48,9 @@ export function heroPanels(hero: BagHero, skillPage: boolean, heldIcon: string, 
   const cape = CAPES.find(c => c.id === look.cape)?.name ?? 'No cape';
   const cls = heroClass(look.cls);
   const gear = hero.forged ?? (hero.armor && armorBonus(hero.armor,look.cls));
-  const relics = RELIC_IDS.map(id => hero.relics.includes(id)
-    ? socket(sprite('relic.' + id), RELICS[id].name, RELICS[id].text)
-    : socket(mark(3), 'Relic slot', 'Find a relic in the crypt to unlock its permanent effect.')).join('');
+  const relics = Object.entries(ALL_RELICS).map(([id,relic]) => hero.relics.includes(id)
+    ? socket(sprite('relic.' + id), relic.name, relic.text)
+    : socket(mark(3), 'Relic slot', 'Explore the crypt and break keeper seals for permanent effects.')).join('');
   const skillIcons = skills.map(id => socket(id ? sprite('skill.' + id) : mark(4),
     id ? actionInfo(id).name : 'Empty skill slot', 'Choose your equipped skills in the skill tree.', 'tree')).join('');
   const line = (key: string, val: string | number) => `<div class="g-pack-line"><span>${esc(key)}</span><b>${val}</b></div>`;
