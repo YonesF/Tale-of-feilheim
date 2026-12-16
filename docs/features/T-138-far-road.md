@@ -17,8 +17,8 @@ The Wildlands run 8320 columns instead of 5120 (`WILDS_VERSION` 3). The first 51
 | 7680 | The Last Dark | No moon: a black sun, broken land hanging in the air, a hand the size of a hill |
 
 Each has its own ground, four props (`far-road.png`), four painted parallax layers with one landmark, a moon of its own
-colour, weather, a HUD panorama, two compass glyphs and a region on the world map. Ordinary foes are the road's existing
-six, closer together than before. Silver lies under the Glass Nave and the Last Dark.
+colour, weather, a HUD panorama, two compass glyphs and a region on the world map. Ordinary foes are the road's
+six and, since T-142, the wretches, closer together than before. Silver lies under the Glass Nave and the Last Dark.
 
 ## The horrors
 
@@ -42,7 +42,8 @@ Always home; a new visit allows a rematch, like the other fixed bosses of the ro
 
 ## Watchfires
 
-One stands a short walk before each horror. Resting heals, makes it the place a fall returns to, and opens fast travel
+Since T-142 four stand along the whole road, two of them before a horror (the Drowned Bride and the Marrow Queen); the
+Gallowmarch, the Glass Nave and the Last Dark have none. Originally one stood a short walk before each horror. Resting heals, makes it the place a fall returns to, and opens fast travel
 to it on the map (`far.rest.<id>` in the existing boolean flags; no save version change).
 
 ## How it is built
