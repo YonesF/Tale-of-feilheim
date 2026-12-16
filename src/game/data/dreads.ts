@@ -2,10 +2,10 @@ import { deepFreeze } from './freeze.ts';
 
 // The sites are permanent. Like other road bosses, a fresh visit permits a rematch.
 export const DREADS = deepFreeze({
-  hart: {name:'THE HOLLOW HART', row:0, hp:32, xp:85, tell:.86, rest:1.22, reach:129, width:42, height:39, color:'#fe954b', souls:22},
-  rime: {name:'WIDOW OF RIME', row:1, hp:42, xp:115, tell:.79, rest:1.12, reach:142, width:32, height:54, color:'#61ddff', souls:27},
-  maw: {name:'THE BRIAR MAW', row:2, hp:54, xp:175, tell:.72, rest:1.02, reach:151, width:44, height:51, color:'#fa5374', souls:32},
-  seraph: {name:'THE EYELESS SUN', row:3, hp:70, xp:230, tell:.67, rest:.94, reach:160, width:36, height:58, color:'#ffca4d', souls:38},
+  hart: {name:'THE HOLLOW HART', row:0, hp:32, damage:2, xp:85, tell:.86, rest:1.22, reach:129, width:42, height:39, color:'#fe954b', souls:22},
+  rime: {name:'WIDOW OF RIME', row:1, hp:42, damage:2, xp:115, tell:.79, rest:1.12, reach:142, width:32, height:54, color:'#61ddff', souls:27},
+  maw: {name:'THE BRIAR MAW', row:2, hp:54, damage:3, xp:175, tell:.72, rest:1.02, reach:151, width:44, height:51, color:'#fa5374', souls:32},
+  seraph: {name:'THE EYELESS SUN', row:3, hp:70, damage:3, xp:230, tell:.67, rest:.94, reach:160, width:36, height:58, color:'#ffca4d', souls:38},
 } as const);
 export type DreadKind=keyof typeof DREADS;
 export const DREAD_SITES=deepFreeze([
