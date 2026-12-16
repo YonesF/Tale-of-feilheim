@@ -345,7 +345,7 @@ menu.querySelector('[data-title-credits]')!.addEventListener('click', (e) => {
   viaPad();
   openPanel(renderCredits(), e.currentTarget as HTMLElement);
 });
-// The online test (T-143): in its own desktop program, and in dev builds. The released game does not offer it.
+// The online test (T-143): in the desktop game, and in dev builds. The web edition does not offer it.
 const onlineButton = menu.querySelector<HTMLButtonElement>('[data-title-online]')!;
 onlineButton.hidden = !(desktop?.online || import.meta.env.DEV);
 let onlineAfterCreate = false;
