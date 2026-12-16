@@ -29,6 +29,9 @@ Each keeper commits at the start of its tell. Warning times fall from 830 to 670
 | Starless Choir / Ember | Midnight Sun | Blind Star · −0.35 s cooldown, respecting floors |
 | Sunless Crown / Bulwark | Crownless Oath | Quill of Absolution · +1 maximum heart and +1 second swing damage |
 
+> Since T-142 the watchfires are gone, and the last seal pays 110 souls and puts the road's relic on sale in its town
+> instead of giving it. The skill point comes from the broken seals.
+
 The first kill gives leggings. High chests west and east of the watchfire give boots and helmet respectively. The final seal gives the chestplate and relic. These sets also join normal loot, so an already owned piece rolls ordinary loot. All four pieces can be worn by any class. The original random relic pool and its achievement stay separate.
 
 Each distinct seal relic grants one skill point, including at level cap. Eight tier-two nodes now take a third rank costing two points each. Blade improves its second swing and Arc recovery, Wind improves dash recovery and Phantom Step damage, Ember improves cooldowns and bolt damage, and Bulwark gains a heart and longer bash stun. Existing ranks keep their effects.
