@@ -8,9 +8,9 @@ import { lookLayers } from '../src/game/systems/look.ts';
 import { HERO_LOOK } from '../src/generated/hero-look.ts';
 import { armorIcons } from '../scripts/art/armor.ts';
 
-test('four class kits, twenty suits, a unique id, an icon and a pose layer for every piece', () => {
-  assert.equal(SUITS.length, 20);
-  assert.equal(new Set(PIECES.map(p => p.id)).size, 80);
+test('four class kits, twenty-four suits, a unique id, an icon and a pose layer for every piece', () => {
+  assert.equal(SUITS.length, 24);
+  assert.equal(new Set(PIECES.map(p => p.id)).size, 96);
   const icons = armorIcons();
   assert.equal(icons.w, 16 * PIECES.length);
   PIECES.forEach((p, i) => {
@@ -77,11 +77,11 @@ test('legendary rolls have a 0.5% boss and 0.1% chest window, never duplicate or
   }
 });
 
-test('each class has one set at each tier and gets its own legendary pieces first', () => {
+test('each class has one base set at each tier plus a keeper set and gets its own legendary pieces first', () => {
   for (const {id} of HERO_CLASSES) {
     const a = starterArmor(id);
     const sets = SUITS.filter(s=>s.affinity===id);
-    assert.deepEqual(sets.map(s=>s.tier).sort(), [0,1,2,3,4]);
+    assert.deepEqual(sets.map(s=>s.tier).sort(), [0,1,2,id === 'blade' || id === 'wind' ? 2 : 3,3,4]);
     const legendary = sets.find(s=>s.tier===4)!;
     assert.ok(wearSuit(a,sets.find(s=>s.tier===0)!));
     const before = {...a.equipped};
