@@ -40,6 +40,7 @@ export class Sorenna extends Foe {
 
   constructor(x: number, y: number, rng: Rng) {
     super(x, y, rng, D.hp, 'sealed');
+    this.damage = D.damage;
   }
 
   override get isBoss(): boolean {
@@ -228,6 +229,7 @@ export class Sorenna extends Foe {
 
   begin(move: Verse, px: number, w: World): void {
     this.move = move;
+    this.damage = move === 'dive' || move === 'eclipse' ? D.great : D.damage;
     this.beat = 0;
     this.side = px < (LEFT + RIGHT) / 2 ? -1 : 1;
     if (move === 'crescent') this.blink(px);
