@@ -1062,6 +1062,10 @@ export const RELICS = [
   { id: 'phantom-sigil', shape: 'amulet', ramp: 'mystic' },
   { id: 'bloodstone', shape: 'crystal', ramp: 'red' },
   { id: 'wanderers-grace', shape: 'compass', ramp: 'gold' },
+  { id: 'coal-key', shape: 'key', ramp: 'ember' },
+  { id: 'salt-cup', shape: 'chalice', ramp: 'frost' },
+  { id: 'night-orb', shape: 'orb', ramp: 'mystic' },
+  { id: 'oath-quill', shape: 'quill', ramp: 'gold' },
 ] as const;
 
 export function relicIcons(): Record<string, Pixmap> {
