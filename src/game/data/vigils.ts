@@ -3,9 +3,9 @@ import { deepFreeze } from './freeze.ts';
 // Distances in world pixels, durations in seconds. The release locks a pattern in place.
 export const KEEPERS = deepFreeze({
   sexton: { name: 'Cinder Sexton', row: 0, hp: 5, damage: 1, range: 92, tell: .83, rest: 1.18, interval: .36, souls: 9, xp: 12 },
-  mourner: { name: 'Brine Widow', row: 1, hp: 7, damage: 1, range: 113, tell: .76, rest: 1.02, interval: .34, souls: 12, xp: 16 },
+  mourner: { name: 'Brine Widow', row: 1, hp: 7, damage: 2, range: 113, tell: .76, rest: 1.02, interval: .34, souls: 12, xp: 16 },
   augur: { name: 'Blind Astronomer', row: 2, hp: 9, damage: 2, range: 128, tell: .72, rest: .98, interval: .31, souls: 16, xp: 21 },
-  herald: { name: 'Gilded Apostate', row: 3, hp: 12, damage: 2, range: 132, tell: .67, rest: .94, interval: .32, souls: 21, xp: 26 },
+  herald: { name: 'Gilded Apostate', row: 3, hp: 12, damage: 3, range: 132, tell: .67, rest: .94, interval: .32, souls: 21, xp: 26 },
 });
 export type KeeperKind = keyof typeof KEEPERS;
 export const CAST = deepFreeze({ active: .16, fade: .24, alertHeight: 73, echoDelay: .36, strideLimit: 50, turn: .24, flaskChance: .17 });
