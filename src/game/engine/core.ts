@@ -268,6 +268,17 @@ export class Renderer {
     this.tints.clear();
   }
 
+  /** Draws with another atlas of the same layout for a moment (another player's look, T-143), keeping this one's tints. */
+  withAtlas(atlas: HTMLImageElement | HTMLCanvasElement, draw: () => void): void {
+    const own = this.atlas;
+    this.atlas = atlas;
+    try {
+      draw();
+    } finally {
+      this.atlas = own;
+    }
+  }
+
   /** Attaches a secondary lazy-loaded realm atlas (e.g. Aurelheim). */
   setSecondaryAtlas(atlas: HTMLImageElement | null, frames: Record<string, Frame> | null): void {
     if (this.auxAtlas === atlas && this.auxFrames === frames) return;
