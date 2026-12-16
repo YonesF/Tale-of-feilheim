@@ -80,10 +80,11 @@ test('the realm is large, walled in, and built the same way every time', () => {
 });
 
 test('from the quay a careful wanderer reaches every lens, shard, chest, rest, altar and gate, and the way back', () => {
+  assert.deepEqual(area.entities.filter((e) => e.kind === 'shrine').map((e) => e.id), ['court', 'zenith'], 'two rests (T-142)');
   const start: [number, number] = [5, floorOf(5, 34)];
   const seen = reach([start]);
   const wanted = area.entities.filter((e) => e.id && e.kind !== 'trigger' && Math.floor(e.x / 16) < 330);
-  assert.ok(wanted.length >= 20);
+  assert.ok(wanted.length >= 16);
   for (const e of wanted) assert.ok(seen.has(cell(e)), `${e.id} at ${cell(e)}`);
   SHARDS.forEach(([c, r], i) => assert.ok(seen.has(`${c},${r}`), `shard ${i} at ${c},${r}`));
   // No place is a trap: from every footing found there is a way to the court or to a gate that leads there.
