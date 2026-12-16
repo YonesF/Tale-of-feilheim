@@ -27,6 +27,8 @@ import { setCryptArt } from './world/crypt-art.ts';
 import { CRYPT_NEW_FOES } from './combat/crypt-foes.ts';
 import { FEILHEIM_FOES, type Foe, type Guardian } from './combat/foes.ts';
 import { ROAD_FOES } from './combat/road.ts';
+import { Keeper, KEEPER_FOES } from './combat/keepers.ts';
+import { isVigil, remaining, seal, VIGILS, vigilIds, type Vigil } from './data/vigils.ts';
 import { FoeRegistry } from './combat/registry.ts';
 import { overlap, type Box, type World } from './combat/types.ts';
 import { GameUI } from './systems/ui.ts';
@@ -172,7 +174,7 @@ export class Game {
   private area!: AreaDef;
   private ents: Ent[] = [];
   private foes: Foe[] = [];
-  private foeRegistry = new FoeRegistry([...FEILHEIM_FOES, ...CRYPT_NEW_FOES, ...SINGERS, ...ROAD_FOES, ...STAR_FOES, SORENNA_FOE]);
+  private foeRegistry = new FoeRegistry([...FEILHEIM_FOES, ...CRYPT_NEW_FOES, ...KEEPER_FOES, ...SINGERS, ...ROAD_FOES, ...STAR_FOES, SORENNA_FOE]);
   private aldric: KingAldric | null = null;
   private loot: Loot;
   private traps: Traps;
@@ -976,7 +978,7 @@ export class Game {
       if (!target) return;
       this.area = target;
       this.buildArea(spawn);
-      if ((id === 'vesper' || id === 'stjernheim') && !respawn) this.checkpoint = {area:id, spawn};
+      if ((isVigil(id) || id === 'vesper' || id === 'stjernheim') && !respawn) this.checkpoint = {area:id, spawn};
       if (id === 'stjernheim') void this.preloadAurelheim();
       if (id === 'crypt' && from !== 'crypt') {
         // A new descent: full health, a fresh blessing waits at the first shrine.
@@ -1028,16 +1030,19 @@ export class Game {
       this.prev = { x: p.x, y: p.y, cam: this.cam.x, camY: this.cam.y };
       this.look = this.pc.facing * 24;
       this.view.dropCeilingGradient();
-      if (isHaven(id)) this.portalAppearT = 1;
-      const region=target.counter?.home ?? id;
+      if (isHaven(id) || isVigil(id)) this.portalAppearT = 1;
+      const region=isVigil(id) ? VIGILS[id].realm : target.counter?.home ?? id;
       this.ui.setRealmTheme(region === 'lastbell' ? 'vesper' : region === 'meridian' ? 'stjernheim' : region === 'vigil' ? 'aurelheim' : region === 'vesper' || region === 'stjernheim' || region === 'aurelheim' ? region : 'feilheim');
       this.ui.setArea(this.area.name);
       this.ui.setMinimap(this.area.outdoor, this.area.landmarks, this.area.cols, T);
       if (this.area.outdoor) this.ui.setMinimapPlayer((p.x + p.w / 2) / T);
       this.hud.hideBoss();
       // The gates inside Stjernheim lead from one part of it to another: its name is said once, on arriving.
-      if (transition && !target.counter && !leavingShop && (!this.area.outdoor || isHaven(id)) && !respawn && !(id === 'stjernheim' && from === id))
-        this.ui.showTitle(this.area.name, this.area.subtitle, id === 'vesper' ? 'REALM II' : id === 'stjernheim' ? 'REALM III' : undefined);
+      if (transition && !target.counter && !leavingShop && (!this.area.outdoor || isHaven(id)) && !respawn && !(id === 'stjernheim' && from === id)) {
+        const seals = isVigil(id) ? remaining(id, this.save.progress.flags).length : undefined;
+        const subtitle = seals === undefined ? this.area.subtitle : seals ? 'Break the seals · ' + seals + ' left' : 'East gate open';
+        this.ui.showTitle(this.area.name, subtitle, id === 'vesper' ? 'REALM II' : id === 'stjernheim' ? 'REALM III' : undefined);
+      }
     };
     if (!transition) {
       go();
@@ -1092,6 +1097,7 @@ export class Game {
     this.ents = [];
     for (const d of this.skyworks.roster(a, defs)) {
       if (d.kind === 'foe') {
+        if (isVigil(a.id) && this.save.progress.flags[seal(a.id, Math.floor(d.x/T))]) continue;
         this.spawnFoe(d);
         continue;
       }
@@ -1328,17 +1334,37 @@ export class Game {
           this.enter('meridian', 'entry');
         } else if (here === 'stjernheim') this.enter('vigil','entry');
         return;
-      case 'door':
-        if (here === 'vigil' && e.to?.area === 'aurelheim') this.enterAurelheim();
+      case 'door': {
+        const path = vigilIds.find(id => VIGILS[id].haven === here && VIGILS[id].realm === e.to?.area);
+        if (path) {
+          const { flags, chests } = this.save.progress;
+          const sealed = remaining(path, flags).length > 0;
+          if (sealed || VIGILS[path].caches.some(([col]) => !chests.includes(path + '-' + col))) {
+            this.enter(path, sealed ? 'entry' : 'crossing');
+            return;
+          }
+        }
+        if (isVigil(here) && e.to?.area === VIGILS[here].realm) {
+          const left = remaining(here, this.save.progress.flags);
+          if (left.length) {
+            this.ui.showTitle('The seal holds', left.length + ' left · Return west to the keepers');
+            return;
+          }
+        }
+        if (e.to?.area === 'aurelheim') this.enterAurelheim();
         else if (e.to) this.enter(e.to.area, e.to.spawn);
         return;
+      }
       case 'chest':
         if (!e.opened) {
           e.opened = true;
           e.openT = 0;
           if (e.id && this.persist('chests', e.id)) {
             this.grantXp({ kind: 'discovery', what: 'chest' });
-            this.awardArmor(false);
+            if (isVigil(here)) {
+              const path = VIGILS[here];
+              this.vigilPiece(here, e.x < path.shrine*T ? 'boots' : 'helmet');
+            } else this.awardArmor(false);
           }
           sfx('chest');
           unlock('treasure');
@@ -1573,8 +1599,8 @@ export class Game {
       spawnCols[id] = Object.fromEntries(Object.entries(a.spawns).map(([k, x]) => [k, (x as number) / T]));
     }
     const state: MapState = {
-      area: this.area.counter?.home ?? this.area.id,
-      col: this.area.counter ? sites[services.indexOf(this.area.counter.service)]+0.5 : (this.player.x + this.player.w / 2) / T,
+      area: isVigil(this.area.id) ? VIGILS[this.area.id].haven : this.area.counter?.home ?? this.area.id,
+      col: isVigil(this.area.id) ? 51.5 : this.area.counter ? sites[services.indexOf(this.area.counter.service)]+0.5 : (this.player.x + this.player.w / 2) / T,
       row: (this.player.y + this.player.h) / T,
       flags: this.save.progress.flags,
       // Aurelheim's area is built when it is first entered; the map knows it all along.
@@ -1657,6 +1683,34 @@ export class Game {
 
   private get armor() {
     return this.save.character.armor ??= starterArmor(this.heroLook.cls);
+  }
+
+  private vigilPiece(id: Vigil, slot: typeof SLOTS[number]): void {
+    const item = piece(VIGILS[id].suit + '.' + slot)!;
+    if (!this.armor.owned.includes(item.id)) {
+      this.armor.owned.push(item.id);
+      toast('Keeper armour', armorName(item));
+    } else this.awardArmor(false);
+    this.writeSave();
+  }
+
+  private breakSeal(id: Vigil, keeper: Keeper): void {
+    const flag = seal(id, Math.floor(keeper.origin/T));
+    const flags = this.save.progress.flags;
+    if (flags[flag]) return;
+    flags[flag] = true;
+    const left = remaining(id, flags).length;
+    if (!left) {
+      this.vigilPiece(id, 'chestplate');
+      this.loot.grant(VIGILS[id].relic);
+      toast('All seals broken', 'East gate open · +1 skill point');
+      this.treeRev++;
+    } else {
+      if (left === VIGILS[id].guards.length - 1) this.vigilPiece(id, 'leggings');
+      toast('Seal broken', left + ' remaining');
+    }
+    this.writeSave();
+    this.saves.flush();
   }
 
   private awardArmor(boss: boolean): void {
@@ -2952,6 +3006,7 @@ export class Game {
     for (const f of this.foes) {
       if (!f.dead || this.rewarded.has(f)) continue;
       this.rewarded.add(f);
+      if (f instanceof Keeper && isVigil(this.area.id)) this.breakSeal(this.area.id, f);
       if (f.kind === 'maera' && !this.save.progress.flags.maera) {
         this.save.progress.flags.maera = true;
         this.grantXp({kind:'boss',boss:'maera'});
