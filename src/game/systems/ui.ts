@@ -10,6 +10,9 @@ import { focusables, moveFocus, stepControl, stepTabs, wireWidgets } from './wid
 
 const icon = (name: string) => `<svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#px-${name}"></use></svg>`;
 
+/** The most road the compass strip shows at once (tile columns). */
+const MM_SPAN = 2600;
+
 export class GameUI {
   readonly root: HTMLElement;
   readonly viewport: HTMLElement;
@@ -30,6 +33,7 @@ export class GameUI {
   private mmMarks: Waymark[] = [];
   private mmHover?: Waymark;
   private mmCols = 1;
+  private mmSpan = 1;
   private mmCol = -1;
   readonly touch: HTMLElement;
   private actBtn: HTMLElement;
@@ -259,6 +263,8 @@ export class GameUI {
     this.minimap.style.visibility = visible ? 'visible' : 'hidden';
     if (!visible) return;
     this.mmCols = cols;
+    // A road too long for the strip shows the stretch round the wanderer, and slides as they walk (T-138).
+    this.mmSpan = Math.min(cols, MM_SPAN);
     this.mmHover = undefined;
     this.mmCol = -1;
     this.mmMarks = landmarks.map(({ label, x }) => ({ label, col: x / tile }));
@@ -267,7 +273,7 @@ export class GameUI {
     for (const mark of this.mmMarks) {
       const m = document.createElement('span');
       m.className = 'g-mm-mark';
-      m.style.left = `${mark.col / cols * 100}%`;
+      m.style.left = this.mmSpan === cols ? `${mark.col / cols * 100}%` : `calc(${(mark.col / this.mmSpan * 100).toFixed(3)}% - var(--mm-from, 0%))`;
       m.style.setProperty('--glyph', String(compassRow(mark.label)));
       m.setAttribute('aria-hidden', 'true');
       m.onmouseenter = () => { this.mmHover = mark; this.updateBearing(); };
@@ -295,7 +301,10 @@ export class GameUI {
     const next = Math.max(0, Math.min(this.mmCols, Math.round(col * 2) / 2));
     if (next === this.mmCol) return;
     this.mmCol = next;
-    this.mmPlayer.style.left = `${next / this.mmCols * 100}%`;
+    const from = Math.max(0, Math.min(this.mmCols - this.mmSpan, next - this.mmSpan / 2));
+    this.mmPlayer.style.left = `${(next - from) / this.mmSpan * 100}%`;
+    this.mmPlayer.parentElement!.style.setProperty('--mm-from', `${(from / this.mmSpan * 100).toFixed(3)}%`);
+    this.mmPlayer.parentElement!.classList.toggle('is-long', this.mmSpan < this.mmCols);
     this.updateBearing();
   }
 
