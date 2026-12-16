@@ -35,6 +35,7 @@ test('defaults: every volume 100, shake on, motion follows the system, resolutio
     screenShake: true,
     motion: 'system',
     resolution: 'auto',
+    zoom: 'normal',
   });
 });
 
@@ -54,6 +55,7 @@ test('parseSettings() keeps valid fields, clamps and rounds volumes, and default
     screenShake: true,
     motion: 'system',
     resolution: 'auto',
+    zoom: 'normal',
   });
   const ok = parseSettings(JSON.stringify({ version: 1, volume: { master: 0, music: 80 }, screenShake: false, motion: 'reduce' }));
   assert.deepEqual(ok.settings.volume, { master: 0, music: 80, effects: 100, ambience: 100 });
@@ -77,7 +79,7 @@ test('settings stored before T-083 still read as version 1, keep their values an
   const old = { version: 1, volume: { master: 0, music: 40, effects: 70, ambience: 10 }, screenShake: false, motion: 'reduce' };
   const r = parseSettings(JSON.stringify(old));
   assert.equal(r.writable, true);
-  assert.deepEqual(r.settings, { ...old, resolution: 'auto' });
+  assert.deepEqual(r.settings, { ...old, resolution: 'auto', zoom: 'normal' });
 });
 
 test('settings from a newer build are left alone', () => {
