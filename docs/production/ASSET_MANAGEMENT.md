@@ -2,6 +2,8 @@
 
 The [keeper sheet](../features/T-137-keeper-roads.md) combines four animated foes and five original PixelFX sequences. Run `node scripts/bake-keepers.mjs` from the project root with the sibling PixelFX checkout. The checked-in PNG is sufficient for game builds.
 
+The [Far Road sheets](../features/T-138-far-road.md#how-it-is-built) are `world/horrors.png` (`node scripts/bake-horrors.mjs`, needs the sibling PixelFX checkout) and `world/far-road.png` (`node scripts/bake-far-road.mjs`, needs nothing else). Both are painted in code; run the scripts by hand after changing them, as `npm run art` does not.
+
 For player abilities, use the [original PixelFX workflow](../features/T-093-skill-casts.md#art-workflow).
 All new player skill effects are authored from scratch with PixelFX core and baked offline.
 
