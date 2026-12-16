@@ -29,6 +29,8 @@ import { createLocalStorageSaveStore, parseSave, startOver } from './game/system
 import { neverPlayed, renderCredits, renderNewGame, summarizeJourney, titleState, type TitleState } from './game/systems/title.ts';
 import { setWanderer } from './title-scene/wanderer.ts';
 import { DEFAULT_LOOK } from './game/data/looks.ts';
+import { codeFrom, onlineWorld, renderOnline } from './game/net/lobby.ts';
+import type { Room, Welcome } from './game/net/room.ts';
 import { mountTitleScene } from './title-scene/scene.ts';
 import { focusables, moveFocus, stepControl, stepTabs, wireWidgets, type WidgetChange } from './game/systems/widgets.ts';
 import type { HeroLook } from './game/data/looks.ts';
@@ -203,15 +205,24 @@ async function create(viaPad: boolean, replacing: boolean): Promise<void> {
     closeCreator = await createCharacter(stage, {
       usingPad: viaPad,
       ownedCapes: [...loadOwnedCapes()],
-      onBack: quit,
+      onBack: () => {
+        onlineAfterCreate = false;
+        quit();
+      },
       onBegin: (look, usingPad) => {
         closeCreator?.();
         closeCreator = null;
         // With nothing to replace, the game writes the new journey itself, after the film. The desktop game writes it here: a
         // graphics card lost during the film starts its page again (desktop/main.cjs), and the new wanderer would be gone.
         // Continue shows such a journey its film.
-        if (!replacing && !desktop) return void play(usingPad, look, true);
+        if (!replacing && !desktop && !onlineAfterCreate) return void play(usingPad, look, true);
         const result = startOver(createLocalStorageSaveStore(), look);
+        // Made for the online test: back to its panel with the new wanderer.
+        if (onlineAfterCreate && result !== 'kept') {
+          onlineAfterCreate = false;
+          quit();
+          return openOnline();
+        }
         if (result === 'kept') return quit('Your journey could not be set aside safely, so nothing was changed.');
         // 'unwritable': there was nothing to replace and storage cannot write, so the look lives in memory.
         void play(usingPad, result === 'unwritable' ? look : undefined, true);
@@ -334,6 +345,89 @@ menu.querySelector('[data-title-credits]')!.addEventListener('click', (e) => {
   viaPad();
   openPanel(renderCredits(), e.currentTarget as HTMLElement);
 });
+// The online test (T-143): in its own desktop program, and in dev builds. The released game does not offer it.
+const onlineButton = menu.querySelector<HTMLButtonElement>('[data-title-online]')!;
+onlineButton.hidden = !(desktop?.online || import.meta.env.DEV);
+let onlineAfterCreate = false;
+onlineButton.addEventListener('click', () => {
+  const pad = viaPad();
+  if (state.kind !== 'saved') {
+    onlineAfterCreate = true;
+    void create(pad, false);
+    return;
+  }
+  openOnline();
+});
+
+function openOnline(): void {
+  openPanel(renderOnline(), onlineButton);
+  const el = panel!;
+  const say = (text: string) => {
+    const line = el.querySelector<HTMLElement>('[data-online-says]');
+    if (line) line.textContent = text;
+  };
+  const input = el.querySelector<HTMLInputElement>('[data-online-code]')!;
+  let busy = false;
+  const go = async (start: typeof startHost, doing: string) => {
+    if (busy) return;
+    busy = true;
+    el.querySelectorAll<HTMLButtonElement>('[data-online-host], [data-online-join]').forEach((b) => (b.disabled = true));
+    say(doing);
+    try {
+      const { room, raw } = await start();
+      // The panel may have been closed while the others were being looked for.
+      if (panel !== el) return room.close();
+      await playOnline(room, raw);
+    } catch (err) {
+      say(err instanceof Error ? err.message : 'That did not work. Try again.');
+      el.querySelectorAll<HTMLButtonElement>('[data-online-host], [data-online-join]').forEach((b) => (b.disabled = false));
+    }
+    busy = false;
+  };
+  const save = () => parseSave(createLocalStorageSaveStore().load()).save;
+  const me = () => {
+    const c = save().character;
+    return { name: c.look?.name ?? '', look: c.look ?? DEFAULT_LOOK, armor: c.armor ?? null };
+  };
+  const startHost = async (): Promise<{ room: Room; raw: string }> => {
+    const { hostRoom } = await import('./game/net/webrtc.ts');
+    return { room: await hostRoom(me()), raw: JSON.stringify(save()) };
+  };
+  const startJoin = async (): Promise<{ room: Room; raw: string }> => {
+    const { joinRoom } = await import('./game/net/webrtc.ts');
+    const { room, world }: { room: Room; world: Welcome } = await joinRoom(codeFrom(input.value), me());
+    return { room, raw: onlineWorld(save(), world) };
+  };
+  const join = () => {
+    if (codeFrom(input.value).length < 5) return say('A code has five letters and numbers.');
+    void go(startJoin, 'Looking for that world…');
+  };
+  el.querySelector('[data-online-host]')!.addEventListener('click', () => void go(startHost, 'Opening your world…'));
+  el.querySelector('[data-online-join]')!.addEventListener('click', join);
+  input.addEventListener('input', () => {
+    input.value = codeFrom(input.value);
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') join();
+  });
+}
+
+async function playOnline(room: Room, raw: string): Promise<void> {
+  if (stop || loading) return room.close();
+  loading = true;
+  showStage();
+  sfx('open');
+  try {
+    stop = await startAdventure(stage, { onExit: quit, seed: devSeed(), online: { room, raw } });
+    spinner.hidden = true;
+  } catch (err) {
+    room.close();
+    loadFailed(err);
+  } finally {
+    loading = false;
+  }
+}
+
 // The desktop game is left from its own menu (T-130); in a browser the tab is simply closed.
 if (desktop) {
   const leave = document.createElement('button');
