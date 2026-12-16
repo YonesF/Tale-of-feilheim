@@ -13,7 +13,7 @@ Single source of truth for the bosses and the rules every boss follows. Regular 
 | B-4 | No softlocks. Evading forever ends the fight; a phase never triggers twice; hazards clear before dialogue (R-C4, R-C8) | `[IMPLEMENTED]` (Aldric tests) |
 | B-5 | An arena with a clear in and out: gates close on entry and open on victory | `[IMPLEMENTED]` (`arena` in `AreaDef`) |
 | B-6 | It matters to the story: something changes in the world afterwards | `[IMPLEMENTED]` (the portal opens; you wake in Feilheim) |
-| B-7 | A meaningful reward: a unique item or relic on the first kill, plus progress | `[PARTIAL]` The Guardian grants a relic; Aldric grants story and an achievement |
+| B-7 | A meaningful reward: a unique item or relic on the first kill, plus progress | `[PARTIAL]` The Guardian grants a hoard of souls (T-142); Aldric grants story and an achievement |
 | B-8 | Tests the player's knowledge, positioning and timing, not their gear alone | `[PROPOSED]` as a review criterion |
 | B-9 | Every boss has a playtest record: time to kill, deaths and causes, for a careful player and a mashing one | `[PROPOSED]`. Aldric's tuning comment shows this was done with playtest bots |
 
@@ -34,7 +34,7 @@ The last of the Ember Order. "It does not hate you. It simply no longer remember
 | Pattern | Picks across all 6 moves by distance using seeded RNG; never the same attack three times in a row; clears active hazards cleanly on Phase II roar and death (R-C8) |
 | Phase two | A roaring shockwave (`guardRoar`) that **shoves** the player away (no damage) and clears hazards. Faster tempo (×0.74), faster walk/charge (255 vs 225 px/s), twin shockwaves on both Slam and Ember Leap, two-wave Ashfall Pillars, and Crucible Nova ember shards |
 | Reduced motion | No shudder on the wind-ups; floor runes, rings and lights carry every telegraph clearly |
-| Reward | 50 souls, an ember flask, a relic the player lacks, 120 XP + 1 skill point, the `guardian` achievement. The exit gates open and, after a beat, the bell ferry to Vesperfen appears |
+| Reward | 50 souls, an ember flask, a hoard of 110 souls (a relic until T-142), 120 XP + 1 skill point, the `guardian` achievement. The exit gates open and, after a beat, the bell ferry to Vesperfen appears |
 | Persistence | `save.progress.flags.guardian`: later visits find it at rest and the arena open |
 
 ## Maera, Last Cantor of the Flood [IMPLEMENTED]
