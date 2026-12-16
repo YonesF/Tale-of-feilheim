@@ -6,6 +6,10 @@ import type { HeroLayerHooks } from './sprites.ts';
 // Sixteen pixels wide, with the sight line at row six. Dark gaps keep the
 // crown, eye and cheek plates separate at native resolution.
 const CRESTS: Record<string, string> = {
+  vestry: '..g........g....|..rg...H..gr....|...sm.gGg.ms....|...ogLLLLgo.....|....ommssmgo....|....oggggggo....|....osooHdoo....|....osgmsgo.....|.....osgso......|......ooo.......',
+  wake: '.T...........T..|.tg.........gt..|..tm..LLL..mt...|...tmLssLLmt....|....mLsggLmo....|...oggggggggo...|....osooodHo....|.....omLsmo.....|......osLo......|.......oo.......',
+  equinox: '.......T........|...G..gtg..G....|...gmgLHLmgmg...|....oLmggmLo....|....omLdgmso....|...ogggHgTggo...|....osooogdo....|....omgdgmo.....|.....otgto......|......ooo.......',
+  votive: '..G....H....G...|..bg..gGg..gb...|..oGgbHLHbGgGo..|...oGLLgLLGo....|...obmLHmLbo....|...oGGggggGGo...|....osooHdoo....|....omgLmgo.....|.....obGbo......|......ogo.......',
   watch: '................|......oooo......|.....oLLmso.....|....oLmmsmso....|....ommsmsso....|....osggggggo...|....osooodLoo...|....osmdmsmo....|.....osdsso.....|......oooo......',
   reed: '.......oo.......|.....ooLmo......|....oLmmsmo.....|...ommsmssmo....|..oLmssmggggo...|..osssgooooo....|...osdoooLdo....|...odmmdsso.....|....odsmso......|.....oooo.......',
   cinder: '......g.........|.....gmo........|.....omLo.......|....omgLmo......|....osmgmmo.....|...ogLmggggo....|....osooodgo....|....osmsdmo.....|.....odgso......|......ooo.......',
@@ -30,6 +34,10 @@ const CRESTS: Record<string, string> = {
 
 // Shoulder-to-waist plates. The lantern hand remains free at the right edge.
 const PLATES: Record<string, string> = {
+  vestry: '...g..G..g...|..rLLgsgLLr..|..msmoHomsmo.|...rsgmgdr...|...msdGdsm...|....ggsgg....|....smgms....|....bgGgb....',
+  wake: '...T.....T...|..tLgsmsLgT..|..sgLmtLmgm..|...smgTgms...|....LmtmL....|....gtgtg....|....tmsmt....|....ggTgg....',
+  equinox: '..T...H...T..|..gLmgGgmLg..|..omgtTtgmso.|...gmTHtmg...|...smtTtms...|....gmgmg....|....msTsm....|....gGHGg....',
+  votive: '..G...H...G..|.bGLgGHGgLGb.|.omGmbGbmgmo.|..bsGmHmGsb..|...bgLGLgb...|...smbgbms...|....gGmGg....|....bbHbb....',
   watch: '.....ggsgs...|....mLmsmms..|...LmsdgmLso.|...mssgmmsso.|....dgLmmso..|....msmdms...|....ssdsds...|....bbggbb...',
   reed: '.....mmsms...|....mLmsmg...|...Lmsmsgmo..|...msdsgsmo..|....msgmso...|....sgmsdo...|....gmsmso...|....bbggbb...',
   cinder: '.....sgggs...|....LmssmLo..|...gmmsgsmo..|...msmgHgs...|....dmsgmo...|....smsdms...|....dssgso...|....bbggbb...',
@@ -73,10 +81,18 @@ const HEMS = [
   'GmgGrGgmG|.mGgHgGm.|.Lo.g.oL.',
   'tLgGmGgLt|.tGsgsGt.|.go.T.og.',
   'GmGbGbGmG|bGLgHgLGb|.Go.G.oG.',
+  'gLmGgGmLg|srs.g.srs|.r..r..r.',
+  'tmLTgTLmt|.tgL.Lgt.|..t...t..',
+  'GgTgHgTgG|.tmgTgmt.|.g..T..g.',
+  'bGLGHGLGb|GmsbGbsmG|bG..g..Gb',
 ];
 
 // Trailing ornaments are baked into the chest layer for every pose.
 const MANTLES: Record<string, string> = {
+  vestry:'...g.|..rg.|..rs.|.grs.|.rr..|.sg..|.r...|g....',
+  wake:'....T|...tg|..tLg|..gt.|.mt..|.T...|t....',
+  equinox:'....T|...gm|..mgt|..tG.|.tg..|..T..|.t...|T....',
+  votive:'...GG|..bGL|..Gbg|.ogrm|.rrgb|.rgG.|gb...|G....',
   eclipse: '..G..|.g...|.mG..|.smG.|..omG|.gms.|.ms..|.o...',
   bastion: '..G..|..m..|.mLm.|.gsg.|.smsm|..ogo',
   pyre: '..g..|.og..|.gH..|.gmgo|gLmsg|.ssgo',
