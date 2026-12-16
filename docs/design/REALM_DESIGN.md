@@ -1,5 +1,7 @@
 # Realm design
 
+As of T-137 each town leads through a [keeper road](../features/T-137-keeper-roads.md) before the main realm. Its optional caches and permanent seals determine the return shortcut.
+
 Single source of truth for the reusable realm framework, the realm roster and how complete each realm is. Where
 realms sit in the world: [WORLD_BUILDING.md](WORLD_BUILDING.md). For a new realm, copy
 [../templates/REALM_TEMPLATE.md](../templates/REALM_TEMPLATE.md).
