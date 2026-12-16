@@ -534,7 +534,7 @@ test('the XP curve, sources, ledger, bosses and level-up moment match the approv
   assert.deepEqual(XP_CURVE, { base: 20, linear: 12, quad: 1.5, levelCap: 30 });
   assert.equal(LEVEL_CAP, 30);
   assert.deepEqual(XP, {
-    kills: { skiff: 7, cantor: 6, maera: 0, crow: 2, skeleton: 5, 'ashen-acolyte': 8, 'crypt-wraith': 9, oathbound: 16, rarch: 6, rsword: 7, rsent: 9, rchamp: 16, dummy: 0, guardian: 0, aldric: 0, hound: 4, wight: 6, beetle: 6, thorn: 5, imp: 7, rustknight: 10, moorking: 120, colossus: 120, wyrm: 120,
+    kills: { sexton: 12, mourner: 16, augur: 21, herald: 26, skiff: 7, cantor: 6, maera: 0, crow: 2, skeleton: 5, 'ashen-acolyte': 8, 'crypt-wraith': 9, oathbound: 16, rarch: 6, rsword: 7, rsent: 9, rchamp: 16, dummy: 0, guardian: 0, aldric: 0, hound: 4, wight: 6, beetle: 6, thorn: 5, imp: 7, rustknight: 10, moorking: 120, colossus: 120, wyrm: 120,
       sentry: 8, acolyte: 8, lensbearer: 8, cometling: 5, umbral: 9, prismknight: 13, wanderstar: 25, starfall: 0, sorenna: 0,
       'sentry-elite': 18, 'acolyte-elite': 18, 'lensbearer-elite': 18, 'cometling-elite': 12, 'umbral-elite': 20, 'prismknight-elite': 28 },
     firstKill: 8,
