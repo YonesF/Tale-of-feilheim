@@ -14,7 +14,6 @@ export function vigil(id: Vigil): AreaDef {
     { kind: 'sign', ...at(7), sprite: 'prop.signpost', name: KEEPERS[v.foe].name, verb: 'Read the oath',
       lines: [v.lore, v.clue, 'Break all the seals to open the far gate. Fallen keepers stay fallen. Search the high road for armour.',
         id === 'charnel' ? 'The last sexton sounds a third toll. Watch the ground behind you.' : 'The last keeper echoes the rites of the road behind you. Watch for a second colour.'] },
-    { kind: 'shrine', ...at(v.shrine), sprite: 'prop.shrine', id: id + '-rest', name: 'Watchfire', verb: 'Rest' },
     { kind: 'door', ...at(v.cols - 4), to: { area: v.realm, spawn: 'entry' }, verb: 'Cross the seal', sprite: 'prop.door', glow: [43, .8] },
   ];
   for (const [x,y,width] of v.ledges) grid[y].fill('=', x, x + width);
