@@ -58,6 +58,7 @@
  * which game.ts sets as --hud-fade.
  */
 .g-root.is-opening .g-hud,
+.g-root.is-opening .g-dock,
 .g-root.is-opening .g-touch {
   animation: g-hud-in var(--hud-fade, 0.25s) linear both;
 }
@@ -214,6 +215,8 @@
   filter: drop-shadow(0 2px #090711);
 }
 .g-mm-mark { bottom: 7px; }
+/* The strip of a road longer than the compass: what has slid off either end is not drawn (T-138). */
+.g-mm-track.is-long { clip-path: inset(-12px -14px -18px); }
 .g-mm-mark:hover { cursor: help; filter: brightness(1.3) drop-shadow(0 0 3px #e37d30); z-index: 1; }
 .g-mm-player {
   bottom: -12px;
@@ -322,7 +325,8 @@
 .g-hint {
   position: absolute;
   left: 50%;
-  bottom: max(18px, env(safe-area-inset-bottom));
+  /* Over the bar along the bottom (T-141), and over the boss's when there is one. */
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 62px);
   transform: translate(-50%, 8px);
   padding: 8px 14px;
   font: 600 0.9rem var(--font-pixel);
@@ -343,7 +347,10 @@
   opacity: 1;
   transform: translate(-50%, 0);
 }
-.has-touch .g-hint {
+.g-root:not(.has-touch):has(.g-boss:not([hidden])) .g-hint {
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 108px);
+}
+.g-root.has-touch .g-hint {
   bottom: 196px;
 }
 
@@ -1213,7 +1220,7 @@ dl.g-stats dd {
 .g-boss {
   position: absolute;
   left: 50%;
-  bottom: max(64px, calc(env(safe-area-inset-bottom) + 52px));
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 62px);
   width: min(560px, 82%);
   transform: translateX(-50%);
   pointer-events: none;
@@ -1434,41 +1441,86 @@ dl.g-stats dd {
   margin: 0;
 }
 
-/* The class skill (T-048): a chip beside the hearts, and a Skill button beside Strike on touch */
-.g-skill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+/* The bar along the bottom (T-141): the two abilities in every place, and the hotbar beside them where the hand works. */
+.g-dock {
+  position: absolute;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 12px);
+  pointer-events: none;
 }
-.g-skill[hidden],
-.g-skill-key[hidden] {
+.g-root:has(> .g-panel:not([hidden])) .g-dock {
   display: none;
 }
-.g-skill-icon {
-  background-color: #090910;
-  box-shadow: 0 0 0 2px #816044;
-  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.6));
+.g-abilities {
+  display: flex;
+  gap: 8px;
+  padding: 4px;
+  background: rgba(5, 6, 9, 0.72);
+  box-shadow: 0 0 0 2px var(--stone, #1b1c24);
 }
-.g-skill.is-ready .g-skill-icon {
-  filter: drop-shadow(0 0 4px rgba(227, 200, 145, 0.85));
+/* Touch has ability buttons of its own beside Strike. */
+.g-root:has(.g-touch:not([hidden])) .g-abilities {
+  display: none;
+}
+/* An ability's slot (T-048): its icon, a veil that drains with the cooldown, and its key on a plate at the foot. */
+.g-skill {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: #090910;
+  box-shadow: inset 0 0 0 2px #5a4434;
+}
+.g-skill.is-ready {
+  box-shadow: inset 0 0 0 2px var(--gold, #c5a46d), 0 0 8px rgba(227, 200, 145, 0.45);
+}
+.g-skill.is-empty {
+  background: rgba(27, 28, 36, 0.9);
+  box-shadow: inset 0 0 0 2px #2a2b36;
+}
+.g-skill.is-empty .g-skill-icon {
+  visibility: hidden;
 }
 .g-skill-cd {
   position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 24px;
-  background: rgba(8, 9, 13, 0.72);
-  pointer-events: none;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  max-height: calc(100% - 4px);
+  background: rgba(8, 9, 13, 0.78);
 }
 .g-skill-key {
-  max-width: 8ch;
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  transform: translateX(-50%);
+  min-width: 18px;
+  max-width: 48px;
+  padding: 2px 4px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  text-align: center;
   font: 600 0.8rem/1 var(--font-pixel);
   color: var(--parchment);
-  text-shadow: 0 2px 0 #08090d;
+  background: #14121a;
+  box-shadow: 0 0 0 1px #816044;
+}
+.g-skill-key[hidden] {
+  display: none;
+}
+.g-skill.is-empty .g-skill-key {
+  color: #9a93a0;
+  box-shadow: 0 0 0 1px #3a3946;
 }
 .g-pad--actions {
   grid-template-columns: repeat(3, auto);
@@ -1532,10 +1584,7 @@ dl.g-stats dd {
 
 /* The hand (T-055): the hotbar along the bottom, and the bag and crafting panel. */
 .g-hotbar {
-  position: absolute;
-  left: 50%;
-  bottom: max(10px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
+  pointer-events: auto;
   display: flex;
   gap: 4px;
   padding: 4px;
@@ -1546,9 +1595,11 @@ dl.g-stats dd {
 .g-hotbar[hidden] {
   display: none;
 }
-/* Behind an open panel the game is paused; the bag screen has its own hotbar row (T-067). */
-.g-root:has(> .g-panel:not([hidden])) .g-hotbar {
-  display: none;
+/* Too narrow for one row: the hotbar goes under the abilities, and what sits over the bar goes up a row. */
+@container frame (max-width: 500px) {
+  .g-root:has(.g-hotbar:not([hidden])):not(.has-touch) :is(.g-hint, .g-boss) { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 120px); }
+  .g-root:has(.g-hotbar:not([hidden])):has(.g-boss:not([hidden])):not(.has-touch) .g-hint { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 166px); }
+  .g-slot { width: 32px; height: 32px; }
 }
 .g-slot {
   position: relative;
@@ -2244,9 +2295,24 @@ body:has(.g-tree) .toasts {
   filter: blur(3px) saturate(.58) brightness(.8);
   transition-duration: 480ms;
 }
+/* Paused (T-139): the frozen world falls a little out of focus, warm and slow, and the HUD steps back with it. */
+.g-root:has(.g-panel:not([hidden]) .g-pause) .g-viewport {
+  filter: blur(2.5px) saturate(.86) sepia(.2) brightness(1.02);
+  transition: filter 900ms cubic-bezier(.22,.7,.3,1);
+}
+.g-panel:has(.g-pause) {
+  background: radial-gradient(ellipse at 50% 42%, #f0a8601f, #2a152226 48%, #0a0812a6);
+  animation: pause-veil 700ms ease-out;
+}
+@keyframes pause-veil { from { background-color: transparent; opacity: .35; } }
+.g-hud, .g-boss { transition: opacity 500ms ease-out; }
+.g-root:has(.g-panel:not([hidden]) .g-pause) :is(.g-hud, .g-boss) { opacity: 0; }
+.g-root:has(.g-panel:not([hidden]) .g-pause) :is(.g-title, .g-hint) { visibility: hidden; }
 :root[data-motion='reduce'] .g-root .g-viewport { transition: none; }
+:root[data-motion='reduce'] .g-panel:has(.g-pause) { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion='full']) .g-root .g-viewport { transition: none; }
+  :root:not([data-motion='full']) .g-panel:has(.g-pause) { animation: none; }
 }
 .g-panel:has(.g-inv) {
   background: radial-gradient(ellipse at center, #140c0b42, #08070cc4);
@@ -2740,7 +2806,7 @@ body:has(.g-panel:not([hidden]) .g-inv) .toasts { left: max(12px, env(safe-area-
 }
 
 /* Reserve the field of play on short screens. The combat row uses the same art at a smaller scale. */
-.g-area .g-stats:has(.g-hearts[hidden]):has(.g-souls[hidden]):has(.g-relics:empty):not(:has(.g-skill:not([hidden]))) {
+.g-area .g-stats:has(.g-hearts[hidden]):has(.g-souls[hidden]):has(.g-relics:empty) {
   display: none;
 }
 @container frame (max-width: 960px) or (max-height: 580px) {
@@ -2764,7 +2830,6 @@ body:has(.g-panel:not([hidden]) .g-inv) .toasts { left: max(12px, env(safe-area-
   .g-area-kicker { font-size: 11px; }
   .g-area-name { font-size: 20px; }
   .g-area .g-stats { gap: 5px 8px; margin-top: 2px; padding: 4px 0 1px; }
-  .g-area .g-skill { gap: 4px; }
   .g-hearts { gap: 1px; }
   .g-heart { width: 16px; height: 15px; }
   .g-area .g-relics { zoom: .5; gap: 8px; }
@@ -2788,7 +2853,6 @@ body:has(.g-panel:not([hidden]) .g-inv) .toasts { left: max(12px, env(safe-area-
   .g-area-name { white-space: normal; overflow-wrap: anywhere; line-height: .95; }
   .g-area .g-stats { gap: 5px 7px; }
   .g-heart { width: 14px; height: 13px; }
-  .g-area .g-skill { zoom: .85; }
   .g-title { top: max(136px, 24%); }
   .has-touch .g-boss { top: 136px; }
 }
@@ -2920,3 +2984,37 @@ body:has(.g-panel:not([hidden]) .g-inv) .toasts { left: max(12px, env(safe-area-
 .g-counter strong { flex:none; max-width:35%; text-align:right; }
 .g-counter blockquote { margin:16px 0; padding:12px; border-left:3px solid var(--seal); background:#171321; }
 @media(max-width:490px) { .g-counter .btn { flex-direction:column; align-items:start; } .g-counter strong { max-width:100%; } }
+/* A compact history of actual finds. Keep attacks and the hotbar clear. */
+.g-finds {
+  position:absolute; left:max(18px,env(safe-area-inset-left)); bottom:19%;
+  display:flex; flex-direction:column-reverse; align-items:flex-start;
+  gap:5px; pointer-events:none; image-rendering:pixelated;
+}
+.g-find {
+  display:flex; align-items:center; gap:9px; padding:3px 18px 3px 4px;
+  max-width:36vw; font-size:16px; line-height:1.1; text-shadow:2px 2px #090711;
+  background:linear-gradient(90deg,#100b16f5 74%,#17121be3);
+  box-shadow:0 0 0 2px #100c14,inset 0 1px #8b623f,inset 0 -1px #54392d;
+  color:#fff1d8;
+}
+.g-find b { color:var(--gleam); }
+.g-find small { display:block; color:var(--gleam); font-size:.72em; letter-spacing:1px; text-transform:uppercase; }
+.g-find > div { overflow-wrap:anywhere; }
+.g-find span {
+  display:grid; place-items:center; flex:none; width:36px; height:36px;
+  background:radial-gradient(#584036,#130e1d); box-shadow:inset 0 0 0 2px var(--gleam);
+  position:relative;
+}
+.g-find i { display:block; }
+.g-find.spark span::after {
+  content:""; position:absolute; width:80px; height:80px;
+  background:url('./world/find-glint.png') 0 0/960px 80px no-repeat;
+  animation:find-glint .52s steps(12) forwards;
+}
+@keyframes find-glint { to { background-position:-960px 0; } }
+.g-root:has(> .g-panel:not([hidden])) .g-finds { visibility:hidden; }
+@media (max-width:800px), (max-height:510px) {
+  .g-finds { left:8px; bottom:30%; gap:3px; }
+  .g-find { font-size:13px; gap:5px; padding-right:9px; max-width:41vw; }
+  .g-find span { zoom:.7; }
+}
