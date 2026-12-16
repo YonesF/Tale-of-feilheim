@@ -40,6 +40,14 @@ export const RELICS = deepFreeze({
   },
 });
 
+// Fixed trial rewards stay outside the random crypt pool and its original achievement.
+export const SEAL_RELICS = deepFreeze({
+  'coal-key': { name:'Key of Ash', text:'The first swing of each chain deals +1.', opener:1 },
+  'salt-cup': { name:'Salt Chalice', text:'Dash protection lasts 40 ms longer.', shield:.04 },
+  'night-orb': { name:'Blind Star', text:'Skills recover 0.35 seconds sooner.', cooldown:.35 },
+  'oath-quill': { name:'Quill of Absolution', text:'Gain one heart and +1 damage on chain finishers.', hearts:1, finisher:1 },
+});
+export const ALL_RELICS = { ...RELICS, ...SEAL_RELICS };
 export type RelicId = keyof typeof RELICS;
 
 /** Ordered list of all relic ids (matches the original Object.keys(RELICS) order). */
