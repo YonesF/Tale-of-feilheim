@@ -22,7 +22,8 @@ export const LAYERS: readonly number[] = [0.08, 0.16, 0.28, 0.42];
 export const CACHE_MAX = 48;
 /** Columns over which two biomes cross-fade (in the land's own columns, projected per layer). */
 const BLEND_COLS = 36;
-const BIOMES = 'rfsmbcth';
+// New lands go at the end: a letter's place seeds its shapes.
+const BIOMES = 'rfsmbcthdgnae';
 
 // Materials of a layer mask.
 const M_BASE = 1;
@@ -38,6 +39,11 @@ const M_LEAF = 10;
 const M_CRAG = 11;
 const M_CLIFF = 12;
 const M_MASONRY = 13;
+/** Two more lights, for glass: cold and warm. */
+const M_COLD = 14;
+const M_WARM = 15;
+/** Blossom in its own shade. */
+const M_PETAL = 16;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Hashing and noise
@@ -139,6 +145,16 @@ const COLORS: Record<string, BiomeColors> = {
   t: { layers: [0x281d36, 0x1e152c, 0x160e21, 0x0d0815], rim: 0x8462aa, fog: 0x36284e, haze: 0x2c1c44, light: 0x5e4878, acc: 0x401634, glow: 0xd27aff, fogH: 34, fogK: 0.55, hazeH: 56, hazeK: 0.45 },
   // The Hollow Crown: grey-violet stone of a dead city.
   h: { layers: [0x282836, 0x1f1f2c, 0x181821, 0x0f0f17], rim: 0x9290aa, fog: 0x36364c, haze: 0x302a3c, light: 0x605e70, acc: 0x26242f, glow: 0xffc060, fogH: 30, fogK: 0.5, hazeH: 56, hazeK: 0.45 },
+  // The Sunken Shore: black water, drowned steeples, green light from under.
+  d: { layers: [0x1d4048, 0x163038, 0x0f2128, 0x081318], rim: 0x86e0d0, fog: 0x2f7072, haze: 0x2b6a6c, light: 0x4f8a84, acc: 0x1f5148, glow: 0x7cf5dc, fogH: 34, fogK: 0.6, hazeH: 70, hazeK: 0.5 },
+  // The Gallowmarch: rust and dried blood under a red moon.
+  g: { layers: [0x4a2028, 0x34161d, 0x220e14, 0x12070b], rim: 0xe07a50, fog: 0x7a2e28, haze: 0x9a3a2a, light: 0x8a5a4a, acc: 0x5e1a1c, glow: 0xff9a50, fogH: 34, fogK: 0.55, hazeH: 90, hazeK: 0.55 },
+  // The Glass Nave: violet stone, and windows lit from no side at all.
+  n: { layers: [0x3a2c5c, 0x2a1f46, 0x1c1431, 0x0f0a1d], rim: 0xb49ae0, fog: 0x54408a, haze: 0x6a4a94, light: 0x8274a8, acc: 0x6a2a6e, glow: 0xf0a0ff, fogH: 30, fogK: 0.5, hazeH: 70, hazeK: 0.5 },
+  // The Pale Orchard: blossom, bone-white, over ground the colour of wine.
+  a: { layers: [0x6e4058, 0x4c2a40, 0x301a2b, 0x190d18], rim: 0xffc0c4, fog: 0xa8607a, haze: 0xc07088, light: 0xd8b8b4, acc: 0xe8a0ac, glow: 0xff5a74, fogH: 36, fogK: 0.55, hazeH: 72, hazeK: 0.5 },
+  // The Last Dark: nothing but edges.
+  e: { layers: [0x1f1420, 0x160d18, 0x0e0810, 0x070408], rim: 0xc8622e, fog: 0x3c1a1e, haze: 0x4a1c1c, light: 0x4a3644, acc: 0x2a1218, glow: 0xffb650, fogH: 26, fogK: 0.5, hazeH: 60, hazeK: 0.5 },
 };
 
 export interface LayerPalette {
@@ -202,6 +218,11 @@ export function backdropTint(biome: string): string | null {
     case 'c': return 'rgba(220, 70, 30, 0.09)';
     case 't': return 'rgba(120, 60, 160, 0.08)';
     case 'h': return 'rgba(160, 150, 120, 0.05)';
+    case 'd': return 'rgba(50, 160, 160, 0.08)';
+    case 'g': return 'rgba(200, 60, 30, 0.08)';
+    case 'n': return 'rgba(150, 90, 220, 0.07)';
+    case 'a': return 'rgba(255, 150, 170, 0.06)';
+    case 'e': return 'rgba(60, 10, 20, 0.12)';
     default: return null;
   }
 }
@@ -348,6 +369,11 @@ export function heightAt(biome: string, layer: number, x: number): number {
         case 'f': return 30 + 44 * fbm1(x / 100, s);
         case 't': return 28 + 50 * ridged(x / 90, s);
         case 'h': return 12 + 10 * fbm1(x / 120, s);
+        case 'd': return 5 + 5 * fbm1(x / 150, s);
+        case 'g': return 20 + 40 * fbm1(x / 90, s);
+        case 'n': return 14 + 12 * fbm1(x / 130, s);
+        case 'a': return 22 + 46 * fbm1(x / 100, s);
+        case 'e': return 18 + 74 * ridged(x / 46, s) ** 2;
         default: return 26 + 50 * fbm1(x / 110, s);
       }
     case 1:
@@ -359,6 +385,11 @@ export function heightAt(biome: string, layer: number, x: number): number {
         case 'f': return 26 + 12 * fbm1(x / 40, s);
         case 't': return 22 + 16 * fbm1(x / 36, s);
         case 'h': return 8 + 6 * fbm1(x / 60, s);
+        case 'd': return 3 + 4 * fbm1(x / 110, s);
+        case 'g': return 12 + 20 * fbm1(x / 56, s);
+        case 'n': return 8 + 5 * fbm1(x / 80, s);
+        case 'a': return 12 + 24 * fbm1(x / 66, s);
+        case 'e': return 8 + 30 * ridged(x / 34, s) ** 2;
         default: return 14 + 24 * fbm1(x / 60, s);
       }
     case 2:
@@ -578,10 +609,89 @@ function maple(m: Mask, x: number, g: number, h: number, r: () => number): void 
   }
 }
 
+/** A chapel tower standing in the water it drowned in, leaning a little, one window still lit. */
+function drowned(mk: Mask, x: number, gy: number, w: number, h: number, lean: number, r: () => number): void {
+  for (let y = 0; y < h; y++) mk.rect(x - w / 2 + lean * (y / h), gy - y, w, 1, M_BASE);
+  mk.tri(x + lean - w * 0.75, x + lean + w * 0.75, gy - h, x + lean * 1.5, gy - h - w * 2.1, M_BASE);
+  mk.span(x + lean * 1.5, gy - h - w * 2.1 - 4, gy - h - w * 2, M_BASE);
+  if (w > 7) mk.rect(x + lean * 1.5 - 1, gy - h - w * 2.1 - 3, 3, 1, M_BASE);
+  mk.rect(x + lean * 0.8 - 1, gy - h * 0.82, w > 9 ? 3 : 2, w > 9 ? 6 : 3, r() < 0.7 ? M_GLOW : M_DARK);
+  // Its light lies broken on the water under it.
+  for (let i = 2; i < 26; i += 2) if (r() < 0.75) mk.rect(x - w * 0.4 + (r() - 0.5) * 6, gy + i, w * (0.3 + r() * 0.5), 1, i % 4 ? M_MASONRY : M_HALO);
+}
+
+/** A gallows with whoever is still on it. */
+function gibbet(mk: Mask, x: number, gy: number, h: number, d: number, r: () => number): void {
+  const t = Math.max(1, Math.round(h / 22));
+  mk.line(x, gy, x + 1, gy - h, t, M_BASE);
+  mk.line(x - d * 2, gy - h, x + d * h * 0.5, gy - h + 1, t, M_BASE);
+  mk.line(x, gy - h * 0.76, x + d * h * 0.2, gy - h, t, M_BASE);
+  const hx = x + d * h * 0.42;
+  const l = h * (0.16 + r() * 0.16);
+  mk.span(hx, gy - h, gy - h + l, M_MASONRY);
+  mk.ell(hx + 1, gy - h + l + h * 0.04, h * 0.045, h * 0.055, M_LIGHT);
+  mk.rect(hx - h * 0.045, gy - h + l + h * 0.1, Math.max(2, h * 0.1), h * 0.24, M_ACC);
+  mk.span(hx - h * 0.02, gy - h + l + h * 0.3, gy - h + l + h * 0.44, M_LIGHT);
+  mk.span(hx + h * 0.04, gy - h + l + h * 0.3, gy - h + l + h * 0.42, M_LIGHT);
+}
+
+/** A pointed window with its glass in, lit. `w` is half its width. */
+function lancet(mk: Mask, x: number, gy: number, w: number, h: number, broken: boolean): void {
+  for (let i = -w; i <= w; i++) {
+    const top = gy - h + w * 1.5 * (1 - Math.sqrt(Math.max(0, 1 - ((Math.abs(i) + w * 0.2) / (w * 1.25)) ** 2)));
+    for (let y = Math.round(top); y < gy; y++) {
+      if (Math.abs(i) >= w - Math.max(1, w * 0.14) || y < top + Math.max(1, w * 0.16)) {
+        mk.set(x + i, y, M_MASONRY);
+        continue;
+      }
+      const cell = Math.max(3, Math.round(w / 2.6));
+      const a = Math.floor((i + 400) / cell);
+      const b = Math.floor((y + 400) / (cell * 1.3));
+      if ((i + 400) % cell === 0 || Math.floor((y + 400) % (cell * 1.3)) === 0) mk.set(x + i, y, M_DARK);
+      else if (!broken || h2(a + x, b) > 0.34) mk.set(x + i, y, [M_GLOW, M_COLD, M_WARM, M_ACC, M_COLD][Math.floor(h2(a * 3 + x, b * 5) * 5)]);
+    }
+  }
+}
+
+/** A tree in flower: a bare bent trunk under heaps of blossom. */
+function flowering(mk: Mask, x: number, gy: number, h: number, r: () => number): void {
+  const bend = (r() - 0.5) * h * 0.24;
+  const w = Math.max(1, h / 14);
+  mk.curve(x, gy, x - bend * 0.6, gy - h * 0.3, x + bend, gy - h * 0.6, w * 1.5, w * 0.8, M_LIGHT);
+  const heads: [number, number, number][] = [];
+  for (let k = 0; k < 6; k++) {
+    const a = -Math.PI * (0.08 + 0.168 * k + r() * 0.05);
+    const ex = x + bend + Math.cos(a) * h * 0.42;
+    const ey = gy - h * 0.6 + Math.sin(a) * h * 0.36;
+    mk.curve(x + bend, gy - h * 0.58, x + bend + Math.cos(a) * h * 0.16, ey + h * 0.06, ex, ey, w * 0.8, 1, M_LIGHT);
+    heads.push([ex, ey, h * (0.13 + r() * 0.06)]);
+  }
+  // Many small clusters, shaded by where they hang in the head: dark beneath, then flower, then moonlight on top.
+  for (const [ex, ey, s] of heads) {
+    const n = 12 + Math.round(s * 2.2);
+    for (let k = 0; k < n; k++) {
+      const a = r() * Math.PI * 2;
+      const q = Math.sqrt(r());
+      const u = ex + Math.cos(a) * q * s * 1.5;
+      const v = ey + Math.sin(a) * q * s * 0.8;
+      const size = Math.min(4.5, Math.max(1, s * 0.26)) * (0.7 + r() * 0.6);
+      const up = (ey - v) / s + (r() - 0.5) * 0.5;
+      mk.ell(u, v, size, size * 0.65, k < n * 0.25 || up < -0.5 ? M_PETAL : up > 0.45 ? M_LIGHT : M_ACC);
+    }
+  }
+}
+
+/** A piece of land that hangs where it broke. */
+function adrift(mk: Mask, x: number, y: number, w: number, r: () => number): void {
+  for (let i = -w; i <= w; i++) mk.span(x + i, y, y + (1 - Math.abs(i) / w) ** 0.7 * w * (0.7 + 0.6 * noise1((x + i) / 3, 31)), M_BASE);
+  for (let i = -w + 2; i < w - 1; i += 3) if (r() < 0.6) mk.tri(x + i - 1, x + i + 1, y, x + i, y - 3 - r() * w * 0.4, M_BASE);
+  mk.span(x + (r() - 0.5) * w * 0.6, y + w * 0.2, y + w * 0.6, M_GLOW);
+}
+
 interface Landmark {
   col: number;
   layer: number;
-  kind: 'watch' | 'town' | 'peak' | 'circle' | 'lantern' | 'skull' | 'volcano' | 'thornmother';
+  kind: 'watch' | 'town' | 'peak' | 'circle' | 'lantern' | 'skull' | 'volcano' | 'thornmother' | 'minster' | 'hangingtree' | 'nave' | 'firstblossom' | 'reach';
 }
 
 /** Landmarks at fixed places along the road (columns of the land). */
@@ -594,6 +704,11 @@ export const LANDMARKS: readonly Landmark[] = [
   { col: 2420, layer: 1, kind: 'skull' },
   { col: 3180, layer: 0, kind: 'volcano' },
   { col: 3940, layer: 0, kind: 'thornmother' },
+  { col: 5440, layer: 1, kind: 'minster' },
+  { col: 6080, layer: 1, kind: 'hangingtree' },
+  { col: 6720, layer: 0, kind: 'nave' },
+  { col: 7360, layer: 1, kind: 'firstblossom' },
+  { col: 8000, layer: 0, kind: 'reach' },
 ];
 
 /** The volcano's crater in its layer tile (above the ground line) and half its base. */
@@ -692,6 +807,78 @@ function paintLandmark(c: Ctx, lm: Landmark, x: number): void {
           if (y > top + 30 + d * 20 && noise1(y / 9, 3) < 0.3) break;
         }
       }
+      break;
+    }
+    case 'minster': {
+      // The cathedral the sea took: three towers, the rose between them, and all of it again in the water.
+      const g = BASE_Y - 2;
+      for (const [d, w, h, l] of [[-34, 17, 62, -5], [34, 17, 76, 4], [0, 12, 96, 1]] as const) drowned(mk, x + d, g, w, h, l, r);
+      mk.rect(x - 30, g - 44, 60, 46, M_BASE);
+      mk.tri(x - 32, x + 32, g - 44, x, g - 66, M_BASE);
+      for (let a = 0; a < 64; a++) for (let q = 0; q < 12; q++) mk.set(x + Math.cos((a / 32) * Math.PI) * q, g - 42 + Math.sin((a / 32) * Math.PI) * q, q > 10 ? M_MASONRY : a % 8 === 0 || q === 5 ? M_DARK : M_GLOW);
+      for (const d of [-20, 20]) lancet(mk, x + d, g - 8, 4, 22, false);
+      for (let i = 0; i < 18; i++) mk.rect(x - 46 + r() * 80, g + 3 + i, 4 + r() * 18, 1, i % 3 ? M_MASONRY : M_HALO);
+      break;
+    }
+    case 'hangingtree': {
+      // One oak, and a whole village's worth of rope.
+      mk.curve(x, gy + 4, x - 12, gy - 40, x + 6, gy - 70, 15, 9, M_BASE);
+      for (const [ex, ey, cx, cy] of [[-78, -84, -40, -96], [-52, -112, -22, -92], [-8, -128, -2, -100], [42, -122, 18, -96], [80, -92, 42, -100], [66, -66, 34, -80]]) {
+        mk.curve(x + 4, gy - 66, x + cx, gy + cy, x + ex, gy + ey, 7, 1, M_BASE);
+        mk.curve(x + cx, gy + cy + 5, x + ex * 0.8, gy + ey - 12, x + ex * 0.7, gy + ey - 22, 3, 1, M_BASE);
+        for (const q of [0.55, 0.78, 0.96]) {
+          const bx = Math.round(x + ex * q);
+          const by = gy + cy + (ey - cy) * q + 4;
+          const l = 10 + r() * 22;
+          mk.span(bx, by, by + l, M_MASONRY);
+          mk.ell(bx, by + l + 1, 2, 2, M_LIGHT);
+          mk.rect(bx - 1, by + l + 3, 3, 9, M_ACC);
+          mk.span(bx, by + l + 12, by + l + 15, M_LIGHT);
+        }
+      }
+      for (const d of [-1, 1]) mk.curve(x, gy, x + d * 16, gy - 7, x + d * 34, gy + 4, 7, 2, M_BASE);
+      mk.ell(x - 2, gy - 36, 4, 7, M_DARK);
+      mk.set(x - 3, gy - 37, M_GLOW);
+      mk.set(x, gy - 37, M_GLOW);
+      break;
+    }
+    case 'nave': {
+      // The west front, standing alone: a rose as wide as a street, lancets under it, towers worn to needles.
+      const g = BASE_Y - 8;
+      mk.rect(x - 50, g - 96, 100, 110, M_BASE);
+      mk.tri(x - 52, x + 52, g - 96, x, g - 134, M_BASE);
+      for (const d of [-1, 1]) {
+        mk.rect(x + d * 58 - 9, g - 112, 18, 126, M_BASE);
+        mk.tri(x + d * 58 - 10, x + d * 58 + 10, g - 112, x + d * 58, g - 160, M_BASE);
+        for (let y = 20; y < 104; y += 14) mk.rect(x + d * 58 - 1, g - y, 3, 7, y % 4 ? M_WARM : M_GLOW);
+        mk.curve(x + d * 100, g + 6, x + d * 92, g - 48, x + d * 66, g - 70, 5, 3, M_BASE);
+      }
+      for (let yy = -30; yy <= 30; yy++) for (let xx = -30; xx <= 30; xx++) {
+        const q = Math.hypot(xx, yy);
+        if (q > 30) continue;
+        const n = q < 9 ? 6 : q < 19 ? 12 : 18;
+        const a = ((Math.atan2(yy, xx) + Math.PI) / (Math.PI * 2)) * n;
+        const lead = Math.min(Math.abs(q - 9), Math.abs(q - 19), Math.abs(q - 30)) < 1 || (Math.min(a % 1, 1 - (a % 1)) * q * 6.28) / n < 0.8;
+        mk.set(x + xx, g - 80 + yy, q > 28.6 ? M_MASONRY : lead ? M_DARK : [M_GLOW, M_COLD, M_WARM, M_ACC][(Math.floor(a) + (q < 9 ? 0 : q < 19 ? 1 : 2)) % 4]);
+      }
+      for (const d of [-32, -11, 11, 32]) lancet(mk, x + d, g + 2, 8, 44, false);
+      break;
+    }
+    case 'firstblossom':
+      flowering(mk, x, gy + 4, 136, r);
+      for (const d of [-1, 1]) for (let k = 1; k < 4; k++) mk.curve(x, gy, x + d * 9 * k, gy - 10, x + d * 17 * k, gy + 5, 5, 2, M_LIGHT);
+      mk.ell(x - 1, gy - 34, 4, 8, M_DARK);
+      mk.span(x - 1, gy - 36, gy + 2, M_GLOW);
+      break;
+    case 'reach': {
+      // A hand the size of a hill, not quite closed on the sun.
+      const g = BASE_Y - 10;
+      mk.curve(x - 8, g + 20, x - 12, g - 20, x, g - 52, 34, 26, M_BASE);
+      for (const [d, ex, ey, cx, cy] of [[-18, -52, -104, -46, -72], [-7, -26, -140, -26, -96], [5, 12, -148, 4, -104], [15, 46, -124, 34, -88], [17, 66, -62, 46, -34]]) {
+        mk.curve(x + d, g - 48, x + cx, g + cy, x + ex, g + ey, 11, 5, M_BASE);
+        mk.curve(x + ex, g + ey, x + ex * 0.95, g + ey - 12, x + ex * 0.72, g + ey - 13, 4, 1, M_LIGHT);
+      }
+      for (let i = 0; i < 4; i++) mk.curve(x - 14 + i * 8, g - 44, x - 18 + i * 9, g - 20, x - 14 + i * 7, g + 6, 1, 1, i % 2 ? M_HALO : M_GLOW);
       break;
     }
     case 'thornmother': {
@@ -1017,6 +1204,137 @@ function paintBiome(c: Ctx, viewW: number, tile: number): void {
         });
       break;
 
+    case 'd':
+      // Water to the horizon. What stands in it was the town.
+      if (L < 3) for (let y = BASE_Y - 3 + L; y < BASE_Y + 30; y += 2) cells(c, 34, 24, seed + y, (x, r) => { if (r() < 0.6) mk.rect(x, y, 3 + r() * 20, 1, r() < 0.25 ? M_HALO : M_MASONRY); });
+      if (L === 0) cells(c, 44, 20, seed, (x, r) => { if (r() < 0.7) drowned(mk, x, gy(x) + 1, 4 + r() * 4, 10 + r() * 22, (r() - 0.5) * 5, r); });
+      if (L === 1) cells(c, 92, 30, seed, (x, r) => { if (r() < 0.6) drowned(mk, x, gy(x) + 2, 9 + r() * 5, 22 + r() * 30, (r() - 0.5) * 14, r); });
+      if (L === 2)
+        cells(c, 74, 40, seed, (x, r) => {
+          const v = r();
+          const g = gy(x) + 2;
+          if (v < 0.3) drowned(mk, x, g, 14 + r() * 5, 30 + r() * 26, (r() - 0.5) * 22, r);
+          else if (v < 0.55) {
+            // A mast, its shrouds, and the bow still over the water.
+            mk.line(x, g, x + 8, g - 46 - r() * 20, 2, M_BASE);
+            mk.line(x - 8, g - 34, x + 20, g - 39, 1, M_BASE);
+            mk.line(x + 7, g - 44, x + 26, g - 4, 1, M_BASE);
+            mk.tri(x + 10, x + 38, g + 1, x + 37, g - 17, M_BASE);
+          } else if (v < 0.75) for (let k = 0; k < 5; k++) mk.line(x + k * 8, g, x + k * 8 + (r() - 0.5) * 4, g - 8 - r() * 12, 3, M_BASE);
+        });
+      if (L === 3) cells(c, 26, 18, seed, (x, r) => { if (r() < 0.7) for (let k = 0; k < 7; k++) { const h = 10 + r() * 24; mk.curve(x + k * 2, gy(x) + 2, x + k * 2, gy(x) - h * 0.6, x + k * 2 + (r() - 0.3) * 12, gy(x) - h, 1, 1, M_BASE); } });
+      break;
+
+    case 'g':
+      if (L === 0) cells(c, 26, 14, seed, (x, r) => { if (r() < 0.62) gibbet(mk, x, gy(x) + 1, 12 + r() * 12, r() < 0.5 ? -1 : 1, r); });
+      if (L === 1)
+        cells(c, 56, 30, seed, (x, r) => {
+          const v = r();
+          if (v < 0.55) gibbet(mk, x, gy(x) + 2, 30 + r() * 24, r() < 0.5 ? -1 : 1, r);
+          else if (v < 0.8) deadTree(mk, x, gy(x) + 1, 18 + r() * 20, r, 2, 0);
+        });
+      if (L === 2)
+        cells(c, 86, 50, seed, (x, r) => {
+          const v = r();
+          const g = gy(x) + 2;
+          if (v < 0.5) gibbet(mk, x, g, 62 + r() * 34, r() < 0.5 ? -1 : 1, r);
+          else if (v < 0.78) {
+            // A breaking wheel on its post.
+            const hh = 40 + r() * 24;
+            mk.line(x, g, x, g - hh, 3, M_BASE);
+            for (let a = 0; a < 80; a++) { const q = (a / 40) * Math.PI; mk.rect(x + Math.cos(q) * 19, g - hh + Math.sin(q) * 5, 2, 2, M_BASE); }
+            for (const q of [0, 0.8, 1.6, 2.4]) mk.line(x - Math.cos(q) * 18, g - hh - Math.sin(q) * 5, x + Math.cos(q) * 18, g - hh + Math.sin(q) * 5, 1, M_BASE);
+            mk.rect(x + 8, g - hh + 2, 2, 12 + r() * 9, M_LIGHT);
+            mk.rect(x - 11, g - hh + 2, 2, 8 + r() * 9, M_LIGHT);
+          }
+        });
+      if (L === 3)
+        cells(c, 58, 50, seed, (x, r) => {
+          const v = r();
+          const g = gy(x) + 2;
+          if (v < 0.3) for (let k = 0; k < 5; k++) { const h = 16 + r() * 30; mk.line(x + k * 8, g, x + k * 8 + (r() - 0.5) * 8, g - h, 3, M_BASE); mk.ell(x + k * 8, g - h, 3, 4, M_LIGHT); }
+          else if (v < 0.55) gibbet(mk, x, g, 100 + r() * 30, r() < 0.5 ? -1 : 1, r);
+        });
+      break;
+
+    case 'n':
+      if (L === 0) cells(c, 20, 14, seed, (x, r) => {
+        const g = gy(x) + 2;
+        const v = r();
+        if (v < 0.4) lancet(mk, x, g, 3 + Math.floor(r() * 3), 18 + r() * 24, r() < 0.4);
+        else if (v < 0.8) { const h = 24 + r() * 46; mk.rect(x - 2, g - h, 4, h, M_BASE); mk.tri(x - 3, x + 2, g - h, x - 0.5, g - h - 16, M_BASE); }
+      });
+      if (L === 1) {
+        // An arcade that runs the length of the land, whole bays of it fallen.
+        for (let k = Math.floor(c.lx0 / 34) - 1; k <= Math.floor(c.lx1 / 34) + 1; k++) {
+          if (h2(k, seed) < 0.22) continue;
+          const x = k * 34 + 17;
+          const g = gy(x) + 2;
+          lancet(mk, x, g, 11, 44, h2(k, seed + 1) < 0.45);
+          mk.rect(x - 18, g - 54, 4, 54, M_BASE);
+          mk.tri(x - 19, x - 13, g - 54, x - 16, g - 70, M_BASE);
+          if (h2(k, seed + 2) > 0.3) mk.rect(x - 14, g - 47, 30, 4, M_BASE);
+        }
+      }
+      if (L === 2)
+        cells(c, 96, 50, seed, (x, r) => {
+          const v = r();
+          const g = gy(x) + 2;
+          if (v < 0.42) {
+            lancet(mk, x, g, 18, 84 + r() * 16, r() < 0.5);
+            for (const d of [-1, 1]) { mk.rect(x + d * 22 - 3, g - 92, 6, 92, M_BASE); mk.tri(x + d * 22 - 4, x + d * 22 + 4, g - 92, x + d * 22, g - 112, M_BASE); }
+          } else if (v < 0.7) {
+            // A flying buttress with nothing left to hold.
+            mk.rect(x - 4, g - 78, 9, 78, M_BASE);
+            mk.tri(x - 5, x + 5, g - 78, x, g - 98, M_BASE);
+            mk.curve(x + 4, g - 62, x + 26, g - 60, x + 36, g - 18 - r() * 14, 5, 3, M_BASE);
+          }
+        });
+      if (L === 3)
+        cells(c, 62, 40, seed, (x, r) => {
+          const v = r();
+          const g = gy(x) + 2;
+          if (v < 0.35) for (let k = 0; k < 9; k++) { const h = 6 + r() * 13; mk.rect(x + k * 4, g - h, 2, h, M_LIGHT); mk.set(x + k * 4, g - h - 2, M_WARM); mk.set(x + k * 4, g - h - 3, M_GLOW); }
+          else if (v < 0.6) { const h = 60 + r() * 50; mk.rect(x - 6, g - h, 12, h, M_BASE); for (let i = 0; i < 12; i++) mk.span(x - 6 + i, g - h, g - h + h2(i + x, 3) * 12, 0); for (const d of [-3, 2]) mk.span(x + d, g - h + 16, g - 5, M_DARK); }
+        });
+      break;
+
+    case 'a':
+      if (L === 0) cells(c, 15, 12, seed, (x, r) => { if (r() < 0.8) flowering(mk, x, gy(x) + 2, 12 + r() * 12, r); });
+      if (L === 1) cells(c, 34, 24, seed, (x, r) => { if (r() < 0.78) flowering(mk, x, gy(x) + 2, 28 + r() * 18, r); });
+      if (L === 2)
+        cells(c, 84, 50, seed, (x, r) => {
+          const v = r();
+          if (v < 0.62) flowering(mk, x, gy(x) + 2, 62 + r() * 30, r);
+          else if (v < 0.8) ribcage(mk, x, gy(x) + 2, 44 + r() * 20, 22 + r() * 14, 2, r);
+        });
+      if (L === 3) {
+        for (let x = c.lx0 - 1; x <= c.lx1 + 1; x++) if (h2(x, seed) < 0.6) mk.span(x, gy(x) - h2(x, seed + 1) * 3, gy(x) + 1, M_ACC);
+        cells(c, 120, 70, seed, (x, r) => { if (r() < 0.5) flowering(mk, x, gy(x) + 3, 108 + r() * 26, r); });
+      }
+      break;
+
+    case 'e':
+      if (L === 0) cells(c, 70, 24, seed, (x, r) => { if (r() < 0.8) adrift(mk, x, 60 + r() * 66, 6 + r() * 13, r); });
+      if (L === 1) {
+        for (let x = c.lx0; x <= c.lx1; x++) if (fbm1(x / 12, seed) > 0.64) mk.set(x, gy(x) + 1, M_GLOW);
+        cells(c, 58, 24, seed, (x, r) => {
+          const v = r();
+          if (v < 0.5) { const h = 34 + r() * 50; mk.tri(x - 5, x + 5, gy(x) + 2, x + (r() - 0.5) * 9, gy(x) - h, M_BASE); mk.span(x, gy(x) - h * 0.6, gy(x) - h * 0.2, M_GLOW); }
+          else if (v < 0.8) adrift(mk, x, 84 + r() * 46, 9 + r() * 12, r);
+        });
+      }
+      if (L === 2)
+        cells(c, 88, 50, seed, (x, r) => {
+          const v = r();
+          const g = gy(x) + 2;
+          if (v < 0.4) { const h = 70 + r() * 50; mk.tri(x - 11, x + 11, g, x + 3, g - h, M_BASE); let q = x; for (let y = g - h * 0.8; y < g - 4; y++) { q += (h2(y, x) - 0.5) * 1.8; mk.set(q, y, (Math.round(y) & 7) < 5 ? M_GLOW : M_HALO); } }
+          else if (v < 0.7) { const d = r() < 0.5 ? -1 : 1; for (let k = 0; k < 4; k++) mk.curve(x + k * 10, g, x + k * 10 - d * 14, g - 42 - k * 7, x + k * 10 + d * 14, g - 64 - k * 8, 6, 1, M_BASE); }
+          else if (v < 0.85) adrift(mk, x, 76 + r() * 40, 16 + r() * 12, r);
+        });
+      if (L === 3) cells(c, 66, 44, seed, (x, r) => { const g = gy(x) + 2; const v = r(); if (v < 0.4) for (let k = 0; k < 4; k++) mk.tri(x + k * 9 - 5, x + k * 9 + 6, g, x + k * 9 + (r() - 0.5) * 14, g - 14 - r() * 34, M_BASE); else if (v < 0.55) mk.rect(x, g - 1, 22, 1, M_GLOW); });
+      break;
+
     case 'h':
       if (L === 0)
         cells(c, 16, 16, seed, (x, r) => {
@@ -1124,6 +1442,9 @@ function shadeAt(mask: Uint8Array, w: number, i: number, x: number, y: number, p
     case M_SUNLIT: return mix(pal.base, pal.glow, 0.36);
     case M_GLOW:
       return pal.glow;
+    case M_PETAL: return mix(pal.acc, pal.base, 0.4);
+    case M_COLD: return mix(pal.base, bayer(x, y) < 0.3 ? 0x9ad8ff : 0x4a7ad8, 0.74);
+    case M_WARM: return mix(pal.base, bayer(x, y) < 0.3 ? 0xffe2a0 : 0xe89a3c, 0.78);
     case M_HALO:
       return bayer(x, y) < 0.55 ? pal.halo : -1;
     case M_AUR:
@@ -1309,6 +1630,18 @@ const SKY: Record<string, [number, number, number]> = {
   c: [0x291731, 0x842d43, 0xff863c],
   t: [0x211747, 0x683478, 0xe07b99],
   h: [0x19183d, 0x544274, 0xf5a983],
+  d: [0x06202c, 0x17525a, 0x62c8b8],
+  g: [0x2a0c18, 0x7a2426, 0xff7a3c],
+  n: [0x1a0f3e, 0x5a3494, 0xd68ad8],
+  a: [0x2c1640, 0xa04a72, 0xffb6b4],
+  e: [0x07040c, 0x1c0a14, 0x5c2018],
+};
+/** The moon keeps its place and changes its mind: bone over the old lands, sick over the far ones. [lit, low, rim, halo] */
+const MOON: Record<string, [number, number, number, number]> = {
+  d: [0xd8fff0, 0x9fe0d0, 0xc0f4e4, 0x7fe8d8],
+  g: [0xff8a5a, 0xd84a30, 0xffa070, 0xff5a30],
+  n: [0xf4e4ff, 0xd0aef8, 0xe8d0ff, 0xc890ff],
+  a: [0xffece6, 0xffb8bc, 0xffd8d4, 0xff9aa8],
 };
 const SKY_H = 228;
 
@@ -1325,6 +1658,7 @@ export function paintRoadSky(biome: string, width: number): Uint8ClampedArray {
     out[i + 3] = 255;
   };
   const ramp = [0x0a0b11, night, dusk, light];
+  const [lit, low, limb, halo] = MOON[biome] ?? [0xfff2c2, 0xffd692, 0xffe4ac, 0xffc387];
   for (let x = 0; x < width; x++) {
     const dx = x - moon;
     for (let y = 0; y < SKY_H; y++) {
@@ -1336,12 +1670,22 @@ export function paintRoadSky(biome: string, width: number): Uint8ClampedArray {
       let col = mix(ramp[k], ramp[k + 1], Math.min(1, Math.floor((v - k) * 12 + grain) / 12));
       if (d < 86) {
         const glow = Math.pow(1 - d / 86, 3);
-        col = mix(col, 0xffc387, Math.floor(glow * 24 + grain) / 24);
+        col = mix(col, halo, Math.floor(glow * 24 + grain) / 24);
         if (Math.abs(d - 26) < 0.46 && grain < 0.58) col = mix(col, 0xffdf9d, 0.35);
-        if (d <= 19) {
+        if (biome === 'e') {
+          // The Last Dark has no moon. Something stands in front of the sun and does not move on.
+          const a = Math.atan2(dy, dx);
+          const ray = 31 + 22 * Math.abs(Math.sin(a * 5 + Math.sin(a * 3) * 0.8)) ** 6 + 5 * Math.sin(a * 11) ** 2;
+          const k = 1 - (d - 30) / (ray - 24);
+          if (d > 30 && k > 0) {
+            const v = k * 4 + (grain - 0.5) * 1.5;
+            col = v > 3.3 ? 0xfff4d0 : v > 2.3 ? 0xffc860 : v > 1.3 ? 0xe8702c : v > 0.5 ? 0x8a2a20 : col;
+          }
+          if (d <= 30) col = d > 29 ? 0xfff6dc : 0x020104;
+        } else if (d <= 19) {
           const shade = (dx - 8) ** 2 + (dy + 6) ** 2 < 17 ** 2;
-          col = shade ? mix(col, night, 0.68) : dy < 5 ? 0xfff2c2 : 0xffd692;
-          if (d > 18) col = 0xffe4ac;
+          col = shade ? mix(col, night, 0.68) : dy < 5 ? lit : low;
+          if (d > 18) col = limb;
         }
       }
       put(x, y, col);
@@ -1351,7 +1695,7 @@ export function paintRoadSky(biome: string, width: number): Uint8ClampedArray {
   for (let i = 0; i < width * 0.62; i++) {
     const x = Math.floor(r() * width);
     const y = Math.floor(36 + r() * 106);
-    if ((x - moon) ** 2 + (y - 121) ** 2 < 27 ** 2) continue;
+    if ((x - moon) ** 2 + (y - 121) ** 2 < (biome === 'e' ? 58 : 27) ** 2) continue;
     if (i % 16 === 0) {
       for (let j = -2; j <= 2; j++) put(x, y + j, 0xc0959e);
       put(x - 1, y, 0xe7afb1);
@@ -1507,7 +1851,9 @@ function drawCitadel(ctx: CanvasRenderingContext2D, o: RoadBackdropOpts, top: nu
   }
   const sx = Math.round(citadelScreenX(o.camX, o.viewW, o.tile) - cv.width / 2);
   if (sx > o.viewW || sx + cv.width < 0) return;
-  const fade = Math.min(1, (centerCol - CITADEL.start) / 60);
+  // Past the Crown's last wall it sinks behind you (T-138).
+  const fade = Math.min(1, (centerCol - CITADEL.start) / 60, (CITADEL.col + 130 - centerCol) / 90);
+  if (fade <= 0) return;
   if (fade < 1) ctx.globalAlpha = fade;
   ctx.drawImage(cv, sx, top + BASE_Y - cv.height + 10);
   ctx.globalAlpha = 1;
@@ -1546,6 +1892,40 @@ function drawSpecks(ctx: CanvasRenderingContext2D, o: RoadBackdropOpts, centerCo
       ctx.fillStyle = h2(i, 4) < 0.3 ? '#ffd070' : '#ff6a28';
       ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
     }
+  }
+  // The far lands' own weather: blossom, ash and cinders, and the light that leaks out of broken glass.
+  const petals = weight('a');
+  if (petals > 0) {
+    const n = Math.round(46 * petals);
+    for (let i = 0; i < n; i++) {
+      const sp = 9 + h2(i, 11) * 15;
+      const y = (t * sp + h2(i, 12) * H) % H;
+      const x = (((h2(i, 13) * W * 1.5 - o.camX * (0.3 + h2(i, 14) * 0.5) - t * 16 + Math.sin(t * 1.1 + i) * 11) % W) + W) % W;
+      ctx.fillStyle = i % 9 === 0 ? '#e0405c' : i % 2 ? '#ffd4d4' : '#f2a4b2';
+      ctx.fillRect(Math.round(x), Math.round(y), Math.sin(t * 5 + i) > 0 ? 2 : 1, 1);
+    }
+  }
+  const ash = weight('e') + weight('g') * 0.6;
+  if (ash > 0) {
+    const n = Math.round(34 * ash);
+    for (let i = 0; i < n; i++) {
+      const y = H - ((t * (7 + h2(i, 15) * 13) + h2(i, 16) * H) % (H + 10));
+      const x = (((h2(i, 17) * W * 1.5 - o.camX * 0.45 + Math.sin(t * 0.7 + i) * 12) % W) + W) % W;
+      ctx.fillStyle = i % 4 === 0 ? '#ff9a40' : '#5a3a3e';
+      ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+    }
+  }
+  const motes = weight('n') + weight('d') * 0.7;
+  if (motes > 0) {
+    const n = Math.round(20 * motes);
+    for (let i = 0; i < n; i++) {
+      const x = (((h2(i, 18) * W * 2 - o.camX * 0.4 + Math.sin(t * 0.4 + i * 2) * 16) % W) + W) % W;
+      const y = H * 0.2 + h2(i, 19) * H * 0.6 + Math.sin(t * 0.6 + i) * 9;
+      ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t * 1.7 + i * 2.3);
+      ctx.fillStyle = weight('d') > weight('n') ? '#8cf4dc' : ['#f4b0ff', '#8cc4ff', '#ffd890'][i % 3];
+      ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+    }
+    ctx.globalAlpha = 1;
   }
   const snow = weight('s');
   if (snow > 0) {
