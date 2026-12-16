@@ -8,7 +8,7 @@ import { Room, MAX_PLAYERS, PROTOCOL, type Link, type Welcome } from '../src/gam
 import { Together, type Shot, type TogetherHost } from '../src/game/net/together.ts';
 import { applyFoe, packFoe } from '../src/game/net/pack.ts';
 import { inTest } from '../src/game/net/places.ts';
-import { codeFrom, onlineWorld } from '../src/game/net/lobby.ts';
+import { codeFrom, nameWanderer, onlineWorld } from '../src/game/net/lobby.ts';
 import { emptySave, parseSave } from '../src/game/systems/save.ts';
 import { FoeRegistry } from '../src/game/combat/registry.ts';
 import { FEILHEIM_FOES, type Foe } from '../src/game/combat/foes.ts';
@@ -323,4 +323,18 @@ test('a guest plays as themselves in the host’s world, whatever the host sends
   assert.equal(merged.progress.flags['delve.cellar.0'], true);
   for (const bad of [null, 5, 'x', { flags: 7, chests: {}, read: 1 }]) assert.equal(parseSave(onlineWorld(own, { progress: bad, world: bad })).status, 'ok');
   assert.equal(own.character.souls, 77);
+});
+
+test('a wanderer made without a name gets one that stays, and nothing else in the journey changes', () => {
+  let raw: string | null = JSON.stringify({ ...emptySave(), character: { ...emptySave().character, souls: 41 } });
+  let writes = 0;
+  const store = { load: () => raw, save: (t: string) => ((raw = t), writes++, true), backup: () => true };
+  assert.equal(nameWanderer(store, '   '), '');
+  assert.equal(writes, 0);
+  assert.equal(nameWanderer(store, '  Håkon the Grey  '), 'Håkon the Grey');
+  const { character } = parseSave(raw).save;
+  assert.equal(character.look?.name, 'Håkon the Grey');
+  assert.equal(character.souls, 41);
+  nameWanderer(store, 'Håkon the Grey');
+  assert.equal(writes, 1, 'the same name is not written again');
 });
