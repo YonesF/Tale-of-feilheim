@@ -48,6 +48,7 @@ during each milestone, and what to look up only when needed. Every session also 
 
 | Document | Single source of truth for |
 | --- | --- |
+| [The keeper roads](features/T-137-keeper-roads.md) | Four realm approaches, seals, combat patterns, caches, shortcuts and rewards |
 | [WORLD_BUILDING.md](design/WORLD_BUILDING.md) | World structure, how places connect, the atlas of existing areas |
 | [EXPLORATION.md](design/EXPLORATION.md) | Exploring the open world: gates and their keys, remembered techniques, rewards, secrets, the map and travel, loops and replay |
 | [DIGGING_AND_BUILDING.md](design/DIGGING_AND_BUILDING.md) | Digging and building: materials, tools, the rules, light and darkness, homes and the town's restoration, fairness, what is saved |
