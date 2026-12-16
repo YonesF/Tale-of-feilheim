@@ -158,6 +158,9 @@ export interface WorldRendererHost {
   readonly near: RenderEntity | null;
   /** Draws the hand's work over the world (T-055): dropped items, the cursor, a breaking tile's cracks. */
   drawDig?(camX: number, camY: number, t: number): void;
+  /** The other players of the online test and the light each carries (T-143). */
+  drawOthers?(camX: number, camY: number): void;
+  otherLights?(lights: Array<[number, number, number, number]>): void;
   readonly uiBusy: boolean;
   readonly isTouch: boolean;
   /** A gamepad was used last: the prompt shows its Y button (D-035). */
@@ -1130,6 +1133,7 @@ export class WorldRenderer {
       const margin = isVigil(area.id) || f instanceof Wretch || f instanceof CryptFoe || (area.id === 'wilds' && f.isBoss) ? 200 : 60;
       if ((f.x > camX - margin && f.x < camX + w + margin) || (area.id === 'crypt' && f.isBoss)) f.lights(lights);
     }
+    this.host.otherLights?.(lights);
     for (const [x, y, r, s] of lights) L.light(x - camX, y - camY, r, s);
     this.loot.addLights(L, camX, camY);
     this.bossArena.addShockLights(L, camX, camY);
@@ -1247,6 +1251,7 @@ export class WorldRenderer {
       );
     }
 
+    this.host.drawOthers?.(camX, camY);
     const defeatSeq = this.host.defeatSeq;
     // Player: afterimages, the wanderer (blinking while untouchable), the slash.
     const blink = this.combat.inv > 0 && !this.combat.dying && !defeatSeq && Math.floor(this.combat.inv * 14) % 2 === 0;
