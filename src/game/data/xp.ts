@@ -13,6 +13,7 @@
 import { KEEPERS } from './vigils.ts';
 import { deepFreeze } from './freeze.ts';
 import { ROAD_BOSS_XP, ROAD_XP } from './road.ts';
+import { WRETCHES } from './wretches.ts';
 import { STAR_XP } from './stjernheim.ts';
 
 /** The level curve: `xpToNext(L) = round(base + linear·(L−1) + quad·(L−1)²)`. */
@@ -83,6 +84,8 @@ export const XP = deepFreeze({
     /** The East Road's foes and its rare bosses (T-099, D-077): a boss's lump is its kill XP, under the same ledger. */
     ...ROAD_XP,
     ...ROAD_BOSS_XP,
+    /** The wretches of the road and its delves, and their wardens (T-142). */
+    ...Object.fromEntries(Object.entries(WRETCHES).map(([id, d]) => [id, d.xp])),
     /** Stjernheim's foes and their elites (D-089); Sorenna's XP is her lump below. */
     ...STAR_XP,
   } as Readonly<Record<string, number>>,
@@ -116,6 +119,8 @@ export const XP = deepFreeze({
     shard: 10,
     lens: 30,
     trial: 25,
+    /** A cursed stone's ordeal won for the first time (XP). */
+    ordeal: 25,
     /** A region's title card seen for the first time (XP). */
     region: 10,
   },
