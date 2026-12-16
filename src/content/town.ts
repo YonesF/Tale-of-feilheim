@@ -43,8 +43,8 @@ export const TOWN: Town = {
   hillChest: { kind: 'loot', id: 'cv' },
   doors: { hall: 'Hall of Memories (About)', library: 'Ancient Library (Skills)', guild: 'Guild Hall (Projects)' },
   smith: { lines: ['Every tool he carries was tempered at this forge. Have a look at the arsenal.'], panel: { kind: 'arsenal' } },
-  roadSign: 'The Forgotten Road. Each milestone along it marks a step of the journey so far.',
-  eastSign: 'The road runs on east, out of the town and into the Wildlands. Rest at the bonfire to send word to Yones.',
+  roadSign: 'Through the gate → the East Road and the Wildlands. Straight on → the Forgotten Road. Each milestone along it marks a step of the journey so far.',
+  eastSign: 'The Forgotten Road ends here. The gate to the Wildlands stands in town, beside the Cloakwright. Rest at the bonfire to send word to Yones.',
   subtitles: { road: 'Experience', bonfire: 'Contact', hall: 'About me', library: 'Skills', guild: 'Projects' },
   hall: {
     wisp: { lines: ['I am a memory of this hall. Let me tell you of the one who keeps it…'], panel: { kind: 'about' } },
