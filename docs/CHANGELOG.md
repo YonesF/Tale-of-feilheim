@@ -1,5 +1,39 @@
 # Changelog
 
+## 2026-12-16 · The cards redrawn (T-149)
+
+- The Colosseum's cards are black and gold playing cards now, each with one of the game's creatures on it, its bonus in the corners and in words below. What the cards do has not changed.
+
+## 2026-12-16 · The Colosseum's cards (T-148, D-126)
+
+- Everyone now enters the Colosseum with a beginner's kit: no armour, relics or skills. Your own things wait outside and cannot be lost.
+- After every boss you are dealt [four cards](features/T-148-colosseum-cards.md) and keep one, and get a skill point. 24 cards, painted from scratch: more damage, hearts, speed, quicker skills and stranger bargains.
+- Cards stack for the whole run. They are gone when you leave, or when your whole team falls, and the next run starts from the first boss.
+- With friends, everyone gets a deal of their own, and the next boss waits for all of you.
+- The second gong is gone, and the champions are tougher to match the cards.
+
+## 2026-12-16 · Camera zoom (T-147, D-125)
+
+- Settings → Display has [Camera zoom](features/T-147-camera-zoom.md): Normal, Far and Farthest. Everything stays sharp.
+- The Display tab fits without scrolling at 1280 × 720.
+
+## 2026-12-16 · The Ossuary Colosseum (T-146, D-124)
+
+- A skull gate beside the East Road's leads to [the Colosseum](features/T-146-colosseum.md): 25 bouts in five rings, every boss of the game and each harder than the last, with the kingdom's skeletons dancing in the stands.
+- You are healed whole after each win, and the next champion comes.
+- Five new bosses at the bottom: a cricket, a spider, a maggot bishop, a lord of flies and a giant centipede whose feet you can hear. He rears up like a man, and his belly is a second mouth. 17 new attack effects.
+- Two or more players can fight together. It is harder for them, and whoever falls rises again when the bout is won.
+- Two new songs. The balance baseline was retaken for the new gate in the town; nothing else in it moved.
+- Type check, build, 839 tests, 15 browser checks, 12 checks with connected games, nine with the Windows program and the balance comparison passed. Not yet played through by a person.
+
+## 2026-12-16 · Waystones, and friends on the map (T-144, D-123)
+
+- Each of the East Road's 13 lands has [a waystone](features/T-144-waystones.md). Touch it once and you can travel back to it from the map for good. It does not heal.
+- In a shared world the map shows every player with their name, and the compass shows which way to go to them.
+- Players show under their character's own name. A wanderer made without one is asked for it on the Play together panel, and keeps it.
+- The player list no longer lies over an open map.
+- Travelling to a friend no longer refills hearts.
+
 ## 2026-12-16 · The online test for everyone (T-143, D-122)
 
 - **Play together (test)** is on the title of the desktop game. One player opens a world, up to three join with its code. Nothing in it is saved.
