@@ -1,0 +1,326 @@
+/**
+ * The online test (T-143) without a network: rooms of plain links, foes sent as messages and laid over their like, and
+ * four games sharing one place through a keeper, its leaving, hits, hurts and the host's book.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Room, MAX_PLAYERS, PROTOCOL, type Link, type Welcome } from '../src/game/net/room.ts';
+import { Together, type Shot, type TogetherHost } from '../src/game/net/together.ts';
+import { applyFoe, packFoe } from '../src/game/net/pack.ts';
+import { inTest } from '../src/game/net/places.ts';
+import { codeFrom, onlineWorld } from '../src/game/net/lobby.ts';
+import { emptySave, parseSave } from '../src/game/systems/save.ts';
+import { FoeRegistry } from '../src/game/combat/registry.ts';
+import { FEILHEIM_FOES, type Foe } from '../src/game/combat/foes.ts';
+import { ROAD_FOES } from '../src/game/combat/road.ts';
+import { DREAD_FOES } from '../src/game/combat/dreads.ts';
+import { HORROR_FOES } from '../src/game/combat/horrors.ts';
+import { WRETCH_FOES } from '../src/game/combat/wretches.ts';
+import type { Box, World } from '../src/game/combat/types.ts';
+import { createRng } from '../src/game/engine/rng.ts';
+import { wilds } from '../src/game/world/wilds.ts';
+
+const FLOOR = 320;
+const DT = 1 / 60;
+const registry = new FoeRegistry([...FEILHEIM_FOES, ...ROAD_FOES, ...DREAD_FOES, ...HORROR_FOES, ...WRETCH_FOES]);
+const ctx = (seed: number) => ({ tileSize: 16, flags: {}, rng: createRng(seed) });
+
+/** Two ends of one line. What is sent arrives at `pump`, as text, like the real thing. */
+const queue: (() => void)[] = [];
+const pump = () => {
+  while (queue.length) queue.shift()!();
+};
+function pair(): [Link, Link] {
+  const make = (): Link => ({ send() {}, close() {}, onText: null, onClose: null });
+  const a = make();
+  const b = make();
+  let open = true;
+  for (const [x, y] of [[a, b], [b, a]] as const) {
+    x.send = (text) => {
+      if (open) queue.push(() => y.onText?.(text));
+    };
+    x.close = () => {
+      if (!open) return;
+      open = false;
+      queue.push(() => {
+        a.onClose?.();
+        b.onClose?.();
+      });
+    };
+  }
+  return [a, b];
+}
+const me = (name: string) => ({ name, look: null, armor: null });
+
+async function fill(n: number, world: Welcome = { progress: { a: 1 }, world: {} }): Promise<Room[]> {
+  const host = Room.host('AAAAA', me('Host'));
+  host.welcome = () => world;
+  const rooms = [host];
+  for (let i = 1; i < n; i++) {
+    const [h, g] = pair();
+    host.admit(h);
+    const joined = Room.join('AAAAA', g, me(`G${i}`));
+    pump();
+    rooms.push((await joined).room);
+  }
+  return rooms;
+}
+
+test('a room holds four, tells everyone who is in it, and turns a fifth and another version away', async () => {
+  const rooms = await fill(MAX_PLAYERS);
+  for (const r of rooms) assert.deepEqual([...r.players.values()].map((p) => p.name).sort(), ['G1', 'G2', 'G3', 'Host']);
+  assert.deepEqual(rooms.map((r) => r.slot), [0, 1, 2, 3]);
+  const [h, g] = pair();
+  rooms[0].admit(h);
+  const fifth = Room.join('AAAAA', g, me('Late'));
+  pump();
+  await assert.rejects(fifth, /full/);
+  const [h2, g2] = pair();
+  rooms[0].admit(h2);
+  let said = '';
+  g2.onText = (t) => (said = t);
+  g2.send(JSON.stringify({ t: 'hello', d: { v: PROTOCOL + 1, me: me('Old') } }));
+  pump();
+  assert.match(said, /different versions/);
+});
+
+test('messages reach whom they are for, and nobody can speak as another', async () => {
+  const rooms = await fill(3);
+  const heard: string[] = [];
+  rooms.forEach((r, i) => r.listen((t, d, from) => heard.push(`${i}<${from}:${t}:${JSON.stringify(d)}`)));
+  rooms[1].send('x', 1);
+  rooms[1].send('y', 2, 2);
+  rooms[2].send('z', 3, 0);
+  // A forged sender is overwritten.
+  (rooms[1] as unknown as { links: Map<number, Link> }).links.get(0)!.send(JSON.stringify({ t: 'w', d: 4, s: 0 }));
+  pump();
+  assert.deepEqual(heard.sort(), ['0<1:w:4', '0<1:x:1', '0<2:z:3', '2<1:w:4', '2<1:x:1', '2<1:y:2']);
+});
+
+test('a guest leaving is told to all; the host leaving ends the room', async () => {
+  const rooms = await fill(3);
+  const left: string[] = [];
+  let ended = 0;
+  rooms[0].onLeave = (s) => left.push(`h${s}`);
+  rooms[2].onLeave = (s) => left.push(`g${s}`);
+  rooms[2].onEnd = () => ended++;
+  rooms[1].close();
+  pump();
+  assert.deepEqual(left.sort(), ['g1', 'h1']);
+  rooms[0].close();
+  pump();
+  assert.equal(ended, 1);
+});
+
+function world(player: { x: number }): World {
+  return {
+    time: 0, map: { cols: 999, rows: 60, size: 16, cell: (_c: number, r: number) => (r >= 20 ? 1 : 0) },
+    player: { x: player.x, y: FLOOR - 22, w: 10, h: 22, vx: 0, vy: 0, grounded: true }, reduced: true, playerActive: true, rng: createRng(9),
+    solidAt: (_x: number, y: number) => y >= FLOOR, groundAt: (_x: number, y: number) => y >= FLOOR,
+    hurtPlayer() {}, shove() {}, burst() {}, shake() {}, stop() {}, sfx() {}, drop() {}, shock() {},
+  } as unknown as World;
+}
+
+const placed = [...new Set(wilds().entities.filter((e) => e.kind === 'foe').map((e) => e.foe!))];
+const wardens = WRETCH_FOES.map((e) => e.def.kind);
+for (const kind of new Set([...placed, ...wardens, 'skeleton'])) {
+  test(`a ${kind} sent as a message stands, strikes and dies exactly as the one it was sent from`, () => {
+    // A roaming boss may not be at home: find a seed where it is.
+    let a: Foe | null = null;
+    let b: Foe | null = null;
+    for (let s = 1; s < 60 && (!a || a.gone); s++) a = registry.spawn(kind, 4000, FLOOR, ctx(s));
+    for (let s = 1; s < 60 && (!b || b.gone); s++) b = registry.spawn(kind, 4000, FLOOR, ctx(s + 100));
+    assert.ok(a && b);
+    const who = { x: 3960 };
+    const w = world(who);
+    let strikes = 0;
+    // A timer rounded on the way may open or close a blow one frame early: rare, and nothing a player could tell.
+    let off = 0;
+    for (let i = 0; i < 60 * 25; i++) {
+      (w as { time: number }).time += DT;
+      w.player.x = 4000 + Math.sin(i / 160) * 70;
+      if (i % 200 === 199) a.hit(1, 1, w);
+      if (i >= 60 * 20 && !a.dead) a.hit(30, 1, w);
+      a.update(DT, w);
+      applyFoe(b, JSON.parse(JSON.stringify(packFoe(a))));
+      assert.equal(b.state, a.state);
+      assert.equal(b.dead, a.dead);
+      const box = { x: w.player.x, y: w.player.y, w: 10, h: 22 };
+      const p: Box | null = a.attackBox(box);
+      const q: Box | null = b.attackBox(box);
+      if (p) strikes++;
+      if (Boolean(q) !== Boolean(p) || (p && q && (Math.abs(p.x - q.x) > 0.6 || Math.abs(p.w - q.w) > 0.6))) off++;
+      assert.equal(Boolean(b.hurtbox()), Boolean(a.hurtbox()));
+      b.lights([]);
+    }
+    assert.ok(strikes > 0, `${kind} never struck`);
+    assert.ok(off <= strikes * 0.15 + 2, `${kind}: ${off} frames of ${strikes} differ`);
+    assert.ok(a.dead);
+    assert.ok(JSON.stringify(packFoe(a)).length < 2500);
+  });
+}
+
+test('a message cannot reach a foe’s functions, its frozen tables or fields it does not have', () => {
+  const f = registry.spawn('ghoul', 100, FLOOR, ctx(1))!;
+  const { hp } = f;
+  applyFoe(f, JSON.parse('{"__proto__":{"x":1},"constructor":1,"hp":"none","update":1,"brandNew":5,"kind":"god","x":44}'));
+  assert.equal(f.hp, hp);
+  assert.equal(f.kind, 'ghoul');
+  assert.equal(f.x, 44);
+  assert.equal(typeof f.update, 'function');
+  assert.ok(!('brandNew' in f));
+});
+
+/** One game, as far as Together can see it. */
+class Game implements TogetherHost {
+  place = 'wilds';
+  x = 1000;
+  list: Foe[] = [];
+  log: string[] = [];
+  seed: number;
+  net!: Together;
+  hp = 5;
+  constructor(seed: number) {
+    this.seed = seed;
+  }
+  build() {
+    this.list = [0, 1, 2].map((i) => registry.spawn(i ? 'hound' : 'ghoul', 1100 + i * 60, FLOOR, ctx(this.seed))!);
+    this.net.arrive();
+  }
+  area = () => this.place;
+  shot = (): Shot => ({ area: this.place, x: this.x, y: FLOOR - 22, vx: 0, vy: 0, grounded: true, facing: 1, anim: 'idle', frame: 0, atk: null, skill: null, hp: this.hp, max: 5, active: true, blink: false, time: 1 });
+  foes = () => this.list;
+  setFoes = (f: Foe[]) => void (this.list = f);
+  spawn = (k: string, x: number, y: number) => registry.spawn(k, x, y, ctx(this.seed));
+  facing = (_o: unknown, fn: () => void) => fn();
+  strike = (f: Foe, d: number, dir: number) => void f.hit(d, dir, world(this));
+  hurt = (d: number) => void (this.hp -= d);
+  play = (e: readonly unknown[]) => void this.log.push(String(e[0]));
+  tile = (a: string, c: number, r: number, ch: string) => void this.log.push(`tile ${a} ${c} ${r} ${ch}`);
+  flag = (k: string) => void this.log.push(`flag ${k}`);
+  ordeal = (id: string) => void this.log.push(`ordeal ${id}`);
+  setTime = () => undefined;
+  changed = () => undefined;
+}
+const run = (games: Game[], seconds: number) => {
+  for (let i = 0; i < seconds * 60; i++) {
+    for (const g of games) g.net.update(DT);
+    pump();
+  }
+};
+async function four(): Promise<Game[]> {
+  const rooms = await fill(4);
+  const games = rooms.map((r, i) => {
+    const g = new Game(i + 1);
+    g.net = new Together(r, g);
+    return g;
+  });
+  for (const g of games) g.build();
+  pump();
+  run(games, 0.5);
+  return games;
+}
+
+test('four in one place share one set of foes: the first keeps them, the rest mirror them', async () => {
+  const games = await four();
+  assert.deepEqual(games.map((g) => g.net.keeps), [true, false, false, false]);
+  const [a, ...rest] = games;
+  a.list[0].x = 1180;
+  a.list[0].hp -= 1;
+  run(games, 0.6);
+  for (const g of rest) {
+    assert.equal(g.list.length, 3);
+    assert.deepEqual(g.list.map((f) => f.kind), a.list.map((f) => f.kind));
+    assert.equal(g.list[0].hp, a.list[0].hp);
+    assert.ok(Math.abs(g.list[0].x - 1180) < 2);
+  }
+  for (const g of games) assert.equal(g.net.company.length, 3);
+});
+
+test('a guest’s hit lands on the keeper’s foe, and its death reaches everyone', async () => {
+  const games = await four();
+  const foe = games[2].list[1];
+  const hp = games[0].list[1].hp;
+  assert.equal(foe.hit(1, 1, world(games[2])), true);
+  assert.equal(foe.hp, hp, 'a guest decides nothing by itself');
+  pump();
+  assert.equal(games[0].list[1].hp, hp - 1);
+  for (let i = 0; i < hp; i++) foe.hit(1, 1, world(games[2]));
+  pump();
+  assert.equal(games[0].list[1].dead, true);
+  run(games, 0.3);
+  for (const g of games) assert.equal(g.list[1].dead, true);
+  games[0].list.splice(1, 1);
+  run(games, 0.2);
+  for (const g of games) assert.equal(g.list.length, 2);
+});
+
+test('when the keeper walks away or vanishes, another takes the foes on as they stood', async () => {
+  const games = await four();
+  games[0].list[0].hp = 2;
+  run(games, 0.3);
+  games[0].place = 'kingdom';
+  games[0].build();
+  pump();
+  assert.equal(games[1].net.keeps, true);
+  assert.equal(games[0].net.keeps, true, 'and keeps the place it went to');
+  assert.equal(games[1].list[0].hp, 2);
+  run(games, 1.5);
+  // Its own functions are back: a hit now lands at once, and the others see it.
+  games[1].list[0].hit(1, 1, world(games[1]));
+  assert.equal(games[1].list[0].hp, 1);
+  run(games, 0.5);
+  assert.equal(games[3].list[0].hp, 1);
+  games[1].net.room.close();
+  pump();
+  assert.equal(games[2].net.keeps, true);
+  run([games[0], games[2], games[3]], 1.5);
+  games[3].list[0].hit(1, 1, world(games[3]));
+  pump();
+  assert.ok(games[2].list[0].dead);
+  // Coming back, the first one is a guest.
+  games[0].place = 'wilds';
+  games[0].build();
+  run([games[0], games[2], games[3]], 1.5);
+  assert.equal(games[0].net.keeps, false);
+  assert.ok(games[0].list.length <= 3);
+});
+
+test('a foe goes for the nearest player; events, tiles, flags and ordeals reach those meant to have them', async () => {
+  const games = await four();
+  games[0].x = 600;
+  games[2].x = 1090;
+  run(games, 1);
+  const foe = games[0].list[0];
+  assert.equal(games[0].net.quarry(foe, { x: 600, y: FLOOR - 22, w: 10, h: 22, vx: 0, vy: 0, grounded: true }, true)?.slot, 2);
+  assert.equal(games[0].net.near(foe), true);
+  games[0].net.event(1000, 'sfx', 'bones');
+  games[0].net.sure('drop', 1, 2, 3, 0);
+  games[1].net.tile('wilds', 4, 5, '.');
+  games[1].net.askOrdeal('ordeal-m', 5, 6);
+  games[0].net.flag('delve.cellar.0');
+  run(games, 0.2);
+  assert.ok(games[0].log.includes('ordeal ordeal-m') && !games[2].log.some((l) => l.startsWith('ordeal')));
+  for (const i of [1, 2, 3]) for (const what of ['sfx', 'drop', 'flag delve.cellar.0']) assert.ok(games[i].log.includes(what), `${i} ${what}`);
+  for (const i of [0, 2, 3]) assert.ok(games[i].log.includes('tile wilds 4 5 .'));
+});
+
+test('the test keeps to the places that are ready for it, and codes are read kindly', () => {
+  for (const id of ['kingdom', 'wilds', 'cellar', 'cradle', 'hartgate.market', 'well']) assert.ok(inTest(id), id);
+  for (const id of ['crypt', 'vesper', 'stjernheim', 'aurelheim', 'charnel', 'lastbell']) assert.ok(!inTest(id), id);
+  assert.equal(codeFrom(' k7-qf2x '), 'K7QF2');
+});
+
+test('a guest plays as themselves in the host’s world, whatever the host sends', () => {
+  const own = emptySave();
+  own.character.souls = 77;
+  own.progress.xp.total = 500;
+  const host = emptySave();
+  host.progress.flags['delve.cellar.0'] = true;
+  const merged = parseSave(onlineWorld(own, { progress: host.progress, world: host.world })).save;
+  assert.equal(merged.character.souls, 77);
+  assert.equal(merged.progress.xp.total, 500);
+  assert.equal(merged.progress.flags['delve.cellar.0'], true);
+  for (const bad of [null, 5, 'x', { flags: 7, chests: {}, read: 1 }]) assert.equal(parseSave(onlineWorld(own, { progress: bad, world: bad })).status, 'ok');
+  assert.equal(own.character.souls, 77);
+});
