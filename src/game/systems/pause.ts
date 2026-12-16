@@ -12,7 +12,7 @@ import {
   type SettingsV1,
   type VolumeChannel,
 } from '../../scripts/settings.ts';
-import { RESOLUTION_LABELS, applyDisplayChange, fullscreenNote, screenOptions, type ScreenOptions } from '../../scripts/display.ts';
+import { RESOLUTION_LABELS, ZOOM_LABELS, applyDisplayChange, fullscreenNote, screenOptions, type ScreenOptions } from '../../scripts/display.ts';
 import { renderKeyEditor } from './key-editor.ts';
 import { renderHelp } from './panels.ts';
 import type { PromptDevice } from './prompts.ts';
@@ -83,6 +83,16 @@ export function renderSettings(
           disabled: screen.fullscreen === 'browser',
           note: fullscreenNote(screen.fullscreen) || undefined,
         })) +
+    (screen.zooms && screen.zooms.length > 1
+      ? choice({
+          name: 'zoom',
+          label: 'Camera zoom',
+          // A step this screen does not have is the furthest one it has.
+          value: screen.zooms.includes(s.zoom) ? s.zoom : screen.zooms[screen.zooms.length - 1]!,
+          options: screen.zooms.map((z) => ({ value: z, label: ZOOM_LABELS[z] })),
+          note: 'Further out shows more of the world. Small rooms stay close.',
+        })
+      : '') +
     (screen.resolution
       ? choice({
           name: 'resolution',
@@ -98,7 +108,7 @@ export function renderSettings(
     selected: tab,
     tabs: [
       { id: 'sound', label: 'Sound', html: `<div class="g-fields">${sound}<p class="g-faint">Master at 0 turns all sound off.</p></div>` },
-      { id: 'display', label: 'Display', html: `<div class="g-fields">${display}</div>` },
+      { id: 'display', label: 'Display', html: `<div class="g-fields g-fields--pairs">${display}</div>` },
       { id: 'controls', label: 'Controls', html: renderKeyEditor() },
     ],
   })}</div>${back}`;
