@@ -61,7 +61,7 @@ export interface LootHost {
   relicClaimed?(id: string): void;
   /** An ember flask was drunk (T-076: Aegis Flask grants a ward heart with it). */
   flaskTaken?(): void;
-  soulTaken?(): void;
+  soulTaken?(n?: number): void;
   relicShown?(id: string): void;
 }
 
@@ -101,10 +101,26 @@ export class Loot {
     const n = Math.min(DROPS.maxSoulsPerDrop, this.host.hasSoulsBlessing() ? souls * BLESSINGS.souls.soulDropMultiplier : souls);
     for (let i = 0; i < n; i++)
       this.pickups.push({ kind: 'soul', x, y, vx: (this.host.rng.next() - 0.5) * 130, vy: -60 - this.host.rng.next() * 100, t: 0, taken: false });
-    if (this.host.rng.next() < flaskChance) this.pickups.push({ kind: 'flask', x, y, vx: (this.host.rng.next() - 0.5) * 40, vy: -120, t: 0, taken: false });
+    // Flasks are scarce (T-142): every uncertain one is rarer still. One roll either way, as before.
+    const chance = flaskChance < 1 ? flaskChance * DROPS.scarcity.flask : flaskChance;
+    if (this.host.rng.next() < chance) this.pickups.push({ kind: 'flask', x, y, vx: (this.host.rng.next() - 0.5) * 40, vy: -120, t: 0, taken: false });
   }
 
   /**
+   * A hoard (T-142): souls paid straight into the purse, so none can roll into a pit or be left behind. The shower of
+   * light is only for show. It is written with the chest or the victory that earned it.
+   */
+  hoard(x: number, y: number, souls: number): void {
+    if (souls <= 0) return;
+    this.save.character.souls += souls;
+    this.host.writeSave();
+    this.host.sfx('relic');
+    this.host.soulTaken?.(souls);
+    this.host.burst(x, y, 26, SOUL, 95, 3, 0.9);
+  }
+
+  /**
+   * No chest calls this since relics are bought (T-142); the measuring harness still does (TD-048).
    * A relic rises from a chest (or the fallen Guardian): one you do not have yet, at random. It is saved at once, in
    * the same write as the opened chest or the Guardian's defeat, so leaving or closing the game before it reaches you
    * cannot lose it (BUG-005, T-019); reaching you only shows it.
@@ -132,11 +148,16 @@ export class Loot {
   claim(id: string): boolean {
     if (this.host.hasRelic(id)) return false;
     this.save.character.relics.push(id);
+    this.settle(id);
+    return true;
+  }
+
+  /** What a relic does as it becomes yours, however it came: its heart, its XP, and the deed once all four are held. */
+  settle(id: string): void {
     this.host.writeSave();
     if (id === 'emberheart') this.combat.hp = Math.min(this.host.maxHp, this.combat.hp + RELICS.emberheart.extraHearts);
     if (RELIC_IDS.every((r) => this.host.hasRelic(r))) this.host.unlockRelicsAchievement();
     this.host.relicClaimed?.(id);
-    return true;
   }
 
   /** Shows a relic reaching you: its sound, a hitstop, its title card and a ring of particles. Saves nothing. */
