@@ -10,7 +10,9 @@
 
 ## What a player does
 
-1. Choose **Play together (test)** on the title. Without a journey, the creator opens first.
+1. Choose **Play together (test)** on the title. Without a journey, the creator opens first. The panel shows the
+   wanderer's name; one made without a name must get one there, and keeps it (`nameWanderer()`). It is the one thing the
+   test writes to a journey. Others see it over the head, in the list, on the map and in the messages.
 2. One chooses **Open my world** and reads out the five-character code (top right, and in the Esc menu).
 3. The others write the code and choose **Join**. The Esc menu has a **Go to** button for each friend.
 
