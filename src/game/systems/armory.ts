@@ -1,5 +1,6 @@
 import { BOONS, describe, rites } from '../data/set-boons.ts';
 import { drawLookFrame, recolouredSheet } from './look.ts';
+import { VIGILS } from '../data/vigils.ts';
 import { SUITS, suitLayers, suitPieces, armorName, bonus, GEMS, piece, PIECES, price, RARITIES, slotName, SLOTS, type Armor, type Piece, type Slot } from '../data/armor.ts';
 import { heroClass, type ClassId, type HeroLook } from '../data/looks.ts';
 
@@ -55,6 +56,7 @@ export function setGallery(a: Armor, cls: ClassId): string {
     <b>${heroClass(cls).name} · Sets</b>
     <button type="button" data-gear="sets-next" aria-label="Next class">▶</button></div>
     <div class="g-set-list" tabindex="0" aria-label="Armor collection">${suits.map(s => {
+      const road = Object.values(VIGILS).find(v => v.suit === s.key);
       const parts = suitPieces(s);
       const count = parts.filter(p => a.owned.includes(p.id)).length;
       const worn = parts.every(p => a.equipped[p.slot] === p.id);
@@ -64,6 +66,7 @@ export function setGallery(a: Armor, cls: ClassId): string {
       return `<section style="--gem:${GEMS[s.tier]}">
         <canvas width="24" height="26" aria-label="${s.name} preview" data-suit="${s.key}"></canvas>
         <div><b>${s.name}</b><small>${RARITIES[s.tier]} · ${count}/4 owned</small>
+        ${road && count < 4 ? '<small>' + road.name + ' · Keepers & high chests</small>' : ''}
         <div class="g-set-parts">${parts.map(p => `<span title="${slotName(p.slot)} · ${a.owned.includes(p.id) ? 'Owned' : 'Missing'}" class="${a.owned.includes(p.id) ? '' : 'missing'}">${icon(p)}</span>`).join('')}</div>
         ${count === 4 ? `<button type="button" data-gear="wear-${s.key}" ${worn?'disabled':''}>${worn?'Equipped':'Equip set'}</button>` : ''}</div>
         <div class="g-boon"><b>${boon.name}</b> · ${worn?'Active':wearing+'/4 worn'}<br>${describe(boon)}
