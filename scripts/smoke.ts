@@ -1743,7 +1743,7 @@ async function run(): Promise<void> {
       await tick(1);
       const chip = () => cdp.evaluate<{ hidden: boolean; skill: string; label: string; key: string; cd: string }>(`(() => {
         const c = document.querySelector('.g-skill');
-        return { hidden: c.hidden || c.closest('.g-stats').hidden, skill: c.dataset.skill, label: c.getAttribute('aria-label'), key: c.querySelector('.g-skill-key').textContent, cd: c.querySelector('.g-skill-cd').style.height };
+        return { hidden: !c.getClientRects().length, skill: c.dataset.skill, label: c.getAttribute('aria-label'), key: c.querySelector('.g-skill-key').textContent, cd: c.querySelector('.g-skill-cd').style.height };
       })()`);
       const c0 = await chip();
       expect(!c0.hidden && c0.skill === 'shield-bash' && c0.label === 'Shield Bash ready (R)' && c0.key === 'R', `the chip at rest: ${JSON.stringify(c0)}`);
@@ -1756,15 +1756,34 @@ async function run(): Promise<void> {
       expect((await chip()).key === 'LB', 'the chip does not name LB on a gamepad');
       await game<void>(`void (g.input.usingPad = false)`);
 
-      // Slot 2 (T-077): empty, it shows no chip and no touch button; with Iron Gyre in it, a second chip (Q, RB on a
+      // The abilities show in every kind of place (T-141), at the foot of the screen and clear of the hotbar and the hint.
+      for (const [area, spawn] of [['kingdom', 'start'], ['hall', 'entry'], ['well', 'entry'], ['wilds', 'west'], ['hartgate', 'entry'], ['crypt', 'entry']]) {
+        await game<void>(`(g.enter('${area}', '${spawn}', false), undefined)`);
+        await tick(2);
+        const bad = await cdp.evaluate<string>(`(() => {
+          const rect = (el) => el.getBoundingClientRect();
+          const slots = [...document.querySelectorAll('.g-dock .g-skill')].map(rect);
+          if (slots.length !== 2 || slots.some((r) => r.width < 40)) return 'a slot is missing';
+          if (slots.some((r) => r.bottom > innerHeight || r.top < innerHeight - 90)) return 'not at the foot of the screen';
+          const hot = rect(document.querySelector('.g-hotbar'));
+          const top = Math.min(...slots.map((r) => r.top));
+          if (hot.width && slots.some((r) => r.right > hot.left && r.top < hot.bottom && hot.top < r.bottom)) return 'over the hotbar';
+          return rect(document.querySelector('.g-hint')).bottom > top + 1 ? 'the hint is over the abilities' : '';
+        })()`);
+        expect(!bad, `abilities in ${area}: ${bad}`);
+      }
+      await game<void>(`(g.foes = [], g.pc.skillCd = 0, undefined)`);
+
+      // Slot 2 (T-077): empty, it shows an empty slot with its key and no touch button; with Iron Gyre in it, a second chip (Q, RB on a
       // pad) and the touch button in the top-left cell, and Q casts it.
       const chip2 = () => cdp.evaluate<{ hidden: boolean; skill: string; label: string; key: string; btn: boolean; btnText: string }>(`(() => {
         const c = document.querySelector('.g-skill[data-slot="2"]');
+        const empty = c.classList.contains('is-empty');
         const b = document.querySelector('[data-t="skill2"]');
-        return { hidden: c.hidden, skill: c.dataset.skill ?? '', label: c.getAttribute('aria-label') ?? '', key: c.querySelector('.g-skill-key').textContent, btn: !b.hidden, btnText: b.textContent };
+        return { hidden: empty, skill: c.dataset.skill ?? '', label: c.getAttribute('aria-label') ?? '', key: c.querySelector('.g-skill-key').textContent, btn: !b.hidden, btnText: b.textContent };
       })()`);
       const s2a = await chip2();
-      expect(s2a.hidden && !s2a.btn, `slot 2 empty shows: ${JSON.stringify(s2a)}`);
+      expect(s2a.hidden && !s2a.btn && s2a.label === 'Ability slot 2 empty (Q)' && s2a.key === 'Q', `slot 2 empty shows: ${JSON.stringify(s2a)}`);
       await game<void>(`(g.save.character.tree.ranks['iron-gyre'] = 1, g.save.character.tree.slots[1] = 'iron-gyre', g.skills.clear(), g.pc.skill = null, g.pc.cds = {}, undefined)`);
       await tick(2);
       const s2b = await chip2();
