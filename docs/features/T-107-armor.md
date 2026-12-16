@@ -80,6 +80,9 @@ Swap one piece and check that the next cast has only the normal skill.
 | Epic | Briar Baron, Eclipse, Black Pyre, Grave Bastion | 0.5% | 2% | Loot only |
 | Legendary | Blood Regent, Storm Harrier, Lost Sovereign, Hollow Saint | 0.1% | 0.5% | Loot only |
 
+Since T-142 armour is found at all only 7% of the time from a chest, 12% from a roaming boss and 35% from a story boss
+(`DROPS.armor`); the table above then picks the rank. The two grades for sale cost 180 and 480 souls.
+
 One roll per newly recorded chest, Guardian victory, first Maera victory or defeated
 East Road boss. The scripted Aldric loss and absent rare bosses give no armor.
 The roll uses a separate seeded stream. Rare and higher rolls first choose uniformly
