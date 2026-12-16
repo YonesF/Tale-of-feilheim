@@ -11,11 +11,13 @@
     "desktop": "node scripts/build-art.ts && node scripts/desktop.ts",
     "desktop:archive": "node scripts/build-art.ts && node scripts/desktop.ts --archive && node scripts/desktop-smoke.ts --archive",
     "desktop:release": "npm run desktop:archive && node scripts/sign-update.mjs --archive && node scripts/verify-runtime.mjs --archive",
+    "desktop:online": "node scripts/desktop-online.ts",
     "desktop:smoke": "node scripts/desktop-smoke.ts",
     "preview": "vite preview",
     "check": "tsc",
     "test": "node --test \"tests/**/*.test.ts\"",
     "smoke": "node scripts/smoke.ts",
+    "online-smoke": "node scripts/online-smoke.ts",
     "measure": "node scripts/measure.ts",
     "perf": "node scripts/perf.ts"
   },
