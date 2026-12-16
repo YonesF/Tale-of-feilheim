@@ -186,8 +186,8 @@ export const art = {
     "h": 225
   },
   "armor": {
-    "url": "./art/armor.png?v=6fd4d90d",
-    "w": 1280,
+    "url": "./art/armor.png?v=d4b9a41d",
+    "w": 1536,
     "h": 16
   },
   "realm-frame": {
@@ -206,9 +206,9 @@ export const art = {
     "h": 9
   },
   "atlas": {
-    "url": "./art/atlas.png?v=c39db7f9",
+    "url": "./art/atlas.png?v=27e48b74",
     "w": 512,
-    "h": 766
+    "h": 770
   }
 } as const;
 
