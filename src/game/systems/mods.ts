@@ -57,6 +57,8 @@ export interface Mods {
   bashStun: number;
   /** The Phantom Step's travel time (s). */
   phantomTravel: number;
+  /** Untouchable for longer after a blow: the Colosseum's cards (T-148) (s). */
+  safe?: number;
   /** Behaviours switched on by the ranks. */
   rules: ReadonlySet<TreeRule>;
   /** The ranks it was built from. */
@@ -208,10 +210,11 @@ export function skillHit(m: Mods, id: ActionId): number {
 /** The boss hit cap (spec §3): one hit on a boss deals at most `TREE_RULES.bossHitCap`. Integer damage everywhere. */
 export function capped(f: Foe, dmg: number): number {
   const d = Math.max(0, Math.round(dmg));
-  return f.isBoss ? Math.min(TREE_RULES.bossHitCap, d) : d;
+  // A champion of the Colosseum has its staying power counted in damage: there every point does its work (T-148).
+  return f.isBoss && f.vigor === 1 ? Math.min(TREE_RULES.bossHitCap, d) : d;
 }
 
 /** Hits a foe through the cap: the only way the tree's damage reaches any foe, Aurelheim's included (rule 6). */
 export function strike(f: Foe, dmg: number, dir: number, w: World): boolean {
-  return f.hit(capped(f, dmg), dir, w);
+  return f.hit(capped(f, dmg) / f.vigor, dir, w);
 }
