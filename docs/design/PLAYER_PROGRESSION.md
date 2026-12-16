@@ -6,7 +6,7 @@ Per-run boons: [ROGUELIKE_SYSTEMS.md](ROGUELIKE_SYSTEMS.md). Currency: [ECONOMY_
 
 ## Today `[IMPLEMENTED]`
 
-The lasting progression is **four relics**, passive upgrades kept in the save (`relics`), and since T-075 **XP and
+The lasting progression is **eight relics**, passive upgrades kept in the save (`relics`), and since T-075 **XP and
 levels** (below). Armour is worn in four slots
 ([T-107](../features/T-107-armor.md)), and skill points are spent in the skill tree (T-076). There are no attributes yet.
 Stjernheim's foes pay 5 to 13 XP, its elites 12 to 28, and its shards, lenses and trials 10, 30 and 25 once each (T-111).
@@ -17,12 +17,17 @@ Stjernheim's foes pay 5 to 13 XP, its elites 12 to 28, and its shards, lenses an
 | Phantom Sigil | Dash cooldown 0.28 s instead of 0.45 s; dash shield +0.12 s instead of +0.04 s | " |
 | Bloodstone | Blade damage 2 instead of 1 | " |
 | Wanderer's Grace | Run speed ×1.15 | " |
+| Key of Ash | +1 opening damage | Cinder Stair |
+| Salt Chalice | +40 ms dash protection | Soundless Locks |
+| Blind Star | −0.35 s ability cooldown | Broken Ephemeris |
+| Quill of Absolution | +1 max heart and +1 second swing damage | Uncrowned March |
 
-- **Sources:** the relic chests `trial` (Trial of Steps), `ossuary` (behind the hollow wall) and `reliquary` (after
+- Each [road](../features/T-137-keeper-roads.md) gives its fixed relic and one skill point for breaking all seals.
+- **Original pool** — the relic chests `trial` (Trial of Steps), `ossuary` (behind the hollow wall) and `reliquary` (after
   the Guardian), and the Guardian itself.
-- Each source grants a relic the player does not have yet, chosen at random. With all four owned, a source drops 12
+- Each original source grants a relic the player does not have yet, chosen at random. With all four owned, a source drops 12
   souls instead (and a flask at 50%).
-- Owning all four unlocks the `relics` achievement.
+- Owning all four original relics unlocks the `relics` achievement.
 - `[LIMITATION]` Relics cannot be lost, swapped or upgraded. Every relic is always active, so there is no build
   choice.
 
@@ -39,7 +44,7 @@ are in `src/game/data/xp.ts` and the rules in `src/game/systems/growth.ts`; the 
   point, once per save. Achievements never give XP. XP is never lost.
 - **Levels** come from the total: `xpToNext(L) = round(20 + 12(L−1) + 1.5(L−1)²)`, so level 2 at 20, level 10 at 920,
   the cap of 30 at 17,030. XP keeps counting at the cap.
-- **Skill points** = (level − 1) + bonus points − points spent. Nothing spends them until T-076.
+- **Skill points** = (level − 1) + bonus points − points spent. Road and boss bonuses are permanent.
 - **A level-up** restores one heart (never above the maximum, not while dying), and shows the `fx.kindleup` column at
   the feet with a light and a few embers, the `levelup` chime, a flash of the HUD's XP bar and the line "Level N · a
   skill point" for 2.5 s. It never pauses, shakes or stops the game.
