@@ -1,5 +1,7 @@
 # Asset management
 
+The [keeper sheet](../features/T-137-keeper-roads.md) combines four animated foes and five original PixelFX sequences. Run `node scripts/bake-keepers.mjs` from the project root with the sibling PixelFX checkout. The checked-in PNG is sufficient for game builds.
+
 For player abilities, use the [original PixelFX workflow](../features/T-093-skill-casts.md#art-workflow).
 All new player skill effects are authored from scratch with PixelFX core and baked offline.
 
