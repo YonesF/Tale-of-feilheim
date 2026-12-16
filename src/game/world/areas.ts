@@ -17,6 +17,8 @@ import type { AreaDef, AreaId, EntityDef } from './types.ts';
 import { crypt } from './crypt.ts';
 import { undercroft } from './undercroft.ts';
 import { wilds } from './wilds.ts';
+import { buildDelve } from './delves.ts';
+import { DELVE_IDS, type DelveId } from '../data/delves.ts';
 
 export const T = 16;
 const ROWS = 15;
@@ -293,7 +295,8 @@ function guild(): AreaDef {
 }
 
 export function buildWorld(): Record<Exclude<AreaId, 'aurelheim'>, AreaDef> {
-  return { ...rooms, ...havens,
+  const delves = Object.fromEntries(DELVE_IDS.map((id) => [id, buildDelve(id)])) as Record<DelveId, AreaDef>;
+  return { ...rooms, ...havens, ...delves,
     charnel: vigil('charnel'), soundings: vigil('soundings'), orbits: vigil('orbits'), eclipse: vigil('eclipse'),
     vesper: vesper(), stjernheim: stjernheim(), kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: undercroft(), wilds: wilds() };
 }
