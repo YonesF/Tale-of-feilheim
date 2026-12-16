@@ -97,7 +97,7 @@ function makeRoomWorld(
 
 // ── 1. Expanded Hollow Crypt Layout Integrity ───────────────────────────────
 
-test('expanded Hollow Crypt has 288 cols, 10 regions, 4 safe shrines, and valid entity placements', () => {
+test('expanded Hollow Crypt has 288 cols, 10 regions, 2 safe shrines, and valid entity placements', () => {
   assert.equal(area.cols, 288);
   assert.equal(area.rows, 15);
   assert.equal(CRYPT_REGIONS.length, 10);
@@ -119,7 +119,7 @@ test('expanded Hollow Crypt has 288 cols, 10 regions, 4 safe shrines, and valid 
   const shrines = area.entities.filter((e) => e.kind === 'shrine');
   assert.deepEqual(
     shrines.map((s) => s.id),
-    ['shrine1', 'cloister', 'vigil', 'shrine2'],
+    ['shrine1', 'vigil'],
   );
 
   for (const s of shrines) {
