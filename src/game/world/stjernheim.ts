@@ -211,7 +211,6 @@ function entities(): EntityDef[] {
 
     // ── The Skyquay ──
     { kind: 'door', ...at(3, 38), sprite: 'prop.door', verb: 'Return to Meridian Reach', to: { area: 'meridian', spawn: 'return' } },
-    shrine(8, 38, 'quay', 'Skyquay shrine'),
     sign(12, 38, 'The wardens’ notice', [
       'They stopped the sky above the golden kingdom, so that its last day would never end.',
       'Light the three lenses and the dome will open. One lies above the court, one beyond it, one beneath.',
@@ -243,7 +242,6 @@ function entities(): EntityDef[] {
     foe('acolyte', 148, 18),
     foe('cometling', 132, 21),
     foe('lensbearer', 130, 21),
-    shrine(114, 17, 'isles', 'Shrine of the Long Drop'),
     foe('sentry', 88, 22),
     foe('cometling', 78, 20),
     foe('prismknight', 67, 16),
@@ -277,7 +275,6 @@ function entities(): EntityDef[] {
     foe('umbral', 306, 38),
     sign(285, 38, 'A cataloguer’s note', ['Four shelves are listed on this floor and three are standing. Mind your step by the fourth.']),
     chest(292, 43, 'star-cellar', { name: 'The unlisted shelf', lines: ['The warden’s diary: “She asked us to stop it for one day. Nobody asked her to start it again.”'] }),
-    shrine(305, 32, 'archive', 'Reading-room shrine'),
     foe('lensbearer', 284, 32),
     foe('prismknight', 262, 32),
     foe('acolyte', 250, 32),
@@ -294,7 +291,6 @@ function entities(): EntityDef[] {
     { kind: 'tablet', ...at(319, 26), id: 'star-gate-1', sprite: 'star.gate', verb: 'Step through', name: 'To the court' },
 
     // ── The Glass Deeps ──
-    shrine(157, 60, 'deeps', 'Shrine of the Pooled Light'),
     foe('umbral', 130, 60),
     foe('cometling', 122, 59),
     foe('lensbearer', 116, 59),
