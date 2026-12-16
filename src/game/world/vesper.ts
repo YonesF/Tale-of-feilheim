@@ -80,7 +80,6 @@ export function vesper(): AreaDef {
       verb: 'Search reeds',
       lines: ['Her last passenger carried a golden memory.'],
     },
-    { kind: 'shrine', ...at(39), id: 'reed', sprite: 'prop.shrine', verb: 'Rest', name: 'Reed chapel' },
     { kind: 'shrine', ...at(87), id: 'choir', sprite: 'prop.shrine', verb: 'Rest', name: 'Last ferry' },
     { kind: 'trigger', ...at(85), title: 'The Last Ferry', subtitle: 'Rest before the crossing' },
     {
