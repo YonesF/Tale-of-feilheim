@@ -39,6 +39,18 @@ export interface MapState {
   areas: ReadonlySet<string>;
   spawnCols: Readonly<Record<string, Readonly<Record<string, number>>>>;
   touch: boolean;
+  /** The other players of a shared world (T-144). */
+  friends?: readonly Friend[];
+}
+
+/** Another player on the map: where they are, as MapState says it of you. */
+export interface Friend {
+  name: string;
+  /** Their colour, as over their head. */
+  color: string;
+  area: string;
+  col: number;
+  row: number;
 }
 
 /** The zoom range: 1 shows the whole map. */
@@ -54,6 +66,7 @@ const GLYPHS: Readonly<Record<MarkerKind, readonly string[]>> = {
   town: ['#.#...#.#', '###...###', '###.#.###', '#########', '##.###.##', '#########', '###...###', '###...###', '#########'],
   service: ['.........', '#######..', '.########', '..######.', '...###...', '...###...', '..#####..', '.#######.', '.........'],
   shrine: ['....#....', '...##....', '...###...', '..####.#.', '..#####..', '.###.###.', '.##...##.', '.##...##.', '..#####..'],
+  waystone: ['....#....', '...###...', '..##.##..', '..#.#.#..', '..##.##..', '..#.#.#..', '..##.##..', '.#######.', '#########'],
   boss: ['..#####..', '.#######.', '#########', '##..#..##', '##..#..##', '#########', '.###.###.', '..#####..', '..#.#.#..'],
   dungeon: ['..#####..', '.##...##.', '##.....##', '#.......#', '#.......#', '#.....###', '#...#####', '#.#######', '#########'],
   portal: ['...###...', '.##...##.', '.#.....#.', '#..###..#', '#..#.#..#', '#..###..#', '.#.....#.', '.##...##.', '...###...'],
@@ -97,7 +110,7 @@ const regionName = (id: string) => REGION.get(id)?.name ?? '';
 
 /** Lower comes first when markers crowd: the one kept in view, the others fold into it. */
 const KIND_RANK: Readonly<Record<MarkerKind, number>> = {
-  boss: 0, portal: 1, town: 2, dungeon: 3, home: 4, shrine: 5, service: 6, landmark: 7,
+  boss: 0, portal: 1, town: 2, dungeon: 3, home: 4, shrine: 5, waystone: 6, service: 7, landmark: 8,
 };
 
 interface Placed {
@@ -268,12 +281,32 @@ function goalHtml(md: Model): string {
 }
 
 function legendHtml(md: Model): string {
-  const kinds: MarkerKind[] = ['home', 'town', 'service', 'shrine', 'dungeon', 'portal', 'boss', 'landmark'];
+  const kinds: MarkerKind[] = ['home', 'town', 'service', 'shrine', 'waystone', 'dungeon', 'portal', 'boss', 'landmark'];
   return `<div class="wm-legend"><ul class="wm-legend-list" role="list" aria-label="Legend">
     <li><span class="wm-key wm-key--here" aria-hidden="true"></span>You are here</li>
     <li><span class="wm-key wm-key--goal" aria-hidden="true"></span>Next step</li>
     ${kinds.map((k) => `<li><span class="wm-key wm-mark--${k}" aria-hidden="true">${icon(k)}</span>${esc(KIND_NAMES[k])}</li>`).join('')}
   </ul><div class="wm-count">Places found: ${md.marks.length} of ${md.total}</div></div>`;
+}
+
+/** The other players, each a tag under their place on the map; those close together stand one under another. */
+function friendsHtml(friends: readonly Friend[] = []): string {
+  const set: Pt[] = [];
+  return friends
+    .flatMap((f) => {
+      const p = placeOf(f.area, f.col, f.row);
+      if (!p) return [];
+      const row = set.filter((q) => Math.abs(q[0] - p[0]) < 46 && Math.abs(q[1] - p[1]) < 14).length;
+      set.push(p);
+      return [`<span class="wm-friend" style="${at(p)};--row:${row};--who:${esc(f.color)}"><i></i><b>${esc(f.name)}</b></span>`];
+    })
+    .join('');
+}
+
+/** Moves the other players on an open map. */
+export function moveFriends(body: ParentNode, friends: readonly Friend[]): void {
+  const box = body.querySelector<HTMLElement>('[data-wm-friends]');
+  if (box) box.innerHTML = friendsHtml(friends);
 }
 
 /** The selection the map opens with: where you are, else the next step, else the first place. */
@@ -307,6 +340,7 @@ export function renderWorldMap(s: MapState): string {
         <div class="wm-labels" aria-hidden="true">${labelsHtml(s)}</div>
         <div class="wm-names" aria-hidden="true">${namesHtml(md, s.flags)}</div>
         <div class="wm-marks">${items.map((i) => i.html).join('')}</div>
+        <div class="wm-friends" data-wm-friends>${friendsHtml(s.friends)}</div>
         <div class="wm-tip" role="tooltip" hidden></div>
       </div>
       <div class="wm-loading" aria-hidden="true">Unfolding the map…</div>
