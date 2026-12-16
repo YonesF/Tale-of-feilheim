@@ -15,7 +15,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createLog } = require('./log.cjs');
-const { ORIGIN, SCHEME, createServer } = require('./serve.cjs');
+const { BROKERS, ORIGIN, SCHEME, createServer } = require('./serve.cjs');
 const { SaveFiles } = require('./store.cjs');
 
 const NAME = 'Tale of Feiliheim';
@@ -122,6 +122,10 @@ function listen() {
   reply('window:is-fullscreen', () => win.isFullScreen());
   ipcMain.on('window:set-fullscreen', (event, on) => {
     if (ours(event)) setFullscreen(on === true);
+  });
+  // The world of a shared game belongs to everyone in it, so it goes on behind another window (T-143).
+  ipcMain.on('window:shared', (event, on) => {
+    if (ours(event) && !unattended) win.webContents.setBackgroundThrottling(on !== true);
   });
   ipcMain.on('app:quit', (event) => {
     if (ours(event)) app.quit();
@@ -329,7 +333,8 @@ function openLicences() {
   if (!unattended) void shell.openPath(path.join(GAME, 'licenses', 'README.txt'));
 }
 
-/** The page may show the game and nothing else: no other address, no new window, no network, no permission, no download. */
+/** The page may show the game and nothing else: no other address, no new window, no permission, no download, and of the network only the
+ * brokers that introduce the players of a shared world (T-143). */
 function guard() {
   app.on('web-contents-created', (_event, contents) => {
     contents.on('will-navigate', (event) => event.preventDefault());
@@ -344,7 +349,7 @@ function guard() {
   own.setSpellCheckerLanguages([]);
   own.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
   own.setPermissionCheckHandler(() => false);
-  own.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_request, answer) => answer({ cancel: true }));
+  own.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (request, answer) => answer({ cancel: !BROKERS.some((b) => request.url.startsWith(`${b}/`)) }));
   own.on('will-download', (event) => event.preventDefault());
 }
 
@@ -398,11 +403,13 @@ try {
 } catch (err) {
   fail(err);
 }
-// The game uses no network, and neither may the browser it runs in. Left alone, that one looks for a proxy server on every
-// start and downloads a spelling dictionary on the first (guard()). Whatever a later one may want, no name leads anywhere.
+// The game uses no network until the player shares a world (T-143), and neither may the browser it runs in. Left alone, that one looks for a proxy server on every
+// start and downloads a spelling dictionary on the first (guard()). Whatever a later one may want, no name leads anywhere
+// but the brokers, the server that tells a player's own address (WebRTC asks for it with a dot at the end), and the names
+// players on one home network go by. Without that server two homes never meet, though two copies on one computer do.
 // scripts/desktop-smoke.ts reads Chromium's own record of what it asked for.
 app.commandLine.appendSwitch('no-proxy-server');
-app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND');
+app.commandLine.appendSwitch('host-resolver-rules', ['MAP * ~NOTFOUND', ...BROKERS.map((b) => new URL(b).hostname), 'stun.cloudflare.com', 'stun.cloudflare.com.', '*.local'].join(', EXCLUDE '));
 if (unattended) {
   app.commandLine.appendSwitch('mute-audio');
   // Chromium stops drawing a window that Windows says nobody can see.
