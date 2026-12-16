@@ -42,8 +42,9 @@ import { overlap, type Box, type World } from './combat/types.ts';
 import { GameUI } from './systems/ui.ts';
 import { Hud } from './systems/hud.ts';
 import { renderPanel, renderHelp, itemDetail } from './systems/panels.ts';
-import { renderWorldMap, wireWorldMap, type MapState } from './worldmap/screen.ts';
-import { noteDiscovery } from './worldmap/atlas.ts';
+import { moveFriends, renderWorldMap, wireWorldMap, type Friend, type MapState } from './worldmap/screen.ts';
+import { landOf, WAY, WAYSTONES, type Land } from './data/waystones.ts';
+import { flagOf, noteDiscovery } from './worldmap/atlas.ts';
 import { hotbarIndex, primaryKey } from './engine/keybinds.ts';
 import { actName, fillControls, skipName, tipText, type PromptDevice, type TipId } from './systems/prompts.ts';
 import { PHANTOM_TINT, PlayerController, type PlayerAttack } from './systems/player.ts';
@@ -65,7 +66,7 @@ import { CAM_V, VIEW_ROWS, cameraY, fixedCamY, isTall, type VerticalCam } from '
 import { WorldRenderer, frameKey, type Images } from './systems/render.ts';
 import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
 import { desktop, isAway } from '../scripts/desktop.ts';
-import { getSettings, reducedMotion, shakeAllowed } from '../scripts/settings.ts';
+import { getSettings, onSettingsChange, reducedMotion, shakeAllowed } from '../scripts/settings.ts';
 import { applySettingChange, renderControls, renderPause, renderSettings, type PauseView } from './systems/pause.ts';
 import { moveFocus, type WidgetChange } from './systems/widgets.ts';
 import { TreeEffects } from './systems/keywords.ts';
@@ -106,6 +107,14 @@ import { Together, touches, type Other, type Shot } from './net/together.ts';
 import { drawOther, TINTS } from './net/others.ts';
 import { inTest } from './net/places.ts';
 import type { Room } from './net/room.ts';
+import { VERMIN_FOES, setVerminArt, Centipede, type Pit } from './combat/vermin.ts';
+import { setStage } from './combat/sorenna.ts';
+import { setHall } from './combat/vesper.ts';
+import { blow, BOUTS, COLOSSEUM, COL_FLAGS, RINGS } from './data/colosseum.ts';
+import { BOON_RULES, BOONS, type BoonId } from './data/boons.ts';
+import { deal, sumOf, take, thirstOf, withBoons } from './systems/boons.ts';
+import { boonSheet, renderBoons, renderHand, wireBoons } from './systems/boon-ui.ts';
+import { boutLine, Colosseum } from './systems/colosseum.ts';
 
 interface Ent extends EntityDef {
   w: number;
@@ -191,7 +200,7 @@ export class Game {
   private area!: AreaDef;
   private ents: Ent[] = [];
   private foes: Foe[] = [];
-  private foeRegistry = new FoeRegistry([...FEILHEIM_FOES, ...CRYPT_NEW_FOES, ...KEEPER_FOES, ...SINGERS, ...ROAD_FOES, ...WRETCH_FOES, ...DREAD_FOES, ...HORROR_FOES, ...STAR_FOES, SORENNA_FOE]);
+  private foeRegistry = new FoeRegistry([...FEILHEIM_FOES, ...CRYPT_NEW_FOES, ...KEEPER_FOES, ...SINGERS, ...ROAD_FOES, ...WRETCH_FOES, ...VERMIN_FOES, ...DREAD_FOES, ...HORROR_FOES, ...STAR_FOES, SORENNA_FOE]);
   private aldric: KingAldric | null = null;
   private loot: Loot;
   private traps: Traps;
@@ -249,7 +258,7 @@ export class Game {
   private ac = new AbortController();
   /** Which panel is open, so M and H can close their own panel again. */
   private counterAt?: {home:Haven; service:Service};
-  private panelKind: 'counter' | 'map' | 'help' | 'content' | 'pause' | 'wardrobe' | 'bag' | 'tree' | null = null;
+  private panelKind: 'counter' | 'map' | 'help' | 'content' | 'pause' | 'wardrobe' | 'bag' | 'tree' | 'boons' | null = null;
   /** A region found on the map (T-091) that no save has carried yet. */
   private mapFound = false;
   /** The skill tree screen's focus, this visit's pending ranks and its note (T-076). */
@@ -374,11 +383,14 @@ export class Game {
       tree: {
         bladeDamage: (f, a) => this.treeFx.bladeDamage(f, a),
         extraStop: (f) => this.treeFx.extraStop(f),
-        bladeLanded: (f, a, opening) => this.treeFx.bladeLanded(f, a, opening),
+        bladeLanded: (f, a, opening) => {
+          this.treeFx.bladeLanded(f, a, opening);
+          this.drink();
+        },
         dodged: () => this.treeFx.dodged(this.foes, this.cam.x - 40, this.cam.x + this.r.w + 40),
         shielded: () => this.treeFx.shielded(this.foes, this.api),
         hurt: () => this.treeFx.hurt(),
-        lastStand: () => this.treeFx.lastStand(this.foes),
+        lastStand: () => this.secondGrave() || this.treeFx.lastStand(this.foes),
       },
     });
     this.combat.hp = this.maxHp;
@@ -575,6 +587,15 @@ export class Game {
           return game.near;
         },
         drawDig: (camX: number, camY: number, t: number) => game.drawDig(camX, camY, t),
+        get ring() {
+          return BOUTS[game.colosseum.bout]?.ring ?? 0;
+        },
+        get hype() {
+          return game.hype;
+        },
+        get bout() {
+          return game.colosseum.running ? game.colosseum.bout : null;
+        },
         drawOthers: (camX: number, camY: number) => {
           for (const o of game.together?.company ?? []) drawOther(game.r, game.art, o, camX, camY);
         },
@@ -708,6 +729,8 @@ export class Game {
       },
       shock: (x, y, dir) => this.bossArena.spawnShock(x, y, dir),
       spawnProjectile: (p) => {
+        if (!this.au) return;
+        this.together?.sure('au', 'p', p);
         const cfg = this.au!.combat.projectile;
         this.auProjectiles.push({
           kind: p.kind,
@@ -722,15 +745,24 @@ export class Game {
           gone: false,
         });
       },
-      spawnBeam: (x, y, delay, crimson) =>
-        this.auBeams.push({ x, y, t: 0, delay, activeDur: this.au!.combat.beam.activeDuration, crimson: Boolean(crimson), fired: false, done: false }),
-      spawnRune: (x, y, delay, crimson) =>
-        this.auRunes.push({ x, y, t: 0, delay, activeDur: this.au!.combat.rune.activeDuration, crimson: Boolean(crimson), fired: false, done: false }),
+      spawnBeam: (x, y, delay, crimson) => {
+        if (!this.au) return;
+        this.together?.sure('au', 'b', x, y, delay, crimson);
+        this.auBeams.push({ x, y, t: 0, delay, activeDur: this.au.combat.beam.activeDuration, crimson: Boolean(crimson), fired: false, done: false });
+      },
+      spawnRune: (x, y, delay, crimson) => {
+        if (!this.au) return;
+        this.together?.sure('au', 'r', x, y, delay, crimson);
+        this.auRunes.push({ x, y, t: 0, delay, activeDur: this.au.combat.rune.activeDuration, crimson: Boolean(crimson), fired: false, done: false });
+      },
       spawnSlash: (x, y, dir, crimson) => this.auSlashes.push({ x, y, dir, t: 0, crimson: Boolean(crimson) }),
       bark: (x, y, text) => this.auBarks.push({ x, y, text, t: 0, maxT: 2.6 }),
     };
 
     this.resizeObs = new ResizeObserver(() => this.resize());
+    this.ac.signal.addEventListener('abort', onSettingsChange((next, prev) => {
+      if (next.zoom !== prev.zoom) this.resize();
+    }));
     this.resizeObs.observe(this.ui.viewport);
     window.addEventListener('keydown', (e) => this.ui.trapFocus(e), { signal });
     document.addEventListener(
@@ -801,7 +833,8 @@ export class Game {
   private gather(room: Room): void {
     this.party = document.createElement('div');
     this.party.className = 'g-party';
-    this.ui.root.append(this.party);
+    // Under the panels, so an open map or bag is never written over.
+    this.ui.root.insertBefore(this.party, this.ui.root.querySelector('.g-panel'));
     this.lookSent = this.lookNow();
     this.together = new Together(room, {
       area: () => this.area.id,
@@ -829,11 +862,19 @@ export class Game {
         if (a?.editable && ch.length === 1 && c < a.cols && r < a.rows) this.editTile(c, r, ch, a, true);
       },
       flag: (key) => {
-        if (!/^(delve|road\.ordeal)\./.test(key)) return;
+        if (!/^(delve|road\.ordeal|way|colosseum)\./.test(key)) return;
         this.save.progress.flags[key] = true;
+        // A waystone one of you wakes is awake for all (T-144).
+        if (!key.startsWith(WAY)) return;
+        const land = key.slice(WAY.length);
+        // The map shows a stone only in a land that has been found, so its land is found with it.
+        this.save.progress.flags[flagOf(`wilds.${land}`)] = true;
+        for (const e of this.ents) if (landOf(e.id) === land) this.light(e);
       },
       ordeal: (id, x, y) => {
         if (id.startsWith('ordeal-')) this.ordeals.begin({ id, x, y });
+        else if (id === 'gong') this.strikeGong();
+        else if (id.startsWith('ready-')) this.boonReady.add(Number(id.slice(6)));
       },
       setTime: (t) => {
         // Blades and spikes keep the host's time, so all see them swing alike.
@@ -901,6 +942,30 @@ export class Game {
         return this.hud.showBoss(s(a), n(b, 1), 'guardian');
       case 'nobar':
         return this.hud.hideBoss();
+      case 'bout':
+        this.colosseum.mirror(n(a), 'fight');
+        return this.boutBegins(n(a), b === true);
+      case 'choice':
+        this.colosseum.mirror(n(a), 'choice');
+        return this.openBoons(n(a));
+      case 'bout-won':
+        this.colosseum.mirror(n(a), 'after');
+        return this.boutWon(n(a), Math.round(Math.max(0, n(b, 5000))), c === true);
+      case 'bout-over':
+        this.colosseum.mirror(0, 'idle');
+        return this.boutOver(n(a));
+      case 'bout-is':
+        // Come in while one was going on.
+        if (!this.together?.keeps) this.colosseum.mirror(n(a), b === true ? 'fight' : 'idle');
+        return;
+      case 'au':
+        if (!this.au) return;
+        if (a === 'p' && b && typeof b === 'object') {
+          const p = b as { kind?: unknown; x?: unknown; y?: unknown; vx?: unknown; vy?: unknown; crimson?: unknown; damage?: unknown };
+          this.api.spawnProjectile!({ kind: p.kind === 'orb' ? 'orb' : 'arrow', x: n(p.x), y: n(p.y), vx: n(p.vx, 900), vy: n(p.vy, 900), crimson: p.crimson === true, damage: n(p.damage, 9) || undefined });
+        } else if (a === 'b') this.api.spawnBeam!(n(b), n(c), n(d, 9), f === true);
+        else if (a === 'r') this.api.spawnRune!(n(b), n(c), n(d, 9), f === true);
+        return;
       case 'ordeal-won':
         return this.grantXp({ kind: 'discovery', what: 'ordeal' });
     }
@@ -936,6 +1001,9 @@ export class Game {
     if ((this.partyT -= dt) > 0) return;
     this.partyT = 0.25;
     this.showParty();
+    const friends = this.friendsOnMap();
+    if (this.area.outdoor) this.ui.setMinimapFriends(friends.filter((f) => f.area === this.area.id));
+    if (this.panelKind === 'map') moveFriends(this.ui.root, friends);
     const look = this.lookNow();
     if (look === this.lookSent) return;
     this.lookSent = look;
@@ -1026,13 +1094,26 @@ export class Game {
   private get mods(): Mods {
     const c = this.save.character;
     const wind = this.blessing === 'wind';
-    const key = `${c.relics.join(',')}|${wind ? 1 : 0}|${this.heroLook.cls}|${this.treeRev}`;
+    const key = `${c.relics.join(',')}|${wind ? 1 : 0}|${this.heroLook.cls}|${this.treeRev}|${this.trial?.hand.join() ?? ''}`;
     if (!this.modsCache || key !== this.modsKey || this.modsSave !== c) {
       this.modsKey = key;
       this.modsSave = c;
-      this.modsCache = computeMods({ armor: tempered(armorBonus(this.armor, this.heroLook.cls), this.save), relics: c.relics, lean: this.lean, ranks: { ...c.tree.ranks }, windBlessing: wind });
+      this.modsCache = this.modsFor(c.tree.ranks);
     }
     return this.modsCache;
+  }
+
+  /** Everything the wanderer is, with these ranks. In the Colosseum that is a beginner and a hand of cards (T-148). */
+  private modsFor(ranks: Readonly<Record<string, number>>): Mods {
+    const own = armorBonus(this.armor, this.heroLook.cls);
+    const m = computeMods({ armor: this.trial ? own : tempered(own, this.save), relics: this.save.character.relics, lean: this.lean, ranks: { ...ranks }, windBlessing: this.blessing === 'wind' });
+    return this.trial ? withBoons(m, this.trial.hand) : m;
+  }
+
+  /** Skill points to spend: the save's, or in the Colosseum those the run has given. */
+  private get points(): number {
+    if (!this.trial) return pointsAvailable(this.save);
+    return Math.max(0, this.trial.points + sumOf(this.trial.hand, 'points') - spentPoints(this.save.character.tree, this.heroLook.cls));
   }
 
   /** A ward heart from the tree (Aegis Flask, Hearth Ward), up to its cap of one held. False when one is held. */
@@ -1070,13 +1151,19 @@ export class Game {
   }
 
   // ── Setup ────────────────────────────────────────────────────────────
-  private resize(): void {
+  /** The view's size in this place: one view is at most 15 rows tall, taller areas scroll (T-053) and may show more of themselves zoomed out (T-147). */
+  private sizeView(): void {
     const vp = this.ui.viewport;
     const portrait = vp.clientHeight > vp.clientWidth * 1.15;
     const h = this.ui.isTouch && portrait ? vp.clientHeight * 0.66 : vp.clientHeight;
-    // One view is at most 15 rows tall; taller areas scroll (T-053).
-    this.r.resize(vp.clientWidth, h, portrait, VIEW_ROWS * T);
+    const { zoom } = getSettings();
+    const tall = zoom !== 'normal' && this.area && isTall(this.area.rows);
+    this.r.resize(vp.clientWidth, h, portrait, (tall ? this.area.rows : VIEW_ROWS) * T, zoom, this.area ? this.area.cols * T : Infinity);
     this.view.dropVignettes();
+  }
+
+  private resize(): void {
+    this.sizeView();
     // Re-frame at once: the loop may be paused under a panel, and a stale camera would misplace the scene.
     if (this.area) {
       this.cam.y = this.frameCamY(true);
@@ -1097,7 +1184,7 @@ export class Game {
 
   /** The camera's height (T-053): fixed in areas one view tall, framing the wanderer in taller ones. */
   private frameCamY(snap: boolean, dt = 0): number {
-    return cameraY(this.area, T, this.r.h, this.cam.y, this.camV, this.player, snap, dt, this.horror ? CAM_V.feetAtHorror : CAM_V.feetAt);
+    return cameraY(this.area, T, this.r.h, this.cam.y, this.camV, this.player, snap, dt, this.horror || this.area.id === 'colosseum' ? CAM_V.feetAtHorror : CAM_V.feetAt);
   }
 
   /** The horror being fought on the Far Road (T-138), if any: its bar in the HUD, and room above for it in the view. */
@@ -1171,6 +1258,340 @@ export class Game {
     },
     sfx: (name) => sfx(name),
   });
+  // ── The Colosseum (T-146) ────────────────────────────────────────────
+  /** How wild the crowd is, 0–1: it leaps at every blow and forgets again. */
+  private hype = 0;
+  private verminArt: Promise<void> | null = null;
+  private tellBout = 0;
+  /** Whether this bout had never been won when it began: only then is there experience in it. */
+  private boutNew = false;
+
+  private readonly colosseum = new Colosseum({
+    flags: () => this.save.progress.flags,
+    players: () => 1 + (this.together?.company.length ?? 0),
+    standing: () => !this.combat.dying || Boolean(this.together?.company.some((o) => o.shot!.hp > 0)),
+    spawn: (bout) => this.setChampion(bout),
+    clear: () => {
+      this.foes = [];
+    },
+    rouse: (boss) => {
+      sfx('cheer');
+      (boss as unknown as { wake?(w: World): void }).wake?.(this.api);
+    },
+    fade: (fn) => {
+      this.fadeColor = '#050609';
+      this.fade = { a: this.fade.a, dir: 1, then: fn };
+    },
+    begin: (bout) => {
+      this.boutBegins(bout, true);
+      this.together?.sure('bout', bout, true);
+    },
+    won: (bout, souls, last) => {
+      this.boutWon(bout, souls, last);
+      this.together?.sure('bout-won', bout, souls, last);
+      this.writeSave();
+    },
+    over: (bout) => {
+      this.boutOver(bout);
+      this.together?.sure('bout-over', bout);
+    },
+    bar: (bout, frac) => this.boutBar(bout, frac),
+    choose: (bout) => {
+      this.boonReady.clear();
+      this.boonT = 0;
+      this.together?.sure('choice', bout);
+      this.openBoons(bout);
+    },
+    ready: () => {
+      const all = [this.together?.room.slot ?? 0, ...(this.together?.company.map((o) => o.slot) ?? [])];
+      return all.every((s) => this.boonReady.has(s)) || (Boolean(this.together) && this.boonT > BOON_RULES.patience);
+    },
+  });
+
+  // ── A beginner's kit and a hand of cards (T-148) ─────────────────────
+  /** A visit to the Colosseum: the cards held, skill points given, blade hits since the last drink, graves used this bout. */
+  private trial: { hand: BoonId[]; points: number; hits: number; graves: number; blessing: BlessingId | null } | null = null;
+  private boonStep: 'cards' | 'taking' | 'tree' | null = null;
+  private boonOffer: BoonId[] = [];
+  /** Who has chosen, by their place in the room, and how long they have been waited for (s). */
+  private readonly boonReady = new Set<number>();
+  private boonT = 0;
+
+  /** In at the gate, or a new run: nothing but what a beginner has. What is the wanderer's own waits outside, and is what is saved. */
+  private trialBegin(): void {
+    const blessing = this.trial ? this.trial.blessing : this.blessing;
+    this.saves.lend({ relics: [], tree: { ranks: {}, slots: [null, null], respecs: 0, bonusPoints: [] }, armor: starterArmor(this.heroLook.cls) });
+    this.trial = { hand: [], points: 0, hits: 0, graves: 0, blessing };
+    this.blessing = null;
+    this.combat.ward = 0;
+    this.boonStep = null;
+    this.outfitChanged();
+  }
+
+  /** Out again, with everything that was left at the gate. */
+  private trialEnd(): void {
+    if (!this.trial) return;
+    this.blessing = this.trial.blessing;
+    this.trial = null;
+    this.boonStep = null;
+    this.combat.ward = 0;
+    this.saves.giveBack();
+    this.outfitChanged();
+  }
+
+  private outfitChanged(): void {
+    this.treeRev++;
+    this.skills.rites.length = 0;
+    this.r.setAtlas(paintHeroAtlas(this.art.atlas, this.art.heroLook, this.heroLook, FRAMES, this.armor));
+    this.r.prepareTints(HIT_TINTS);
+    this.showHand();
+  }
+
+  /** The cards held, small, at the edge of the screen. */
+  private showHand(): void {
+    let el = this.ui.root.querySelector<HTMLElement>('.g-hand');
+    if (!el) {
+      if (!this.trial?.hand.length) return;
+      el = document.createElement('ul');
+      el.className = 'g-hand g-minis';
+      el.setAttribute('aria-label', 'Your cards');
+      el.style.setProperty('--sheet', `url('${boonSheet()}')`);
+      this.ui.viewport.after(el);
+    }
+    el.innerHTML = renderHand(this.trial?.hand ?? []);
+    el.hidden = !this.trial?.hand.length;
+  }
+
+  /** Four cards after a boss. The world waits; with others it goes on, but nothing is in it. */
+  private openBoons(bout: number): void {
+    if (!this.trial || this.boonStep) return;
+    this.trial.points += BOON_RULES.points;
+    this.boonOffer = deal(this.trial.hand, this.maxHp, Math.random);
+    this.ui.closePanel();
+    this.hold();
+    this.input.uiCapture = true;
+    this.input.clear();
+    this.boonStep = 'cards';
+    this.ui.openPanel(renderBoons(this.boonOffer, this.trial.hand, `${BOUTS[bout]!.name} has fallen · ${bout + 1} of ${BOUTS.length}`), () => this.resume(), (body) => wireBoons(body));
+    this.panelKind = 'boons';
+    this.ui.locked = true;
+    sfx('toll');
+  }
+
+  private takeBoon(id: BoonId): void {
+    const { trial } = this;
+    if (!trial || this.boonStep !== 'cards' || !this.boonOffer.includes(id)) return;
+    this.boonStep = 'taking';
+    const got = take(trial.hand, id, this.maxHp, Math.random);
+    trial.hand.push(...got);
+    this.combat.hp = this.maxHp;
+    this.combat.ward = sumOf(trial.hand, 'ward');
+    sfx('learn');
+    for (const c of this.ui.root.querySelectorAll<HTMLElement>('[data-boon]')) c.classList.add(c.dataset.boon === id ? 'is-taken' : 'is-left');
+    if (got.length > 1) {
+      const lead = this.ui.root.querySelector('.g-boons-lead');
+      if (lead) lead.textContent = `The bet gives you ${got.slice(1).map((c) => BOONS[c]!.name).join(' and ')}`;
+    }
+    this.later(() => {
+      // The next bout may have begun without you by now.
+      if (this.boonStep !== 'taking') return;
+      this.showHand();
+      this.ui.locked = false;
+      this.ui.closePanel();
+      this.boonStep = 'tree';
+      this.openTree('One skill point for the boss you felled. Close this when you are ready for the next.');
+      if (this.panelKind !== 'tree') this.boonDone();
+    }, (this.reduced ? 300 : 950) + (got.length > 1 ? 1700 : 0));
+  }
+
+  /** Chosen, and the skill tree closed: ready for the next champion. */
+  private boonDone(): void {
+    this.boonStep = null;
+    const slot = this.together?.room.slot ?? 0;
+    if (!this.together || this.together.keeps) this.boonReady.add(slot);
+    else this.together.askOrdeal(`ready-${slot}`, 0, 0);
+    if (this.together?.company.length) this.ui.showTitle('You are ready', 'The next champion waits for everyone');
+  }
+
+  /** The others would not wait: the house chooses, and the table is cleared. */
+  private boonHurry(): void {
+    if (!this.boonStep || !this.trial) return;
+    if (this.boonStep === 'cards') this.trial.hand.push(...take(this.trial.hand, this.boonOffer[Math.floor(Math.random() * this.boonOffer.length)]!, this.maxHp, Math.random));
+    this.boonStep = null;
+    this.ui.locked = false;
+    this.ui.closePanel();
+    this.showHand();
+  }
+
+  /** Red Thirst: a heart back every so many hits of the blade. */
+  private drink(): void {
+    const every = this.trial ? thirstOf(this.trial.hand) : 0;
+    if (!every || ++this.trial!.hits < every) return;
+    this.trial!.hits = 0;
+    if (this.combat.hp <= 0 || this.combat.hp >= this.maxHp) return;
+    this.combat.hp++;
+    sfx('heal');
+    this.burst(this.player.x + 5, this.player.y + 8, 8, ['#dc5c50', '#ffb096'], 60, 3, 0.6);
+  }
+
+  /** Second Grave: a killing blow leaves one heart, once a bout for every card. */
+  private secondGrave(): boolean {
+    if (!this.trial || this.trial.graves >= sumOf(this.trial.hand, 'grave')) return false;
+    this.trial.graves++;
+    sfx('bell');
+    this.feel.shake(0.4);
+    this.burst(this.player.x + 5, this.player.y + 10, 16, ['#a6e06a', '#efe6c6'], 120, 3, 0.8);
+    return true;
+  }
+
+  private boutBar(bout: number, frac: number): void {
+    this.hud.showBoss(BOUTS[bout]!.name, frac, bout >= 20 ? 'aldric2' : 'guardian', true);
+  }
+
+  /** Loads what only the Colosseum draws: the vermin, and King Aldric with all that is his. */
+  private loadColosseum(): Promise<void> {
+    const image = (url: string) => new Promise<HTMLImageElement>((done, fail) => {
+      const img = new Image();
+      img.onload = () => done(img);
+      img.onerror = () => fail(new Error(`Failed to load ${url}`));
+      img.src = url;
+    });
+    return (this.verminArt ??= Promise.all([
+      image(new URL('./world/vermin.png', import.meta.url).href),
+      image(new URL('./world/rot-fx.png', import.meta.url).href),
+      this.preloadAurelheim(),
+      image(boonSheet()),
+    ]).then(([a, b]) => setVerminArt(a, b)).catch((err: unknown) => {
+      this.verminArt = null;
+      throw err;
+    }));
+  }
+
+  private strikeGong(): void {
+    if (this.colosseum.running) return;
+    sfx('toll');
+    this.feel.shake(0.3);
+    this.hype = 1;
+    this.colosseum.start();
+  }
+
+  /** Clears the sand and sets a bout's champion on it, with the pit beside it. */
+  private setChampion(bout: number): { boss: Foe; pit: Pit } | null {
+    const { kind } = BOUTS[bout]!;
+    const y = COLOSSEUM.floor * T;
+    const ctx = { tileSize: T, flags: {}, rng: this.rng, certain: true };
+    const boss = this.foeRegistry.spawn(kind, COLOSSEUM.them * T, y, ctx);
+    const pit = this.foeRegistry.spawn('pit', 22 * T, y, ctx) as Pit | null;
+    if (!boss || !pit) return null;
+    this.auProjectiles = [];
+    this.auBeams = [];
+    this.auRunes = [];
+    this.auSlashes = [];
+    this.bossArena.clearBossAndShocks();
+    boss.facing = -1;
+    if ('loose' in boss) boss.loose = true;
+    if (kind === 'aldric') {
+      const king = boss as KingAldric;
+      king.patient = true;
+      // Here nothing is scripted: what overwhelmed you in the memory is his own end.
+      king.onFinalOverwhelm = () => {
+        king.hp = 0;
+        king.dead = true;
+      };
+    }
+    this.foes = [boss, pit];
+    return { boss, pit };
+  }
+
+  private boutBegins(bout: number, fresh: boolean): void {
+    const b = BOUTS[bout];
+    if (!b) return;
+    const p = this.player;
+    this.boutNew = !this.save.progress.flags[COL_FLAGS.bout + bout];
+    this.boonHurry();
+    // Every run begins with empty hands.
+    if (!bout) this.trialBegin();
+    if (this.trial) this.trial.graves = 0;
+    if (fresh) {
+      const slot = this.together?.room.slot ?? 0;
+      p.x = (COLOSSEUM.you - slot * 2) * T;
+      p.y = COLOSSEUM.floor * T - p.h;
+      p.vx = p.vy = 0;
+      this.pc.facing = 1;
+      this.pc.clearActionsOnEnter();
+      this.revive();
+      this.prev = { x: p.x, y: p.y, cam: this.cam.x, camY: this.cam.y };
+      this.traps.setSafeOnEnter(p.x, p.y);
+      this.loot.clearForArea();
+    }
+    const first = RINGS[b.ring]!.bouts[0]!.kind === b.kind;
+    this.ui.showTitle(b.name, first ? `${RINGS[b.ring]!.name} · ${RINGS[b.ring]!.word}` : boutLine(bout));
+    this.hype = 0.8;
+    sfx('deepBell');
+    this.writeSave();
+  }
+
+  /** On your feet again, whole. */
+  private revive(): void {
+    this.combat.dying = null;
+    this.combat.inv = 1;
+    this.combat.hp = this.maxHp;
+    this.combat.ward = this.trial ? sumOf(this.trial.hand, 'ward') : 0;
+  }
+
+  private boutWon(bout: number, souls: number, last: boolean): void {
+    this.revive();
+    this.hype = 1;
+    souls = Math.round(souls * (1 + (this.trial ? sumOf(this.trial.hand, 'souls') : 0) / 100));
+    this.hud.hideBoss();
+    sfx('cheer');
+    sfx('heal');
+    this.later(() => sfx('cheer'), 700);
+    this.save.progress.flags[COL_FLAGS.bout + bout] = true;
+    this.loot.hoard(this.player.x, this.player.y, souls);
+    const p = this.player;
+    for (let i = 0; i < 26; i++) this.fx.emit(p.x + 5 + (Math.random() - 0.5) * 18, p.y + p.h - Math.random() * 24, 0, -24 - Math.random() * 34, 1.1, i % 2 ? '#f6b462' : '#fde3a0', 1, 0);
+    if (last) {
+      this.save.progress.flags[COL_FLAGS.won] = true;
+      this.ui.showTitle('The house is silent', 'Then every skull in it bows to you');
+    } else this.ui.showTitle(`${BOUTS[bout]!.name} falls`, `${souls} souls · Your wounds close`);
+    this.writeSave();
+    this.saves.flush();
+  }
+
+  private boutOver(bout: number): void {
+    this.hud.hideBoss();
+    this.hype = 0.5;
+    this.auBeams = [];
+    this.auRunes = [];
+    this.auProjectiles = [];
+    if (this.combat.hp > 0 && !this.combat.dying) return;
+    const held = this.trial?.hand.length ?? 0;
+    this.trialBegin();
+    this.ui.showTitle(`You fell to ${BOUTS[bout]?.name ?? 'the house'}`, `Bout ${bout + 1} of ${BOUTS.length}${held ? ` · The house takes back its ${held === 1 ? 'card' : `${held} cards`}` : ''}`);
+  }
+
+  private updateColosseum(dt: number): void {
+    if (this.area.id !== 'colosseum') return;
+    this.hype = Math.max(0, this.hype - dt * 0.32);
+    const tg = this.together;
+    if (this.colosseum.phase === 'choice') this.boonT += dt;
+    if (!tg || tg.keeps) this.colosseum.update(dt);
+    else if (this.colosseum.running) {
+      const boss = this.foes.find((f) => f.kind === BOUTS[this.colosseum.bout]!.kind);
+      if (boss) this.boutBar(this.colosseum.bout, boss.hp / boss.maxHp);
+    }
+    if (tg?.keeps && (this.tellBout -= dt) <= 0) {
+      this.tellBout = 2;
+      tg.sure('bout-is', this.colosseum.bout, this.colosseum.running);
+    }
+    for (const f of this.foes) {
+      // A blade reaches whichever of the king's segments is nearest the one who swings it.
+      if (f instanceof Centipede) f.near = { x: this.player.x + 5, y: this.player.y + 11 };
+      if (f.flash > 0.08) this.hype = Math.min(1, this.hype + 0.05);
+    }
+  }
+
   private barTold = '';
   /** Who holds a stone's ordeal: the player nearest the last one to have done so and still on their feet. */
   private atStone(): { x: number; standing: boolean } {
@@ -1288,6 +1709,31 @@ export class Game {
       this.ui.showTitle('Closed in the online test', 'The town, the East Road and its dungeons are open');
       return;
     }
+    if (id === 'colosseum' && this.area?.id !== 'colosseum') {
+      // Its beasts are loaded at the door: the dark holds until they are here.
+      if (this.transitioning) return;
+      this.transitioning = true;
+      sfx('gate');
+      this.fadeColor = '#050609';
+      this.fade = { a: this.fade.a, dir: 1, then: () => {
+        this.fade = { a: 1, dir: 0, then: null };
+        void this.loadColosseum().then(() => {
+          this.transitioning = false;
+          if (this.ac.signal.aborted) return;
+          this.r.setSecondaryAtlas(this.au!.images.atlas, this.au!.frames);
+          this.enterNow(id, spawn, false, respawn);
+        }, () => {
+          this.transitioning = false;
+          this.fade = { a: 1, dir: -1, then: null };
+          this.ui.showTitle('The gates will not open', 'Try again in a moment');
+        });
+      } };
+      return;
+    }
+    this.enterNow(id, spawn, transition, respawn);
+  }
+
+  private enterNow(id: AreaId, spawn: string, transition: boolean, respawn: boolean): void {
     if (id === 'vesper' && spawn === 'memory' && !this.save.progress.flags.maera) spawn = 'entry';
     if (id === 'stjernheim' && spawn === 'memory' && !this.save.progress.flags[STAR_FLAGS.boss]) spawn = 'entry';
     if (this.area) {
@@ -1300,6 +1746,17 @@ export class Game {
       const leavingShop = this.area?.counter?.home === id;
       const from = this.area?.id;
       if (from === 'aurelheim' && id !== 'aurelheim') this.leaveAurelheim();
+      this.colosseum.reset();
+      if (id === 'colosseum') {
+        setStage((COLOSSEUM.ring[0]) * T, (COLOSSEUM.ring[1] + 1) * T);
+        setHall(COLOSSEUM.ring[0] - 1, COLOSSEUM.ring[1] + 1);
+        if (from !== id) this.trialBegin();
+      } else if (from === 'colosseum') {
+        setStage();
+        setHall();
+        this.trialEnd();
+        this.r.setSecondaryAtlas(null, null);
+      }
       const target = this.areas[id];
       if (!target) return;
       this.area = target;
@@ -1312,7 +1769,7 @@ export class Game {
         this.checkpoint = this.aboveDelve;
         this.aboveDelve = null;
       }
-      if ((isVigil(id) || id === 'vesper' || id === 'stjernheim') && !respawn) this.checkpoint = {area:id, spawn};
+      if ((isVigil(id) || id === 'vesper' || id === 'stjernheim' || id === 'colosseum') && !respawn) this.checkpoint = {area:id, spawn};
       if (id === 'stjernheim') void this.preloadAurelheim();
       if (id === 'crypt' && from !== 'crypt') {
         // A new descent: full health, a fresh blessing waits at the first shrine.
@@ -1338,6 +1795,8 @@ export class Game {
         this.combat.hp = this.maxHp;
       }
       // A delve's doors close no wounds (T-142): what you carry down, you carry back up.
+      // Nor does travelling to a waystone or to a friend: rests are few on purpose.
+      if (!respawn && from && (this.landing || landOf(spawn))) this.combat.hp = Math.max(1, Math.min(this.maxHp, health));
       if (!respawn && ((below && id === 'wilds') || (from === 'wilds' && isDelve(id)))) this.combat.hp = Math.max(1, Math.min(this.maxHp, health));
       if (respawn) {
         this.combat.hp = this.maxHp;
@@ -1366,6 +1825,7 @@ export class Game {
       this.traps.setSafeOnEnter(p.x, p.y);
       this.sitting = false;
       this.resting = 0;
+      if (getSettings().zoom !== 'normal') this.sizeView();
       this.cam.x = this.clampCam(p.x - this.r.w / 2);
       this.cam.y = this.frameCamY(true);
       this.prev = { x: p.x, y: p.y, cam: this.cam.x, camY: this.cam.y };
@@ -1470,6 +1930,7 @@ export class Game {
         lit: false,
       });
     }
+    if (a.id === 'wilds') for (const e of this.ents) if (this.save.progress.flags[WAY + landOf(e.id)]) this.light(e);
     if (a.id === 'crypt') {
       // Region title cards as you go deeper (the chamber has the boss's own).
       CRYPT_REGIONS.slice(1).forEach(([col, title, subtitle]) =>
@@ -1568,6 +2029,7 @@ export class Game {
   // ── Input & interaction ──────────────────────────────────────────────
   private onAction(a: Action): void {
     if (this.ui.panelOpen) {
+      if (this.panelKind === 'boons') return;
       // In Settings and Controls, Esc goes back to the pause list; elsewhere it closes the panel.
       if (a === 'back' && this.panelKind === 'pause' && this.pauseView !== 'main') this.showPause('main', this.pauseView);
       else if (a === 'back') this.ui.closePanel();
@@ -1660,6 +2122,13 @@ export class Game {
     this.tried.interact = true;
     if (this.skyworks.interact(e)) return;
     const here = this.area.id;
+    const land = landOf(e.id);
+    if (land) return this.touchWaystone(e, land);
+    if (e.id === 'gong') {
+      if (this.together && !this.together.keeps) this.together.askOrdeal(e.id, e.x, e.y);
+      else this.strikeGong();
+      return;
+    }
     if (e.id?.startsWith('ordeal-')) {
       if (this.together && !this.together.keeps) this.together.askOrdeal(e.id, e.x, e.y);
       else this.ordeals.begin({ id: e.id, x: e.x, y: e.y });
@@ -1800,6 +2269,27 @@ export class Game {
     }
   }
 
+  /** A waystone awake (T-144): drawn burning, and a way onto the map. */
+  private light(e: Ent): void {
+    e.lit = true;
+    e.verb = 'Travel';
+  }
+
+  /** Wakes a waystone for good, or opens the map at one already awake. It heals nothing and is no checkpoint. */
+  private touchWaystone(e: Ent, land: Land): void {
+    if (e.lit) return this.openMap();
+    const flag = WAY + land;
+    this.save.progress.flags[flag] = true;
+    this.light(e);
+    this.together?.flag(flag);
+    this.writeSave();
+    sfx('shrine');
+    this.feel.shake(0.2);
+    for (let i = 0; i < 26; i++)
+      this.fx.emit(e.x + (Math.random() - 0.5) * 26, e.y - Math.random() * 50, (Math.random() - 0.5) * 34, -24 - Math.random() * 46, 1.3, i % 3 ? WAYSTONES[land].hue : '#fffbe8', 1, 0);
+    this.ui.showTitle(WAYSTONES[land].name, 'Awake for good · Travel here from the map');
+  }
+
   /** Resting at a shrine: heals, becomes the place you return to, and (once per descent) blesses you. */
   private rest(e: Ent): void {
     const first = !e.lit;
@@ -1894,7 +2384,7 @@ export class Game {
     if (this.save.progress.xp.total <= 0) return null;
     const x = xpProgress(this.save);
     const d = this.promptDevice;
-    return { level: x.level, fill: Math.floor(x.frac * XP_BAR_W), points: pointsAvailable(this.save), key: d === 'gamepad' ? 'LS' : d === 'touch' ? '' : primaryKey('tree') };
+    return { level: x.level, fill: Math.floor(x.frac * XP_BAR_W), points: this.points, key: d === 'gamepad' ? 'LS' : d === 'touch' ? '' : primaryKey('tree') };
   }
 
   private openCounter(home:Haven,service:Service):void {
@@ -1918,17 +2408,24 @@ export class Game {
     this.panelKind = 'content';
   }
 
+  /** What a foe's touch costs: its own, or what the bout says (T-146) (hearts). */
+  private harm(f: Foe): number {
+    return this.area.id === 'colosseum' && this.colosseum.running ? blow(this.colosseum.bout, f.damage) : f.damage;
+  }
+
   /** Stops the world under a panel. Online it is everyone's, so it goes on (T-143). */
   private hold(): void {
     if (!this.together) this.loop.stop();
   }
 
   private resume(onClose?: () => void): void {
+    const chosen = this.panelKind === 'tree' && this.boonStep === 'tree';
     this.panelKind = null;
     onClose?.();
     this.input.uiCapture = false;
     this.input.clear();
     if (!document.hidden) this.loop.start();
+    if (chosen) this.boonDone();
   }
 
   /** Esc and the Menu button (T-009). Not over another panel, during the portal transition or during the defeat sequence. */
@@ -1956,6 +2453,25 @@ export class Game {
     this.ui.replacePanel(view === 'settings' ? renderSettings(getSettings(), from === 'controls' ? 'controls' : 'sound') : view === 'controls' ? renderControls(this.promptDevice) : renderPause(from ?? 'resume', this.heroLook.name, this.onlineMenu()));
   }
 
+  /** Where the map shows somebody at `body` in `area`: rooms and delves at the door they are behind. */
+  private onMap(area: AreaDef, body: { x: number; y: number; w: number; h: number }): { area: string; col: number; row: number } {
+    const { id, counter } = area;
+    const at = (body.x + body.w / 2) / T;
+    return {
+      area: id === 'colosseum' ? 'kingdom' : isDelve(id) ? 'wilds' : isVigil(id) ? VIGILS[id].haven : counter?.home ?? id,
+      col: id === 'colosseum' ? 109 : isDelve(id) ? (delveColumn(this.areas.wilds, id) ?? 4) : isVigil(id) ? 51.5 : counter ? sites[services.indexOf(counter.service)] + 0.5 : at,
+      row: (body.y + body.h) / T,
+    };
+  }
+
+  /** The other players of a shared world, as the map and the compass show them (T-144). */
+  private friendsOnMap(): Friend[] {
+    return [...(this.together?.others.values() ?? [])].flatMap((o) => {
+      const area = o.shot && this.areas[o.shot.area as AreaId];
+      return area ? [{ name: o.info.name, color: TINTS[o.slot] ?? TINTS[0], ...this.onMap(area, o.body) }] : [];
+    });
+  }
+
   /** The illustrated world map (T-091, D-068): the parchment, the places found, where you are, and fast travel. */
   private openMap(): void {
     // M (or the map button) again folds the map away.
@@ -1971,9 +2487,8 @@ export class Game {
       spawnCols[id] = Object.fromEntries(Object.entries(a.spawns).map(([k, x]) => [k, (x as number) / T]));
     }
     const state: MapState = {
-      area: isDelve(this.area.id) ? 'wilds' : isVigil(this.area.id) ? VIGILS[this.area.id].haven : this.area.counter?.home ?? this.area.id,
-      col: isDelve(this.area.id) ? (delveColumn(this.areas.wilds, this.area.id) ?? 4) : isVigil(this.area.id) ? 51.5 : this.area.counter ? sites[services.indexOf(this.area.counter.service)]+0.5 : (this.player.x + this.player.w / 2) / T,
-      row: (this.player.y + this.player.h) / T,
+      ...this.onMap(this.area, this.player),
+      friends: this.friendsOnMap(),
       flags: this.save.progress.flags,
       // Aurelheim's area is built when it is first entered; the map knows it all along.
       areas: new Set([...Object.keys(this.areas), 'aurelheim']),
@@ -2116,6 +2631,7 @@ export class Game {
       if (view.armorView) this.ui.root.querySelector('.g-pack-stats')?.scrollIntoView({block:'nearest'});
       return;
     }
+    if (this.trial) return this.openBag('In the Colosseum you fight in what you began with.');
     const v = view.armorView;
     const p = piece(gear.slice(5));
     if (!v || !p || p.slot !== v.slot) return;
@@ -2158,6 +2674,7 @@ export class Game {
 
   private onPanelClick(e: MouseEvent): void {
     const t = e.target as HTMLElement;
+    if (this.panelKind === 'boons') return this.takeBoon(t.closest<HTMLElement>('[data-boon]')?.dataset.boon ?? '');
     if (this.panelKind === 'counter' && this.counterAt) {
       const {home,service} = this.counterAt;
       if (t.closest('[data-atlas]')) return this.openMap();
@@ -2550,7 +3067,7 @@ export class Game {
     const render = () => renderBag(bag, note, near, this.bagView, {
       look: this.heroLook, armor: this.armor, forged: tempered(armorBonus(this.armor,this.heroLook.cls), this.save), mods: this.mods, hp: this.combat.hp, ward: this.combat.ward,
       souls: this.save.character.souls, relics: this.save.character.relics, xp: xpProgress(this.save),
-      skills: [this.skillId, this.skill2Id], points: pointsAvailable(this.save),
+      skills: [this.skillId, this.skill2Id], points: this.points,
       mining: tool?.family === 'pick' ? tool.power ?? 0 : 0, hand: tool?.name ?? 'Empty hand',
     });
     const wire = () => {
@@ -2612,6 +3129,15 @@ export class Game {
   /** The Far Road's land whose song plays (T-139). It changes a few steps inside a border, so pacing on one is quiet. */
   private musicLand = '';
   private playAreaMusic(): void {
+    if (this.area.id === 'colosseum') {
+      const { bout, running } = this.colosseum;
+      const kind = running ? BOUTS[bout]!.kind : '';
+      const ring = BOUTS[bout]!.ring;
+      const raging = this.foes.find((f) => f.kind === kind) as { fury?: number } | undefined;
+      const horror = kind in HORRORS ? (kind as keyof typeof HORRORS) : null;
+      wantMusic(trackFor('colosseum', '', false, { land: running && ring === 4 ? 'pit' : null, horror }), running ? (horror || ring === 4 ? raging?.fury ?? 0 : ring) : 0);
+      return;
+    }
     const biomes = this.area.id === 'wilds' ? this.area.biomes : undefined;
     if (biomes) {
       const c = Math.floor((this.player.x + this.player.w / 2) / T);
@@ -2633,7 +3159,7 @@ export class Game {
     return {
       tree: c.tree,
       cls,
-      points: pointsAvailable(this.save),
+      points: this.points,
       level: x.level,
       into: x.into,
       need: x.need,
@@ -2646,7 +3172,7 @@ export class Game {
       mods: this.mods,
       modsWith: (id) => {
         const ranks = { ...c.tree.ranks, [id]: (c.tree.ranks[id] ?? 0) + 1 };
-        return computeMods({ armor: tempered(armorBonus(this.armor, this.heroLook.cls), this.save), relics: c.relics, lean: this.lean, ranks, windBlessing: this.blessing === 'wind' });
+        return this.modsFor(ranks);
       },
     };
   }
@@ -2719,7 +3245,7 @@ export class Game {
     v.armed = false;
     const name = NODE_TEXT[id].name;
     const before = this.maxHp;
-    const r = pressNode(this.save.character.tree, this.heroLook.cls, id, pointsAvailable(this.save), v.pending);
+    const r = pressNode(this.save.character.tree, this.heroLook.cls, id, this.points, v.pending);
     if (r === 'learned' || r === 'refunded') {
       // A skill or ability learned fills an empty slot by itself (spec §3, T-077).
       const slotted = r === 'learned' && autoSlot(this.save.character.tree, this.heroLook.cls, id) === 1;
@@ -3083,7 +3609,7 @@ export class Game {
   }
 
   private updateAurelheimSystems(dt: number): void {
-    if (this.area.theme !== 'aurelheim') return;
+    if (this.area.theme !== 'aurelheim' && !(this.area.id === 'colosseum' && this.au)) return;
     const p = this.player;
     const pBox = this.combat.hurtBox();
     const pcx = p.x + p.w / 2;
@@ -3128,7 +3654,7 @@ export class Game {
     }
 
     // Dynamic outdoor musical progression (peaceful Crossing/Gardens → tension Silent Kingdom/Approach)
-    if (this.auAudio && !this.defeatSeq && this.bossArena.arena === 'idle') {
+    if (this.auAudio && this.area.theme === 'aurelheim' && !this.defeatSeq && this.bossArena.arena === 'idle') {
       const col = pcx / T;
       this.auAudio.setMood(col >= 116 ? 'tension' : 'peaceful');
     }
@@ -3253,7 +3779,9 @@ export class Game {
 
     if (this.combat.dying) {
       this.combat.dying.t += dt;
-      if (this.combat.dying.t > PLAYER_HEALTH.respawnDelay && this.fade.dir === 0) this.enter(this.checkpoint.area, this.checkpoint.spawn, true, true);
+      // In the ring whoever falls waits for the others to finish it (T-146).
+      const waits = this.area.id === 'colosseum' && this.colosseum.running && Boolean(this.together?.company.some((o) => o.shot!.hp > 0));
+      if (!waits && this.combat.dying.t > PLAYER_HEALTH.respawnDelay && this.fade.dir === 0) this.enter(this.checkpoint.area, this.checkpoint.spawn, true, true);
     }
     if (this.resting > 0) this.resting -= sdt;
     this.combat.tickTimers(sdt, dt);
@@ -3278,6 +3806,7 @@ export class Game {
         if (!INTERACTIVE.has(e.kind) || (e.kind === 'chest' && e.opened && !e.panel && !e.lines)) continue;
         if (e.kind === 'portal' && this.portalAppearT < 0.85) continue;
         if (this.skyworks.quiet(e)) continue;
+        if (this.area.id === 'colosseum' && this.colosseum.running) continue;
         if (this.ordeals.active && e.id?.startsWith('ordeal-')) continue;
         const dx = Math.abs(cx - e.x);
         const reach = Math.max(14, Math.min(e.w / 2, 28)) + 8;
@@ -3392,14 +3921,15 @@ export class Game {
     // Online (T-143) the keeper of a place thinks for its foes; the others show them, and take their own blows.
     const tg = this.together;
     tg?.update(sdt);
+    this.updateColosseum(sdt);
     this.updateParty(dt);
     if (tg && !tg.keeps) {
       for (const f of this.foes)
-        if (f.stunT <= 0 && !f.dead && Math.abs(f.x - p.x) < 420 && touches(f, this.combat.hurtBox())) this.combat.hurtPlayer(f.damage, f.x);
+        if (f.stunT <= 0 && !f.dead && (Math.abs(f.x - p.x) < 420 || this.area.id === 'colosseum') && touches(f, this.combat.hurtBox())) this.combat.hurtPlayer(this.harm(f), f.x);
     }
     for (const f of tg && !tg.keeps ? [] : this.foes) {
       // Only foes near the screen think; active bosses always do once awake.
-      const far = (f.x < awakeL || f.x > awakeR || (tall && (f.y < awakeT || f.y > awakeB))) && !tg?.near(f);
+      const far = (f.x < awakeL || f.x > awakeR || (tall && (f.y < awakeT || f.y > awakeB))) && !tg?.near(f) && this.area.id !== 'colosseum';
       if (far && !(f.isBoss && this.bossArena.arena === 'fight')) continue;
       if (this.defeatSeq && f === this.aldric && this.defeatSeq.stage !== 'overwhelm') continue;
       if (f.stunT > 0 && !f.dead) {
@@ -3414,7 +3944,7 @@ export class Game {
       this.aim = null;
       this.actor = null;
       const hit = f.attackBox(this.combat.hurtBox());
-      if (hit && overlap(hit, this.combat.hurtBox())) this.combat.hurtPlayer(f.damage, f.x);
+      if (hit && overlap(hit, this.combat.hurtBox())) this.combat.hurtPlayer(this.harm(f), f.x);
     }
     // The tree's keywords (T-076): Burn ticks, the dash's blade, burning ground, motes and Edge, before kills are paid.
     this.treeFx.update(sdt, this.foes, this.api, this.cam.x - 40, this.cam.x + this.r.w + 40, this.combat.hurtBox());
@@ -3425,6 +3955,12 @@ export class Game {
       this.rewarded.add(f);
       if (f instanceof Wretch && f.warden && isDelve(this.area.id)) this.wardenFell(this.area.id, f);
       if (f instanceof Keeper && isVigil(this.area.id)) this.breakSeal(this.area.id, f);
+      // In the Colosseum they are only shades of themselves: no door opens for them there (T-146).
+      if (this.area.id === 'colosseum') {
+        // Experience for the first time only: the ring is no place to grind.
+        if (this.boutNew) this.grantXp({ kind: 'kill', foe: f.kind, area: this.area.id });
+        continue;
+      }
       if (f.kind === 'maera' && !this.save.progress.flags.maera) {
         this.save.progress.flags.maera = true;
         this.grantXp({kind:'boss',boss:'maera'});
@@ -3635,6 +4171,7 @@ export class Game {
   // ── Rendering ────────────────────────────────────────────────────────
   private render(alpha = 1): void {
     this.view.render(alpha);
+    this.r.drawSkirt();
   }
 }
 
