@@ -1,0 +1,63 @@
+# The Ossuary Colosseum
+
+- **Task:** T-146 · **Decision:** D-124 · **Status:** `[IMPLEMENTED]` 2026-12-16 · `[VALIDATE]` the difficulty: no person has played it through
+
+A skull gate in the town, just past the East Road's gate (column 109), leads to an arena where every boss of the game
+comes out in turn, each harder than the last, before a crowd of the kingdom's skeletons. The last five are new.
+
+## A run
+
+| Matter | Rule |
+| --- | --- |
+| Start | Strike the gong. Every run starts at the first bout, with a beginner's kit ([the cards](T-148-colosseum-cards.md)) |
+| Bout | The name, 1.9 s, the fight. When the champion falls everyone is healed whole, and 3 s later the cards are dealt; the next one comes once all have chosen |
+| Falling | Alone, the run ends and you stand in the Colosseum again. With others, you wait and rise whole when the bout is won; when all have fallen the run ends |
+| Leaving | Through the gate between runs; from the map at any time |
+| Pay | 12 + 5 per bout souls, 35 % of it for a bout won before; 1,200 more for the last one's first fall. XP only the first time a bout is won |
+| Saved | Flags `colosseum.bout.N`, `colosseum.won`. No save version changed |
+
+## The ladder
+
+| Ring | Damage to fell | A touch costs | Champions |
+| --- | --- | --- | --- |
+| The Outer Ring | 18–56 | 1 heart | Cellar Ghoul, Hollow Hart, Knife Behind You, Ninth King's Lantern, Moor King |
+| The Bone Ring | 68–130 | 1–2 | Headsman, Widow of Rime, Forgotten Guardian, Bone Colossus, Briar Maw |
+| The Drowned Ring | 150–245 | 2–3 | Cinder Wyrm, Maera, Eyeless Sun, Drowned Bride, Gallows King |
+| The Crowned Ring | 272–395 | 2–3 | Sorenna, Choir of Glass, Marrow Queen, King Aldric, Devoured God |
+| The Pit | 430–640 | 3–4 | Screaming Cricket, Widow of Hooks, Maggot Bishop, Lord of Flies, Thousand-Legged King |
+
+- **Staying power** is counted in points of damage; a beginner's swing is 1 (`vigor`, `data/colosseum.ts`). `strike()` divides a hit by the foe's
+  `vigor`, which is 1 everywhere else, so a boss keeps its own phases and rages.
+- **The pit**: from the second ring on, the crowd and the sand throw things in as well, always marked first. Seven depths,
+  0–6. Each player beyond the first makes it one deeper, and every boss already takes 60 % longer per extra player.
+- In the ring, roaming bosses do not lose interest at a distance, King Aldric does not tire, and beating Maera, Sorenna
+  or Aldric here opens nothing in the story.
+
+## The vermin
+
+Sculpted by `scripts/bake-vermin.mjs` and `scripts/lib/rot-fx.mjs` into `world/vermin.png` and `world/rot-fx.png`:
+five creatures and 17 attack effects, all from scratch. Behaviour in `combat/vermin.ts`, numbers in `data/vermin.ts`.
+The Thousand-Legged King was redrawn on 2026-12-16 after a picture the owner chose: he stands upright on his own tail,
+with a hood of plates, a ribbed belly and two feelers behind. The twist is ours: the belly is a second mouth, stitched
+shut while he watches and open when he attacks, and a crown his shell has grown over. He is 19 lengths of seven kinds
+(`kingRow()`), each baked at 16 angles; `KING.stance` is the line he stands along. He topples forward into his run. All
+of him can be hit, only his head hurts to touch in the run, and his feet are heard.
+
+## Code
+
+`systems/colosseum.ts` runs the bouts without DOM or randomness. `world/colosseum.ts` is the area,
+`world/colosseum-art.ts` paints the building, the crowd and the town gate in code. Each ring has its own light. The
+vermin's sheets and Aurelheim's bundle (for the king) load at the gate, so nothing is added to the game's start.
+Two songs: `scripts/music/songs/colosseum.ts`; the Far Road's five horrors bring their own.
+
+In a shared world the Colosseum's keeper runs it (T-143) and tells the others of each bout through reliable events.
+
+## Checks
+
+- `tests/colosseum.test.ts`: the ladder only climbs; a whole run; falling; more players; every vermin volley and every
+  throw of the pit, each taken alone, can be escaped on foot; all 25 champions wake, fight and fall within the ring.
+- `npm run online-smoke` step 10: two players, one gong, one falls and rises, both fall.
+- In the running game (headless, silent): the gate, all 25 bouts fought by a script that cannot be hurt, dying, leaving mid-bout, and the save after a reload. About 0.5 ms of CPU a frame.
+
+Not checked: whether a person finds it fair (the pit and a champion striking together are not covered by the fairness
+test), and how the songs and the centipede's feet sound.
