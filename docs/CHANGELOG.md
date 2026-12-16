@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-16 · The online test for everyone (T-143, D-122)
+
+- **Play together (test)** is on the title of the desktop game. One player opens a world, up to three join with its code. Nothing in it is saved.
+- The desktop window may now reach the services that introduce players, and nothing else. It contacts nobody until a world is opened or joined.
+- Fixed before it shipped: the window kept the game from learning its own public address, so two homes could never have met.
+- A shared world goes on behind another window, and capes bought in one are not kept.
+
 ## 2026-12-16 · The online test (T-143, D-121)
 
 - Up to four players can [share one world](features/T-143-online-test.md): one opens it, the others join with a five-character code. They fight the same foes, dig the same ground and win ordeals and dungeons together.
