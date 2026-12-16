@@ -16,6 +16,7 @@ import { sleep, withBrowserSession, type BrowserSession } from './lib/cdp.ts';
 const real = process.argv.includes('--real');
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
 const N = 4;
+const NAMES = ['Yrsa', 'Håkon the Grey', 'Sól', 'Bran'];
 
 /** An MQTT broker, as far as the game uses one: whoever listens at a topic gets what is posted to it. */
 function introducer(): Promise<Server> {
@@ -84,13 +85,21 @@ await together(N, async (games) => {
   const until = (s: BrowserSession, expr: string, what: string, ms = 20_000) => s.waitFor(`(() => { const g = window.__game; return ${expr}; })()`, what, ms);
 
   // A wanderer each, then the panel.
-  for (const s of games) {
+  for (const [i, s] of games.entries()) {
     await s.cdp.send('Page.navigate', { url: s.baseUrl + address });
     await s.waitFor(`document.querySelector('[data-title-online]:not([hidden])')`, 'title');
     await s.cdp.evaluate(`document.querySelector('[data-title-online]').click()`);
     await s.waitFor(`document.querySelector('[data-creator-begin]:not(:disabled)')`, 'creator');
+    // Two name their wanderer in the creator; the other two leave it empty, as many did, and are asked for it later.
+    if (i < 2) await s.cdp.evaluate(`(() => { const n = document.querySelector('[data-creator-name]'); n.value = '${NAMES[i]}'; n.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await s.cdp.evaluate(`document.querySelector('[data-creator-begin]').click()`);
     await s.waitFor(`document.querySelector('[data-online-host]')`, 'online panel');
+    if (i < 2) must((await s.cdp.evaluate<string>(`document.querySelector('[data-online-name]').value`)) === NAMES[i], 'the panel knows the name from the creator');
+    else {
+      await s.cdp.evaluate(`(() => { document.querySelector('[data-online-code]').value = 'ABCDE'; document.querySelector('[data-online-join]').click(); })()`);
+      await s.waitFor(`/name first/.test(document.querySelector('[data-online-says]').textContent)`, 'a nameless wanderer is asked for a name');
+      await s.cdp.evaluate(`document.querySelector('[data-online-name]').value = '${NAMES[i]}'`);
+    }
   }
   ok('each makes a wanderer and comes to the online panel');
 
@@ -107,6 +116,12 @@ await together(N, async (games) => {
   }
   for (const s of guests) await until(s, `g?.together`, 'guest in the world', 40_000);
   for (const s of games) await until(s, `g.together.company.length === 3`, 'all four see each other');
+  for (const [i, s] of games.entries()) {
+    await s.waitFor(`document.querySelectorAll('.g-party-row b').length === 3`, 'the list of players');
+    const seen = await s.cdp.evaluate<string[]>(`[...document.querySelectorAll('.g-party-row b')].map((b) => b.textContent)`);
+    must(seen.sort().join() === NAMES.filter((_, k) => k !== i).sort().join(), `game ${i} sees ${seen}`);
+    must((await s.cdp.evaluate<string>(`JSON.parse(localStorage.getItem('yf:adventure')).character.look.name`)) === NAMES[i], 'the name stays with the wanderer');
+  }
   ok(`four joined with code ${code} and see each other in the town`);
 
   // Out on the road, beside a lone foe.
@@ -180,6 +195,81 @@ await together(N, async (games) => {
   for (const [i, s] of games.entries()) await until(s, `g.save.character.souls >= ${before[i]} + 70`, 'everyone is paid', 40_000);
   await on(guests[0], `clearInterval(window.__kill)`);
   ok('a guest wakes a cursed stone, they win it together and all are paid');
+
+  // The waystones, and each other on the map and the compass.
+  await on(guests[2], `const e = g.ents.find((e) => e.id === 'way-e'); g.player.x = e.x - 5; g.player.y = e.y - 24; g.interact(e); g.combat.hurtPlayer = () => undefined;`);
+  for (const s of games) await until(s, `g.save.progress.flags['way.e'] && g.ents.find((e) => e.id === 'way-e').lit`, 'the stone is awake for all');
+  await on(host, `g.combat.hp = 2; g.openMap()`);
+  await host.waitFor(`document.querySelectorAll('.wm-friend').length === 3 && document.querySelector('[data-marker="way-e"]')`, 'three friends and the stone on the map');
+  const far = `[...document.querySelectorAll('.wm-friend')].map((e) => Number(e.style.getPropertyValue('--fy')))`;
+  await host.waitFor(`(() => { const x = ${far}; return Math.max(...x) - Math.min(...x) > 0.05; })()`, 'the one who went far stands apart on the map, which moves with them');
+  await sleep(1500);
+  if (shots) {
+    const { data } = (await host.cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
+    writeFileSync(join(shots, 'map.png'), Buffer.from(data, 'base64'));
+  }
+  const level = await on<number>(host, `g.ui.closePanel(); g.enter('wilds', 'way-e'); return g.save.progress.xp.total;`);
+  await until(host, `Math.abs(g.player.x - g.ents.find((e) => e.id === 'way-e').x) < 60 && g.fade.dir === 0`, 'the host travels to the stone');
+  const after = await on<number[]>(host, `return [g.combat.hp, g.maxHp, g.save.progress.xp.total]`);
+  must(after[0]! < after[1]! - 1, `travelling by stone heals nothing: ${after[0]} of ${after[1]}, XP ${level} then ${after[2]}`);
+  await host.waitFor(`document.querySelectorAll('.g-mm-friend').length === 3 && document.querySelectorAll('.g-mm-friend.is-west').length === 2`, 'the compass points west to the two left behind');
+  await sleep(1500);
+  if (shots) {
+    const { data } = (await host.cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
+    writeFileSync(join(shots, 'stone.png'), Buffer.from(data, 'base64'));
+  }
+  ok('a waystone woken by one is awake for all, and friends show on the map and the compass');
+
+  // The Colosseum (T-146), two together: the second strikes the gong, one falls and rises as the bout is won.
+  const pair = [guests[0], guests[1]] as const;
+  for (const s of pair) {
+    await on(s, `delete g.combat.hurtPlayer; g.combat.hp = g.maxHp; g.enter('colosseum', 'entry')`);
+    await until(s, `g.area.id === 'colosseum' && g.fade.dir === 0`, 'the gates open', 30_000);
+  }
+  await until(pair[0], `g.together.keeps && g.together.company.length === 1`, 'the first in keeps the sand');
+  await on(pair[1], `g.interact(g.ents.find((e) => e.id === 'gong'))`);
+  for (const s of pair) await until(s, `g.colosseum.running && g.foes.some((f) => f.kind === 'ghoul-warden')`, 'the first champion stands before both');
+  await until(pair[0], `g.colosseum.phase === 'fight'`, 'the fight begins');
+  must((await on<number>(pair[0], `return g.foes.find((f) => f.kind === 'pit').depth`)) === 1, 'the pit is deeper for two');
+  await on(pair[0], `g.combat.inv = 0; g.combat.hp = 1; g.combat.hurtPlayer(3, g.player.x + 20)`);
+  await until(pair[0], `g.combat.dying && g.combat.dying.t > 3`, 'one falls, and waits');
+  await on(pair[1], `g.combat.hurtPlayer = () => undefined; const t = setInterval(() => { const f = g.foes.find((f) => f.kind === 'ghoul-warden'); if (!f || f.dead) clearInterval(t); else f.hit(0.8 / (f.vigor || 1), 1, g.api); }, 90);`);
+  for (const s of pair) await until(s, `g.save.progress.flags['colosseum.bout.0'] && !g.combat.dying && g.combat.hp === g.maxHp`, 'both win it, and the fallen rises whole', 40_000);
+  // Each is dealt cards of their own (T-148); the next champion waits until both have chosen.
+  for (const s of pair) await until(s, `g.boonStep === 'cards' && document.querySelectorAll('[data-boon]').length === 4`, 'both are dealt four cards', 20_000);
+  await sleep(1600);
+  if (shots) {
+    const { data } = (await pair[1].cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
+    writeFileSync(join(shots, 'cards.png'), Buffer.from(data, 'base64'));
+  }
+  const choose = async (s: (typeof pair)[number], i: number) => {
+    await on(s, `g.takeBoon(g.boonOffer[${i}])`);
+    await until(s, `g.boonStep === 'tree' && g.points >= 1`, 'a skill point follows the card', 10_000);
+    await on(s, `g.ui.closePanel()`);
+  };
+  await choose(pair[1], 0);
+  await sleep(1200);
+  must((await on<string>(pair[0], `return g.colosseum.phase`)) === 'choice', 'the next bout waits for the one still choosing');
+  await choose(pair[0], 1);
+  must((await Promise.all(pair.map((s) => on<number>(s, `return g.trial.hand.length`)))).every((n) => n >= 1), 'each holds a hand of their own');
+  for (const s of pair) await until(s, `g.colosseum.bout === 1 && g.foes.some((f) => f.kind === 'hart')`, 'the next champion comes for both', 20_000);
+  // The king of it, seen from both sides: his whole length is there for the one who only mirrors him.
+  await on(pair[0], `g.colosseum.reset(); g.foes = []; g.colosseum.start(24)`);
+  for (const s of pair) await until(s, `g.colosseum.bout === 24 && g.foes.some((f) => f.kind === 'centipede' && f.segs.length > 10)`, 'the thousand-legged king for both', 20_000);
+  await sleep(4500);
+  if (shots) for (const [i, s] of pair.entries()) {
+    const { data } = (await s.cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
+    writeFileSync(join(shots, `colosseum-${i}.png`), Buffer.from(data, 'base64'));
+  }
+  const heads = await Promise.all(pair.map((s) => on<number>(s, `return g.foes.find((f) => f.kind === 'centipede').x`)));
+  must(Math.abs(heads[0]! - heads[1]!) < 90, `the king’s head at ${heads}`);
+  for (const s of pair) await on(s, `delete g.combat.hurtPlayer; g.combat.inv = 0; g.combat.hp = 1; g.combat.hurtPlayer(3, g.player.x + 20)`);
+  for (const s of pair) await until(s, `!g.colosseum.running && !g.combat.dying && g.combat.hp === g.maxHp && g.foes.every((f) => f.kind !== 'centipede') && g.trial.hand.length === 0`, 'both fall: the run is over, the cards are gone and both stand again', 30_000);
+  for (const s of pair) {
+    await on(s, `g.combat.hurtPlayer = () => undefined; g.enter('wilds', 'way-e')`);
+    await until(s, `g.area.id === 'wilds' && g.fade.dir === 0 && !g.trial`, 'back on the road, themselves again');
+  }
+  ok('two fight in the Colosseum: one gong, one champion, the fallen rises with the win, each chooses a card, and both falling ends it');
 
   // Down into a delve, and the keeper's farewell.
   const slot = await on<number>(guests[0], `return g.together.room.slot`);
