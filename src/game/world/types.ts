@@ -1,6 +1,6 @@
 /** World data types for Adventure Mode. */
 
-export type AreaId = import('../data/vigils.ts').Vigil | import('./havens.ts').RoomId | import('./havens.ts').Haven | 'kingdom' | 'hall' | 'library' | 'guild' | 'crypt' | 'aurelheim' | 'well' | 'wilds' | 'vesper' | 'stjernheim';
+export type AreaId = import('../data/vigils.ts').Vigil | import('../data/delves.ts').DelveId | import('./havens.ts').RoomId | import('./havens.ts').Haven | 'kingdom' | 'hall' | 'library' | 'guild' | 'crypt' | 'aurelheim' | 'well' | 'wilds' | 'vesper' | 'stjernheim';
 
 /** Open foe kind id; entries are registered in FoeRegistry and verified by tests/foe-registry.test.ts (D-025). */
 export type FoeKind = string;
@@ -77,6 +77,8 @@ export interface EntityDef {
   group?: string;
   /** A chest holding one of the crypt's relics. */
   relic?: boolean;
+  /** What a chest pays the first time it is opened, straight into the purse (T-142) (souls). */
+  souls?: number;
   /** Light in the dark: radius and strength. */
   glow?: readonly [number, number];
   /** Chain length or pendulum length in pixels. */
