@@ -8,7 +8,7 @@ import type { Renderer } from '../engine/core.ts';
 import type { Feel } from '../engine/feel.ts';
 import type { Lighting } from '../engine/light.ts';
 import { PLAYER_HEALTH } from '../data/player.ts';
-import { BLESSINGS, RELICS, RELIC_IDS, type RelicId } from '../data/relics.ts';
+import { ALL_RELICS, BLESSINGS, RELICS, RELIC_IDS } from '../data/relics.ts';
 import { DROPS } from '../data/drops.ts';
 import { overlap, type Box } from '../combat/types.ts';
 import type { PlayerAttack } from './player.ts';
@@ -141,8 +141,8 @@ export class Loot {
   reveal(id: string): void {
     this.host.sfx('relic');
     this.feel.stop(0.06);
-    const relicName = id in RELICS ? RELICS[id as RelicId].name : id;
-    const relicText = id in RELICS ? RELICS[id as RelicId].text : '';
+    const relicName = id in ALL_RELICS ? ALL_RELICS[id as keyof typeof ALL_RELICS].name : id;
+    const relicText = id in ALL_RELICS ? ALL_RELICS[id as keyof typeof ALL_RELICS].text : '';
     this.host.showTitle(relicName, relicText);
     const p = this.body;
     for (let i = 0; i < 24; i++) {
