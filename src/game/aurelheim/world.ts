@@ -244,7 +244,6 @@ export function buildAurelheim(): AreaDef {
     { kind: 'foe', foe: 'rsword', ...at(104) },
     decor(106, 'au.oak', true),
     decor(109, 'au.banner', true),
-    { kind: 'shrine', ...at(112), sprite: 'au.shrine', id: 'au-gardens', name: 'Garden Shrine', verb: 'Rest' },
 
     // ══ AREA III — The Silent Kingdom (cols 116..182) ═════════════════════
     decor(121, 'au.house-0', true),
@@ -312,7 +311,6 @@ export function buildAurelheim(): AreaDef {
     // at the loft's edge, pacing over the player's head with no way down.
     { kind: 'foe', foe: 'rsword', ...at(172, 12) },
     decor(176, 'au.banner', true),
-    { kind: 'shrine', ...at(179), sprite: 'au.shrine', id: 'au-town', name: 'Square Shrine', verb: 'Rest' },
 
     // ══ AREA IV — The Crown's Approach (cols 183..242) ════════════════════
     decor(186, 'au.pillar', true),
@@ -346,8 +344,7 @@ export function buildAurelheim(): AreaDef {
     { kind: 'foe', foe: 'rchamp', ...at(227) },
     decor(231, 'au.banner', true),
     decor(234, 'au.pillar', true),
-    // Final optional resting point + healing flask right before King Aldric
-    { kind: 'shrine', ...at(237), sprite: 'au.shrine', id: 'au-approach', name: 'Palace Threshold Shrine', verb: 'Rest' },
+    // A healing flask right before King Aldric. The rest that stood here is gone (T-142: far fewer rests).
     { kind: 'flask', ...at(240), sprite: 'prop.flask' },
 
     // ══ AREA V — The Sunlit Court (cols 243..298) ═════════════════════════
