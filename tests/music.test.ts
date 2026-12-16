@@ -10,8 +10,15 @@ import { feilheim, feilheimBelow } from '../src/scripts/music/songs/feilheim.ts'
 import { vesperfen } from '../src/scripts/music/songs/vesperfen.ts';
 import { stjernheim } from '../src/scripts/music/songs/stjernheim.ts';
 import { inventory } from '../src/scripts/music/songs/inventory.ts';
+import { pause } from '../src/scripts/music/songs/pause.ts';
+import { DARK, MARCH, NAVE, ORCHARD, SHORE, dark, gallowmarch, nave, orchard, shore } from '../src/scripts/music/songs/far-road.ts';
+import { bride, choir, gallows, god, marrow } from '../src/scripts/music/songs/horrors.ts';
+import { bed, chordOf, play, roots, stretch } from '../src/scripts/music/kit.ts';
+import { HORROR_SITES } from '../src/game/data/horrors.ts';
 
-const SONGS: Song[] = [inventory, tavern, feilheim, feilheimBelow, vesperfen, stjernheim];
+const LANDS: Song[] = [shore, gallowmarch, nave, orchard, dark];
+const FIGHTS: Song[] = [bride, gallows, choir, marrow, god];
+const SONGS: Song[] = [inventory, pause, tavern, feilheim, feilheimBelow, vesperfen, stjernheim, ...LANDS, ...FIGHTS];
 
 test('notes read as MIDI and Hz', () => {
   assert.equal(midiOf('A4'), 69);
@@ -76,6 +83,77 @@ test('the inventory has a slow, percussion-free loop with room for the final cho
   assert.equal(c.loopSteps * c.stepSeconds, 80);
   assert.ok(c.events.every((e) => !e.hit));
   assert.ok(c.events.at(-1)!.step <= c.loopSteps - c.song.stepsPerBar);
+});
+
+test('chords become parts: patterns, beds and roots stay inside their harmony (T-139)', () => {
+  assert.equal(play('Am F', 'A2', '0 2 3! .'), 'A2 E3 A3! . F3 C4 F4! .');
+  assert.equal(play('Dm', 'D3', '0+2 - 1? .'), 'D3+A3 - F3? .');
+  assert.equal(bed('Dm Bb', 2, 'A3'), 'A3+D4+F4 - Bb3+D4+F4 -');
+  assert.equal(roots('Dm E', 2), 'D2 - E2 -');
+  assert.equal(stretch('A4 - .', 2), 'A4 - - - . .');
+  assert.deepEqual(chordOf('F#dim'), { root: 6, tones: [0, 3, 6] });
+  assert.throws(() => chordOf('H'));
+  assert.throws(() => chordOf('Cweird'));
+});
+
+test('the Far Road\'s five tunes rest on their chords', () => {
+  const tunes: [string, string][] = [[SHORE.A, SHORE.chordsA], [SHORE.B, SHORE.chordsB], [MARCH.A, MARCH.chordsA], [MARCH.B, MARCH.chordsB], [NAVE.A, NAVE.chordsA], [NAVE.B, NAVE.chordsB], [ORCHARD.A, ORCHARD.chordsA], [ORCHARD.B, ORCHARD.chordsB], [DARK.A, DARK.chords]];
+  let off = 0;
+  let bars = 0;
+  for (const [tune, progression] of tunes) {
+    const chords = progression.split(' ');
+    const steps = tune.split(' ');
+    const bar = steps.length / chords.length;
+    chords.forEach((name, b) => {
+      const { root, tones } = chordOf(name);
+      const first = steps[b * bar]!;
+      bars++;
+      if (!tones.some((i) => (root + i) % 12 === midiOf(first) % 12)) off++;
+    });
+  }
+  assert.equal(bars, 72);
+  assert.ok(off <= 1, `${off} bars start off their chord; one leaning note is allowed`);
+});
+
+test('every horror has a song: faster than its land, driven by drums, and with more to come when it rages', () => {
+  assert.deepEqual(FIGHTS.map((s) => s.id), HORROR_SITES.map((s) => s.foe));
+  FIGHTS.forEach((fight, i) => {
+    const land = LANDS[i]!;
+    const density = (s: Song) => { const c = compile(s); return c.events.length / (c.loopSteps * c.stepSeconds); };
+    assert.ok(density(fight) > density(land) * 3, `${fight.id} is busier than ${land.id}`);
+    assert.ok(fight.voices.some((v) => v.inst === 'taiko'));
+    assert.ok(fight.voices.some((v) => (v.heat ?? 0) > 0), `${fight.id} grows with the fight`);
+    assert.ok(fight.voices.filter((v) => !v.heat).length >= 6, 'and is whole before that');
+    assert.ok(fight.voices.some((v) => v.inst === 'hum' || v.inst === 'chant'));
+  });
+  for (const s of SONGS.filter((x) => !FIGHTS.includes(x))) assert.ok(s.voices.every((v) => !v.heat), `${s.id} waits for nothing`);
+});
+
+test('voices only hum, and never higher than someone hums', () => {
+  for (const s of SONGS) {
+    const c = compile(s);
+    for (const e of c.events) {
+      const inst = s.voices[e.voice]!.inst;
+      if (inst === 'hum') assert.ok(e.notes.every((n) => n >= midiOf('D3') && n <= midiOf('F5')), `${s.id}: ${e.notes}`);
+      if (inst === 'chant') assert.ok(e.notes.every((n) => n <= midiOf('A4')), `${s.id}: ${e.notes}`);
+    }
+  }
+});
+
+test('the pause song is slow, has no drum, and remembers the town', () => {
+  const c = compile(pause);
+  assert.ok(pause.bpm <= 60);
+  assert.ok(c.events.every((e) => !e.hit));
+  const tuneOf = (s: Song, inst: string) => { const x = compile(s); return x.events.filter((e) => s.voices[e.voice]!.inst === inst).map((e) => e.notes[0]! % 12); };
+  assert.deepEqual(tuneOf(pause, 'felt').slice(0, 11), tuneOf(feilheim, 'whistle').slice(0, 11));
+});
+
+test('the Far Road changes its song by land, and for the horror being fought', () => {
+  const at = (land?: string, horror?: 'bride' | 'god') => trackFor('wilds', 'kingdom', false, { land, horror });
+  assert.deepEqual(['r', 'h', 'd', 'g', 'n', 'a', 'e'].map((l) => at(l)), ['feilheim', 'feilheim', 'shore', 'gallowmarch', 'nave', 'orchard', 'dark']);
+  assert.equal(at('d', 'bride'), 'bride');
+  assert.equal(at('e', 'god'), 'god');
+  assert.equal(trackFor('kingdom', 'kingdom', false, { land: 'd' }), 'feilheim', 'only on the road');
 });
 
 test('each place gets its realm theme', () => {
