@@ -176,14 +176,14 @@ export const art = {
     "h": 32
   },
   "realm-sky": {
-    "url": "./art/realm-sky.png?v=0d70fec3",
+    "url": "./art/realm-sky.png?v=d42e1ad3",
     "w": 94,
-    "h": 1026
+    "h": 1161
   },
   "compass": {
-    "url": "./art/compass.png?v=dde2c869",
+    "url": "./art/compass.png?v=2f41c6cc",
     "w": 9,
-    "h": 225
+    "h": 351
   },
   "armor": {
     "url": "./art/armor.png?v=d4b9a41d",
