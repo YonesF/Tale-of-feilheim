@@ -10,6 +10,8 @@ export class Feel {
   private trauma = 0;
   private slowT = 0;
   private slowScale = 1;
+  /** Playing with others (T-143): the world is everyone's, so no blow may freeze or slow it. */
+  shared = false;
   private readonly noShake: () => boolean;
 
   /** `noShake`: true, or a check made on every shake and frame (T-009 settings). */
@@ -18,7 +20,7 @@ export class Feel {
   }
 
   stop(seconds: number): void {
-    this.hitstop = Math.max(this.hitstop, seconds);
+    if (!this.shared) this.hitstop = Math.max(this.hitstop, seconds);
   }
 
   shake(amount: number): void {
@@ -26,6 +28,7 @@ export class Feel {
   }
 
   slowmo(seconds: number, scale: number): void {
+    if (this.shared) return;
     this.slowT = Math.max(this.slowT, seconds);
     this.slowScale = scale;
   }
