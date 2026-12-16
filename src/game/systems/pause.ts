@@ -32,7 +32,8 @@ const head = (kicker: string, title: string) =>
 const back = '<div class="g-actions"><button type="button" class="btn btn--sm" data-pause="back">Back</button></div>';
 
 /** The list. `focus` is the item to select: Resume on open, the item you came back from otherwise. */
-export function renderPause(focus: string = 'resume', name?: string): string {
+/** `online`: the online test's own part of the menu (T-143); in it nothing is saved. */
+export function renderPause(focus: string = 'resume', name?: string, online = ''): string {
   return `<div class="g-pause" data-pause-view="main" data-nav="menu">${head(name ?? 'The journey waits', 'Paused')}${menuList(
     'Pause menu',
     'data-pause',
@@ -46,7 +47,7 @@ export function renderPause(focus: string = 'resume', name?: string): string {
       ...(desktop ? [{ id: 'quit', label: 'Quit to desktop' }] : []),
     ],
     focus,
-  )}<p class="g-faint">Progress is saved as you play.</p></div>`;
+  )}${online || '<p class="g-faint">Progress is saved as you play.</p>'}</div>`;
 }
 
 /**
