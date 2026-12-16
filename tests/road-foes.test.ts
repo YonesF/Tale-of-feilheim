@@ -5,6 +5,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { DREAD_FOES, Dread, sequence } from '../src/game/combat/dreads.ts';
+import { DREADS, DREAD_SITES, RITE_KEYS } from '../src/game/data/dreads.ts';
 import { ROAD_FOES } from '../src/game/combat/road.ts';
 import { Foe } from '../src/game/combat/foes.ts';
 import { FoeRegistry, type FoeSpawnContext } from '../src/game/combat/registry.ts';
@@ -218,4 +220,69 @@ test('a hidden thornling cannot be struck', () => {
   assert.equal(foe.state, 'hidden');
   assert.equal(foe.hurtbox(), null);
   assert.equal(foe.hit(1, 1, w), false);
+});
+
+for(const {foe:kind} of DREAD_SITES) {
+  test(kind+' always appears, locks its aim and cancels the volley at half health',()=>{
+    const w=stubWorld(640);
+    const boss=new FoeRegistry(DREAD_FOES).spawn(kind,600,FLOOR_Y,ctx(rngFirst(.999)));
+    assert.ok(boss instanceof Dread);
+    assert.ok(boss.isBoss && !boss.dead);
+    const dt=1/60;
+    const advance=(state:string)=>{
+      for(let i=0;i<300 && boss.state!==state;i++) boss.update(dt,w);
+      assert.equal(boss.state,state);
+    };
+    advance('tell');
+    const initial=playerBox(w);
+    w.player.x+=65;
+    for(let i=0;i<Math.floor(DREADS[kind].tell*60)-1;i++) {
+      boss.update(dt,w);
+      assert.equal(boss.attackBox(initial),null);
+    }
+    advance('cast');
+    let hits=0;
+    for(let i=0;i<160 && boss.state==='cast';i++) {
+      if(boss.attackBox(initial)) hits++;
+      boss.update(dt,w);
+    }
+    assert.equal(hits,1);
+    assert.equal(String(boss.state),'recover');
+    advance('cast');
+    boss.hit(Math.ceil(boss.maxHp/2),1,w);
+    boss.update(dt,w);
+    assert.ok(boss.phase2);
+    assert.equal(boss.attackBox(),null);
+    advance('tell');
+    advance('cast');
+    assert.ok(boss.attackBox());
+    boss.hit(999,1,w);
+    assert.equal(boss.hit(1,1,w),false);
+    assert.equal(boss.attackBox(),null);
+    assert.equal(boss.hurtbox(),null);
+    assert.equal(w.drops,1);
+    boss.update(2,w);
+    assert.ok(boss.gone);
+  });
+}
+
+test('the four hunts get faster eastward and use all eight signature strikes with dodge space',()=>{
+  const seen=new Set<string>();
+  let last=Infinity;
+  for(const {foe:kind} of DREAD_SITES) {
+    assert.ok(DREADS[kind].tell<last);
+    last=DREADS[kind].tell;
+    for(const phase of [false,true]) for(let i=0;i<4;i++) {
+      const marks=sequence(kind,i,phase,590,640,1,()=>FLOOR_Y);
+      for(const m of marks) {
+        seen.add(m.rite);
+        assert.equal(m.y+m.h,FLOOR_Y);
+        const simultaneous=marks.filter(n=>Math.abs(n.delay-m.delay)<.17);
+        assert.ok(Array.from({length:17},(_,j)=>592+j*6).some(x=>
+          !simultaneous.some(n=>overlap(n,{x,y:FLOOR_Y-24,w:10,h:24}))) ||
+          simultaneous.every(n=>n.h<=17),kind+' has a gap or a jumpable wave');
+      }
+    }
+  }
+  assert.deepEqual([...seen].sort(),[...RITE_KEYS].sort());
 });
