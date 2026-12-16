@@ -67,6 +67,14 @@ export const SUITS: Suit[] = [
     stats:[[1,5,3,0],[1,6,4,0],[1,7,3,0],[0,13,4,0]]},
   {key:'saint', name:'Hollow Saint', affinity:'bulwark', tier:4, shape:19, colors:'18162a 383053 685d93 b3a4be bd78ff',
     stats:[[1,2,4,0],[2,0,4,0],[1,3,4,0],[1,6,2,0]]},
+  {key:'vestry', name:'Ash Vespers', affinity:'blade', tier:2, shape:20, colors:'22151e 58313a 975145 db975f ffc670',
+    stats:[[0,1,2,0],[0,-4,1,1],[1,0,1,0],[0,7,0,0]]},
+  {key:'wake', name:'Pale Wake', affinity:'wind', tier:2, shape:21, colors:'101e2c 20444e 438582 9edfc9 ffe6a9',
+    stats:[[0,3,3,0],[1,-1,4,0],[0,4,2,0],[0,9,0,0]]},
+  {key:'equinox', name:'Starless Choir', affinity:'ember', tier:3, shape:22, colors:'19132c 362c52 7752a3 c7bafa 86e6ff',
+    stats:[[0,2,6,0],[1,-2,7,0],[1,0,3,0],[0,6,4,0]]},
+  {key:'votive', name:'Sunless Crown', affinity:'bulwark', tier:3, shape:23, colors:'241523 5f3442 ad6746 f7cd83 fff1b0',
+    stats:[[1,0,3,0],[1,-5,1,1],[1,-1,4,0],[1,4,1,0]]},
 ];
 export const PIECES = SUITS.flatMap(suit => SLOTS.map((slot, i) => {
   const [hearts,speed,haste,blade] = suit.stats[i];
