@@ -150,7 +150,7 @@ test('a skeleton still punishes standing in reach of its lunge', () => {
 test('every crypt checkpoint is a spawn point on solid ground, clear of waking foes', () => {
   const map = cryptMap();
   const shrines = area.entities.filter((e) => e.kind === 'shrine');
-  assert.ok(shrines.length >= 3, 'the crypt keeps a shrine before the corridor, after the trial and before the boss');
+  assert.ok(shrines.length === 2, 'the crypt keeps a shrine before the corridor and one deep in it (T-142)');
   const crows = area.entities.filter((e) => e.kind === 'foe' && e.foe === 'crow');
   for (const s of shrines) {
     const x = area.spawns[s.id!];
