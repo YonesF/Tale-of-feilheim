@@ -48,6 +48,16 @@ export const SEAL_RELICS = deepFreeze({
   'oath-quill': { name:'Quill of Absolution', text:'Gain one heart and +1 damage on chain finishers.', hearts:1, finisher:1 },
 });
 export const ALL_RELICS = { ...RELICS, ...SEAL_RELICS };
+/**
+ * What each relic costs, in souls (T-142): relics are bought at the gate towns' markets and come from nowhere else.
+ * The four old ones are sold in every town; a seal relic only in the town whose road it belongs to, and only once
+ * that road's keepers have fallen.
+ */
+export const RELIC_PRICES = deepFreeze({
+  'phantom-sigil': 650, 'wanderers-grace': 750, emberheart: 950, bloodstone: 1500,
+  'coal-key': 900, 'salt-cup': 1100, 'night-orb': 1400, 'oath-quill': 2000,
+} satisfies Record<keyof typeof RELICS | keyof typeof SEAL_RELICS, number>);
+
 export type RelicId = keyof typeof RELICS;
 
 /** Ordered list of all relic ids (matches the original Object.keys(RELICS) order). */
