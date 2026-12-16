@@ -1,8 +1,10 @@
+import { isVigil, VIGILS } from '../data/vigils.ts';
 import { isHaven } from './havens.ts';
 import { FEN } from '../data/vesper.ts';
 import type { AreaDef, AreaId, EntityDef } from './types.ts';
 
 export function unlocked(id: AreaId, flags: Readonly<Record<string, boolean>>): boolean {
+  if (isVigil(id)) id = VIGILS[id].realm;
   const town=id.split('.')[0];
   if(isHaven(town)) id=town;
   if (id === 'lastbell') id = 'vesper';
