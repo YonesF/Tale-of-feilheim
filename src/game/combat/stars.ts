@@ -117,6 +117,7 @@ export class Star extends Foe {
     super(x, y, rng, D.hp[kind] * (elite ? D.elite.hp : 1), 'seek');
     this.base = kind;
     this.elite = elite;
+    this.damage = D.damage[kind] + (elite ? 1 : 0);
     this.kind = elite ? `${kind}-elite` : kind;
     this.move = MOVES[kind][0] ?? 'fall';
     const [w, h] = BODY[kind];
