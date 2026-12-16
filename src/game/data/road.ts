@@ -6,10 +6,22 @@
  * big blows deal 2. Every attack has a wind-up (s) before its live window and a recovery after it.
  * Deep-frozen and free of browser globals, so Node tests import it directly.
  */
+import { DREADS } from './dreads.ts';
+import { HORRORS } from './horrors.ts';
 import { deepFreeze } from './freeze.ts';
 
 /** The chance (0..1) that a rare-boss site holds its boss on this visit, rolled from the spawn RNG. */
 export const RARE_CHANCE = 0.3;
+
+/**
+ * The further out, the harder (T-138): from column `from` on, no boss of the road has less health than this floor, which
+ * rises eastward. So a Moor King met in the Hollow Crown is worth more fear than the one in his own barrows.
+ */
+export const FAR_FLOOR = deepFreeze({ from: 2800, hp: 56, perColumn: 0.0041 });
+export function roadHp(base: number, x: number): number {
+  const col = Math.floor(x / 16);
+  return col < FAR_FLOOR.from ? base : Math.max(base, Math.round(FAR_FLOOR.hp + (col - FAR_FLOOR.from) * FAR_FLOOR.perColumn));
+}
 
 /** Moor Hound: a lean grave-dog of the Barrow Moor; crouches, then pounces. */
 export const HOUND = deepFreeze({
@@ -147,7 +159,7 @@ export const WYRM = deepFreeze({
 
 /** The kinds of the East Road, by id. */
 export const ROAD_KINDS = deepFreeze(['hound', 'wight', 'beetle', 'thorn', 'imp', 'rustknight'] as const);
-export const ROAD_BOSSES = deepFreeze(['moorking', 'colossus', 'wyrm'] as const);
+export const ROAD_BOSSES = deepFreeze(['moorking', 'colossus', 'wyrm', 'hart', 'rime', 'maw', 'seraph', 'bride', 'gallows', 'choir', 'marrow', 'god'] as const);
 
 /** XP per kill, by kind, for data/xp.ts (bosses give a lump instead: ROAD_BOSS_XP). */
 export const ROAD_XP: Readonly<Record<string, number>> = deepFreeze({
@@ -160,6 +172,8 @@ export const ROAD_XP: Readonly<Record<string, number>> = deepFreeze({
   moorking: 0,
   colossus: 0,
   wyrm: 0,
+  hart: 0, rime: 0, maw: 0, seraph: 0,
+  bride: 0, gallows: 0, choir: 0, marrow: 0, god: 0,
 });
 
 /** The rare bosses' lump XP. */
@@ -167,6 +181,8 @@ export const ROAD_BOSS_XP: Readonly<Record<string, number>> = deepFreeze({
   moorking: 120,
   colossus: 120,
   wyrm: 120,
+  ...Object.fromEntries(Object.entries(DREADS).map(([id,d])=>[id,d.xp])),
+  ...Object.fromEntries(Object.entries(HORRORS).map(([id, d]) => [id, d.xp])),
 });
 
 /** Names shown over the rare bosses' health bars. */
@@ -174,4 +190,6 @@ export const ROAD_BOSS_NAMES: Readonly<Record<string, string>> = deepFreeze({
   moorking: 'THE MOOR KING',
   colossus: 'THE BONE COLOSSUS',
   wyrm: 'THE CINDER WYRM',
+  ...Object.fromEntries(Object.entries(DREADS).map(([id,d])=>[id,d.name])),
+  ...Object.fromEntries(Object.entries(HORRORS).map(([id, d]) => [id, d.name])),
 });
