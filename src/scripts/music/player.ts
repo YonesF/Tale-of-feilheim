@@ -11,7 +11,20 @@ import { audioGraph, onSoundChange, soundEnabled } from '../sound.ts';
 import { INSTRUMENTS, hallOf } from './instruments.ts';
 import { compile, hzOf, stepTime, type Compiled, type Song, type TrackId } from './score.ts';
 
+const far = () => import('./songs/far-road.ts');
+const horrors = () => import('./songs/horrors.ts');
 const SONGS: Record<TrackId, () => Promise<Song>> = {
+  pause: () => import('./songs/pause.ts').then((m) => m.pause),
+  shore: () => far().then((m) => m.shore),
+  gallowmarch: () => far().then((m) => m.gallowmarch),
+  nave: () => far().then((m) => m.nave),
+  orchard: () => far().then((m) => m.orchard),
+  dark: () => far().then((m) => m.dark),
+  bride: () => horrors().then((m) => m.bride),
+  gallows: () => horrors().then((m) => m.gallows),
+  choir: () => horrors().then((m) => m.choir),
+  marrow: () => horrors().then((m) => m.marrow),
+  god: () => horrors().then((m) => m.god),
   inventory: () => import('./songs/inventory.ts').then((m) => m.inventory),
   tavern: () => import('./songs/tavern.ts').then((m) => m.tavern),
   feilheim: () => import('./songs/feilheim.ts').then((m) => m.feilheim),
@@ -25,6 +38,14 @@ const AHEAD = 0.35;
 const TICK_MS = 90;
 const FADE_IN = 2.2;
 const FADE_OUT = 1.6;
+/** Songs that only interrupt: the place's own comes back at the bar it was left on (T-102, T-139). In and out (s). */
+const INTERLUDES: Partial<Record<TrackId, { in: number; out: number }>> = { inventory: { in: 0.72, out: 0.85 }, pause: { in: 1.5, out: 1.1 } };
+/** A fight does not wait for its music to arrive. */
+const FIGHTS: ReadonlySet<TrackId> = new Set<TrackId>(['bride', 'gallows', 'choir', 'marrow', 'god']);
+const FIGHT_IN = 0.3;
+const FIGHT_OUT = 0.7;
+/** How long a waiting voice takes to join when the fight grows hotter. */
+const HEAT_IN = 0.5;
 
 interface Playing {
   id: TrackId;
@@ -61,7 +82,7 @@ function wire(ctx: BaseAudioContext, c: Compiled, dest: AudioNode): { out: GainN
   out.connect(dest);
   const voices = c.song.voices.map((v) => {
     const g = ctx.createGain();
-    g.gain.value = 1;
+    g.gain.value = (v.heat ?? 0) <= heat ? 1 : 0;
     const pan = ctx.createStereoPanner();
     pan.pan.value = v.pan ?? 0;
     g.connect(pan);
@@ -108,6 +129,7 @@ function schedule(ctx: BaseAudioContext, p: Playing, until: number): void {
 }
 
 let wanted: TrackId | null = null;
+let heat = 0;
 // Re-enter the interrupted realm at a bar boundary, including its bass and harmony.
 let interrupted: { id: TrackId; offset: number } | null = null;
 let current: Playing | null = null;
@@ -170,11 +192,13 @@ async function begin(id: TrackId): Promise<void> {
   if (id === 'tavern') {
     // Give the opening pickup room to speak on the first gesture.
     out.gain.linearRampToValueAtTime(c.song.gain, now + .52);
-  } else if (id === 'inventory' || interrupted?.id === id) {
+  } else if (INTERLUDES[id] || interrupted?.id === id) {
     // A quick, soft entrance keeps even short visits audible.
-    out.gain.linearRampToValueAtTime(c.song.gain, now + 0.72);
+    out.gain.linearRampToValueAtTime(c.song.gain, now + (INTERLUDES[id]?.in ?? 0.72));
+  } else if (FIGHTS.has(id)) {
+    out.gain.linearRampToValueAtTime(c.song.gain, now + FIGHT_IN);
   } else out.gain.exponentialRampToValueAtTime(c.song.gain, now + FADE_IN);
-  if (id !== 'inventory') interrupted = null;
+  if (!INTERLUDES[id]) interrupted = null;
   current = { id, c, out, voices, start: now + 0.15 - offset, next: 0, loop: 0 };
   const p = current;
   timer = window.setInterval(() => {
@@ -195,13 +219,14 @@ function sync(): void {
   }
   if (current?.id === wanted || (wanted && starting === wanted)) return;
   if (current) {
-    if (wanted === 'inventory') {
+    if (wanted && INTERLUDES[wanted] && !INTERLUDES[current.id]) {
       const { c, start, id } = current;
       const elapsed = Math.max(0, (audioGraph()?.ctx.currentTime ?? start) - start);
       const step = Math.floor(elapsed / c.stepSeconds) % c.loopSteps;
       interrupted = { id, offset: (step - step % c.song.stepsPerBar) * c.stepSeconds };
     }
-    stop(current.id === 'inventory' || wanted === 'inventory' ? 0.85 : FADE_OUT);
+    const visit = INTERLUDES[current.id] ?? (wanted ? INTERLUDES[wanted] : undefined);
+    stop(visit ? visit.out : wanted && FIGHTS.has(wanted) ? FIGHT_OUT : FADE_OUT);
   }
   if (wanted) void begin(wanted);
   else {
@@ -213,15 +238,22 @@ function sync(): void {
 /**
  * The theme that should play now, or null for none. Called again with the same id it only starts the
  * theme if it could not start before (sound was off, or no gesture yet: a gamepad press counts, but
- * fires no event the page hears).
+ * fires no event the page hears). `hot` is how far a fight has gone: voices that wait for it join in.
  */
-export function wantMusic(id: TrackId | null): void {
+export function wantMusic(id: TrackId | null, hot = 0): void {
+  if (hot !== heat && !(id && INTERLUDES[id])) {
+    heat = hot;
+    const now = current?.out.context.currentTime ?? 0;
+    current?.c.song.voices.forEach((v, i) => {
+      if (v.heat) current!.voices[i]!.gain.setTargetAtTime(v.heat <= heat ? 1 : 0, now, HEAT_IN / 3);
+    });
+  }
   if (id === wanted) {
     if (id && !current && !starting && failed !== id && ready()) sync();
     return;
   }
   failed = null;
-  if (id !== 'inventory' && id !== interrupted?.id) interrupted = null;
+  if (!(id && INTERLUDES[id]) && id !== interrupted?.id) interrupted = null;
   wanted = id;
   sync();
 }
@@ -256,7 +288,8 @@ arm();
  * Dev only: renders `seconds` of a theme offline, for the listening check and the level measurements
  * in TESTING_AND_QA. Returns the left and right channels at 44.1 kHz, with master and the music slider at 100 %.
  */
-export async function renderMusic(id: TrackId, seconds: number, musicGain = 0.6): Promise<Float32Array[]> {
+export async function renderMusic(id: TrackId, seconds: number, musicGain = 0.6, hot = 0): Promise<Float32Array[]> {
+  heat = hot;
   const c = compile(await SONGS[id]());
   const rate = 44100;
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
