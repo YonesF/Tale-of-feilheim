@@ -41,6 +41,8 @@ export abstract class Foe {
   dead = false;
   /** Finished its death animation: removed from the world. */
   gone = false;
+  /** How many hits its health is worth, as a share of it (T-146): `strike()` divides by this. 1 everywhere but the ring. */
+  vigor = 1;
   /** Damage dealt by this foe's attack. */
   damage = 1;
   /** Offsets the idle animation and the crow's hover bob; rolled from the spawn RNG (T-011). */
