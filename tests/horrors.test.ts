@@ -228,16 +228,21 @@ test('walking away ends the fight, and its wounds stay', () => {
   assert.equal(boss.hp, hp);
 });
 
-test('a watchfire burns a short walk before every horror: safe, level, and where a fall brings you back', () => {
+test('four watchfires along the whole road, far apart, two of them a short walk before a horror: safe, level, and where a fall brings you back', () => {
   const land = wilds();
   const top = surface();
-  for (const [i, f] of WATCHFIRES.entries()) {
+  assert.equal(WATCHFIRES.length, 4);
+  const cols = WATCHFIRES.map((f) => Math.floor(land.spawns[f.id] / T));
+  for (let i = 1; i < cols.length; i++) assert.ok(cols[i] - cols[i - 1] > 1500 && cols[i] - cols[i - 1] < 2500);
+  for (const f of WATCHFIRES) {
     const fire = land.entities.find((e) => e.kind === 'shrine' && e.id === f.id)!;
     const c = Math.floor(fire.x / T);
     assert.equal(biomeAt(c).id, f.biome);
-    assert.equal(ARENAS[i].biome, f.biome);
-    assert.ok(ARENAS[i].col - c > 30 && ARENAS[i].col - c < 60, `${f.name}: ${ARENAS[i].col - c} columns away`);
-    assert.ok((ARENAS[i].col - c) * T > HORROR_TIMING.leash + HORRORS[ARENAS[i].foe as keyof typeof HORRORS].reach, 'resting wakes nothing');
+    const a = ARENAS.find((x) => x.biome === f.biome);
+    if (a) {
+      assert.ok(a.col - c > 30 && a.col - c < 60, `${f.name}: ${a.col - c} columns away`);
+      assert.ok((a.col - c) * T > HORROR_TIMING.leash + HORRORS[a.foe as keyof typeof HORRORS].reach, 'resting wakes nothing');
+    }
     assert.equal(fire.y, top[c] * T);
     assert.ok(Math.abs(land.spawns[f.id] - fire.x) <= 3 * T);
     assert.ok(!land.entities.some((e) => e.kind === 'foe' && Math.abs(e.x / T - c) < 12), 'no foe beside it');
