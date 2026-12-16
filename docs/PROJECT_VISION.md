@@ -98,8 +98,8 @@ the memory.
 ## Non-goals `[PROPOSED]`
 
 - No multiplayer or online services beyond Steam achievements and Steam Cloud. `[OPEN]` since D-121: an
-  [online test](features/T-143-online-test.md) for four players exists outside the released game, and the owner decides
-  after trying it.
+  [online test](features/T-143-online-test.md) for four players is in the desktop game (D-122), and the owner
+  decides after trying it.
 - No switch to another engine or to 3D (D-007).
 - No random overworld. The world is the same for every player (R-R2); random generation stays inside descents.
 - No survival meters: no hunger, thirst or tool wear. Darkness is the only pressure, and light answers it.
