@@ -8,7 +8,8 @@ The tree has 40 nodes and 16 slottable actions. Each class begins with its own r
 Tier five pairs each branch keystone with a [slottable ability](../features/T-094-mastery.md).
 Both require five distinct branch nodes and cost three points each. Either can be learned first.
 Tier four offers two abilities in every branch. See [the additional casts](../features/T-093-skill-casts.md)
-for the new moves and PixelFX workflow. XP levels and boss victories fund skill points.
+for the new moves and PixelFX workflow. XP levels, boss victories and [road relics](../features/T-137-keeper-roads.md) fund skill points.
+T-137 adds a two-point third rank to each of the eight tier-two nodes. The class roots and ability count stay the same.
 
 The Ancient Library has six lecterns, the "Six tomes for six branches of craft". They show the developer's
 professional skills (portfolio content), not game skills. They become the Archive's training once the portfolio
