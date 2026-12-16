@@ -9,6 +9,7 @@ import { registerHooks } from 'node:module';
 import { deepFreeze } from '../src/game/data/freeze.ts';
 import { CROW } from '../src/game/data/feilheim.ts';
 import { FEILHEIM_FOES, Foe } from '../src/game/combat/foes.ts';
+import { KEEPER_FOES } from '../src/game/combat/keepers.ts';
 import { CRYPT_NEW_FOES } from '../src/game/combat/crypt-foes.ts';
 import { ROAD_FOES } from '../src/game/combat/road.ts';
 import { SINGERS } from '../src/game/combat/vesper.ts';
@@ -53,6 +54,7 @@ async function loadAllAreas(): Promise<AreaDef[]> {
 test('every foe placed in any Feilheim or Aurelheim area has a registry entry', async () => {
   const registry = new FoeRegistry(FEILHEIM_FOES);
   registry.registerAll(CRYPT_NEW_FOES);
+  registry.registerAll(KEEPER_FOES);
   registry.registerAll(AURELHEIM_FOES);
   registry.registerAll(SINGERS);
   registry.registerAll(ROAD_FOES);
@@ -79,6 +81,7 @@ test('every foe placed in any Feilheim or Aurelheim area has a registry entry', 
 test('every realm entry creates a foe whose kind matches its def and honours spawn context', () => {
   const registry = new FoeRegistry(FEILHEIM_FOES);
   registry.registerAll(CRYPT_NEW_FOES);
+  registry.registerAll(KEEPER_FOES);
   registry.registerAll(AURELHEIM_FOES);
 
   for (const entry of [...FEILHEIM_FOES, ...CRYPT_NEW_FOES, ...AURELHEIM_FOES]) {
