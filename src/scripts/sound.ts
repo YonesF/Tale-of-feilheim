@@ -7,6 +7,13 @@ import { getSettings, LEGACY_SOUND_KEY, onSettingsChange, updateSettings, type V
 import { store } from './storage.ts';
 
 export type Sfx =
+  // The Colosseum (T-146): a thousand feet, sawing legs, wet things, wings, breath through fangs, a crowd of bones.
+  | 'skitter'
+  | 'chirr'
+  | 'squelch'
+  | 'buzz'
+  | 'hiss'
+  | 'cheer'
   | 'blip'
   | 'select'
   | 'open'
@@ -319,6 +326,38 @@ export function sfx(name: Sfx): void {
       // The Rising Arc drawn back: a rising steel shimmer.
       tone(392, 0.16, 'triangle', 0.035, 0, 784);
       noise(0.14, 0.05, 'highpass', 5000, 0.02);
+      break;
+    // ── The Colosseum (T-146) ──
+    case 'skitter':
+      // Many hard little feet, never quite even, over a dry whisper of shell on sand.
+      for (let i = 0; i < 11; i++) noise(0.012, 0.055 + Math.random() * 0.05, 'bandpass', 2600 + Math.random() * 3400, i * 0.017 + Math.random() * 0.01);
+      noise(0.2, 0.025, 'highpass', 5200);
+      break;
+    case 'chirr':
+      for (let i = 0; i < 9; i++) {
+        tone(4100 + (i % 3) * 160, 0.018, 'square', 0.016, i * 0.034, 3600);
+        tone(2050, 0.02, 'sawtooth', 0.014, i * 0.034 + 0.01, 2300);
+      }
+      break;
+    case 'squelch':
+      noise(0.22, 0.16, 'lowpass', 900, 0, 140);
+      tone(170, 0.16, 'sine', 0.07, 0, 60);
+      for (let i = 0; i < 4; i++) tone(260 + Math.random() * 240, 0.05, 'sine', 0.03, 0.05 + i * 0.05, 120);
+      break;
+    case 'buzz':
+      tone(168, 0.5, 'sawtooth', 0.03, 0, 196);
+      tone(173, 0.5, 'sawtooth', 0.028, 0.01, 158);
+      noise(0.4, 0.02, 'bandpass', 900, 0, 1500);
+      break;
+    case 'hiss':
+      noise(0.42, 0.075, 'highpass', 3800, 0, 7000);
+      noise(0.16, 0.05, 'bandpass', 1500, 0.06, 2600);
+      break;
+    case 'cheer':
+      // No throats: jaws, ribs and spear butts, and a low hollow roar under them.
+      for (let i = 0; i < 18; i++) noise(0.03, 0.05, 'bandpass', 900 + Math.random() * 2200, Math.random() * 0.7);
+      noise(0.9, 0.05, 'bandpass', 420, 0, 760);
+      for (const at of [0, 0.22, 0.44]) tone(78, 0.14, 'sine', 0.07, at, 52);
       break;
     case 'gust':
       noise(0.26, 0.09, 'bandpass', 900, 0, 3200);
