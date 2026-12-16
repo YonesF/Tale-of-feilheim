@@ -12,6 +12,8 @@ import type { Rng } from '../engine/rng.ts';
 export interface FoeSpawnContext {
   readonly tileSize: number;
   readonly flags: Readonly<Record<string, boolean>>;
+  /** A roaming boss is home for certain (the Colosseum, T-146). */
+  readonly certain?: boolean;
   /** Gameplay randomness for what a foe rolls as it spawns, such as its idle phase (T-011). */
   readonly rng: Rng;
 }
