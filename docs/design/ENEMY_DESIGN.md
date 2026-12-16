@@ -44,6 +44,8 @@ This table covers the crypt and Aurelheim. The other foes are in their feature d
 | **Dawn Archer** | Aurelheim | 3 | Watches, draws (telegraphed), fires a visible arrow (1 damage), backsteps when approached | Close in through the arrow gaps; dash through the shots | 4 souls, flask 30% |
 | **Gilded Champion** (elite) | Aurelheim | 9 | Patrols, engages, and after a wind-up attacks with a **two-hit golden combo**, then recovers with a fair punish window. Raises its guard briefly after taking damage | Wait out the combo, punish the recovery (tested) | 10 souls, flask 75% |
 
+- **Damage tiers (T-142):** a blow costs 1, 2 or 3 hearts by the foe's weight, in its table under `src/game/data/`. The
+  East Road's newer foes: [T-142](../features/T-142-east-road-delves.md#new-foes).
 - **Placements:**
   - The expanded Hollow Crypt (T-136) places 7 skeletons, 4 crows, 3 Ashen Acolytes, 3 Crypt Wraiths, 2 Oathbound Sentinels and the Forgotten Guardian. Random spawn groups keep 5 skeletons and 3 crows alongside the fixed deeper-wing encounters.
   - Aurelheim places 6 Swordsmen, 2 Sentinels, 3 Archers, 1 Champion and King Aldric.
