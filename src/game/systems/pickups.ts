@@ -61,6 +61,8 @@ export interface LootHost {
   relicClaimed?(id: string): void;
   /** An ember flask was drunk (T-076: Aegis Flask grants a ward heart with it). */
   flaskTaken?(): void;
+  soulTaken?(): void;
+  relicShown?(id: string): void;
 }
 
 export class Loot {
@@ -143,6 +145,7 @@ export class Loot {
     this.feel.stop(0.06);
     const relicName = id in ALL_RELICS ? ALL_RELICS[id as keyof typeof ALL_RELICS].name : id;
     const relicText = id in ALL_RELICS ? ALL_RELICS[id as keyof typeof ALL_RELICS].text : '';
+    this.host.relicShown?.(id);
     this.host.showTitle(relicName, relicText);
     const p = this.body;
     for (let i = 0; i < 24; i++) {
@@ -197,6 +200,7 @@ export class Loot {
       if (k.kind === 'soul' && k.t > pk.collectDelay && d < pk.soulCollectRadius) {
         k.taken = true;
         this.save.character.souls++;
+        this.host.soulTaken?.();
         this.host.writeSave();
         if (this.host.time - this.soulSfxT > 0.05) {
           this.host.sfx('soul');
