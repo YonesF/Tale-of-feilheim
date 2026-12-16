@@ -5,6 +5,7 @@ import {
   BIOMES,
   BOSS_SITES,
   FLIER_LIFT,
+  RUIN_SITES,
   WILDS_BOSSES,
   WILDS_COLS,
   WILDS_FOES,
@@ -21,6 +22,8 @@ import { DIGGABLE } from '../src/game/systems/dig.ts';
 const T = 16;
 const area = wilds();
 const at = (c: number, r: number) => area.tiles[r]?.[c] ?? '';
+/** A ruin's columns (T-142): tests/delves.test.ts walks those. */
+const ruined = (c: number) => RUIN_SITES.some((s) => c >= s.c0 && c <= s.c1);
 
 test('the Wildlands are painted the same every time, without Math.random (T-069)', () => {
   const real = Math.random;
@@ -37,9 +40,9 @@ test('the Wildlands are painted the same every time, without Math.random (T-069)
   assert.ok(area.tiles.every((l) => l.length === WILDS_COLS));
 });
 
-const PINNED = '3f85c4fe8efc43eb';
+const PINNED = '142fc2e18c349e52';
 test('pinned: a change to the painted land is deliberate (bump WILDS_VERSION; saved edits of changed chunks are skipped)', () => {
-  assert.equal(WILDS_VERSION, 3);
+  assert.equal(WILDS_VERSION, 4);
   assert.equal(createHash('sha256').update(area.tiles.join('\n')).digest('hex').slice(0, 16), PINNED);
 });
 
@@ -48,6 +51,7 @@ test('the surface is walked without a pick: no step of more than two rows, level
   for (let c = 1; c < WILDS_COLS; c++) assert.ok(Math.abs(top[c] - top[c - 1]) <= 2, `step at ${c}`);
   for (let c = 0; c < 12; c++) assert.equal(top[c], WILDS_SURFACE);
   for (let c = 1; c < WILDS_COLS - 1; c++) {
+    if (ruined(c)) continue;
     assert.equal(at(c, top[c]), '#', `ground top at ${c}`);
     assert.ok(['.', 'q', 'b'].includes(at(c, top[c] - 1)), `open above the ground at ${c}`);
   }
@@ -60,7 +64,7 @@ test('thirteen biomes run west to east, named by boxes that do not overlap, with
     BIOMES.map((b) => b.from),
     [0, 400, 820, 1280, 2040, 2800, 3560, 4320, 5120, 5760, 6400, 7040, 7680],
   );
-  assert.equal(area.landmarks!.length, BIOMES.length + 9, 'the gate, biome borders, four permanent hunts and five horrors');
+  assert.equal(area.landmarks!.length, BIOMES.length + 15, 'the gate, biome borders, four permanent hunts, five horrors and six delves');
   for (const b of BIOMES) assert.equal(biomeAt(b.from).id, b.id);
   assert.equal(area.theme, 'kingdom');
   assert.equal(area.outdoor, true);
@@ -77,7 +81,7 @@ test('walls close the ends and ward stone the bottom; every tile is one the game
     assert.equal(at(WILDS_COLS - 1, r), 'B');
   }
   for (let c = 0; c < WILDS_COLS; c++) assert.equal(at(c, WILDS_ROWS - 1), 'w');
-  const known = new Set([...'.#Bwdruivqb']);
+  const known = new Set([...'.#Bwdruivqb=C^tI']);
   assert.deepEqual([...new Set(area.tiles.join(''))].filter((ch) => !known.has(ch)), []);
   // Everything but the walls and the ward is dug with a pick, or broken by hand.
   for (const ch of '#druivqb') assert.ok(ch in DIGGABLE, ch);
@@ -100,6 +104,7 @@ test('the East Road joins the kingdom and the Wildlands both ways, and everythin
   for (const e of area.entities) {
     if (e.kind === 'trigger') continue;
     const c = Math.floor(e.x / T);
+    if (ruined(c)) continue;
     const r = e.y / T + (e.foe === 'imp' ? FLIER_LIFT : 0);
     assert.ok(Number.isInteger(r), `${e.sprite} at a tile edge`);
     assert.equal(at(c, r), '#', `${e.sprite} stands on ground at ${c},${r}`);
@@ -119,8 +124,8 @@ test('ore lies in the rock under the grass: copper and iron, and silver only und
   assert.ok(count('v', (c) => biomeAt(c).id === 'h') > 5, 'silver under the Hollow Crown');
 });
 
-const foes = area.entities.filter((e) => e.kind === 'foe');
 const colOf = (e: { x: number }) => Math.floor(e.x / T);
+const foes = area.entities.filter((e) => e.kind === 'foe' && !ruined(colOf(e)));
 const isBoss = (id: string | undefined) => (WILDS_BOSSES as readonly string[]).includes(id!);
 
 test('foes walk the Wildlands: known kinds, on level ground, apart, and none by the gate or a border', () => {
