@@ -26,7 +26,10 @@ const TYPES = {
   '.woff2': 'font/woff2',
 };
 
-/** The page may use the game's own files and nothing else. Panels set sizes inline, and the world map paints into a blob. */
+/** Where players of a shared world are introduced to each other (T-143). Must match src/game/net/webrtc.ts. */
+const BROKERS = ['wss://broker.emqx.io:8084', 'wss://broker.hivemq.com:8884'];
+
+/** The page may use the game's own files, and the brokers once the player asks for a shared world, and nothing else. Panels set sizes inline, and the world map paints into a blob. */
 const POLICY = [
   "default-src 'none'",
   "script-src 'self'",
@@ -35,7 +38,7 @@ const POLICY = [
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "media-src 'self'",
-  "connect-src 'self'",
+  `connect-src 'self' ${BROKERS.join(' ')}`,
   "base-uri 'none'",
   "form-action 'none'",
   "frame-ancestors 'none'",
@@ -90,4 +93,4 @@ function createServer(folder) {
   };
 }
 
-module.exports = { ORIGIN, SCHEME, createServer };
+module.exports = { BROKERS, ORIGIN, SCHEME, createServer };
