@@ -2271,13 +2271,13 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.foes = [];
         g.api.spawnBeam(g.player.x + g.player.w / 2, g.player.y + g.player.h, 0.05, false);
         for (let i = 0; i < 14; i++) stepCombatFrame(aurelheimCombat, [], () => 'bm:' + g.auBeams.length);
-        if (cb.hp !== g.maxHp - 1) throw new Error('combatTrace: beam did not hurt player');
+        if (cb.hp !== g.maxHp - 2) throw new Error('combatTrace: beam did not hurt player');
 
         resetCombatSeg(0xc604, { x: 160, facing: 1 });
         g.foes = [];
         g.api.spawnRune(g.player.x + g.player.w / 2, g.player.y + g.player.h, 0.05, false);
         for (let i = 0; i < 14; i++) stepCombatFrame(aurelheimCombat, [], () => 'rn:' + g.auRunes.length);
-        if (cb.hp !== g.maxHp - 1) throw new Error('combatTrace: rune did not hurt player');
+        if (cb.hp !== g.maxHp - 2) throw new Error('combatTrace: rune did not hurt player');
 
         // 6d. Lethal hit in King Aldric fight -> defeat sequence instead of die(), plus hurtFlash ticking on dt during slowmo!
         g.foes = savedFoes;
@@ -2636,27 +2636,12 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         if (bossSouls !== 40) throw new Error('lootTrace: Guardian drop under Blessing of Souls expected 40 souls, got ' + bossSouls);
         // Advance Guardian dying timer close to dyingDuration (1.7s) without inflating trace frames
         while (!boss.gone && boss.t < 1.64) g.update(DT);
-        // Step through winBoss() creating the relic INSIDE the foe loop (catches updatePickups-before-foe-loop break!)
-        // and let it rise for a few frames (crypt darkness draws radius-40 relic light!)
-        let relicSpawned = false;
-        for (let i = 0; i < 14; i++) {
-          stepLootFrame(blessingAndCompaction);
-          if (lt.pickups.some((k) => k.kind === 'relic')) relicSpawned = true;
-        }
-        if (!relicSpawned) throw new Error('lootTrace: Guardian relic did not spawn from winBoss()');
-        // Fast-forward relic rise near 0.9s, then record fly-in and collection + grant!
-        const relicP = lt.pickups.find((k) => k.kind === 'relic');
-        relicP.t = 0.88;
-        let postGrant = -1;
-        for (let i = 0; i < 80; i++) {
-          stepLootFrame(blessingAndCompaction);
-          if (relicP.taken) {
-            postGrant++;
-            if (postGrant >= 2) break;
-          }
-        }
-        if (g.save.character.relics.length !== 1 || !relicP.taken) {
-          throw new Error('lootTrace: Guardian relic was not collected (relics=' + g.save.character.relics.length + ')');
+        // Step through winBoss(): since T-142 the Guardian pays a hoard straight into the purse, and no relic.
+        const purse = g.save.character.souls;
+        for (let i = 0; i < 14; i++) stepLootFrame(blessingAndCompaction);
+        const hoard = g.save.character.souls - purse;
+        if (hoard < 110 || hoard > 150 || lt.pickups.some((k) => k.kind === 'relic') || g.save.character.relics.length) {
+          throw new Error('lootTrace: Guardian hoard expected 110 souls and what was picked up, got ' + hoard);
         }
 
         // 2c. Compaction threshold: 60 pickups (10 taken) does NOT compact; 62 pickups DOES compact to 52
@@ -2737,11 +2722,11 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         }
 
         // ── Segment 4: relics ───────────────────────────────────────────────
-        // - relic chest opened with interact: saved as it appears (T-019), rises, hangs, flies in & shown (title card + crypt light r=40)
+        // - a chest opened with interact: its hoard of souls goes straight into the purse (T-142)
+        // - a relic made to rise by the harness: saved as it appears (T-019), rises, hangs, flies in & shown
         // - Emberheart granted at full health (hp 5 -> 6) and when hurt (hp 3 -> 4)
-        // - relic chest opened with all relics held -> fallback drop
         // - two relic pickups with same id -> duplicate guard
-        // - leaving area while relic rises -> relic kept, chest stays opened (BUG-005 fixed in T-019)
+        // - leaving as a chest opens -> its souls kept, chest stays opened
         const relics = [];
 
         // 4a. Relic chest opened with interact (trial chest at col 52, row 6 -> x=840, y=96)
@@ -2753,16 +2738,11 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.player.grounded = true;
         stepLootFrame(relics); // detects g.near = trialChest
         g.input.pressed.add('interact');
-        // Record open + rise (6 frames), fast-forward near 0.9s, then record hang -> chase -> grant!
+        // Since T-142 it pays a hoard into the purse; relics are bought.
         for (let i = 0; i < 8; i++) stepLootFrame(relics);
-        const chestRelic = lt.pickups.find((k) => k.kind === 'relic');
-        if (!chestRelic) throw new Error('lootTrace: chest did not spawn relic');
-        chestRelic.t = 0.87;
-        for (let i = 0; i < 22; i++) {
-          stepLootFrame(relics);
-          if (chestRelic.taken && i > 6) break;
+        if (g.save.character.souls !== 110 || g.save.character.relics.length || lt.pickups.some((k) => k.kind === 'relic')) {
+          throw new Error('lootTrace: chest hoard expected 110 souls and no relic, got ' + g.save.character.souls);
         }
-        if (g.save.character.relics.length !== 1 || !chestRelic.taken) throw new Error('lootTrace: chest relic not granted');
 
         // 4b. Emberheart granted at full health (5 -> 6) AND when hurt (3 -> 4)
         for (const [seed, startHp, expectHp] of [
@@ -2776,6 +2756,8 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
             hp: startHp,
           });
           g.foes = [];
+          // Just past a level, so the relic's XP cannot level up here: a level heals a heart of its own.
+          g.save.progress.xp.total = 105;
           lt.relicFrom(g.player.x + g.player.w / 2, g.player.y + g.player.h / 2);
           // Step 2 frames (records relicFrom RNG & initial rise), then advance to collect
           stepLootFrame(relics);
@@ -2785,23 +2767,6 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
           if (cb.hp !== expectHp || g.maxHp !== 6 || !g.save.character.relics.includes('emberheart')) {
             throw new Error('lootTrace: Emberheart grant failed (hp=' + cb.hp + ', expect=' + expectHp + ', maxHp=' + g.maxHp + ')');
           }
-        }
-
-        // 4c. Relic chest opened with all 4 relics held -> fallback drop (12 souls + 50% flask, no relic)
-        resetLootSeg(0x10d4, {
-          area: 'crypt',
-          spawn: 'entry',
-          relics: ['emberheart', 'phantom-sigil', 'bloodstone', 'wanderers-grace'],
-        });
-        g.foes = [];
-        const chestAll = g.ents.find((e) => e.kind === 'chest' && e.id === 'trial');
-        placePlayer(chestAll.x - g.player.w / 2, chestAll.y - g.player.h);
-        g.player.grounded = true;
-        stepLootFrame(relics);
-        g.input.pressed.add('interact');
-        for (let i = 0; i < 6; i++) stepLootFrame(relics);
-        if (lt.pickups.filter((k) => k.kind === 'soul').length !== 12 || lt.pickups.some((k) => k.kind === 'relic')) {
-          throw new Error('lootTrace: all-relics chest did not produce 12-soul fallback');
         }
 
         // 4d. Two relic pickups with the same id -> duplicate guard
@@ -2817,7 +2782,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
           throw new Error('lootTrace: duplicate relic guard failed');
         }
 
-        // 4e. Leaving area while relic rises -> relic kept, chest stays opened (BUG-005 fixed in T-019)
+        // 4e. Leaving as the chest opens -> its souls kept, chest stays opened (BUG-005; T-142)
         resetLootSeg(0x10d6, { area: 'crypt', spawn: 'entry' });
         g.foes = [];
         const chestBug = g.ents.find((e) => e.kind === 'chest' && e.id === 'trial');
@@ -2829,7 +2794,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         g.enter('kingdom', 'crypt', false);
         stepLootFrame(relics);
         stepLootFrame(relics);
-        if (lt.pickups.length !== 0 || !g.save.progress.chests.includes('trial') || g.save.character.relics.length !== 1) {
+        if (lt.pickups.length !== 0 || !g.save.progress.chests.includes('trial') || g.save.character.souls !== 110) {
           throw new Error('lootTrace: BUG-005 scenario did not match expected state');
         }
 
@@ -3818,7 +3783,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
         }
         // Advance to just before GUARDIAN.dyingDuration (1.7 s)
         while (bossV.state === 'dying' && bossV.t < 1.62) g.update(DT);
-        // Step 80 frames: captures winBoss() inside foe loop, slowmo, both gates dropping past k < 0.5 to Air and reaching 0, relic rising
+        // Step 80 frames: captures winBoss() inside foe loop, slowmo, both gates dropping past k < 0.5 to Air and reaching 0, the hoard paid
         for (let i = 0; i < 80; i++) stepArenaFrame(guardianVictoryAndReload);
         if (
           ar.arena !== 'won' ||
@@ -3826,7 +3791,7 @@ async function measureBrowser(): Promise<Record<string, unknown>> {
           hasGuardianAch() !== 1 ||
           ar.gates.get(gEnt)?.k !== 0 ||
           ar.gates.get(gExit)?.k !== 0 ||
-          !lt.pickups.some((k) => k.kind === 'relic')
+          g.save.character.souls < 110
         ) {
           throw new Error('arenaTrace: victory state mismatch (arena=' + ar.arena + ', flag=' + g.save.progress.flags.guardian + ', ach=' + hasGuardianAch() + ')');
         }
