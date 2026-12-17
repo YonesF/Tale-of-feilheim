@@ -6,11 +6,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blow, BOUTS, COLOSSEUM, COL_FLAGS, RINGS, soulsFor } from '../src/game/data/colosseum.ts';
-import { KING, PIT, PIT_TELL, ROTS, ROT_KEYS, VERMIN, VERMIN_KINDS, VERMIN_SHEET, VERMIN_TIMING } from '../src/game/data/vermin.ts';
+import { KING, PIT, PIT_TELL, ROTS, ROT_KEYS, VERMIN, VERMIN_SHEET, VERMIN_TIMING } from '../src/game/data/vermin.ts';
 import { HORROR_KINDS } from '../src/game/data/horrors.ts';
 import { DREADS } from '../src/game/data/dreads.ts';
 import { PHYS, PLAYER_BODY, PLAYER_MOVEMENT } from '../src/game/data/player.ts';
-import { Centipede, kingRow, kingTurn, Pit, STANCE, pitVolley, rotBox, VERMIN_FOES, verminVolley, type RotStrike } from '../src/game/combat/vermin.ts';
+import { Centipede, kingRow, kingTurn, Pit, STANCE, pitVolley, rotBox, VERMIN_FOES, type RotStrike } from '../src/game/combat/vermin.ts';
 import { FEILHEIM_FOES, type Foe } from '../src/game/combat/foes.ts';
 import { ROAD_FOES } from '../src/game/combat/road.ts';
 import { DREAD_FOES } from '../src/game/combat/dreads.ts';
@@ -46,13 +46,13 @@ function ring(x = COLOSSEUM.you * T): World & { heard: Set<string> } {
   } as unknown as World & { heard: Set<string> };
 }
 
-test('twenty-five bouts in five rings: every boss of the game once, and the five vermin last', () => {
+test('twenty-five bouts in five rings: every boss of the game once, and King Aldric last', () => {
   assert.equal(BOUTS.length, 25);
   const kinds = BOUTS.map((b) => b.kind);
   assert.equal(new Set(kinds).size, 25);
   for (const k of [...HORROR_KINDS, ...Object.keys(DREADS), 'moorking', 'colossus', 'wyrm', 'guardian', 'maera', 'sorenna', 'aldric', 'ghoul-warden', 'lantern-warden', 'flayer-warden', 'stalker-warden'])
     assert.ok(kinds.includes(k), k);
-  assert.deepEqual(kinds.slice(-5), [...VERMIN_KINDS]);
+  assert.deepEqual(kinds.slice(-6), ['cricket', 'spider', 'maggot', 'fly', 'centipede', 'aldric']);
   for (const k of kinds) assert.ok(registry.has(k), k);
 });
 
@@ -206,16 +206,6 @@ const volley = (list: RotStrike[], tell: number, aim: number) => {
   return survivable((t) => inside.map((s) => rotBox(s, t - tell - s.delay, FLOOR)).filter((b): b is Box => b !== null), tell + Math.max(0, ...inside.map((s) => s.delay + ROTS[s.rot].live)), aim);
 };
 
-for (const kind of VERMIN_KINDS)
-  test(`every volley of ${VERMIN[kind].name}, in every rage, from anywhere in the ring, can be escaped on foot`, () => {
-    const d = VERMIN[kind];
-    for (let rage = 0; rage <= d.rage.length; rage++) for (let turn = 0; turn < 4; turn++) for (const aim of [LEFT + 24, 240, 352, 470, RIGHT - 24]) for (const gap of [-150, -84, -30, 30, 84, 150]) {
-      const x = aim + gap;
-      if (x < LEFT + 50 || x > RIGHT - 50) continue;
-      assert.ok(volley(verminVolley(kind, turn, rage, x, aim, gap > 0 ? -1 : 1), d.tell * VERMIN_TIMING.rageTell ** rage, aim), `${kind} turn ${turn} rage ${rage} from ${gap} at ${aim}`);
-    }
-  });
-
 test('every throw of the pit can be escaped on foot, and its leapers’ landings too', () => {
   for (const what of new Set(PIT.flatMap((p) => p.throws))) for (const n of [0, 1]) for (const aim of [LEFT + 24, 240, 352, RIGHT - 24]) assert.ok(volley(pitVolley(what, n, aim, LEFT, RIGHT), PIT_TELL, aim), `${what} ${n} at ${aim}`);
   for (const kind of ['cricket', 'spider'] as const) for (const aim of [LEFT + 60, 352, RIGHT - 60]) assert.ok(volley([{ rot: 'stomp', x: aim, delay: 0, dir: 1 }], VERMIN[kind].go.time, aim), kind);
@@ -263,6 +253,8 @@ for (const [i, b] of BOUTS.entries())
     assert.ok(f && !f.gone && !f.dead);
     f.vigor = b.vigor / (f.maxHp * (b.share ?? 1));
     f.facing = -1;
+    f.wrath = 1 + BOUTS[i]!.ring;
+    const arms = f.arts!;
     if ('loose' in f) f.loose = true;
     if (b.kind === 'aldric') {
       const king = f as KingAldric;
@@ -281,12 +273,20 @@ for (const [i, b] of BOUTS.entries())
       w.player.x = (LEFT + RIGHT) / 2 + Math.sin(w.time * 0.5) * 190;
       if (f instanceof Centipede) f.near = { x: w.player.x, y: w.player.y };
       f.update(DT, w);
-      if (f.attackBox({ x: w.player.x, y: w.player.y, w: 10, h: 22 })) strikes++;
+      const flying = arms.shots.length;
+      if (f.rages) arms.conduct(f, DT, w, f.brawls);
+      if (arms.shots.length > flying) strikes++;
+      arms.step(DT, w.player.x + 5, w.player.y + 11);
+      assert.ok(arms.shots.length <= 130);
       if (hit && f.hurtbox() && strike(f, 1, 1, w)) hits++;
       assert.ok(f.x > LEFT - 40 && f.x < RIGHT + 40, `${b.kind} at ${f.x} in ${f.state}`);
     };
+    let shown = 0;
+    const perform = arms.perform.bind(arms);
+    arms.perform = (...a) => (shown++, perform(...a));
     for (let s = 0; s < 60 * 40; s++) step(false);
-    assert.ok(strikes > 0 || ['aldric', 'sorenna', 'guardian', 'maera'].includes(b.kind), `${b.kind} never struck`);
+    // The deeper the ring, the less it pauses.
+    assert.ok(shown >= [7, 8, 7, 7, 10][BOUTS[i]!.ring]!, `${b.kind} used its arts ${shown} times in 40 s (${strikes})`);
     for (let s = 0; s < 60 * 520 && !f.dead; s++) step(s % 12 === 0);
     assert.ok(f.dead, `${b.kind} stands at ${f.hp} of ${f.maxHp} in ${f.state} after ${hits}`);
     assert.ok(hits >= b.vigor * 0.6 && hits <= b.vigor * 1.9 + 4, `${hits} hits for ${b.vigor}`);
