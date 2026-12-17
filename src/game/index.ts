@@ -27,19 +27,20 @@ export function injectGameStyles(): void {
 
 export async function startAdventure(stage: HTMLElement, opts: GameOptions): Promise<() => void> {
   injectGameStyles();
-  const [atlas, sky, far, lights, mid, fog, padPrompt, heroLook, dig, items, vesper, fenFx, castFx, riteFx, cryptFoes, cryptFx, starTiles, starSky, starProps, starFoes, sorenna, starFx, keepers, dreads, horrors, farRoad, wretches] = await Promise.all(
+  const [atlas, sky, far, lights, mid, fog, padPrompt, heroLook, dig, items, vesper, fenFx, castFx, riteFx, cryptFoes, cryptFx, starTiles, starSky, starProps, starFoes, sorenna, starFx, keepers, dreads, horrors, farRoad, wretches, dreadRuns, horrorRuns, wretchRuns] = await Promise.all(
     [ATLAS_URL, art.sky.url, art.far.url, art['far-lights'].url, art.mid.url, art.fog.url, art['pad-prompt'].url, HERO_LOOK.url, DIG_ART.url, ITEM_ICONS.url, art.vesper.url, new URL('./world/vesper-fx.png', import.meta.url).href, new URL('./world/skill-casts.png', import.meta.url).href, new URL('./world/rites.png', import.meta.url).href,
      art['crypt-foes'].url, new URL('./world/crypt-fx.png', import.meta.url).href,
      art['stjernheim-tiles'].url, art['stjernheim-sky'].url, art['stjernheim-props'].url, art['stjernheim-foes'].url, art.sorenna.url, new URL('./world/stjernheim-fx.png', import.meta.url).href,
      new URL('./world/keepers.png', import.meta.url).href, new URL('./world/dreads.png', import.meta.url).href,
      new URL('./world/horrors.png', import.meta.url).href, new URL('./world/far-road.png', import.meta.url).href,
-     new URL('./world/wretches.png', import.meta.url).href].map(loadImage),
+     new URL('./world/wretches.png', import.meta.url).href, new URL('./world/dreads-run.png', import.meta.url).href,
+     new URL('./world/horrors-run.png', import.meta.url).href, new URL('./world/wretches-run.png', import.meta.url).href].map(loadImage),
   );
   setKeeperSheet(keepers);
-  setDreadArt(dreads);
-  setHorrorArt(horrors);
+  setDreadArt(dreads, dreadRuns);
+  setHorrorArt(horrors, horrorRuns);
   setFarArt(farRoad);
-  setWretchArt(wretches);
+  setWretchArt(wretches, wretchRuns);
   const game = new Game(stage, { atlas, sky, far, lights, mid, fog, padPrompt, heroLook, dig, items, vesper, fenFx, castFx, riteFx,
     crypt: { foes: cryptFoes, fx: cryptFx },
     stars: { tiles: starTiles, sky: starSky, props: starProps, foes: starFoes, sorenna, fx: starFx } }, opts);
