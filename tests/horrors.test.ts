@@ -1,17 +1,17 @@
 /**
- * Node tests (T-138) for the five horrors of the Far Road: each is harder than the last, every volley of every rage can
- * be escaped by a wanderer who sees it and runs or jumps (no dash, no damage taken), what is drawn is what hurts, and a
- * fight goes through its states cleanly: marks that never move, one blow a volley, rages, the veil, death.
+ * Node tests (T-138) for the five horrors of the Far Road: each is harder than the last, and a fight goes through its
+ * states cleanly: a warning that harms nobody, the art it warned of, rages, the veil, death. That every art can be lived
+ * through is proved in tests/arts.test.ts (T-151).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DREAD_FOES } from '../src/game/combat/dreads.ts';
-import { HORROR_FOES, Horror, strikeBox, volley, type Strike } from '../src/game/combat/horrors.ts';
+import { HORROR_FOES, Horror } from '../src/game/combat/horrors.ts';
 import { FoeRegistry, type FoeSpawnContext } from '../src/game/combat/registry.ts';
 import { ROAD_FOES } from '../src/game/combat/road.ts';
-import { overlap, type Box, type World } from '../src/game/combat/types.ts';
-import { DOOM_KEYS, DOOMS, FAR_REST, HORROR_KINDS, HORROR_SITES, HORROR_TIMING, HORRORS, WATCHFIRES } from '../src/game/data/horrors.ts';
-import { PHYS, PLAYER_BODY, PLAYER_MOVEMENT } from '../src/game/data/player.ts';
+import type { Box, World } from '../src/game/combat/types.ts';
+import { FAR_REST, HORROR_KINDS, HORROR_SITES, HORROR_TIMING, HORRORS, WATCHFIRES } from '../src/game/data/horrors.ts';
+import { PLAYER_BODY } from '../src/game/data/player.ts';
 import { ROAD_BOSS_NAMES, ROAD_BOSS_XP, roadHp } from '../src/game/data/road.ts';
 import { createRng, type Rng } from '../src/game/engine/rng.ts';
 import { MARKERS } from '../src/game/worldmap/atlas.ts';
@@ -33,56 +33,6 @@ function fight(px: number) {
 }
 const ctx: FoeSpawnContext = { rng: createRng(1), crowPath: () => null } as unknown as FoeSpawnContext;
 const hurt = (w: World): Box => ({ x: w.player.x + 1, y: w.player.y + 3, w: w.player.w - 2, h: w.player.h - 3 });
-
-/** The height of the feet after each 60th of a second of a full jump, from the game's own numbers. */
-const ARC = (() => {
-  const out: number[] = [];
-  let y = 0;
-  let vy = PHYS.jump;
-  do {
-    const g = PHYS.gravity * (vy < 0 ? PLAYER_MOVEMENT.fallGravityMultiplier : Math.abs(vy) < PLAYER_MOVEMENT.apexVyThreshold ? PLAYER_MOVEMENT.apexGravityMultiplier : 1);
-    vy = Math.max(-PHYS.maxFall, vy - g * DT);
-    y += vy * DT;
-    out.push(Math.max(0, y));
-  } while (y > 0);
-  return out;
-})();
-
-/**
- * Whether anyone can live through a volley: every place the wanderer could be is followed step by step from the moment
- * the marks appear. They stand still for `react` seconds, then may run either way, stand, or jump, at the run speed.
- */
-function survivable(strikes: readonly Strike[], tell: number, aim: number, react = 0.22): boolean {
-  // Thirty steps a second: nothing here crosses a body's width in one.
-  const STEP = DT * 2;
-  const CELL = PHYS.run * STEP;
-  const half = 60;
-  const arc = ARC.filter((_, i) => i % 2);
-  const air = arc.length;
-  let alive = new Set<number>([half * (air + 1)]);
-  const last = Math.max(...strikes.map((s) => s.delay + DOOMS[s.doom].live)) + tell;
-  for (let f = 1; f * STEP <= last + STEP; f++) {
-    const t = f * STEP - tell;
-    const boxes = strikes.map((s) => strikeBox(s, t - s.delay, FLOOR)).filter((b): b is Box => b !== null);
-    const next = new Set<number>();
-    for (const s of alive) {
-      const i = Math.floor(s / (air + 1));
-      const j = s % (air + 1);
-      const moves = f * STEP < react ? [0] : [-1, 0, 1];
-      const phases = j > 0 ? [j >= air ? 0 : j + 1] : f * STEP < react ? [0] : [0, 1];
-      for (const m of moves) for (const p of phases) {
-        const ni = i + m;
-        if (ni < 0 || ni > half * 2) continue;
-        const y = FLOOR - (p ? arc[p - 1] : 0);
-        const me = { x: aim + (ni - half) * CELL - PLAYER_BODY.width / 2 + 1, y: y - PLAYER_BODY.height + 3, w: PLAYER_BODY.width - 2, h: PLAYER_BODY.height - 3 };
-        if (!boxes.some((b) => overlap(b, me))) next.add(ni * (air + 1) + p);
-      }
-    }
-    if (!next.size) return false;
-    alive = next;
-  }
-  return true;
-}
 
 test('the further out, the harder: health, pace, pay and rages all climb from the Sunken Shore to the Last Dark', () => {
   let from = 0;
@@ -117,50 +67,17 @@ test('no boss of the road is weaker than one met before it, the rare ones includ
   assert.equal(roadHp(42, 1500 * T), 42, 'near the town nothing changes');
 });
 
-test('every volley of every horror, in every rage, from near and far and either side, can be escaped on foot', () => {
-  const seen = new Set<string>();
-  for (const kind of HORROR_KINDS) {
-    const d = HORRORS[kind];
-    for (let rage = 0; rage <= d.rage.length; rage++) for (let turn = 0; turn < 4; turn++) for (const dir of [-1, 1]) for (const gap of [12, 40, 70, 110, 160]) {
-      const aim = 1000;
-      const strikes = volley(kind, turn, rage, aim - dir * gap, aim, dir);
-      assert.ok(strikes.length);
-      for (const s of strikes) seen.add(s.doom);
-      assert.ok(survivable(strikes, d.tell * HORROR_TIMING.rageTell ** rage, aim), `${kind} turn ${turn} rage ${rage} gap ${gap} dir ${dir}`);
-    }
-  }
-  assert.deepEqual([...seen].sort(), [...DOOM_KEYS].sort(), 'all sixteen rites are used');
-});
-
-test('standing still is not an answer: every horror has volleys that catch a wanderer who does not move', () => {
-  for (const kind of HORROR_KINDS) {
-    const aim = 1000;
-    const me = { x: aim - 4, y: FLOOR - 19, w: 8, h: 19 };
-    for (let turn = 0; turn < 3; turn++) {
-      const s = volley(kind, turn, 1, aim - 70, aim, 1);
-      let hit = false;
-      for (let t = 0; t < 3; t += DT) if (s.some((q) => { const b = strikeBox(q, t - q.delay, FLOOR); return b !== null && overlap(b, me); })) hit = true;
-      assert.ok(hit, `${kind} turn ${turn}`);
-    }
-  }
-});
-
-test('what rolls along the ground is low enough to jump, and nothing hurts before it is seen to land', () => {
-  const peak = Math.max(...ARC);
-  for (const key of DOOM_KEYS) {
-    const d = DOOMS[key];
-    if (d.speed) assert.ok(d.h < peak * 0.5, key);
-    assert.equal(strikeBox({ doom: key, x: 0, delay: 0, dir: 1 }, 0, FLOOR), null);
-    assert.ok(strikeBox({ doom: key, x: 0, delay: 0, dir: 1 }, HORROR_TIMING.land, FLOOR));
-    assert.equal(strikeBox({ doom: key, x: 0, delay: 0, dir: 1 }, d.live, FLOOR), null);
-  }
-});
-
 for (const kind of HORROR_KINDS) {
-  test(`${kind}: wakes, locks its marks, lands one blow a volley, rages, and dies once`, () => {
+  test(`${kind}: wakes, warns, lets its art go, rages, and dies once`, () => {
     const w = fight(700);
     const boss = new FoeRegistry(HORROR_FOES).spawn(kind, 600, FLOOR, ctx) as Horror;
     assert.ok(boss instanceof Horror && boss.isBoss);
+    // The game lets its arts fly; here the test does.
+    const think = boss.update.bind(boss);
+    boss.update = (dt: number, at: World) => {
+      think(dt, at);
+      boss.arts!.step(dt, at.player.x + 5, at.player.y + 11);
+    };
     assert.equal(ROAD_BOSS_NAMES[kind], HORRORS[kind].name);
     assert.equal(ROAD_BOSS_XP[kind], HORRORS[kind].xp);
     const until = (state: string, max = 600) => {
@@ -168,19 +85,15 @@ for (const kind of HORROR_KINDS) {
       assert.equal(boss.state, state);
     };
     until('tell');
-    const start = hurt(w);
+    const arms = boss.arts!;
+    assert.ok(arms.shots.length, 'its art is shown the moment it begins');
+    assert.ok(arms.shots.every((s) => s.age < 0), 'and harms nobody yet');
+    const made = arms.shots.map((s) => [s.x, s.y, s.vx]);
     w.player.x += 90;
-    for (let i = 0; i < Math.floor(HORRORS[kind].tell * 60) - 1; i++) {
-      boss.update(DT, w);
-      assert.equal(boss.attackBox(start), null, 'a warning never hurts');
-    }
+    boss.update(DT, w);
+    assert.deepEqual(arms.shots.slice(0, made.length).map((s) => [s.x, s.y, s.vx]), made, 'what was shown does not follow you');
+    assert.equal(arms.touch(hurt(w), 1, boss.x).length, 0);
     until('cast');
-    let blows = 0;
-    for (let i = 0; i < 400 && boss.state === 'cast'; i++) {
-      if (boss.attackBox(start)) blows++;
-      boss.update(DT, w);
-    }
-    assert.equal(blows, 1, 'the mark stayed where it was shown, and struck once');
     until('recover');
     assert.equal(boss.attackBox(), null);
 
