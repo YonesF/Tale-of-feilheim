@@ -8,7 +8,7 @@ import { onslaught, Wretch, WRETCH_FOES, type Hit } from '../src/game/combat/wre
 import { overlap, type Box, type World } from '../src/game/combat/types.ts';
 import type { Foe } from '../src/game/combat/foes.ts';
 import { PHYS, PLAYER_BODY, PLAYER_MOVEMENT } from '../src/game/data/player.ts';
-import { BLOWS, isWarden, WRETCHES, WRETCH_KINDS, WRETCH_TIMING } from '../src/game/data/wretches.ts';
+import { BLOWS, isWarden, WRETCHES, WRETCH_KINDS } from '../src/game/data/wretches.ts';
 import { GARRISON, ORDEAL, payAt, ROAD_PAY, wavesAt } from '../src/game/data/roadside.ts';
 import { DELVES } from '../src/game/data/delves.ts';
 import { createRng } from '../src/game/engine/rng.ts';
@@ -73,9 +73,11 @@ function survivable(hits: readonly Hit[], tell: number, aim: number): boolean {
 test('every volley of every wretch and warden, calm or furious, from either side, can be escaped on foot', () => {
   for (const kind of WRETCH_KINDS) {
     const d = WRETCHES[kind];
-    for (const fury of isWarden(kind) ? [1, WRETCH_TIMING.fury] : [1]) for (let turn = 0; turn < 6; turn++) for (const dir of [-1, 1]) for (const gap of [8, d.near * 0.4, d.near * 0.8, d.near]) {
+    // A warden's are arts of its own: tests/arts.test.ts.
+    if (isWarden(kind)) continue;
+    for (let turn = 0; turn < 6; turn++) for (const dir of [-1, 1]) for (const gap of [8, d.near * 0.4, d.near * 0.8, d.near]) {
       const aim = 1600;
-      assert.ok(survivable(onslaught(kind, turn, aim - dir * gap, aim, dir), d.tell * fury, aim), `${kind}, turn ${turn}, ${gap} px off, fury ${fury}`);
+      assert.ok(survivable(onslaught(kind as Parameters<typeof onslaught>[0], turn, aim - dir * gap, aim, dir), d.tell, aim), `${kind}, turn ${turn}, ${gap} px off`);
     }
   }
 });
@@ -103,8 +105,8 @@ test('each one hunts, marks, strikes where it marked, rests, and pays once as it
       const was = f.state;
       f.update(DT, w);
       if (was !== 'tell' && f.state === 'tell') marked = true;
-      if (f.state === 'tell') assert.equal(f.attackBox(), null, `${def.kind}: a mark harms no one`);
-      if (f.state === 'strike' && f.attackBox()) {
+      if (f.state === 'tell') assert.ok(!f.attackBox() && (f.arts?.shots ?? []).every((s) => s.age < 0), `${def.kind}: a mark harms no one`);
+      if (f.state === 'strike' && (f.attackBox() || f.arts?.shots.length)) {
         assert.ok(marked, `${def.kind} never strikes unmarked`);
         struck = true;
       }
