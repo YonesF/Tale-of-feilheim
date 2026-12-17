@@ -166,6 +166,8 @@ export interface WorldRendererHost {
   hype?: number;
   bout?: number | null;
   /** The other players of the online test and the light each carries (T-143). */
+  /** What a boss's art has left on the wanderer (T-151). */
+  drawAils?(camX: number, camY: number): void;
   drawOthers?(camX: number, camY: number): void;
   otherLights?(lights: Array<[number, number, number, number]>): void;
   readonly uiBusy: boolean;
@@ -1326,6 +1328,8 @@ export class WorldRenderer {
       if (this.host.usingPad) ctx.drawImage(this.img.padPrompt, Math.round(near.x - 4 - camX), Math.round(top - 9 + bob - camY));
       else this.r.draw(this.host.isTouch ? 'prompt.0' : 'prompt.1', near.x - 4 - camX, top - 9 + bob - camY);
     }
+
+    this.host.drawAils?.(camX, camY);
 
     // Vignette (Feilheim only; subtle sunlit softness in Aurelheim), wound sting, defeat dimming & fades.
     if (!isAu) {
