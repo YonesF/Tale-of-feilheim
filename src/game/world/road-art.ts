@@ -7,6 +7,8 @@
  * The effects that are not sprites (embers, grave-lights, falling bones, ash, the bosses' bars) are drawn directly.
  */
 
+import { RUN_FRAMES, gait } from './gait.ts';
+
 type Ink = CanvasRenderingContext2D;
 const OUT = '#0b0910';
 const FLASH = '#f6f1e6';
@@ -805,15 +807,15 @@ function moorking(p: Pen, pose: string, f: number): void {
     return;
   }
   const lean =
-    pose === 'attack' ? 6 : pose === 'dash' ? 8 : pose === 'dashwind' ? -5 : pose === 'hurt' ? -4 : pose === 'windup' ? -3 : pose === 'roar' ? -2 : 0;
+    pose === 'attack' ? 6 : pose === 'move' ? 7 : pose === 'dash' ? 8 : pose === 'dashwind' ? -5 : pose === 'hurt' ? -4 : pose === 'windup' ? -3 : pose === 'roar' ? -2 : 0;
   const sink = pose === 'death' ? 12 : pose === 'dashwind' ? 3 : 0;
   const sway = pose === 'idle' || pose === 'move' ? [0, 1, 0, -1][f % 4] : 0;
   // Wisps.
   for (let i = 0; i < 7; i++) {
-    const bx = -16 + i * 5 - (pose === 'dash' ? 6 : 0);
+    const bx = -16 + i * 5 - (pose === 'dash' || pose === 'move' ? 6 : 0);
     const len = 7 + ((i + f) % 3) * 2;
     for (let k = 0; k < len; k++) {
-      const x = bx + Math.round(Math.sin(f * 1.6 + i * 1.1 + k * 0.5) * 1.5) - (pose === 'dash' ? k : 0);
+      const x = bx + Math.round(Math.sin(f * 1.6 + i * 1.1 + k * 0.5) * 1.5) - (pose === 'dash' || pose === 'move' ? k : 0);
       p.r(k > len - 4 ? D : M, x, -10 + k, 3, 1);
     }
   }
@@ -980,6 +982,19 @@ function colossus(p: Pen, pose: string, f: number): void {
         [14 - a, a === 0 ? 0 : -1],
         [26 + a, a === 0 ? -2 : 0],
       ];
+      break;
+    }
+    case 'run': {
+      // A heavy gallop (T-150): the hind pair shoves, the fore pair lands, the whole house of it heaves.
+      const u = f / RUN_FRAMES;
+      bob = Math.round(Math.cos(u * Math.PI * 2) * 3);
+      fl = Math.round(Math.sin(u * Math.PI * 2) * 3);
+      hd = 5 - fl;
+      jaw = 2;
+      feet = ([[-33, 0], [-27, 0.12], [18, 0.5], [25, 0.62]] as const).map(([x, at]) => {
+        const [gx, gy] = gait(u + at, 17, 13, 0.4);
+        return [Math.round(x + gx), Math.round(gy)];
+      });
       break;
     }
     case 'windup':
