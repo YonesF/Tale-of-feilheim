@@ -6,6 +6,7 @@ import { Pixmap, hex, mix, bayer } from './lib/pixmap.ts';
 import { encodePNG } from './lib/png.ts';
 import { Clay, ramp, grain } from './lib/sculpt.mjs';
 import { bakeRots } from './lib/rot-fx.mjs';
+import { RUN_FRAMES, gait } from '../src/game/world/gait.ts';
 import { VERMIN, VERMIN_KINDS, VERMIN_SHEET as S } from '../src/game/data/vermin.ts';
 
 const { sin, cos, PI, abs, max, min, floor, hypot, round, sqrt } = Math;
@@ -36,6 +37,11 @@ function pose(f) {
     roar: f === 12 ? 1 : 0, dead: f >= 13 ? (f - 12) / 3 : 0,
   };
 }
+
+/** Running at you: low, mouth open. `u` is the moment of the stride. */
+const running = (u) => ({ f: 0, a: u * 2 * PI, breath: sin(u * 4 * PI) * 1.4, wind: 0.2, hit: 0.2, go: 0, roar: 0, dead: 0, run: true, u });
+/** A foot's step while it runs; nothing while it does not. */
+const tread = (p, at, reach, lift) => (p.run ? gait(p.u + at, reach, lift, 0.5) : [0, 0]);
 
 /** A jointed leg: hip, knee, ankle, claw, with hooks down its back edge. */
 function leg(m, pts, r, { w = [5, 3.4, 2, 0.7], hooks = 5, size = 4, bias = 0 } = {}) {
@@ -71,13 +77,14 @@ const ART = {
     for (const [k, l] of [[0, 1], [1, 0.86]]) m.tube([[56, Y - 14, 1.3], [78, Y - 50 - k * 12 + sway, 1], [66 - k * 20, Y - 88 + sin(t + k) * 5, 0.8], [10 - k * 34, Y - 102 * l + sin(t + k) * 8, 0.4]], HUSK, { tex: 0, bias: k ? -0.2 : 0 });
     // The far hind leg, then the far small ones.
     const hind = (dx, bias) => {
-      const knee = air ? [-74 + dx, Y + 4] : [-54 + dx - p.wind * 6, Y - 60 + crouch * 0.7 - p.roar * 8], ank = air ? [-104 + dx, Y + 34] : [-84 + dx, -6];
+      const [gx, gy] = tread(p, dx ? 0.5 : 0, 20, 16);
+      const knee = air ? [-74 + dx, Y + 4] : [-54 + dx - p.wind * 6 + gx * 0.5, Y - 60 + crouch * 0.7 - p.roar * 8 + gy * 0.4], ank = air ? [-104 + dx, Y + 34] : [-80 + dx + gx - (p.run ? 0 : 4), -6 + gy];
       m.tube([[-16 + dx, Y + 4, 8], [(-16 + knee[0] + dx) / 2, (Y + 4 + knee[1]) / 2 + 2, 10.5], [knee[0], knee[1], 4.6]], HUSK, { bias });
       for (let i = 0; i < 9; i++) { const q = i / 9, x = -16 + dx + (knee[0] + 16 - dx) * q, y = Y + 4 + (knee[1] - Y - 4) * q; m.ink(x + 3, y + 6, x - 5, y - 6, HUSK[bias ? 0 : 2]); }
-      leg(m, [knee, ank, [ank[0] - 14, foot() - 1]], HUSK, { w: [3.6, 2.2, 1], hooks: 8, size: 5, bias }); for (let i = 1; i < 8; i++) { const q = i / 8; m.tube([[knee[0] + (ank[0] - knee[0]) * q, knee[1] + (ank[1] - knee[1]) * q, 1.2], [knee[0] + (ank[0] - knee[0]) * q - 7, knee[1] + (ank[1] - knee[1]) * q - 3, 0.4]], HUSK, { tex: 0, bias }); }
+      leg(m, [knee, ank, [ank[0] - 14, foot() - 1 + gy]], HUSK, { w: [3.6, 2.2, 1], hooks: 8, size: 5, bias }); for (let i = 1; i < 8; i++) { const q = i / 8; m.tube([[knee[0] + (ank[0] - knee[0]) * q, knee[1] + (ank[1] - knee[1]) * q, 1.2], [knee[0] + (ank[0] - knee[0]) * q - 7, knee[1] + (ank[1] - knee[1]) * q - 3, 0.4]], HUSK, { tex: 0, bias }); }
     };
     hind(12, -0.26);
-    for (const [x, o] of [[22, 12], [38, 22]]) leg(m, [[x, Y + 8], [x + o, Y + 2 - p.hit * 6], [x + o + 8, foot()]], HUSK, { w: [2.8, 2, 0.9], hooks: 4, size: 3, bias: -0.26 });
+    for (const [x, o, at] of [[22, 12, 0.25], [38, 22, 0.75]]) { const [gx, gy] = tread(p, at, 13, 12); leg(m, [[x, Y + 8], [x + o + gx * 0.4, Y + 2 - p.hit * 6 + gy * 0.5], [x + o + 8 + gx, foot() + gy]], HUSK, { w: [2.8, 2, 0.9], hooks: 4, size: 3, bias: -0.26 }); }
     // The abdomen: a split sack of rings, wet inside, with its long egg-spike.
     m.tube([[-58, Y + 14, 2], [-92, Y + 4 - p.wind * 8, 1.4], [-108, Y - 8 - p.wind * 12, 0.5]], SHELL, { tex: 0.05 });
     m.tube([[6, Y + 2, 17], [-22, Y + 4, 19 + p.breath], [-46, Y + 10, 14], [-62, Y + 15, 6]], HUSK, { bias: -0.04, tex: 0.18 });
@@ -89,7 +96,7 @@ const ART = {
     hind(0, 0);
     // The saddle and the bowed head.
     m.orb(20, Y - 4, 18, 18, HUSK, { rot: 0.2, tex: 0.2 }); m.ink(6, Y - 10, 34, Y - 16, HUSK[5]); m.ink(8, Y + 2, 36, Y - 2, HUSK[1]); boils(m, [[14, Y - 12, 3.2], [24, Y + 4, 2.4], [9, Y, 2]]);
-    for (const [x, o] of [[12, 4], [30, 18]]) leg(m, [[x, Y + 10], [x + o, Y + 2], [x + o + 6, foot()]], HUSK, { w: [3.2, 2.3, 1], hooks: 5, size: 3.4 });
+    for (const [x, o, at] of [[12, 4, 0], [30, 18, 0.5]]) { const [gx, gy] = tread(p, at, 13, 12); leg(m, [[x, Y + 10], [x + o + gx * 0.4, Y + 2 + gy * 0.5], [x + o + 6 + gx, foot() + gy]], HUSK, { w: [3.2, 2.3, 1], hooks: 5, size: 3.4 }); }
     const hx = 46 + p.hit * 10 - p.wind * 6, hy = Y - 4 + p.breath - p.roar * 6;
     m.orb(hx, hy, 15, 19, HUSK, { rot: -0.15, bias: 0.04 });
     m.orb(hx + 5, hy - 8, 6, 7.5, SHELL); for (let i = 0; i < 16; i++) m.put(hx + 1 + (i % 5) * 2, hy - 13 + floor(i / 5) * 3 + (i % 2), i % 3 ? VERM : hex('#f8ffd0'), 1); m.ember(hx + 6, hy - 8, 1.6 + p.wind);
@@ -105,10 +112,10 @@ const ART = {
     const K = 24 + p.wind * 14 + p.roar * 16, curl = p.dead;
     const legs = (near) => {
       for (let i = 0; i < 4; i++) {
-        const s = i < 2 ? -1 : 1, k = i < 2 ? 1 - i : i - 2, step = p.go && !tuck ? 0 : sin(p.a + i * 1.6 + (near ? 0 : 1)) * 2.5;
+        const s = i < 2 ? -1 : 1, k = i < 2 ? 1 - i : i - 2, [gx, gy] = tread(p, (i % 2) * 0.5 + (near ? 0 : 0.5) + (s > 0 ? 0.12 : 0), 12, 18), step = p.run ? gx : p.go && !tuck ? 0 : sin(p.a + i * 1.6 + (near ? 0 : 1)) * 2.5;
         const hx = lean * 0.6 + 8 + s * (6 + k * 5), reach = 46 + k * 30 + (near ? 4 : -8);
-        let knee = [hx + s * reach * 0.52, Y - K - (k ? 4 : 16) - (near ? 0 : 8)], foot = [hx + s * reach + step, near ? 0 : -5];
-        if (!s || (s > 0 && k === 1 && (p.wind || p.roar || p.hit))) { const lift = p.wind * 46 + p.roar * 56 - p.hit * 12; knee = [hx + s * 36, Y - K - 12 - lift * 0.3]; foot = [hx + s * (64 + p.hit * 18), -lift]; }
+        let knee = [hx + s * reach * 0.52 + gx * 0.45, Y - K - (k ? 4 : 16) - (near ? 0 : 8) + gy * 0.4], foot = [hx + s * reach + step, (near ? 0 : -5) + gy];
+        if (!s || (s > 0 && k === 1 && !p.run && (p.wind || p.roar || p.hit))) { const lift = p.wind * 46 + p.roar * 56 - p.hit * 12; knee = [hx + s * 36, Y - K - 12 - lift * 0.3]; foot = [hx + s * (64 + p.hit * 18), -lift]; }
         if (tuck) { knee = [hx + s * (30 + k * 12), Y - 34 - k * 8]; foot = [hx + s * (24 + k * 22), Y + 22 + k * 8]; }
         if (curl) { knee = [hx + s * (30 - curl * 8), Y - 26 * (1 - curl) - 12]; foot = [hx + s * (reach * (1 - curl * 0.8)), -6 - curl * 22]; }
         const mid = [(knee[0] * 0.45 + foot[0] * 0.55) + s * 6, (knee[1] * 0.42 + foot[1] * 0.58)];
@@ -218,8 +225,8 @@ const ART = {
 
 const RIM = { cricket: '#e4ecb0', spider: '#d78a96', maggot: '#fdf3d2', fly: '#a9d8c0' };
 
-for (const [row, kind] of KINDS.entries()) for (let f = 0; f < C.frames; f++) {
-  const p = pose(f), m = new Clay(C.w, C.h, C.x, C.y, VERMIN[kind].color);
+function creature(row, kind, p) {
+  const m = new Clay(C.w, C.h, C.x, C.y, VERMIN[kind].color);
   ART[kind](m, p);
   m.rim(hex(RIM[kind]), 0.4);
   const img = m.p;
@@ -233,8 +240,12 @@ for (const [row, kind] of KINDS.entries()) for (let f = 0; f < C.frames; f++) {
       if (n < k) img.put(x, y, 0); else if (n < k + 0.06) img.put(x, y, hex('#c9d472')); else img.put(x, y, mix(c, hex('#1c210e'), p.dead * 0.4));
     }
   }
-  sheet.blit(img, (f % C.cols) * C.w, (row * 2 + floor(f / C.cols)) * C.h);
+  return img;
 }
+for (const [row, kind] of KINDS.entries()) for (let f = 0; f < C.frames; f++) sheet.blit(creature(row, kind, pose(f)), (f % C.cols) * C.w, (row * 2 + floor(f / C.cols)) * C.h);
+// The two that run on their legs (T-150).
+const runs = new Pixmap(RUN_FRAMES * C.w, 2 * C.h);
+for (const [row, kind] of ['cricket', 'spider'].entries()) for (let f = 0; f < RUN_FRAMES; f++) runs.blit(creature(row, kind, running(f / RUN_FRAMES)), f * C.w, row * C.h);
 
 // ── The Thousand-Legged King, a part at a time, turned in the light rather than turned as a picture ─────────────
 // He stands like a man and trails like a worm. Along a part x runs toward the head; +y is the belly, -y the back, so a
@@ -326,4 +337,5 @@ void bayer; void round;
 
 const out = process.argv[2] ?? new URL('../src/game/world/', import.meta.url);
 writeFileSync(typeof out === 'string' ? `${out}/vermin.png` : new URL('vermin.png', out), encodePNG(sheet));
+writeFileSync(typeof out === 'string' ? `${out}/vermin-run.png` : new URL('vermin-run.png', out), encodePNG(runs));
 writeFileSync(typeof out === 'string' ? `${out}/rot-fx.png` : new URL('rot-fx.png', out), encodePNG(bakeRots()));
