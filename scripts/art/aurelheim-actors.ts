@@ -11,6 +11,7 @@
  * and telegraph is unchanged; only the drawing is new.
  */
 import { Pixmap, bayer, withAlpha, type Color } from '../lib/pixmap.ts';
+import { RUN_FRAMES, gait, joint } from '../../src/game/world/gait.ts';
 import { A } from './aurelheim-palette.ts';
 import { CLOTH, CRIM, GOLD, HAIR, IVORY, LEATHER, SKIN, STEEL, clamp, cyl, dome, ellipse, limb, selout, tone, type Ramp } from './aurelheim-paint.ts';
 
@@ -565,7 +566,9 @@ export function championFrames(): Record<string, Pixmap[]> {
 interface AldricPose {
   bob?: number;
   lean?: number;
-  action: 'idle' | 'walk0' | 'walk1' | 'slashWind' | 'slash' | 'slashFollow' | 'castWind' | 'cast' | 'ward' | 'phase2' | 'finalCast' | 'standOver';
+  /** The moment of the stride, 0 to 1, when he runs (T-150). */
+  u?: number;
+  action: 'idle' | 'walk0' | 'walk1' | 'run' | 'slashWind' | 'slash' | 'slashFollow' | 'castWind' | 'cast' | 'ward' | 'phase2' | 'finalCast' | 'standOver';
   crimsonGlow?: 1 | 2 | 3; // 1 = Phase I unmistakable crimson eyes; 2 = Phase II intensified; 3 = Final / Overwhelming
 }
 
@@ -575,7 +578,8 @@ function kingAldric(p: AldricPose): Pixmap {
   const cx = 32 + (p.lean ?? 0);
   const top = 12 + bob;
   const glow = p.crimsonGlow ?? 1;
-  const billowing = p.action === 'phase2' || p.action === 'finalCast' || p.action === 'cast';
+  const running = p.action === 'run';
+  const billowing = running || p.action === 'phase2' || p.action === 'finalCast' || p.action === 'cast';
 
   // The cloak: ivory with soft folds, a gold edge, the sky-blue lining turning out at the hem.
   for (let y = top + 8; y < 53; y++) {
@@ -594,21 +598,36 @@ function kingAldric(p: AldricPose): Pixmap {
 
   // Robes over gold greaves; the boots peek out at the hem.
   const walkOff = p.action === 'walk0' ? 2 : p.action === 'walk1' ? -2 : 0;
-  cyl(img, cx - 7, top + 24, 15, 19, IVORY, 1.5, 5.6, 0.3);
+  if (running)
+    for (const far of [true, false]) {
+      // The old king hitches his robe up and comes: gold greaves at full stride.
+      const [gx, gy] = gait((p.u ?? 0) + (far ? 0.5 : 0), 11, 8, 0.4);
+      const x = cx + (far ? -2 : 2);
+      const fx = cx - 2 + gx;
+      const fy = 52 + gy;
+      const [kx, ky] = joint(x, top + 28, fx, fy, 8.5, 8.5, 1);
+      limb(img, x, top + 28, kx, ky, 2.2, GOLD, far ? 1 : 3);
+      limb(img, kx, ky, fx, fy, 1.8, GOLD, far ? 1 : 4);
+      dome(img, Math.round(fx) + 1, Math.round(fy) + 1, 3, 1.8, GOLD, far ? 1 : 3, far ? 3 : 6);
+    }
+  const hem = running ? 10 : 0;
+  cyl(img, cx - 7, top + 24, 15, 19 - hem, IVORY, 1.5, 5.6, 0.3);
   // Long robe folds: a shaded crease with a lit edge beside it.
   for (const fx of [cx - 5, cx + 4]) {
-    img.vline(fx, top + 26, top + 41, IVORY[2]);
-    img.vline(fx + 1, top + 28, top + 41, IVORY[5]);
+    img.vline(fx, top + 26, top + 41 - hem, IVORY[2]);
+    img.vline(fx + 1, top + 28, top + 41 - hem, IVORY[5]);
   }
-  img.hline(cx - 7, cx + 7, top + 42, A.gold3);
-  dome(img, cx - 4 - walkOff, 53, 2.6, 1.6, GOLD, 1, 4);
-  dome(img, cx + 4 + walkOff, 53, 2.6, 1.6, GOLD, 3, 6);
+  img.hline(cx - 7, cx + 7, top + 42 - hem, A.gold3);
+  if (!running) {
+    dome(img, cx - 4 - walkOff, 53, 2.6, 1.6, GOLD, 1, 4);
+    dome(img, cx + 4 + walkOff, 53, 2.6, 1.6, GOLD, 3, 6);
+  }
 
   // The sky-blue stole down the front, bordered in gold, with gold suns.
-  cyl(img, cx - 2, top + 14, 5, 29, CLOTH, 1.8, 5.2, 0.2);
-  img.vline(cx - 2, top + 14, top + 42, A.gold3);
-  img.vline(cx + 2, top + 14, top + 42, A.gold5);
-  for (const sy of [top + 27, top + 35]) {
+  cyl(img, cx - 2, top + 14, 5, 29 - hem, CLOTH, 1.8, 5.2, 0.2);
+  img.vline(cx - 2, top + 14, top + 42 - hem, A.gold3);
+  img.vline(cx + 2, top + 14, top + 42 - hem, A.gold5);
+  for (const sy of running ? [top + 27] : [top + 27, top + 35]) {
     img.set(cx, sy, A.gold6);
     img.set(cx - 1, sy, A.gold4);
     img.set(cx + 1, sy, A.gold4);
@@ -698,6 +717,7 @@ function kingAldric(p: AldricPose): Pixmap {
     case 'idle':
     case 'walk0':
     case 'walk1':
+    case 'run':
     case 'standOver':
       arm(cx + 8, top + 11, cx + 11, top + 19);
       blade(cx + 11, top + 19, cx + 13, 53, false);
@@ -755,6 +775,7 @@ export function aldricFrames(): Record<string, Pixmap[]> {
   return {
     idle: [kingAldric({ action: 'idle', crimsonGlow: 1 }), kingAldric({ action: 'idle', bob: 1, crimsonGlow: 1 })],
     walk: [kingAldric({ action: 'walk0', crimsonGlow: 1 }), kingAldric({ action: 'walk1', bob: 1, crimsonGlow: 1 })],
+    run: Array.from({ length: RUN_FRAMES }, (_, f) => kingAldric({ action: 'run', lean: 2, bob: [0, 1, 1, 0][f % 4], crimsonGlow: 1, u: f / RUN_FRAMES })),
     slashWind: [kingAldric({ action: 'slashWind', lean: -2, crimsonGlow: 1 })],
     slash: [kingAldric({ action: 'slash', lean: 3, crimsonGlow: 1 }), kingAldric({ action: 'slashFollow', lean: 1, bob: 1, crimsonGlow: 1 })],
     castWind: [kingAldric({ action: 'castWind', bob: -1, crimsonGlow: 2 })],
