@@ -6,6 +6,7 @@
  */
 import { Pixmap, bayer, rng, valueNoise, fbm, withAlpha, type Color } from '../lib/pixmap.ts';
 import { P } from './palette.ts';
+import { RUN_FRAMES, gait, joint } from '../../src/game/world/gait.ts';
 import { itemIcon, type RampName } from './items.ts';
 
 // ── Drawing helpers ───────────────────────────────────────────────────────
@@ -259,7 +260,9 @@ interface GuardPose {
   bob?: number;
   lean?: number;
   sword: 'rest' | 'raise' | 'slam' | 'thrust' | 'drag' | 'none';
-  stance?: 'wide' | 'stand' | 'kneel' | 'lunge';
+  stance?: 'wide' | 'stand' | 'kneel' | 'lunge' | 'run';
+  /** The moment of the stride, 0 to 1, when it runs (T-150). */
+  u?: number;
   core?: number; // ember core brightness 0..2
 }
 
@@ -300,7 +303,21 @@ function guardian(p: GuardPose): Pixmap {
     img.disc(cx - 3 + bx, hipY + 6, 1.6, P.st5);
     img.disc(cx + 3 + fx, hipY + 6, 1.8, P.st6);
   };
-  if (stance === 'kneel') legs(0, 0, true);
+  if (stance === 'run') {
+    const hipY = top + 22;
+    for (const far of [true, false]) {
+      const [gx, gy] = gait((p.u ?? 0) + (far ? 0.5 : 0), 10, 7, 0.4);
+      const x = cx + (far ? -2 : 2);
+      const fx = cx - 2 + gx;
+      const fy = 49 + gy;
+      const [kx, ky] = joint(x, hipY, fx, fy, 8, 8, 1);
+      limb(img, x, hipY, kx, ky, 2.5, far ? P.st3 : P.st4);
+      limb(img, kx, ky, fx, fy, 2.2, far ? P.st2 : P.st3);
+      img.rect(Math.round(fx) - 2, Math.round(fy), 7, 2, far ? P.st3 : P.st4);
+      if (!far) img.hline(Math.round(fx) - 2, Math.round(fx) + 4, Math.round(fy), P.st6);
+      img.disc(kx, ky, 1.8, far ? P.st5 : P.st6);
+    }
+  } else if (stance === 'kneel') legs(0, 0, true);
   else if (stance === 'wide') legs(-3, 3);
   else if (stance === 'lunge') legs(-6, 5);
   else legs(-1, 1);
@@ -388,6 +405,8 @@ function guardian(p: GuardPose): Pixmap {
 export function guardianFrames(): Record<string, Pixmap[]> {
   const idle = [guardian({ sword: 'rest' }), guardian({ sword: 'rest', bob: 1 })];
   const walk = [guardian({ sword: 'drag', stance: 'wide' }), guardian({ sword: 'drag', stance: 'stand', bob: 1 })];
+  // Sword dragging behind, chest first (T-150).
+  const run = Array.from({ length: RUN_FRAMES }, (_, f) => guardian({ sword: 'drag', stance: 'run', lean: 3, bob: [0, 1, 1, 0][f % 4], core: 2, u: f / RUN_FRAMES }));
   const raise = [guardian({ sword: 'raise', stance: 'wide', core: 2, bob: -1 })];
   const slam = [guardian({ sword: 'slam', stance: 'wide', lean: 2, bob: 1, core: 2 })];
   const crouch = [guardian({ sword: 'thrust', stance: 'wide', bob: 3, lean: -2, core: 2 })];
@@ -413,7 +432,7 @@ export function guardianFrames(): Record<string, Pixmap[]> {
   ellipse(rubble, 26, 44, 4, 3, P.st4);
   rubble.hline(24, 29, 43, P.fire1);
   rubble.outline(P.abyss);
-  return { idle, walk, raise, slam, crouch, charge, stagger, death: [kneel, rubble] };
+  return { idle, walk, run, raise, slam, crouch, charge, stagger, death: [kneel, rubble] };
 }
 
 /** Shockwave rolling along the ground from the Guardian's slam (3 frames). */
