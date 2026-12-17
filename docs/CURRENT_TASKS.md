@@ -64,6 +64,8 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 
 | ID | Task | Completed | Notes |
 | --- | --- | --- | --- |
+| T-151 | [The bosses' arts](features/T-151-boss-arts.md) (D-128, the owner's request) | 2026-12-17 | Three to seven abilities of its own for each of the 25 bosses, what they leave on you, and a much harder Colosseum. |
+| T-150 | [Bosses that run](features/T-150-running-bosses.md) (D-127, the owner's request) | 2026-12-17 | Twelve bosses sprint at you on moving legs; seven without legs glide faster. |
 | T-149 | [The cards redrawn](features/T-148-colosseum-cards.md#the-look-t-149) (the owner's request) | 2026-12-16 | Black and gold playing cards with the game's creatures on them. |
 | T-148 | [The Colosseum's cards](features/T-148-colosseum-cards.md) (D-126, the owner's request) | 2026-12-16 | A beginner's kit at the gate; four cards and a skill point after each boss, stacking until the run ends. |
 | T-147 | [Camera zoom](features/T-147-camera-zoom.md) (D-125, the owner's request) | 2026-12-16 | Normal, Far and Farthest in Settings → Display. |
