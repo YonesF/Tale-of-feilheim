@@ -1104,6 +1104,9 @@ export abstract class RoadBoss extends RoadFoe {
 //   graves   (Phase II) raises a hand of grave-fire → three grave-lights rise in turn where you stand
 export class MoorKing extends RoadBoss {
   readonly kind = 'moorking';
+  override get brawls(): boolean {
+    return true;
+  }
   protected readonly barHeight = 96;
   private home: number;
   private base: number;
@@ -1166,7 +1169,7 @@ export class MoorKing extends RoadBoss {
         this.facing = dx > 0 ? 1 : -1;
         this.rest -= dt;
         if (Math.abs(dx) > M.move.stopDist) want = this.facing * (this.phase2 ? M.move.drift2 : M.move.drift);
-        if (this.rest <= 0 && w.playerActive) {
+        if (this.rest <= 0 && w.playerActive && this.unhurried) {
           const roll = w.rng.next();
           if (this.phase2 && roll < 0.34) {
             this.set('raise');
@@ -1244,7 +1247,7 @@ export class MoorKing extends RoadBoss {
     if (this.state === 'dash' && this.t < M.dash.active) this.vx = want;
     else this.vx += (want - this.vx) * Math.min(1, dt * 4);
     let nx = this.x + this.vx * dt;
-    nx = Math.max(this.home - M.move.leash, Math.min(this.home + M.move.leash, nx));
+    if (!this.loose) nx = Math.max(this.home - M.move.leash, Math.min(this.home + M.move.leash, nx));
     if (w.solidAt(nx + Math.sign(this.vx) * 16, this.base - 20)) {
       nx = this.x;
       this.vx = 0;
@@ -1312,7 +1315,8 @@ export class MoorKing extends RoadBoss {
         this.paint(r, camX, camY, 'death', this.deathFrame(1, 3), this.fade(MOORKING.hit.dying, 0.8));
         break;
       default:
-        this.paint(r, camX, camY, 'idle', Math.floor(time * 4 + this.phase) % 4);
+        // He leans into it and his cloak streams when he comes for you.
+        this.paint(r, camX, camY, Math.abs(this.vx) > 45 ? 'move' : 'idle', Math.floor(time * (Math.abs(this.vx) > 45 ? 9 : 4) + this.phase) % 4);
     }
     this.x -= shudder;
     this.bar(r, camX, camY);
@@ -1334,6 +1338,9 @@ export class MoorKing extends RoadBoss {
 //   rain     (Phase II) throws its head back and roars → bones fall where marks glow on the ground
 export class Colossus extends RoadBoss {
   readonly kind = 'colossus';
+  override get brawls(): boolean {
+    return true;
+  }
   protected readonly barHeight = 84;
   private b: Body;
   private stride = 0;
@@ -1390,8 +1397,9 @@ export class Colossus extends RoadBoss {
       case 'stalk': {
         this.facing = dx > 0 ? 1 : -1;
         this.rest -= dt;
+        // At a gallop, pulling up with room for its own head between you.
         if (Math.abs(dx) > C.move.stopDist) speed = this.phase2 ? C.move.walk2 : C.move.walk;
-        if (this.rest <= 0 && w.playerActive) {
+        if (this.rest <= 0 && w.playerActive && this.unhurried) {
           const roll = w.rng.next();
           if (this.phase2 && roll < 0.3) {
             this.set('rainW');
@@ -1532,7 +1540,7 @@ export class Colossus extends RoadBoss {
         this.paint(r, camX, camY, 'chargewind', 0);
         break;
       case 'charge':
-        this.paint(r, camX, camY, 'charge', Math.floor(this.stride / 8) % 2);
+        this.paint(r, camX, camY, 'run', Math.floor(this.stride / COLOSSUS.move.frame) % 8);
         break;
       case 'roar':
       case 'roar2':
@@ -1547,7 +1555,7 @@ export class Colossus extends RoadBoss {
         this.paint(r, camX, camY, 'death', this.deathFrame(1.1, 3), this.fade(COLOSSUS.hit.dying, 0.8));
         break;
       default:
-        if (Math.abs(this.b.vx) > 1) this.paint(r, camX, camY, 'move', Math.floor(this.stride / 7) % 4);
+        if (Math.abs(this.b.vx) > 1) this.paint(r, camX, camY, 'run', Math.floor(this.stride / COLOSSUS.move.frame) % 8);
         else this.paint(r, camX, camY, 'idle', Math.floor(time * 2) % 2);
     }
     this.x -= shudder;
@@ -1567,6 +1575,9 @@ export class Colossus extends RoadBoss {
 // in Phase II spits three coals, then dives back under.
 export class CinderWyrm extends RoadBoss {
   readonly kind = 'wyrm';
+  override get brawls(): boolean {
+    return true;
+  }
   protected readonly barHeight = 100;
   private home: number;
   private coals: Coal[] = [];
@@ -1638,7 +1649,7 @@ export class CinderWyrm extends RoadBoss {
           if (here !== null) this.y = here;
         }
         if (Math.random() < dt * 8) w.burst(this.x, this.y - 2, 1, ASH, 25, 1, 0.5);
-        if ((Math.abs(dx) < 6 || this.t > Y.burrow.seek) && w.playerActive) {
+        if ((Math.abs(dx) < 6 || this.t > Y.burrow.seek) && w.playerActive && this.unhurried) {
           this.set('warn');
           w.sfx('crumble');
         }
@@ -1666,7 +1677,7 @@ export class CinderWyrm extends RoadBoss {
         this.surfacedFor += dt;
         this.rest -= dt;
         this.facing = dx > 0 ? 1 : -1;
-        if (this.rest <= 0 && this.did < (this.phase2 ? 2 : 1) && w.playerActive) {
+        if (this.rest <= 0 && this.did < (this.phase2 ? 2 : 1) && w.playerActive && this.unhurried) {
           this.did++;
           if (this.phase2 && this.did === 2) {
             this.set('spitW');
