@@ -156,6 +156,15 @@ export class PlayerCombat {
     }
   }
 
+  /** Poison or fire takes a heart without a blow (T-151): no knockback, no safety after it, and never the last one. */
+  wither(): void {
+    if (this.hp <= 1 || this.dying || !this.host.playerActive()) return;
+    this.hp--;
+    this.hurtFlash = 0.3;
+    this.host.flinchHud();
+    this.host.sfx('hurt');
+  }
+
   shove(fromX: number, force: number): void {
     const p = this.body;
     if (!this.host.playerActive() || this.pc.dashing || Math.abs(p.x + p.w / 2 - fromX) > PLAYER_HEALTH.shoveRange) return;
