@@ -4,112 +4,29 @@
  * punished in; but these cover the ground between, by leap, thread, crawl, wing and a thousand legs.
  * tests/vermin.test.ts proves every volley can be lived through on foot.
  */
+import { WRATH } from '../data/arts.ts';
+import { HUNT } from '../data/gaits.ts';
 import { KING, PIT, PIT_TELL, ROT_KEYS, ROTS, VERMIN, VERMIN_KINDS, VERMIN_SHEET as SHEET, VERMIN_TIMING as TIMING, type Rot, type VerminKind } from '../data/vermin.ts';
 import type { Renderer } from '../engine/core.ts';
 import type { Rng } from '../engine/rng.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 import { Foe } from './foes.ts';
+import { chases, footfall, gaitOf, runFrame } from './sprint.ts';
 import type { FoeRegistryEntry } from './registry.ts';
 import { overlap, type Box, type Light, type World } from './types.ts';
 
 let bodies: HTMLImageElement | undefined;
 let rots: HTMLImageElement | undefined;
+let runs: HTMLImageElement | undefined;
 /** The baked sheets (scripts/bake-vermin.mjs), loaded with the Colosseum. */
-export function setVerminArt(creatures: HTMLImageElement, strikes: HTMLImageElement): void {
+export function setVerminArt(creatures: HTMLImageElement, strikes: HTMLImageElement, running: HTMLImageElement): void {
+  runs = running;
   bodies = creatures;
   rots = strikes;
 }
 
 export interface RotStrike { rot: Rot; x: number; delay: number; dir: number }
 interface Mark extends RotStrike { done: boolean }
-
-/**
- * A volley, pure. `x`: where the creature stands; `aim`: where the wanderer stood as it began; `dir`: the way to them;
- * `rage`: how many it has passed.
- */
-export function verminVolley(kind: VerminKind, turn: number, rage: number, x: number, aim: number, dir: number): RotStrike[] {
-  const out: RotStrike[] = [];
-  const at = (rot: Rot, cx: number, delay = 0, way = dir) => out.push({ rot, x: Math.round(cx), delay, dir: way });
-  switch (kind) {
-    case 'cricket':
-      if (turn % 3 === 0) {
-        // It saws its legs: rings of sound along the sand, jumped one by one.
-        for (let i = 0; i < (rage ? 4 : 3); i++) for (const s of [-1, 1]) at('chirr', x + s * 34, i * 0.72, s);
-      } else if (turn % 3 === 1) {
-        at('kick', x + dir * 44);
-        at('kick', x - dir * 44, 0.42);
-        if (rage) for (const s of [-1, 1]) at('chirr', x + s * 34, 0.8, s);
-      } else for (let i = 0; i < (rage ? 4 : 3); i++) at('legs', aim + dir * (i - 1) * 46, i * 0.24);
-      break;
-    case 'spider':
-      if (turn % 4 === 0) {
-        for (let i = -3; i <= 3; i++) at('silk', aim + i * 44);
-        for (let i = -3; i < 3; i++) at('silk', aim + 22 + i * 44, 0.5);
-        if (rage > 1) for (let i = -3; i <= 3; i++) at('silk', aim + i * 44, 1);
-      } else if (turn % 4 === 1) {
-        at('fangs', x + dir * 46);
-        at('fangs', x + dir * 92, 0.28);
-        if (rage) at('web', aim, 0.75);
-      } else if (turn % 4 === 2) {
-        for (const s of [-1, 1]) at('web', aim + s * 62);
-        at('silk', aim, 0.34);
-        for (const s of [-1, 1]) at('silk', aim + s * 40, 0.62);
-        if (rage) at('web', aim, 1.05);
-      } else {
-        // Threads swept from her side to yours.
-        for (let i = 0; i < 8; i++) at('silk', x + dir * (40 + i * 40), i * 0.13);
-        if (rage > 1) for (let i = 0; i < 8; i++) at('silk', x + dir * (340 - i * 40), 1.2 + i * 0.13);
-      }
-      break;
-    case 'maggot':
-      if (turn % 3 === 0) for (let i = 0; i < (rage ? 5 : 4); i++) at('bile', aim + dir * ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * 46), i * 0.26);
-      else if (turn % 3 === 1) {
-        for (let i = 0; i < 2 + rage; i++) at('grub', x + dir * 40, i * 0.8);
-        if (rage > 1) at('bile', aim, 0.9);
-      } else {
-        for (const s of [-1, 1]) at('bile', aim + s * 88);
-        for (const s of [-1, 1]) at('bile', aim + s * 48, 0.3);
-        at('bile', aim, 0.62);
-        if (rage) at('grub', x + dir * 40, 1.15);
-      }
-      break;
-    case 'fly':
-      if (turn % 4 === 0) {
-        // High, low, high: stand, jump, stand.
-        at('swarm', x + dir * 40);
-        at('chirr', x + dir * 40, 0.75);
-        at('swarm', x + dir * 40, 1.6);
-        if (rage > 1) at('chirr', x + dir * 40, 2.35);
-      } else if (turn % 4 === 1) {
-        at('dive', aim);
-        at('dive', aim + dir * 66, 0.4);
-        if (rage) at('dive', aim, 0.85);
-      } else if (turn % 4 === 2) {
-        for (let i = -2; i <= 2; i++) at('venom', aim + i * 54, Math.abs(i) * 0.22);
-        if (rage) for (const s of [-1, 1]) at('venom', aim + s * 27, 0.9);
-      } else {
-        for (const s of [-1, 1]) at('swarm', aim + s * 190, 0, -s);
-        if (rage) for (const s of [-1, 1]) at('chirr', aim + s * 190, 0.9, -s);
-      }
-      break;
-    case 'centipede':
-      if (turn % 4 === 0) {
-        // Legs come up on both sides and close in; the middle is let alone till last.
-        for (let i = 4; i >= 1; i--) for (const s of [-1, 1]) at('legs', aim + s * i * 30, (4 - i) * 0.2);
-        at('legs', aim, 1.05);
-        if (rage) for (const s of [-1, 1]) at('legs', aim + s * 30, 1.5);
-      } else if (turn % 4 === 1) {
-        for (let i = 0; i < 3 + Math.min(2, rage); i++) at('venom', aim + dir * (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 50, i * 0.25);
-        if (rage > 1) at('grub', x + dir * 50, 1.1);
-      } else if (turn % 4 === 2) for (let i = 0; i < 2 + Math.min(2, rage); i++) at(i % 2 ? 'wisp' : 'skull', x + dir * 50, i * 0.8);
-      else {
-        for (let i = 0; i < 7; i++) at('legs', x + dir * (56 + i * 34), i * 0.11);
-        if (rage > 1) for (let i = 0; i < 7; i++) at('legs', x + dir * (73 + (6 - i) * 34), 1.25 + i * 0.11);
-      }
-      break;
-  }
-  return out;
-}
 
 /** One of the pit's throws at `aim`, between its walls. `n` varies it. */
 export function pitVolley(what: string, n: number, aim: number, left: number, right: number): RotStrike[] {
@@ -235,6 +152,12 @@ export class Vermin extends Rotten {
   protected to = 0;
   protected awake = false;
   private skit = 0;
+  /** Its last move was the leap, so next it comes on its legs; whether it runs now, how far (px), and the rest it owes (s) (T-150). */
+  private sprang = false;
+  private chained = 0;
+  private going = false;
+  private ran = 0;
+  private owed = 0;
 
   constructor(kind: VerminKind, x: number, y: number, rng: Rng) {
     super(x, y, rng, VERMIN[kind].hp, 'dormant');
@@ -323,7 +246,16 @@ export class Vermin extends Rotten {
       case 'cast':
         this.beat(w);
         if (this.t >= this.length) {
+          // One upon another, as many as the ring's wrath asks.
+          const chain = this.marks.length ? 0 : WRATH[this.wrath]!.chain;
           this.marks = [];
+          if (this.chained + 1 < chain) {
+            // It keeps its place until the air is clear enough for the next.
+            if (!this.arts!.clearFor(this)) return;
+            this.chained++;
+            return this.attack(w, aim);
+          }
+          this.chained = 0;
           this.set('recover');
         }
         return;
@@ -332,7 +264,18 @@ export class Vermin extends Rotten {
         return;
       case 'recover':
         this.facing = aim < this.x ? -1 : 1;
-        if (this.t >= d.rest * TIMING.rageRest ** this.rage) this.setOff(w, aim);
+        {
+          const rest = d.rest * TIMING.rageRest ** this.rage * WRATH[this.wrath]!.rest;
+          if (this.sprang && gaitOf(this.kind)) {
+            if (this.t < rest * HUNT.spent) return;
+            this.owed = rest * (1 - HUNT.spent);
+            this.going = false;
+            this.set('hunt');
+          } else if (this.t >= rest) this.setOff(w, aim);
+        }
+        return;
+      case 'hunt':
+        this.hunt(dt, w, aim);
         return;
       default:
         this.facing = aim < this.x ? -1 : 1;
@@ -340,7 +283,26 @@ export class Vermin extends Rotten {
     }
   }
 
-  /** Not in the middle of a leap or a run, so it may stop to rage. */
+  /** On its legs, straight at you, and then a volley from close by. */
+  private hunt(dt: number, w: World, aim: number): void {
+    const g = gaitOf(this.kind)!;
+    const [l, r] = this.ring as [number, number];
+    const half = TIMING.margin + VERMIN[this.kind].width / 2;
+    this.facing = aim < this.x ? -1 : 1;
+    const step = (g.speed + g.rage * this.rage) * dt;
+    const to = Math.max(l + half, Math.min(r - half, this.x + this.facing * step));
+    this.going = chases(g, Math.abs(aim - this.x), this.going) && Math.abs(to - this.x) > step * 0.5;
+    if (this.going) {
+      this.x = to;
+      footfall(w, g, this.ran, this.ran + step, this.x, this.y, this.facing);
+      this.ran += step;
+    }
+    if (this.t < this.owed || (this.going && this.t < this.owed + g.time) || !this.arts!.clearFor(this)) return;
+    this.going = false;
+    this.attack(w, aim);
+  }
+
+  /** Not in the middle of a leap, so it may stop to rage. */
   protected get grounded(): boolean {
     return this.state !== 'go';
   }
@@ -353,6 +315,7 @@ export class Vermin extends Rotten {
     // The fly lands on the far side half the time, so nobody owns a corner.
     const s = this.turn % 2 && this.kind === 'fly' ? -side : side;
     const land = d.go.doom ? aim : aim + s * d.stand;
+    this.sprang = true;
     this.from = this.x;
     this.to = Math.max(l + TIMING.margin + d.width / 2, Math.min(r - TIMING.margin - d.width / 2, land));
     if (!d.go.arc) this.to = this.x + Math.sign(this.to - this.x) * Math.min(84 + this.rage * 24, Math.abs(this.to - this.x));
@@ -384,9 +347,13 @@ export class Vermin extends Rotten {
   }
 
   protected attack(w: World, aim: number): void {
-    const d = VERMIN[this.kind];
+    this.sprang = false;
     this.facing = aim < this.x ? -1 : 1;
-    this.open(verminVolley(this.kind, this.turn++, this.rage, this.x, aim, this.facing), d.tell * TIMING.rageTell ** this.rage);
+    this.turn++;
+    this.marks = [];
+    const art = this.arts!.perform(this, w, aim);
+    this.tell = art.tell;
+    this.length = art.length;
     this.set('tell');
     w.sfx(this.kind === 'cricket' ? 'chirr' : this.kind === 'maggot' ? 'squelch' : 'hiss');
   }
@@ -440,7 +407,9 @@ export class Vermin extends Rotten {
       g.scale(this.facing, 1);
       if (this.flash > 0) g.globalAlpha = 0.6;
       if (this.dead && this.t > TIMING.death - 0.5) g.globalAlpha = Math.max(0, (TIMING.death - this.t) / 0.5);
-      g.drawImage(bodies, (f % C.cols) * C.w, (VERMIN[this.kind].row * 2 + Math.floor(f / C.cols)) * C.h, C.w, C.h, -C.x, -C.y, C.w, C.h);
+      const gait = gaitOf(this.kind);
+      if (this.state === 'hunt' && this.going && gait && runs) g.drawImage(runs, runFrame(gait, this.ran) * C.w, gait.row * C.h, C.w, C.h, -C.x, -C.y, C.w, C.h);
+      else g.drawImage(bodies, (f % C.cols) * C.w, (VERMIN[this.kind].row * 2 + Math.floor(f / C.cols)) * C.h, C.w, C.h, -C.x, -C.y, C.w, C.h);
       g.restore();
     }
     this.drawMarks(r, camX, camY);
