@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { createFrame,createFx,composite,fit,sparkle } from '../../pixelfx/src/core/index.js';
 import { Pixmap,hex } from './lib/pixmap.ts';
 import { encodePNG } from './lib/png.ts';
+import { RUN_FRAMES,gait,joint } from '../src/game/world/gait.ts';
 import { RITES,RITE_KEYS } from '../src/game/data/dreads.ts';
 
 const sheet=new Pixmap(1344,1056);
@@ -14,10 +15,12 @@ const ramps=[
 ];
 const round=Math.round, sin=Math.sin,cos=Math.cos;
 const out=hex('#080711'),bone=hex('#ecdfb8'),shadow=hex('#7a5653'),ivory=hex('#fffbdd');
-for(let row=0;row<4;row++)for(let f=0;f<12;f++){
+/** One picture of a hunter; `run` is the moment of its stride, or -1 when it is not running. */
+function hunter(row,f,run=-1){
   const img=new Pixmap(112,88);
   const [dark,low,mid,high,fire,hot]=ramps[row].map(c=>hex(c));
-  const a=f*1.57,bob=round(sin(a)*2),wind=f>=4&&f<=7?(f-3)/4:0;
+  const running=run>=0;
+  const a=running?run*Math.PI*2:f*1.57,bob=round(sin(a)*2),wind=f>=4&&f<=7?(f-3)/4:0;
   const strike=f===8||f===9, fallen=f===11, tired=f===10;
   const lift=round((fallen?19:tired?8:wind*-6)+(f<4?bob:0));
   const line=(x,y,u,v,c)=>img.line(56+round(x),84+round(y),56+round(u),84+round(v),c);
@@ -61,7 +64,14 @@ for(let row=0;row<4;row++)for(let f=0;f<12;f++){
   }
   if(row===0){
     const y=-29+lift;
-    for(let i=0;i<4;i++){
+    if(running) for(const i of [1,3,0,2]){
+      // A gallop: the hind pair drives, the fore pair catches, and for a moment nothing touches the ground.
+      const far=i%2===1,fore=i>1,x=[-20,-14,13,18][i];
+      const [gx,gy]=gait(run+[0,.12,.5,.62][i],18,11,.36);
+      const X=x+gx+(fore?5:-3),Y=-3+gy,[kx,ky]=joint(x,y+3,X,Y,16,17,fore?1:-1);
+      limb(x,y+2,kx,ky,3,dark,far?low:mid);limb(kx,ky,X,Y,1,far?dark:shadow,far?shadow:bone);
+      dot(X,Y+1,2,out);line(X,Y-1,X+3,Y+2,far?mid:high);
+    }else for(let i=0;i<4;i++){
       const x=[-21,-9,12,20][i],k=i%2?1:-1;
       const foot=x+k*(strike?14:6);
       limb(x,y,x-k*4,y/2,3,dark,mid);limb(x-k*4,y/2,foot,-3,1,shadow,bone);
@@ -72,7 +82,7 @@ for(let row=0;row<4;row++)for(let f=0;f<12;f++){
       line(i,y-7,i+3,y-17+sin(i)*3,mid);
       limb(i,y-6,i+4,y+4,1,shadow,bone);line(i+4,y+4,i+2,y+8,fire);
     }
-    const x=strike?34:22,Y=y-13+(strike?11:0);
+    const x=strike?34:running?29:22,Y=y-13+(strike?11:running?4+round(cos(a)*2):0);
     limb(13,y,x,Y,7,low,mid);
     // Splintered bone rack. Keep the tines forked even at the low head pose.
     for(const s of [-1,1]){
@@ -129,8 +139,9 @@ for(let row=0;row<4;row++)for(let f=0;f<12;f++){
     const y=-31+lift+(strike?5:0);
     for(const s of [-1,1]) {
       for(let i=0;i<4;i++){
-        const x=s*(17+i*8),Y=-10-i*6+sin(a+i)*3;
-        limb(0,y+7,x,Y,3,dark,mid);limb(x,Y,x+s*6,-2,2,low,high);
+        const [gx,gy]=running?gait(run+(i%2)*.5+(s>0?.25:0),6,11,.5):[0,0];
+        const x=s*(17+i*8)+gx*.45,Y=-10-i*6+sin(a+i)*3+gy*.6;
+        limb(0,y+7,x,Y,3,dark,mid);limb(x,Y,x+s*6+gx*.55,-2+gy,2,low,high);
         line(x,Y,x+s*7,Y-10,fire);
       }
       barbs(s*17,y,s*4,-6,4,s);
@@ -172,8 +183,13 @@ for(let row=0;row<4;row++)for(let f=0;f<12;f++){
     eye(0,y-7,4);
     for(let j=-2;j<=2;j++)line(j*4,y+5,j*4+1,y+16+sin(j+a)*3,mid);
   }
-  sheet.blit(img,f*112,row*88);
+  return img;
 }
+for(let row=0;row<4;row++)for(let f=0;f<12;f++)sheet.blit(hunter(row,f),f*112,row*88);
+// The two that have legs, running (T-150).
+const runs=new Pixmap(RUN_FRAMES*112,2*88);
+for(const [k,row] of [0,2].entries())for(let f=0;f<RUN_FRAMES;f++)runs.blit(hunter(row,0,f/RUN_FRAMES),f*112,k*88);
+writeFileSync(new URL('../src/game/world/dreads-run.png',import.meta.url),encodePNG(runs));
 
 // Rasterise each independently authored PixelFX frame at native game resolution.
 function fx(w,h,x,y,title,draw) {
