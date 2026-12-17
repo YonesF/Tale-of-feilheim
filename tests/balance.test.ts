@@ -241,7 +241,7 @@ test('Feilheim foes, Guardian and drops tables match the original values and are
     riseDuration: 1.5,
     dyingDuration: 1.7,
     idleDuration: 0.48,
-    walk: { speedP1: 34, speedP2: 46, stopRange: 66, maxDuration: 1.6 },
+    walk: { speedP1: 110, speedP2: 132, stopRange: 66, maxDuration: 1.6, step: 0.26 },
     ai: {
       chargeRange: 120,
       chargeChanceAtRange: 0.38,
@@ -482,7 +482,8 @@ test('Aurelheim foes, King Aldric and combat-hazard tables match the original va
     body: { width: 20, height: 46, hurtInsetTop: 4 },
     phase2: { tempoMultiplier: 0.82, shiftDuration: 1.15 },
     idleDuration: 0.62,
-    walk: { speedP1: 38, speedP2: 48, stopRange: 62, maxDuration: 1.35, approachSpeed: 38, approachStopDist: 34 },
+    walk: { speedP1: 108, speedP2: 128, stopRange: 62, maxDuration: 1.35, approachSpeed: 38, approachStopDist: 34 },
+    sand: { tempo: 0.72, haste: 1.3 },
     ai: { slashRange: 76, dominionRangeMin: 54, wardHpDropThreshold: 4, maxConsecutiveRepeats: 2 },
     defence: { wardHits: 1, wardDuration: 1.15, aegisShoveForce: 80 },
     slash: {
