@@ -38,6 +38,9 @@ export class Singer extends Foe {
   override get isBoss() {
     return this.kind === 'maera';
   }
+  override get brawls() {
+    return this.isBoss;
+  }
   wake() {
     this.set('wake');
   }
@@ -173,6 +176,7 @@ export class Singer extends Foe {
           walk(D.stride);
           return;
         }
+        if (this.isBoss && !this.unhurried) return;
         this.target = vent ? this.x : px;
         const phrase = this.second ? D.lastPhrase : D.firstPhrase;
         this.move = this.isBoss ? phrase[this.pattern++ % phrase.length] : this.kind === 'skiff' ? 'rush' : 'pillar';
