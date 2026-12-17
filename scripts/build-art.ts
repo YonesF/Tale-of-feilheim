@@ -167,7 +167,7 @@ slashFrames().forEach((f, i) => add(`fx.slash.${i}`, f));
 shockFrames().forEach((f, i) => add(`fx.shock.${i}`, f));
 const bestiary = { skel: skeletonFrames(), crow: crowFrames(), guard: guardianFrames() };
 for (const [who, anims] of Object.entries(bestiary))
-  for (const [anim, frames] of Object.entries(anims)) frames.forEach((f, i) => add(`${who}.${anim}.${i}`, f));
+  for (const [anim, frames] of Object.entries(anims)) if (anim !== 'run') frames.forEach((f, i) => add(`${who}.${anim}.${i}`, f));
 for (const [name, img] of Object.entries(cryptTiles())) add(`tile.${name}`, img);
 for (const [name, frames] of Object.entries(adventureProps())) frames.forEach((f, i) => add(`prop.${name}.${i}`, f));
 const relicArt = relicIcons();
@@ -207,6 +207,8 @@ for (const id of Object.keys(CASTS)) {
 }
 // Append keeper rewards here so they don't displace any original sprite.
 for (const id of Object.keys(SEAL_RELICS)) skillFx.push({name:'relic.' + id, img:relicArt[id]});
+// The Guardian's run (T-150) comes last of all, for the same reason.
+bestiary.guard.run!.forEach((f, i) => skillFx.push({ name: `guard.run.${i}`, img: f }));
 let fxX = 0;
 let fxY = stallY + STALL_H + 1;
 let fxRowH = 0;
@@ -258,7 +260,9 @@ for (const [who, anims] of Object.entries(auActors))
 for (const [name, frs] of Object.entries(aurelheimFx())) frs.forEach((f, i) => addAu(`${name}.${i}`, f));
 
 const AU_ATLAS_W = 512;
-auSprites.sort((a, b) => b.img.h - a.img.h || b.img.w - a.img.w);
+// King Aldric's run (T-150) is packed after everything else, so no older frame moves.
+const late = (name: string) => Number(name.startsWith('aldric.run.'));
+auSprites.sort((a, b) => late(a.name) - late(b.name) || b.img.h - a.img.h || b.img.w - a.img.w);
 const auFrames: Record<string, [number, number, number, number]> = {};
 let acx = 0;
 let acy = 0;
