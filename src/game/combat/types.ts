@@ -47,5 +47,7 @@ export interface World {
   spawnBeam?(x: number, y: number, delay: number, crimson?: boolean): void;
   spawnRune?(x: number, y: number, delay: number, crimson?: boolean): void;
   spawnSlash?(x: number, y: number, dir: number, crimson?: boolean): void;
+  /** A boss begins one of its arts (T-151): every game in the room is told. */
+  art?(call: readonly (string | number)[]): void;
   bark?(x: number, y: number, text: string): void;
 }
