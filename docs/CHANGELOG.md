@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-17 · The bosses' arts (T-151, D-128)
+
+- Every boss has [abilities of its own](features/T-151-boss-arts.md): webs, poison, hooks, black holes, walls of sound, 97 in all. They can web, poison, freeze, silence, blind or madden you.
+- The Colosseum is much harder, ring by ring, and King Aldric is its last and strongest bout.
+- Fixed: in the Colosseum King Aldric turned nearly every blow aside and never fell properly.
+
+## 2026-12-17 · Bosses that run (T-150, D-127)
+
+- Bosses with legs now [sprint at you](features/T-150-running-bosses.md), and their legs really move. Those without legs glide faster.
+- Fixed: the Screaming Cricket and the Widow of Hooks hardly ever used their other attacks. The Colosseum's wardens no longer lose sight of you.
+
 ## 2026-12-16 · The cards redrawn (T-149)
 
 - The Colosseum's cards are black and gold playing cards now, each with one of the game's creatures on it, its bonus in the corners and in words below. What the cards do has not changed.
