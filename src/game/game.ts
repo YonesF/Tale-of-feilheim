@@ -108,6 +108,11 @@ import { drawOther, TINTS } from './net/others.ts';
 import { inTest } from './net/places.ts';
 import type { Room } from './net/room.ts';
 import { VERMIN_FOES, setVerminArt, Centipede, type Pit } from './combat/vermin.ts';
+import { floorOf, type ArtCall } from './combat/arts.ts';
+import { KITS } from './combat/kits.ts';
+import { AILS } from './data/arts.ts';
+import { Ails } from './systems/ails.ts';
+import { drawAils, drawArts, lightArts } from './world/arts-art.ts';
 import { setStage } from './combat/sorenna.ts';
 import { setHall } from './combat/vesper.ts';
 import { blow, BOUTS, COLOSSEUM, COL_FLAGS, RINGS } from './data/colosseum.ts';
@@ -217,6 +222,8 @@ export class Game {
   private transitioning = false;
   private fadeColor = '#050609';
   private auProjectiles: AuProjectile[] = [];
+  /** What the bosses' arts have left on the wanderer (T-151). */
+  private readonly ails = new Ails();
   private auBeams: AuBeam[] = [];
   private auRunes: AuRuneZone[] = [];
   private auSlashes: AuSlashArc[] = [];
@@ -323,9 +330,10 @@ export class Game {
       hasRelic: (id) => this.has(id),
       hasWindBlessing: () => this.blessing === 'wind',
       lean: () => this.lean,
-      skill: () => this.skillId,
-      skill2: () => this.skill2Id,
+      skill: () => (this.ails.has('hush') ? null : this.skillId),
+      skill2: () => (this.ails.has('hush') ? null : this.skill2Id),
       mods: () => this.mods,
+      hinder: () => (this.ails.speed < 1 || this.ails.jump < 1 || this.ails.has('slip') ? { speed: this.ails.speed, jump: this.ails.jump, slip: this.ails.has('slip') } : null),
       onTriedSkill: () => {
         this.tried.skill = true;
       },
@@ -598,9 +606,15 @@ export class Game {
         },
         drawOthers: (camX: number, camY: number) => {
           for (const o of game.together?.company ?? []) drawOther(game.r, game.art, o, camX, camY);
+          for (const f of game.foes) if (f.arts?.shots.length) drawArts(game.r.ctx, f.arts, camX, camY, game.time, game.r.w);
+        },
+        drawAils: (camX: number, camY: number) => {
+          const p = game.player;
+          drawAils(game.r.ctx, game.ails.list, p.x + p.w / 2 - camX, p.y - camY, game.time, game.r.w, game.r.h);
         },
         otherLights: (lights: Array<[number, number, number, number]>) => {
           for (const o of game.together?.company ?? []) lights.push([o.body.x + 5, o.body.y + 10, 74, 0.9]);
+          for (const f of game.foes) if (f.arts?.shots.length) lightArts(f.arts, lights);
         },
         get uiBusy() {
           return game.ui.busy;
@@ -754,6 +768,9 @@ export class Game {
         if (!this.au) return;
         this.together?.sure('au', 'r', x, y, delay, crimson);
         this.auRunes.push({ x, y, t: 0, delay, activeDur: this.au.combat.rune.activeDuration, crimson: Boolean(crimson), fired: false, done: false });
+      },
+      art: (call) => {
+        this.together?.sure('art', ...call);
       },
       spawnSlash: (x, y, dir, crimson) => this.auSlashes.push({ x, y, dir, t: 0, crimson: Boolean(crimson) }),
       bark: (x, y, text) => this.auBarks.push({ x, y, text, t: 0, maxT: 2.6 }),
@@ -966,6 +983,13 @@ export class Game {
         } else if (a === 'b') this.api.spawnBeam!(n(b), n(c), n(d, 9), f === true);
         else if (a === 'r') this.api.spawnRune!(n(b), n(c), n(d, 9), f === true);
         return;
+      case 'art': {
+        // A boss begins one of its arts in its keeper's game: the same shots fly here.
+        const call = e.slice(1).map((v, i) => (i ? n(v) : s(v))) as unknown as ArtCall;
+        const foe = this.foes.filter((q) => q.kind === call[0] && !q.dead).sort((q, o) => Math.abs(q.x - call[2]) - Math.abs(o.x - call[2]))[0];
+        if (call.length === 11 && KITS[call[0]] && foe?.arts) foe.arts.open(call, floorOf(this.api, call[3]));
+        return;
+      }
       case 'ordeal-won':
         return this.grantXp({ kind: 'discovery', what: 'ordeal' });
     }
@@ -1459,9 +1483,10 @@ export class Game {
     return (this.verminArt ??= Promise.all([
       image(new URL('./world/vermin.png', import.meta.url).href),
       image(new URL('./world/rot-fx.png', import.meta.url).href),
+      image(new URL('./world/vermin-run.png', import.meta.url).href),
       this.preloadAurelheim(),
       image(boonSheet()),
-    ]).then(([a, b]) => setVerminArt(a, b)).catch((err: unknown) => {
+    ]).then(([a, b, c]) => setVerminArt(a, b, c)).catch((err: unknown) => {
       this.verminArt = null;
       throw err;
     }));
@@ -1489,6 +1514,7 @@ export class Game {
     this.auSlashes = [];
     this.bossArena.clearBossAndShocks();
     boss.facing = -1;
+    boss.wrath = 1 + BOUTS[bout]!.ring;
     if ('loose' in boss) boss.loose = true;
     if (kind === 'aldric') {
       const king = boss as KingAldric;
@@ -1533,6 +1559,7 @@ export class Game {
 
   /** On your feet again, whole. */
   private revive(): void {
+    this.ails.clear();
     this.combat.dying = null;
     this.combat.inv = 1;
     this.combat.hp = this.maxHp;
@@ -1805,6 +1832,7 @@ export class Game {
         if (shrine) shrine.lit = true;
       }
       this.combat.clearOnEnter();
+      this.ails.clear();
       this.defeatSeq = null;
       this.pc.clearActionsOnEnter();
       this.skills.clear();
@@ -2409,9 +2437,54 @@ export class Game {
   }
 
   /** What a foe's touch costs: its own, or what the bout says (T-146) (hearts). */
-  private harm(f: Foe): number {
-    return this.area.id === 'colosseum' && this.colosseum.running ? blow(this.colosseum.bout, f.damage) : f.damage;
+  private harm(f: Foe, damage = f.damage): number {
+    return this.area.id === 'colosseum' && this.colosseum.running ? blow(this.colosseum.bout, damage) : damage;
   }
+
+  /** A boss's arts in this game (T-151): they fly, and take what they touch of this game's wanderer. */
+  private suffer(f: Foe, dt: number): void {
+    const arms = f.arts;
+    if (!arms?.shots.length) return;
+    if (f.dead) return arms.clear();
+    const p = this.player;
+    const px = p.x + p.w / 2;
+    const live = arms.shots.filter((s) => s.age < 0).length;
+    arms.step(dt, px, p.y + p.h / 2);
+    if (arms.shots.filter((s) => s.age < 0).length < live && this.time - this.artHeard > 0.14) {
+      this.artHeard = this.time;
+      sfx(arms.kit.voice);
+      this.feel.shake(0.07);
+    }
+    if (!this.playerActive() || this.traps.returning) return;
+    const safe = !this.combat.vulnerable;
+    for (const hit of arms.touch(this.combat.hurtBox(), this.pc.facing, f.x, safe)) {
+      if (hit.drag) {
+        // The ground itself seems to go; a dash is free of it.
+        if (this.pc.dash) continue;
+        const step = Math.sign(hit.from - px) * hit.drag * dt;
+        if (Math.abs(hit.from - px) > 3 && !this.grid.solidAt(step > 0 ? p.x + p.w + step : p.x + step, p.y + p.h - 6) && !this.grid.solidAt(step > 0 ? p.x + p.w + step : p.x + step, p.y + 3)) p.x += step;
+        continue;
+      }
+      if (hit.dmg) {
+        const hp = this.combat.hp;
+        const ward = this.combat.ward;
+        this.combat.hurtPlayer(this.harm(f, hit.dmg), hit.from);
+        // Turned aside: nothing of it takes hold.
+        if (this.combat.hp === hp && this.combat.ward === ward) break;
+      }
+      if (hit.ail && this.ails.take(hit.ail) && this.time - this.ailTold > 0.4) {
+        this.ailTold = this.time;
+        sfx(hit.ail === 'web' || hit.ail === 'mire' || hit.ail === 'poison' ? 'squelch' : hit.ail === 'stone' || hit.ail === 'chill' ? 'crumble' : hit.ail === 'burn' ? 'kindle' : 'undertow');
+      }
+      if (hit.pull) {
+        p.vx = Math.sign(f.x - px) * hit.pull;
+        p.vy = -90;
+      }
+      if (hit.dmg) break;
+    }
+  }
+  private artHeard = 0;
+  private ailTold = 0;
 
   /** Stops the world under a panel. Online it is everyone's, so it goes on (T-143). */
   private hold(): void {
@@ -3796,7 +3869,7 @@ export class Game {
       this.transitioning ||
       Boolean(this.defeatSeq) ||
       Boolean(this.combat.dying);
-    const stunned = this.combat.hurtT > 0 || this.combat.shoveT > 0;
+    const stunned = this.combat.hurtT > 0 || this.combat.shoveT > 0 || this.ails.has('stone');
     // Find the nearest interactable before handling input.
     this.near = null;
     if (!locked && !this.pc.atk && !this.pc.dash && !this.pc.skill) {
@@ -3836,6 +3909,8 @@ export class Game {
       if (this.tip.t <= 0 || this.tip.done()) this.tip = null;
       else if (!hint && !locked) hint = tipText(this.tip.id, this.promptDevice);
     }
+    const ail = hint ? undefined : this.ails.list[0]?.[0];
+    if (ail) hint = `${AILS[ail].name}${ail === 'web' || ail === 'mire' || ail === 'chill' ? ' · dash to tear free' : ''}`;
     this.ui.setHint(hint);
 
     // Player control
@@ -3843,6 +3918,8 @@ export class Game {
     if (!locked && !stunned) {
       if (inp.isDown('left')) move -= 1;
       if (inp.isDown('right')) move += 1;
+      // Maddened: left is right.
+      if (this.ails.has('mad')) move = -move;
       const wantsInteract = inp.wasPressed('interact') || (inp.wasPressed('up') && this.near);
       if (wantsInteract && this.near) {
         inp.consume('interact');
@@ -3923,6 +4000,10 @@ export class Game {
     tg?.update(sdt);
     this.updateColosseum(sdt);
     this.updateParty(dt);
+    for (const f of this.foes) this.suffer(f, sdt);
+    const worn = this.ails.update(sdt);
+    for (let i = 0; i < worn; i++) this.combat.wither();
+    if (this.pc.dash) this.ails.dashed();
     if (tg && !tg.keeps) {
       for (const f of this.foes)
         if (f.stunT <= 0 && !f.dead && (Math.abs(f.x - p.x) < 420 || this.area.id === 'colosseum') && touches(f, this.combat.hurtBox())) this.combat.hurtPlayer(this.harm(f), f.x);
@@ -3941,6 +4022,7 @@ export class Game {
       this.actor = f;
       this.aim = tg?.quarry(f, p, this.playerActive()) ?? null;
       f.update(sdt, this.api);
+      if (f.arts && f.rages) f.arts.conduct(f, sdt, this.api, f.brawls);
       this.aim = null;
       this.actor = null;
       const hit = f.attackBox(this.combat.hurtBox());
