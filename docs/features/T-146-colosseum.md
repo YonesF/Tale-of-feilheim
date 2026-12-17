@@ -23,8 +23,8 @@ comes out in turn, each harder than the last, before a crowd of the kingdom's sk
 | The Outer Ring | 18–56 | 1 heart | Cellar Ghoul, Hollow Hart, Knife Behind You, Ninth King's Lantern, Moor King |
 | The Bone Ring | 68–130 | 1–2 | Headsman, Widow of Rime, Forgotten Guardian, Bone Colossus, Briar Maw |
 | The Drowned Ring | 150–245 | 2–3 | Cinder Wyrm, Maera, Eyeless Sun, Drowned Bride, Gallows King |
-| The Crowned Ring | 272–395 | 2–3 | Sorenna, Choir of Glass, Marrow Queen, King Aldric, Devoured God |
-| The Pit | 430–640 | 3–4 | Screaming Cricket, Widow of Hooks, Maggot Bishop, Lord of Flies, Thousand-Legged King |
+| The Crowned Ring | 272–395 | 2–3 | Sorenna, Choir of Glass, Marrow Queen, Devoured God, Screaming Cricket |
+| The Pit | 430–900 | 3–4 | Widow of Hooks, Maggot Bishop, Lord of Flies, Thousand-Legged King, King Aldric ([T-151](T-151-boss-arts.md)) |
 
 - **Staying power** is counted in points of damage; a beginner's swing is 1 (`vigor`, `data/colosseum.ts`). `strike()` divides a hit by the foe's
   `vigor`, which is 1 everywhere else, so a boss keeps its own phases and rages.
