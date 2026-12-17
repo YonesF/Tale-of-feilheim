@@ -163,7 +163,9 @@ export const ALDRIC = deepFreeze({
   /** Base idle pause before choosing the next action (s, scaled by tempo in Phase II). */
   idleDuration: 0.62,
   /** Walk speeds, engagement stop range and cinematic defeat approach (px/s, px, s). */
-  walk: { speedP1: 38, speedP2: 48, stopRange: 62, maxDuration: 1.35, approachSpeed: 38, approachStopDist: 34 },
+  walk: { speedP1: 108, speedP2: 128, stopRange: 62, maxDuration: 1.35, approachSpeed: 38, approachStopDist: 34 },
+  /** On the sand of the Colosseum (T-151): the share of his wind-ups and rests he takes, and how much faster he runs. */
+  sand: { tempo: 0.72, haste: 1.3 },
   /** Attack selection distance thresholds and repeat cap (px, HP, count). */
   ai: { slashRange: 76, dominionRangeMin: 54, wardHpDropThreshold: 4, maxConsecutiveRepeats: 2 },
   /** Divine Protection ward and Radiant Aegis deflection (hits, s, px/s). */
