@@ -6,6 +6,7 @@ import { Pixmap, hex, mix, bayer } from './lib/pixmap.ts';
 import { encodePNG } from './lib/png.ts';
 import { Clay, ramp, grain } from './lib/sculpt.mjs';
 import { bakeDooms } from './lib/doom-fx.mjs';
+import { RUN_FRAMES, gait, joint } from '../src/game/world/gait.ts';
 import { HORRORS, HORROR_KINDS, HORROR_SHEET as S, DOOM_KEYS } from '../src/game/data/horrors.ts';
 
 const { sin, cos, PI, abs, max, min, round, floor, hypot, sqrt, atan2 } = Math;
@@ -37,6 +38,9 @@ function pose(f) {
     tired: f === 13 ? 1 : 0, roar: f === 14 ? 1 : 0, dead: f >= 15 && f < 20 ? (f - 14) / 5 : 0,
   };
 }
+
+/** Running: bent into it, arms out for whoever is ahead. `u` is the moment of the stride. */
+const running = (u) => ({ a: u * 2 * PI, breath: sin(u * 4 * PI), wind: 0, hit: 0.42, tired: 0, roar: 0.15, dead: 0, run: true, u });
 
 function hand(m, x, y, dir, spread, len, r, curl = 0, thick = 1) {
   for (let i = -2; i <= 2; i++) {
@@ -116,7 +120,15 @@ const ART = {
   gallows(m, p) {
     const lift = p.wind * -5 + p.hit * 10 + p.tired * 10, Y = -80 + lift + p.breath, lean = p.hit * 11 - p.wind * 7, W = (t) => sin(p.a + t);
     const tip = lean * 0.012 + p.breath * 0.012, beamY = (x) => Y - 18 + x * tip;
-    for (const s of [-1, 1]) m.tube([[s * 6, Y + 38, 5], [s * 13 + p.hit * s * 5, Y + 58 - lift * 0.4, 3.2], [s * 11 + p.hit * s * 9, -4, 2.4], [s * 18 + p.hit * s * 9, -1, 1.8]], BONE, { bias: -0.15 });
+    if (p.run) {
+      // His cloak streams out behind him, and under it the long bare legs go.
+      m.cloth(Y - 10, -24, (v) => -17 - v * 40 + W(v * 5) * 4 * v + lean * (1 - v), (v) => 15 - v * 20 + W(v * 5 + 1) * 3 * v + lean * (1 - v), RAG, { folds: 6, phase: p.a, torn: 0.55, seed: 12, deep: 0.95 });
+      for (const s of [-1, 1]) {
+        const [gx, gy] = gait(p.u + (s < 0 ? 0.5 : 0), 27, 19, 0.4), x = lean * 0.4 + s * 5, y = Y + 38, fx = x + gx - 2, fy = -4 + gy, [kx, ky] = joint(x, y, fx, fy, 23, 23, 1);
+        m.tube([[x, y, 5], [kx, ky, 3.6], [fx, fy, 2.4], [fx + 8, fy + 3 + min(0, gx * 0.08), 1.6]], BONE, { bias: s < 0 ? -0.24 : -0.02, smooth: false });
+        m.orb(kx, ky, 4, 4, BONE, { bias: s < 0 ? -0.2 : 0.02 });
+      }
+    } else for (const s of [-1, 1]) m.tube([[s * 6, Y + 38, 5], [s * 13 + p.hit * s * 5, Y + 58 - lift * 0.4, 3.2], [s * 11 + p.hit * s * 9, -4, 2.4], [s * 18 + p.hit * s * 9, -1, 1.8]], BONE, { bias: -0.15 });
     // The dead he wears: three on ropes, and a cage.
     for (const [x, len, kind] of [[-62, 24, 0], [-42, 36, 1], [47, 26, 2], [64, 34, 0]]) {
       const sw = W(x) * 3.5 - p.hit * 8 + p.wind * 5, X = x + lean, y0 = beamY(X);
@@ -133,11 +145,11 @@ const ART = {
       }
     }
     // A cloak of hangman's hoods and old banners.
-    m.cloth(Y - 10, -8, (v) => -17 - v * 19 + W(v * 4) * 3 * v + lean * (1 - v), (v) => 17 + v * 15 + W(v * 4 + 1) * 3 * v + lean * (1 - v), RAG, { folds: 6, phase: p.a * 0.5, torn: 0.55, seed: 12, deep: 0.95 });
+    if (!p.run) m.cloth(Y - 10, -8, (v) => -17 - v * 19 + W(v * 4) * 3 * v + lean * (1 - v), (v) => 17 + v * 15 + W(v * 4 + 1) * 3 * v + lean * (1 - v), RAG, { folds: 6, phase: p.a * 0.5, torn: 0.55, seed: 12, deep: 0.95 });
     m.tube([[lean * 0.4, Y + 40, 8], [lean * 0.7, Y + 20, 7], [lean, Y + 2, 13], [lean, Y - 9, 12]], BONE, { bias: -0.28 });
     m.pit(lean * 0.8, Y + 11, 8, 13, hex('#160609')); m.ember(lean * 0.8, Y + 10, 3 + p.wind * 1.5);
     for (let i = 0; i < 7; i++) for (const s of [-1, 1]) m.tube([[lean * 0.85 + s * 1.5, Y - 3 + i * 4.6, 1.3], [lean * 0.85 + s * (12.5 - i * 0.6), Y - 1 + i * 4.6, 1.5], [lean * 0.85 + s * (5.5 - i * 0.2), Y + 6 + i * 4.4, 0.7]], BONE, { tex: 0.04 });
-    m.cloth(Y + 34, Y + 66, (v) => -9 - v * 7 + lean * 0.4, (v) => 9 + v * 7 + lean * 0.4, SACK, { folds: 3, torn: 0.7, seed: 5, bias: -0.16 });
+    m.cloth(Y + 34, Y + (p.run ? 50 : 66), (v) => -9 - v * 7 + lean * 0.4, (v) => 9 + v * 7 + lean * 0.4, SACK, { folds: 3, torn: 0.7, seed: 5, bias: -0.16 });
     // The scaffold across his shoulders, his first arms nailed along it.
     m.tube([[-70 + lean, beamY(-70), 4.2], [70 + lean, beamY(70), 4.2]], WOOD, { tex: 0.3, smooth: false });
     for (let x = -66; x < 68; x += 9) m.ink(x + lean, beamY(x) - 1 + (x % 2), x + lean + 6, beamY(x) - 1, WOOD[1]);
@@ -235,12 +247,12 @@ const ART = {
     const Y = -38 - p.wind * 7 + p.hit * 7 + p.tired * 9 - p.breath * 1.5, W = (t) => sin(p.a + t), lean = p.hit * 12 - p.wind * 9;
     const leg = (s, i, back) => {
       const reach = [30, 45, 58, 70][i], step = W(i * 1.7 + (s > 0 ? PI : 0)) * 3, rear = p.wind * (i < 2 && s > 0 ? 22 : 2);
-      const fx = s * reach + step + p.hit * (s > 0 ? 8 : 0), knee = [-60, -66, -58, -44][i] - p.wind * 8 + p.tired * 12, foot = -1 - max(0, W(i * 1.7 + 1)) * 3 - rear;
-      const r = back ? 0.8 : 1, b = back ? -0.2 : 0;
-      m.tube([[s * 9 - 6, Y + 2, 3.4 * r], [s * reach * 0.55 - 4, knee + 14, 3 * r], [s * reach * 0.8, knee, 2.6 * r]], MARROW, { bias: b });
-      m.orb(s * reach * 0.8, knee, 3.8 * r, 3.8 * r, MARROW, { bias: b });
-      m.tube([[s * reach * 0.8, knee, 2.4 * r], [s * reach * 1.02, (knee + foot) * 0.5, 2 * r], [fx, foot, 0.5]], MARROW, { bias: b });
-      for (let k = 1; k < 5; k++) { const t = k / 5, x = s * reach * (0.8 + 0.22 * t), y = knee + (foot - knee) * t * 0.7; m.tube([[x, y, 1.1], [x + s * 6, y - 5, 0.4]], MARROW, { tex: 0, bias: b - 0.1 }); }
+      const fx0 = s * reach + (p.run ? 0 : step) + p.hit * (s > 0 ? 8 : 0), [gx, gy] = p.run ? gait(p.u + (i % 2) * 0.5 + (s > 0 ? 0.28 : 0), 16, 17, 0.5) : [0, 0], knee = [-60, -66, -58, -44][i] - p.wind * 8 + p.tired * 12 + gy * 0.5, foot = p.run ? -1 + gy : -1 - max(0, W(i * 1.7 + 1)) * 3 - rear;
+      const r = back ? 0.8 : 1, b = back ? -0.2 : 0, fx = fx0 + gx, kx = s * reach * 0.8 + gx * 0.45;
+      m.tube([[s * 9 - 6, Y + 2, 3.4 * r], [s * reach * 0.55 - 4 + gx * 0.2, knee + 14, 3 * r], [kx, knee, 2.6 * r]], MARROW, { bias: b });
+      m.orb(kx, knee, 3.8 * r, 3.8 * r, MARROW, { bias: b });
+      m.tube([[kx, knee, 2.4 * r], [s * reach * 1.02 + gx * 0.75, (knee + foot) * 0.5, 2 * r], [fx, foot, 0.5]], MARROW, { bias: b });
+      for (let k = 1; k < 5; k++) { const t = k / 5, x = s * reach * (0.8 + 0.22 * t) + gx * (0.45 + 0.4 * t), y = knee + (foot - knee) * t * 0.7; m.tube([[x, y, 1.1], [x + s * 6, y - 5, 0.4]], MARROW, { tex: 0, bias: b - 0.1 }); }
     };
     for (let i = 3; i >= 0; i--) for (const s of [-1, 1]) if (i % 2 || s < 0) leg(s, i, i % 2 === 1);
     // The brood-belly: a cage of ribs round something that still beats.
@@ -334,8 +346,8 @@ const ART = {
 };
 
 const RIM = { bride: '#9fe9e0', gallows: '#e0a079', choir: '#c9a4f2', marrow: '#ffd7cf', god: '#ff9c5a' };
-for (const [row, kind] of HORROR_KINDS.entries()) for (let f = 0; f < FRAMES; f++) {
-  const p = pose(f), m = new Clay(B.w, B.h, B.x, B.y, HORRORS[kind].color);
+function horror(row, kind, f, p) {
+  const m = new Clay(B.w, B.h, B.x, B.y, HORRORS[kind].color);
   m.dy = p.dead * p.dead * 22;
   ART[kind](m, p); m.rim(hex(RIM[kind]), 0.42);
   const img = m.p, glow = hex(HORRORS[kind].color);
@@ -348,7 +360,12 @@ for (const [row, kind] of HORROR_KINDS.entries()) for (let f = 0; f < FRAMES; f+
       if (n < k) img.put(x, y, 0); else if (n < k + 0.05) img.put(x, y, mix(glow, hex('#ffffff'), 0.4)); else img.put(x, y, mix(c, hex('#0a0710'), p.dead * 0.4));
     } else if (f >= 20 && !m.lit[y * B.w + x]) img.put(x, y, mix(c, hex('#0b0914'), 0.82));
   }
-  sheet.blit(img, (f % B.cols) * B.w, (row * 2 + floor(f / B.cols)) * B.h);
+  return img;
 }
+for (const [row, kind] of HORROR_KINDS.entries()) for (let f = 0; f < FRAMES; f++) sheet.blit(horror(row, kind, f, pose(f)), (f % B.cols) * B.w, (row * 2 + floor(f / B.cols)) * B.h);
+// The two that have legs, running (T-150).
+const runs = new Pixmap(RUN_FRAMES * B.w, 2 * B.h);
+for (const [k, kind] of ['gallows', 'marrow'].entries()) for (let f = 0; f < RUN_FRAMES; f++) runs.blit(horror(HORROR_KINDS.indexOf(kind), kind, 0, running(f / RUN_FRAMES)), f * B.w, k * B.h);
+writeFileSync(new URL('../src/game/world/horrors-run.png', import.meta.url), encodePNG(runs));
 bakeDooms(sheet, TOP);
 writeFileSync(process.argv[2] ?? new URL('../src/game/world/horrors.png', import.meta.url), encodePNG(sheet));
