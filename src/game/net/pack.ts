@@ -9,8 +9,8 @@ import type { Foe } from '../combat/foes.ts';
 type Plain = number | string | boolean | null | Plain[] | { [k: string]: Plain };
 export type Packed = { [k: string]: Plain };
 
-/** Never sent: the kind is sent apart, and these never change after birth. */
-const SKIP = new Set(['kind', 'maxHp', 'phase', 'home', 'origin', 'near']);
+/** Never sent: the kind is sent apart, these never change after birth, and a boss's arts are told of one by one (T-151). */
+const SKIP = new Set(['kind', 'maxHp', 'phase', 'home', 'origin', 'near', 'arsenal']);
 const NAME = /^[a-zA-Z_]\w*$/;
 
 const isPlain = (v: object): boolean => {
