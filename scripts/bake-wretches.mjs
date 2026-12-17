@@ -6,6 +6,7 @@ import { createFrame, createFx, composite, fit, sparkle } from '../../pixelfx/sr
 import { Pixmap, hex, mix } from './lib/pixmap.ts';
 import { encodePNG } from './lib/png.ts';
 import { Clay, ramp, grain } from './lib/sculpt.mjs';
+import { RUN_FRAMES, gait, joint } from '../src/game/world/gait.ts';
 import { BLOWS, BLOW_KEYS, isWarden, WRETCHES, WRETCH_KINDS, WRETCH_SHEET as S } from '../src/game/data/wretches.ts';
 
 const { sin, cos, PI, abs, max, min, round, floor, sqrt } = Math;
@@ -37,6 +38,13 @@ function pose(f) {
   const a = f < 4 ? (f / 4) * 2 * PI : 0;
   return { a, step: f < 4 ? sin(a) : 0, bob: f < 4 ? abs(cos(a)) : 0, wind: f >= 4 && f < 7 ? [0.45, 0.8, 1][f - 4] : 0, hit: f === 7 ? 1 : f === 8 ? 0.65 : 0, tired: f === 9 ? 1 : 0, dead: f >= 10 ? (f - 9) / 2 : 0 };
 }
+/** A warden running (T-150): bent forward, its legs at full stretch. `u` is the moment of the stride. */
+const running = (u) => ({ a: u * 2 * PI, step: sin(u * 2 * PI), bob: abs(cos(u * 2 * PI)) * 1.6, wind: 0, hit: 0.35, tired: 0, dead: 0, run: true, u });
+/** One running leg: hip, the foot's place at rest, its bones, its stride. */
+function legs(m, p, hip, at, bone, reach, lift, r, w, near, phase = near ? 0 : 0.5, bend = 1) {
+  const [gx, gy] = gait(p.u + phase, reach, lift, 0.4), fx = at[0] + gx, fy = at[1] + gy, [kx, ky] = joint(hip[0], hip[1], fx, fy, bone, bone, bend);
+  m.tube([[...hip, w[0]], [kx, ky, w[1]], [fx, fy, w[2]], [fx + 3.4, fy + 0.6, w[2] * 0.7]], r, { bias: near ? 0.04 : -0.2, smooth: false });
+}
 function claws(m, x, y, dir, len, r, n = 3, spread = 0.36) {
   for (let i = 0; i < n; i++) { const a = dir + (i - (n - 1) / 2) * spread; m.tube([[x, y, 1.1], [x + cos(a) * len * 0.6, y + sin(a) * len * 0.6, 0.8], [x + cos(a + 0.25) * len, y + sin(a + 0.25) * len, 0.35]], r, { tex: 0 }); }
 }
@@ -52,10 +60,11 @@ const ART = {
   // Starved long after it was buried: a spine, a ribcage, and hands that dug the way out.
   ghoul(m, p, big) {
     const Y = -13 + p.tired * 3 + p.hit * 2 - p.wind * 1.5 + p.bob * 0.8, L = p.hit * 7 - p.wind * 4;
-    for (const s of [-1, 1]) { const k = p.step * s * 5; m.tube([[-7 + L * 0.3, Y + 3, 2.8], [-9 + k, Y + 8, 2.2], [-6 + k * 1.3, -1, 1.5], [-3 + k * 1.3, -0.6, 1]], GREY, { bias: s < 0 ? -0.2 : -0.02 }); }
+    if (p.run) for (const s of [-1, 1]) legs(m, p, [-7 + L * 0.3, Y + 3], [-8, -1.4], 6.6, 8, 5.5, GREY, [2.8, 2.1, 1.4], s > 0, s > 0 ? 0 : 0.14, -1);
+    else for (const s of [-1, 1]) { const k = p.step * s * 5; m.tube([[-7 + L * 0.3, Y + 3, 2.8], [-9 + k, Y + 8, 2.2], [-6 + k * 1.3, -1, 1.5], [-3 + k * 1.3, -0.6, 1]], GREY, { bias: s < 0 ? -0.2 : -0.02 }); }
     m.tube([[-9 + L * 0.2, Y + 3, 3.4], [-4 + L * 0.5, Y - 5, 4.6], [4 + L, Y - 5, 4.2], [8 + L, Y - 4, 2.6]], GREY, { tex: 0.2 });
     for (let i = 0; i < 5; i++) { const x = -7 + i * 3 + L * 0.6; m.tube([[x, Y - 6 - sin(i * 0.8) * 3, 1.1], [x - 1.6, Y - 10 - sin(i * 0.8) * 3, 0.4]], BONE, { tex: 0 }); m.line(x + 1, Y - 4, x + 2, Y + 1, GREY[1]); }
-    for (const s of [-1, 1]) { const r = p.wind * 12, hx = 13 + L * 1.5 + s * 2 - p.step * s * 5 - p.wind * 8 + p.hit * 4, hy = -3 - r - (s > 0 ? p.wind * 4 : 0) + p.hit * 1; m.tube([[5 + L, Y - 3, 2.2], [9 + L - p.wind * 5, Y + 1 - r * 0.7, 1.6], [hx, hy, 1.2]], GREY, { bias: s < 0 ? -0.16 : 0.06 }); claws(m, hx, hy, p.wind ? -0.5 : 0.7, big ? 6.5 : 6, BONE); }
+    for (const s of [-1, 1]) { const [gx, gy] = p.run ? gait(p.u + (s > 0 ? 0.5 : 0.62), 9, 7, 0.4) : [0, 0], r = p.wind * 12, hx = p.run ? 12 + gx : 13 + L * 1.5 + s * 2 - p.step * s * 5 - p.wind * 8 + p.hit * 4, hy = -3 - r - (s > 0 ? p.wind * 4 : 0) + p.hit * 1 + gy; m.tube([[5 + L, Y - 3, 2.2], [9 + L - p.wind * 5, Y + 1 - r * 0.7, 1.6], [hx, hy, 1.2]], GREY, { bias: s < 0 ? -0.16 : 0.06 }); claws(m, hx, hy, p.wind ? -0.5 : 0.7, big ? 6.5 : 6, BONE); }
     face(m, 11 + L * 1.2, Y - 9 + p.tired * 3, big ? 0.92 : 0.88, GREY, 0.9 + p.wind * 0.4, p.wind * 2 + p.hit * 2.4, 0.16 - p.wind * 0.3);
     if (big) {
       // The Cellarer: an iron collar with the keys of every door it ate behind, and apples gone to stone.
@@ -83,13 +92,14 @@ const ART = {
   // The hangmen's hangman. The hood was sewn on; the cleaver was not.
   flayer(m, p, big) {
     const Y = -38 + p.tired * 5 + p.hit * 4 - p.wind * 2 + p.bob, L = p.hit * 6 - p.wind * 4;
-    for (const s of [-1, 1]) { const k = p.step * s * 5; m.tube([[s * 4, Y + 20, 4.6], [s * 5 + k + 1, -10, 3.6], [s * 5 + k, -2, 3], [s * 5 + k + 4, -1.4, 2]], CLOTH, { bias: s < 0 ? -0.14 : 0.06 }); }
+    if (p.run) for (const s of [-1, 1]) legs(m, p, [s * 3, Y + 19], [1, -2.6], 10, 12, 8, CLOTH, [4.8, 3.8, 2.8], s > 0);
+    else for (const s of [-1, 1]) { const k = p.step * s * 5; m.tube([[s * 4, Y + 20, 4.6], [s * 5 + k + 1, -10, 3.6], [s * 5 + k, -2, 3], [s * 5 + k + 4, -1.4, 2]], CLOTH, { bias: s < 0 ? -0.14 : 0.06 }); }
     // Far arm with a hook.
     m.tube([[-6 + L, Y + 4, 4], [-13 + L, Y + 13, 3], [-12 + L + p.step * 2, Y + 21, 2.2]], HIDE, { bias: -0.2 }); m.tube([[-12 + L + p.step * 2, Y + 22, 0.9], [-11 + L, Y + 28, 0.9], [-7 + L, Y + 28, 0.8], [-6 + L, Y + 24, 0.4]], IRON, { tex: 0 });
     m.orb(L * 0.7, Y + 9, 11, 12, HIDE, { tex: 0.2 }); m.orb(1 + L * 0.6, Y + 16, 10, 7, HIDE, { line: false, bias: 0.04 });
     for (let i = 0; i < 4; i++) m.line(-5 + i * 3 + L * 0.7, Y + 4 + i * 2, -2 + i * 3 + L * 0.7, Y + 3 + i * 2, HIDE[1]);
     // The apron, stiff with use.
-    m.cloth(Y + 9, -7, (v) => -6 - v * 2 + L * 0.6 * (1 - v), (v) => 9 + v * 2 + L * 0.6 * (1 - v), CLOTH, { folds: 2.5, torn: 0.24, seed: 8, dots: [0.07, hex('#7c1f22'), hex('#a5332c')] }); m.tube([[-9 + L * 0.6, Y + 10, 1.2], [1 + L * 0.6, Y + 12, 1.3], [11 + L * 0.6, Y + 9, 1.2]], BRASS, { tex: 0 });
+    m.cloth(Y + 9, p.run ? -13 : -7, (v) => -6 - v * (p.run ? 6 : 2) + L * 0.6 * (1 - v), (v) => 9 + v * (p.run ? -3 : 2) + L * 0.6 * (1 - v), CLOTH, { folds: 2.5, torn: 0.24, seed: 8, dots: [0.07, hex('#7c1f22'), hex('#a5332c')] }); m.tube([[-9 + L * 0.6, Y + 10, 1.2], [1 + L * 0.6, Y + 12, 1.3], [11 + L * 0.6, Y + 9, 1.2]], BRASS, { tex: 0 });
     // The hood.
     const hx = 3 + L * 1.1, hy = Y - 5; m.orb(hx, hy, 6.6, 7.6, CLOTH, { bias: 0.1 }); m.tube([[hx - 3, hy - 5, 4], [hx - 5, hy - 12, 1.6], [hx - 9, hy - 13, 0.5]], CLOTH, { bias: 0.1 }); m.pit(hx + 3.4, hy, 3, 1.5); m.ember(hx + 2.4, hy, 0.9 + p.wind * 0.5); m.ember(hx + 5.2, hy, 0.7 + p.wind * 0.4); for (let i = 0; i < 4; i++) m.line(hx + i * 1.6, hy + 4, hx + i * 1.6 + 0.6, hy + 6, BONE[3]);
     // The near arm and the cleaver: straight up in the wind-up, down to the floor in the blow.
@@ -102,8 +112,9 @@ const ART = {
   // Tall, thin, polite. It was an usher once.
   stalker(m, p, big) {
     const Y = -31 + p.tired * 5 + p.hit * 3 - p.wind, L = p.hit * 8 - p.wind * 4, W = (t) => sin(p.a + t);
-    for (const s of [-1, 1]) m.tube([[s * 1.6 + L * 0.4, -17, 1.8], [s * 3 + p.step * s * 4 - 1, -8, 1.3], [s * 3 + p.step * s * 5, -1, 0.9], [s * 3 + p.step * s * 5 + 3, -0.5, 0.6]], VEIL, { bias: s < 0 ? -0.1 : 0.06 });
-    m.cloth(Y + 2, -6, (v) => -4 - v * 8 + W(v * 5) * 3 * v + L * (1 - v), (v) => 4 + v * 1 + W(v * 5 + 2) * 2 * v + L * (1 - v), VEIL, { folds: 3, phase: p.a, torn: 0.65, seed: 3, deep: 1 });
+    if (p.run) for (const s of [-1, 1]) legs(m, p, [s * 1.2 + L * 0.4, -17], [0, -1.4], 9, 13, 8, VEIL, [2.2, 1.7, 1.2], s > 0);
+    else for (const s of [-1, 1]) m.tube([[s * 1.6 + L * 0.4, -17, 1.8], [s * 3 + p.step * s * 4 - 1, -8, 1.3], [s * 3 + p.step * s * 5, -1, 0.9], [s * 3 + p.step * s * 5 + 3, -0.5, 0.6]], VEIL, { bias: s < 0 ? -0.1 : 0.06 });
+    m.cloth(Y + 2, p.run ? -12 : -6, (v) => -4 - v * (p.run ? 20 : 8) + W(v * 5) * 3 * v + L * (1 - v), (v) => 4 + v * (p.run ? -6 : 1) + W(v * 5 + 2) * 2 * v + L * (1 - v), VEIL, { folds: 3, phase: p.a, torn: 0.65, seed: 3, deep: 1 });
     m.tube([[L * 0.5, -17, 2.8], [L, Y + 5, 3.8], [L * 1.1, Y, 2]], VEIL);
     // The far hand holds the mask of manners; the near one holds the needle.
     m.tube([[L - 3, Y + 4, 1.8], [L - 8, Y + 12, 1.3], [L - 5, Y + 18, 0.9]], VEIL, { bias: -0.1 }); claws(m, L - 5, Y + 18, 1.3, 5, BONE);
@@ -124,8 +135,8 @@ const ART = {
   },
 };
 const RIM = { ghoul: '#b9d59a', lantern: '#8fe6cf', flayer: '#f0a27c', stalker: '#b49be8', bloat: '#e6e39a' };
-for (const [row, kind] of WRETCH_KINDS.entries()) for (let f = 0; f < F; f++) {
-  const big = isWarden(kind), base = kind.split('-')[0], C = big ? G : N, p = pose(f), m = new Big(C.w, C.h, C.x, C.y, WRETCHES[kind].color, big ? G.scale : 1);
+function wretch(row, kind, p) {
+  const big = isWarden(kind), base = kind.split('-')[0], C = big ? G : N, m = new Big(C.w, C.h, C.x, C.y, WRETCHES[kind].color, big ? G.scale : 1);
   m.dy = p.dead * p.dead * 10 * m.k;
   ART[base](m, p, big); m.rim(hex(RIM[base]), big ? 0.5 : 0.42);
   for (let y = 0; y < C.h; y++) for (let x = 0; x < C.w; x++) {
@@ -133,8 +144,13 @@ for (const [row, kind] of WRETCH_KINDS.entries()) for (let f = 0; f < F; f++) {
     if (y > C.y + 1) { m.p.put(x, y, 0); continue; }
     if (p.dead) { const n = grain(x * 0.22 + row * 30, y * 0.22) * 0.7 + grain(x * 0.6, y * 0.6 + 60) * 0.3, k = p.dead * 0.62; if (n < k) m.p.put(x, y, 0); else if (n < k + 0.07) m.p.put(x, y, mix(hex(WRETCHES[kind].color), hex('#ffffff'), 0.4)); }
   }
-  sheet.blit(m.p, f * C.w, big ? N.h * 5 + (row - 5) * C.h : row * C.h);
+  return m.p;
 }
+for (const [row, kind] of WRETCH_KINDS.entries()) for (let f = 0; f < F; f++) sheet.blit(wretch(row, kind, pose(f)), f * (isWarden(kind) ? G : N).w, isWarden(kind) ? N.h * 5 + (row - 5) * G.h : row * N.h);
+// The wardens that have legs, running (T-150).
+const runs = new Pixmap(RUN_FRAMES * G.w, 3 * G.h);
+for (const [k, kind] of ['ghoul-warden', 'flayer-warden', 'stalker-warden'].entries()) for (let f = 0; f < RUN_FRAMES; f++) runs.blit(wretch(WRETCH_KINDS.indexOf(kind), kind, running(f / RUN_FRAMES)), f * G.w, k * G.h);
+writeFileSync(new URL('../src/game/world/wretches-run.png', import.meta.url), encodePNG(runs));
 
 // ── The blows. Six frames; the first three stand inside the box the game tests. ──
 const rnd = (a, b = 0) => { let n = Math.imul(a + 17, 374761393) + Math.imul(b + 5, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
