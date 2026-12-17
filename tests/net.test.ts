@@ -136,6 +136,12 @@ for (const kind of new Set([...placed, ...wardens, 'skeleton'])) {
     let strikes = 0;
     // A timer rounded on the way may open or close a blow one frame early: rare, and nothing a player could tell.
     let off = 0;
+    // A boss's art is told in one word, and both games make the same of it (T-151).
+    let arts = 0;
+    (w as { art?: (c: readonly (string | number)[]) => void }).art = (c) => {
+      arts++;
+      b.arts!.open(JSON.parse(JSON.stringify(c)), () => FLOOR);
+    };
     for (let i = 0; i < 60 * 25; i++) {
       (w as { time: number }).time += DT;
       w.player.x = 4000 + Math.sin(i / 160) * 70;
@@ -149,11 +155,13 @@ for (const kind of new Set([...placed, ...wardens, 'skeleton'])) {
       const p: Box | null = a.attackBox(box);
       const q: Box | null = b.attackBox(box);
       if (p) strikes++;
+      for (const f of [a, b]) f.arts?.step(DT, w.player.x + 5, w.player.y + 11);
+      assert.deepEqual(b.arts?.shots, a.arts?.shots);
       if (Boolean(q) !== Boolean(p) || (p && q && (Math.abs(p.x - q.x) > 0.6 || Math.abs(p.w - q.w) > 0.6))) off++;
       assert.equal(Boolean(b.hurtbox()), Boolean(a.hurtbox()));
       b.lights([]);
     }
-    assert.ok(strikes > 0, `${kind} never struck`);
+    assert.ok(strikes + arts > 0, `${kind} never struck`);
     assert.ok(off <= strikes * 0.15 + 2, `${kind}: ${off} frames of ${strikes} differ`);
     assert.ok(a.dead);
     assert.ok(JSON.stringify(packFoe(a)).length < 2500);
