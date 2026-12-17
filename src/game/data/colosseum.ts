@@ -1,6 +1,6 @@
 /**
- * The Ossuary Colosseum (T-146): twenty-five bouts in five rings, each harder than the last, every boss of the game and
- * then five nobody has met. Deep-frozen; no browser globals.
+ * The Ossuary Colosseum (T-146): twenty-five bouts in five rings, each harder than the last, every boss of the game,
+ * four vermin nobody has met, and King Aldric at the height of his power (T-151). Deep-frozen; no browser globals.
  *
  * `vigor` is a champion's staying power in points of damage, whatever its own health: a beginner's swing is 1, and the
  * cards (data/boons.ts, T-148) are expected to have made it six or eight by the end. A point counts for health / vigor. So each
@@ -38,15 +38,15 @@ export const RINGS: readonly Ring[] = deepFreeze([
     { kind: 'sorenna', name: 'Sorenna, Keeper of the Sky', vigor: 272, pit: 3 },
     { kind: 'choir', name: 'The Choir of Glass', vigor: 300, pit: 3 },
     { kind: 'marrow', name: 'The Marrow Queen', vigor: 330, pit: 4 },
-    { kind: 'aldric', name: 'King Aldric', vigor: 362, pit: 4, share: 0.8 },
-    { kind: 'god', name: 'The Devoured God', vigor: 395, pit: 4 },
+    { kind: 'god', name: 'The Devoured God', vigor: 362, pit: 4 },
+    { kind: 'cricket', name: 'The Screaming Cricket', vigor: 395, pit: 4 },
   ] },
   { name: 'The Pit', word: 'Nobody sits this low by choice', blow: [3, 4], bouts: [
-    { kind: 'cricket', name: 'The Screaming Cricket', vigor: 430, pit: 4 },
-    { kind: 'spider', name: 'The Widow of Hooks', vigor: 470, pit: 4 },
-    { kind: 'maggot', name: 'The Maggot Bishop', vigor: 512, pit: 5 },
-    { kind: 'fly', name: 'The Lord of Flies', vigor: 558, pit: 5 },
-    { kind: 'centipede', name: 'The Thousand-Legged King', vigor: 640, pit: 6 },
+    { kind: 'spider', name: 'The Widow of Hooks', vigor: 430, pit: 4 },
+    { kind: 'maggot', name: 'The Maggot Bishop', vigor: 470, pit: 5 },
+    { kind: 'fly', name: 'The Lord of Flies', vigor: 520, pit: 5 },
+    { kind: 'centipede', name: 'The Thousand-Legged King', vigor: 620, pit: 6 },
+    { kind: 'aldric', name: 'King Aldric', vigor: 900, pit: 6, share: 0.8 },
   ] },
 ]) as unknown as readonly Ring[];
 export const BOUTS: readonly (Bout & { ring: number })[] = deepFreeze(RINGS.flatMap((r, ring) => r.bouts.map((b) => ({ ...b, ring }))));
