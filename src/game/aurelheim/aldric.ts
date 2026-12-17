@@ -57,8 +57,17 @@ export class KingAldric extends Foe {
 
   /** Fires once when entering Phase II ("Enough." dialogue + music shift). */
   onPhase2: (() => void) | null = null;
-  /** In the Colosseum (T-146) he waits as long as it takes: nobody outlasts him by running. */
+  /**
+   * In the Colosseum (T-146) he waits as long as it takes, and nothing is scripted. Here he is at the height of his
+   * power (T-151): he never stands behind his aegis, so every blow that reaches him lands, but his arts hardly pause.
+   */
   patient = false;
+  override get brawls(): boolean {
+    return true;
+  }
+  override get rages(): boolean {
+    return this.patient && super.rages && this.state !== 'phase2Shift';
+  }
   /**
    * Fires once when the final judgment begins: `earned` when the player's blows forced
    * it (the skilled path), false when his Phase II patience ran out.
@@ -145,6 +154,12 @@ export class KingAldric extends Foe {
     const dist = Math.abs(dx);
     this.facing = dx >= 0 ? 1 : -1;
 
+    if (this.patient) {
+      // His blade when you are near it; else he comes for you, and his arts fly all the while.
+      this.set(dist < ALDRIC.ai.slashRange ? 'slashWind' : 'walk');
+      if (dist < ALDRIC.ai.slashRange) w.sfx('metal');
+      return;
+    }
     const pool: string[] = [];
     if (dist < ALDRIC.ai.slashRange) pool.push('slashWind', 'slashWind', 'dominionWind');
     else pool.push('judgmentWind', 'crownWind', 'walk');
@@ -205,12 +220,18 @@ export class KingAldric extends Foe {
     if (this.flash > 0) this.flash -= dt;
     if (this.aegisFlash > 0) this.aegisFlash -= dt;
     if (this.state === 'waiting' || this.state === 'standOver') return;
+    if (this.dead) {
+      if (this.state !== 'dying') this.set('dying');
+      if (this.t < 1.4 && Math.floor((this.t - dt) * 9) !== Math.floor(this.t * 9)) w.burst(this.x + (w.rng.next() - 0.5) * 24, this.y - 8 - w.rng.next() * 40, 4, this.t > 0.7 ? CRIMSON_FX : GOLD_FX, 70, 3, 0.7);
+      return;
+    }
 
     const p = w.player;
     const px = p.x + p.w / 2;
     const dx = px - this.x;
     const b = this.b;
-    const tempo = this.bossPhase >= 2 ? ALDRIC.phase2.tempoMultiplier : 1;
+    const tempo = (this.bossPhase >= 2 ? ALDRIC.phase2.tempoMultiplier : 1) * (this.patient ? ALDRIC.sand.tempo : 1);
+    const haste = this.patient ? ALDRIC.sand.haste : 1;
     const crimson = this.bossPhase >= 2;
     let vx = 0;
 
@@ -235,11 +256,13 @@ export class KingAldric extends Foe {
     switch (this.state) {
       case 'idle':
         this.facing = dx >= 0 ? 1 : -1;
+        // He does not wait for you between two blows (T-150).
+        if (w.playerActive && Math.abs(dx) > ALDRIC.walk.stopRange) vx = this.facing * (crimson ? ALDRIC.walk.speedP2 : ALDRIC.walk.speedP1) * haste;
         if (this.t > ALDRIC.idleDuration * tempo && w.playerActive) this.choose(w);
         break;
       case 'walk':
         this.facing = dx >= 0 ? 1 : -1;
-        vx = this.facing * (crimson ? ALDRIC.walk.speedP2 : ALDRIC.walk.speedP1);
+        vx = this.facing * (crimson ? ALDRIC.walk.speedP2 : ALDRIC.walk.speedP1) * haste;
         if (Math.abs(dx) < ALDRIC.walk.stopRange || this.t > ALDRIC.walk.maxDuration) this.choose(w);
         break;
       case 'ward':
@@ -248,7 +271,8 @@ export class KingAldric extends Foe {
         if (this.t > ALDRIC.defence.wardDuration || this.wardHits <= 0) this.set('idle');
         break;
       case 'slashWind':
-        if (this.t > ALDRIC.slash.windupDuration * tempo) {
+        // The blade is never quicker than it can be read, however strong he is.
+        if (this.t > ALDRIC.slash.windupDuration * (this.patient ? 1 : tempo)) {
           this.set('slash');
           w.sfx('swing');
           w.spawnSlash?.(this.x + this.facing * 16, this.y - 22, this.facing, crimson);
@@ -346,7 +370,7 @@ export class KingAldric extends Foe {
     // Radiant Aegis: standing composed, his light turns a blade aside. He is open while
     // winding up an attack and wide open while recovering from one, so the duel rewards
     // reading him rather than swinging nonstop.
-    if (this.state === 'idle' || this.state === 'walk') {
+    if (!this.patient && (this.state === 'idle' || this.state === 'walk')) {
       this.aegisFlash = 0.18;
       w.sfx('clang');
       w.shove(this.x, ALDRIC.defence.aegisShoveForce);
@@ -372,13 +396,18 @@ export class KingAldric extends Foe {
 
   draw(r: Renderer, camX: number, camY: number, time: number): void {
     let key: string;
-    switch (this.state) {
+    // An art on its way shows in him, whatever his feet do.
+    const casts = this.patient && !this.dead && this.arts!.shots.some((s) => s.age < 0 && s.age > -0.5);
+    const fade = this.state === 'dying' ? Math.max(0, 1 - this.t / 1.6) : 1;
+    // At a run in the duel; calmly, when he comes to stand over you.
+    const runs = Math.abs(this.b.vx) > ALDRIC.walk.approachSpeed + 1;
+    switch (casts && ['idle', 'walk', 'slashRecover'].includes(this.state) ? 'judgmentWind' : runs && this.state === 'idle' ? 'walk' : this.state) {
       case 'waiting':
       case 'idle':
         key = `aldric.idle.${Math.floor(time * 1.6) % 2}`;
         break;
       case 'walk':
-        key = `aldric.walk.${Math.floor(this.stride / 12) % 2}`;
+        key = runs ? `aldric.run.${Math.floor(this.stride / 7) % 8}` : `aldric.walk.${Math.floor(this.stride / 12) % 2}`;
         break;
       case 'slashWind':
         key = 'aldric.slashWind.0';
@@ -403,6 +432,7 @@ export class KingAldric extends Foe {
       case 'phase2Shift':
         key = 'aldric.phase2.0';
         break;
+      case 'dying':
       case 'finalCast':
         key = 'aldric.finalCast.0';
         break;
@@ -414,7 +444,7 @@ export class KingAldric extends Foe {
     }
     // Radiant Aegis: a brief flare of his light where it turned the blade aside.
     if (this.aegisFlash > 0) r.glow('glow.sun', this.x - camX, this.y - 24 - camY, Math.min(1, this.aegisFlash / 0.18) * 0.8);
-    this.sprite(r, key, camX, camY);
+    this.sprite(r, key, camX, camY, fade);
     // Subtle unmistakable crimson eye glow (intensifies in Phase II, III & StandOver!)
     const eyeX = this.x + this.facing * 2 - camX;
     const eyeY = this.y - 42 - camY;
