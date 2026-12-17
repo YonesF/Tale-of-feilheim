@@ -4,18 +4,22 @@
  *
  * Every strike is marked on the ground, as wide as it will hurt, from the first frame of the wind-up, and no mark moves.
  */
+import { WRATH } from '../data/arts.ts';
 import { BLOWS, BLOW_KEYS, isWarden, WRETCHES, WRETCH_KINDS, WRETCH_SHEET as SHEET, WRETCH_TIMING as TIMING, type Blow, type WretchKind } from '../data/wretches.ts';
 import type { Renderer } from '../engine/core.ts';
 import type { Body } from '../engine/physics.ts';
 import type { Rng } from '../engine/rng.ts';
 import { Foe } from './foes.ts';
+import { chases, footfall, gaitOf, runFrame } from './sprint.ts';
 import type { FoeRegistryEntry } from './registry.ts';
 import { footing, stride, surfaceNear, wallAt } from './road.ts';
 import { overlap, type Box, type Light, type World } from './types.ts';
 
 let sheet: HTMLImageElement | undefined;
+let runs: HTMLImageElement | undefined;
 /** The baked sheet (scripts/bake-wretches.mjs). */
-export function setWretchArt(image: HTMLImageElement): void {
+export function setWretchArt(image: HTMLImageElement, running: HTMLImageElement): void {
+  runs = running;
   sheet = image;
 }
 
@@ -23,7 +27,7 @@ export function setWretchArt(image: HTMLImageElement): void {
 export interface Hit { blow: Blow; x: number; delay: number }
 
 /** What a wretch does on its `turn`th attack from `x`, with the wanderer at `aim`, `dir` the way to them. */
-export function onslaught(kind: WretchKind, turn: number, x: number, aim: number, dir: number): Hit[] {
+export function onslaught(kind: Exclude<WretchKind, `${string}-warden`>, turn: number, x: number, aim: number, dir: number): Hit[] {
   const hit = (blow: Blow, at: number, delay = 0): Hit => ({ blow, x: Math.round(at), delay });
   switch (kind) {
     case 'ghoul':
@@ -36,18 +40,6 @@ export function onslaught(kind: WretchKind, turn: number, x: number, aim: number
       return [hit('stab', x + dir * 22)];
     case 'bloat':
       return [hit('burst', x)];
-    case 'ghoul-warden':
-      return turn % 3 === 2
-        ? [hit('burst', x, 0.2), hit('claw', x - 62, 0.6), hit('claw', x + 62, 0.6)]
-        : [0, 1, 2].map((i) => hit('claw', x + dir * (22 + i * 24), i * 0.26));
-    case 'lantern-warden':
-      return turn % 2
-        ? [-2, -1, 0, 1, 2].map((i) => hit('flame', aim + i * 40, (2 - Math.abs(i)) * 0.24))
-        : [0, 1, 2, 3, 4].map((i) => hit('flame', x + dir * (30 + i * 34), i * 0.16));
-    case 'flayer-warden':
-      return turn % 2 ? [hit('cleave', x + dir * 36), hit('flame', x + dir * 88, 0.3), hit('flame', x + dir * 120, 0.46), hit('flame', x + dir * 152, 0.62)] : [hit('cleave', x + dir * 36), hit('cleave', x - dir * 36, 0.55)];
-    case 'stalker-warden':
-      return turn % 2 ? [hit('stab', x + dir * 24), hit('stab', x + dir * 60, 0.22), hit('stab', x - dir * 24, 0.5)] : [hit('stab', x + dir * 24), hit('flame', aim, 0.62)];
   }
 }
 
@@ -63,8 +55,16 @@ export class Wretch extends Foe {
   private poise = 0;
   private stepped = 0;
   private cooldown = 0;
+  /** A warden's art: its warning, how long it throws, and how many have come one upon another (T-151). */
+  private told = 0;
+  private length = 0;
+  private chained = 0;
+  /** A warden at a run (T-150). */
+  private going = false;
   /** It has seen the wanderer and the fight is on: a warden's bar shows. */
   fighting = false;
+  /** Fights in a ring (T-146): it never loses sight of you. */
+  loose = false;
 
   constructor(kind: WretchKind, x: number, y: number, rng: Rng) {
     super(x, y, rng, WRETCHES[kind].hp, 'roam');
@@ -123,8 +123,10 @@ export class Wretch extends Foe {
     const px = w.player.x + w.player.w / 2;
     const dx = px - this.x;
     const dy = w.player.y + w.player.h - this.y;
-    const sees = w.playerActive && Math.abs(dx) < d.sees[0] && Math.abs(dy) < d.sees[1];
+    const sees = w.playerActive && (this.loose || (Math.abs(dx) < d.sees[0] && Math.abs(dy) < d.sees[1]));
     let speed = 0;
+    const gait = gaitOf(this.kind);
+    if (this.state !== 'hunt') this.going = false;
     switch (this.state) {
       case 'roam':
         this.fighting = false;
@@ -145,8 +147,10 @@ export class Wretch extends Foe {
         this.facing = dx >= 0 ? 1 : -1;
         const gap = Math.abs(dx);
         if (d.keep && gap < d.keep) speed = -this.facing * d.speed;
-        else if (gap > d.near * 0.8) speed = this.facing * d.speed;
-        if (gap < d.near && Math.abs(dy) < 40 && this.cooldown <= 0 && b.grounded) {
+        else if (gait && chases(gait, gap, this.going)) speed = this.facing * (gait.speed + (this.fury < 1 ? gait.rage : 0));
+        else if (!gait && gap > d.near * 0.8) speed = this.facing * d.speed;
+        this.going = Boolean(gait) && Math.sign(speed) === this.facing && Math.abs(speed) > d.speed;
+        if (gap < d.near && Math.abs(dy) < 40 && this.cooldown <= 0 && b.grounded && (!this.warden || this.arts!.clearFor(this))) {
           if (this.skulks) {
             this.set('veil');
             w.sfx('dash');
@@ -177,12 +181,20 @@ export class Wretch extends Foe {
         }
         break;
       case 'tell':
-        if (this.t >= d.tell * this.fury) {
+        if (this.t >= (this.warden ? this.told : d.tell * this.fury)) {
           this.set('strike');
           w.sfx(this.kind === 'bloat' ? 'break' : this.floats ? 'flare' : 'swing');
         }
         break;
       case 'strike': {
+        if (this.warden) {
+          if (this.t < this.length) break;
+          const press = WRATH[this.wrath]!;
+          const on = ++this.chained < press.chain;
+          if (!on) this.chained = 0;
+          this.set(on ? 'hunt' : 'rest');
+          break;
+        }
         for (const m of this.marks)
           if (!m.done && this.t >= m.delay) {
             m.done = true;
@@ -205,7 +217,7 @@ export class Wretch extends Foe {
         break;
       }
       case 'rest':
-        if (this.t >= d.rest * this.fury) {
+        if (this.t >= d.rest * this.fury * (this.warden ? WRATH[this.wrath]!.rest : 1)) {
           this.cooldown = 0.15;
           this.set('hunt');
         }
@@ -219,18 +231,29 @@ export class Wretch extends Foe {
       if (!footing(w, ahead, this.y) || wallAt(w, ahead, this.y)) {
         if (this.state === 'roam') this.facing = -this.facing;
         speed = 0;
+        this.going = false;
       }
       b.vx = speed;
     } else if (this.state !== 'hurt') b.vx = 0;
     stride(b, dt, w);
     this.x = b.x + b.w / 2;
     this.y = b.y + b.h;
+    const before = this.stepped;
     this.stepped += Math.abs(b.vx) * dt;
+    if (this.going && gait) footfall(w, gait, before, this.stepped, this.x, this.y, this.facing);
   }
 
   /** Chooses where every strike of the next volley will fall, and shows it. */
   private mark(w: World, aim: number): void {
-    this.marks = onslaught(this.kind, this.turn, this.x, aim, this.facing).map((h) => ({ ...h, y: surfaceNear(w, h.x, this.y) ?? this.y, done: false }));
+    if (this.warden) {
+      const art = this.arts!.perform(this, w, aim);
+      this.told = art.tell;
+      this.length = art.length;
+      this.set('tell');
+      w.sfx(this.floats ? 'kindle' : 'blade');
+      return;
+    }
+    this.marks = onslaught(this.kind as Parameters<typeof onslaught>[0], this.turn, this.x, aim, this.facing).map((h) => ({ ...h, y: surfaceNear(w, h.x, this.y) ?? this.y, done: false }));
     this.set('tell');
     w.sfx(this.floats ? 'kindle' : 'blade');
   }
@@ -282,7 +305,7 @@ export class Wretch extends Foe {
     const d = WRETCHES[this.kind];
     switch (this.state) {
       case 'tell':
-        return P.tell[0] + Math.min(P.tell[1] - 1, Math.floor((this.t / (d.tell * this.fury)) * P.tell[1]));
+        return P.tell[0] + Math.min(P.tell[1] - 1, Math.floor((this.t / (this.warden ? this.told : d.tell * this.fury)) * P.tell[1]));
       case 'strike':
         return P.strike[0] + (this.t < 0.12 ? 0 : 1);
       case 'rest':
@@ -312,11 +335,17 @@ export class Wretch extends Foe {
       g.translate(Math.round(this.x - camX), Math.round(this.y - camY) + 1 - lift);
       g.scale(this.facing, 1);
       g.globalAlpha = alpha;
-      g.drawImage(sheet, this.frame(time) * C.w, sy, C.w, C.h, -C.x, -C.y, C.w, C.h);
+      const gait = gaitOf(this.kind);
+      const run = this.going && gait && gait.row >= 0 && runs;
+      const paint = (): void => {
+        if (run) g.drawImage(run, runFrame(gait, this.stepped) * C.w, gait.row * C.h, C.w, C.h, -C.x, -C.y, C.w, C.h);
+        else g.drawImage(sheet!, this.frame(time) * C.w, sy, C.w, C.h, -C.x, -C.y, C.w, C.h);
+      };
+      paint();
       if (this.flash > 0) {
         g.globalCompositeOperation = 'lighter';
         g.globalAlpha = Math.min(1, this.flash * 9) * alpha;
-        g.drawImage(sheet, this.frame(time) * C.w, sy, C.w, C.h, -C.x, -C.y, C.w, C.h);
+        paint();
       }
       g.restore();
     }
