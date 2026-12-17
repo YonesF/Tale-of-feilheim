@@ -126,8 +126,8 @@ export const GUARDIAN = deepFreeze({
   dyingDuration: 1.7,
   /** Base idle pause before choosing the next action (s, scaled by tempo in Phase II). */
   idleDuration: 0.48,
-  /** Stalking walk speeds and duration cap (px/s, px, s). */
-  walk: { speedP1: 34, speedP2: 46, stopRange: 66, maxDuration: 1.6 },
+  /** The run at you (T-150): speeds, where it ends, its longest, and the time between footfalls (px/s, px, s). */
+  walk: { speedP1: 110, speedP2: 132, stopRange: 66, maxDuration: 1.6, step: 0.26 },
   /** Attack selection distance thresholds and weights (px, ratio, count). */
   ai: {
     chargeRange: 120,
