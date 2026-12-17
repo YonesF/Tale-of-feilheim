@@ -96,12 +96,14 @@ export interface PlayerHost {
   /** The class lean (T-044): run speed and dash cooldown scales. Left out, nothing changes. */
   lean?(): ClassLean;
   /** The skill in slot 1: the class's own, or another put there in the skill tree (T-048, T-076). Left out, R does nothing. */
-  skill?(): ActionId;
+  skill?(): ActionId | null;
   /** The skill or ability in slot 2 (T-077), or none. Left out, Q does nothing. */
   skill2?(): ActionId | null;
   onTriedSkill?(): void;
   /** The modifier aggregate (T-076, TD-016). Left out, it is built from `hasRelic`, the wind blessing and the lean. */
   mods?(): Mods;
+  /** What a boss's art has done to the wanderer's legs (T-151): shares of speed and jump, and ice underfoot. null for nothing. */
+  hinder?(): { speed: number; jump: number; slip: boolean } | null;
 }
 
 export class PlayerController {
@@ -412,7 +414,10 @@ export class PlayerController {
     }
 
     // PHYS.run × relic × lean × tree, multiplied in the order the old inline checks used (T-076: measure stays exact).
-    const run = PHYS.run * m.runRelic * m.runLean * m.runTree * m.runArmor;
+    const hinder = this.host.hinder?.() ?? null;
+    const free0 = PHYS.run * m.runRelic * m.runLean * m.runTree * m.runArmor;
+    const run = hinder ? free0 * hinder.speed : free0;
+    const grip = hinder?.slip && p.grounded ? 0.16 : 1;
     let vaultReady = false;
     if (p.grounded || !canAct || this.dash || this.skill || move * this.vault <= 0) this.vault = 0;
     else this.vault = move * Math.max(0, Math.abs(this.vault) - FLOW.vaultDecay * sdt);
@@ -467,18 +472,18 @@ export class PlayerController {
         // Brake only the old direction. Spend any remaining time accelerating normally.
         let drive = sdt;
         if (!s && !this.atk && move * p.vx < 0) {
-          const brake = p.grounded ? FLOW.turnBrake : FLOW.airTurnBrake;
+          const brake = (p.grounded ? FLOW.turnBrake : FLOW.airTurnBrake) * grip;
           const stop = Math.abs(p.vx) / brake;
           p.vx = stop <= sdt ? 0 : p.vx + move * brake * sdt;
           drive = Math.max(0, sdt - stop);
         }
-        p.vx += move * PHYS.accel * control * drive;
+        p.vx += move * PHYS.accel * control * drive * grip;
         p.vx = Math.max(-cap, Math.min(cap, p.vx));
         if (!this.atk && !s) this.facing = direction;
         // Warding Bell (T-077): planted, but the wanderer can turn.
         else if (s?.id === 'warding-bell') this.facing = s.dir = direction;
       } else {
-        const d = PHYS.decel * sdt * (p.grounded ? 1 : PLAYER_MOVEMENT.airDecelFactor);
+        const d = PHYS.decel * sdt * (p.grounded ? 1 : PLAYER_MOVEMENT.airDecelFactor) * grip;
         p.vx = Math.abs(p.vx) <= d ? 0 : p.vx - Math.sign(p.vx) * d;
       }
       if (Math.abs(p.vx) > cap) p.vx = Math.sign(p.vx) * Math.max(cap, Math.abs(p.vx) - PHYS.decel * sdt);
@@ -487,13 +492,13 @@ export class PlayerController {
     if (!this.dash && !this.phantomMoving) {
       this.coyote = p.grounded ? PHYS.coyote : Math.max(0, this.coyote - sdt);
       this.buffer = Math.max(0, this.buffer - sdt);
-      if (this.buffer > 0 && this.coyote > 0 && !locked && !stunned && !this.skill) {
+      if (this.buffer > 0 && this.coyote > 0 && !locked && !stunned && !this.skill && hinder?.jump !== 0) {
         if (vaultReady) {
           this.vault = move * FLOW.vaultBoost;
           p.vx += this.vault;
           this.host.dashBurst(p.x + p.w / 2 - move * 6, p.y + p.h - 1);
         }
-        p.vy = -PHYS.jump;
+        p.vy = hinder ? -PHYS.jump * hinder.jump : -PHYS.jump;
         this.buffer = 0;
         this.coyote = 0;
         // A jump cancels the tail of a swing.
