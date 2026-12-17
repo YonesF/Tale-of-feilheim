@@ -42,6 +42,9 @@ export class Sorenna extends Foe {
   beat = 0;
   turnIndex = 0;
   reduced = false;
+  override get brawls(): boolean {
+    return true;
+  }
 
   constructor(x: number, y: number, rng: Rng) {
     super(x, y, rng, D.hp, 'sealed');
@@ -194,7 +197,7 @@ export class Sorenna extends Foe {
         this.facing = dx < 0 ? -1 : 1;
         const far = Math.abs(dx) > D.keep;
         if (far && this.t < D.seek) this.step(this.facing * D.stride * dt);
-        if (!far || this.t >= D.seek) this.begin(this.next(), px, w);
+        if ((!far || this.t >= D.seek) && this.unhurried) this.begin(this.next(), px, w);
         break;
       }
       case 'blink':
