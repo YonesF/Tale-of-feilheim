@@ -113,7 +113,7 @@ export const MOORKING = deepFreeze({
   hover: 6,
   hurtbox: { halfWidth: 14, height: 58 },
   detection: { wakeX: 150, rangeY: 90 },
-  move: { drift: 26, drift2: 36, stopDist: 40, leash: 260 },
+  move: { drift: 112, drift2: 135, stopDist: 48, leash: 260 },
   cleave: { rangeX: 64, windup: 0.85, active: 0.2, recover: 0.95, reach: 56, height: 44, damage: 3 },
   dash: { windup: 0.75, speed: 230, active: 0.5, recover: 0.9, damage: 2 },
   /** Phase II: grave-lights rise under the player three times in a row. */
@@ -129,7 +129,8 @@ export const COLOSSUS = deepFreeze({
   hp: 55,
   body: { width: 52, height: 44 },
   detection: { wakeX: 160, rangeY: 90 },
-  move: { walk: 20, walk2: 28, stopDist: 30 },
+  /** The gallop (px/s), where it pulls up (px), and the ground each of its eight pictures covers (px). */
+  move: { walk: 105, walk2: 128, stopDist: 50, frame: 11 },
   stomp: { rangeX: 60, windup: 0.95, active: 0.18, recover: 1.0, reach: 46, height: 26, damage: 3 },
   charge: { rangeX: 220, windup: 0.8, speed: 175, maxTime: 1.3, recover: 1.1, damage: 2 },
   /** Phase II: bones fall where marks glow on the ground. */
