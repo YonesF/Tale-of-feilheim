@@ -254,8 +254,10 @@ await together(N, async (games) => {
   must((await Promise.all(pair.map((s) => on<number>(s, `return g.trial.hand.length`)))).every((n) => n >= 1), 'each holds a hand of their own');
   for (const s of pair) await until(s, `g.colosseum.bout === 1 && g.foes.some((f) => f.kind === 'hart')`, 'the next champion comes for both', 20_000);
   // The king of it, seen from both sides: his whole length is there for the one who only mirrors him.
-  await on(pair[0], `g.colosseum.reset(); g.foes = []; g.colosseum.start(24)`);
-  for (const s of pair) await until(s, `g.colosseum.bout === 24 && g.foes.some((f) => f.kind === 'centipede' && f.segs.length > 10)`, 'the thousand-legged king for both', 20_000);
+  await on(pair[0], `g.colosseum.reset(); g.foes = []; g.colosseum.start(23)`);
+  for (const s of pair) await until(s, `g.colosseum.bout === 23 && g.foes.some((f) => f.kind === 'centipede' && f.segs.length > 10)`, 'the thousand-legged king for both', 20_000);
+  // His arts are told in one word, and fly in both games (T-151).
+  for (const s of pair) await until(s, `g.foes.some((f) => f.kind === 'centipede' && f.arts.shots.length > 0)`, 'the boss’s arts in both games', 20_000);
   await sleep(4500);
   if (shots) for (const [i, s] of pair.entries()) {
     const { data } = (await s.cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
