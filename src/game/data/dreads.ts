@@ -19,5 +19,5 @@ export const RITES=deepFreeze({
 } as const);
 export type Rite=keyof typeof RITES;
 export const RITE_KEYS=Object.keys(RITES) as Rite[];
-export const DREAD_TIMING=deepFreeze({active:.17,fade:.22,roar:.89,death:1.35,phaseSpeed:.88,leash:208});
+export const DREAD_TIMING=deepFreeze({active:.17,fade:.22,roar:.89,death:1.35,phaseSpeed:.88,leash:208,roam:150});
 
