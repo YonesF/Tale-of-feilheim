@@ -8,6 +8,8 @@ import { moveBody, PHYS, type Body } from '../engine/physics.ts';
 import { CROW, DUMMY, GUARDIAN, SKELETON } from '../data/feilheim.ts';
 import { overlap, type Box, type Light, type World } from './types.ts';
 import type { Rng } from '../engine/rng.ts';
+import { Arsenal } from './arts.ts';
+import { KITS } from './kits.ts';
 import type { FoeRegistryEntry } from './registry.ts';
 import type { CryptFxId } from '../data/crypt-fx.ts';
 import { drawGuardianFx } from '../world/crypt-art.ts';
@@ -43,6 +45,27 @@ export abstract class Foe {
   gone = false;
   /** How many hits its health is worth, as a share of it (T-146): `strike()` divides by this. 1 everywhere but the ring. */
   vigor = 1;
+  /** How hard it presses (data/arts.ts WRATH): 0 in the world, 1 to 5 in the rings of the Colosseum (T-151). */
+  wrath = 0;
+  private arsenal: Arsenal | null | undefined;
+  /** The arts only a boss of its kind has (T-151), or null. */
+  get arts(): Arsenal | null {
+    if (this.arsenal === undefined) this.arsenal = KITS[this.kind] ? new Arsenal(KITS[this.kind]!) : null;
+    return this.arsenal;
+  }
+  /** Whether its body is busy with blows of its own, so its arts come by the clock (combat/arts.ts `conduct`). */
+  get brawls(): boolean {
+    return false;
+  }
+  /** For those who brawl: a blow of the body waits until the last art is nearly over, so the two take turns (T-151). */
+  protected get unhurried(): boolean {
+    return !this.wrath || !this.arts || this.arts.clearFor(this);
+  }
+  /** Awake, and not yet fallen: its arts may fly. Those who brawl throw them between two blows, never during one. */
+  get rages(): boolean {
+    if (this.brawls && !['idle', 'walk', 'drift', 'stalk', 'seek', 'rest', 'recover', 'burrow', 'surfaced', 'slamRecover', 'chargeRecover', 'sweepRecover', 'leapRecover', 'pillarRecover', 'novaRecover', 'slashRecover'].includes(this.state)) return false;
+    return !this.dead && !['dormant', 'waiting', 'sealed', 'wake', 'rise', 'absent', 'defeated', 'dying', 'roar', 'roar2', 'standOver', 'finalCast', 'roam', 'leap', 'leapBlast', 'breach', 'dive'].includes(this.state);
+  }
   /** Damage dealt by this foe's attack. */
   damage = 1;
   /** Offsets the idle animation and the crow's hover bob; rolled from the spawn RNG (T-011). */
@@ -526,6 +549,9 @@ export class Guardian extends Foe {
   phase2 = false;
   clock = 0;
   floorY: number;
+  override get brawls(): boolean {
+    return true;
+  }
   private stride = 0;
   private stepT = 0;
   private last: string[] = [];
@@ -767,6 +793,15 @@ export class Guardian extends Foe {
     return null;
   }
 
+  /** His footfalls as he runs. */
+  private tramp(dt: number, w: World): void {
+    this.stepT += dt;
+    if (this.stepT <= GUARDIAN.walk.step) return;
+    this.stepT = 0;
+    w.shake(0.05);
+    w.sfx('thud');
+  }
+
   private choose(w: World): void {
     this.probeArena(w);
     const p = w.player;
@@ -779,7 +814,7 @@ export class Guardian extends Foe {
     if (dist > GUARDIAN.ai.chargeRange) {
       if (roll < GUARDIAN.ai.chargeChanceAtRange) next = 'chargeWind';
       else if (roll < GUARDIAN.ai.chargeChanceAtRange + GUARDIAN.ai.leapChanceAtRange) next = 'leapWind';
-      else if (roll < 0.88) next = 'pillarWind';
+      else if (roll < 0.8) next = 'pillarWind';
       else next = 'walk';
     } else if (dist < GUARDIAN.ai.sweepRange) {
       const sweepP = this.phase2 ? GUARDIAN.ai.sweepChanceP2 : GUARDIAN.ai.sweepChanceP1;
@@ -878,18 +913,18 @@ export class Guardian extends Foe {
       case 'idle':
         this.probeArena(w);
         this.facing = dx > 0 ? 1 : -1;
-        if (this.t > GUARDIAN.idleDuration * tempo && w.playerActive) this.choose(w);
+        // He does not wait for you between two blows (T-150).
+        if (w.playerActive && Math.abs(dx) > GUARDIAN.walk.stopRange) {
+          vx = this.facing * (this.phase2 ? GUARDIAN.walk.speedP2 : GUARDIAN.walk.speedP1);
+          this.tramp(dt, w);
+        }
+        if (this.t > GUARDIAN.idleDuration * tempo && w.playerActive && this.unhurried) this.choose(w);
         break;
       case 'walk':
         this.facing = dx > 0 ? 1 : -1;
         vx = this.facing * (this.phase2 ? GUARDIAN.walk.speedP2 : GUARDIAN.walk.speedP1);
-        this.stepT += dt;
-        if (this.stepT > 0.5) {
-          this.stepT = 0;
-          w.shake(0.05);
-          w.sfx('thud');
-        }
-        if (Math.abs(dx) < GUARDIAN.walk.stopRange || this.t > GUARDIAN.walk.maxDuration) this.choose(w);
+        this.tramp(dt, w);
+        if ((Math.abs(dx) < GUARDIAN.walk.stopRange || this.t > GUARDIAN.walk.maxDuration) && this.unhurried) this.choose(w);
         break;
       case 'slamWind':
         if (this.t > GUARDIAN.slam.windupDuration * tempo) {
@@ -1116,7 +1151,7 @@ export class Guardian extends Foe {
 
   draw(r: Renderer, camX: number, camY: number, time: number): void {
     let key: string;
-    switch (this.state) {
+    switch (this.state === 'idle' && Math.abs(this.b.vx) > 1 ? 'walk' : this.state) {
       case 'dormant':
         key = 'guard.death.0';
         break;
@@ -1124,7 +1159,7 @@ export class Guardian extends Foe {
         key = this.t < 0.8 ? 'guard.death.0' : 'guard.idle.0';
         break;
       case 'walk':
-        key = `guard.walk.${Math.floor(this.stride / 12) % 2}`;
+        key = `guard.run.${Math.floor(this.stride / 7) % 8}`;
         break;
       case 'slamWind':
       case 'pillarWind':
