@@ -34,18 +34,37 @@ export const AIL_KEYS = Object.keys(AILS) as Ail[];
  */
 export const WRATH: readonly { tell: number; rest: number; chain: number; overlap: number; gap: number; own: number }[] = deepFreeze([
   { tell: 1, rest: 0.85, chain: 1, overlap: 0, gap: 0, own: 3.4 },
-  { tell: 1, rest: 0.75, chain: 2, overlap: 0, gap: 0, own: 2.7 },
-  { tell: 0.95, rest: 0.65, chain: 2, overlap: 0.2, gap: 5.2, own: 2.3 },
-  { tell: 0.9, rest: 0.58, chain: 3, overlap: 0.35, gap: 4.4, own: 2 },
-  { tell: 0.86, rest: 0.5, chain: 3, overlap: 0.5, gap: 3.8, own: 1.75 },
-  { tell: 0.82, rest: 0.45, chain: 4, overlap: 0.65, gap: 3.4, own: 1.5 },
+  { tell: 1.25, rest: 0.75, chain: 1, overlap: 0, gap: 0, own: 3.6 },
+  { tell: 1.12, rest: 0.65, chain: 2, overlap: 0.2, gap: 5.2, own: 3 },
+  { tell: 1, rest: 0.58, chain: 3, overlap: 0.35, gap: 4.4, own: 2.6 },
+  { tell: 0.9, rest: 0.5, chain: 3, overlap: 0.5, gap: 3.8, own: 2.3 },
+  { tell: 0.82, rest: 0.45, chain: 4, overlap: 0.65, gap: 3.4, own: 2 },
 ]);
+
+/**
+ * The press at any wrath, also between two rows (T-153): in the Colosseum wrath climbs a sixth at each bout, so no
+ * five bouts press alike. Shares and seconds go evenly from row to row; `chain` is whole; `gap` and `own` go as
+ * rates, so that "never" (0) fades in instead of arriving at once.
+ */
+export function pressOf(wrath: number): (typeof WRATH)[number] {
+  const at = Math.max(0, Math.min(WRATH.length - 1, wrath || 0));
+  const a = WRATH[Math.floor(at)]!;
+  const b = WRATH[Math.ceil(at)]!;
+  const k = at - Math.floor(at);
+  if (!k) return a;
+  const mix = (x: number, y: number) => x + (y - x) * k;
+  const rate = (x: number, y: number) => {
+    const r = mix(x ? 1 / x : 0, y ? 1 / y : 0);
+    return r ? 1 / r : 0;
+  };
+  return { tell: mix(a.tell, b.tell), rest: mix(a.rest, b.rest), chain: Math.round(mix(a.chain, b.chain)), overlap: mix(a.overlap, b.overlap), gap: rate(a.gap, b.gap), own: rate(a.own, b.own) };
+}
 
 export const ART_RULES = deepFreeze({
   /** Below these shares of its health a boss adds to every art: more of them, faster. */
   rage: [0.66, 0.33],
   /** No warning is ever shorter than this (s). */
-  leastTell: 0.42,
+  leastTell: 0.5,
   /** How far an art reaches where no wall stops it (px). */
   reach: 300,
   /** The most that may fly at once from one boss. */
