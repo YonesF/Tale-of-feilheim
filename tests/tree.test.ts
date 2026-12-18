@@ -28,7 +28,7 @@ import { growthFxSprites } from '../scripts/art/growth-fx.ts';
 
 const blank = (): SaveTree => ({ ranks: {}, slots: [null, null], respecs: 0, bonusPoints: [] });
 
-test('the tree names every node and only offers valid purchases or pending refunds', () => {
+test('the deck shows only the current class and only offers valid purchases or pending refunds', () => {
   const view = newTreeView();
   const tree = blank();
   const mods = computeMods({ relics: [], lean: CLASS_LEANS.blade, ranks: tree.ranks, windBlessing: false });
@@ -36,9 +36,27 @@ test('the tree names every node and only offers valid purchases or pending refun
     tree, cls: 'blade', level: 2, points: 1, into: 0, need: 30, souls: 0, atShrine: false,
     respecPrice: 0, spent: 0, device: 'touch', seen: [], mods, modsWith: () => mods,
   };
-  const html = renderTree(screen, view);
-  assert.equal(html.match(/class="g-tnode-label"/g)?.length, 36);
-  for (const node of TREE) assert.ok(html.includes('>' + NODE_TEXT[node.id].name + '<'));
+  for(const cls of TREE_RULES.branches) {
+    const html = renderTree({...screen, cls}, view);
+    assert.equal(html.match(/data-node="/g)?.length, 9);
+    const faces = html.matchAll(/<button [^>]*data-node="([^"]+)"[^>]*aria-label="([^"]+)"[^>]*>([^]*?)<\/button>/g);
+    let count = 0;
+    for (const [,id,label,face] of faces) {
+      assert.ok(label.startsWith(NODE_TEXT[id].name));
+      assert.match(face, /class="g-boon-face"/);
+      assert.match(face, /class="g-card-badge"[^>]*>.+<\/span>/);
+      assert.ok(face.includes('class="g-card-name" aria-hidden="true">' + NODE_TEXT[id].name + '</span>'));
+      count++;
+    }
+    assert.equal(count, 9);
+    for(const node of TREE) assert.equal(html.includes('data-node="' + node.id + '"'),node.branch===cls);
+    assert.doesNotMatch(html,/data-jump|g-tree-hyb/);
+  }
+  const legacy = { ...screen, atShrine:true, tree: { ...tree, ranks:{'phantom-step':1}, slots:['phantom-step',null] as SaveTree['slots'] } };
+  const cards = renderTree(legacy,{...view, focus:'phantom-step', armed:true});
+  assert.doesNotMatch(cards,/Phantom Step|data-node="phantom-step"/);
+  assert.ok(cards.includes(TREE_TEXT.respecMixed));
+  assert.equal(legacy.tree.slots[0],'phantom-step');
   const inspect = (id: string) => infoHtml(screen, id, view);
   assert.doesNotMatch(inspect('iron-gyre'), /data-tree-action/);
   assert.doesNotMatch(inspect('phantom-step'), /data-tree-action/);
