@@ -18,6 +18,9 @@ export class GameUI {
   readonly viewport: HTMLElement;
   private areaName: HTMLElement;
   private title: HTMLElement;
+  private fallen: HTMLElement;
+  /** Seconds left of the death screen’s fade before it is hidden (T-152). */
+  private fallenOut = 0;
   private hint: HTMLElement;
   private notice: HTMLElement;
   private noticeText: HTMLElement;
@@ -73,6 +76,12 @@ export class GameUI {
           <button type="button" class="btn btn--sm btn--primary" data-g="menu" aria-label="Pause menu (Esc)" title="Menu (Esc)">${icon('pause')}<span class="g-menu-label">Menu</span></button>
         </div>
       </header>
+      <div class="g-fallen" role="alert" hidden>
+        <p class="g-fallen-head">You died</p>
+        <p class="g-fallen-line"></p>
+        <p class="g-fallen-where"></p>
+        <p class="g-fallen-after"></p>
+      </div>
       <div class="g-title" aria-live="polite"></div>
       <p class="g-hint" aria-live="polite"></p>
       <div class="g-notice" data-g-notice role="status" aria-live="polite" hidden>
@@ -111,6 +120,7 @@ export class GameUI {
     this.viewport = q('.g-viewport');
     this.areaName = q('.g-area-name');
     this.title = q('.g-title');
+    this.fallen = q('.g-fallen');
     this.hint = q('.g-hint');
     this.notice = q('.g-notice');
     this.noticeText = q('.g-notice-text');
@@ -202,6 +212,44 @@ export class GameUI {
     this.title.classList.remove('is-on');
     void this.title.offsetWidth;
     this.title.classList.add('is-on');
+  }
+
+  /**
+   * The Colosseum's death screen (T-152): over the picture and the HUD, under the hint bar, the panels and the touch
+   * buttons. `waiting` while the rest of your company still fights: a lighter veil, and the sand stays in view. Showing
+   * it again only changes its words.
+   */
+  showFallen(words: { line: string; where: string; after: string }, waiting: boolean): void {
+    const f = this.fallen;
+    for (const [part, text] of [['line', words.line], ['where', words.where], ['after', words.after]] as const) {
+      const el = f.querySelector<HTMLElement>(`.g-fallen-${part}`)!;
+      // Only what changed, so a screen reader hears it once.
+      if (el.textContent !== text) el.textContent = text;
+      el.hidden = !text;
+    }
+    f.classList.toggle('is-waiting', waiting);
+    if (!f.hidden && !f.classList.contains('is-leaving')) return;
+    this.fallenOut = 0;
+    f.classList.remove('is-on', 'is-leaving');
+    f.hidden = false;
+    void f.offsetWidth;
+    f.classList.add('is-on');
+    // A title card still fading would only say it again, under it.
+    this.title.classList.remove('is-on');
+  }
+
+  /** Fades the death screen out as you rise, or takes it away at once (`now`). */
+  hideFallen(now = false): void {
+    const f = this.fallen;
+    if (f.hidden) return;
+    if (!now) {
+      if (!f.classList.contains('is-leaving')) this.fallenOut = 0.32;
+      f.classList.add('is-leaving');
+      return;
+    }
+    this.fallenOut = 0;
+    f.hidden = true;
+    f.classList.remove('is-on', 'is-leaving', 'is-waiting');
   }
 
   setRealmTheme(realm: 'feilheim' | 'aurelheim' | 'vesper' | 'stjernheim'): void {
@@ -344,6 +392,7 @@ export class GameUI {
 
   /** Called every frame by the game; reveals characters over time. */
   tick(dt: number, reduced: boolean): void {
+    if (this.fallenOut > 0 && (this.fallenOut -= dt) <= 0) this.hideFallen(true);
     const d = this.dialogueState;
     if (!d) return;
     const text = d.lines[d.index];
