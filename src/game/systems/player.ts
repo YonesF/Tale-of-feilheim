@@ -4,7 +4,7 @@
  * No browser globals at import time; side effects go through PlayerHost.
  */
 import type { Action, Renderer } from '../engine/core.ts';
-import { moveBody, PHYS, type Body, type TileMap } from '../engine/physics.ts';
+import { Cell, moveBody, PHYS, type Body, type TileMap } from '../engine/physics.ts';
 import { BLADE, DASH, FLOW, PLAYER_MOVEMENT } from '../data/player.ts';
 import { EMBER_BOLT, PHANTOM_STEP, RISING_ARC, SHIELD_BASH, SKILL_RULES } from '../data/skills.ts';
 import { CASTS, TRACK, isCast, castFrame } from '../data/casts.ts';
@@ -492,7 +492,13 @@ export class PlayerController {
     if (!this.dash && !this.phantomMoving) {
       this.coyote = p.grounded ? PHYS.coyote : Math.max(0, this.coyote - sdt);
       this.buffer = Math.max(0, this.buffer - sdt);
-      if (this.buffer > 0 && this.coyote > 0 && !locked && !stunned && !this.skill && hinder?.jump !== 0) {
+      if (this.buffer > 0 && p.grounded && inp.isDown('down') && !locked && !stunned && !this.skill && hinder?.jump !== 0 && onLedge(map, p)) {
+        // Down + Jump on a ledge lets you through it (T-153): a nudge past its top, and the fall does the rest.
+        p.y += 1.5;
+        p.grounded = false;
+        this.buffer = 0;
+        this.coyote = 0;
+      } else if (this.buffer > 0 && this.coyote > 0 && !locked && !stunned && !this.skill && hinder?.jump !== 0) {
         if (vaultReady) {
           this.vault = move * FLOW.vaultBoost;
           p.vx += this.vault;
@@ -691,4 +697,11 @@ function skillRun(s: PlayerSkill): number {
     default:
       return 0;
   }
+}
+
+/** Whether the body stands on a one-way ledge alone: nothing solid under either foot (T-153). */
+export function onLedge(map: TileMap, b: Body): boolean {
+  const row = Math.floor((b.y + b.h + 1) / map.size);
+  const cells = [map.cell(Math.floor((b.x + 0.25) / map.size), row), map.cell(Math.floor((b.x + b.w - 0.25) / map.size), row)];
+  return cells.includes(Cell.OneWay) && !cells.includes(Cell.Solid);
 }
