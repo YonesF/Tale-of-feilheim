@@ -21,6 +21,7 @@
 import type { Renderer } from '../engine/core.ts';
 import { type Body } from '../engine/physics.ts';
 import { Foe, walk } from '../combat/foes.ts';
+import { edge, follow, notice, type Climber } from '../combat/sprint.ts';
 import type { Box, World } from '../combat/types.ts';
 import type { Rng } from '../engine/rng.ts';
 import { ALDRIC } from '../data/aurelheim.ts';
@@ -40,9 +41,14 @@ export const ALDRIC_FINAL_HP = ALDRIC.finalHp;
  */
 export const ALDRIC_PATIENCE = ALDRIC.phase2Patience;
 
-export class KingAldric extends Foe {
+export class KingAldric extends Foe implements Climber {
   readonly kind = 'aldric' as const;
   private b: Body;
+  /** On the sand he comes after you onto the ledges, and down again (T-153). */
+  heed = 0;
+  crouch = 0;
+  rise = -1;
+  again = 0;
   /** Which phase of the fight he is in. Named apart from `Foe.phase`, the idle animation offset every foe rolls (TD-021). */
   bossPhase: 1 | 2 | 3 = 1;
   private stride = 0;
@@ -253,7 +259,14 @@ export class KingAldric extends Foe {
       }
     }
 
-    switch (this.state) {
+    // On the sand no ledge keeps you from him (T-153): he crouches, and is up beside you, or down.
+    const level = this.patient && (this.state === 'idle' || this.state === 'walk') ? follow(this, b, dt, w, this.x, this.y, dx, p.y + p.h - this.y) : null;
+    if (this.patient && this.state !== 'idle' && this.state !== 'walk') notice(this, dt, p.y + p.h - this.y);
+    switch (level === null ? this.state : 'level') {
+      case 'level':
+        this.facing = dx >= 0 ? 1 : -1;
+        vx = (level ?? 0) * (crimson ? ALDRIC.walk.speedP2 : ALDRIC.walk.speedP1) * haste;
+        break;
       case 'idle':
         this.facing = dx >= 0 ? 1 : -1;
         // He does not wait for you between two blows (T-150).
@@ -351,6 +364,7 @@ export class KingAldric extends Foe {
     b.vx = vx;
     const before = b.x;
     walk(b, dt, w);
+    if (this.patient && vx !== 0 && b.vx === 0 && (this.state === 'idle' || this.state === 'walk')) edge(this, b, w, this.x, this.y, vx, dx);
     this.x = b.x + b.w / 2;
     this.y = b.y + b.h;
     this.stride += Math.abs(b.x - before);
