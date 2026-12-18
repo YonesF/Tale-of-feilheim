@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { OPENING_SEEN, beginFromTitle, sleep, withBrowserSession, type BrowserSession } from './lib/cdp.ts';
 import { parseVtt } from '../src/game/systems/opening-state.ts';
+import { BOUTS, COLOSSEUM } from '../src/game/data/colosseum.ts';
 
 const TOTAL_BUDGET_MS = 60_000;
 const MIN_WALK_DISTANCE_PX = 40;
@@ -31,7 +32,7 @@ async function run(): Promise<void> {
       const detail = await fn();
       assertNoErrors(label);
       const suffix = detail ? ` (${detail})` : '';
-      console.log(`  [${index}/15] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
+      console.log(`  [${index}/16] ok  ${label}${suffix} — ${Date.now() - t0} ms`);
     };
 
     console.log(`smoke: ${baseUrl} (${browserPath})`);
@@ -1208,7 +1209,7 @@ async function run(): Promise<void> {
         await tapPad('down');
         await tapPad('a');
         const rows = await cdp.evaluate<string[]>(`[...document.querySelectorAll('[data-pause-view="controls"] .g-keys dt')].map((d) => d.textContent ?? '')`);
-        expect(rows.join('|') === 'Left stick or D-pad|A|X|B or RT|LB|RB|LT, aimed with the right stick|D-pad ↑ ↓|Press the right stick|Press the left stick|Y|View|Menu|In menus' && (await focused()) === 'back', `Controls on a gamepad: ${rows.join('|')}, focus ${await focused()}`);
+        expect(rows.join('|') === 'Left stick or D-pad|A|Left stick down + A|X|B or RT|LB|RB|LT, aimed with the right stick|D-pad ↑ ↓|Press the right stick|Press the left stick|Y|View|Menu|In menus' && (await focused()) === 'back', `Controls on a gamepad: ${rows.join('|')}, focus ${await focused()}`);
         await tapPad('b');
         expect((await pauseState()).view === 'main' && (await focused()) === 'controls', `B in Controls left focus on ${await focused()}`);
         await tapPad('b');
@@ -2018,12 +2019,49 @@ async function run(): Promise<void> {
       return `frame ${f.w} × ${f.h} on Auto, 1280 × 720 scaled by ${k.toFixed(3)}, renderer 3× 426 × 240, zoomed out 2× 640 × 240, mouse exact`;
     });
 
+    // 16. The Colosseum’s death screen (T-152): a fall in a bout shows YOU DIED with the champion’s own line instead of
+    //     a title card; a key pressed at once does not skip it unread; after a moment Space lets you up, and you stand
+    //     whole at the gate with the sand cleared and the screen gone.
+    await step(16, 'A fall in the Colosseum: YOU DIED with the champion’s own line, then up at the gate', async () => {
+      const expect = (ok: boolean, what: string) => {
+        if (!ok) throw new Error(what);
+      };
+      const space = async () => {
+        for (const type of ['keyDown', 'keyUp'] as const)
+          await cdp.send('Input.dispatchKeyEvent', { type, key: ' ', code: 'Space', windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32, ...(type === 'keyDown' ? { text: ' ' } : {}) });
+      };
+      await beginFromTitle(cdp, waitFor);
+      await waitFor(`Boolean(window.__game?.area) && window.__game.fade.dir === 0`, 'the game');
+      await cdp.evaluate<void>(`window.__game.enter('colosseum', 'entry')`);
+      await waitFor(`window.__game.area.id === 'colosseum' && window.__game.fade.dir === 0 && !window.__game.transitioning`, 'the Colosseum', 30_000);
+      await cdp.evaluate<void>(`window.__game.colosseum.start(9)`);
+      await waitFor(`window.__game.colosseum.phase === 'fight'`, 'the Briar Maw on the sand');
+      await cdp.evaluate<void>(`(() => { const g = window.__game; g.combat.inv = 0; g.combat.hp = 1; g.combat.hurtPlayer(3, g.player.x + 20); })()`);
+      await waitFor(`!document.querySelector('.g-fallen').hidden && Boolean(window.__game.fallen) && window.__game.fallen.over !== null`, 'the death screen');
+      const shown = await cdp.evaluate<{ head: string; line: string; where: string; title: boolean; hint: string }>(`(() => {
+        const f = document.querySelector('.g-fallen'), t = (p) => f.querySelector('.g-fallen-' + p).textContent;
+        return { head: t('head'), line: t('line'), where: t('where'), title: document.querySelector('.g-title').classList.contains('is-on'), hint: document.querySelector('.g-hint').textContent };
+      })()`);
+      expect(shown.head === 'You died' && shown.line === BOUTS[9]!.death && shown.where === 'The Bone Ring · Bout 10 of 25', `the screen said ${JSON.stringify(shown)}`);
+      expect(!shown.title, 'a title card showed under the death screen');
+      await space();
+      await sleep(200);
+      expect(await cdp.evaluate<boolean>(`Boolean(window.__game.combat.dying) && !document.querySelector('.g-fallen').hidden && window.__game.fade.dir === 0`), 'a key pressed at once skipped the screen unread');
+      await waitFor(`document.querySelector('.g-hint').textContent === 'Space / E — Rise'`, 'the hint offers to rise', (COLOSSEUM.fallen.early + 2) * 1000);
+      const t0 = Date.now();
+      await space();
+      await waitFor(`!window.__game.combat.dying && window.__game.fade.dir === 0 && document.querySelector('.g-fallen').hidden`, 'up at the gate');
+      const up = await cdp.evaluate<{ area: string; whole: boolean; foes: number; running: boolean; fallen: unknown }>(`(() => { const g = window.__game; return { area: g.area.id, whole: g.combat.hp === g.maxHp, foes: g.foes.length, running: g.colosseum.running, fallen: g.fallen }; })()`);
+      expect(up.area === 'colosseum' && up.whole && up.foes === 0 && !up.running && up.fallen === null, `after rising: ${JSON.stringify(up)}`);
+      await cdp.evaluate<void>(`window.__game.exit()`);
+      return `"${shown.line}", a key at once ignored, up by Space in ${Date.now() - t0} ms`;
+    });
 
     const elapsed = Date.now() - startedAt;
     if (elapsed > TOTAL_BUDGET_MS) {
       throw new Error(`Smoke test exceeded ${TOTAL_BUDGET_MS} ms budget (${elapsed} ms).`);
     }
-    console.log(`smoke: 15/15 passed in ${(elapsed / 1000).toFixed(2)} s`);
+    console.log(`smoke: 16/16 passed in ${(elapsed / 1000).toFixed(2)} s`);
   });
 }
 
