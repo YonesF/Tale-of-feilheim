@@ -4,6 +4,8 @@ Single source of truth for abilities, skill branches and how skills are unlocked
 
 ## Today `[IMPLEMENTED]`
 
+The [class hand](../features/T-155-skill-cards.md) supersedes the original four-branch presentation and cross-class purchase rules below. Players see and learn nine cards for their own class. Hybrid and foreign ranks survive in existing saves. A full shrine reset also refunds hidden ranks.
+
 The tree has 40 nodes and 16 slottable actions. Each class begins with its own root.
 Tier five pairs each branch keystone with a [slottable ability](../features/T-094-mastery.md).
 Both require five distinct branch nodes and cost three points each. Either can be learned first.
@@ -20,7 +22,7 @@ panels go (D-045).
 The wanderer picks one of four classes at the start, named for the branches below: Blade, Wind, Ember or Bulwark. A
 class sets the outfit and helm and a small lean (`CLASS_LEANS` in `src/game/data/looks.ts`): Wind dashes recover
 20% faster, Ember flasks heal one more heart, the Bulwark has one more heart and runs 6% slower, and the Blade plays as
-the wanderer always has. The branches stay open to every class once the skill tree exists.
+the wanderer always has. Only the chosen class’s cards are offered.
 
 ### Class skills `[IMPLEMENTED]` (D-039, T-048)
 
