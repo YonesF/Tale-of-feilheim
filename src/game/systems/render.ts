@@ -34,6 +34,7 @@ import { drawDelve, drawDelveDoor, stain } from '../world/delve-art.ts';
 import { isDelve } from '../data/delves.ts';
 import { landOf } from '../data/waystones.ts';
 import { drawWaystone } from '../world/waystone-art.ts';
+import type { Gallery } from '../world/gallery.ts';
 import { drawColosseum, drawColosseumProp } from '../world/colosseum-art.ts';
 import { Wretch } from '../combat/wretches.ts';
 import type { AreaDef, EntityDef } from '../world/types.ts';
@@ -163,7 +164,7 @@ export interface WorldRendererHost {
   drawDig?(camX: number, camY: number, t: number): void;
   /** The Colosseum (T-146): the ring being fought in, how wild the crowd is, and the bout on the sand (null: none). */
   ring?: number;
-  hype?: number;
+  gallery?: Gallery;
   bout?: number | null;
   /** The other players of the online test and the light each carries (T-143). */
   /** What a boss's art has left on the wanderer (T-151). */
@@ -1226,7 +1227,7 @@ export class WorldRenderer {
     else if (area.id === 'vesper') drawFen(this.r, this.img.vesper, camX, camY, reduced ? 0 : t);
     else if (isAu) au!.drawBackdrop(this.r, au!.images, camX, camY, t, reduced);
     else if (area.outdoor) this.drawOutdoorBackdrop(camX, camY);
-    else if (area.id === 'colosseum') drawColosseum(this.r, camX, camY, reduced ? 0 : t, this.host.ring ?? 0, this.host.hype ?? 0);
+    else if (area.id === 'colosseum') drawColosseum(this.r, camX, camY, reduced ? 0 : t, this.host.ring ?? 0, this.host.gallery);
     else if (isVigil(area.id)) drawVigil(ctx,area.id,w,camX,camY,reduced?0:t);
     else if (isDelve(area.id)) drawDelve(ctx, area.id, w, h, camX, camY, reduced ? 0 : t);
     else if (crypt) this.drawCryptBackdrop(camX, camY);
