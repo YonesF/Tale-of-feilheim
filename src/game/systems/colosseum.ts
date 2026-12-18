@@ -14,7 +14,7 @@ export interface ColosseumHost {
   players(): number;
   standing(): boolean;
   /** Clears the sand, then sets a champion and the pit on it. */
-  spawn(bout: number): { boss: Foe; pit: { on: boolean; depth: number } & Foe } | null;
+  spawn(bout: number): { boss: Foe; pit: Thrower } | null;
   clear(): void;
   rouse(boss: Foe): void;
   /** Fades to black, does `fn`, and back. */
@@ -29,6 +29,9 @@ export interface ColosseumHost {
   ready(): boolean;
 }
 
+/** The pit as the run knows it: on or off, how deep, and told to wait while the champion's art is in the air (T-153). */
+export type Thrower = { on: boolean; depth: number; hold?: boolean } & Foe;
+
 type Phase = 'idle' | 'fading' | 'intro' | 'fight' | 'after' | 'choice';
 
 export class Colosseum {
@@ -38,7 +41,7 @@ export class Colosseum {
   bout = 0;
   private t = 0;
   private boss: Foe | null = null;
-  private pit: ({ on: boolean; depth: number } & Foe) | null = null;
+  private pit: Thrower | null = null;
 
   constructor(host: ColosseumHost) {
     this.host = host;
@@ -110,6 +113,8 @@ export class Colosseum {
     }
     if (this.phase === 'fight') {
       this.host.bar(this.bout, Math.max(0, boss!.hp / boss!.maxHp));
+      // One threat at a time (T-153): the crowd throws between the champion's arts, not on top of them.
+      this.pit!.hold = Boolean(boss!.arts && boss!.arts.left > 0);
       if (!boss!.dead) return;
       this.pit!.on = false;
       this.phase = 'after';
@@ -141,3 +146,17 @@ export class Colosseum {
 
 /** "The Bone Ring · 8 of 25" */
 export const boutLine = (bout: number): string => `${RINGS[BOUTS[bout]!.ring]!.name} · ${bout + 1} of ${BOUTS.length}`;
+
+/**
+ * The death screen's words under YOU DIED (T-152): the champion's own line, where the run ended, and what the fall
+ * costs: the cards the house takes back, or, while the rest of your company still fights, what you wait for.
+ */
+export function fallenText(bout: number, held: number, waiting: boolean): { line: string; where: string; after: string } {
+  const b = BOUTS[bout];
+  if (!b) return { line: 'You fell to the house.', where: '', after: '' };
+  return {
+    line: b.death,
+    where: `${RINGS[b.ring]!.name} · Bout ${bout + 1} of ${BOUTS.length}`,
+    after: waiting ? 'Your company fights on · You rise if they win' : held ? `The house takes back its ${held === 1 ? 'card' : `${held} cards`}` : '',
+  };
+}
