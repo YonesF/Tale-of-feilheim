@@ -11,6 +11,7 @@ import { vesperfen } from '../src/scripts/music/songs/vesperfen.ts';
 import { stjernheim } from '../src/scripts/music/songs/stjernheim.ts';
 import { inventory } from '../src/scripts/music/songs/inventory.ts';
 import { cards } from '../src/scripts/music/songs/cards.ts';
+import { tree } from '../src/scripts/music/songs/tree.ts';
 import { pause } from '../src/scripts/music/songs/pause.ts';
 import { DARK, MARCH, NAVE, ORCHARD, SHORE, dark, gallowmarch, nave, orchard, shore } from '../src/scripts/music/songs/far-road.ts';
 import { bride, choir, gallows, god, marrow } from '../src/scripts/music/songs/horrors.ts';
@@ -20,7 +21,7 @@ import { HORROR_SITES } from '../src/game/data/horrors.ts';
 
 const LANDS: Song[] = [shore, gallowmarch, nave, orchard, dark];
 const FIGHTS: Song[] = [bride, gallows, choir, marrow, god];
-const SONGS: Song[] = [inventory, cards, pause, tavern, feilheim, feilheimBelow, vesperfen, stjernheim, ...LANDS, ...FIGHTS, games, pit];
+const SONGS: Song[] = [inventory, cards, tree, pause, tavern, feilheim, feilheimBelow, vesperfen, stjernheim, ...LANDS, ...FIGHTS, games, pit];
 
 test('notes read as MIDI and Hz', () => {
   assert.equal(midiOf('A4'), 69);
@@ -179,4 +180,16 @@ test('the cards’ song is a waltz without a drum, apart from every other song (
   assert.ok(c.events.every((e) => !e.hit), 'no drum under a choice');
   assert.ok(cards.voices.some((v) => v.inst === 'box'));
   assert.ok(SONGS.every((s) => s === cards || s.title !== cards.title));
+});
+
+test('the skill tree’s song is a fanfare: a trumpet leads in a major key, and its quiet section has no drum (T-156)', () => {
+  const c = compile(tree);
+  const lead = tree.voices.findIndex((v) => v.inst === 'trumpet');
+  assert.equal(lead, 0, 'the trumpet leads');
+  const notes = c.events.filter((e) => e.voice === lead).flatMap((e) => e.notes.map((n) => n % 12));
+  // C major has no flat or sharp, and its third (E) is heard often.
+  assert.ok(notes.every((n) => [0, 2, 4, 5, 7, 9, 11].includes(n)));
+  assert.ok(notes.filter((n) => n === 4).length >= 8);
+  const restFrom = (tree.sections.call! + tree.sections.answer! + tree.sections.crown!) * tree.stepsPerBar;
+  assert.ok(c.events.some((e) => e.hit && e.step < restFrom) && c.events.every((e) => !e.hit || e.step < restFrom));
 });
