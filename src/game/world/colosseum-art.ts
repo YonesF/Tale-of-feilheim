@@ -271,6 +271,7 @@ function paint(ring: number): Plates {
       }
     ng.globalAlpha = 1;
   }
+  paintLedges(ng, S);
   return { far, stands, ring: near };
 }
 
@@ -324,7 +325,6 @@ export function drawColosseum(r: Renderer, camX: number, camY: number, t: number
     }
   }
   g.drawImage(plates.ring, -camX, -camY);
-  drawLedges(g, L.stone, L.cloth[2], camX, camY);
   // Fire on the pillars.
   for (let x = 108, k = 0; x < W - 60; x += 122, k++) {
     const X = x - camX;
@@ -444,40 +444,67 @@ export function drawColosseumProp(g: Ctx, sprite: string, x: number, y: number, 
 
 
 /**
- * The ledges (T-153): pale slabs that stand out from the wall behind them, with a lit top, a strip of the ring's cloth,
- * a dark underside, a bracket under each end and their shadow on the stones below. The tile layer is not drawn here,
- * so these are what the player sees of `COLOSSEUM.ledges`.
+ * The ledges (T-153, redrawn as stone in T-154): thick slabs of rough-hewn stone let into the wall, each on two
+ * corbels. A slab is a few uneven blocks with a worn, lit top, a dark underside, chipped corners, a crack or two and
+ * the grain of the stone, in the ring's own light. Painted once into the ring's plate from `COLOSSEUM.ledges`, since
+ * the tile layer is not drawn here.
  */
-function drawLedges(g: Ctx, S: readonly string[], cloth: string, camX: number, camY: number): void {
-  for (const [row, a, b] of C.ledges) {
-    const x = a * 16 - camX - 1;
-    const y = row * 16 - camY;
-    const w = (b - a + 1) * 16 + 2;
-    // Its shadow on the wall.
-    g.fillStyle = '#000';
-    g.globalAlpha = 0.34;
-    g.fillRect(x + 2, y + 9, w - 4, 7);
+function paintLedges(g: Ctx, S: readonly string[]): void {
+  const dot = (x: number, y: number, w: number, h: number, c: string) => {
+    g.fillStyle = c;
+    g.fillRect(Math.round(x), Math.round(y), w, h);
+  };
+  const THICK = 12;
+  C.ledges.forEach(([row, a, b], n) => {
+    const x = a * 16 - 2;
+    const y = row * 16;
+    const w = (b - a + 1) * 16 + 4;
+    // Its shadow on the wall behind and below.
+    g.globalAlpha = 0.4;
+    dot(x + 3, y + THICK, w - 6, 8, '#000');
+    g.globalAlpha = 0.2;
+    dot(x + 6, y + THICK + 8, w - 12, 5, '#000');
     g.globalAlpha = 1;
-    g.fillStyle = S[0]!;
-    g.fillRect(x - 1, y - 1, w + 2, 10);
-    g.fillStyle = S[3]!;
-    g.fillRect(x, y, w, 8);
-    g.fillStyle = S[4]!;
-    g.fillRect(x, y, w, 2);
-    g.fillStyle = cloth;
-    g.fillRect(x, y + 4, w, 1);
-    g.fillStyle = S[1]!;
-    g.fillRect(x, y + 6, w, 2);
-    // Seams between the blocks.
-    g.fillStyle = S[1]!;
-    for (let i = 17; i < w - 1; i += 16) g.fillRect(x + i, y + 2, 1, 4);
-    // A bracket under each end, stepping in.
-    for (const left of [true, false]) {
-      for (let k = 0; k < 4; k++) {
-        const bw = 6 - k * 1.5;
-        g.fillStyle = k % 2 ? S[1]! : S[2]!;
-        g.fillRect(Math.round(left ? x + 1 : x + w - 1 - bw), y + 9 + k * 2, Math.ceil(bw), 2);
+    // Two corbels carry it: blocks stepping back into the wall.
+    for (const cx of [x + 5, x + w - 15]) {
+      dot(cx - 1, y + THICK - 1, 12, 9, S[0]!);
+      dot(cx, y + THICK, 10, 7, S[2]!);
+      dot(cx, y + THICK, 10, 1, S[1]!);
+      dot(cx + 2, y + THICK + 7, 8, 5, S[0]!);
+      dot(cx + 3, y + THICK + 7, 6, 4, S[1]!);
+      dot(cx + 1, y + THICK + 2, 2, 1, S[3]!);
+    }
+    // The slab: a dark edge all round, the body, a worn lit top and a heavy underside.
+    dot(x - 1, y - 1, w + 2, THICK + 2, S[0]!);
+    dot(x, y, w, THICK, S[2]!);
+    dot(x, y, w, 2, S[4]!);
+    dot(x, y + 2, w, 1, S[3]!);
+    dot(x, y + THICK - 3, w, 3, S[1]!);
+    // The grain of the stone: flecks lighter and darker, never on the lit top.
+    for (let px = 0; px < w; px += 2)
+      for (let py = 3; py < THICK - 3; py += 2) {
+        const k = rnd(px + n * 97, py + 31);
+        if (k > 0.8) dot(x + px, y + py, 2, 1, S[3]!);
+        else if (k < 0.2) dot(x + px, y + py, 2, 1, S[1]!);
+      }
+    // The top is worn uneven: a few shallow dips where feet and blades have been.
+    for (let k = 0; k < w / 14; k++) dot(x + 4 + rnd(k, n + 5) * (w - 12), y, 3 + Math.floor(rnd(k, n + 6) * 3), 1, S[3]!);
+    // The blocks it is laid from, of uneven length, with a lit edge after each seam.
+    for (let px = 12 + Math.floor(rnd(n, 1) * 8); px < w - 8; px += 15 + Math.floor(rnd(px, n) * 9)) {
+      dot(x + px, y + 1, 1, THICK - 1, S[0]!);
+      dot(x + px + 1, y + 3, 1, THICK - 6, S[3]!);
+    }
+    // A crack or two running down from the top.
+    for (let k = 0; k < 2; k++) {
+      let cx = x + 8 + rnd(k + 3, n) * (w - 16);
+      for (let py = 2; py < 4 + rnd(k, n + 9) * 7; py++) {
+        dot(cx, y + py, 1, 1, S[0]!);
+        cx += rnd(py, k + n) > 0.5 ? 1 : 0;
       }
     }
-  }
+    // Chipped corners: the wall's colour shows where stone has broken away.
+    for (const [cx, cy, cw] of [[x - 1, y - 1, 2], [x + w - 1, y - 1, 2], [x - 1, y + THICK - 1, 3], [x + w - 2, y + THICK - 1, 3]] as const) dot(cx, cy, cw, 2, S[1]!);
+    dot(x + 1, y + 1, 1, 1, S[4]!);
+    dot(x + w - 2, y + 1, 1, 1, S[4]!);
+  });
 }
