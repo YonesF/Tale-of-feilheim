@@ -5,8 +5,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blow, BOUTS, COLOSSEUM, COL_FLAGS, RINGS, soulsFor } from '../src/game/data/colosseum.ts';
-import { KING, PIT, PIT_TELL, ROTS, ROT_KEYS, VERMIN, VERMIN_SHEET, VERMIN_TIMING } from '../src/game/data/vermin.ts';
+import { blow, BOUTS, COLOSSEUM, COL_FLAGS, RINGS, soulsFor, wrathOf } from '../src/game/data/colosseum.ts';
+import { pressOf, WRATH } from '../src/game/data/arts.ts';
+import { KING, PIT, PIT_PATIENCE, PIT_TELL, ROTS, ROT_KEYS, VERMIN, VERMIN_SHEET, VERMIN_TIMING } from '../src/game/data/vermin.ts';
 import { HORROR_KINDS } from '../src/game/data/horrors.ts';
 import { DREADS } from '../src/game/data/dreads.ts';
 import { PHYS, PLAYER_BODY, PLAYER_MOVEMENT } from '../src/game/data/player.ts';
@@ -23,8 +24,11 @@ import type { KingAldric } from '../src/game/aurelheim/aldric.ts';
 import { FoeRegistry } from '../src/game/combat/registry.ts';
 import { overlap, type Box, type World } from '../src/game/combat/types.ts';
 import { createRng } from '../src/game/engine/rng.ts';
+import { moveBody } from '../src/game/engine/physics.ts';
+import { LEAP } from '../src/game/data/gaits.ts';
+import { onLedge } from '../src/game/systems/player.ts';
 import { strike } from '../src/game/systems/mods.ts';
-import { Colosseum, type ColosseumHost } from '../src/game/systems/colosseum.ts';
+import { Colosseum, fallenText, type ColosseumHost } from '../src/game/systems/colosseum.ts';
 import { colosseum } from '../src/game/world/colosseum.ts';
 
 const T = 16;
@@ -63,9 +67,18 @@ test('each bout is harder than the one before: it stands longer, never hits soft
     assert.ok(b.pit >= a.pit, b.name);
     assert.ok(blow(i, 2) >= blow(i - 1, 2) && blow(i, 9) >= blow(i - 1, 9), b.name);
     assert.ok(soulsFor(i, false) > soulsFor(i - 1, false) && soulsFor(i, true) < soulsFor(i, false));
+    // It climbs bout by bout (T-153): the arts press a little harder at each, and no bout raises two things at once.
+    assert.ok(wrathOf(i) > wrathOf(i - 1) && pressOf(wrathOf(i)).tell < pressOf(wrathOf(i - 1)).tell && pressOf(wrathOf(i)).rest <= pressOf(wrathOf(i - 1)).rest, b.name);
+    const raised = [b.pit > a.pit, b.blow[0] > a.blow[0], b.blow[1] > a.blow[1], pressOf(wrathOf(i)).chain > pressOf(wrathOf(i - 1)).chain].filter(Boolean).length;
+    assert.ok(raised <= 1, `${b.name} raises ${raised} things at once`);
+    assert.ok(b.vigor / a.vigor < 1.85, `${b.name} stands ${(b.vigor / a.vigor).toFixed(2)} times as long as the one before`);
   }
-  assert.equal(blow(0, 3), 1, 'the first ring is gentle');
-  assert.equal(blow(24, 1), 3);
+  assert.equal(blow(0, 3), 1, 'the first bouts are gentle');
+  assert.equal(blow(19, 1), 1, 'a graze costs one heart until the last ring');
+  assert.deepEqual([blow(24, 1), blow(24, 9)], [2, 4]);
+  assert.deepEqual([wrathOf(0), wrathOf(24)], [1, 5]);
+  for (let n = 0; n < WRATH.length; n++) assert.deepEqual(pressOf(n), WRATH[n], 'at a whole wrath the row itself');
+  assert.ok(pressOf(1.5).gap > 5.2 && pressOf(1.5).tell === (WRATH[1]!.tell + WRATH[2]!.tell) / 2, 'between two rows, between their numbers');
   for (let i = 1; i < PIT.length; i++) assert.ok(PIT[i]!.throws.length && (i === 1 || PIT[i]!.every < PIT[i - 1]!.every));
 });
 
@@ -253,7 +266,7 @@ for (const [i, b] of BOUTS.entries())
     assert.ok(f && !f.gone && !f.dead);
     f.vigor = b.vigor / (f.maxHp * (b.share ?? 1));
     f.facing = -1;
-    f.wrath = 1 + BOUTS[i]!.ring;
+    f.wrath = wrathOf(i);
     const arms = f.arts!;
     if ('loose' in f) f.loose = true;
     if (b.kind === 'aldric') {
@@ -300,8 +313,146 @@ test('the ring: level sand between two walls, a way out, and a gong', () => {
   assert.ok(a.tiles.length === a.rows && a.tiles.every((r) => r.length === a.cols));
   for (let c = COLOSSEUM.ring[0]; c <= COLOSSEUM.ring[1]; c++) {
     assert.equal(a.tiles[COLOSSEUM.floor]![c], '#');
-    for (let r = 0; r < COLOSSEUM.floor; r++) assert.equal(a.tiles[r]![c], '.');
+    for (let r = 0; r < COLOSSEUM.floor; r++) assert.equal(a.tiles[r]![c], COLOSSEUM.ledges.some(([row, from, to]) => r === row && c >= from && c <= to) ? '=' : '.');
+  }
+  // The ledges (T-153): mirrored, clear of the gate, the gong and where the fighters stand, and each within a jump.
+  for (const [row, from, to] of COLOSSEUM.ledges) {
+    assert.ok(COLOSSEUM.ledges.some(([r, f, t]) => r === row && f === COLOSSEUM.cols - 1 - to && t === COLOSSEUM.cols - 1 - from), `row ${row}, ${from}-${to} has its mirror`);
+    for (const keep of [COLOSSEUM.gate, COLOSSEUM.gate + 3, COLOSSEUM.gong]) assert.ok(keep < from || keep > to);
+    assert.ok(row === COLOSSEUM.floor - 2 || COLOSSEUM.ledges.some(([r, f, t]) => r === row + 2 && (Math.abs(f - to) <= 2 || Math.abs(from - t) <= 2)), 'two tiles above the sand, or above a ledge beside it');
   }
   assert.deepEqual(a.entities.map((e) => e.kind), ['door', 'tablet']);
   assert.equal(RINGS.length, 5);
+});
+
+test('each champion fells you with a line of its own under YOU DIED: it names the champion, fits the screen, and no two are alike (T-152)', () => {
+  const said = new Set<string>();
+  for (const b of BOUTS) {
+    const who = b.name.replace(/^The /, '').split(',')[0]!;
+    assert.ok(b.death.includes(who), `${b.kind}: "${b.death}" names ${who}`);
+    assert.ok(b.death.length <= 70, `${b.kind}: ${b.death.length} characters`);
+    assert.match(b.death, /^[A-Z].*\.$/, `${b.kind}: one or two whole sentences`);
+    assert.ok(!b.death.includes("'"), `${b.kind}: the typographic apostrophe`);
+    assert.ok(!said.has(b.death), `${b.kind}: said before`);
+    said.add(b.death);
+  }
+});
+
+test('the death screen says where the run ended and what the fall cost, or what you wait for (T-152)', () => {
+  assert.deepEqual(fallenText(9, 3, false), { line: BOUTS[9]!.death, where: 'The Bone Ring · Bout 10 of 25', after: 'The house takes back its 3 cards' });
+  assert.equal(fallenText(0, 1, false).after, 'The house takes back its card');
+  assert.equal(fallenText(0, 0, false).after, '', 'nothing held, nothing to take back');
+  assert.deepEqual(fallenText(24, 9, true), { line: BOUTS[24]!.death, where: 'The Pit · Bout 25 of 25', after: 'Your company fights on · You rise if they win' });
+  assert.equal(fallenText(25, 0, false).line, 'You fell to the house.');
+  assert.ok(COLOSSEUM.fallen.early > 0 && COLOSSEUM.fallen.early < COLOSSEUM.fallen.hold, 'a moment to read it before a key may end it');
+});
+
+// ── The ledges and those who climb them (T-153) ──
+const ledgeAt = (px: number, py: number) => COLOSSEUM.ledges.some(([r, a, b]) => Math.floor(py / T) === r && px >= a * T && px < (b + 1) * T);
+/** The ring as the game builds it: the sand, the walls, and the ledges as one-way ground. */
+function ledged(): World & { heard: Set<string> } {
+  const w = ring();
+  const solid = w.solidAt;
+  return Object.assign(w, {
+    groundAt: (x: number, y: number) => solid(x, y) || ledgeAt(x, y),
+    map: { cols: COLOSSEUM.cols, rows: COLOSSEUM.rows, size: T, cell: (c: number, r: number) => (solid(c * T + 1, r * T + 1) ? 1 : ledgeAt(c * T + 1, r * T + 1) ? 2 : 0) },
+  });
+}
+const [LOW, HIGH] = [(COLOSSEUM.floor - 2) * T, (COLOSSEUM.floor - 4) * T];
+
+test('the ledges are within a jump: the low ones from the sand, the high ones from the low, and Down + Jump lets you through', () => {
+  const w = ledged();
+  const body = (x: number, feet: number) => ({ x: x - PLAYER_BODY.width / 2, y: feet - PLAYER_BODY.height, w: PLAYER_BODY.width, h: PLAYER_BODY.height, vx: 0, vy: 0, grounded: true });
+  // A held jump, as the player's controller makes it: lighter at the top, heavier on the way down.
+  const jump = (b: ReturnType<typeof body>, vx: number) => {
+    b.vy = -PHYS.jump;
+    b.vx = vx;
+    b.grounded = false;
+    for (let s = 0; s < 120 && !b.grounded; s++) {
+      const g = b.vy > 0 ? PHYS.gravity * PLAYER_MOVEMENT.fallGravityMultiplier : Math.abs(b.vy) < PLAYER_MOVEMENT.apexVyThreshold ? PHYS.gravity * PLAYER_MOVEMENT.apexGravityMultiplier : PHYS.gravity;
+      b.vy = Math.min(PHYS.maxFall, b.vy + g * DT);
+      moveBody(b, DT, w.map);
+    }
+    return b.y + b.h;
+  };
+  const [, lowFrom, lowTo] = COLOSSEUM.ledges.find(([r]) => r * T === LOW)!;
+  const [, highFrom] = COLOSSEUM.ledges.find(([r, a]) => r * T === HIGH && a > lowTo)!;
+  assert.equal(jump(body((lowFrom + 1) * T, FLOOR), 0), LOW, 'from the sand onto a low ledge');
+  assert.equal(jump(body((lowTo + 1) * T - 4, LOW), PHYS.run), HIGH, 'from the low ledge onto the high one beside it');
+  assert.equal(jump(body((highFrom + 1) * T, FLOOR), 0), FLOOR, 'the high ledge is out of reach from the sand');
+  // Down + Jump: the nudge the controller gives, and the fall does the rest.
+  const b = body((highFrom + 1) * T, HIGH);
+  assert.ok(onLedge(w.map, b), 'it stands on a ledge');
+  assert.ok(!onLedge(w.map, body((lowFrom + 1) * T, FLOOR)), 'the sand is no ledge');
+  b.y += 1.5;
+  b.grounded = false;
+  for (let s = 0; s < 60 && !b.grounded; s++) {
+    b.vy = Math.min(PHYS.maxFall, b.vy + PHYS.gravity * DT);
+    moveBody(b, DT, w.map);
+  }
+  assert.equal(b.y + b.h, FLOOR, 'through the ledge and down to the sand');
+});
+
+for (const kind of ['ghoul-warden', 'flayer-warden', 'cricket', 'aldric', 'stalker-warden'])
+  test(`${BOUTS.find((b) => b.kind === kind)!.name} comes after you onto the ledges, and down again`, () => {
+    setStage(LEFT, RIGHT);
+    setHall(COLOSSEUM.ring[0] - 1, COLOSSEUM.ring[1] + 1);
+    const w = ledged();
+    const i = BOUTS.findIndex((b) => b.kind === kind);
+    const f = registry.spawn(kind, COLOSSEUM.them * T, FLOOR, ctx(i + 1))!;
+    f.vigor = 1e6;
+    f.facing = -1;
+    f.wrath = wrathOf(i);
+    if ('loose' in f) f.loose = true;
+    if (kind === 'aldric') (f as KingAldric).patient = true;
+    (f as unknown as { wake?(w: World): void }).wake?.(w);
+    /** The wanderer stands at (x, feet): how long until the champion's feet are on that level, or -1. */
+    const until = (x: number, feet: number, limit: number): number => {
+      w.player.x = x - 5;
+      w.player.y = feet - 22;
+      for (let s = 0; s < limit * 60; s++) {
+        (w as { time: number }).time += DT;
+        f.update(DT, w);
+        if (f.rages) f.arts!.conduct(f, DT, w, f.brawls);
+        f.arts!.step(DT, w.player.x + 5, w.player.y + 11);
+        assert.ok(f.y <= FLOOR + 0.01 && f.y >= HIGH - 80, `${kind} at height ${f.y}`);
+        if (Math.abs(f.y - feet) < 0.5) return s / 60;
+      }
+      return -1;
+    };
+    const [, lowFrom, lowTo] = COLOSSEUM.ledges.find(([r]) => r * T === LOW)!;
+    const [, highFrom, highTo] = COLOSSEUM.ledges.find(([r]) => r * T === HIGH)!;
+    until(250, FLOOR, 4);
+    const up = until((lowFrom + 1.5) * T, LOW, 16);
+    assert.ok(up >= LEAP.tell, `${kind} on the low ledge after ${up} s, and not without its crouch`);
+    assert.ok(until((highFrom + 1.5) * T, HIGH, 20) >= 0, `${kind} on the high ledge`);
+    assert.ok(until(330, FLOOR, 16) >= 0, `${kind} back on the sand`);
+    // The very ends of a ledge are no place to hide either: one foot on it, the champion coming from the open side.
+    for (const [x, feet, what] of [[(lowTo + 1) * T - 1, LOW, 'the low ledge’s end'], [(highTo + 1) * T + 3, HIGH, 'the high ledge’s end, half off it'], [highFrom * T + 1, HIGH, 'its other end']] as const) {
+      assert.ok(until(x, feet, 24) >= 0, `${kind} at ${what}`);
+      assert.ok(until(360, FLOOR, 16) >= 0, `${kind} down again from ${what}`);
+    }
+    setStage();
+    setHall();
+  });
+
+test('one threat at a time: the pit holds its arm while the champion’s art is in the air, though not for ever', () => {
+  const w = ring();
+  const pit = registry.spawn('pit', 22 * T, FLOOR, ctx(3)) as unknown as Pit;
+  pit.on = true;
+  pit.depth = 3;
+  const wait = PIT[3]!.every;
+  const pass = (s: number) => {
+    for (let i = 0; i < s * 60; i++) pit.update(DT, w);
+  };
+  pit.hold = true;
+  pass(wait * 1.5);
+  assert.equal(pit.state, 'wait', 'held back past its own pause');
+  pit.hold = false;
+  pass(0.1);
+  assert.equal(pit.state, 'throw', 'let go, it throws at once');
+  pass(20);
+  pit.hold = true;
+  pass(wait * PIT_PATIENCE + 12);
+  assert.ok(w.heard.has('cheer') && PIT_PATIENCE > 1.5, 'and a champion that never rests cannot silence it');
 });
