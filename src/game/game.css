@@ -1868,6 +1868,24 @@ dl.g-stats dd {
   border-radius:calc(8 * var(--k));
 }
 .g-skill-card:is(.is-focus,:hover,:focus-visible) .g-boon-face {filter:none;}
+.g-card-upgrade {
+  position:absolute;inset:calc(2 * var(--k));border-radius:calc(6 * var(--k));
+  display:grid;place-content:center;justify-items:center;gap:calc(5 * var(--k));
+  background:#07050bd9;color:#ffe09d;text-shadow:0 2px #673a18;
+  font:400 calc(15 * var(--k))/1 var(--font-display);
+  pointer-events:none;opacity:0;
+}
+.g-card-upgrade::before {
+  content:"";width:calc(9 * var(--k));height:calc(5 * var(--k));
+  background:var(--accent);
+  clip-path:polygon(0 60%,33% 60%,33% 30%,44% 30%,44% 0,56% 0,56% 30%,67% 30%,67% 60%,100% 60%,100% 100%,0 100%);
+}
+@media (any-hover:hover) {
+  .g-skill-card:hover .g-card-upgrade {opacity:1;}
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion='reduce']) .g-card-upgrade {transition:opacity .12s ease-out;}
+}
 .g-tree.is-dealing .g-skill-card {animation:deck-deal 240ms ease-out calc(var(--i) * 28ms) backwards;}
 @keyframes deck-deal {from{opacity:0;transform:translateY(24px) rotate(-4deg);}}
 .g-skill-card.is-awakening {animation:deck-learn .42s ease-out;}
