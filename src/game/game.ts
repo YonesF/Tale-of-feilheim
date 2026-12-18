@@ -47,7 +47,7 @@ import { landOf, WAY, WAYSTONES, type Land } from './data/waystones.ts';
 import { flagOf, noteDiscovery } from './worldmap/atlas.ts';
 import { hotbarIndex, primaryKey } from './engine/keybinds.ts';
 import { actName, fillControls, skipName, tipText, type PromptDevice, type TipId } from './systems/prompts.ts';
-import { PHANTOM_TINT, PlayerController, type PlayerAttack } from './systems/player.ts';
+import { onLedge, PHANTOM_TINT, PlayerController, type PlayerAttack } from './systems/player.ts';
 import { ClassSkills } from './systems/skills.ts';
 import { actionInfo, type ActionId } from './data/abilities.ts';
 import { PlayerCombat } from './systems/combat.ts';
@@ -115,11 +115,11 @@ import { Ails } from './systems/ails.ts';
 import { drawAils, drawArts, lightArts } from './world/arts-art.ts';
 import { setStage } from './combat/sorenna.ts';
 import { setHall } from './combat/vesper.ts';
-import { blow, BOUTS, COLOSSEUM, COL_FLAGS, RINGS } from './data/colosseum.ts';
+import { blow, BOUTS, COLOSSEUM, COL_FLAGS, RINGS, wrathOf } from './data/colosseum.ts';
 import { BOON_RULES, BOONS, type BoonId } from './data/boons.ts';
 import { deal, sumOf, take, thirstOf, withBoons } from './systems/boons.ts';
 import { boonSheet, renderBoons, renderHand, wireBoons } from './systems/boon-ui.ts';
-import { boutLine, Colosseum } from './systems/colosseum.ts';
+import { boutLine, Colosseum, fallenText } from './systems/colosseum.ts';
 
 interface Ent extends EntityDef {
   w: number;
@@ -372,7 +372,8 @@ export class Game {
       burst: (x, y, n, colors, speed, kind, life) => this.burst(x, y, n, colors, speed, kind, life),
       flinchHud: () => this.hud.flinch(),
       hideBossBar: () => this.hud.hideBoss(),
-      showDeathTitle: (title, subtitle) => this.ui.showTitle(title, subtitle),
+      // In a bout the Colosseum's own death screen says it (T-152).
+      showDeathTitle: (title, subtitle) => (this.fellInBout() ? this.fall() : this.ui.showTitle(title, subtitle)),
       playerActive: () => this.playerActive(),
       get returning() {
         return game.traps.returning;
@@ -718,7 +719,7 @@ export class Game {
       },
       solidAt: (x, y) => this.grid.solidAt(x, y),
       groundAt: (x, y) => this.grid.groundAt(x, y),
-      hurtPlayer: (dmg, fromX) => (this.aim ? this.together!.hurt(this.aim, dmg, fromX) : this.combat.hurtPlayer(dmg, fromX)),
+      hurtPlayer: (dmg, fromX) => (this.aim ? this.together!.hurt(this.aim, dmg, fromX) : this.combat.hurtPlayer(this.toll(dmg), fromX)),
       shove: (fromX, force) => {
         this.combat.shove(fromX, force);
         this.together?.sure('shove', fromX, force);
@@ -1289,6 +1290,11 @@ export class Game {
   private tellBout = 0;
   /** Whether this bout had never been won when it began: only then is there experience in it. */
   private boutNew = false;
+  /**
+   * The death screen (T-152): the bout you fell in, seconds since the fall, when nobody of yours stood any more (null
+   * while the rest of your company fights on), and the cards you held.
+   */
+  private fallen: { bout: number; t: number; over: number | null; held: number } | null = null;
 
   private readonly colosseum = new Colosseum({
     flags: () => this.save.progress.flags,
@@ -1514,7 +1520,7 @@ export class Game {
     this.auSlashes = [];
     this.bossArena.clearBossAndShocks();
     boss.facing = -1;
-    boss.wrath = 1 + BOUTS[bout]!.ring;
+    boss.wrath = wrathOf(bout);
     if ('loose' in boss) boss.loose = true;
     if (kind === 'aldric') {
       const king = boss as KingAldric;
@@ -1564,6 +1570,11 @@ export class Game {
     this.combat.inv = 1;
     this.combat.hp = this.maxHp;
     this.combat.ward = this.trial ? sumOf(this.trial.hand, 'ward') : 0;
+    // Raised by the company's win: the death screen fades away (T-152).
+    if (this.fallen) {
+      this.fallen = null;
+      this.ui.hideFallen();
+    }
   }
 
   private boutWon(bout: number, souls: number, last: boolean): void {
@@ -1595,7 +1606,45 @@ export class Game {
     if (this.combat.hp > 0 && !this.combat.dying) return;
     const held = this.trial?.hand.length ?? 0;
     this.trialBegin();
-    this.ui.showTitle(`You fell to ${BOUTS[bout]?.name ?? 'the house'}`, `Bout ${bout + 1} of ${BOUTS.length}${held ? ` · The house takes back its ${held === 1 ? 'card' : `${held} cards`}` : ''}`);
+    const f = this.fallen;
+    if (!f) {
+      this.ui.showTitle(`You fell to ${BOUTS[bout]?.name ?? 'the house'}`, `Bout ${bout + 1} of ${BOUTS.length}${held ? ` · The house takes back its ${held === 1 ? 'card' : `${held} cards`}` : ''}`);
+      return;
+    }
+    // The run is over: the screen says what it cost, and holds a while (T-152).
+    f.held = held;
+    if (f.over === null) f.over = f.t;
+    this.showFallen();
+  }
+
+  /** Whether a fall now is a fall in a bout: the champion's name on the sand, or the fight itself. */
+  private fellInBout(): boolean {
+    return this.area?.id === 'colosseum' && (this.colosseum.phase === 'intro' || this.colosseum.phase === 'fight');
+  }
+
+  /** You fall in a bout: the death screen, with the champion's own line under YOU DIED (T-152). */
+  private fall(): void {
+    this.fallen = { bout: this.colosseum.bout, t: 0, over: null, held: this.trial?.hand.length ?? 0 };
+    this.showFallen();
+  }
+
+  private showFallen(): void {
+    const f = this.fallen;
+    if (!f) return;
+    const waiting = f.over === null && Boolean(this.together?.company.some((o) => o.shot!.hp > 0));
+    this.ui.showFallen(fallenText(f.bout, f.held, waiting), waiting);
+  }
+
+  /** Whether a key may cut the death screen short: once nobody of yours stands, and after a moment to read it. */
+  private mayRise(): boolean {
+    const f = this.fallen;
+    return Boolean(f && f.over !== null && f.t - f.over >= COLOSSEUM.fallen.early && this.combat.dying && this.fade.dir === 0);
+  }
+
+  /** Up again at the gate: the screen fades out as the picture goes dark. */
+  private rise(): void {
+    this.ui.hideFallen();
+    this.enter(this.checkpoint.area, this.checkpoint.spawn, true, true);
   }
 
   private updateColosseum(dt: number): void {
@@ -1774,6 +1823,9 @@ export class Game {
       const from = this.area?.id;
       if (from === 'aurelheim' && id !== 'aurelheim') this.leaveAurelheim();
       this.colosseum.reset();
+      // In the dark between: the death screen is gone when the picture comes back (T-152).
+      this.fallen = null;
+      this.ui.hideFallen(true);
       if (id === 'colosseum') {
         setStage((COLOSSEUM.ring[0]) * T, (COLOSSEUM.ring[1] + 1) * T);
         setHall(COLOSSEUM.ring[0] - 1, COLOSSEUM.ring[1] + 1);
@@ -2077,6 +2129,12 @@ export class Game {
     if (this.defeatSeq && this.defeatSeq.skippable && (a === 'interact' || a === 'jump' || a === 'back')) {
       this.input.consume(a);
       this.awakenInFeilheim();
+      return;
+    }
+    // The Colosseum's death screen (T-152): after a moment to read it, Jump or Interact lets you up. Esc still pauses.
+    if (this.fallen && (a === 'interact' || a === 'jump')) {
+      this.input.consume(a);
+      if (this.mayRise()) this.rise();
       return;
     }
     if (this.transitioning || this.defeatSeq) return;
@@ -2438,6 +2496,11 @@ export class Game {
 
   /** What a foe's touch costs: its own, or what the bout says (T-146) (hearts). */
   private harm(f: Foe, damage = f.damage): number {
+    return this.toll(damage);
+  }
+
+  /** What a hurt of `damage` costs here: in a bout, what the ladder says a touch costs (T-146), whatever it came from (T-153). */
+  private toll(damage: number): number {
     return this.area.id === 'colosseum' && this.colosseum.running ? blow(this.colosseum.bout, damage) : damage;
   }
 
@@ -3748,7 +3811,7 @@ export class Game {
       const hb: Box = { x: pr.x - pb.halfWidth, y: pr.y - pb.halfHeight, w: pb.width, h: pb.height };
       if (this.combat.vulnerable && overlap(hb, pBox)) {
         pr.gone = true;
-        this.combat.hurtPlayer(pr.damage, pr.x - Math.sign(pr.vx) * 12);
+        this.combat.hurtPlayer(this.toll(pr.damage), pr.x - Math.sign(pr.vx) * 12);
       }
     }
     if (this.auProjectiles.length) this.auProjectiles = this.auProjectiles.filter((pr) => !pr.gone);
@@ -3765,7 +3828,7 @@ export class Game {
       }
       if (b.fired && b.t < b.delay + b.activeDur) {
         if (this.combat.vulnerable && overlap({ x: b.x - beamCfg.halfWidth, y: 0, w: beamCfg.width, h: b.y }, pBox)) {
-          this.combat.hurtPlayer(beamCfg.damage, b.x);
+          this.combat.hurtPlayer(this.toll(beamCfg.damage), b.x);
         }
       }
       if (b.t >= b.delay + b.activeDur) b.done = true;
@@ -3784,7 +3847,7 @@ export class Game {
       }
       if (z.fired && z.t < z.delay + z.activeDur) {
         if (this.combat.vulnerable && overlap({ x: z.x - runeCfg.halfWidth, y: z.y - runeCfg.height, w: runeCfg.width, h: runeCfg.height }, pBox)) {
-          this.combat.hurtPlayer(runeCfg.damage, z.x);
+          this.combat.hurtPlayer(this.toll(runeCfg.damage), z.x);
         }
       }
       if (z.t >= z.delay + z.activeDur) z.done = true;
@@ -3854,7 +3917,17 @@ export class Game {
       this.combat.dying.t += dt;
       // In the ring whoever falls waits for the others to finish it (T-146).
       const waits = this.area.id === 'colosseum' && this.colosseum.running && Boolean(this.together?.company.some((o) => o.shot!.hp > 0));
-      if (!waits && this.combat.dying.t > PLAYER_HEALTH.respawnDelay && this.fade.dir === 0) this.enter(this.checkpoint.area, this.checkpoint.spawn, true, true);
+      // The Colosseum's death screen holds a while once nobody of yours stands (T-152), however long you lay waiting.
+      const f = this.fallen;
+      if (f) {
+        f.t += dt;
+        if (!waits && f.over === null) {
+          f.over = f.t;
+          this.showFallen();
+        }
+      }
+      const due = f ? f.over !== null && f.t - f.over > COLOSSEUM.fallen.hold : this.combat.dying.t > PLAYER_HEALTH.respawnDelay;
+      if (!waits && due && this.fade.dir === 0) this.rise();
     }
     if (this.resting > 0) this.resting -= sdt;
     this.combat.tickTimers(sdt, dt);
@@ -3902,6 +3975,9 @@ export class Game {
       }
     } else if (this.defeatSeq?.skippable && !this.ui.busy && this.defeatSeq.stage !== 'done') {
       hint = `${skipName(this.promptDevice)} — Skip memory sequence`;
+    } else if (this.mayRise() && !this.ui.busy) {
+      // On touch the Jump pad says it: a tap on the picture does nothing.
+      hint = `${this.promptDevice === 'touch' ? 'Jump' : skipName(this.promptDevice)} — Rise`;
     }
     // A first-time control tip fills the hint bar while nothing is in reach.
     if (this.tip) {
@@ -3909,7 +3985,11 @@ export class Game {
       if (this.tip.t <= 0 || this.tip.done()) this.tip = null;
       else if (!hint && !locked) hint = tipText(this.tip.id, this.promptDevice);
     }
-    const ail = hint ? undefined : this.ails.list[0]?.[0];
+    // On a ledge in the Colosseum the bar says how to get down through it (T-153). Touch players walk off its end.
+    if (!hint && !locked && !this.ails.list.length && this.area.id === 'colosseum' && this.promptDevice !== 'touch' && onLedge(this.grid.map, this.player))
+      hint = `${this.promptDevice === 'gamepad' ? 'Stick down + A' : `${primaryKey('down')} + ${primaryKey('jump')}`} — Drop down`;
+    // Nothing to tear free from under the death screen (T-152).
+    const ail = hint || this.fallen ? undefined : this.ails.list[0]?.[0];
     if (ail) hint = `${AILS[ail].name}${ail === 'web' || ail === 'mire' || ail === 'chill' ? ' · dash to tear free' : ''}`;
     this.ui.setHint(hint);
 
@@ -4112,7 +4192,8 @@ export class Game {
         stick: this.input.usingPad ? this.padAim : null,
         use: this.mouseUse || inp.isDown('use'),
         up: inp.isDown('up'),
-        down: inp.isDown('down'),
+        // The pad's stick pulled down is for dropping through a ledge (T-153); the hand on a pad aims with the right stick.
+        down: !this.input.usingPad && inp.isDown('down'),
       });
     } else {
       this.hand.cursor = null;
