@@ -1799,644 +1799,135 @@ dl.g-stats dd {
   image-rendering: pixelated;
   flex: none;
 }
-/* The skill tree (T-076, D-058; spec §6): one window, nothing to scroll at 1280 x 720 and up, in the bag's pixel
-   style. A node's state is told by a glyph or a word as well as its colour: a lock, filled or hollow rank pips, a NEW
-   tag while pending, a corner 1 when slotted, a "Soon" plate on what is not built yet. */
+/* The class hand uses the Colosseum's 84 by 136 pixel cards. */
+.g-panel:has(.g-tree) { background:radial-gradient(ellipse at 38% 50%,#1b1324,#06050b 76%); }
 .g-panel-frame:has(.g-tree) {
-  width: min(1680px, 100%);
-  height: min(1050px, 100cqh - 24px);
+  width:min(1480px,100%); height:min(970px,100cqh - 24px);
+  background:none; box-shadow:none; border:0; padding:0;
 }
-.g-panel-body:has(> .g-tree) {
-  grid-template-rows: minmax(0, 1fr);
-  grid-template-columns: minmax(0, 1fr);
-  padding-block: 0;
-}
+.g-panel-frame:has(.g-tree)::before, .g-panel-frame:has(.g-tree)::after, .g-panel-frame:has(.g-tree) .g-panel-close {display:none;}
+.g-panel-body:has(> .g-tree) {grid-template: minmax(0,1fr) / minmax(0,1fr);padding:0;overflow:hidden;}
 .g-tree {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
-  --tree-text: clamp(18px, 2.25cqh, 22px);
-  --tree-node: clamp(52px, 7.2cqh, 78px);
-  --tree-caption: clamp(18px, 2.3cqh, 24px);
-  gap: 6px;
-  font-family: var(--font-pixel);
-  color: var(--parchment);
+  --accent:#ffb888; --haze:#a64232;
+  display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:12px;
+  padding:6px clamp(6px,2cqw,28px);
+  font:400 clamp(17px,2.4cqh,22px)/1.18 var(--font-pixel); color:#f5e4c8;
 }
-.g-tree-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  padding-right: 48px;
-  min-height: 44px;
-  font: 600 var(--tree-text)/1 var(--font-pixel);
+.deck-wind {--accent:#92f5d6;--haze:#217e79;}
+.deck-ember {--accent:#ffb15a;--haze:#dd4929;}
+.deck-bulwark {--accent:#abdfff;--haze:#4863b9;}
+.g-tree-head,.g-tree-foot,.g-deck-slots,.g-tree-chip,.g-deck-points,.g-deck-souls {
+  display:flex; gap:12px; align-items:center;
 }
-.g-tree-title {
-  font: 400 38px/1 var(--font-display);
-  color: var(--gold);
-}
-.g-tree-lv {
-  color: var(--gold);
-}
-.g-tree-xp {
-  width: 132px;
-  height: 16px;
-  padding: 4px;
-  border: 2px solid #8d673f;
-  border-image: var(--art-socket-ready) 6 / 6px;
-  background: #0c0d12;
-  box-shadow: inset 0 0 0 1px #2a2b36;
-}
-.g-tree-xp i {
-  display: block;
-  height: 4px;
-  background: linear-gradient(#ffe39a 50%, #c57838 50%);
-}
-.g-tree-xpn,
-.g-tree-souls {
-  color: var(--text-muted);
-}
-.g-tree-souls {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.g-tree-pts {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  background: #101118;
-  box-shadow: inset 0 0 0 2px #2a2b36;
-}
-.g-tree-pts.is-some {
-  color: #ffdf96;
-  background: #342120;
-  box-shadow: inset 0 0 0 1px #926040, inset 0 0 0 3px #1e1319;
-}
-.g-tree-pts:not(.is-some) i { filter: grayscale(1); }
-.g-tree-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  color: var(--text-muted);
-}
-.g-tree-chip b {
-  color: var(--gold);
-}
-/* Slot 2's chip sits right after slot 1's; empty, it is a dim dash (T-077). */
-.g-tree-chip + .g-tree-chip {
-  margin-left: 10px;
-}
-.g-tree-chip.is-empty {
-  opacity: 0.6;
-}
-.g-tree-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(300px, 25cqw, 420px);
-  grid-template-rows: minmax(0, 1fr);
-  gap: 10px;
-}
-.g-tree-board, .g-tree-info {
-  overflow: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  scrollbar-color: var(--gold-dim) #101118;
-  scrollbar-width: thin;
-}
+.g-tree-head,.g-tree-foot { border-image:linear-gradient(90deg,#80532c,#edca7c,#81512f) 1; }
+.g-tree-head {border-bottom:2px solid; padding-bottom:12px;position:relative;}
+.g-tree-head::after {content:"";position:absolute;left:50%;bottom:-5px;width:8px;height:8px;transform:rotate(45deg);background:#f5d080;box-shadow:0 0 0 3px #352032,0 0 12px var(--haze);}
+.g-tree-head h2 {margin:0; font:400 clamp(26px,4.5cqh,44px)/1 var(--font-display);color:var(--accent);text-shadow:0 3px #090712;}
+.g-tree-head h2 span {color:#ffedce;}
+.g-deck-level,.g-tree-keys { color:#bcb2b3; }
+.g-deck-points,.g-deck-souls {gap:5px;color:#ffe09d;}
+.g-deck-slots {margin-left:auto;gap:6px;}
+.g-tree-chip {padding:5px 10px;border:1px solid #634b3d;background:#100e17;gap:7px;min-height:36px;}
+.g-tree-chip b {color:#fcce81;}
+.g-tree-chip.is-empty {color:#88787e;}
+.g-tree-main {display:grid;grid-template-columns:minmax(0,1fr) clamp(276px,25%,360px);gap:16px;min-height:0;}
 .g-tree-board {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: minmax(432px, 1fr) auto;
-  gap: 8px;
+  container-type:size; overflow:auto; scrollbar-width:thin;
+  background:radial-gradient(ellipse, color-mix(in srgb,var(--haze) 28%, transparent), transparent 72%);
 }
-.g-tree-col {
-  container-type: inline-size;
-  --br: var(--gold);
-  display: grid;
-  grid-template-rows: auto 1fr;
-  padding: 0 0 4px;
-  background: #0c0d12;
-  box-shadow: inset 0 0 0 2px #282936;
+.g-deck {
+  --k:min(.215cqw,.334cqh); max-width:calc(460 * var(--k)); margin-inline:auto; display:flex; flex-wrap:wrap; justify-content:center;
+  align-content:center; width:100%; min-height:100%; gap:calc(9 * var(--k));
 }
-.g-tree-col--blade { --shrine: var(--art-shrine-blade); --br: #f4c479; }
-.g-tree-col--wind {
-  --shrine: var(--art-shrine-wind);
-  --br: #8fd6c8;
+.g-skill-card {
+  flex:0 0 calc(84 * var(--k)); height:calc(136 * var(--k)); position:relative;
+  padding:0;background:none;color:#f9e7cc;border:0;cursor:pointer;image-rendering:pixelated;
+  transition:translate .14s;
 }
-.g-tree-col--ember {
-  --shrine: var(--art-shrine-ember);
-  --br: var(--ember-bright);
+.g-skill-card.is-locked .g-boon-face {filter:saturate(.25) brightness(.68);}
+.g-card-name,.g-card-badge {
+  position:absolute;display:grid;place-items:center;line-height:1;
+  font-family:var(--font-pixel);text-shadow:0 2px #090610;
 }
-.g-tree-col--bulwark {
-  --shrine: var(--art-shrine-bulwark);
-  --br: #9cc4ec;
+.g-card-name {
+  inset:78% 4% 3%;text-align:center;text-wrap:balance;
+  font-size:calc(10.6 * var(--k));color:#ffe7be;
 }
-.g-tree-bh {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin: 0;
-  padding: 0 10px;
-  min-height: 36px;
-  background: color-mix(in srgb, var(--br) 10%, #0c0d12);
-  border-top: 2px solid var(--br);
-  font: 400 min(11.6cqw, clamp(24px, 3cqh, 32px))/1 var(--font-display);
-  color: var(--br, var(--gold));
+.g-card-badge {
+  top:65%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;
+  font-size:calc(9 * var(--k));padding:calc(2 * var(--k)) calc(4 * var(--k));
+  background:#0e0b11;color:#ffd48c;box-shadow:0 0 0 1px #936d43,0 0 0 3px #100b12;
 }
-/* The branch's crest: its root skill's icon beside its name. */
-.g-tree-crest {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.is-locked .g-card-name {color:#cdc1ba;}
+.is-locked .g-card-badge {padding:calc(1 * var(--k));box-shadow:0 0 0 1px #80684f;}
+.is-equipped .g-card-badge,.is-owned .g-card-badge,.is-max .g-card-badge {
+  color:var(--accent);box-shadow:0 0 0 1px currentColor,0 0 0 3px #100b12;
 }
-@container (max-width: 218px) {
-  .g-tree-col .g-tree-bh { padding-inline: 6px; }
+.g-skill-card:is(.is-focus,:hover,:focus-visible) {
+  translate:0 calc(-3 * var(--k));outline:2px solid var(--accent);outline-offset:1px;
+  border-radius:calc(8 * var(--k));
 }
-.g-tree-meter b {
-  margin-left: 4px;
-  font: 400 17px/1 var(--font-pixel);
-}
-.g-tree-meter {
-  align-items: center;
-  display: inline-flex;
-  gap: 2px;
-}
-.g-tree-meter i {
-  position: relative;
-  width: 5px;
-  height: 9px;
-  margin-top: 6px;
-  background: linear-gradient(90deg, #776252 40%, #493840 40%);
-  border-bottom: 2px solid #161018;
-}
-.g-tree-meter i::before {
-  content: '';
-  position: absolute;
-  bottom: 100%;
-  left: 2px;
-  height: 3px;
-  width: 1px;
-  background: #c1aa92;
-}
-.g-tree-meter i.is-on::before {
-  left: 1px;
-  width: 3px;
-  height: 7px;
-  background: linear-gradient(var(--br) 50%, #fff2bf 50%);
-  clip-path: polygon(33% 0, 67% 0, 67% 38%, 100% 38%, 100% 100%, 0 100%, 0 23%, 33% 23%);
-  animation: tree-flame 1.4s steps(2) infinite alternate;
-  transform-origin: bottom;
-}
-.g-tree-meter i.is-on {
-  background: linear-gradient(90deg, #ffecbe 40%, var(--br) 40%);
-  box-shadow: 0 -6px 8px var(--br);
-}
-.g-tree-meter i:nth-child(even)::before { animation-delay: -.7s; }
-@keyframes tree-flame { to { transform: translateX(1px) scaleY(.72); } }
-.g-tree-col.is-complete .g-tree-bh { text-shadow: 0 0 10px var(--br); }
-.g-tree-nodes {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  grid-template-rows: repeat(5, 1fr);
-  justify-items: center;
-  align-items: center;
-  image-rendering: pixelated;
-  container-type: inline-size;
-  background: var(--shrine) center / 100% 100% no-repeat;
-  box-shadow: inset 0 0 42px #080712;
-}
-.g-tree-nodes::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(#0b0911a0, #0b091150 65%, #0b0911b0);
-  opacity: calc(.76 - var(--lit));
-  pointer-events: none;
-}
-.g-tree-links {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  fill: none;
-  stroke: color-mix(in srgb, var(--br) 45%, #373040);
-  stroke-width: 2;
-  shape-rendering: crispEdges;
-}
-.g-tree-links path { vector-effect: non-scaling-stroke; }
-.g-tree-links path.is-lit {
-  stroke: var(--br, var(--gold));
-  stroke-width: 3;
-  filter: drop-shadow(0 0 3px var(--br));
-}
-.g-tree-links path.g-tree-sh {
-  stroke: #050609;
-}
-.g-tnode {
-  --tn: var(--tree-node);
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--tn);
-  height: var(--tn);
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  scroll-margin-block: 42px;
-  --rim: var(--art-socket-sealed);
-  image-rendering: pixelated;
-  isolation: isolate;
-  color: var(--parchment);
-  font: 700 14px/1 var(--font-pixel);
-  cursor: pointer;
-}
-.g-tnode::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border: 12px solid transparent;
-  border-image: var(--rim) 6 fill / 12px;
-  filter: drop-shadow(0 3px #07060e);
-  pointer-events: none;
-}
-.g-tree-nodes .g-tnode {
-  margin-bottom: calc(var(--tree-caption) + 1px);
-}
-.g-tree-nodes [data-tier="1"] {
-  grid-column: 1 / -1;
-  --tn: calc(var(--tree-node) + 4px);
-}
-.g-tnode-label {
-  position: absolute;
-  top: calc(100% + 3px);
-  width: max-content;
-  max-width: 49cqw;
-  font: 400 min(var(--tree-caption), 8.9cqw)/.93 var(--font-display);
-  color: #e9ddc9;
-  background: #090813e8;
-  box-shadow: 3px 0 #090813e8, -3px 0 #090813e8;
-  text-shadow: 1px 2px #06040a;
-  text-align: center;
-}
-.g-tnode[data-tier="1"] .g-tnode-label { max-width: 98cqw; }
-.g-tnode:is([data-tier="4"], [data-tier="5"]) .g-tnode-label { font-size: min(var(--tree-caption), 8.15cqw); }
-.g-tnode.is-locked .g-tnode-label { color: #dbd4e2; }
-.g-tnode.is-can .g-tnode-label, .g-tnode.is-have .g-tnode-label { color: var(--br); }
-.g-tnode.is-can::before {
-  z-index: 1;
-  content: '+';
-  position: absolute;
-  right: -4px;
-  top: -4px;
-  background: var(--br);
-  color: #0c0d12;
-  width: 17px;
-  font: 700 18px/17px var(--font-pixel);
-}
-.g-tnode.is-pending::before { display: none; }
-.g-tnode--keystone { --rim: var(--art-socket-crown); }
-.g-tnode.is-can { --rim: var(--art-socket-ready); }
-.g-tnode.is-have { --rim: var(--art-socket-held); }
-.g-tnode.is-pending { --rim: var(--art-socket-new); }
-.g-tnode:is(.is-have, .is-can)::after {
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--br, var(--gold)) 55%, transparent));
-}
-.g-tnode:is(.is-focus, :focus-visible, :hover) {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
-.g-tnode:is(.is-focus, :hover)::after {
-  filter: brightness(1.35) drop-shadow(0 0 6px var(--br, var(--gold)));
-}
-/* Only the purchase lights up. Redrawing the board for a slot change never replays it. */
-.g-tnode.is-awakening .g-tnode-glyph {
-  animation: sigil-wake 540ms steps(8) 1;
-}
-.g-tnode.is-awakening::before {
-  inset: auto;
-  background: none;
-  margin: 0;
-  content: '';
-  position: absolute;
-  display: block;
-  z-index: 3;
-  width: 4px;
-  height: 4px;
-  pointer-events: none;
-  color: var(--br, var(--gold));
-  box-shadow: -26px -9px, -16px -26px, 8px -29px, 24px -16px, 28px 9px, 12px 22px, -22px 18px;
-  animation: sigil-sparks 550ms steps(9) both;
-}
-@keyframes sigil-wake {
-  0% { filter: brightness(3); scale: .7; }
-  40% { filter: brightness(1.6); scale: 1.22; }
-  to { filter: none; scale: 1; }
-}
-@keyframes sigil-sparks {
-  from { transform: scale(.55); opacity: 1; }
-  to { transform: translateY(-14px) scale(1.7); opacity: 0; }
-}
-.g-tnode.is-focus .g-tnode-label { color: #fff0a8; }
-/* The painted NEW tag sits on the pending node's top edge. */
-.g-tnode-new {
-  position: absolute;
-  top: -9px;
-  left: 50%;
-  transform: translateX(-50%);
-}
-.g-tnode.is-locked .g-tnode-glyph {
-  opacity: .87;
-  filter: saturate(.72);
-}
-/* Not built yet: the sealed tablet, a little dim. Can't afford yet: the glyph dimmed but in colour. */
-.g-tnode.is-soon .g-tnode-glyph {
-  opacity: 0.75;
-}
-.g-tnode.is-poor .g-tnode-glyph {
-  opacity: .8;
-}
-.g-tnode.is-soon {
-  cursor: default;
-  background: #15161d;
-}
-.g-tnode-lock {
-  position: absolute;
-  right: 0;
-  bottom: 3px;
-  box-shadow: 0 0 0 2px #090813;
-}
-.g-tnode-plus {
-  position: absolute;
-  top: 3px;
-  left: 5px;
-  color: var(--br, var(--gold));
-  text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000;
-}
-.g-tnode.is-pending .g-tnode-plus {
-  display: none;
-}
-/* The painted "1" tab on the slotted root's lower corner, clear of the NEW tag on the top edge. */
-.g-tnode-slot {
-  position: absolute;
-  bottom: -6px;
-  right: -6px;
-}
-.g-tnode-pips {
-  position: absolute;
-  bottom: 4px;
-  left: 50%;
-  display: flex;
-  gap: 2px;
-  transform: translateX(-50%);
-}
-.g-tnode-pips i {
-  width: 7px;
-  height: 4px;
-  box-shadow: inset 0 0 0 1px #8c8a9b;
-}
-.g-tnode-pips i.is-on {
-  background: var(--br, var(--gold));
-  box-shadow: none;
-}
+.g-skill-card:is(.is-focus,:hover,:focus-visible) .g-boon-face {filter:none;}
+.g-tree.is-dealing .g-skill-card {animation:deck-deal 240ms ease-out calc(var(--i) * 28ms) backwards;}
+@keyframes deck-deal {from{opacity:0;transform:translateY(24px) rotate(-4deg);}}
+.g-skill-card.is-awakening {animation:deck-learn .42s ease-out;}
+@keyframes deck-learn {from{scale:1.08;filter:brightness(2.3) drop-shadow(0 0 10px var(--accent));}}
 .g-tree-info {
-  display: grid;
-  align-content: start;
-  min-width: 0;
-  padding: clamp(14px, 1.3cqw, 22px);
-  background: #101118;
-  box-shadow: inset 0 0 0 2px #07080c, inset 0 0 0 4px #2a2b36;
-  font-size: var(--tree-text);
-  line-height: 1.2;
-  gap: 10px;
+  align-self:center; max-height:100%; overflow:auto; padding:clamp(12px,2cqw,28px);
+  display:flex;flex-direction:column; gap:14px;
+  border-block:2px solid #9e7346;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--haze) 22%,#110d18),#100d16 54%,#19121c);
+  box-shadow:inset 0 0 0 3px #0c0a10,inset 0 0 0 4px #493546;
 }
-.g-tree-info .btn { font-size: var(--tree-text); min-height: 44px; }
-.g-tree-info .g-tree-i-fx, .g-tree-info .g-tree-i-rank { color: var(--parchment); }
-.g-tree-info .g-tree-i-line { border-top: 1px solid #413646; padding-top: 10px; }
-.g-tree-i-slot {
-  justify-self: start;
+.g-tree-info>* { flex:none; }
+.g-tree-info p,.g-tree-info h3,.g-tree-info ul {margin:0;line-height:1.16;}
+.g-tree-i-head {display:grid;justify-items:center;text-align:center;gap:10px;}
+.g-tree-info .g-tree-i-name {color:var(--accent);font:400 clamp(24px,3.6cqh,34px)/1.1 var(--font-display);}
+.g-tree-info .g-tree-i-kind {margin-top:5px;color:#c6ac92;letter-spacing:.08em;text-transform:uppercase;font-size:.78em;}
+.g-tree-i-rank {display:flex;justify-content:space-between;border-block:1px solid #70533d;padding:8px 0;color:#ffdc98;}
+.g-tree-i-fx b,.g-tree-i-bp,.g-tree-i-needs .is-ok {color:var(--accent);}
+.g-tree-i-needs {list-style:none;padding:0;}
+.g-tree-i-needs .is-short {color:#f5bc93;}
+.g-tree-i-status,.g-tree-i-line {color:#c4b7bb;}
+.g-tree-i-line {text-align:center;font-size:.94em;}
+.g-tree-i-slots {display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;}
+.g-tree-foot {border-top:2px solid;padding-top:10px;justify-content:flex-end;}
+.g-tree-keys {margin-right:auto;font-size:.94em;}
+.g-tree-foot [aria-disabled=true] {opacity:.68;}
+.g-tree-keys.is-note {color:var(--accent);}
+.g-tree-info:focus-within {scroll-padding:10px;}
+@container frame (max-width:1050px) {
+  .g-tree-main {grid-template-columns:minmax(0,1fr) 260px;gap:6px;}
+  .g-tree {padding:4px;gap:7px;}
+  .g-tree-info {gap:9px;}
+  .g-tree-chip {font-size:0;gap:3px;}
+  .g-tree-chip b {font-size:16px;}
 }
-/* The two slots' buttons (or the slot it is in) side by side (T-077). */
-.g-tree-i-slots {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
+@container frame (max-width:920px) {
+  .g-deck {--k:min(2px,.345cqw);max-width:calc(276 * var(--k)); padding-block:12px;}
+  .g-tree-keys {display:none;}
+  .g-tree-head {gap:8px;}
 }
-.g-tree-info p,
-.g-tree-info ul {
-  margin: 0;
+@container frame (max-width:670px) {
+  .g-tree-main {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.4fr) minmax(0,1fr);}
+  .g-tree-head h2 {font-size:24px;}
+  .g-tree-info {height:100%;padding:12px;gap:7px;}
+  .g-tree-i-head {display:flex;text-align:left;}
+  .g-tree-i-line,.g-tree-i-kind,.g-deck-level,.g-deck-slots {display:none;}
+  .g-deck-points {margin-left:auto;}
+  .g-tree-foot {gap:6px;}
+  .g-tree-foot .btn {font-size:14px;padding:7px;}
 }
-.g-tree-i-head {
-  padding: 10px;
-  background: linear-gradient(90deg, #090813dc, #09081383), var(--shrine, var(--art-shrine-blade)) center 59% / 100% auto;
-  image-rendering: pixelated;
-  border-bottom: 2px solid var(--br, var(--gold));
-  text-shadow: 1px 2px #090813;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+@container frame (max-height:570px) {
+  .g-tree {gap:4px;font-size:16px;padding:0;}
+  .g-tree-head {padding-bottom:5px;}
+  .g-tree-foot {padding-top:4px;}
+  .g-tree-info {gap:6px;padding:10px;}
+  .g-deck {--k:min(1.45px,.345cqw);max-width:calc(276 * var(--k));padding-block:12px;}
+  .g-tree-i-line,.g-tree-keys {display:none;}
 }
-.g-tree-i-head .g-tnode {
-  --tn: 64px;
-  position: relative;
-  flex: none;
-  transform: none;
-  cursor: default;
-}
-.g-tree-i-name {
-  margin: 0;
-  font: 400 clamp(29px, 3.7cqh, 38px)/1 var(--font-display);
-  color: var(--gold);
-}
-.g-tree-info .g-tree-i-kind { color: #ece1cf; }
-.g-tree-info .g-tree-i-line {
-  color: var(--text-muted);
-}
-.g-tree-i-rank {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 6px;
-  background: #0c0d12;
-  box-shadow: inset 0 0 0 1px #22232d;
-}
-.g-tree-i-fx b {
-  color: var(--gold);
-  margin-right: 4px;
-}
-.g-tree-i-fx.is-next b {
-  color: var(--ember-bright);
-}
-.g-tree-info .g-tree-i-bp {
-  color: #8fd6c8;
-}
-.g-tree-i-needs {
-  padding: 0;
-  list-style: none;
-}
-.g-tree-i-needs li.is-ok::before {
-  content: '✓ ';
-  color: var(--gold);
-}
-.g-tree-i-needs li.is-short::before {
-  content: '✗ ';
-  color: var(--text-muted);
-}
-.g-tree-info .g-tree-i-status {
-  color: var(--parchment);
-}
-.g-tree-hyb {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  background: #0c0d12;
-  box-shadow: inset 0 0 0 2px #22232d;
-}
-.g-tree-hyb .g-tree-bh { display: none; }
-.g-tree-hyb-item:has(.is-focus) b { color: var(--gold); }
-.g-tree-i-head .g-tnode-glyph { transform: scale(1.5); }
-@container frame (min-height: 840px) {
-  .g-tnode-glyph { transform: scale(1.5); }
-}
-.g-tree-hyb-item {
-  --br: var(--gold);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: var(--tree-text);
-  line-height: 1;
-  color: var(--text-muted);
-}
-.g-tree-hyb-item .g-tnode {
-  position: relative;
-  flex: none;
-  transform: none;
-}
-.g-tree-hyb-item > span {
-  display: grid;
-  gap: 2px;
-}
-.g-tree-hyb-item .is-met {
-  color: var(--br);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.g-tree-hyb-item b {
-  color: var(--parchment);
-  font: 400 calc(var(--tree-caption) + 3px)/1 var(--font-display);
-}
-.g-panel-body .g-tree-note {
-  min-height: 1em;
-  margin: 0;
-  font: 400 var(--tree-text)/1 var(--font-pixel);
-  color: var(--gold);
-}
-.g-tree-foot {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-}
-.g-tree-keys {
-  flex: 1;
-  font: 400 var(--tree-text)/1.05 var(--font-pixel);
-  color: var(--text-muted);
-}
-/* An achievement toast lands where the tree's Respec and Close are, so while the tree is open toasts come in at the
-   bottom left, over the key hints rather than the buttons or the level and points. */
-body:has(.g-tree) .toasts {
-  left: max(12px, env(safe-area-inset-left));
-  right: auto;
-}
-.g-tree-foot [aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: default;
-}
-/* When four readable branches cannot fit, keep the inspector beside the scrolling board.
-   Branch shortcuts are pointer equivalents of Q/E and LB/RB. */
-.g-tree-jumps { display: none; }
-@container frame (max-width: 1239px) or (max-height: 709px) {
-  .g-panel:has(.g-tree) { padding: 3px; }
-  .g-panel-frame:has(.g-tree) {
-    height: calc(100cqh - 6px);
-    max-height: calc(100cqh - 6px);
-    border-width: 10px;
-    border-image-width: 10px;
-  }
-  .g-tree { grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: 3px; }
-  .g-tree-head { gap: 3px 9px; }
-  .g-tree-title { font-size: 30px; }
-  .g-tree-main { grid-template-columns: minmax(0, 1fr) clamp(258px, 36cqw, 348px); }
-  .g-tree-board {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 228px), 1fr));
-    grid-template-rows: none;
-    align-content: start;
-  }
-  .g-tree-col { height: max(520px, 65cqh); }
-  .g-tree { --tree-node: clamp(52px, 7.2cqh, 72px); }
-  .g-tree-hyb { grid-template-columns: repeat(auto-fit, minmax(min(100%, 218px), 1fr)); }
-  .g-tree-hyb .g-tree-bh { display: flex; grid-column: 1 / -1; font-size: 24px; }
-  .g-tree-jumps { display: flex; gap: 3px; }
-  .g-tree-jumps button {
-    flex: 1;
-    padding: 0;
-    min-height: 40px;
-    border: 1px solid #524753;
-    background: #211f2b;
-    font: 400 20px/1 var(--font-display);
-    color: var(--parchment);
-  }
-  .g-tree-jumps button:is(:hover, [aria-current]) {
-    border-color: var(--gold);
-    color: var(--gold);
-    background: #372a24;
-  }
-  .g-tree-info { gap: 7px; padding: 12px; }
-  .g-tree-note:empty { display: none; }
-  .g-tree-foot { grid-row: 5; }
-  .g-tree-board { padding-right: 4px; }
-  .g-tree-info, .g-tree-board { scrollbar-gutter: stable; }
-  .g-tree-info .g-tree-i-status { line-height: 1.1; }
-}
-@container frame (max-width: 900px) {
-  .g-tree-xp, .g-tree-chip { display: none; }
-  .g-tree-foot .btn { font-size: 15px; padding-inline: 14px; }
-  .g-tree-keys { font-size: 16px; }
-}
-@container frame (max-width: 739px) or (max-height: 490px) {
-  .g-tree-keys, .g-tree-xpn { display: none; }
-  .g-tree-info .btn { font-size: 16px; }
-  .g-tree-foot { justify-content: space-between; flex-wrap: nowrap; gap: 4px; }
-  .g-tree-foot .btn { white-space: normal; min-height: 42px; padding-block: 5px 10px; }
-  .g-tree-info .g-tnode { display: none; }
-  .g-tree-info .g-tree-i-line { display: none; }
-  .g-tree-info .g-tree-i-kind { font-size: 16px; }
-  .g-tree-i-head { padding: 3px 6px; }
-  .g-tree-info .g-tree-i-rank { padding-block: 2px; }
-  .g-tree-info { gap: 6px; font-size: 17px; line-height: 1.1; }
-  .g-tree-i-name { font-size: 26px; }
-  .g-tree-main { gap: 4px; }
-  .g-tree-head { font-size: 16px; }
-  .g-panel-body .g-tree-note { font-size: 16px; }
-}
-@container frame (max-width: 559px) {
-  .g-tree-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: 55fr 45fr; }
-  .g-tree-souls { display: none; }
-  .g-tree-title { font-size: 25px; }
-  .g-tree-jumps button { font-size: 17px; }
-  .g-tree-foot .btn { font-size: 14px; padding-inline: 10px; }
-}
+:root[data-motion='reduce'] .g-tree .g-skill-card {transition:none;animation:none!important;translate:none;}
+@media (prefers-reduced-motion:reduce){:root:not([data-motion='full']) .g-tree .g-skill-card {transition:none;animation:none!important;translate:none;}}
 /* The HUD's "+1 · P" beside the skill point pip (T-076). */
 .g-xp-key {
   font: 600 14px/1 var(--font-pixel);
