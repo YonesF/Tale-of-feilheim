@@ -81,6 +81,7 @@ export function controlRows(d: PromptDevice): Array<[string, string]> {
     return [
       ['Left stick or D-pad', 'Walk'],
       ['A', 'Jump'],
+      ['Left stick down + A', 'Drop through a ledge'],
       ['X', 'Strike with your blade'],
       ['B or RT', 'Dash, also in mid-air — attacks pass through you while dashing'],
       ['LB', SKILL_ROW],
@@ -98,7 +99,7 @@ export function controlRows(d: PromptDevice): Array<[string, string]> {
     [keyNames('left').join(' / ') + ' · ' + keyNames('right').join(' / '), 'Walk left · right'],
     [keyNames('jump').join(' / '), 'Jump'],
     [keyNames('up').join(' / '), 'Interact nearby, otherwise jump. Aim up.'],
-    [keyNames('down').join(' / '), 'Aim down'],
+    [keyNames('down').join(' / '), 'Aim down. With jump: drop through a ledge.'],
     ['Left click / ' + keyNames('attack').join(' / '), 'Strike with your blade'],
     [keyNames('dash').join(' / '), 'Dash on the ground or in mid-air'],
     [primaryKey('skill'), SKILL_ROW], [primaryKey('skill2'), SKILL2_ROW],
@@ -112,6 +113,7 @@ export function controlRows(d: PromptDevice): Array<[string, string]> {
   return [
     ['A / D or ← / →', 'Walk'],
     ['Space, Z or K', 'Jump (W / ↑ also jumps when nothing is nearby)'],
+    ['S or ↓ with Space', 'Drop through a ledge'],
     ['Left click, J or X', 'Strike with your blade'],
     ['L, C or Shift', 'Dash, also in mid-air — attacks pass through you while dashing'],
     ['R', SKILL_ROW],
