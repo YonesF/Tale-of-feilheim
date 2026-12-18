@@ -49,7 +49,7 @@ const stalker: Kit = { color: '#b48cff', voice: 'blade', h: 50, arts: [
     const d = i % 2 ? -1 : 1;
     return shot('shade', 'bolt', { wait: i * 0.66, x: d > 0 ? c.l + 10 : c.r - 10, y: c.y - 14, vx: d * 290, life: (c.r - c.l - 20) / 290, sw: 22, sh: 26 });
   })),
-  art('The candles go out', 0.5, (c) => [shot('smoke', 'pool', { x: c.x, y: c.y, sw: 1200, sh: 200, life: 0.2, dmg: 0, ail: 'dark' }), ...times(3 + c.rage, (i) => shot('needle', 'bolt', { wait: 0.5 + i * 0.55, x: c.x, y: c.y - (i % 2 ? 36 : 9), vx: c.dir * 300, life: 1.7, sw: 24, sh: 6 }))]),
+  art('The candles go out', 0.5, (c) => [shot('smoke', 'pool', { x: c.x, y: c.y, sw: 1200, sh: 200, life: 0.2, dmg: 0, ail: 'dark' }), ...times(3 + c.rage, (i) => shot('needle', 'bolt', { wait: 0.5 + i * 0.55, x: c.x, y: c.y - (i % 2 ? 36 : 9), vx: c.dir * 170, life: 2.6, sw: 24, sh: 6 }))]),
   art('A curtsey of blades', 0.5, (c) => times(6 + c.rage, (i) => aimed('thrownknife', c.x, c.y - 30, (c.dir > 0 ? 0 : PI) - c.dir * (0.15 * i - 0.2), 250, { wait: i * 0.05, life: 1.6, sw: 8, sh: 8 }))),
 ] };
 
@@ -203,7 +203,7 @@ const god: Kit = { color: '#ffd98a', voice: 'charge', h: 118, arts: [
   }),
   art('Eyes opened inward', 0.7, (c) => times(3 + c.rage, (i) => shot('madeye', 'chase', { wait: i * 0.5, x: c.x + (i - 1) * 34, y: c.y - 90, vx: 0, vy: 40, b: 62, c: 1.4, life: 3.4, sw: 13, sh: 13, ail: 'mad' }))),
   art('The sun tries to get out', 0.9, (c) => times(4, (i) => shot('flare', 'sweep', { x: c.x, y: c.y - 60, p: i * (PI / 2) + 0.6, w: c.dir * 0.72, c: 340, life: 2.5 + c.rage * 0.4, sw: 9, dmg: 2, ail: 'burn' }))),
-  art('Mouths', 0.75, (c) => times(4 + c.rage, (i) => shot('jaws', 'pool', { wait: i * 0.52, ...on(c, inside(c, c.aim + (i % 2 ? c.dir : -c.dir) * (i ? 34 + i * 8 : 0), 30)), life: 0.3, sw: 54, sh: 46, dmg: 3 }))),
+  art('Mouths', 1, (c) => times(4 + c.rage, (i) => shot('jaws', 'pool', { wait: i * 0.52, ...on(c, inside(c, c.aim + (i % 2 ? c.dir : -c.dir) * (i ? 34 + i * 8 : 0), 30)), life: 0.3, sw: 40, sh: 46, dmg: 3 }))),
 ] };
 
 const cricket: Kit = { color: '#d8ff7a', voice: 'chirr', h: 58, arts: [
@@ -215,7 +215,7 @@ const cricket: Kit = { color: '#d8ff7a', voice: 'chirr', h: 58, arts: [
 
 const spider: Kit = { color: '#ff4a5c', voice: 'hiss', h: 62, arts: [
   art('She spits webs', 0.55, (c) => times(5 + c.rage * 2, (i) => shot('webball', 'lob', { wait: i * 0.16, x: c.x + c.dir * 30, y: c.y - 46, vx: inside(c, c.aim + [0, -62, 62, -120, 120, -30, 30, 90, -90][i]!), b: 0.66, c: 40, stay: 3.2, sw: 12, sh: 12, w2: 38, h2: 8, land: 'webnet', dmg: 0, ail: 'web' }))),
-  art('Reeled in', 0.55, (c) => times(2 + c.rage, (i) => i).flatMap((i) => [shot('silkline', 'hook', { wait: i * 1.05, x: c.x + c.dir * 20, y: c.y - (i % 2 ? 40 : 16), p: c.dir > 0 ? 0 : PI, c: 300, life: 0.62, sw: 11, pull: 340 }), shot('bite', 'pool', { wait: i * 1.05 + 0.62, ...on(c, c.x + c.dir * 50), life: 0.2, sw: 52, sh: 36, dmg: 2, ail: 'poison' })])),
+  art('Reeled in', 0.85, (c) => times(2 + c.rage, (i) => i).flatMap((i) => [shot('silkline', 'hook', { wait: i * 1.05, x: c.x + c.dir * 20, y: c.y - (i % 2 ? 40 : 16), p: c.dir > 0 ? 0 : PI, c: 300, life: 0.62, sw: 11, pull: 340 }), shot('bite', 'pool', { wait: i * 1.05 + 0.62, ...on(c, c.x + c.dir * 50), life: 0.2, sw: 52, sh: 36, dmg: 2, ail: 'poison' })])),
   art('Venom', 0.55, (c) => times(9 + c.rage * 2, (i) => aimed('venomdrop', c.x + c.dir * 34, c.y - 40, (c.dir > 0 ? 0 : PI) - c.dir * (0.05 + i * 0.12), 150 + (i % 3) * 46, { wait: (i % 3) * 0.16, ay: 250, life: 1.9, sw: 8, sh: 8, ail: 'poison' }))),
   art('Her children', 0.75, (c) => times(8 + c.rage * 2, (i) => shot('spiderling', 'hop', { wait: i * 0.46, x: i % 2 ? c.l + 10 : c.r - 10, vx: (i % 2 ? 1 : -1) * (108 + (i % 3) * 16), b: 0.2, c: 3, life: 4, sw: 14, sh: 10, ail: 'poison' }))),
 ] };
@@ -231,10 +231,10 @@ const maggot: Kit = { color: '#c8f06a', voice: 'squelch', h: 112, arts: [
 ] };
 
 const fly: Kit = { color: '#ffb03a', voice: 'buzz', h: 74, arts: [
-  art('His people', 0.55, (c) => times(10 + c.rage * 3, (i) => shot('littlefly', 'chase', { wait: i * 0.2, x: c.x + cos(i) * 26, y: c.y - 60 + sin(i) * 20, vx: cos(i * 2) * 80, vy: sin(i * 2) * 80, b: 80, c: 1.8, life: 2.2, sw: 6, sh: 6 }))),
+  art('His people', 0.55, (c) => times(6 + c.rage * 2, (i) => shot('littlefly', 'chase', { wait: i * 0.3, x: c.x + cos(i) * 26, y: c.y - 60 + sin(i) * 20, vx: cos(i * 2) * 60, vy: sin(i * 2) * 60, b: 60, c: 1.8, life: 2.2, sw: 6, sh: 6 }))),
   art('Carrion wind', 0.7, (c) => [shot('gale', 'field', { x: c.x, y: c.mid, vx: -84, life: 2.4, dmg: 0 }), ...times(6 + c.rage, (i) => shot('offal', 'bolt', { wait: 0.2 + i * 0.36, x: c.x, y: c.y - (roll(c, i) < 0.55 ? 9 : 36), vx: c.dir * 220, c: 3, b: 9, life: 2.2, sw: 14, sh: 12 }))]),
   art('He lays where he likes', 0.6, (c) => times(7 + c.rage, (i) => shot('eggsac', 'lob', { wait: i * 0.18, x: c.x, y: c.y - 56, vx: inside(c, c.l + 30 + ((i * 0.618 + roll(c, 3)) % 1) * (c.r - c.l - 60)), b: 0.85, c: 22, stay: 1.8, sw: 12, sh: 14, w2: 30, h2: 12, land: 'maggots', ail: 'poison' }))),
-  art('The spit that softens', 0.5, (c) => times(3 + c.rage, (k) => k).flatMap((k) => [-0.2, 0, 0.2].map((q) => aimed('spittle', c.x + c.dir * 30, c.y - 50, toward(c, c.x + c.dir * 30, c.y - 50) + q + (k % 2) * 0.1, 205, { wait: k * 0.42, life: 1.8, sw: 9, sh: 9, ail: 'mire' })))),
+  art('The spit that softens', 0.75, (c) => times(3 + c.rage, (k) => k).flatMap((k) => [-0.2, 0, 0.2].map((q) => aimed('spittle', c.x + c.dir * 30, c.y - 50, toward(c, c.x + c.dir * 30, c.y - 50) + q + (k % 2) * 0.1, 205, { wait: k * 0.42, life: 1.8, sw: 9, sh: 9, ail: 'mire' })))),
 ] };
 
 const centipede: Kit = { color: '#ff7a2a', voice: 'skitter', h: 90, arts: [
