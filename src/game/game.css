@@ -333,6 +333,145 @@
   }
 }
 
+/*
+ * The Colosseum's death screen (T-152): one warm flash at the blow, the sand sinks into the dark, YOU DIED in the
+ * house's red, and under it the champion's own line. It covers the picture and the HUD; the hint bar, the panels and
+ * the touch pads stay over it. While the rest of your company fights on (.is-waiting) the veil is light and high up.
+ */
+.g-fallen {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: max(64px, 10cqh) 24px max(112px, 17cqh);
+  text-align: center;
+  pointer-events: none;
+}
+.g-fallen[hidden] {
+  display: none;
+}
+.g-fallen::before,
+.g-fallen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.g-fallen::after {
+  background:
+    linear-gradient(transparent 16%, rgba(9, 2, 4, 0.8) 34%, rgba(9, 2, 4, 0.8) 66%, transparent 84%),
+    radial-gradient(140% 110% at 50% 50%, rgba(62, 6, 13, 0.32) 25%, rgba(6, 2, 4, 0.94));
+}
+/* The flash sits over the words; the screen itself is never faded in, or the flash would be lost with it. */
+.g-fallen::before {
+  z-index: 1;
+  background: #ffe9d2;
+  opacity: 0;
+}
+.g-fallen.is-on::after {
+  animation: g-fallen-in 0.8s ease-out both;
+}
+.g-fallen.is-on::before {
+  animation: g-fallen-flash 0.35s ease-out;
+}
+.g-fallen.is-on.is-leaving {
+  animation: g-fallen-out 0.3s ease-in both;
+}
+.g-fallen.is-waiting {
+  place-content: start center;
+  padding-top: max(84px, 14cqh);
+}
+.g-fallen.is-waiting::after {
+  background: linear-gradient(rgba(9, 2, 4, 0.8), rgba(9, 2, 4, 0.45) 34%, transparent 58%);
+}
+.g-fallen-head {
+  margin: 0;
+  font: 400 clamp(44px, min(10cqw, 20cqh), 128px) / 0.9 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #c8303a;
+  text-shadow: 0 4px 0 #1b0306, 0 0 34px rgba(170, 18, 30, 0.55);
+}
+.g-fallen.is-waiting .g-fallen-head {
+  font-size: clamp(36px, min(6.5cqw, 13cqh), 84px);
+}
+.g-fallen-line {
+  max-width: min(52ch, 88cqw);
+  margin: clamp(8px, 2.4cqh, 22px) 0 0;
+  font: 400 clamp(20px, min(3cqw, 6cqh), 36px) / 1.1 var(--font-display);
+  color: var(--parchment);
+  text-shadow: 0 3px 0 #000, 0 0 18px #000;
+  text-wrap: balance;
+}
+.g-fallen-where,
+.g-fallen-after {
+  margin: 12px 0 0;
+  font: 600 0.8125rem var(--font-pixel);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-shadow: 0 2px 0 #000, 2px 0 0 #000, -2px 0 0 #000, 0 -2px 0 #000, 0 0 10px #000;
+}
+.g-fallen-after {
+  margin-top: 6px;
+  color: var(--parchment-dim);
+}
+.g-fallen.is-on .g-fallen-head {
+  animation: g-fallen-head 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both;
+}
+.g-fallen.is-on .g-fallen-line {
+  animation: g-fallen-rise 0.9s ease-out 0.75s both;
+}
+.g-fallen.is-on :is(.g-fallen-where, .g-fallen-after) {
+  animation: g-fallen-rise 0.9s ease-out 1.15s both;
+}
+@keyframes g-fallen-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes g-fallen-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes g-fallen-flash {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes g-fallen-head {
+  from {
+    opacity: 0;
+    transform: scale(1.18);
+    letter-spacing: 0.3em;
+  }
+  60% {
+    opacity: 1;
+  }
+}
+@keyframes g-fallen-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+/* Reduced motion: no flash. The rule in base.css already makes the rest appear at once. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .g-fallen.is-on::before {
+    animation: none;
+  }
+}
+:root[data-motion='reduce'] .g-fallen.is-on::before {
+  animation: none;
+}
+
 /* Interaction hint */
 .g-hint {
   position: absolute;
