@@ -79,8 +79,8 @@ function makeBody(x: number, y: number, bw: number, bh: number): Body {
 }
 
 /** The first ground at or below `y` near column x (px), within `depth`; `y` if none. */
-function groundBelow(w: World, x: number, y: number, depth: number): number {
-  for (let yy = Math.floor(y) - 24; yy < y + depth; yy++) if (w.groundAt(x, yy)) return yy;
+function groundBelow(w: World, x: number, y: number, depth: number, solid = false): number {
+  for (let yy = Math.floor(y) - 24; yy < y + depth; yy++) if (solid ? w.solidAt(x, yy) : w.groundAt(x, yy)) return yy;
   return y;
 }
 
@@ -1253,7 +1253,8 @@ export class MoorKing extends RoadBoss {
       this.vx = 0;
     }
     this.x = nx;
-    this.base += (groundBelow(w, this.x, this.base, 80) - this.base) * Math.min(1, dt * 6);
+    // In the ring (wrath) he keeps over the sand, and does not ride up a ledge he passes under (T-153).
+    this.base += (groundBelow(w, this.x, this.base, 80, this.wrath > 0) - this.base) * Math.min(1, dt * 6);
     const hover = this.state === 'dying' ? 0 : M.hover + Math.sin(w.time * 1.8 + this.phase) * 2;
     this.y = this.base - hover;
   }
