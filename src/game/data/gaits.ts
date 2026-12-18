@@ -43,3 +43,12 @@ export const HUNT = deepFreeze({
   /** Once it has pulled up it lets you step this much further off before it runs again (px). */
   slack: 22,
 });
+
+/**
+ * A boss that follows the wanderer onto a ledge or off it (T-153). Seconds and px: how long the wanderer must have
+ * stood on another level before it heeds (`heed`), its crouch before the jump, which is the warning (`tell`), how
+ * soon it may change level again (`again`), what counts as another level (`level`), how far up it can jump
+ * (`reach`), how much higher than the ledge its jump carries (`spare`), how near under the wanderer it must stand
+ * (`under`), and the step it takes further in when they stand at a ledge's very end (`step`). The jump harms nobody.
+ */
+export const LEAP = deepFreeze({ heed: 1.2, tell: 0.45, again: 2.5, level: 24, reach: 72, spare: 8, under: 4, step: 10 });
