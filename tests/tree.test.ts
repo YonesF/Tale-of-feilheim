@@ -45,6 +45,8 @@ test('the deck shows only the current class and only offers valid purchases or p
       assert.ok(label.startsWith(NODE_TEXT[id].name));
       assert.match(face, /class="g-boon-face"/);
       assert.match(face, /class="g-card-badge"[^>]*>.+<\/span>/);
+      assert.equal(face.includes('class="g-card-upgrade" aria-hidden="true">Learn</span>'),
+        canLearn(tree, cls, id, screen.points) === 'ok');
       assert.ok(face.includes('class="g-card-name" aria-hidden="true">' + NODE_TEXT[id].name + '</span>'));
       count++;
     }
@@ -61,11 +63,16 @@ test('the deck shows only the current class and only offers valid purchases or p
   assert.doesNotMatch(inspect('iron-gyre'), /data-tree-action/);
   assert.doesNotMatch(inspect('phantom-step'), /data-tree-action/);
   assert.match(inspect('keen-edge'), /data-tree-action="keen-edge".*>Learn</);
+  const hand = () => renderTree(screen,view);
+  const keenEdge = () => hand().split('data-node="keen-edge"')[1].split('</button>')[0];
+  assert.match(keenEdge(), /class="g-card-upgrade" aria-hidden="true">Learn<\/span>/);
   pressNode(tree, 'blade', 'keen-edge', 1, view.pending);
   screen.points = 0;
   assert.match(inspect('keen-edge'), />Take back</);
+  assert.doesNotMatch(hand(), /g-card-upgrade/);
   screen.points = 2;
   assert.match(inspect('keen-edge'), />Rank up</);
+  assert.match(keenEdge(), /class="g-card-upgrade" aria-hidden="true">Rank up<\/span>/);
   pressNode(tree, 'blade', 'opening-strike', 2, view.pending);
   screen.points = 0;
   assert.doesNotMatch(inspect('keen-edge'), /data-tree-action/);
