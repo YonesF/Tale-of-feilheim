@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-18 · A fanfare for the skill tree (T-156)
+
+- Opening the skill tree plays "Laurels", a winner’s fanfare led by a trumpet. The place’s own music comes back where it left off.
+- In the Colosseum it follows the cards’ waltz when you spend your skill point.
+
 ## 2026-12-18 · Class skill cards (T-155, D-131)
 
 - The Skills screen deals nine cards with named skills and status badges for the current class. Only the selected card shows details. Q and E or the controller shoulders cycle through the hand.
