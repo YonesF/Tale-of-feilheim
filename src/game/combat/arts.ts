@@ -5,7 +5,7 @@
  *
  * Only `chase` looks at the wanderer as it flies, and in each game it hunts that game's own.
  */
-import { ART_RULES, WRATH, type Ail } from '../data/arts.ts';
+import { ART_RULES, pressOf, type Ail } from '../data/arts.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 import type { Foe } from './foes.ts';
 import { overlap, type Box, type World } from './types.ts';
@@ -223,7 +223,7 @@ export class Arsenal {
 
   /** Begins an art: shows it at once, live after its warning. Returns the warning, and how long it goes on throwing (s). */
   perform(f: Foe, w: World, aim: number, art = this.draw(w)): { tell: number; length: number } {
-    const press = WRATH[f.wrath] ?? WRATH[0]!;
+    const press = pressOf(f.wrath);
     const a = this.kit.arts[art]!;
     const tell = Math.max(ART_RULES.leastTell, a.tell * press.tell);
     const rage = f.hp <= f.maxHp * ART_RULES.rage[1]! ? 2 : f.hp <= f.maxHp * ART_RULES.rage[0]! ? 1 : 0;
@@ -261,12 +261,12 @@ export class Arsenal {
   }
   /** Whether the next may begin: many at once would leave no way through, however good you are. */
   clearFor(f: Foe): boolean {
-    return this.left <= (WRATH[f.wrath] ?? WRATH[0]!).overlap;
+    return this.left <= (pressOf(f.wrath)).overlap;
   }
 
   /** Keeper: arts over and above what its body does. `own`: its body has blows of its own, and these are its only arts. */
   conduct(f: Foe, dt: number, w: World, own: boolean): void {
-    const press = WRATH[f.wrath] ?? WRATH[0]!;
+    const press = pressOf(f.wrath);
     const gap = own ? press.own : press.gap;
     if (!gap || !w.playerActive || (this.next -= dt) > 0 || !this.clearFor(f)) return;
     this.next = gap * (f.hp < f.maxHp / 3 ? 0.8 : 1);
