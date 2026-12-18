@@ -51,6 +51,8 @@ during each milestone, and what to look up only when needed. Every session also 
 | [The Far Road's music](features/T-139-far-road-music.md) | The songs of the five far lands, their bosses and the pause menu, and the pause screen's blur |
 | [The East Road rebuilt](features/T-142-east-road-delves.md) | The road's ruins, ordeals, delves and secret levels, the wretches and wardens, and the prices, rests, drops and blows since T-142 |
 | [The online test](features/T-143-online-test.md) | Playing together: rooms, codes, who keeps the foes, what is shared, and the test's own Windows program |
+| [The Colosseum's ledges and ladder](features/T-153-colosseum-ledges-and-ladder.md) | The ledges, the bosses that jump them, and what each bout asks |
+| [The Colosseum's death screen](features/T-152-colosseum-death-screen.md) | What a fall shows, and each champion's line |
 | [The bosses' arts](features/T-151-boss-arts.md) | What each boss can do, what it leaves on you, how hard each ring presses, and what keeps it fair |
 | [Bosses that run](features/T-150-running-bosses.md) | Which bosses run, how fast, and what keeps it fair |
 | [The Colosseum's cards](features/T-148-colosseum-cards.md) | What a run gives and takes, the deck, and how the player's own things are kept |
