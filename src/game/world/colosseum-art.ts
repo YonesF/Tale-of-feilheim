@@ -1,9 +1,10 @@
 /**
- * The Ossuary Colosseum (T-146), painted in code: a sky through broken arcades, five banks of seats cut from bone, the
+ * The Ossuary Colosseum (T-146), painted in code: a sky through broken arcades, four banks of seats cut from bone, the
  * arena wall with its gates and braziers, and the sand. Each ring has its own light, and the last has gone bad. The
- * crowd are the kingdom's own skeletons: they sway, stamp, send a wave round, and lose their heads when blood falls.
+ * crowd are the kingdom's own skeletons: the benches answer the blows on the sand in waves.
  * No DOM at import.
  */
+import { Gallery, drawSeat, gallerySize, paintGallery } from './gallery.ts';
 import type { Renderer } from '../engine/core.ts';
 import { COLOSSEUM as C } from '../data/colosseum.ts';
 
@@ -13,7 +14,7 @@ const H = C.rows * 16;
 const FLOOR = C.floor * 16;
 /** The arena wall's top, and where each bank of the crowd has its feet, nearest first. */
 const WALL = FLOOR - 66;
-const BANKS = [WALL + 8, WALL - 20, WALL - 48, WALL - 75] as const;
+const BANKS = [WALL + 2, WALL - 20, WALL - 48, WALL - 75] as const;
 const TOP = BANKS[BANKS.length - 1]!;
 const STEP = 19;
 /** How much slower than the sand the stands and the arcades go by. */
@@ -41,7 +42,7 @@ const canvas = (w: number, h: number): [HTMLCanvasElement, Ctx] => {
   return [c, c.getContext('2d')!];
 };
 
-interface Plates { far: HTMLCanvasElement; stands: HTMLCanvasElement; ring: HTMLCanvasElement }
+interface Plates { halo: HTMLCanvasElement; banners: HTMLCanvasElement; spectators: HTMLCanvasElement; far: HTMLCanvasElement; stands: HTMLCanvasElement; ring: HTMLCanvasElement }
 let plates: Plates | null = null;
 let painted = -1;
 
@@ -106,7 +107,7 @@ function paint(ring: number): Plates {
     }
   }
 
-  // ── The stands: five banks, aisles, banners between them ──
+  // ── The stands: four banks, aisles, banners between them ──
   const SW = Math.ceil(W * STANDS + 600);
   const [stands, sg] = canvas(SW, H);
   const s = pen(sg);
@@ -127,27 +128,47 @@ function paint(ring: number): Plates {
       s(x + 19, y + 3, 3, 4, dim > 0.5 ? S[2] : S[4]);
     }
   }
+  const [banners, bg] = canvas(SW, WALL);
+  const flag = pen(bg);
   for (let x = 70; x < SW; x += 168) {
     // An aisle, and a banner hung down it on a spear.
     const top = TOP - 34;
     for (let y = top; y < WALL; y++) s(x - 9, y, 18, 1, (y + x) % 8 < 4 ? S[1] : S[0]);
-    s(x - 16, top, 33, 2, S[3]);
-    const long = 78 + rnd(x, 3) * 22;
-    for (let j = 0; j < long; j++) {
-      const sway = Math.sin(j * 0.07 + x) * 1.5;
-      const torn = j > long - 14 ? ((rnd(x, j >> 1) * 8) | 0) : 0;
-      s(x - 13 + sway + torn, top + 2 + j, 26 - torn * 2, 1, L.cloth[j % 9 === 0 ? 0 : 1]!);
-      s(x - 13 + sway + torn, top + 2 + j, 2, 1, L.cloth[2]);
-      s(x + 11 + sway - torn, top + 2 + j, 2, 1, L.cloth[2]);
+    // Chains sag between the standards, behind the silhouettes on the upper tier.
+    for(let i=0;i<168;i++) {
+      const sag = Math.round(23*Math.sin(Math.PI*i/168));
+      s(x+i,top+sag,1,2,S[0]);
+      if(i%4 !== 0) s(x+i,top+sag,1,1,S[i%4===1?4:2]);
+    }
+    // Gilded spear, pleated velvet and a split, fraying hem.
+    s(x-18,top-2,37,4,S[0]);
+    s(x-18,top-2,37,1,S[4]);
+    for (const side of [-1,1]) {
+      s(x+side*18-1,top-3,3,4,L.flame);
+      for (let i=0;i<9;i++) s(x+side*(18-i),top-i-3,1,1,S[3]);
+    }
+    const long = 83 + Math.floor(rnd(x,3)*16);
+    for(let u=-13;u<=13;u++){
+      const fold = Math.cos(u*.74);
+      const length = long + Math.abs(u)*.85 - rnd(u,x)*6;
+      flag(x+u,top+2,1,length,L.cloth[fold<-.7?0:fold>.93?2:1]);
+      if(Math.abs(u)===12) flag(x+u,top+2,1,length,S[3]);
+      for(const j of [0,3,53,56]) flag(x+u,top+5+j+Math.abs(u)*.6,1,1,j%2?S[3]:S[4]);
+      if(Math.abs(u)<10) flag(x+u,top+17+Math.abs(u)*.3,1,32-Math.abs(u)*.6,L.cloth[0]);
     }
     // The sign of the house: a jawed skull in a ring.
     const cy = top + 34;
-    for (let a = 0; a < 44; a++) s(x + Math.cos((a / 44) * 6.283) * 9, cy + Math.sin((a / 44) * 6.283) * 9, 1, 1, S[4]);
-    s(x - 5, cy - 5, 10, 7, S[4]);
-    s(x - 3, cy + 2, 6, 3, S[4]);
-    s(x - 4, cy - 3, 3, 3, L.cloth[0]);
-    s(x + 1, cy - 3, 3, 3, L.cloth[0]);
-    for (let i = -2; i < 3; i += 2) s(x + i, cy + 3, 1, 2, L.cloth[0]);
+    for (let a = 0; a < 44; a++) flag(x + Math.cos((a / 44) * 6.283) * 9, cy + Math.sin((a / 44) * 6.283) * 9, 1, 1, S[4]);
+    flag(x - 5, cy - 5, 10, 7, S[4]);
+    flag(x - 3, cy + 2, 6, 3, S[4]);
+    flag(x - 4, cy - 3, 3, 3, L.cloth[0]);
+    flag(x + 1, cy - 3, 3, 3, L.cloth[0]);
+    for (let i = -2; i < 3; i += 2) flag(x + i, cy + 3, 1, 2, L.cloth[0]);
+    for(const side of [-1,1]) for(let i=0;i<5;i++)
+      flag(x+side*(4+i),cy-5-i,1,4-i*.45,S[4]);
+    flag(x-1,cy-13,3,3,L.flame);
+    flag(x,cy+11,1,7,S[4]);
+    flag(x-2,cy+14,5,1,S[4]);
   }
 
   // ── The ring: the wall, the two gates, the braziers' irons, and the sand ──
@@ -160,7 +181,7 @@ function paint(ring: number): Plates {
       const seam = bx === 0 || (y - WALL) % 13 === 12;
       const n = rnd(x >> 1, y >> 1);
       const lit = (y - WALL) % 13 === 0 || bx === 1;
-      p(x, y, 1, 1, seam ? S[0] : lit ? S[3] : n > 0.86 ? S[3] : n < 0.14 || y > FLOOR - 16 ? S[1] : S[2]);
+      p(x, y, 1, 1, seam ? S[0] : lit ? S[3] : n > 0.975 ? S[3] : n < 0.08 || y > FLOOR - 16 ? S[1] : S[2]);
     }
   }
   // Old blood, higher than it should be, and tallies scratched by those who waited.
@@ -170,6 +191,13 @@ function paint(ring: number): Plates {
     for (let j = 0; j < 5 + rnd(i, 23) * 22; j++) p(x + Math.sin(j) * 0.6, Math.min(FLOOR - 1, y + j), 1 + rnd(i, j) * 2, 1, bad ? '#4c5a22' : '#4a1216');
   }
   for (let i = 0; i < 9; i++) for (let k = 0; k < 5; k++) p(120 + i * 54 + k * 3, WALL + 34 + (i % 3) * 9, 1, 8, S[4]);
+  // Recess the masonry behind the sand. The capstones and platforms retain their lit edges.
+  const shade = ng.createLinearGradient(0,WALL,0,FLOOR);
+  shade.addColorStop(0, '#090613da');
+  shade.addColorStop(.54, '#0d08144f');
+  shade.addColorStop(1, '#090511d9');
+  ng.fillStyle=shade;
+  ng.fillRect(0,WALL,W,FLOOR-WALL);
   // The cornice, with skulls along it.
   p(0, WALL - 4, W, 6, S[1]);
   p(0, WALL - 5, W, 1, S[4]);
@@ -196,6 +224,39 @@ function paint(ring: number): Plates {
     // The brazier's iron on top.
     p(x - 7, WALL - 25, 15, 3, '#1a1318');
     p(x - 5, WALL - 22, 11, 4, '#2c2228');
+    // Bronze stave, inset diamonds and a horned death mask supporting the bowl.
+    p(x-5,WALL-10,11,67,S[0]);
+    for (const side of [-1,1]) {
+      p(x+side*5,WALL-9,1,65,S[3]);
+      for(let j=0;j<7;j++) {
+        p(x+side*(7+j),WALL-10-j*2,2,6-j*.6,S[2]);
+        p(x+side*(7+j),WALL-11-j*2,1,2,S[4]);
+      }
+      for (let j=0;j<10;j++)
+        p(x+side*(j<5?j:9-j),WALL+13+j,1,1,S[3]);
+    }
+    p(x-1,WALL+16,3,4,L.cloth[2]);
+    p(x,WALL+17,1,2,L.flame);
+    p(x-8,WALL-14,17,11,S[0]);
+    p(x-7,WALL-14,15,10,S[2]);
+    p(x-5,WALL-15,11,8,S[3]);
+    p(x-4,WALL-9,9,10,S[2]);
+    for (const side of [-1,1]) {
+      p(x+side*4-2,WALL-11,5,4,S[0]);
+      p(x+side*4-1,WALL-10,3,1,L.flame);
+      p(x+side*5,WALL-13,2,2,S[4]);
+    }
+    p(x-1,WALL-7,3,3,S[0]);
+    for(let i=-3;i<=3;i+=2) p(x+i,WALL-3,1,5,S[0]);
+    for(let j=0;j<6;j++) {
+      p(x-11+j,WALL-25+j,23-2*j,1,j===0?L.flame:j===2?S[3]:S[0]);
+    }
+    // A pool of reflected fire on the masonry, independent of the animated sparks.
+    const wash = ng.createRadialGradient(x,WALL,2,x,WALL,65);
+    wash.addColorStop(0,L.flame+'51');
+    wash.addColorStop(1,L.flame+'00');
+    ng.fillStyle=wash;
+    ng.fillRect(x-65,WALL,130,FLOOR-WALL);
   }
   // The gates at both ends: iron over the dark, in a jaw of stone.
   for (const side of [0, 1]) {
@@ -272,26 +333,22 @@ function paint(ring: number): Plates {
     ng.globalAlpha = 1;
   }
   paintLedges(ng, S);
-  return { far, stands, ring: near };
+  const [spectators, portraits] = canvas(...gallerySize);
+  paintGallery(portraits, L.cloth, L.flame);
+  // A soft pool of light baked with each ring, shared by all its lanterns.
+  const [halo, light] = canvas(45,45);
+  const spill = light.createRadialGradient(22,22,0,22,22,22);
+  spill.addColorStop(0,L.flame+'88');
+  spill.addColorStop(.36,L.flame+'30');
+  spill.addColorStop(1,L.flame+'00');
+  light.fillStyle = spill;
+  light.fillRect(0,0,45,45);
+  return { far, stands, ring: near, spectators, banners, halo };
 }
 
-/** One of the crowd this frame: its frame, which way it faces, and how far off its feet it is. */
-function dancer(i: number, bank: number, t: number, hype: number): [key: string, flip: boolean, up: number] {
-  const h = rnd(i, bank);
-  const own = t * (2.2 + h * 1.4) + h * 9;
-  const beat = Math.abs(Math.sin(t * 5.2 + h * 1.1));
-  // The wave that goes round: arms up, and off the bench.
-  const wave = Math.sin(i * 0.32 - t * 2.3 + bank * 0.2);
-  if (hype > 0.15 && h < hype) return [Math.floor(own * 3) % 2 ? 'skel.strike.1' : 'skel.windup.0', Math.floor(own) % 2 === 0, beat * 9 * (0.5 + hype * 0.5)];
-  if (wave > 0.93) return ['skel.windup.0', i % 2 === 0, (wave - 0.93) * 110];
-  // Some dance, stepping from foot to foot and turning on the beat; some only nod and rattle.
-  if (h < 0.34) return [`skel.walk.${Math.floor(own * 3) % 4}`, Math.floor(own) % 2 === 0, beat * 3];
-  if (h < 0.46) return [Math.floor(own * 2) % 2 ? 'skel.strike.0' : 'skel.windup.0', i % 2 === 0, beat * 4];
-  return [`skel.idle.${Math.floor(own) % 2}`, h > 0.72, beat * 1.6];
-}
-
-/** `hype` 0–1: how wild the crowd is. `t` is 0 under reduced motion, and then they sit still. */
-export function drawColosseum(r: Renderer, camX: number, camY: number, t: number, ring: number, hype: number): void {
+const empty = new Gallery();
+export function drawColosseum(r: Renderer, camX: number, camY: number, t: number, ring: number, gallery = empty): void {
+  const hype = t ? gallery.heat : 0;
   if (!plates || painted !== ring) {
     plates = paint(ring);
     painted = ring;
@@ -304,6 +361,14 @@ export function drawColosseum(r: Renderer, camX: number, camY: number, t: number
   if (960 - fx < r.w) g.drawImage(plates.far, 960 - fx, fy);
   const sx = Math.round(camX * STANDS);
   g.drawImage(plates.stands, -sx, -camY);
+  // Banners hang from fixed poles. Move the lower folds in small pixel steps.
+  for (let x=70; x<plates.banners.width; x+=168) {
+    if (x-sx < -20 || x-sx > r.w+20) continue;
+    for (let y=TOP-34;y<WALL;y+=4) {
+      const bend = Math.round(Math.sin(t*2.3+x-y*.055)*(y-TOP+34)*.031);
+      g.drawImage(plates.banners,x-14,y,29,4,x-14-sx+bend,y-camY,29,4);
+    }
+  }
   // The crowd, the furthest bank first, each bank a little nearer the light.
   for (let b = BANKS.length - 1; b >= 0; b--) {
     const y = BANKS[b]! - camY;
@@ -314,40 +379,150 @@ export function drawColosseum(r: Renderer, camX: number, camY: number, t: number
       const x = i * STEP + off;
       // The aisles stay clear, and here and there a seat is empty.
       if (Math.abs(((x - 70 + 1680) % 168) - 0) < 13 || ((x - 70 + 1680) % 168) > 155 || rnd(i, b + 70) < 0.06) continue;
-      const [key, flip, up] = dancer(i, b, t, hype);
-      r.drawFeet(key, x - sx, y - up + 2, flip);
+      drawSeat(g, plates.spectators, gallery, x - sx, y + 2, i, b, rnd(i,b), camX, t);
     }
     if (b) {
       g.fillStyle = L.sky[0];
-      g.globalAlpha = 0.15;
+      g.globalAlpha = 0.22;
       g.fillRect(0, 0, r.w, Math.max(0, y + 8));
       g.globalAlpha = 1;
     }
   }
+  // Caged votive lamps. A gust runs along the chain, then settles.
+  for (let x=70;x<plates.banners.width;x+=168) {
+    const anchor = x-sx;
+    if(anchor < -12 || anchor > r.w+12) continue;
+    const angle = Math.sin(t*2.5+x*.1)*(1.4+hype*2.8);
+    const y=TOP+21-camY;
+    for (let i=0;i<15;i++) {
+      g.fillStyle=i%3 ? L.stone[1] : L.stone[3];
+      g.fillRect(anchor+Math.round(angle*i/15),y+i,1,1);
+    }
+    const X=anchor+Math.round(angle), Y=y+15;
+    g.fillStyle=L.stone[0];
+    g.fillRect(X-3,Y+1,7,9);
+    g.fillStyle=L.stone[3];
+    g.fillRect(X-1,Y,3,1);
+    g.fillRect(X-3,Y+2,7,1);
+    g.fillRect(X-2,Y+9,5,1);
+    g.fillRect(X,Y+10,1,2);
+    g.fillStyle=L.flame;
+    g.fillRect(X-2,Y+3,5,5);
+    g.fillStyle='#fff3c5';
+    g.fillRect(X-1,Y+4,2,3);
+    g.fillStyle=L.stone[1];
+    g.fillRect(X+1,Y+3,1,5);
+    g.globalAlpha=.74+hype*.22;
+    g.drawImage(plates.halo,X-22,Y-17);
+    g.globalAlpha=.09+hype*.07;
+    g.fillStyle=L.flame;
+    g.fillRect(X-4,Y+1,9,9);
+    g.globalAlpha=1;
+  }
+  atmosphere(g, ring, r.w, camX, camY, t, gallery);
   g.drawImage(plates.ring, -camX, -camY);
   // Fire on the pillars.
   for (let x = 108, k = 0; x < W - 60; x += 122, k++) {
     const X = x - camX;
     if (X < -20 || X > r.w + 20) continue;
-    for (let i = 0; i < 34; i++) {
-      const q = (rnd(i, k) + t * (0.9 + rnd(i, 9) * 0.7)) % 1;
-      const w = (1 - q) * 7;
-      g.fillStyle = q < 0.3 ? '#fff3cf' : q < 0.62 ? L.flame : L.cloth[2];
-      g.globalAlpha = 1 - q * 0.5;
-      g.fillRect(Math.round(X + Math.sin(i * 2.4 + q * 5) * 4 - w / 2), Math.round(WALL - 26 - q * (15 + hype * 10) - camY), Math.ceil(w), 2);
+    // Three curling tongues with a bright heart and a cooler torn edge.
+    for (const side of [-1,1,0]) {
+      const height = Math.round(15 - Math.abs(side)*6 + hype*9 + Math.sin(t*9 + k + side*5)*2);
+      for (let j=0;j<height;j++) {
+        const q = j/height;
+        const cx = Math.round(X + side*5 + q*(Math.sin(t*7+k+j*.38)*2.3+1));
+        const y = WALL-26-j-camY;
+        const w = Math.ceil((1-q)*(side ? 3 : 5));
+        g.fillStyle = q > .65 ? L.cloth[2] : L.flame;
+        g.fillRect(cx-w,y,2*w,1);
+        if (q < .7) {
+          g.fillStyle = q < .4 ? '#fff3cf' : L.flame;
+          g.fillRect(cx-w+1,y,2*w-2,1);
+        }
+      }
+    }
+    // Updrafts stay above the fire line, clear of the floor and attack tells.
+    for (let i=0;i<11;i++){
+      const q=(rnd(i,k+4)+t*(.38+rnd(i,52)*.42))%1;
+      g.fillStyle=i%3?L.flame:'#fff2c2';
+      g.globalAlpha=(1-q)*(.65+hype*.35);
+      g.fillRect(Math.round(X+Math.sin(i+q*5)*q*13+q*10),Math.round(WALL-36-camY-q*(45+hype*31)),1,i%4?1:2);
     }
     g.globalAlpha = 1;
-    r.glow('glow.fire', X, WALL - 30 - camY, 0.7 + Math.sin(t * 9 + k) * 0.08);
+    r.glow('glow.fire', X, WALL - 30 - camY, 0.45 + hype*.23 + Math.sin(t * 9 + k) * 0.06);
   }
-  // Ash, petals or spores, by the ring.
-  g.fillStyle = L.flame;
-  for (let i = 0; i < 34; i++) {
-    const x = (((i * 137 + Math.sin(t * 0.6 + i) * 14 - camX * 0.7) % r.w) + r.w) % r.w;
-    const y = (((i * 71 + t * (ring === 4 ? -7 - (i % 4) : 8 + (i % 5) * 2) - camY) % r.h) + r.h) % r.h;
-    g.globalAlpha = 0.25 + (i % 4) * 0.12;
-    g.fillRect(Math.round(x), Math.round(y), 1, i % 5 ? 1 : 2);
+}
+
+// Only the gallery air carries these shapes. Neither embers nor celebratory petals
+// can cross the lip of the fighting floor and read as an incoming projectile.
+function atmosphere(g: Ctx, ring:number, width:number, camX:number, camY:number, t:number, gallery:Gallery): void {
+  const L = LOOK[ring]!;
+  const span = WALL - TOP + 35;
+  const ease = !t ? 0 : gallery.heat;
+  const mourning = t && gallery.call === 'mourning';
+  const age = gallery.age;
+  const swirl = ring===2 || ring===4;
+  const speed = [12,24,11,7,6][ring]!;
+  const count = 32 + Math.floor(width/20);
+  for (let i=0;i<count;i++) {
+    const drift = Math.sin(t*.95+i)*9;
+    const x = Math.floor(((i*137 + drift - camX*.72) % width + width) % width);
+    const cycle = (rnd(i,17) + t*(speed+i%7)/span)%1;
+    const y = Math.floor(WALL-7-camY-span*(swirl ? cycle : 1-cycle));
+    const twinkle = Math.sin(t*3+i);
+    g.globalAlpha=(.41+.17*twinkle+ease*.2)*Math.sin(cycle*Math.PI);
+    g.fillStyle=L.flame;
+    if (ring===0) {
+      // Rust-red petals turn edge-on among the flecks of gold.
+      if(i%3===0) {
+        g.fillStyle=twinkle>0?'#fa8562':'#c13937';
+        g.fillRect(x,y,twinkle>0?3:1,2);
+        g.fillRect(x+1,y-1,1,1);
+      } else g.fillRect(x,y,1,1);
+    } else if (ring===1) {
+      // Soot falling in long streaks and hot cinders.
+      g.fillStyle=i%3 ? '#ffc181' : '#090711';
+      g.fillRect(x,y,1,2+i%3);
+      g.fillRect(x+1,y-1,1,1);
+    } else if (ring===2) {
+      // Bubbles with a broken rim catching the sea-green fire.
+      if(i%4) g.fillRect(x,y,1,1);
+      else {
+        g.fillRect(x,y,2,1); g.fillRect(x-1,y+1,1,2);
+        g.globalAlpha*=.48;
+        g.fillRect(x+2,y+1,1,2); g.fillRect(x,y+3,2,1);
+      }
+    } else if (ring===3) {
+      // The dead court sheds gold leaf.
+      g.fillRect(x,y,1,1);
+      if(twinkle>.77) { g.fillRect(x-1,y,3,1); g.fillRect(x,y-2,1,5); }
+    } else {
+      // Clusters of luminous spores rise through the pit.
+      g.fillRect(x,y,1,1);
+      if(i%3===0) {
+        g.fillRect(x+2,y-2,2,2); g.globalAlpha*=.25; g.fillRect(x-1,y-3,6,5);
+      }
+    }
   }
-  g.globalAlpha = 1;
+  if (t && gallery.call==='victory' && age<3) {
+    for (let i=0;i<84;i++) {
+      const dt = age - rnd(i,35)*1.55;
+      if(dt<0 || dt>1.4) continue;
+      const x = Math.round(rnd(i,74)*W - camX + Math.sin(i+dt*6)*6 + dt*(i%2?32:-32));
+      const y = Math.round(WALL-24-camY - (i%3)*22 - (92+rnd(i,58)*64)*dt + 114*dt*dt);
+      if (x<0 || x>=width || y>WALL-10-camY) continue;
+      g.globalAlpha=Math.min(1,dt*8,(1.4-dt)*4);
+      g.fillStyle=i%3===0?L.cloth[2]:i%3===1?L.flame:'#ffebac';
+      g.fillRect(x,y,Math.cos(dt*11+i)>0?3:1,2);
+      g.fillRect(x+1,y-1,1,1);
+    }
+  }
+  if (mourning) {
+    g.globalAlpha=Math.min(.43,age*.42);
+    g.fillStyle=L.sky[0];
+    g.fillRect(0,0,width,Math.max(0,WALL-camY));
+  }
+  g.globalAlpha=1;
 }
 
 let gateArt: HTMLCanvasElement | null = null;
