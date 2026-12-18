@@ -54,7 +54,34 @@ Two songs: `scripts/music/songs/colosseum.ts`; the Far Road's five horrors bring
 
 In a shared world the Colosseum's keeper runs it (T-143) and tells the others of each bout through reliable events.
 
+## The gallery (T-157, D-132) [IMPLEMENTED]
+
+Six kinds of spectators share seventeen poses. Each spectator keeps a seat, a preferred gesture and a slight delay.
+An entrance draws pointing hands and applause. A hit on the champion sends a wave of cheers out from the impact.
+A hit on the player makes some skeletons clutch their skulls while others point. The last quarter of the champion's
+health draws a rally. The crowd celebrates victory and bows at a fall. Sustained attacks can keep the crowd moving
+without stacking claps. The effects bus carries the bone clatter, intake of breath and cheers.
+
+A dash that actually avoids a hit makes spectators duck, and a guard or ward raises shields. Three consecutive
+drops in champion health at most 0.8 seconds apart start a stamping rhythm, interrupted by player damage.
+At one heart, spectators cover their eyes. Healing from one heart brings a toast. The crowd waves pennants and
+tosses petals after a win. These responses share the existing sound cooldown.
+
+Votive lamps swing below the house crests. The Outer Ring sheds red petals, the Bone Ring sheds soot and cinders,
+the Drowned Ring fills with bubbles, the Crowned Ring glitters with gold leaf and the Pit exhales spores.
+Decorative particles stay above the wall.
+
+The game observes local health changes and existing bout events. `world/gallery.ts` chooses a pose for each occupied
+seat and paints the sprites once per ring. `world/colosseum-art.ts` draws them between the stands and the wall.
+The banners bend below their poles. The mask braziers throw sparks above the fighting space. Reduced motion holds
+the spectators, cloth and fire still. This changes no attacks, collision shapes, saves or multiplayer messages.
+
 ## Checks
+
+- Run `node --test tests/gallery.test.ts tests/colosseum.test.ts`. In the game compare the nearest and furthest
+  benches after a hit, cross a quarter of the champion's health, then check victory and defeat in separate runs.
+  Enable reduced motion and verify the same arena holds still.
+
 
 - `tests/colosseum.test.ts`: the ladder only climbs; a whole run; falling; more players; every vermin volley and every
   throw of the pit, each taken alone, can be escaped on foot; all 25 champions wake, fight and fall within the ring.
