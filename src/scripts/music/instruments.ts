@@ -403,6 +403,29 @@ const horn: Play = ({ ctx, out, t, hz, dur, vol }) => {
   }
 };
 
+/** High brass (T-156): a quick tongue, a bright tone that opens at once and stays open, and a little shake on a held note. */
+const trumpet: Play = ({ ctx, out, t, hz, dur, vol }) => {
+  for (const f of hz) {
+    const tone = lowpass(ctx, 900, 1.6);
+    tone.frequency.setValueAtTime(Math.max(700, f * 1.5), t);
+    tone.frequency.linearRampToValueAtTime(Math.min(5200, f * 8), t + 0.03);
+    tone.frequency.linearRampToValueAtTime(Math.min(4200, f * 5), t + dur);
+    const g = env(ctx, t, vol / Math.sqrt(hz.length), 0.014, Math.max(0.05, dur - 0.03), 0.09);
+    for (const cents of [-4, 5]) {
+      const o = osc(ctx, 'sawtooth', f, t, t + dur + 0.12, cents);
+      // A held note shakes a little, as a player's breath does.
+      if (dur > 0.45) {
+        const shake = osc(ctx, 'sine', 5.6, t + 0.2, t + dur + 0.12);
+        const depth = ctx.createGain();
+        depth.gain.value = f * 0.006;
+        shake.connect(depth).connect(o.frequency);
+      }
+      o.connect(tone);
+    }
+    tone.connect(g).connect(out);
+  }
+};
+
 /** Low strings struck short with the bow: the engine under a fight. */
 const bite: Play = ({ ctx, out, t, hz, vol }) => {
   for (const f of hz) {
@@ -491,6 +514,7 @@ export const INSTRUMENTS: Record<Instrument, Play> = {
   chant,
   organ,
   horn,
+  trumpet,
   bite,
   glass,
   box,
