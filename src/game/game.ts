@@ -73,7 +73,7 @@ import { TreeEffects } from './systems/keywords.ts';
 import { computeMods, type Mods } from './systems/mods.ts';
 import { assignSlot, autoSlot, cleanRanks, decayRespecs, heartsAfter, pressNode, respec, respecPrice, slot2Skill, slottedSkill, spentPoints } from './systems/tree.ts';
 import { firstFocus, infoHtml, nearestNode, newTreeView, renderTree, wireTree, type TreeScreen, type TreeView } from './systems/tree-ui.ts';
-import { CLASS_BRANCH, TREE, TREE_RULES, treeNode, type NodeBranch } from './data/tree.ts';
+import { CLASS_BRANCH, TREE_RULES, treeNode } from './data/tree.ts';
 import { NODE_TEXT, TREE_TEXT } from '../content/strings.ts';
 import { paintSets } from './systems/armory.ts';
 import { SUITS, wearSuit, armorBonus, armorName, equip, findArmor, piece, price, SLOTS, starterArmor } from './data/armor.ts';
@@ -3332,7 +3332,7 @@ export class Game {
         },
         (id, slot) => this.treeSlot(id, slot),
         (dir) => this.treeMove(dir),
-        (dir) => this.treeBranch(dir),
+        (dir) => this.cycleCards(dir),
       );
     };
     if (note !== undefined) this.treeView.note = note;
@@ -3342,7 +3342,8 @@ export class Game {
       const board = this.ui.root.querySelector('.g-tree-board');
       if (board) board.scrollTop = scroll;
       wire();
-      this.focusNode(this.treeView.focus);
+      if (this.treeView.armed) this.ui.root.querySelector<HTMLElement>('[data-respec]')?.focus();
+      else this.focusNode(this.treeView.focus);
       return;
     }
     if (this.ui.panelOpen || this.transitioning || this.defeatSeq) return;
@@ -3381,7 +3382,7 @@ export class Game {
    */
   private treePress(id: string): void {
     const node = treeNode(id);
-    if (!node) return;
+    if (!node || node.branch !== CLASS_BRANCH[this.heroLook.cls]) return;
     const v = this.treeView;
     v.focus = id;
     v.armed = false;
@@ -3418,7 +3419,7 @@ export class Game {
    */
   private treeSlot(id: string, slot: 0 | 1 = 0): void {
     const node = treeNode(id);
-    if (!node) return;
+    if (!node || node.branch !== CLASS_BRANCH[this.heroLook.cls]) return;
     this.treeView.armed = false;
     const r = assignSlot(this.save.character.tree, this.heroLook.cls, id, slot);
     if (r === 'ok' || r === 'same') {
@@ -3458,7 +3459,7 @@ export class Game {
     this.openTree(TREE_TEXT.respecDone(price));
   }
 
-  /** The pad on the tree screen: LS closes, X slot 1, Y slot 2, LB/RB jump between branches, ← → walk like ↑ ↓. */
+  /** The pad on the tree screen: LS closes, X slot 1, Y slot 2, LB/RB cycle cards, ← → walk like ↑ ↓. */
   private treePad(f: PadFrame): boolean {
     if (f.pressed.has('ls')) {
       this.ui.closePanel();
@@ -3470,33 +3471,30 @@ export class Game {
       return true;
     }
     if (f.pressed.has('lb') || f.pressed.has('rb')) {
-      this.treeBranch(f.pressed.has('rb') ? 1 : -1);
+      this.cycleCards(f.pressed.has('rb') ? 1 : -1);
       return true;
     }
-    if (f.nav === 'left' || f.nav === 'right') {
-      this.treeMove(f.nav === 'right' ? 1 : -1);
+    if (f.nav) {
+      this.treeMove(f.nav === 'right' || f.nav === 'down' ? 1 : -1, f.nav === 'up' || f.nav === 'down');
       return true;
     }
     return false;
   }
 
-  /** LB/RB or Q/E: the first node of the next (1) or previous (-1) branch, the hybrids last. */
-  private treeBranch(dir: 1 | -1): void {
-    const at = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-node]')?.dataset.node;
-    const order: NodeBranch[] = [...TREE_RULES.branches, 'hybrid'];
-    const here = order.indexOf((at && treeNode(at)?.branch) || CLASS_BRANCH[this.heroLook.cls]);
-    const next = order[(here + dir + order.length) % order.length];
-    const first = TREE.find((n) => n.branch === next);
-    if (first) this.focusNode(first.id);
+  /** Cycle through the current class's hand in reading order. */
+  private cycleCards(dir: 1 | -1): void {
+    const cards = [...this.ui.root.querySelectorAll<HTMLElement>('[data-tree] [data-node]')];
+    const i = cards.findIndex(el => el.dataset.node === this.treeView.focus);
+    cards[(i + dir + cards.length) % cards.length]?.focus();
   }
 
   /** ← →: the node beside (`nearestNode`); from anything else, or with nothing that way, the focus order. */
-  private treeMove(dir: 1 | -1): void {
+  private treeMove(dir: 1 | -1, vertical = false): void {
     const frame = this.ui.root.querySelector<HTMLElement>('.g-panel-frame');
     if (!frame) return;
     const from = document.activeElement as HTMLElement | null;
     const tree = frame.querySelector<HTMLElement>('[data-tree]');
-    const beside = from && tree?.contains(from) && from.matches('[data-node], [data-respec], [data-tree-close]') ? nearestNode(tree, from, dir) : null;
+    const beside = from && tree?.contains(from) && from.matches('[data-node], [data-respec], [data-tree-close]') ? nearestNode(tree, from, dir, vertical) : null;
     if (beside) beside.focus();
     else if (!from?.matches('[data-node], [data-respec], [data-tree-close]')) moveFocus(frame, dir, '.g-panel-close, .g-panel-body');
   }
