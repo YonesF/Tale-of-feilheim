@@ -23,7 +23,7 @@ let a few bosses jump them too.
 | High, left and right | 14 (64 px up) | 15–17, 26–28 | One jump from the low one beside it |
 
 - Jump up through them. **Down + Jump** (S or ↓ with Space; stick down with A) drops you through; the hint bar says so while you stand on one. Touch players walk off the end. It works on every one-way ledge in the game, and is in the Controls list.
-- The gate, the gong, both starting places and the middle stay clear. They are painted in `world/colosseum-art.ts` (`drawLedges`), since the tile layer is not drawn here.
+- The gate, the gong, both starting places and the middle stay clear. They are painted as stone slabs on corbels into the ring's plate in `world/colosseum-art.ts` (`paintLedges`, redrawn in T-154), since the tile layer is not drawn here.
 - No ledge is a shelter: wardens strike whatever level you stand on, a jump from the top one no longer puts a boss to sleep, and the pit's spears and geysers reach both tiers.
 
 ## Bosses that change level
