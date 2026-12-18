@@ -7,7 +7,7 @@
  * Choir and the God, the dark itself to step through. tests/horrors.test.ts proves every volley can be escaped.
  */
 import { HUNT } from '../data/gaits.ts';
-import { WRATH } from '../data/arts.ts';
+import { pressOf } from '../data/arts.ts';
 import { HORRORS, HORROR_KINDS, HORROR_SHEET as SHEET, HORROR_TIMING as TIMING, type HorrorKind } from '../data/horrors.ts';
 import type { Renderer } from '../engine/core.ts';
 import type { Rng } from '../engine/rng.ts';
@@ -66,7 +66,8 @@ export class Horror extends RoadBoss {
   }
 
   private away(w: World): boolean {
-    return (!this.loose && Math.abs(w.player.x + w.player.w / 2 - this.x) > TIMING.leash) || Math.abs(w.player.y + w.player.h - this.y) > TIMING.leashY;
+    // In the ring a jump from a ledge does not put it to sleep (T-153).
+    return !this.loose && (Math.abs(w.player.x + w.player.w / 2 - this.x) > TIMING.leash || Math.abs(w.player.y + w.player.h - this.y) > TIMING.leashY);
   }
 
   hit(dmg: number, _dir: number, w: World): boolean {
@@ -135,7 +136,7 @@ export class Horror extends RoadBoss {
         return;
       case 'cast':
         if (this.t >= this.length) {
-          const press = WRATH[this.wrath]!;
+          const press = pressOf(this.wrath);
           if (++this.chained < press.chain) return this.hunt(0);
           this.chained = 0;
           this.rest = d.rest * TIMING.rageRest ** this.rage * press.rest;
