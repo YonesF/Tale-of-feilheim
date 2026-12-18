@@ -74,6 +74,7 @@ test('the controls list keeps its keyboard and touch rows and gives a gamepad it
   assert.deepEqual(controlRows('keyboard'), [
     ['A / D or ← / →', 'Walk'],
     ['Space, Z or K', 'Jump (W / ↑ also jumps when nothing is nearby)'],
+    ['S or ↓ with Space', 'Drop through a ledge'],
     ['Left click, J or X', 'Strike with your blade'],
     ['L, C or Shift', 'Dash, also in mid-air — attacks pass through you while dashing'],
     ['R', 'The skill in slot 1: your class skill until you slot another'],
@@ -99,7 +100,7 @@ test('the controls list keeps its keyboard and touch rows and gives a gamepad it
   ]);
   assert.deepEqual(
     controlRows('gamepad').map(([k]) => k),
-    ['Left stick or D-pad', 'A', 'X', 'B or RT', 'LB', 'RB', 'LT, aimed with the right stick', 'D-pad ↑ ↓', 'Press the right stick', 'Press the left stick', 'Y', 'View', 'Menu', 'In menus'],
+    ['Left stick or D-pad', 'A', 'Left stick down + A', 'X', 'B or RT', 'LB', 'RB', 'LT, aimed with the right stick', 'D-pad ↑ ↓', 'Press the right stick', 'Press the left stick', 'Y', 'View', 'Menu', 'In menus'],
   );
 });
 
