@@ -1404,6 +1404,8 @@ export class Game {
     this.boonStep = 'cards';
     this.ui.openPanel(renderBoons(this.boonOffer, this.trial.hand, `${BOUTS[bout]!.name} has fallen · ${bout + 1} of ${BOUTS.length}`), () => this.resume(), (body) => wireBoons(body));
     this.panelKind = 'boons';
+    // The house's own waltz while you choose (T-154); the ring's song comes back at the bar it was left on.
+    wantMusic('cards');
     this.ui.locked = true;
     sfx('toll');
   }
@@ -1626,6 +1628,7 @@ export class Game {
   private fall(): void {
     this.fallen = { bout: this.colosseum.bout, t: 0, over: null, held: this.trial?.hand.length ?? 0 };
     this.showFallen();
+    wantMusic('pause');
   }
 
   private showFallen(): void {
@@ -3266,6 +3269,9 @@ export class Game {
   private musicLand = '';
   private playAreaMusic(): void {
     if (this.area.id === 'colosseum') {
+      // Under the death screen the pause menu's quiet song, and the house's waltz while the cards are out (T-154).
+      if (this.fallen) return wantMusic('pause');
+      if (this.boonStep) return wantMusic('cards');
       const { bout, running } = this.colosseum;
       const kind = running ? BOUTS[bout]!.kind : '';
       const ring = BOUTS[bout]!.ring;
