@@ -12,7 +12,7 @@
 /** The Far Road's lands (T-139), and the horrors who wait in them: a song each. */
 export type LandTrack = 'shore' | 'gallowmarch' | 'nave' | 'orchard' | 'dark';
 export type HorrorTrack = 'bride' | 'gallows' | 'choir' | 'marrow' | 'god';
-export type TrackId = 'inventory' | 'pause' | 'cards' | 'tavern' | 'feilheim' | 'feilheim-below' | 'vesperfen' | 'stjernheim' | 'colosseum' | 'vermin' | LandTrack | HorrorTrack;
+export type TrackId = 'inventory' | 'pause' | 'cards' | 'tree' | 'tavern' | 'feilheim' | 'feilheim-below' | 'vesperfen' | 'stjernheim' | 'colosseum' | 'vermin' | LandTrack | HorrorTrack;
 
 export type Instrument =
   | 'cittern'
@@ -35,6 +35,8 @@ export type Instrument =
   | 'chant'
   | 'organ'
   | 'horn'
+  // T-156: the skill tree's fanfare.
+  | 'trumpet'
   | 'bite'
   | 'glass'
   | 'box'
