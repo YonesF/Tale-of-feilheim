@@ -13,6 +13,9 @@ export type Sfx =
   | 'squelch'
   | 'buzz'
   | 'hiss'
+  | 'galleryStamp'
+  | 'galleryGasp'
+  | 'galleryClap'
   | 'cheer'
   | 'blip'
   | 'select'
@@ -352,6 +355,25 @@ export function sfx(name: Sfx): void {
     case 'hiss':
       noise(0.42, 0.075, 'highpass', 3800, 0, 7000);
       noise(0.16, 0.05, 'bandpass', 1500, 0.06, 2600);
+      break;
+    case 'galleryStamp':
+      // Two tiers of feet on stone, a little late behind the front row.
+      for (const at of [.13, .46, .79]) {
+        noise(.21, .062, 'lowpass', 420, at, 95);
+        noise(.09, .025, 'bandpass', 1260, at + .045, 710);
+        tone(101, .16, 'sine', .042, at, 58);
+      }
+      break;
+    case 'galleryGasp':
+      // An intake of air in the benches, followed by a pair of hollow knocks.
+      noise(.46, .038, 'bandpass', 630, .09, 1700);
+      noise(.35, .024, 'bandpass', 1120, .16, 370);
+      for (const at of [.19, .31]) noise(.07, .043, 'bandpass', 880, at, 510);
+      break;
+    case 'galleryClap':
+      for (let i = 0; i < 8; i++)
+        noise(.054, .031, 'bandpass', 950 + Math.random()*1100, .09 + i*.043 + Math.random()*.04);
+      noise(.56, .033, 'bandpass', 340, .1, 610);
       break;
     case 'cheer':
       // No throats: jaws, ribs and spear butts, and a low hollow roar under them.
