@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-18 · Ledges in the Colosseum, and a ladder that climbs (T-153, D-130)
+
+- The Colosseum has [four ledges](features/T-153-colosseum-ledges-and-ladder.md) to jump onto. Down + Jump drops you through one.
+- The Cellar Ghoul, the Headsman, the Screaming Cricket and King Aldric come after you onto them, and the Knife Behind You steps out beside you up there.
+- Every bout is now a notch harder than the last instead of every fifth: bosses stand longer and press harder bit by bit, and a graze costs one heart until the last ring.
+- Warnings are longer early on, the fastest attacks are slower, and the crowd no longer throws while the champion's attack is in the air.
+
+## 2026-12-18 · The Colosseum's death screen (T-152, D-129)
+
+- Falling in the Colosseum shows [YOU DIED](features/T-152-colosseum-death-screen.md) with a line of the champion's own, the bout you reached and the cards you lose.
+- It clears by itself after five seconds, or by Jump or Interact after a moment.
+
 ## 2026-12-17 · The bosses' arts (T-151, D-128)
 
 - Every boss has [abilities of its own](features/T-151-boss-arts.md): webs, poison, hooks, black holes, walls of sound, 97 in all. They can web, poison, freeze, silence, blind or madden you.
