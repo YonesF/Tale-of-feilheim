@@ -64,6 +64,7 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 
 | ID | Task | Completed | Notes |
 | --- | --- | --- | --- |
+| T-155 | [Class skill cards](features/T-155-skill-cards.md) (D-131) | 2026-12-18 | Nine cards per class, shared Colosseum art and simplified inspection. |
 | T-154 | Stone ledges and two songs for the Colosseum (the owner's request) | 2026-12-18 | The ledges repainted as stone slabs, once, into the ring's plate (`world/colosseum-art.ts` `paintLedges`); the pause song under the death screen; a new song, `songs/cards.ts`, while the cards are out (`playAreaMusic`, track `cards`, an interlude like the pause song). `npm test` 904. Not listened to: the sound was checked only by rendering it. |
 | T-153 | [The Colosseum's ledges and ladder](features/T-153-colosseum-ledges-and-ladder.md) (D-130, the owner's request) | 2026-12-18 | Four ledges, five bosses that change level, and a ladder that climbs bout by bout. Next: a played run to retune `vigor`; `[PROPOSED]` a bot that plays whole bouts in the tests, and the best bout on the death screen. |
 | T-152 | [The Colosseum's death screen](features/T-152-colosseum-death-screen.md) (D-129, the owner's request) | 2026-12-18 | YOU DIED with a line of each champion's own. |
