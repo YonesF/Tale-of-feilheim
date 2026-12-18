@@ -6,8 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Arsenal, meets, place, type Shot } from '../src/game/combat/arts.ts';
 import { KITS } from '../src/game/combat/kits.ts';
-import { AILS, WRATH } from '../src/game/data/arts.ts';
-import { BOUTS, COLOSSEUM } from '../src/game/data/colosseum.ts';
+import { AILS, ART_RULES, pressOf } from '../src/game/data/arts.ts';
+import { BOUTS, COLOSSEUM, wrathOf } from '../src/game/data/colosseum.ts';
 import { DASH, PHYS, PLAYER_BODY, PLAYER_MOVEMENT } from '../src/game/data/player.ts';
 
 const T = 16;
@@ -115,8 +115,8 @@ function survivable(shots: readonly Shot[], aim: number, width = 160, react = 0.
 
 const shotsOf = (kind: string, art: number, x: number, aim: number, rage: number, seed = 7): Shot[] => {
   const kit = KITS[kind]!;
-  const wrath = 1 + (BOUTS.find((b) => b.kind === kind)?.ring ?? 0);
-  return new Arsenal(kit).open([kind, art, x, FLOOR, aim < x ? -1 : 1, aim, L, R, rage, seed, Math.max(0.42, kit.arts[art]!.tell * WRATH[wrath]!.tell)], () => FLOOR);
+  const wrath = wrathOf(BOUTS.findIndex((b) => b.kind === kind));
+  return new Arsenal(kit).open([kind, art, x, FLOOR, aim < x ? -1 : 1, aim, L, R, rage, seed, Math.max(ART_RULES.leastTell, kit.arts[art]!.tell * pressOf(wrath).tell)], () => FLOOR);
 };
 
 test('every boss of the Colosseum has arts of its own, three at least, and no two share one', () => {
@@ -162,7 +162,7 @@ test('two games told of one art see the same shots, and nothing is live before i
       const a = shotsOf(kind, i, 400, 300, 1);
       assert.deepEqual(a, shotsOf(kind, i, 400, 300, 1));
       for (const s of a) {
-        assert.ok(s.wait >= 0.42 - 1e-9, `${kind} ${s.art} comes after ${s.wait.toFixed(2)} s`);
+        assert.ok(s.wait >= ART_RULES.leastTell - 1e-9, `${kind} ${s.art} comes after ${s.wait.toFixed(2)} s`);
         assert.equal(meets(s, { x: 0, y: 0, w: 900, h: 900 }, 1), false);
         assert.ok(Number.isFinite(place(s, 1)[0]) && Number.isFinite(place(s, 1)[1]));
       }
