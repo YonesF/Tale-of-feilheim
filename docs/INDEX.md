@@ -1,6 +1,7 @@
 # Documentation index
 
 - [T-107 · Armor](features/T-107-armor.md) covers equipment, stats, appearance and loot.
+- [T-155 · Class skill cards](features/T-155-skill-cards.md) covers the class hand, controls and mixed-save behaviour.
 - [T-113 · The gate towns](features/T-113-gate-towns.md) covers the four streets, services, T-114 interiors and T-115 keeper animations.
 - [T-111 · Stjernheim](features/T-111-stjernheim.md) covers the third realm, its foes, Sorenna, trials and secrets.
 - [T-085 · Vesperfen](features/T-085-vesperfen.md) covers the crossing, Maera, the art and verification.
