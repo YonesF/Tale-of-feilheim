@@ -10,6 +10,7 @@ import { feilheim, feilheimBelow } from '../src/scripts/music/songs/feilheim.ts'
 import { vesperfen } from '../src/scripts/music/songs/vesperfen.ts';
 import { stjernheim } from '../src/scripts/music/songs/stjernheim.ts';
 import { inventory } from '../src/scripts/music/songs/inventory.ts';
+import { cards } from '../src/scripts/music/songs/cards.ts';
 import { pause } from '../src/scripts/music/songs/pause.ts';
 import { DARK, MARCH, NAVE, ORCHARD, SHORE, dark, gallowmarch, nave, orchard, shore } from '../src/scripts/music/songs/far-road.ts';
 import { bride, choir, gallows, god, marrow } from '../src/scripts/music/songs/horrors.ts';
@@ -19,7 +20,7 @@ import { HORROR_SITES } from '../src/game/data/horrors.ts';
 
 const LANDS: Song[] = [shore, gallowmarch, nave, orchard, dark];
 const FIGHTS: Song[] = [bride, gallows, choir, marrow, god];
-const SONGS: Song[] = [inventory, pause, tavern, feilheim, feilheimBelow, vesperfen, stjernheim, ...LANDS, ...FIGHTS, games, pit];
+const SONGS: Song[] = [inventory, cards, pause, tavern, feilheim, feilheimBelow, vesperfen, stjernheim, ...LANDS, ...FIGHTS, games, pit];
 
 test('notes read as MIDI and Hz', () => {
   assert.equal(midiOf('A4'), 69);
@@ -170,4 +171,12 @@ test('each place gets its realm theme', () => {
   assert.equal(trackFor('aurelheim', 'aurelheim', false), null);
   assert.equal(trackFor('crypt', 'crypt', true), null);
   assert.equal(trackFor('vesper', 'cave', true), null);
+});
+
+test('the cards’ song is a waltz without a drum, apart from every other song (T-154)', () => {
+  const c = compile(cards);
+  assert.equal(cards.stepsPerBar / cards.stepsPerBeat, 3, 'three beats to the bar');
+  assert.ok(c.events.every((e) => !e.hit), 'no drum under a choice');
+  assert.ok(cards.voices.some((v) => v.inst === 'box'));
+  assert.ok(SONGS.every((s) => s === cards || s.title !== cards.title));
 });
