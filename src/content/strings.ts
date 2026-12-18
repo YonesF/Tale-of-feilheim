@@ -95,6 +95,17 @@ export const NODE_TEXT: Readonly<Record<string, NodeText>> = Object.freeze({
 /** The tree screen's own words. */
 export const TREE_TEXT = Object.freeze({
   title: 'Skill tree',
+  cards: 'Skills',
+  cardSlot: (slot:number) => 'Slot ' + slot,
+  cardLock: 'Locked',
+  mastered: 'Mastered',
+  equipped: 'Equipped',
+  respecMixed: 'Reset all, including other classes?',
+  cardHint: {
+    touch: 'Tap a card to inspect',
+    gamepad: 'A learn · X / Y equip · B close',
+    keyboard: 'Click or Enter to learn · 1 / 2 equip · Esc close',
+  },
   rankUp: 'Rank up',
   undo: 'Take back',
   branch: { blade: 'Blade', wind: 'Wind', ember: 'Ember', bulwark: 'Bulwark', hybrid: 'Hybrids' },
