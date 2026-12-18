@@ -27,6 +27,7 @@ const SONGS: Record<TrackId, () => Promise<Song>> = {
   god: () => horrors().then((m) => m.god),
   inventory: () => import('./songs/inventory.ts').then((m) => m.inventory),
   cards: () => import('./songs/cards.ts').then((m) => m.cards),
+  tree: () => import('./songs/tree.ts').then((m) => m.tree),
   tavern: () => import('./songs/tavern.ts').then((m) => m.tavern),
   feilheim: () => import('./songs/feilheim.ts').then((m) => m.feilheim),
   'feilheim-below': () => import('./songs/feilheim.ts').then((m) => m.feilheimBelow),
@@ -42,7 +43,7 @@ const TICK_MS = 90;
 const FADE_IN = 2.2;
 const FADE_OUT = 1.6;
 /** Songs that only interrupt: the place's own comes back at the bar it was left on (T-102, T-139). In and out (s). */
-const INTERLUDES: Partial<Record<TrackId, { in: number; out: number }>> = { inventory: { in: 0.72, out: 0.85 }, pause: { in: 1.5, out: 1.1 }, cards: { in: 0.9, out: 0.9 } };
+const INTERLUDES: Partial<Record<TrackId, { in: number; out: number }>> = { inventory: { in: 0.72, out: 0.85 }, pause: { in: 1.5, out: 1.1 }, cards: { in: 0.9, out: 0.9 }, tree: { in: 0.4, out: 0.9 } };
 /** A fight does not wait for its music to arrive. */
 const FIGHTS: ReadonlySet<TrackId> = new Set<TrackId>(['bride', 'gallows', 'choir', 'marrow', 'god', 'vermin']);
 const FIGHT_IN = 0.3;
