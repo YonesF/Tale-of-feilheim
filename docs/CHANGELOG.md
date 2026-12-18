@@ -3,6 +3,7 @@
 ## 2026-12-18 · Class skill cards (T-155, D-131)
 
 - The Skills screen deals nine cards with named skills and status badges for the current class. Only the selected card shows details. Q and E or the controller shoulders cycle through the hand.
+- Hover over an available skill you can afford to see “Learn” or “Rank up” on the card.
 - All 36 faces share the Colosseum card painter. Older mixed builds retain learned effects and existing slots. A shrine reset still covers all classes.
 
 ## 2026-12-18 · Stone ledges and two songs for the Colosseum (T-154)
