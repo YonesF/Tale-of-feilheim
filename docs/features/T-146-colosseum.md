@@ -11,12 +11,14 @@ comes out in turn, each harder than the last, before a crowd of the kingdom's sk
 | --- | --- |
 | Start | Strike the gong. Every run starts at the first bout, with a beginner's kit ([the cards](T-148-colosseum-cards.md)) |
 | Bout | The name, 1.9 s, the fight. When the champion falls everyone is healed whole, and 3 s later the cards are dealt; the next one comes once all have chosen |
-| Falling | Alone, the run ends and you stand in the Colosseum again. With others, you wait and rise whole when the bout is won; when all have fallen the run ends |
+| Falling | [YOU DIED and the champion's own line](T-152-colosseum-death-screen.md). Alone, the run ends and you stand in the Colosseum again. With others, you wait and rise whole when the bout is won; when all have fallen the run ends |
 | Leaving | Through the gate between runs; from the map at any time |
 | Pay | 12 + 5 per bout souls, 35 % of it for a bout won before; 1,200 more for the last one's first fall. XP only the first time a bout is won |
 | Saved | Flags `colosseum.bout.N`, `colosseum.won`. No save version changed |
 
 ## The ladder
+
+Since T-153 the ladder climbs bout by bout and the ring has ledges: [the numbers now](T-153-colosseum-ledges-and-ladder.md). The table below is as T-146 left it.
 
 | Ring | Damage to fell | A touch costs | Champions |
 | --- | --- | --- | --- |
