@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-18 · Class skill cards (T-155, D-131)
+
+- The Skills screen deals nine cards with named skills and status badges for the current class. Only the selected card shows details. Q and E or the controller shoulders cycle through the hand.
+- All 36 faces share the Colosseum card painter. Older mixed builds retain learned effects and existing slots. A shrine reset still covers all classes.
+
 ## 2026-12-18 · Stone ledges and two songs for the Colosseum (T-154)
 
 - The Colosseum's ledges are redrawn as thick stone slabs on corbels.
