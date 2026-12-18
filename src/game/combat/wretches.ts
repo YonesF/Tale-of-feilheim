@@ -4,13 +4,13 @@
  *
  * Every strike is marked on the ground, as wide as it will hurt, from the first frame of the wind-up, and no mark moves.
  */
-import { WRATH } from '../data/arts.ts';
+import { pressOf } from '../data/arts.ts';
 import { BLOWS, BLOW_KEYS, isWarden, WRETCHES, WRETCH_KINDS, WRETCH_SHEET as SHEET, WRETCH_TIMING as TIMING, type Blow, type WretchKind } from '../data/wretches.ts';
 import type { Renderer } from '../engine/core.ts';
 import type { Body } from '../engine/physics.ts';
 import type { Rng } from '../engine/rng.ts';
 import { Foe } from './foes.ts';
-import { chases, footfall, gaitOf, runFrame } from './sprint.ts';
+import { chases, edge, follow, footfall, gaitOf, runFrame, standAt, type Climber } from './sprint.ts';
 import type { FoeRegistryEntry } from './registry.ts';
 import { footing, stride, surfaceNear, wallAt } from './road.ts';
 import { overlap, type Box, type Light, type World } from './types.ts';
@@ -45,7 +45,10 @@ export function onslaught(kind: Exclude<WretchKind, `${string}-warden`>, turn: n
 
 interface Mark extends Hit { y: number; done: boolean }
 
-export class Wretch extends Foe {
+/** The wardens that change level after you in the ring (T-153). */
+const LEAPERS: ReadonlySet<string> = new Set(['ghoul-warden', 'flayer-warden']);
+
+export class Wretch extends Foe implements Climber {
   readonly kind: WretchKind;
   /** Where it was set down (px): a warden's name in the save. */
   readonly origin: number;
@@ -65,6 +68,14 @@ export class Wretch extends Foe {
   fighting = false;
   /** Fights in a ring (T-146): it never loses sight of you. */
   loose = false;
+  /**
+   * Following the wanderer onto a ledge or off it (T-153): how long they have stood on another level, the crouch that
+   * is left before it jumps, the ledge it jumps to (null: it lets itself down), and the wait before the next.
+   */
+  heed = 0;
+  crouch = 0;
+  rise = -1;
+  again = 0;
 
   constructor(kind: WretchKind, x: number, y: number, rng: Rng) {
     super(x, y, rng, WRETCHES[kind].hp, 'roam');
@@ -147,10 +158,15 @@ export class Wretch extends Foe {
         this.facing = dx >= 0 ? 1 : -1;
         const gap = Math.abs(dx);
         if (d.keep && gap < d.keep) speed = -this.facing * d.speed;
-        else if (gait && chases(gait, gap, this.going)) speed = this.facing * (gait.speed + (this.fury < 1 ? gait.rage : 0));
+        // In the ring it closes whenever it is too far to strike, so nothing between its reach and its run is a place to rest (T-153).
+        else if (gait && (chases(gait, gap, this.going) || (this.loose && gap >= d.near))) speed = this.facing * (gait.speed + (this.fury < 1 ? gait.rage : 0));
         else if (!gait && gap > d.near * 0.8) speed = this.facing * d.speed;
+        // In the ring two wardens go after you onto the ledges, and down again (T-153).
+        const level = this.loose && LEAPERS.has(this.kind) ? follow(this, b, dt, w, this.x, this.y, dx, dy) : null;
+        if (level !== null) speed = level * d.speed;
         this.going = Boolean(gait) && Math.sign(speed) === this.facing && Math.abs(speed) > d.speed;
-        if (gap < d.near && Math.abs(dy) < 40 && this.cooldown <= 0 && b.grounded && (!this.warden || this.arts!.clearFor(this))) {
+        // A ledge is no shelter from a warden in the ring: it strikes whatever level you stand on.
+        if (gap < d.near && (this.loose || Math.abs(dy) < 40) && this.crouch <= 0 && this.cooldown <= 0 && b.grounded && (!this.warden || this.arts!.clearFor(this))) {
           if (this.skulks) {
             this.set('veil');
             w.sfx('dash');
@@ -163,15 +179,17 @@ export class Wretch extends Foe {
         if (this.t >= TIMING.veil) {
           // Behind whoever it hunts, if there is floor there; else before them; else where it was.
           const way = w.player.vx ? Math.sign(w.player.vx) : this.facing;
-          for (const side of [-way, way]) {
-            const x = px + side * TIMING.behind;
-            const y = surfaceNear(w, x, w.player.y + w.player.h);
+          // On a narrow ledge in the ring there may be no room that far behind you: then closer (T-153).
+          // In the ring it steps out on the ledge you stand on (T-153), closer where the ledge is short; only if there is no room at all, on the floor nearby.
+          spots: for (const ledge of this.loose ? [true, false] : [false]) for (const near of ledge ? [1, 0.5, 0.25] : [1]) for (const side of [-way, way]) {
+            const x = px + side * TIMING.behind * near;
+            const y = ledge ? standAt(w, x, w.player.y + w.player.h) : surfaceNear(w, x, w.player.y + w.player.h);
             if (y === null || w.solidAt(x, y - 8) || w.solidAt(x, y - b.h)) continue;
             b.x = x - b.w / 2;
             b.y = y - b.h;
             this.x = x;
             this.y = y;
-            break;
+            break spots;
           }
           b.vx = 0;
           b.vy = 0;
@@ -189,7 +207,7 @@ export class Wretch extends Foe {
       case 'strike': {
         if (this.warden) {
           if (this.t < this.length) break;
-          const press = WRATH[this.wrath]!;
+          const press = pressOf(this.wrath);
           const on = ++this.chained < press.chain;
           if (!on) this.chained = 0;
           this.set(on ? 'hunt' : 'rest');
@@ -217,7 +235,7 @@ export class Wretch extends Foe {
         break;
       }
       case 'rest':
-        if (this.t >= d.rest * this.fury * (this.warden ? WRATH[this.wrath]!.rest : 1)) {
+        if (this.t >= d.rest * this.fury * (this.warden ? pressOf(this.wrath).rest : 1)) {
           this.cooldown = 0.15;
           this.set('hunt');
         }
@@ -230,6 +248,8 @@ export class Wretch extends Foe {
       const ahead = this.x + Math.sign(speed) * (b.w / 2 + 3);
       if (!footing(w, ahead, this.y) || wallAt(w, ahead, this.y)) {
         if (this.state === 'roam') this.facing = -this.facing;
+        // At a ledge's end with you elsewhere: down it goes (T-153).
+        if (this.loose && LEAPERS.has(this.kind) && this.state === 'hunt') edge(this, b, w, this.x, this.y, speed, dx);
         speed = 0;
         this.going = false;
       }
