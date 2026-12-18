@@ -12,6 +12,7 @@ import type { AddressInfo, Socket } from 'node:net';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sleep, withBrowserSession, type BrowserSession } from './lib/cdp.ts';
+import { BOUTS } from '../src/game/data/colosseum.ts';
 
 const real = process.argv.includes('--real');
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
@@ -233,8 +234,11 @@ await together(N, async (games) => {
   must((await on<number>(pair[0], `return g.foes.find((f) => f.kind === 'pit').depth`)) === 1, 'the pit is deeper for two');
   await on(pair[0], `g.combat.inv = 0; g.combat.hp = 1; g.combat.hurtPlayer(3, g.player.x + 20)`);
   await until(pair[0], `g.combat.dying && g.combat.dying.t > 3`, 'one falls, and waits');
+  // The death screen (T-152) while the other fights on: a light veil, and what the fallen waits for.
+  await until(pair[0], `Boolean(document.querySelector('.g-fallen.is-waiting:not([hidden])')) && document.querySelector('.g-fallen-after').textContent === 'Your company fights on · You rise if they win'`, 'the fallen sees the screen, and waits');
   await on(pair[1], `g.combat.hurtPlayer = () => undefined; const t = setInterval(() => { const f = g.foes.find((f) => f.kind === 'ghoul-warden'); if (!f || f.dead) clearInterval(t); else f.hit(0.8 / (f.vigor || 1), 1, g.api); }, 90);`);
   for (const s of pair) await until(s, `g.save.progress.flags['colosseum.bout.0'] && !g.combat.dying && g.combat.hp === g.maxHp`, 'both win it, and the fallen rises whole', 40_000);
+  await until(pair[0], `document.querySelector('.g-fallen').hidden`, 'the death screen goes with the win');
   // Each is dealt cards of their own (T-148); the next champion waits until both have chosen.
   for (const s of pair) await until(s, `g.boonStep === 'cards' && document.querySelectorAll('[data-boon]').length === 4`, 'both are dealt four cards', 20_000);
   await sleep(1600);
@@ -266,6 +270,7 @@ await together(N, async (games) => {
   const heads = await Promise.all(pair.map((s) => on<number>(s, `return g.foes.find((f) => f.kind === 'centipede').x`)));
   must(Math.abs(heads[0]! - heads[1]!) < 90, `the king’s head at ${heads}`);
   for (const s of pair) await on(s, `delete g.combat.hurtPlayer; g.combat.inv = 0; g.combat.hp = 1; g.combat.hurtPlayer(3, g.player.x + 20)`);
+  for (const s of pair) await until(s, `!document.querySelector('.g-fallen').hidden && !document.querySelector('.g-fallen').classList.contains('is-waiting') && document.querySelector('.g-fallen-line').textContent === ${JSON.stringify(BOUTS[23]!.death)}`, 'both fall: each sees the king’s own line on the death screen');
   for (const s of pair) await until(s, `!g.colosseum.running && !g.combat.dying && g.combat.hp === g.maxHp && g.foes.every((f) => f.kind !== 'centipede') && g.trial.hand.length === 0`, 'both fall: the run is over, the cards are gone and both stand again', 30_000);
   for (const s of pair) {
     await on(s, `g.combat.hurtPlayer = () => undefined; g.enter('wilds', 'way-e')`);
