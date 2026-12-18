@@ -3271,7 +3271,7 @@ export class Game {
     if (this.area.id === 'colosseum') {
       // Under the death screen the pause menu's quiet song, and the house's waltz while the cards are out (T-154).
       if (this.fallen) return wantMusic('pause');
-      if (this.boonStep) return wantMusic('cards');
+      if (this.boonStep) return wantMusic(this.boonStep === 'tree' ? 'tree' : 'cards');
       const { bout, running } = this.colosseum;
       const kind = running ? BOUTS[bout]!.kind : '';
       const ring = BOUTS[bout]!.ring;
@@ -3354,7 +3354,12 @@ export class Game {
     this.input.uiCapture = true;
     this.input.clear();
     this.mouseUse = false;
-    this.ui.openPanel(renderTree(s, this.treeView), () => this.resume());
+    // A winner's fanfare over the tree (T-156); the place's own song comes back at the bar it was left on.
+    wantMusic('tree');
+    this.ui.openPanel(renderTree(s, this.treeView), () => {
+      this.playAreaMusic();
+      this.resume();
+    });
     this.panelKind = 'tree';
     wire();
     this.focusNode(this.treeView.focus);
