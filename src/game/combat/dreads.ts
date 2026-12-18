@@ -1,5 +1,5 @@
 import { HUNT } from '../data/gaits.ts';
-import { WRATH } from '../data/arts.ts';
+import { pressOf } from '../data/arts.ts';
 import { DREADS, DREAD_TIMING as timing, type DreadKind } from '../data/dreads.ts';
 import type { Renderer } from '../engine/core.ts';
 import type { Rng } from '../engine/rng.ts';
@@ -37,7 +37,7 @@ export class Dread extends RoadBoss {
   }
   hit(dmg:number,_dir:number,w:World) {
     if(this.dead || (!this.loose && Math.abs(w.player.x+w.player.w/2-this.x)>timing.leash) ||
-        Math.abs(w.player.y+w.player.h-this.y)>96) return false;
+        (!this.loose && Math.abs(w.player.y+w.player.h-this.y)>96)) return false;
     this.hp=Math.max(0,this.hp-dmg);
     this.flash=.1;
     const d=DREADS[this.kind];
@@ -51,7 +51,7 @@ export class Dread extends RoadBoss {
     if(this.dead) { if(this.t>=timing.death) this.gone=true; return; }
     const d=DREADS[this.kind];
     const aim=w.player.x+w.player.w/2,dx=aim-this.x;
-    if(!w.playerActive || (!this.loose && Math.abs(dx)>timing.leash) || Math.abs(w.player.y+w.player.h-this.y)>96) {
+    if(!w.playerActive || (!this.loose && (Math.abs(dx)>timing.leash || Math.abs(w.player.y+w.player.h-this.y)>96))) {
       this.awake=false; this.set('dormant'); return;
     }
     if(!this.awake) {
@@ -72,7 +72,7 @@ export class Dread extends RoadBoss {
     }
     if(this.state==='cast') {
       if(this.t>=this.duration) {
-        const press=WRATH[this.wrath]!;
+        const press=pressOf(this.wrath);
         if(++this.chained<press.chain) { this.hunt(0); return; }
         this.chained=0;
         this.set('recover');
