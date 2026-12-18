@@ -4,7 +4,7 @@ Implemented 2026-12-18 · D-131
 
 Open Skills with P, a left-stick click or the pause menu. Each class has nine illustrated cards. The top row holds its starting move, two upgrades and two notables. The bottom row holds the two fourth-tier abilities, the keystone and the final ability. Narrow screens use a scrollable three-column hand.
 
-Each face shows a skill name, a tier number and a class symbol. The badge shows a lock, point cost, rank, mastery or equipped slot. Locked cards are muted. Accessible names include skill names and status. Selecting a card brings up the current and next effects, unmet requirements and available actions. Tier gates still count distinct skills. Extra ranks on one card do not unlock whole tiers.
+Each face shows a skill name, a tier number and a class symbol. The badge shows a lock, point cost, rank, mastery or equipped slot. Locked cards are muted. Hovering over an available, affordable skill darkens the card and shows “Learn” for the first rank or “Rank up” for later ranks. Accessible names include skill names and status. Selecting a card brings up the current and next effects, unmet requirements and available actions. Tier gates still count distinct skills. Extra ranks on one card do not unlock whole tiers.
 
 | Input | Inspect | Learn or take back | Equip |
 | --- | --- | --- | --- |
