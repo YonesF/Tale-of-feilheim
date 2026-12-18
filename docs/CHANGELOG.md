@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-19 · The Colosseum crowd (T-157)
+
+- Skeletons point, clap, jump and recoil as the fight turns. The crowd rallies as the champion weakens and bows when you fall.
+- Guards draw shields, dodges make the crowd duck and quick hits start a stamping rhythm. The five rings have their own particles and swinging votive lamps.
+- Embroidered banners move over the benches. Horned braziers light the walls and throw sparks as the crowd stirs.
+
 ## 2026-12-18 · A fanfare for the skill tree (T-156)
 
 - Opening the skill tree plays "Laurels", a winner’s fanfare led by a trumpet. The place’s own music comes back where it left off.
