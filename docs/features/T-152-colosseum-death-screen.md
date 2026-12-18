@@ -19,6 +19,7 @@ Elsewhere a death still shows the ember's title card.
 - **With others** (T-143): who falls while the company fights on sees a light veil high up, the same line, and "Your company fights on · You rise if they win". A win lifts it. When all have fallen it becomes the full screen and holds 5 s from then.
 - Esc still opens the pause menu over it. Alone, the pause stops its clock; online the world goes on, as it did.
 - Reduced motion: no flash, and the lines appear at once.
+- The pause menu's song plays under it (T-154), and the ring's comes back as you rise.
 - The numbers are `COLOSSEUM.fallen` (`hold` 5, `early` 1.2) in `data/colosseum.ts`.
 
 ## The lines
