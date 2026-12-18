@@ -64,6 +64,7 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 
 | ID | Task | Completed | Notes |
 | --- | --- | --- | --- |
+| T-157 | [The Colosseum crowd](features/T-146-colosseum.md) (D-132) | 2026-12-19 | Seventeen spectator poses, reactions to combat, victory pennants and distinct lighting and particles in each ring. |
 | T-156 | A fanfare for the skill tree (the owner’s request) | 2026-12-18 | "Laurels" (`src/scripts/music/songs/tree.ts`), led by a new `trumpet` instrument, plays while the skill tree is open (`openTree`, track `tree`, an interlude like the pause song), also after a card in the Colosseum. `npm test` 907. Not listened to: checked only by rendering it. |
 | T-155 | [Class skill cards](features/T-155-skill-cards.md) (D-131) | 2026-12-18 | Nine cards per class, shared Colosseum art and simplified inspection. |
 | T-154 | Stone ledges and two songs for the Colosseum (the owner's request) | 2026-12-18 | The ledges repainted as stone slabs, once, into the ring's plate (`world/colosseum-art.ts` `paintLedges`); the pause song under the death screen; a new song, `songs/cards.ts`, while the cards are out (`playAreaMusic`, track `cards`, an interlude like the pause song). `npm test` 904. Not listened to: the sound was checked only by rendering it. |
