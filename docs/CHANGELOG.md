@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-18 · Stone ledges and two songs for the Colosseum (T-154)
+
+- The Colosseum's ledges are redrawn as thick stone slabs on corbels.
+- The death screen plays the pause menu's quiet song.
+- Choosing cards has a song of its own, "The House Deals": a slow waltz on a music box. The ring's music comes back where it left off.
+
 ## 2026-12-18 · Ledges in the Colosseum, and a ladder that climbs (T-153, D-130)
 
 - The Colosseum has [four ledges](features/T-153-colosseum-ledges-and-ladder.md) to jump onto. Down + Jump drops you through one.
