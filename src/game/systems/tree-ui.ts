@@ -74,7 +74,8 @@ function stateOf(s: TreeScreen, n: TreeNode): { state: NodeState; check: LearnCh
 /** The nine cards share the Colosseum stock. Row and column match bake-skill-cards.mjs. */
 const sheet = new URL('../world/skill-cards.png', import.meta.url).href;
 function card(s: TreeScreen, n: TreeNode, view: TreeView, i: number): string {
-  const { rank, state } = stateOf(s,n);
+  const { rank, state, check } = stateOf(s,n);
+  const hoverAction = rank ? TREE_TEXT.rankUp : TREE_TEXT.learn;
   const slot = slotOf(s.tree,s.cls,n.id);
   const name = NODE_TEXT[n.id].name;
   const price = nextCost(s.tree,s.cls,n.id);
@@ -88,6 +89,7 @@ function card(s: TreeScreen, n: TreeNode, view: TreeView, i: number): string {
     <span class="g-boon-face" aria-hidden="true" style="--x:${i*BOON_SHEET.w};--y:${row*BOON_SHEET.h}"></span>
     <span class="g-card-badge" aria-hidden="true">${state === 'locked' ? spr('tnode.lock',2) : esc(status)}</span>
     <span class="g-card-name" aria-hidden="true">${esc(name)}</span>
+    ${check === 'ok' ? `<span class="g-card-upgrade" aria-hidden="true">${esc(hoverAction)}</span>` : ''}
     </button>`;
 }
 
