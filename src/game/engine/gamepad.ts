@@ -171,6 +171,8 @@ export function padActions(f: Pick<PadFrame, 'state' | 'pressed'>): { held: Set<
   }
   if (f.state.lx < 0) held.add('left');
   else if (f.state.lx > 0) held.add('right');
+  // The stick pulled well down: with Jump it drops you through a ledge (T-153).
+  if (f.state.ly > 0.6 && f.state.ly > Math.abs(f.state.lx)) held.add('down');
   const pressed: Action[] = [];
   for (const b of f.pressed) {
     const a = PAD_ACTIONS[b];
