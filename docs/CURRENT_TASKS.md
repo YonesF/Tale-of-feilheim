@@ -64,6 +64,8 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 
 | ID | Task | Completed | Notes |
 | --- | --- | --- | --- |
+| T-153 | [The Colosseum's ledges and ladder](features/T-153-colosseum-ledges-and-ladder.md) (D-130, the owner's request) | 2026-12-18 | Four ledges, five bosses that change level, and a ladder that climbs bout by bout. Next: a played run to retune `vigor`; `[PROPOSED]` a bot that plays whole bouts in the tests, and the best bout on the death screen. |
+| T-152 | [The Colosseum's death screen](features/T-152-colosseum-death-screen.md) (D-129, the owner's request) | 2026-12-18 | YOU DIED with a line of each champion's own. |
 | T-151 | [The bosses' arts](features/T-151-boss-arts.md) (D-128, the owner's request) | 2026-12-17 | Three to seven abilities of its own for each of the 25 bosses, what they leave on you, and a much harder Colosseum. |
 | T-150 | [Bosses that run](features/T-150-running-bosses.md) (D-127, the owner's request) | 2026-12-17 | Twelve bosses sprint at you on moving legs; seven without legs glide faster. |
 | T-149 | [The cards redrawn](features/T-148-colosseum-cards.md#the-look-t-149) (the owner's request) | 2026-12-16 | Black and gold playing cards with the game's creatures on them. |
