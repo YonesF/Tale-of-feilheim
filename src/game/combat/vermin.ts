@@ -4,14 +4,14 @@
  * punished in; but these cover the ground between, by leap, thread, crawl, wing and a thousand legs.
  * tests/vermin.test.ts proves every volley can be lived through on foot.
  */
-import { WRATH } from '../data/arts.ts';
-import { HUNT } from '../data/gaits.ts';
-import { KING, PIT, PIT_TELL, ROT_KEYS, ROTS, VERMIN, VERMIN_KINDS, VERMIN_SHEET as SHEET, VERMIN_TIMING as TIMING, type Rot, type VerminKind } from '../data/vermin.ts';
+import { pressOf } from '../data/arts.ts';
+import { HUNT, LEAP } from '../data/gaits.ts';
+import { KING, PIT, PIT_PATIENCE, PIT_TELL, ROT_KEYS, ROTS, VERMIN, VERMIN_KINDS, VERMIN_SHEET as SHEET, VERMIN_TIMING as TIMING, type Rot, type VerminKind } from '../data/vermin.ts';
 import type { Renderer } from '../engine/core.ts';
 import type { Rng } from '../engine/rng.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 import { Foe } from './foes.ts';
-import { chases, footfall, gaitOf, runFrame } from './sprint.ts';
+import { chases, footfall, gaitOf, groundUnder, onLedge, runFrame } from './sprint.ts';
 import type { FoeRegistryEntry } from './registry.ts';
 import { overlap, type Box, type Light, type World } from './types.ts';
 
@@ -158,6 +158,8 @@ export class Vermin extends Rotten {
   private going = false;
   private ran = 0;
   private owed = 0;
+  /** The level its leap began on (T-153): the cricket lands on the ledge you stand on, and the mark is there from the start. */
+  private rose = 0;
 
   constructor(kind: VerminKind, x: number, y: number, rng: Rng) {
     super(x, y, rng, VERMIN[kind].hp, 'dormant');
@@ -194,7 +196,9 @@ export class Vermin extends Rotten {
     const { go } = VERMIN[this.kind];
     const hover = this.kind === 'fly' && !this.dead ? 8 + Math.sin(this.t * 4) * 4 : 0;
     if (this.state !== 'go' || !go.arc) return hover;
-    return hover + Math.sin(Math.min(1, this.t / go.time) * Math.PI) * go.arc;
+    const k = Math.min(1, this.t / go.time);
+    // Its feet are already counted where it will land; the picture comes over from where it sprang.
+    return hover + Math.sin(k * Math.PI) * go.arc + (this.y - this.rose) * (1 - k);
   }
 
   hit(dmg: number, _dir: number, w: World): boolean {
@@ -247,7 +251,7 @@ export class Vermin extends Rotten {
         this.beat(w);
         if (this.t >= this.length) {
           // One upon another, as many as the ring's wrath asks.
-          const chain = this.marks.length ? 0 : WRATH[this.wrath]!.chain;
+          const chain = this.marks.length ? 0 : pressOf(this.wrath).chain;
           this.marks = [];
           if (this.chained + 1 < chain) {
             // It keeps its place until the air is clear enough for the next.
@@ -265,7 +269,7 @@ export class Vermin extends Rotten {
       case 'recover':
         this.facing = aim < this.x ? -1 : 1;
         {
-          const rest = d.rest * TIMING.rageRest ** this.rage * WRATH[this.wrath]!.rest;
+          const rest = d.rest * TIMING.rageRest ** this.rage * pressOf(this.wrath).rest;
           if (this.sprang && gaitOf(this.kind)) {
             if (this.t < rest * HUNT.spent) return;
             this.owed = rest * (1 - HUNT.spent);
@@ -291,6 +295,11 @@ export class Vermin extends Rotten {
     this.facing = aim < this.x ? -1 : 1;
     const step = (g.speed + g.rage * this.rage) * dt;
     const to = Math.max(l + half, Math.min(r - half, this.x + this.facing * step));
+    // Up on a ledge it cannot run after you: it leaps again (T-153).
+    if (onLedge(w, this.x, this.y) && (!w.groundAt(to, this.y + 2) || Math.abs(w.player.y + w.player.h - this.y) > LEAP.level)) {
+      if (this.t >= this.owed && this.arts!.clearFor(this)) this.setOff(w, aim);
+      return;
+    }
     this.going = chases(g, Math.abs(aim - this.x), this.going) && Math.abs(to - this.x) > step * 0.5;
     if (this.going) {
       this.x = to;
@@ -320,6 +329,14 @@ export class Vermin extends Rotten {
     this.to = Math.max(l + TIMING.margin + d.width / 2, Math.min(r - TIMING.margin - d.width / 2, land));
     if (!d.go.arc) this.to = this.x + Math.sign(this.to - this.x) * Math.min(84 + this.rage * 24, Math.abs(this.to - this.x));
     this.facing = this.to >= this.x ? 1 : -1;
+    this.rose = this.y;
+    // The cricket comes down on whatever you stand on: a ledge is no shelter (T-153).
+    if (this.kind === 'cricket') {
+      // Whatever is under you, in the air or at a ledge's very end; and it lands on that, not beside it.
+      const under = groundUnder(w, w.player);
+      this.y = under.y;
+      if (!w.groundAt(this.to, under.y + 2)) this.to = under.x;
+    }
     if (d.go.doom) this.open([{ rot: d.go.doom, x: this.to, delay: 0, dir: 1 }], d.go.time);
     else this.marks = [];
     this.set('go');
@@ -704,6 +721,8 @@ export class Pit extends Rotten {
   /** How deep (0–6) and whether the bout is on: the Colosseum sets both. */
   depth = 0;
   on = false;
+  /** The champion's art is in the air: the pit waits its turn (T-153). The Colosseum says so each frame. */
+  hold = false;
   private n = 0;
 
   constructor(x: number, y: number, rng: Rng) {
@@ -727,7 +746,8 @@ export class Pit extends Rotten {
       return;
     }
     if (this.state === 'wait') {
-      if (this.t < p.every || !w.playerActive) return;
+      // One threat at a time (T-153): while the champion's art is in the air the crowd holds its arm, though not for ever.
+      if (this.t < p.every || !w.playerActive || (this.hold && this.t < p.every * PIT_PATIENCE)) return;
       this.ring = walls(w, this.x, this.y);
       this.open(pitVolley(p.throws[this.n % p.throws.length]!, this.n, w.player.x + w.player.w / 2, this.ring[0]!, this.ring[1]!), PIT_TELL);
       this.n++;
@@ -754,3 +774,4 @@ export const VERMIN_FOES: readonly FoeRegistryEntry[] = Object.freeze([
     Object.freeze<FoeRegistryEntry>({ def: Object.freeze({ kind }), create: (x, y, ctx) => (kind === 'centipede' ? new Centipede(x, y, ctx.rng) : new Vermin(kind, x, y, ctx.rng)) })),
   Object.freeze<FoeRegistryEntry>({ def: Object.freeze({ kind: 'pit' }), create: (x, y, ctx) => new Pit(x, y, ctx.rng) }),
 ]);
+
