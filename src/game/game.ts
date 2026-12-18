@@ -119,6 +119,7 @@ import { blow, BOUTS, COLOSSEUM, COL_FLAGS, RINGS, wrathOf } from './data/coloss
 import { BOON_RULES, BOONS, type BoonId } from './data/boons.ts';
 import { deal, sumOf, take, thirstOf, withBoons } from './systems/boons.ts';
 import { boonSheet, renderBoons, renderHand, wireBoons } from './systems/boon-ui.ts';
+import { Gallery } from './world/gallery.ts';
 import { boutLine, Colosseum, fallenText } from './systems/colosseum.ts';
 
 interface Ent extends EntityDef {
@@ -396,8 +397,14 @@ export class Game {
           this.treeFx.bladeLanded(f, a, opening);
           this.drink();
         },
-        dodged: () => this.treeFx.dodged(this.foes, this.cam.x - 40, this.cam.x + this.r.w + 40),
-        shielded: () => this.treeFx.shielded(this.foes, this.api),
+        dodged: () => {
+          if (this.area.id === 'colosseum' && this.colosseum.phase === 'fight') this.gallery.defend('dodge', this.player.x);
+          this.treeFx.dodged(this.foes, this.cam.x - 40, this.cam.x + this.r.w + 40);
+        },
+        shielded: () => {
+          if (this.area.id === 'colosseum' && this.colosseum.phase === 'fight') this.gallery.defend('guard', this.player.x);
+          this.treeFx.shielded(this.foes, this.api);
+        },
         hurt: () => this.treeFx.hurt(),
         lastStand: () => this.secondGrave() || this.treeFx.lastStand(this.foes),
       },
@@ -599,8 +606,8 @@ export class Game {
         get ring() {
           return BOUTS[game.colosseum.bout]?.ring ?? 0;
         },
-        get hype() {
-          return game.hype;
+        get gallery() {
+          return game.gallery;
         },
         get bout() {
           return game.colosseum.running ? game.colosseum.bout : null;
@@ -1284,8 +1291,7 @@ export class Game {
     sfx: (name) => sfx(name),
   });
   // ── The Colosseum (T-146) ────────────────────────────────────────────
-  /** How wild the crowd is, 0–1: it leaps at every blow and forgets again. */
-  private hype = 0;
+  private readonly gallery = new Gallery();
   private verminArt: Promise<void> | null = null;
   private tellBout = 0;
   /** Whether this bout had never been won when it began: only then is there experience in it. */
@@ -1504,7 +1510,6 @@ export class Game {
     if (this.colosseum.running) return;
     sfx('toll');
     this.feel.shake(0.3);
-    this.hype = 1;
     this.colosseum.start();
   }
 
@@ -1560,7 +1565,7 @@ export class Game {
     }
     const first = RINGS[b.ring]!.bouts[0]!.kind === b.kind;
     this.ui.showTitle(b.name, first ? `${RINGS[b.ring]!.name} · ${RINGS[b.ring]!.word}` : boutLine(bout));
-    this.hype = 0.8;
+    this.gallery.begin(p.x, this.combat.hp);
     sfx('deepBell');
     this.writeSave();
   }
@@ -1581,7 +1586,7 @@ export class Game {
 
   private boutWon(bout: number, souls: number, last: boolean): void {
     this.revive();
-    this.hype = 1;
+    this.gallery.react('victory', this.player.x);
     souls = Math.round(souls * (1 + (this.trial ? sumOf(this.trial.hand, 'souls') : 0) / 100));
     this.hud.hideBoss();
     sfx('cheer');
@@ -1601,7 +1606,7 @@ export class Game {
 
   private boutOver(bout: number): void {
     this.hud.hideBoss();
-    this.hype = 0.5;
+    if (this.combat.dying) this.gallery.react('mourning', this.player.x);
     this.auBeams = [];
     this.auRunes = [];
     this.auProjectiles = [];
@@ -1626,6 +1631,7 @@ export class Game {
 
   /** You fall in a bout: the death screen, with the champion's own line under YOU DIED (T-152). */
   private fall(): void {
+    this.gallery.react('mourning', this.player.x);
     this.fallen = { bout: this.colosseum.bout, t: 0, over: null, held: this.trial?.hand.length ?? 0 };
     this.showFallen();
     wantMusic('pause');
@@ -1652,7 +1658,7 @@ export class Game {
 
   private updateColosseum(dt: number): void {
     if (this.area.id !== 'colosseum') return;
-    this.hype = Math.max(0, this.hype - dt * 0.32);
+    this.gallery.tick(dt);
     const tg = this.together;
     if (this.colosseum.phase === 'choice') this.boonT += dt;
     if (!tg || tg.keeps) this.colosseum.update(dt);
@@ -1667,7 +1673,10 @@ export class Game {
     for (const f of this.foes) {
       // A blade reaches whichever of the king's segments is nearest the one who swings it.
       if (f instanceof Centipede) f.near = { x: this.player.x + 5, y: this.player.y + 11 };
-      if (f.flash > 0.08) this.hype = Math.min(1, this.hype + 0.05);
+      if (this.colosseum.phase === 'fight' && f.kind === BOUTS[this.colosseum.bout]?.kind) {
+        const answer = this.gallery.watch(this.player.x, this.combat.hp, f.x, f.hp / f.maxHp);
+        if (answer) sfx(answer);
+      }
     }
   }
 
@@ -1826,6 +1835,7 @@ export class Game {
       const from = this.area?.id;
       if (from === 'aurelheim' && id !== 'aurelheim') this.leaveAurelheim();
       this.colosseum.reset();
+      this.gallery.react('quiet', 0);
       // In the dark between: the death screen is gone when the picture comes back (T-152).
       this.fallen = null;
       this.ui.hideFallen(true);
