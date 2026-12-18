@@ -324,6 +324,7 @@ export function drawColosseum(r: Renderer, camX: number, camY: number, t: number
     }
   }
   g.drawImage(plates.ring, -camX, -camY);
+  drawLedges(g, L.stone, L.cloth[2], camX, camY);
   // Fire on the pillars.
   for (let x = 108, k = 0; x < W - 60; x += 122, k++) {
     const X = x - camX;
@@ -441,3 +442,42 @@ export function drawColosseumProp(g: Ctx, sprite: string, x: number, y: number, 
   for (let i = -3; i <= 3; i++) b(swing + i * 2, -23 + Math.abs(i % 2), 1, 5, '#2a160c');
 }
 
+
+/**
+ * The ledges (T-153): pale slabs that stand out from the wall behind them, with a lit top, a strip of the ring's cloth,
+ * a dark underside, a bracket under each end and their shadow on the stones below. The tile layer is not drawn here,
+ * so these are what the player sees of `COLOSSEUM.ledges`.
+ */
+function drawLedges(g: Ctx, S: readonly string[], cloth: string, camX: number, camY: number): void {
+  for (const [row, a, b] of C.ledges) {
+    const x = a * 16 - camX - 1;
+    const y = row * 16 - camY;
+    const w = (b - a + 1) * 16 + 2;
+    // Its shadow on the wall.
+    g.fillStyle = '#000';
+    g.globalAlpha = 0.34;
+    g.fillRect(x + 2, y + 9, w - 4, 7);
+    g.globalAlpha = 1;
+    g.fillStyle = S[0]!;
+    g.fillRect(x - 1, y - 1, w + 2, 10);
+    g.fillStyle = S[3]!;
+    g.fillRect(x, y, w, 8);
+    g.fillStyle = S[4]!;
+    g.fillRect(x, y, w, 2);
+    g.fillStyle = cloth;
+    g.fillRect(x, y + 4, w, 1);
+    g.fillStyle = S[1]!;
+    g.fillRect(x, y + 6, w, 2);
+    // Seams between the blocks.
+    g.fillStyle = S[1]!;
+    for (let i = 17; i < w - 1; i += 16) g.fillRect(x + i, y + 2, 1, 4);
+    // A bracket under each end, stepping in.
+    for (const left of [true, false]) {
+      for (let k = 0; k < 4; k++) {
+        const bw = 6 - k * 1.5;
+        g.fillStyle = k % 2 ? S[1]! : S[2]!;
+        g.fillRect(Math.round(left ? x + 1 : x + w - 1 - bw), y + 9 + k * 2, Math.ceil(bw), 2);
+      }
+    }
+  }
+}
