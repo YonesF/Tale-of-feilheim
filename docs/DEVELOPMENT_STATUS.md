@@ -3,14 +3,16 @@
 The live state of the project. Update it at the end of every session that changes something. The dated audit of the
 starting point is [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 
-**Last updated: 2026-12-16**
+**Last updated: 2026-12-18**
 
 ## Where we are
 
 | Item | State |
 | --- | --- |
 | Current phase | **Phase 1 (M1, Core foundation) in progress.** T-001, T-015, T-002–T-012, T-013, T-016, T-018, T-019, T-020, T-023–T-056, T-059, T-061, T-063, T-065, T-075, T-076, T-077, T-082 and T-083 done (TD-001/TD-006/TD-018/TD-019/TD-021/TD-022/TD-031/TD-036 paid, BUG-001, BUG-002, BUG-003 and BUG-005 fixed, D-014, D-034, D-035 and D-036 implemented), and all nine M1 acceptance criteria are met; M1's P2 clean-ups are done, and the two P3 tasks left (T-014, T-017) wait on the owner. The open-world direction is approved (D-043–D-045), and M2's first stage has begun: T-053, the vertical camera, T-054, the chunked tile world, T-055, digging and placing in the Old Well, T-056, Save v2, T-063, crafting v2, and T-059, the world painter, are done. The owner chose on 2026-12-12 to grow the Old Well into the Undercroft, about 512 × 192 tiles, with the world painter (D-051), built in T-059, and approved an item catalogue of tiers × families with icons painted by code (D-050), built as data and art in T-065 |
-| Last change | T-151 [The bosses' arts](features/T-151-boss-arts.md) (D-128): 97 abilities, none shared by two bosses; King Aldric mended and last in the Colosseum. Not yet fought by a person. |
+| Last change | T-153 [The Colosseum's ledges and ladder](features/T-153-colosseum-ledges-and-ladder.md) (D-130): four ledges, five bosses that change level, a ladder that climbs bout by bout. `npm test` 901, smoke 16/16, measure exact, online smoke 12/12. Not yet played by a person. |
+| Before T-153 | T-152 [The Colosseum's death screen](features/T-152-colosseum-death-screen.md) (D-129): YOU DIED with each champion's own line; smoke step 16. |
+| Before T-152 | T-151 [The bosses' arts](features/T-151-boss-arts.md) (D-128): 97 abilities, none shared by two bosses; King Aldric mended and last in the Colosseum. Not yet fought by a person. |
 | Before T-151 | T-150 [Bosses that run](features/T-150-running-bosses.md) (D-127): they sprint at you on moving legs. Not yet fought by a person. |
 | Before T-150 | T-149 The Colosseum's cards redrawn as playing cards with the game's creatures ([the look](features/T-148-colosseum-cards.md#the-look-t-149)). |
 | Before T-149 | T-148 [The Colosseum's cards](features/T-148-colosseum-cards.md) (D-126): a beginner's kit, a card and a skill point after each boss. Not yet played through by a person. |
