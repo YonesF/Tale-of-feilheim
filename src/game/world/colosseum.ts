@@ -7,7 +7,7 @@ const px = (c: number) => c * T + T / 2;
 
 export function colosseum(): AreaDef {
   const tiles = Array.from({ length: C.rows }, (_, r) =>
-    Array.from({ length: C.cols }, (_, c) => (r >= C.floor || c < C.ring[0] || c > C.ring[1] ? '#' : '.')).join(''));
+    Array.from({ length: C.cols }, (_, c) => (r >= C.floor || c < C.ring[0] || c > C.ring[1] ? '#' : C.ledges.some(([row, a, b]) => r === row && c >= a && c <= b) ? '=' : '.')).join(''));
   const y = C.floor * T;
   return {
     id: 'colosseum',
