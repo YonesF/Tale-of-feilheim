@@ -1,7 +1,95 @@
 /** The gallery observes the local fight. No combat RNG or network events. */
 export type Call = 'quiet' | 'arrival' | 'strike' | 'hurt' | 'rally' | 'victory' | 'mourning' | 'dodge' | 'guard' | 'flurry' | 'peril' | 'recovery';
 
+export const STEP = 19;
+export const STANDS = .82;
+export const seatRandom = (a: number, b = 0) => {
+  let n = Math.imul(a + 17, 374761393) + Math.imul(b + 5, 668265263);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+};
+
+export function occupied(seat:number, bank:number): boolean {
+  const x = (seat + (bank%2)*.5)*STEP;
+  const aisle = (x - 70 + 1680) % 168;
+  return aisle >= 13 && aisle <= 155 && seatRandom(seat,bank+70) >= .06;
+}
+
+type Comic = { seat:number; bank:number; x:number; gag:'teeth'|'clunk' };
+type Play = (voice: 'roar'|'feet'|Comic['gag'], volume:number, pan:number) => void;
+
+/** One or two fixed seats per run, outside the aisles and clear of the front braziers. */
+export function castGallery(random = Math.random): Comic[] {
+  const pool: Comic[] = [];
+  for (let bank=1;bank<=2;bank++) for (let seat=7;seat<=22;seat++) {
+    if (!occupied(seat,bank)) continue;
+    const x=(seat+(bank%2)*.5)*STEP;
+    if (Math.abs((x-108+61)%122-61)<19) continue;
+    pool.push({seat,bank,x,gag:'teeth'});
+  }
+  const pick = (choices:Comic[]) => choices[Math.floor(random()*choices.length)]!;
+  const first=pick(pool.filter(c=>c.x<320));
+  if (random()<.5) first.gag='clunk';
+  if (random()<.4) return [first];
+  const second=pick(pool.filter(c=>Math.abs(c.x-first.x)>65));
+  second.gag=first.gag==='teeth'?'clunk':'teeth';
+  return [first,second];
+}
+
 export class Gallery {
+  private cast: Comic[] = [];
+  comic?: Comic;
+  comicAge = 0;
+  private nextComic = 0;
+  private turn = 0;
+  private beatIn = 0;
+  private beat = 0;
+  stampAge = 1;
+  private readonly random: () => number;
+
+  constructor(random = Math.random) { this.random = random; }
+
+  /** Excitement rises gently at first, then the last quarter brings the whole stand in. */
+  get intensity(): number {
+    return (1-Math.min(1,Math.max(0,this.champion))) ** 1.55;
+  }
+
+  perform(dt:number, camX:number, width:number, play:Play): void {
+    if (this.life<=0 || this.champion<=0 || this.call==='quiet' || this.call==='mourning' || this.call==='victory') return;
+    const energy=this.intensity;
+    this.stampAge+=dt;
+    this.beatIn-=dt;
+    if(this.beatIn<=0) {
+      this.stampAge=0;
+      const beat=this.beat++;
+      const accent = beat%4===0 ? 1 : .77;
+      const side = beat%2===0 ? 1 : -1;
+      this.beatIn = (.87-.54*energy)*(.97+.06*this.random());
+      play('feet',(.022+.115*energy)*accent,side*.19);
+      if(beat%3===0 || energy>.66 || this.random()<energy)
+        play('roar',.022+.103*energy,side*(.25+this.random()*.38));
+    }
+    const landing = this.comicAge < .78;
+    this.comicAge+=dt;
+    if(landing && this.comicAge>=.78 && this.comic?.gag==='clunk') {
+      const screen=this.comic.x-Math.round(camX*STANDS);
+      if(screen>0 && screen<width) play('clunk',.105,screen*2/width-1);
+    }
+    if(this.comicAge>1.12) this.comic=undefined;
+    this.nextComic-=dt;
+    if(this.nextComic>0 || this.call==='arrival' || this.age>.52) return;
+    for(let i=0;i<this.cast.length;i++){
+      const actor=this.cast[this.turn++%this.cast.length]!;
+      const screen=actor.x-Math.round(camX*STANDS);
+      if(screen<22 || screen>width-22) continue;
+      this.comic=actor;
+      this.comicAge=0;
+      this.nextComic=4+this.random()*5;
+      if(actor.gag==='teeth') play('teeth',.095,screen*2/width-1);
+      break;
+    }
+  }
+
   call: Call = 'quiet';
   age = 0;
   origin = 0;
@@ -13,7 +101,15 @@ export class Gallery {
   private life = 0;
   private champion = 1;
 
-  begin(x: number, hp: number): void {
+  begin(x: number, hp: number, newRun=true): void {
+    if(newRun || !this.cast.length) {
+      this.cast=castGallery(this.random);
+      this.turn=0;
+    }
+    this.stampAge=1;
+    this.beat=0;
+    this.beatIn=.45;
+    this.nextComic=0;
     this.echo = this.chain = this.gap = this.defence = 0;
     this.life = hp;
     this.champion = 1;
@@ -24,6 +120,7 @@ export class Gallery {
     this.age = 0;
     this.origin = x;
     this.call = call;
+    if(call==='arrival' || call==='victory' || call==='quiet' || call==='mourning') this.comic=undefined;
     this.heat = call === 'mourning' || call === 'quiet' ? 0 :
       call === 'strike' ? Math.min(1, this.heat + .32) : call === 'arrival' ? .8 : 1;
   }
@@ -123,6 +220,8 @@ export function response(crowd: Gallery, delay: number, seed: number, time: numb
         }
     }
   }
+  if (crowd.call!=='quiet' && crowd.call!=='victory' && crowd.call!=='mourning' &&
+      seed < crowd.intensity*.54 && crowd.stampAge < .26) return crowd.stampAge < .15 ? 'stamp' : 'salute';
   const idle = (time * .55 + seed * 13) % 5;
   if (idle < .65 && seed > .86) return 'cup';
   if (idle < .42) return seed < .32 ? 'point' : 'lean';
@@ -254,14 +353,37 @@ export function drawSeat(g: CanvasRenderingContext2D, sheet: HTMLCanvasElement, 
   x:number,y:number,seat:number,bank:number,seed:number,camX:number,t:number): void {
   const distance = crowd.origin - (x + camX);
   const delay = Math.abs(distance)/850 + bank*.055 + seed*.11;
-  const pose = response(crowd,delay,seed,t);
+  const actor = t && crowd.comic?.seat===seat && crowd.comic.bank===bank ? crowd.comic : undefined;
+  const laugh = actor?.gag==='teeth';
+  const toss = actor?.gag==='clunk';
+  const pose = toss ? 'open' : laugh ? 'lean' : response(crowd,delay,seed,t);
   const lookLeft = t && crowd.call !== 'quiet' && crowd.age < 3.5 ? distance < 0 : seed < .5;
   const row = (Math.abs(seat*7 + bank*11 + Math.floor(seed*31)) % 6) + (lookLeft ? 6 : 0);
-  const age = crowd.age-delay;
-  const jump = pose==='raise' || pose==='shout' ? Math.abs(Math.sin(age*7))*(3+seed*5) :
+  const elapsed = crowd.age-delay;
+  const jump = pose==='raise' || pose==='shout' ? Math.abs(Math.sin(elapsed*7))*(3+seed*5) :
     pose==='bow' || !t ? 0 : Math.sin(t*3+seed*40)*.8;
-  g.drawImage(sheet,poses.indexOf(pose)*FRAME,row*HEIGHT,FRAME,HEIGHT,
-    Math.round(x)-FRAME/2,Math.round(y-jump)-HEIGHT,FRAME,HEIGHT);
+  const src = poses.indexOf(pose)*FRAME;
+  const left = Math.round(x)-FRAME/2, top = Math.round(y-jump)-HEIGHT;
+  if (!actor) {
+    g.drawImage(sheet,src,row*HEIGHT,FRAME,HEIGHT,left,top,FRAME,HEIGHT);
+    return;
+  }
+  // Separate the skull above the collar. For the cackle, leave the jaw on the shoulders.
+  const age = crowd.comicAge;
+  const split = HEIGHT-(toss?14:13);
+  const hop = Math.min(1,age/.78);
+  const lift = toss ? 4*hop*(1-hop)*17 : Math.abs(Math.sin(age*23))*4*(1-age/1.12);
+  const sway = toss ? Math.sin(hop*2*Math.PI)*4 : Math.sin(age*17)*2;
+  g.drawImage(sheet,src,row*HEIGHT+split,FRAME,HEIGHT-split,left,top+split,FRAME,HEIGHT-split);
+  g.drawImage(sheet,src,row*HEIGHT,FRAME,split,left+Math.round(sway),top-Math.round(lift),FRAME,split);
+  if (toss && age>.78) {
+    // A pair of little stars as the skull lands back on its spine.
+    g.fillStyle='#ffdc84';
+    for(const side of [-1,1]) {
+      const dx=left+FRAME/2+side*Math.round(6+12*(age-.78)), dy=top+5-Math.round((age-.78)*11);
+      g.fillRect(dx-1,dy,3,1); g.fillRect(dx,dy-1,1,3);
+    }
+  }
 }
 
 export const gallerySize = [poses.length*FRAME,12*HEIGHT] as const;
