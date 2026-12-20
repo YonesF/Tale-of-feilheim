@@ -8,7 +8,7 @@ import { deepFreeze } from './freeze.ts';
 /** `go`: how it crosses the ground between volleys: the time it takes (s), how high (px), and what it lands as. */
 export const VERMIN = deepFreeze({
   cricket: { name: 'THE SCREAMING CRICKET', row: 0, hp: 150, tell: 0.72, rest: 0.95, rage: [0.5], stand: 70, width: 62, height: 58, color: '#d8ff7a', go: { time: 0.95, arc: 118, doom: 'stomp' } },
-  spider: { name: 'THE WIDOW OF HOOKS', row: 1, hp: 175, tell: 0.7, rest: 0.9, rage: [0.6, 0.3], stand: 84, width: 74, height: 62, color: '#ff4a5c', go: { time: 1.15, arc: 330, doom: 'stomp' } },
+  spider: { name: 'THE WIDOW OF HOOKS', row: 1, hp: 175, tell: 0.7, rest: 0.9, rage: [0.6, 0.3], stand: 84, width: 74, height: 62, color: '#ff4a5c', go: { time: 1.62, arc: 94, doom: 'stomp' } },
   maggot: { name: 'THE MAGGOT BISHOP', row: 2, hp: 205, tell: 0.74, rest: 0.95, rage: [0.6, 0.3], stand: 92, width: 78, height: 112, color: '#c8f06a', go: { time: 1.3, arc: 0, doom: null } },
   fly: { name: 'THE LORD OF FLIES', row: 3, hp: 225, tell: 0.66, rest: 0.85, rage: [0.66, 0.33], stand: 96, width: 66, height: 74, color: '#ffb03a', go: { time: 0.75, arc: 46, doom: null } },
   centipede: { name: 'THE THOUSAND-LEGGED KING', row: -1, hp: 270, tell: 0.64, rest: 0.8, rage: [0.7, 0.4, 0.15], stand: 110, width: 52, height: 64, color: '#ff7a2a', go: { time: 1, arc: 0, doom: null } },
