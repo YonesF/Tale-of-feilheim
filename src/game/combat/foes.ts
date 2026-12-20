@@ -45,6 +45,7 @@ export abstract class Foe {
   gone = false;
   /** How many hits its health is worth, as a share of it (T-146): `strike()` divides by this. 1 everywhere but the ring. */
   vigor = 1;
+  pursuit?: import('./pursuit.ts').Pursuit;
   /** How hard it presses (data/arts.ts WRATH): 0 in the world, 1 to 5 in the rings of the Colosseum (T-151). */
   wrath = 0;
   private arsenal: Arsenal | null | undefined;
@@ -914,7 +915,10 @@ export class Guardian extends Foe {
         this.probeArena(w);
         this.facing = dx > 0 ? 1 : -1;
         // He does not wait for you between two blows (T-150).
-        if (w.playerActive && Math.abs(dx) > GUARDIAN.walk.stopRange) {
+        if (this.pursuit) {
+          vx = this.pursuit.velocity(this, dx, dt, w);
+          if (Math.abs(vx) > 15) this.tramp(dt, w);
+        } else if (w.playerActive && Math.abs(dx) > GUARDIAN.walk.stopRange) {
           vx = this.facing * (this.phase2 ? GUARDIAN.walk.speedP2 : GUARDIAN.walk.speedP1);
           this.tramp(dt, w);
         }
