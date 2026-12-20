@@ -1,3 +1,4 @@
+import type { Fall } from './falls.ts';
 import type { Entrance } from './entrances.ts';
 import { COLOSSEUM } from '../data/colosseum.ts';
 
@@ -41,6 +42,25 @@ export function castGallery(random = Math.random): Comic[] {
 
 export class Gallery {
   entrance?: Entrance;
+  fall?: Fall;
+
+  celebrate(fall: Fall): void {
+    this.react('victory', fall.x);
+    this.fall = fall;
+  }
+
+  /** Both banks answer the break, then trade a double stomp. No delayed callbacks after leaving. */
+  ovation(before: number, play: Play): void {
+    if (!this.fall) return;
+    const at = this.fall.impact;
+    for (let i = 0; i < 8; i++) {
+      const cue = at + Math.floor(i / 2) * .46 + (i % 2) * .17;
+      if (before >= cue || this.age < cue || cue > 2.67) continue;
+      const side = i % 2 ? 1 : -1;
+      play('feet', i < 4 ? .16 : .115, side * .38);
+      if (i < 2 || i === 4 || i === 7) play('roar', i < 2 ? .195 : .125, side * .65);
+    }
+  }
   private cast: Comic[] = [];
   comic?: Comic;
   comicAge = 0;
@@ -125,6 +145,7 @@ export class Gallery {
     this.age = 0;
     this.origin = x;
     this.call = call;
+    this.fall = undefined;
     if (call !== 'arrival') this.entrance = undefined;
     if(call==='arrival' || call==='victory' || call==='quiet' || call==='mourning') this.comic=undefined;
     this.heat = call === 'mourning' || call === 'quiet' ? 0 :
@@ -137,7 +158,7 @@ export class Gallery {
     this.gap += dt;
     this.defence = Math.max(0, this.defence - dt);
     this.echo = Math.max(0, this.echo - dt);
-    this.heat = Math.max(0, this.heat - dt * .36);
+    this.heat = this.fall ? Math.min(1, Math.max(0, (3-this.age)*1.3)) : Math.max(0, this.heat - dt * .36);
   }
 
   /** A single dash can overlap a damaging body on several consecutive frames. */
@@ -200,6 +221,21 @@ export function response(crowd: Gallery, delay: number, seed: number, time: numb
       if (e.reaction === 'wave') return 'flag';
     }
     return e.reaction;
+  }
+  if (crowd.fall) {
+    const since = crowd.age - crowd.fall.impact - delay * .46;
+    if (since < 0) return age < 0 ? 'gasp' : seed < .42 ? 'point' : 'shout';
+    if (crowd.age < 2.96) {
+      const beat = Math.floor(since / .115) % 2;
+      if (since < .2) return 'raise';
+      if (seed > .89 && since > .25 && since < 1.18) return 'open';
+      if (seed < .18) return beat ? 'flag' : 'wave';
+      if (seed < .30) return beat ? 'cup' : 'shout';
+      if (seed < .52) return beat ? 'clap' : 'open';
+      if (seed < .68) return beat ? 'shield' : 'stamp';
+      return beat ? 'shout' : 'raise';
+    }
+    if (crowd.fall.kind === 'aldric') return 'bow';
   }
   if (age >= 0) {
     switch (crowd.call) {
@@ -381,10 +417,25 @@ export function drawSeat(g: CanvasRenderingContext2D, sheet: HTMLCanvasElement, 
   const lookLeft = t && crowd.call !== 'quiet' && crowd.age < 3.5 ? distance < 0 : seed < .5;
   const row = (Math.abs(seat*7 + bank*11 + Math.floor(seed*31)) % 6) + (lookLeft ? 6 : 0);
   const elapsed = crowd.age-delay;
-  const jump = pose==='raise' || pose==='shout' ? Math.abs(Math.sin(elapsed*7))*(3+seed*5) :
+  const since = crowd.fall ? crowd.age - crowd.fall.impact - delay * .46 : -1;
+  const wild = t && since >= 0 && crowd.age < 2.96;
+  const jump = wild ? Math.abs(Math.sin(since * (7 + seed * 2))) * (5 + seed * 8) :
+    pose==='raise' || pose==='shout' ? Math.abs(Math.sin(elapsed*7))*(3+seed*5) :
     pose==='bow' || !t ? 0 : Math.sin(t*3+seed*40)*.8;
   const src = poses.indexOf(pose)*FRAME;
   const left = Math.round(x)-FRAME/2, top = Math.round(y-jump)-HEIGHT;
+  if (wild && seed > .89 && since > .25 && since < 1.18) {
+    // A few front-row fanatics throw their own skulls and catch them on the next downbeat.
+    const k = (since - .25) / .93;
+    const split = HEIGHT - 15;
+    g.drawImage(sheet,src,row*HEIGHT+split,FRAME,HEIGHT-split,left,top+split,FRAME,HEIGHT-split);
+    g.save();
+    g.translate(left+FRAME/2,top+split-5-Math.round(92*k*(1-k)));
+    g.rotate((lookLeft ? -1 : 1) * k * Math.PI * 2);
+    g.drawImage(sheet,src,row*HEIGHT,FRAME,split,-FRAME/2,5-split,FRAME,split);
+    g.restore();
+    return;
+  }
   if (!actor) {
     g.drawImage(sheet,src,row*HEIGHT,FRAME,HEIGHT,left,top,FRAME,HEIGHT);
     return;
