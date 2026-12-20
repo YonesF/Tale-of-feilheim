@@ -34,6 +34,7 @@ import { drawDelve, drawDelveDoor, stain } from '../world/delve-art.ts';
 import { isDelve } from '../data/delves.ts';
 import { landOf } from '../data/waystones.ts';
 import { drawWaystone } from '../world/waystone-art.ts';
+import { drawFall } from '../world/falls.ts';
 import { drawEntrance } from '../world/entrances.ts';
 import type { Gallery } from '../world/gallery.ts';
 import { drawColosseum, drawColosseumProp } from '../world/colosseum-art.ts';
@@ -1255,7 +1256,10 @@ export class WorldRenderer {
     this.loot.drawPickups(this.r, camX, camY, t);
 
     const audience = area.id === 'colosseum' && !reduced ? this.host.gallery : undefined;
+    if (audience?.fall) drawFall(ctx, audience.fall, audience.age, camX, camY);
     for (const f of this.host.foes) {
+      // The falling champion is drawn by its fall alone. Only when there is a fall: a foe without a kind must not match none.
+      if (audience?.fall && audience.fall.kind === f.kind) continue;
       // A star's beams and rings, and the Hollow Crypt's ranged spells & boss rites, reach far past whoever casts them.
       const margin = area.id === 'colosseum' ? 900 : f instanceof Wretch ? 260 : area.id === 'wilds' && f.isBoss ? 320 : scene ? 230 : isVigil(area.id) || f instanceof CryptFoe ? 200 : f instanceof Singer ? 150 : 60;
       if ((f.x > camX - margin && f.x < camX + w + margin) || ((area.id === 'vesper' || area.id === 'crypt' || scene) && f.isBoss)) {
