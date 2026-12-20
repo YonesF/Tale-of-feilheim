@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { BOON_IDS, BOON_RULES, BOON_SUITS, BOONS } from '../src/game/data/boons.ts';
 import { countOf, deal, sumOf, take, thirstOf, withBoons } from '../src/game/systems/boons.ts';
 import { capped, computeMods, NO_LEAN, strike, swingDamage } from '../src/game/systems/mods.ts';
+import { DEFAULT_LOOK } from '../src/game/data/looks.ts';
 import { SaveManager } from '../src/game/systems/save.ts';
 import { starterArmor } from '../src/game/data/armor.ts';
 import { createRng } from '../src/game/engine/rng.ts';
@@ -101,4 +102,22 @@ test('in the Colosseum the save still holds what is the wanderer’s own', () =>
   assert.deepEqual([own.relics, own.tree.ranks, own.souls], [['bloodstone'], { 'stout-heart': 2 }, 150], 'souls are earned, the rest is untouched');
   m.giveBack();
   assert.deepEqual([m.save.character.relics, m.save.character.tree.ranks], [['bloodstone'], { 'stout-heart': 2 }]);
+});
+
+test('a class chosen at the gong is lent with the kit: the save keeps the wanderer’s own class, and it comes back at the gate (T-158)', () => {
+  let stored = '';
+  const m = new SaveManager({ load: () => null, save: (raw) => Boolean((stored = raw)), backup: () => true }, { schedule: () => 0 as never, cancel: () => undefined });
+  const own = { ...DEFAULT_LOOK, cls: 'wind' as const, name: 'Runa' };
+  m.save.character.look = own;
+  const kit = (cls: 'blade' | 'wind' | 'ember' | 'bulwark') => ({ relics: [], tree: { ranks: {}, slots: [null, null] as [null, null], respecs: 0, bonusPoints: [] }, armor: starterArmor(cls), look: { ...own, cls } });
+  m.lend(kit('bulwark'));
+  assert.equal(m.save.character.look?.cls, 'bulwark');
+  // A second run as another class: what is kept is still the first, the wanderer's own.
+  m.lend(kit('ember'));
+  assert.deepEqual([m.save.character.look?.cls, m.save.character.look?.name], ['ember', 'Runa'], 'the same face, another class');
+  m.markDirty();
+  assert.ok(m.flush());
+  assert.equal(JSON.parse(stored).character.look.cls, 'wind', 'what is written is their own');
+  m.giveBack();
+  assert.deepEqual(m.save.character.look, own);
 });
