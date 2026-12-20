@@ -1168,7 +1168,8 @@ export class MoorKing extends RoadBoss {
       case 'drift': {
         this.facing = dx > 0 ? 1 : -1;
         this.rest -= dt;
-        if (Math.abs(dx) > M.move.stopDist) want = this.facing * (this.phase2 ? M.move.drift2 : M.move.drift);
+        if (this.pursuit) want = this.pursuit.velocity(this, dx, dt, w);
+        else if (Math.abs(dx) > M.move.stopDist) want = this.facing * (this.phase2 ? M.move.drift2 : M.move.drift);
         if (this.rest <= 0 && w.playerActive && this.unhurried) {
           const roll = w.rng.next();
           if (this.phase2 && roll < 0.34) {
@@ -1399,9 +1400,14 @@ export class Colossus extends RoadBoss {
         this.facing = dx > 0 ? 1 : -1;
         this.rest -= dt;
         // At a gallop, pulling up with room for its own head between you.
-        if (Math.abs(dx) > C.move.stopDist) speed = this.phase2 ? C.move.walk2 : C.move.walk;
+        if (this.pursuit) {
+          const vx = this.pursuit.velocity(this, dx, dt, w);
+          if (vx) this.facing = Math.sign(vx);
+          speed = Math.abs(vx);
+        } else if (Math.abs(dx) > C.move.stopDist) speed = this.phase2 ? C.move.walk2 : C.move.walk;
         if (this.rest <= 0 && w.playerActive && this.unhurried) {
           const roll = w.rng.next();
+          this.facing = dx > 0 ? 1 : -1;
           if (this.phase2 && roll < 0.3) {
             this.set('rainW');
             this.damage = C.rain.damage;
@@ -1494,6 +1500,10 @@ export class Colossus extends RoadBoss {
     }
     this.x = b.x + b.w / 2;
     this.y = b.y + b.h;
+    if (this.pursuit && this.state === 'stalk' && this.stride % 42 + Math.abs(b.vx) * dt >= 42) {
+      w.sfx('thud');
+      w.burst(this.x, this.y - 2, 4, DUST, 42, 1, 0.4);
+    }
     this.stride += Math.abs(b.vx) * dt;
   }
 
@@ -1639,12 +1649,13 @@ export class CinderWyrm extends RoadBoss {
         }
         break;
       case 'burrow': {
-        const dir = dx > 0 ? 1 : -1;
+        const vx = this.pursuit?.velocity(this, dx, dt, w);
+        const dir = vx ? Math.sign(vx) : dx > 0 ? 1 : -1;
         this.facing = dir;
-        const sp = this.phase2 ? Y.burrow.speed2 : Y.burrow.speed;
+        const sp = vx === undefined ? (this.phase2 ? Y.burrow.speed2 : Y.burrow.speed) : Math.abs(vx);
         const ahead = this.x + dir * 10;
         const top = surfaceNear(w, ahead, this.y);
-        if (Math.abs(dx) > 4 && top !== null && Math.abs(this.x + dir * sp * dt - this.home) < 320) {
+        if (top !== null && (this.pursuit || (Math.abs(dx) > 4 && Math.abs(this.x + dir * sp * dt - this.home) < 320))) {
           this.x += dir * sp * dt;
           const here = surfaceNear(w, this.x, this.y);
           if (here !== null) this.y = here;
