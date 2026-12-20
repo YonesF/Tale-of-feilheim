@@ -172,8 +172,14 @@ export class Singer extends Foe {
           walk(D.stride);
           return;
         }
+        if (this.pursuit) {
+          const vx = this.pursuit.velocity(this, dx, dt, w);
+          if (vx) this.facing = Math.sign(vx);
+          walk(Math.abs(vx));
+          this.facing = dx < 0 ? -1 : 1;
+        }
         if (this.isBoss && !(this.second && this.pattern === 0) && Math.abs(dx) > D.reach && this.t < D.fast) {
-          walk(D.stride);
+          if (!this.pursuit) walk(D.stride);
           return;
         }
         if (this.isBoss && !this.unhurried) return;
