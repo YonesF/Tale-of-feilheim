@@ -165,14 +165,17 @@ export class Horror extends RoadBoss {
       case 'hunt': {
         this.facing = dx < 0 ? -1 : 1;
         const g = gaitOf(this.kind)!;
-        const step = (g.speed + g.rage * this.rage) * dt;
-        this.going = chases(g, Math.abs(dx), this.going) && this.creep(this.facing * step, w);
+        const vx = this.pursuit?.velocity(this, dx, dt, w);
+        if (vx) this.facing = Math.sign(vx);
+        const step = (vx === undefined ? g.speed + g.rage * this.rage : Math.abs(vx)) * dt;
+        this.going = (vx === undefined ? chases(g, Math.abs(dx), this.going) : !!vx) && this.creep(this.facing * step, w);
         if (this.going) {
           footfall(w, g, this.ran, this.ran + step, this.x, this.y, this.facing);
           this.ran += step;
         }
         if (this.t < this.owed || (this.going && this.t < this.owed + g.time) || !this.arts!.clearFor(this)) return;
         this.going = false;
+        this.facing = aim < this.x ? -1 : 1;
         if (d.veil && this.rage && this.turn % 2 === 1) {
           this.veiled = false;
           this.set('veil');
