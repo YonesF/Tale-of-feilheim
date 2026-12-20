@@ -3,6 +3,8 @@
  * healed between, every volley of the vermin and of the pit can be lived through on foot, and each champion can be
  * woken, fought and felled in the ring.
  */
+import { Pursuit } from '../src/game/combat/pursuit.ts';
+import { PURSUIT } from '../src/game/data/pursuit.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blow, BOUTS, COLOSSEUM, COL_FLAGS, RINGS, soulsFor, wrathOf } from '../src/game/data/colosseum.ts';
@@ -267,6 +269,7 @@ for (const [i, b] of BOUTS.entries())
     f.vigor = b.vigor / (f.maxHp * (b.share ?? 1));
     f.facing = -1;
     f.wrath = wrathOf(i);
+    f.pursuit = new Pursuit(f.kind, T);
     const arms = f.arts!;
     if ('loose' in f) f.loose = true;
     if (b.kind === 'aldric') {
@@ -403,6 +406,7 @@ for (const kind of ['ghoul-warden', 'flayer-warden', 'cricket', 'aldric', 'stalk
     f.vigor = 1e6;
     f.facing = -1;
     f.wrath = wrathOf(i);
+    f.pursuit = new Pursuit(f.kind, T);
     if ('loose' in f) f.loose = true;
     if (kind === 'aldric') (f as KingAldric).patient = true;
     (f as unknown as { wake?(w: World): void }).wake?.(w);
@@ -455,4 +459,54 @@ test('one threat at a time: the pit holds its arm while the champion’s art is 
   pit.hold = true;
   pass(wait * PIT_PATIENCE + 12);
   assert.ok(w.heard.has('cheer') && PIT_PATIENCE > 1.5, 'and a champion that never rests cannot silence it');
+});
+
+test('every champion can break away from either gate even with its quarry behind it', () => {
+  assert.deepEqual(Object.keys(PURSUIT).sort(), BOUTS.map(b => b.kind).sort());
+  for (const { kind } of BOUTS) {
+    const radius = PURSUIT[kind as keyof typeof PURSUIT].radius;
+    for (const left of [true, false]) {
+      const start = left ? LEFT + radius : RIGHT - radius;
+      const w = ring(left ? LEFT + 5 : RIGHT - 5);
+      const f = registry.spawn(kind, start, FLOOR, ctx(12))!;
+      const plan = new Pursuit(kind, T);
+      let far = 0;
+      for (let i = 0; i < 240; i++) {
+        f.t += DT;
+        f.x += plan.velocity(f, w.player.x + 5 - f.x, DT, w) * DT;
+        assert.ok(f.x >= LEFT + radius && f.x <= RIGHT - radius, kind);
+        far = Math.max(far, Math.abs(f.x - start));
+      }
+      assert.ok(far > 30, kind);
+    }
+  }
+});
+
+test('vermin move after release, hold their tells and land where promised', () => {
+  for (const kind of Object.keys(VERMIN)) {
+    const w = ring(320);
+    const f = registry.spawn(kind, COLOSSEUM.them * T, FLOOR, ctx(42))!;
+    f.pursuit = new Pursuit(kind, T);
+    f.wrath = wrathOf(BOUTS.findIndex(b => b.kind === kind));
+    (f as unknown as { wake(w: World): void }).wake(w);
+    let travel = 0, wall = false, landed = false;
+    for (let i = 0; i < 1800; i++) {
+      (w as { time: number }).time += DT;
+      const { x, state } = f;
+      f.update(DT, w);
+      f.arts!.step(DT, w.player.x + 5, w.player.y + 11);
+      if (state === 'tell') assert.equal(f.x, x);
+      if (state === 'cast' && f.state === 'cast') travel += Math.abs(x - f.x);
+      if (kind === 'spider' && state === 'go') {
+        wall ||= f.x < LEFT + 44 || f.x > RIGHT - 44;
+        assert.equal(f.attackBox(), null);
+        if (f.state === 'cast') {
+          assert.equal(f.x, 320);
+          landed = true;
+        }
+      }
+    }
+    assert.ok(travel > 200, kind);
+    if (kind === 'spider') assert.ok(wall && landed);
+  }
 });
