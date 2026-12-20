@@ -24,7 +24,8 @@ licences):
 
 | Theme | Where | Music |
 | --- | --- | --- |
-| **The Crow & Crown** | Title and creator | E minor in 6/8 at 96 dotted quarters per minute. A paired-course cittern passes the hook to a viol, then a whistle leads a reel in G. A quiet bridge and ensemble reprise lead back to the opening. 80 seconds (T-119) |
+| **Ruins Of Feilheim** | Title and creator | Owner-supplied recording, 2:57. Streams on repeat as stereo Opus in WebM through the music bus after the first gesture. |
+| **The Crow & Crown** | Former title score | E minor in 6/8 at 96 dotted quarters per minute. A paired-course cittern passes the hook to a viol, then a whistle leads a reel in G. A quiet bridge and ensemble reprise lead back to the opening. 80 seconds (T-119) |
 | **Embers of Feilheim** | Realm I above ground: the town, its rooms, the Wildlands | A slow waltz in A minor at 84: a low whistle over a harp's turning arpeggio and a cello holding each root, a far bell; the second verse goes to a bowed voice an octave down; a lift through F and G to the high A. About 60 s |
 | **Embers of Feilheim, from below** | The crypt, the Undercroft, the well | The same tune slower (70), muffled (low-pass 1.5 kHz), with more reverb: a sparse harp, cello, a low drone, the whistle only for the lift. About 51 s |
 | **The Day That Would Not End** | Realm III, Stjernheim (T-111) | D with a raised fourth at 72: a turning harp over glass, for a sky that stands still |
@@ -33,7 +34,7 @@ licences):
 - **Aurelheim** (Realm IV) keeps its own score (`AurelheimAudio`); the realm theme is silent there.
 - **Boss fights** (`bossArena.arena === 'fight'`: the Guardian, Maera, Sorenna) have no theme under them, so the telegraphs
   stay clear; it comes back when the fight ends.
-- **The opening film** plays without the tavern theme (the film has its own score); the game's theme starts after it.
+- **The opening film** plays without the title theme (the film has its own score); the game's theme starts after it.
 - **Low volume:** each theme's level is set in its song (`gain` 0.34 to 0.45, notes at most 0.25) and goes through the
   `music` slider. Measured offline at master and music 100%: the realm themes average −37 to −39 dBFS (peaks −23 to
   −25), the tavern −36.6 dBFS (peak −18.1). No sample clips.
