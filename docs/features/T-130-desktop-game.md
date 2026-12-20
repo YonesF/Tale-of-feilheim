@@ -154,7 +154,8 @@ striking left. The dev watcher was exercised with a player source timestamp chan
 
 ## Signed game updates (T-133)
 
-Windows 0.1.3 and later ask the public YonesF/Tale-of-feilheim repository for
+Since T-164 the game asks the public `YonesF/YonesF-Tale-of-feilheim-releases` repository (releases only, no source); builds from
+0.1.3 up to the move ask `YonesF/Tale-of-feilheim`, where every release is published as well, for
 `releases/latest/download/feilheim-update.json` on each normal launch.
 The main process gives the check 4.5 seconds and a new download two minutes.
 Unattended smoke runs use local files. The renderer remains offline.
