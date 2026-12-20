@@ -4,7 +4,7 @@
  * crowd are the kingdom's own skeletons: the benches answer the blows on the sand in waves.
  * No DOM at import.
  */
-import { Gallery, drawSeat, gallerySize, paintGallery } from './gallery.ts';
+import { occupied, seatRandom as rnd, STANDS, STEP, Gallery, drawSeat, gallerySize, paintGallery } from './gallery.ts';
 import type { Renderer } from '../engine/core.ts';
 import { COLOSSEUM as C } from '../data/colosseum.ts';
 
@@ -16,9 +16,8 @@ const FLOOR = C.floor * 16;
 const WALL = FLOOR - 66;
 const BANKS = [WALL + 2, WALL - 20, WALL - 48, WALL - 75] as const;
 const TOP = BANKS[BANKS.length - 1]!;
-const STEP = 19;
+
 /** How much slower than the sand the stands and the arcades go by. */
-const STANDS = 0.82;
 const FAR = 0.4;
 
 /** Each ring's light: the sky's top and foot, the stone, its lit edge, the cloth, the flame, the sand. */
@@ -30,11 +29,6 @@ const LOOK = [
   { sky: ['#080a08', '#22301a', '#5f7030'], stone: ['#130e10', '#33222a', '#5d3d40', '#8d615a', '#c99a82'], cloth: ['#2a3016', '#5a6628', '#a5b548'], flame: '#c8f06a', sand: ['#2a1c18', '#4b332a', '#70503c', '#97745a'] },
 ] as const;
 
-const rnd = (a: number, b = 0) => {
-  let n = Math.imul(a + 17, 374761393) + Math.imul(b + 5, 668265263);
-  n = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-};
 const canvas = (w: number, h: number): [HTMLCanvasElement, Ctx] => {
   const c = document.createElement('canvas');
   c.width = w;
@@ -378,7 +372,7 @@ export function drawColosseum(r: Renderer, camX: number, camY: number, t: number
     for (let i = from; i * STEP + off < sx + r.w + 20; i++) {
       const x = i * STEP + off;
       // The aisles stay clear, and here and there a seat is empty.
-      if (Math.abs(((x - 70 + 1680) % 168) - 0) < 13 || ((x - 70 + 1680) % 168) > 155 || rnd(i, b + 70) < 0.06) continue;
+      if (!occupied(i,b)) continue;
       drawSeat(g, plates.spectators, gallery, x - sx, y + 2, i, b, rnd(i,b), camX, t);
     }
     if (b) {
