@@ -157,16 +157,19 @@ export class Wretch extends Foe implements Climber {
         }
         this.facing = dx >= 0 ? 1 : -1;
         const gap = Math.abs(dx);
-        if (d.keep && gap < d.keep) speed = -this.facing * d.speed;
+        if (this.pursuit) speed = this.pursuit.velocity(this, dx, dt, w);
+        else if (d.keep && gap < d.keep) speed = -this.facing * d.speed;
         // In the ring it closes whenever it is too far to strike, so nothing between its reach and its run is a place to rest (T-153).
         else if (gait && (chases(gait, gap, this.going) || (this.loose && gap >= d.near))) speed = this.facing * (gait.speed + (this.fury < 1 ? gait.rage : 0));
         else if (!gait && gap > d.near * 0.8) speed = this.facing * d.speed;
         // In the ring two wardens go after you onto the ledges, and down again (T-153).
         const level = this.loose && LEAPERS.has(this.kind) ? follow(this, b, dt, w, this.x, this.y, dx, dy) : null;
         if (level !== null) speed = level * d.speed;
+        if (this.pursuit && level === null && Math.abs(speed) > d.speed) this.facing = Math.sign(speed);
         this.going = Boolean(gait) && Math.sign(speed) === this.facing && Math.abs(speed) > d.speed;
         // A ledge is no shelter from a warden in the ring: it strikes whatever level you stand on.
         if (gap < d.near && (this.loose || Math.abs(dy) < 40) && this.crouch <= 0 && this.cooldown <= 0 && b.grounded && (!this.warden || this.arts!.clearFor(this))) {
+          this.facing = dx >= 0 ? 1 : -1;
           if (this.skulks) {
             this.set('veil');
             w.sfx('dash');
