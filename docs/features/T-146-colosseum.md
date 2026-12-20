@@ -9,8 +9,8 @@ comes out in turn, each harder than the last, before a crowd of the kingdom's sk
 
 | Matter | Rule |
 | --- | --- |
-| Start | Strike the gong. Every run starts at the first bout, with a beginner's kit ([the cards](T-148-colosseum-cards.md)) |
-| Bout | The name, 1.9 s, the fight. When the champion falls everyone is healed whole, and 3 s later the cards are dealt; the next one comes once all have chosen |
+| Start | Choose a class at the gong. Every run starts at the first bout, with a beginner's kit ([the cards](T-148-colosseum-cards.md)) |
+| Bout | The name, 1.9 s, the fight. When the champion falls everyone is healed whole, and 3 s later the cards are dealt; the next one waits for Ready after the card and skill choices |
 | Falling | [YOU DIED and the champion's own line](T-152-colosseum-death-screen.md). Alone, the run ends and you stand in the Colosseum again. With others, you wait and rise whole when the bout is won; when all have fallen the run ends |
 | Leaving | Through the gate between runs; from the map at any time |
 | Pay | 12 + 5 per bout souls, 35 % of it for a bout won before; 1,200 more for the last one's first fall. XP only the first time a bout is won |
@@ -53,6 +53,72 @@ vermin's sheets and Aurelheim's bundle (for the king) load at the gate, so nothi
 Two songs: `scripts/music/songs/colosseum.ts`; the Far Road's five horrors bring their own.
 
 In a shared world the Colosseum's keeper runs it (T-143) and tells the others of each bout through reliable events.
+
+## The hunt in the ring (T-162, D-135) [IMPLEMENTED]
+
+Only the champion created by Game.setChampion receives a Pursuit. Its profile in data/pursuit.ts
+sets its acceleration, pace, reach, clearance and preferred sequence of moves. In combat/pursuit.ts
+the host chooses a destination relative to the current quarry, then commits to it for a short time.
+The seeded variations let the player bait a charge or dodge a pass. In this side view, circling
+means crossing behind the fighter and returning from the other flank. Gates turn a retreat inward.
+The pit has no solid body. The normal body, terrain and ledge rules still apply.
+
+- The Hart bounds through, the Lantern gives ground, and the Colossus builds up speed with audible
+  steps every 42 px while stalking. The Wyrm can pass under a fighter before warning of a breach.
+- After 0.32 s of a released cast, vermin can leave the launch point. The Cricket springs to the
+  player's level, the Bishop hauls itself forward in pulses and the Fly sweeps back across its path.
+  The King feeds his segments along his head's path. Only his original warned rush deals contact damage.
+- The Widow shrieks, runs up the nearer gate and crosses overhead before falling on the original
+  mark. The warning lasts 1.62 s. The turn and climb are drawn from the same state on guests.
+  Fast turns trigger brief compression unless reduced motion is on. Mandible snaps and scratches
+  share a cooldown. The new movement adds no damage and leaves recoveries intact.
+
+Run node --test tests/colosseum.test.ts for gate escapes, moving targets, ledge pursuit, the five
+vermin after release and the Widow's landing. In play, wait near each gate, then cross under the web
+after the warning. Check that the mark stays fixed and that a harmless crossing costs no health.
+
+2026-12-20 validation passed TypeScript, production build, 919 tests, 16 local smoke checks and 12 online checks.
+A muted browser run with a stationary invulnerable fighter recorded travel for every champion.
+
+## Champion entrances (T-161, D-134) [IMPLEMENTED]
+
+The gong starts a 1.9-second introduction. The camera frames the champion and the player together where space
+allows. The champion's cue sounds after 0.32 seconds. Each entrance has its own landing time and the first
+benches answer before the distant ones. A minority react differently. The fighters wait for the bell.
+
+| Champion | Entrance | Crowd |
+| --- | --- | --- |
+| Cellar Ghoul | Claws rake through the sand | Lean in, gasp and point |
+| Hollow Hart | Vault between branching antlers | Salute and toast |
+| Knife Behind You | Lunge out of three knife cuts | Point, duck and cover eyes |
+| Ninth King’s Lantern | Descend with nine orbiting lights | Lean in, bow or hide |
+| Moor King | Rise through ripples | Bow, raise shields and salute |
+| Headsman | Advance under a sweeping axe arc | Raise shields, stamp and point |
+| Widow of Rime | Emerge from ice spires | Cover eyes or lean in |
+| Forgotten Guardian | Iron gates part | Salute, raise shields and clap |
+| Bone Colossus | Plunge from above and dislodge stone | Duck and brace behind shields |
+| Briar Maw | Break out through thorny vines | Duck, gasp and hide |
+| Cinder Wyrm | Breach and dive into the opening burrow | Duck, cheer and point |
+| Maera | Float between expanding sound waves | Bow, applaud and toast |
+| Eyeless Sun | Descend through a solar halo | Cover eyes, bow or salute |
+| Drowned Bride | Rise through a veil of bubbles | Bow, lean in and gasp |
+| Gallows King | Swing on a rope | Point, bow and duck |
+| Sorenna | Swoop under a fan of feathers | Point, wave flags and salute |
+| Choir of Glass | Materialise inside spinning crystals | Applaud and throw hands up |
+| Marrow Queen | Rise beneath a crown of bone | Bow, salute and raise flags |
+| Devoured God | Appear through a dark eye | Gasp, cover eyes or bow |
+| Screaming Cricket | Bound in three jumps | Lean in, stamp and wave flags |
+| Widow of Hooks | Descend on silk | Point, gasp and duck |
+| Maggot Bishop | Surface between splitting shell fragments | Cover eyes, lean and point |
+| Lord of Flies | Weave through a swarm | Duck, cover eyes or brace |
+| Thousand-Legged King | Burrow up between climbing legs | Shield, duck and gasp |
+| King Aldric | Descend through golden rays and a crown of stars | Bow, cheer and wave flags |
+
+The visual offsets in `world/entrances.ts` leave simulation positions untouched. `world/gallery.ts` runs the
+local clock from the existing bout announcement. Joining a fight already in progress skips the entrance.
+Reduced motion keeps the champion and spectators still. The title, sound cues and timing remain.
+Run `node --test tests/entrances.test.ts tests/colosseum.test.ts` to check the roster, reactions and timing.
+Check a full entrance in play and verify that movement, the boss and pit hazards start at the bell.
 
 ## The gallery (T-157, D-132) [IMPLEMENTED]
 
