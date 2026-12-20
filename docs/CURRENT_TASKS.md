@@ -64,6 +64,7 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 
 | ID | Task | Completed | Notes |
 | --- | --- | --- | --- |
+| T-163 | The fall of a champion (the owner’s request): a death of its own for each Colosseum boss, and a crowd gone wild | 2026-12-20 | `world/falls.ts` (`endings`: the moment of the break, its height and its sound for each of the 25; `captureFall`, `drawFall`), the crowd’s `celebrate` and `ovation` in `world/gallery.ts`, the braziers’ flare in `colosseum-art.ts`, the camera on the fall in `game.ts`. Begun by one agent and finished by another, who fixed the renderer skipping any foe without a kind, played all 25 falls in the running game and ran the checks: `npm test` 921, smoke 16/16, measure exact, online smoke 12/12. Not listened to; reduced motion shows no fall animation, as the crowd’s other effects. |
 | T-162 | [The hunt in the ring](features/T-146-colosseum.md) (D-135) | 2026-12-20 | Give all 25 champions distinct pursuit, including vermin movement during released volleys. |
 | T-161 | [Champion entrances](features/T-146-colosseum.md) (D-134) | 2026-12-20 | Stage individual entrances with matching crowd responses for all 25 champions. |
 | T-160 | [The last stretch](features/T-146-colosseum.md) (D-133) | 2026-12-20 | Build the sound of the crowd as the champion weakens and randomise the comic spectators each run. |
