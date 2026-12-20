@@ -816,12 +816,12 @@ export class SaveManager {
   }
 
   /** What was put away while the wanderer is lent another's kit (the Colosseum, T-148); every write stores this instead. */
-  private kept: Pick<Save['character'], 'relics' | 'tree' | 'armor'> | null = null;
+  private kept: Pick<Save['character'], 'relics' | 'tree' | 'armor' | 'look'> | null = null;
 
-  /** Lends a kit for a while. The real one is untouched, and is what is saved. */
-  lend(kit: Pick<Save['character'], 'relics' | 'tree' | 'armor'>): void {
+  /** Lends a kit for a while, and with `look` another class to fight as (T-158). The real one is untouched, and is what is saved. */
+  lend(kit: Pick<Save['character'], 'relics' | 'tree' | 'armor' | 'look'>): void {
     const c = this.save.character;
-    this.kept ??= { relics: c.relics, tree: c.tree, armor: c.armor };
+    this.kept ??= { relics: c.relics, tree: c.tree, armor: c.armor, look: c.look };
     Object.assign(c, kit);
   }
 
