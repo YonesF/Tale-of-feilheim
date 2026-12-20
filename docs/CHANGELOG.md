@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-20 · The fall of a champion (T-163)
+
+- Each of the 25 Colosseum champions now dies in its own way, with its own sound: the Briar Maw collapses into thorns, the Devoured God tears open, King Aldric leaves only his crown.
+- The camera frames the fall, the braziers flare outward from the last blow, and the crowd roars from both banks, leaps and throws what it has.
+
 ## 2026-12-20 · The hunt in the ring (T-162)
 
 - All 25 champions now pursue, turn and reposition in the Colosseum. The Widow climbs the wall and runs across her web, the King crawls on his belly between volleys, and the vermin give themselves away by sound.
