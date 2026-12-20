@@ -1,8 +1,7 @@
 /** Class skill cards and their shared inspection pane. */
-import { BOON_SHEET } from '../data/boons.ts';
 import { FRAMES } from '../../generated/atlas.ts';
 import { NODE_TEXT, TREE_TEXT } from '../../content/strings.ts';
-import { CLASS_BRANCH, DISPLAY_HP, TREE, TREE_RULES, treeNode, type Branch, type TreeNode } from '../data/tree.ts';
+import { CLASS_BRANCH, DISPLAY_HP, TREE, treeNode, type Branch, type TreeNode } from '../data/tree.ts';
 import { actionInfo } from '../data/abilities.ts';
 import type { ClassId } from '../data/looks.ts';
 import { canLearn, canRefund, isOwnRoot, isSlottable, ownedIn, rankOf, slot2Skill, slotOf, slottedSkill, nextCost, type LearnCheck } from './tree.ts';
@@ -71,23 +70,64 @@ function stateOf(s: TreeScreen, n: TreeNode): { state: NodeState; check: LearnCh
   return { state, check, rank };
 }
 
-/** The nine cards share the Colosseum stock. Row and column match bake-skill-cards.mjs. */
-const sheet = new URL('../world/skill-cards.png', import.meta.url).href;
+/** Per-class painted/atmospheric card artwork sheets (9x1 horizontal WebP, 288x384 per cell). */
+const CLASS_ART: Readonly<Record<Branch, string>> = {
+  blade: new URL('../world/skill-art-blade.webp', import.meta.url).href,
+  wind: new URL('../world/skill-art-wind.webp', import.meta.url).href,
+  ember: new URL('../world/skill-art-ember.webp', import.meta.url).href,
+  bulwark: new URL('../world/skill-art-bulwark.webp', import.meta.url).href,
+};
+
+/** Small class emblem SVG shown beside each card's corner tier numeral. */
+const CLASS_GLYPH: Readonly<Record<Branch, string>> = {
+  blade: '<svg viewBox="0 0 16 16" class="g-card-glyph" aria-hidden="true"><path d="M13 1 6.5 7.5 4.8 5.8 3.4 7.2l2 2L2 12.6 3.4 14l3.4-3.4 2 2 1.4-1.4-1.7-1.7L15 3V1z"/></svg>',
+  wind: '<svg viewBox="0 0 16 16" class="g-card-glyph" aria-hidden="true"><path d="M14 1.5C9.6 2 6.2 4.6 4.4 8.7L2 13.8l1.4.7 2.2-3.4c2.8-.2 5.4-1.5 6.8-3.8-.9.4-2 .5-3 .3 2.1-1.3 3.7-3.4 4.6-6.1z"/></svg>',
+  ember: '<svg viewBox="0 0 16 16" class="g-card-glyph" aria-hidden="true"><path d="M8.6 1c.5 2.4-1.1 3.7-1.7 5.2C5.7 5.1 5.4 4.2 5.5 3.1 3.6 4.9 2.6 7.1 2.8 9.6c.2 2.8 2.4 5 5.2 5.2 3.1.2 5.6-2.3 5.4-5.4-.2-2.7-1.9-5-4.8-8.4zm-.4 11.8c-1.4 0-2.5-1-2.5-2.4 0-1 .6-1.9 1.5-2.7.1 1 .8 1.5 1.4 2 .7.6 1.2 1.1 1.2 1.9 0 .7-.7 1.2-1.6 1.2z"/></svg>',
+  bulwark: '<svg viewBox="0 0 16 16" class="g-card-glyph" aria-hidden="true"><path d="M8 1 2 3.2v4.6c0 3.7 2.6 6.2 6 7.2 3.4-1 6-3.5 6-7.2V3.2L8 1zm0 2.2 3.8 1.4v3.2c0 2.5-1.6 4.3-3.8 5.1V3.2z"/></svg>',
+};
+
+/** Class-themed ornamental filigree divider spanning the header and footer. */
+const CLASS_DIVIDER_CENTER: Readonly<Record<Branch, string>> = {
+  blade: '<path d="M210 12h12l6-8 6 8h12l-6 8h-12l-6 4-6-4h-12z" class="g-rule-crest"/><path d="M196 12h10M250 12h10" class="g-rule-line"/>',
+  wind: '<path d="M228 3l7 9-7 9-7-9z" class="g-rule-crest"/><path d="M214 12c-4-4-10-4-14 0 4 4 10 4 14 0zm28 0c4-4 10-4 14 0-4 4-10 4-14 0z" class="g-rule-line"/>',
+  ember: '<path d="M228 2l8 10-8 10-8-10z" class="g-rule-crest"/><path d="M216 12l-9-5 3 5-3 5zm24 0l9-5-3 5 3 5z" class="g-rule-crest"/>',
+  bulwark: '<path d="M228 2l7 4v6c0 4-3 7-7 9-4-2-7-5-7-9V6z" class="g-rule-crest"/><path d="M214 12h-12m38 0h12" class="g-rule-line"/>',
+};
+
+function ruleDivider(branch: Branch, pos: 'top' | 'bot'): string {
+  return `<div class="g-deck-rule is-${pos}" aria-hidden="true"><svg viewBox="0 0 456 24" preserveAspectRatio="xMidYMid meet">
+    <path d="M0 12h168c12 0 18-7 28-7 5 0 8 3 8 7s-3 7-8 7c-10 0-16-7-28-7" class="g-rule-line"/>
+    <path d="M456 12H288c-12 0-18-7-28-7-5 0-8 3-8 7s3 7 8 7c10 0 16-7 28-7" class="g-rule-line"/>
+    ${CLASS_DIVIDER_CENTER[branch]}
+    <circle cx="228" cy="12" r="2.2" class="g-rule-gem"/>
+  </svg></div>`;
+}
+
 function card(s: TreeScreen, n: TreeNode, view: TreeView, i: number): string {
-  const { rank, state, check } = stateOf(s,n);
+  const { rank, state, check } = stateOf(s, n);
+  const branch = CLASS_BRANCH[s.cls];
   const hoverAction = rank ? TREE_TEXT.rankUp : TREE_TEXT.learn;
-  const slot = slotOf(s.tree,s.cls,n.id);
+  const slot = slotOf(s.tree, s.cls, n.id);
   const name = NODE_TEXT[n.id].name;
-  const price = nextCost(s.tree,s.cls,n.id);
-  const status = slot >= 0 ? TREE_TEXT.cardSlot(slot+1) : state === 'locked' ? TREE_TEXT.cardLock :
+  const price = nextCost(s.tree, s.cls, n.id);
+  const status = slot >= 0 ? TREE_TEXT.cardSlot(slot + 1) : state === 'locked' ? TREE_TEXT.cardLock :
     rank === n.ranks ? TREE_TEXT.mastered : rank ? rank + '/' + n.ranks : TREE_TEXT.points(price);
-  const row = TREE_RULES.branches.indexOf(CLASS_BRANCH[s.cls]);
   const selected = view.focus === n.id;
-  return `<button class="g-skill-card is-${state}${selected?' is-focus':''}${slot>=0?' is-equipped':''}"
+  const glyph = CLASS_GLYPH[branch];
+  return `<button class="g-skill-card is-${state}${selected ? ' is-focus' : ''}${slot >= 0 ? ' is-equipped' : ''} is-${n.kind} is-tier-${n.tier}"
     type="button" data-node="${n.id}" data-tier="${n.tier}" style="--i:${i}"
-    aria-label="${esc(name+', '+kindLabel(n)+', '+status)}"${selected && !view.armed?' data-autofocus':''}>
-    <span class="g-boon-face" aria-hidden="true" style="--x:${i*BOON_SHEET.w};--y:${row*BOON_SHEET.h}"></span>
-    <span class="g-card-badge" aria-hidden="true">${state === 'locked' ? spr('tnode.lock',2) : esc(status)}</span>
+    aria-label="${esc(name + ', ' + kindLabel(n) + ', ' + status)}"${selected && !view.armed ? ' data-autofocus' : ''}>
+    <span class="g-card-art" aria-hidden="true">
+      <span class="g-boon-face" aria-hidden="true" style="--i:${i}"></span>
+    </span>
+    <span class="g-card-frame" aria-hidden="true">
+      <i class="g-card-rivet r-tl"></i><i class="g-card-rivet r-tr"></i>
+      <i class="g-card-rivet r-bl"></i><i class="g-card-rivet r-br"></i>
+      <i class="g-card-gem g-top"></i><i class="g-card-gem g-bot"></i>
+      <span class="g-card-idx i-top"><b>${n.tier}</b>${glyph}</span>
+      <span class="g-card-idx i-bot"><b>${n.tier}</b>${glyph}</span>
+    </span>
+    <span class="g-card-badge" aria-hidden="true">${state === 'locked' ? spr('tnode.lock', 2) : esc(status)}</span>
     <span class="g-card-name" aria-hidden="true">${esc(name)}</span>
     ${check === 'ok' ? `<span class="g-card-upgrade" aria-hidden="true">${esc(hoverAction)}</span>` : ''}
     </button>`;
@@ -210,17 +250,20 @@ export function renderTree(s: TreeScreen, view: TreeView): string {
   const chip = (id:string|null,i:number) => id && treeNode(id)?.branch!==branch ?
     `<span class="g-tree-chip"><b>${i}</b> ${TREE_TEXT.equipped}</span>` : slotChip(id,i);
   const hint = TREE_TEXT.cardHint[s.device];
-  return `<div class="g-tree deck-${branch}${view.note?'':' is-dealing'}" data-tree data-nav="menu" style="--sheet:url('${sheet}');--cols:9">
+  return `<div class="g-tree deck-${branch}${view.note?'':' is-dealing'}" data-tree data-nav="menu" style="--sheet:url('${CLASS_ART[branch]}');--cols:9">
+    <div class="g-deck-motes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <header class="g-tree-head">
       <h2 id="g-panel-h">${TREE_TEXT.branch[branch]} <span>${TREE_TEXT.cards}</span></h2>
       <span class="g-deck-level" title="${s.into} / ${s.need} XP">${TREE_TEXT.level(s.level)}</span>
       <span class="g-deck-points">${spr('sigil.point',2)}${TREE_TEXT.points(s.points)}</span>
       <div class="g-deck-slots">${chip(slottedSkill(s.tree,s.cls),1)}${chip(slot2Skill(s.tree,s.cls),2)}</div>
     </header>
+    ${ruleDivider(branch, 'top')}
     <div class="g-tree-main">
       <div class="g-tree-board"><div class="g-deck">${cards}</div></div>
       <aside class="g-tree-info" data-tree-info aria-live="polite">${infoHtml(s,focus,view)}</aside>
     </div>
+    ${ruleDivider(branch, 'bot')}
     <div class="g-tree-foot">
       <span class="g-tree-keys${view.note?' is-note':''}" data-tree-note role="status">${esc(view.note || hint)}</span>
       ${s.atShrine ? `<span class="g-deck-souls">${spr('prop.soul.1',1)}${TREE_TEXT.souls(s.souls)}</span>` : ''}
