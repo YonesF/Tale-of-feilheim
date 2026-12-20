@@ -51,8 +51,8 @@ initDisplay(document.querySelector<HTMLElement>('[data-game-frame]')!);
 // The desktop game's window hands the page the click that brings it to the front (T-130).
 dropReturnClick();
 
-// The title's tavern theme (T-089). It waits for the first key or click, which browsers require before any sound.
-wantMusic('tavern');
+// Ruins of Feilheim loops on the title screen. It waits for the first key or click, which browsers require before any sound.
+wantMusic('menu');
 
 // The pixel icons that the game's buttons and panels <use>.
 document.body.insertAdjacentHTML(
@@ -186,7 +186,7 @@ async function replayOpening(from: HTMLElement, viaPad: boolean): Promise<void> 
   } finally {
     shell.hidden = true;
     title.hidden = false;
-    wantMusic('tavern');
+    wantMusic('menu');
     loading = false;
     from.focus({ preventScroll: true });
   }
@@ -255,7 +255,7 @@ function quit(notice?: string): void {
   stage.replaceChildren();
   shell.hidden = true;
   title.hidden = false;
-  wantMusic('tavern');
+  wantMusic('menu');
   sfx('close');
   refreshMenu();
   if (notice) saveLine.textContent = notice;
