@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-20 · The last stretch in the Colosseum (T-160)
+
+- The crowd cheers louder and stamps faster as a champion weakens. Watch for a skeleton tossing its skull or laughing so hard its teeth chatter. Different spectators get the part each run.
+
+## 2026-12-20 · Ready, between the Colosseum’s bouts (T-159)
+
+- After you take a card and close the skill tree, the next boss no longer comes by itself. A red Ready button stands low in the middle until you press it or Interact.
+- You can walk about and open the skill tree again first. With friends, the next boss still comes after 75 seconds if someone never says so.
+
+## 2026-12-20 · Choose a class at the Colosseum’s gong (T-158)
+
+- Striking the gong first asks which class you fight the run as: Blade, Wind, Ember or Bulwark, each shown on your own wanderer.
+- The choice holds for that visit: you get that class’s beginner kit, skill and skill tree. Your own class is untouched and waits at the gate.
+
 ## 2026-12-19 · The Colosseum crowd (T-157)
 
 - Skeletons point, clap, jump and recoil as the fight turns. The crowd rallies as the champion weakens and bows when you fall.
