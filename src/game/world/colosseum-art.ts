@@ -419,9 +419,12 @@ export function drawColosseum(r: Renderer, camX: number, camY: number, t: number
   for (let x = 108, k = 0; x < W - 60; x += 122, k++) {
     const X = x - camX;
     if (X < -20 || X > r.w + 20) continue;
+    // The braziers catch in sequence outwards from the killing blow.
+    const burst = t && gallery.fall ? gallery.age - gallery.fall.impact - Math.abs(x-gallery.origin)/720 : -1;
+    const flare = burst > 0 && burst < .75 ? Math.sin(Math.PI * Math.sqrt(burst/.75)) : 0;
     // Three curling tongues with a bright heart and a cooler torn edge.
     for (const side of [-1,1,0]) {
-      const height = Math.round(15 - Math.abs(side)*6 + hype*9 + Math.sin(t*9 + k + side*5)*2);
+      const height = Math.round(15 - Math.abs(side)*6 + hype*9 + flare*37 + Math.sin(t*9 + k + side*5)*2);
       for (let j=0;j<height;j++) {
         const q = j/height;
         const cx = Math.round(X + side*5 + q*(Math.sin(t*7+k+j*.38)*2.3+1));
@@ -443,7 +446,7 @@ export function drawColosseum(r: Renderer, camX: number, camY: number, t: number
       g.fillRect(Math.round(X+Math.sin(i+q*5)*q*13+q*10),Math.round(WALL-36-camY-q*(45+hype*31)),1,i%4?1:2);
     }
     g.globalAlpha = 1;
-    r.glow('glow.fire', X, WALL - 30 - camY, 0.45 + hype*.23 + Math.sin(t * 9 + k) * 0.06);
+    r.glow('glow.fire', X, WALL - 30 - camY, 0.45 + hype*.23 + flare*.24 + Math.sin(t * 9 + k) * 0.06);
   }
 }
 
@@ -499,7 +502,7 @@ function atmosphere(g: Ctx, ring:number, width:number, camX:number, camY:number,
     }
   }
   if (t && gallery.call==='victory' && age<3) {
-    for (let i=0;i<84;i++) {
+    for (let i=0;i<144;i++) {
       const dt = age - rnd(i,35)*1.55;
       if(dt<0 || dt>1.4) continue;
       const x = Math.round(rnd(i,74)*W - camX + Math.sin(i+dt*6)*6 + dt*(i%2?32:-32));
