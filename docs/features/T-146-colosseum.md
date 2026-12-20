@@ -76,7 +76,24 @@ seat and paints the sprites once per ring. `world/colosseum-art.ts` draws them b
 The banners bend below their poles. The mask braziers throw sparks above the fighting space. Reduced motion holds
 the spectators, cloth and fire still. This changes no attacks, collision shapes, saves or multiplayer messages.
 
+## The last stretch (T-160, D-133) [IMPLEMENTED]
+
+During a fight the gallery follows the fraction of champion health lost, raised to the power 1.55.
+The nominal time between footfalls falls from 870 ms to 330 ms. Stamps grow louder, more benches join in,
+and cheers overlap near the finish. The one-shot samples in `scripts/gallery-sound.ts` use the effects
+and master volume controls. They are prepared at the gate. Stopping the fight stops new beats. Existing
+short sounds decay naturally. The victory and introduction cues remain separate.
+
+Each run casts one or two spectators at the gong using cosmetic randomness. Their seats persist across bouts.
+After an impact, one visible spectator may toss its skull and catch it with a clunk or laugh with a rattling
+jaw. The sound pans to its seat. Acts are spaced four to nine seconds apart at minimum. Reduced motion keeps the
+audience still. No network event, save field or gameplay random draw is involved.
+
 ## Checks
+
+- Compare footfalls and cheers at full, half and low champion health. Turn effects down to zero, then back up.
+  Check that a win, death, or exit stops the rhythm. Verify the casts in `tests/gallery.test.ts`.
+
 
 - Run `node --test tests/gallery.test.ts tests/colosseum.test.ts`. In the game compare the nearest and furthest
   benches after a hit, cross a quarter of the champion's health, then check victory and defeat in separate runs.
