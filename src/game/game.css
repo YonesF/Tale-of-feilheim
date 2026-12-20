@@ -2765,3 +2765,88 @@ body:has(.g-panel:not([hidden]) .g-inv) .toasts { left: max(12px, env(safe-area-
 :root[data-motion='reduce'] :is(.g-boon, .g-boon-turn) { animation: none; transition: none; }
 :root[data-motion='reduce'] .g-boon.is-left { opacity: .2; }
 @media (prefers-reduced-motion: reduce) { :root:not([data-motion='full']) :is(.g-boon, .g-boon-turn) { animation: none; transition: none; } :root:not([data-motion='full']) .g-boon.is-left { opacity: .2; } }
+
+/* The choice at the Colosseum's gong (T-158): four classes side by side, each with your wanderer in its kit. */
+.g-gong-lead {
+  margin: 6px 0 14px;
+  color: var(--parchment-dim);
+}
+.g-gong-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.g-gong-class {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 12px 8px;
+  text-align: center;
+  white-space: normal;
+}
+.g-gong-class[aria-current='true'] {
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+.g-gong-pic {
+  width: 96px;
+  height: 96px;
+  image-rendering: pixelated;
+}
+.g-gong-name {
+  font: 400 1.5rem / 1 var(--font-display);
+  color: var(--parchment);
+}
+.g-gong-name small {
+  font: 600 0.6875rem var(--font-pixel);
+  letter-spacing: 0.08em;
+  color: var(--gold);
+}
+.g-gong-lean {
+  font: 600 0.75rem / 1.3 var(--font-pixel);
+  color: var(--parchment-dim);
+}
+@container frame (max-width: 700px) {
+  .g-gong-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .g-gong-pic {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* The Ready button between two bouts of the Colosseum (T-159): over the hint bar, in the middle, in the house's red. */
+.g-ready {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 108px);
+  transform: translateX(-50%);
+  min-width: 132px;
+  font-size: 1.125rem;
+  --btn-bg: #b3262f;
+  --btn-top: #cf3d45;
+  --btn-hi: #f08a8e;
+  --btn-lip: #6d1219;
+  --btn-outline: #2a0609;
+  --btn-fg: #fff1e6;
+  --btn-text-shadow: 0 2px 0 rgba(60, 6, 10, 0.7);
+}
+.g-ready:hover {
+  --btn-bg: #c8303a;
+  --btn-top: #e2525a;
+  --btn-hi: #ffb1b3;
+  --btn-lip: #7d1720;
+  --btn-outline: #3a090d;
+  filter: drop-shadow(0 0 18px rgba(200, 48, 58, 0.45));
+}
+.g-ready[hidden] {
+  display: none;
+}
+.g-root:has(.g-panel:not([hidden])) .g-ready {
+  display: none;
+}
