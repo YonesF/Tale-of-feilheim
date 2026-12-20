@@ -10,6 +10,8 @@ import { store } from './storage.ts';
 export type Sfx =
   // The Colosseum (T-146): a thousand feet, sawing legs, wet things, wings, breath through fangs, a crowd of bones.
   | 'skitter'
+  | 'shriek'
+  | 'mandible'
   | 'chirr'
   | 'squelch'
   | 'buzz'
@@ -369,6 +371,22 @@ export function sfx(name: Sfx): void {
       // Many hard little feet, never quite even, over a dry whisper of shell on sand.
       for (let i = 0; i < 11; i++) noise(0.012, 0.055 + Math.random() * 0.05, 'bandpass', 2600 + Math.random() * 3400, i * 0.017 + Math.random() * 0.01);
       noise(0.2, 0.025, 'highpass', 5200);
+      break;
+    case 'shriek':
+      // A tearing double voice rises with the Widow before her feet take over.
+      for (const root of [614, 657]) {
+        tone(root, 0.11, 'triangle', 0.038, 0, root * 2.4);
+        tone(root * 2.4, 0.24, 'triangle', 0.028, 0.09, root * 0.7);
+      }
+      noise(0.3, 0.045, 'bandpass', 2150);
+      break;
+    case 'mandible':
+      // Dry paired snaps, then the rasp of chitin as the legs reverse.
+      for (const at of [0, 0.052]) {
+        noise(0.022, 0.07, 'bandpass', 3550, at);
+        tone(1130, 0.032, 'triangle', 0.05, at, 405);
+      }
+      noise(0.105, 0.033, 'bandpass', 1760, 0.068);
       break;
     case 'chirr':
       for (let i = 0; i < 9; i++) {
