@@ -64,6 +64,8 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 
 | ID | Task | Completed | Notes |
 | --- | --- | --- | --- |
+| T-162 | [The hunt in the ring](features/T-146-colosseum.md) (D-135) | 2026-12-20 | Give all 25 champions distinct pursuit, including vermin movement during released volleys. |
+| T-161 | [Champion entrances](features/T-146-colosseum.md) (D-134) | 2026-12-20 | Stage individual entrances with matching crowd responses for all 25 champions. |
 | T-160 | [The last stretch](features/T-146-colosseum.md) (D-133) | 2026-12-20 | Build the sound of the crowd as the champion weakens and randomise the comic spectators each run. |
 | T-159 | Ready, between the Colosseum’s bouts (the owner’s request) | 2026-12-20 | `boonStep` gains `ready`: closing the tree no longer calls `boonDone()`; the `.g-ready` button (`ui.ts` `setReady`, a red button over the hint bar) or Interact does (`sayReady`). Online the keeper’s patience (75 s) still starts the bout. `npm test` 912, smoke 16/16, online smoke 12/12 with the button pressed by both. |
 | T-158 | Choose a class at the Colosseum’s gong (the owner’s request) | 2026-12-20 | The gong opens a panel of the four classes (`boon-ui.ts` `renderGong`, `game.ts` `openGong`, `fightAs`); the class is lent with the beginner’s kit (`SaveManager.lend` now takes `look`), so the save keeps the wanderer’s own and no save version changed. It holds until you leave; the gong asks again before every run. Online, whoever strikes the gong chooses for themself only; the others keep their class unless they strike it. `npm test` 912, smoke 16/16, measure exact, online smoke 12/12. Not tried with a controller or on touch. |
