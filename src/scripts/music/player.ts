@@ -11,6 +11,13 @@ import { audioGraph, onSoundChange, soundEnabled } from '../sound.ts';
 import { INSTRUMENTS, hallOf } from './instruments.ts';
 import { compile, hzOf, stepTime, type Compiled, type Song, type TrackId } from './score.ts';
 
+type MusicId = TrackId | 'menu';
+interface Recording {
+  id: 'menu';
+  media: HTMLAudioElement;
+  out: GainNode;
+}
+
 const far = () => import('./songs/far-road.ts');
 const horrors = () => import('./songs/horrors.ts');
 const SONGS: Record<TrackId, () => Promise<Song>> = {
@@ -43,9 +50,9 @@ const TICK_MS = 90;
 const FADE_IN = 2.2;
 const FADE_OUT = 1.6;
 /** Songs that only interrupt: the place's own comes back at the bar it was left on (T-102, T-139). In and out (s). */
-const INTERLUDES: Partial<Record<TrackId, { in: number; out: number }>> = { inventory: { in: 0.72, out: 0.85 }, pause: { in: 1.5, out: 1.1 }, cards: { in: 0.9, out: 0.9 }, tree: { in: 0.4, out: 0.9 } };
+const INTERLUDES: Partial<Record<MusicId, { in: number; out: number }>> = { inventory: { in: 0.72, out: 0.85 }, pause: { in: 1.5, out: 1.1 }, cards: { in: 0.9, out: 0.9 }, tree: { in: 0.4, out: 0.9 } };
 /** A fight does not wait for its music to arrive. */
-const FIGHTS: ReadonlySet<TrackId> = new Set<TrackId>(['bride', 'gallows', 'choir', 'marrow', 'god', 'vermin']);
+const FIGHTS: ReadonlySet<MusicId> = new Set<TrackId>(['bride', 'gallows', 'choir', 'marrow', 'god', 'vermin']);
 const FIGHT_IN = 0.3;
 const FIGHT_OUT = 0.7;
 /** How long a waiting voice takes to join when the fight grows hotter. */
@@ -132,27 +139,36 @@ function schedule(ctx: BaseAudioContext, p: Playing, until: number): void {
   }
 }
 
-let wanted: TrackId | null = null;
+let wanted: MusicId | null = null;
 let heat = 0;
 // Re-enter the interrupted realm at a bar boundary, including its bass and harmony.
 let interrupted: { id: TrackId; offset: number } | null = null;
-let current: Playing | null = null;
+let current: Playing | Recording | null = null;
 let timer = 0;
 let loading = 0;
 /** The theme whose song is being fetched, and one whose song would not load (tried again on a new place or input). */
 let starting: TrackId | null = null;
-let failed: TrackId | null = null;
+let failed: MusicId | null = null;
 const cache = new Map<TrackId, Compiled>();
 
 function ready(): boolean {
   return soundEnabled() && !document.hidden && Boolean(navigator.userActivation?.hasBeenActive ?? touched);
 }
 
-function fadeOut(p: Playing, ctx: BaseAudioContext, seconds: number): void {
+function fadeOut(p: Playing | Recording, ctx: BaseAudioContext, seconds: number): void {
   const now = ctx.currentTime;
   p.out.gain.cancelScheduledValues(now);
   p.out.gain.setValueAtTime(Math.max(p.out.gain.value, 0.0001), now);
   p.out.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+  if (p.id === 'menu') {
+    window.setTimeout(() => {
+      p.media.pause();
+      p.media.removeAttribute('src');
+      p.media.load();
+      p.out.disconnect();
+    }, seconds * 1000);
+    return;
+  }
   window.setTimeout(() => p.out.disconnect(), (seconds + AHEAD + 2.5) * 1000);
 }
 
@@ -164,8 +180,36 @@ function stop(seconds = FADE_OUT): void {
   timer = 0;
 }
 
-async function begin(id: TrackId): Promise<void> {
+/** Stream the full recording through the same music slider without decoding three minutes into memory. */
+function beginMenu(): void {
+  const graph = audioGraph();
+  if (!graph) return;
+  const { ctx, output } = graph;
+  if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+  const media = new Audio(new URL('./ruins-of-feilheim.webm', import.meta.url).href);
+  media.loop = true;
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0, ctx.currentTime);
+  out.gain.linearRampToValueAtTime(.24, ctx.currentTime + .52);
+  ctx.createMediaElementSource(media).connect(out).connect(output);
+  const track: Recording = { id: 'menu', media, out };
+  current = track;
+  timer = window.setInterval(() => {
+    if (current === track && !soundEnabled()) stop(.3);
+  }, TICK_MS);
+  void media.play().catch(() => {
+    if (current !== track) return;
+    failed = track.id;
+    stop(0);
+  });
+}
+
+async function begin(id: MusicId): Promise<void> {
   const ticket = ++loading;
+  if (id === 'menu') {
+    starting = null;
+    return beginMenu();
+  }
   starting = id;
   let c = cache.get(id);
   if (!c) {
@@ -223,14 +267,14 @@ function sync(): void {
   }
   if (current?.id === wanted || (wanted && starting === wanted)) return;
   if (current) {
-    if (wanted && INTERLUDES[wanted] && !INTERLUDES[current.id]) {
+    if (current.id !== 'menu' && wanted && INTERLUDES[wanted] && !INTERLUDES[current.id]) {
       const { c, start, id } = current;
       const elapsed = Math.max(0, (audioGraph()?.ctx.currentTime ?? start) - start);
       const step = Math.floor(elapsed / c.stepSeconds) % c.loopSteps;
       interrupted = { id, offset: (step - step % c.song.stepsPerBar) * c.stepSeconds };
     }
     const visit = INTERLUDES[current.id] ?? (wanted ? INTERLUDES[wanted] : undefined);
-    stop(visit ? visit.out : wanted && FIGHTS.has(wanted) ? FIGHT_OUT : FADE_OUT);
+    stop(current.id === 'menu' ? .4 : visit ? visit.out : wanted && FIGHTS.has(wanted) ? FIGHT_OUT : FADE_OUT);
   }
   if (wanted) void begin(wanted);
   else {
@@ -244,12 +288,13 @@ function sync(): void {
  * theme if it could not start before (sound was off, or no gesture yet: a gamepad press counts, but
  * fires no event the page hears). `hot` is how far a fight has gone: voices that wait for it join in.
  */
-export function wantMusic(id: TrackId | null, hot = 0): void {
+export function wantMusic(id: MusicId | null, hot = 0): void {
   if (hot !== heat && !(id && INTERLUDES[id])) {
     heat = hot;
     const now = current?.out.context.currentTime ?? 0;
-    current?.c.song.voices.forEach((v, i) => {
-      if (v.heat) current!.voices[i]!.gain.setTargetAtTime(v.heat <= heat ? 1 : 0, now, HEAT_IN / 3);
+    const playing = current?.id === 'menu' ? null : current;
+    playing?.c.song.voices.forEach((v, i) => {
+      if (v.heat) playing.voices[i]!.gain.setTargetAtTime(v.heat <= heat ? 1 : 0, now, HEAT_IN / 3);
     });
   }
   if (id === wanted) {
@@ -263,10 +308,10 @@ export function wantMusic(id: TrackId | null, hot = 0): void {
 }
 
 /** What is asked for, and what is playing (for the playtests). */
-export function wantedMusic(): TrackId | null {
+export function wantedMusic(): MusicId | null {
   return wanted;
 }
-export function playingMusic(): TrackId | null {
+export function playingMusic(): MusicId | null {
   return current?.id ?? null;
 }
 
