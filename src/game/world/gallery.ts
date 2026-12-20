@@ -1,3 +1,6 @@
+import type { Entrance } from './entrances.ts';
+import { COLOSSEUM } from '../data/colosseum.ts';
+
 /** The gallery observes the local fight. No combat RNG or network events. */
 export type Call = 'quiet' | 'arrival' | 'strike' | 'hurt' | 'rally' | 'victory' | 'mourning' | 'dodge' | 'guard' | 'flurry' | 'peril' | 'recovery';
 
@@ -37,6 +40,7 @@ export function castGallery(random = Math.random): Comic[] {
 }
 
 export class Gallery {
+  entrance?: Entrance;
   private cast: Comic[] = [];
   comic?: Comic;
   comicAge = 0;
@@ -101,7 +105,7 @@ export class Gallery {
   private life = 0;
   private champion = 1;
 
-  begin(x: number, hp: number, newRun=true): void {
+  begin(x: number, hp: number, newRun=true, entrance?: Entrance): void {
     if(newRun || !this.cast.length) {
       this.cast=castGallery(this.random);
       this.turn=0;
@@ -113,13 +117,15 @@ export class Gallery {
     this.echo = this.chain = this.gap = this.defence = 0;
     this.life = hp;
     this.champion = 1;
-    this.react('arrival', x);
+    this.entrance = entrance;
+    this.react('arrival', entrance ? COLOSSEUM.them * 16 : x);
   }
 
   react(call: Call, x: number): void {
     this.age = 0;
     this.origin = x;
     this.call = call;
+    if (call !== 'arrival') this.entrance = undefined;
     if(call==='arrival' || call==='victory' || call==='quiet' || call==='mourning') this.comic=undefined;
     this.heat = call === 'mourning' || call === 'quiet' ? 0 :
       call === 'strike' ? Math.min(1, this.heat + .32) : call === 'arrival' ? .8 : 1;
@@ -127,6 +133,7 @@ export class Gallery {
 
   tick(dt: number): void {
     this.age += dt;
+    if (this.age >= COLOSSEUM.intro) this.entrance = undefined;
     this.gap += dt;
     this.defence = Math.max(0, this.defence - dt);
     this.echo = Math.max(0, this.echo - dt);
@@ -172,7 +179,7 @@ export class Gallery {
 }
 
 const poses = ['still', 'lean', 'open', 'clap', 'raise', 'shout', 'point', 'gasp', 'bow', 'duck', 'cover', 'salute', 'shield', 'flag', 'wave', 'cup', 'stamp'] as const;
-type Pose = typeof poses[number];
+export type Pose = typeof poses[number];
 const FRAME = 26;
 const HEIGHT = 32;
 
@@ -181,6 +188,19 @@ export function response(crowd: Gallery, delay: number, seed: number, time: numb
   if (!time) return 'still';
   const age = crowd.age - delay;
   const beat = Math.floor(time * (5 + seed * 2) + seed * 9) % 2;
+  if (crowd.entrance) {
+    const e = crowd.entrance;
+    const since = crowd.age - e.impact - delay*.45;
+    if (since < 0) return seed < .18 ? 'lean' : e.anticipation;
+    if (seed < .31) return e.dissent;
+    if (since > .18 && beat) {
+      if (e.reaction === 'stamp') return 'salute';
+      if (e.reaction === 'raise') return 'shout';
+      if (e.reaction === 'clap') return 'open';
+      if (e.reaction === 'wave') return 'flag';
+    }
+    return e.reaction;
+  }
   if (age >= 0) {
     switch (crowd.call) {
       case 'mourning': return age < .45 ? 'gasp' : 'bow';
@@ -206,6 +226,7 @@ export function response(crowd: Gallery, delay: number, seed: number, time: numb
         if (age < 1.35) return seed < .43 ? 'lean' : beat ? 'point' : 'shout';
         break;
       case 'arrival':
+        if (crowd.age>=COLOSSEUM.intro) break;
         if (age < 1.45) return seed < .42 ? 'point' : beat ? 'open' : 'clap';
         break;
       case 'victory':
