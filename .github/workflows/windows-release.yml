@@ -59,6 +59,17 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'number=' + pkg.version + '\n');
           NODE
 
+      - name: Stop early without the token for the public releases repository
+        if: steps.version.outputs.number
+        shell: bash
+        env:
+          PUBLIC_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [[ -z "$PUBLIC_TOKEN" ]]; then
+            echo "::error::The secret RELEASES_TOKEN is missing. Players update from YonesF/YonesF-Tale-of-feilheim-releases, so nothing is released without it."
+            exit 1
+          fi
+
       - name: Install and test the game
         if: steps.version.outputs.number
         shell: bash
@@ -83,26 +94,41 @@ jobs:
         if: steps.version.outputs.number
         run: node scripts/verify-runtime.mjs --archive
 
-      - name: Verify all three uploads before publishing
+      # Players download from a public repository that holds releases and no source (T-164), so this one can be private.
+      # The same three files go to both: installations made before the move still ask this repository, and the
+      # release they find here carries the new address. Both are checked as drafts; the public one is published first.
+      - name: Verify all three uploads in both repositories before publishing
         if: steps.version.outputs.number
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          OWN_TOKEN: ${{ github.token }}
+          PUBLIC_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          PUBLIC_REPOSITORY: YonesF/YonesF-Tale-of-feilheim-releases
           VERSION: ${{ steps.version.outputs.number }}
         run: |
           set -euo pipefail
           tag="v$VERSION"
           zip="Tale-of-Feiliheim-$VERSION-windows.zip"
           files=("release/$zip" "release/feilheim-$VERSION.bin" "release/feilheim-update.json")
-          gh release create "$tag" --draft --target "$GITHUB_SHA" \
-            --title "Tale of Feiliheim $VERSION" \
-            --notes "Windows 10/11 (64-bit). Download **$zip**, extract the whole folder and open **Tale of Feiliheim.exe**. The Windows executable is unsigned. From 0.1.5 the launcher automatically installs signed game and Windows runtime upgrades on launch. Earlier players need this ZIP once for runtime upgrades. Keep using the same shortcut after that. The .bin and .json files are for the updater."
-          gh release upload "$tag" "${files[@]}"
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -e --arg tag "$tag" \
-            '.[] | select(.tag_name == $tag and .draft)' > assets.json
-          for file in "${files[@]}"; do
-            hash=$(sha256sum "$file" | cut -d' ' -f1)
-            jq -e --arg name "${file##*/}" --arg hash "sha256:$hash" \
-              'any(.assets[]; .name == $name and .digest == $hash)' assets.json
-          done
-          gh release edit "$tag" --draft=false --latest
+          notes="Windows 10/11 (64-bit). Download **$zip**, extract the whole folder and open **Tale of Feiliheim.exe**. The Windows executable is unsigned. From 0.1.5 the launcher automatically installs signed game and Windows runtime upgrades on launch. Earlier players need this ZIP once for runtime upgrades. Keep using the same shortcut after that. The .bin and .json files are for the updater."
+          # stage <repository> <token> <target>: a draft with the three files, each checked against its hash.
+          stage() {
+            export GH_TOKEN="$2"
+            # A draft left by a failed run would block this tag in the public repository; a published one must not be touched.
+            if [[ "$(gh release view "$tag" --repo "$1" --json isDraft --jq .isDraft 2>/dev/null)" == "true" ]]; then
+              gh release delete "$tag" --repo "$1" --yes
+            fi
+            gh release create "$tag" --repo "$1" --draft --target "$3" --title "Tale of Feiliheim $VERSION" --notes "$notes"
+            gh release upload "$tag" --repo "$1" "${files[@]}"
+            gh api "repos/$1/releases?per_page=100" | jq -e --arg tag "$tag" \
+              '.[] | select(.tag_name == $tag and .draft)' > assets.json
+            for file in "${files[@]}"; do
+              hash=$(sha256sum "$file" | cut -d' ' -f1)
+              jq -e --arg name "${file##*/}" --arg hash "sha256:$hash" \
+                'any(.assets[]; .name == $name and .digest == $hash)' assets.json
+            done
+          }
+          stage "$PUBLIC_REPOSITORY" "$PUBLIC_TOKEN" main
+          stage "$GITHUB_REPOSITORY" "$OWN_TOKEN" "$GITHUB_SHA"
+          GH_TOKEN="$PUBLIC_TOKEN" gh release edit "$tag" --repo "$PUBLIC_REPOSITORY" --draft=false --latest
+          GH_TOKEN="$OWN_TOKEN" gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
