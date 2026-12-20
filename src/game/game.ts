@@ -64,7 +64,7 @@ import { applyEdits, chunkKey, encodeChunk } from './systems/edits.ts';
 import { CHUNK } from './systems/chunks.ts';
 import { CAM_V, VIEW_ROWS, cameraY, fixedCamY, isTall, type VerticalCam } from './systems/camera.ts';
 import { WorldRenderer, frameKey, type Images } from './systems/render.ts';
-import { sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
+import { galleryVoice, prepareGallery, sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
 import { desktop, isAway } from '../scripts/desktop.ts';
 import { getSettings, onSettingsChange, reducedMotion, shakeAllowed } from '../scripts/settings.ts';
 import { applySettingChange, renderControls, renderPause, renderSettings, type PauseView } from './systems/pause.ts';
@@ -84,7 +84,7 @@ import { LEVELUP_FX } from './data/xp.ts';
 import { OPENING } from './data/opening.ts';
 import { XP_BAR_W } from './systems/hud.ts';
 import { FRAMES } from '../generated/atlas.ts';
-import { CAPES, HERO_CLASSES, CLASS_LEANS, DEFAULT_LOOK, type ClassLean, type HeroLook } from './data/looks.ts';
+import { CAPES, HERO_CLASSES, CLASS_LEANS, DEFAULT_LOOK, type ClassId, type ClassLean, type HeroLook } from './data/looks.ts';
 import { paintHeroAtlas } from './systems/look.ts';
 import { wantMusic } from '../scripts/music/player.ts';
 import { trackFor } from '../scripts/music/score.ts';
@@ -118,7 +118,7 @@ import { setHall } from './combat/vesper.ts';
 import { blow, BOUTS, COLOSSEUM, COL_FLAGS, RINGS, wrathOf } from './data/colosseum.ts';
 import { BOON_RULES, BOONS, type BoonId } from './data/boons.ts';
 import { deal, sumOf, take, thirstOf, withBoons } from './systems/boons.ts';
-import { boonSheet, renderBoons, renderHand, wireBoons } from './systems/boon-ui.ts';
+import { boonSheet, renderBoons, renderGong, renderHand, wireBoons } from './systems/boon-ui.ts';
 import { Gallery } from './world/gallery.ts';
 import { boutLine, Colosseum, fallenText } from './systems/colosseum.ts';
 
@@ -266,7 +266,7 @@ export class Game {
   private ac = new AbortController();
   /** Which panel is open, so M and H can close their own panel again. */
   private counterAt?: {home:Haven; service:Service};
-  private panelKind: 'counter' | 'map' | 'help' | 'content' | 'pause' | 'wardrobe' | 'bag' | 'tree' | 'boons' | null = null;
+  private panelKind: 'counter' | 'map' | 'help' | 'content' | 'pause' | 'wardrobe' | 'bag' | 'tree' | 'boons' | 'gong' | null = null;
   /** A region found on the map (T-091) that no save has carried yet. */
   private mapFound = false;
   /** The skill tree screen's focus, this visit's pending ranks and its note (T-076). */
@@ -343,6 +343,7 @@ export class Game {
       menu: () => this.openPause(),
       map: () => this.openMap(),
       help: () => this.openHelp(),
+      ready: () => this.sayReady(),
     });
     this.hud = new Hud(this.ui.root);
     this.finds = new Finds(this.ui.root,()=>this.reduced);
@@ -1346,8 +1347,9 @@ export class Game {
 
   // ── A beginner's kit and a hand of cards (T-148) ─────────────────────
   /** A visit to the Colosseum: the cards held, skill points given, blade hits since the last drink, graves used this bout. */
-  private trial: { hand: BoonId[]; points: number; hits: number; graves: number; blessing: BlessingId | null } | null = null;
-  private boonStep: 'cards' | 'taking' | 'tree' | null = null;
+  private trial: { hand: BoonId[]; points: number; hits: number; graves: number; blessing: BlessingId | null; look: HeroLook } | null = null;
+  /** `ready` (T-159): the card is taken and the tree closed, and the next champion waits until you say so. */
+  private boonStep: 'cards' | 'taking' | 'tree' | 'ready' | null = null;
   private boonOffer: BoonId[] = [];
   /** Who has chosen, by their place in the room, and how long they have been waited for (s). */
   private readonly boonReady = new Set<number>();
@@ -1356,8 +1358,11 @@ export class Game {
   /** In at the gate, or a new run: nothing but what a beginner has. What is the wanderer's own waits outside, and is what is saved. */
   private trialBegin(): void {
     const blessing = this.trial ? this.trial.blessing : this.blessing;
-    this.saves.lend({ relics: [], tree: { ranks: {}, slots: [null, null], respecs: 0, bonusPoints: [] }, armor: starterArmor(this.heroLook.cls) });
-    this.trial = { hand: [], points: 0, hits: 0, graves: 0, blessing };
+    // The class chosen at the gong for this visit (T-158), in your own face and colours; else your own.
+    const own = this.trial ? this.trial.look : this.heroLook;
+    const cls = this.trialCls ?? own.cls;
+    this.saves.lend({ relics: [], tree: { ranks: {}, slots: [null, null], respecs: 0, bonusPoints: [] }, armor: starterArmor(cls), look: { ...own, cls } });
+    this.trial = { hand: [], points: 0, hits: 0, graves: 0, blessing, look: own };
     this.blessing = null;
     this.combat.ward = 0;
     this.boonStep = null;
@@ -1369,6 +1374,7 @@ export class Game {
     if (!this.trial) return;
     this.blessing = this.trial.blessing;
     this.trial = null;
+    this.trialCls = null;
     this.boonStep = null;
     this.combat.ward = 0;
     this.saves.giveBack();
@@ -1437,12 +1443,19 @@ export class Game {
       this.ui.locked = false;
       this.ui.closePanel();
       this.boonStep = 'tree';
-      this.openTree('One skill point for the boss you felled. Close this when you are ready for the next.');
-      if (this.panelKind !== 'tree') this.boonDone();
+      this.openTree('One skill point for the boss you felled. Close this, and say when you are ready for the next.');
+      if (this.panelKind !== 'tree') this.boonStep = 'ready';
     }, (this.reduced ? 300 : 950) + (got.length > 1 ? 1700 : 0));
   }
 
-  /** Chosen, and the skill tree closed: ready for the next champion. */
+  /** The Ready button, or its key (T-159): only then is the next champion called. */
+  private sayReady(): void {
+    if (this.boonStep !== 'ready' || this.ui.panelOpen) return;
+    sfx('select');
+    this.boonDone();
+  }
+
+  /** Chosen, the skill tree closed and Ready said: the next champion may come. */
   private boonDone(): void {
     this.boonStep = null;
     const slot = this.together?.room.slot ?? 0;
@@ -1488,6 +1501,7 @@ export class Game {
 
   /** Loads what only the Colosseum draws: the vermin, and King Aldric with all that is his. */
   private loadColosseum(): Promise<void> {
+    prepareGallery();
     const image = (url: string) => new Promise<HTMLImageElement>((done, fail) => {
       const img = new Image();
       img.onload = () => done(img);
@@ -1504,6 +1518,43 @@ export class Game {
       this.verminArt = null;
       throw err;
     }));
+  }
+
+  /** The class chosen at the gong for this visit to the Colosseum (T-158); your own when null. */
+  private trialCls: ClassId | null = null;
+  private gongAt: Ent | null = null;
+
+  /** At the gong: the four classes, each as you would look in it. Choosing one strikes it. */
+  private openGong(e: Ent): void {
+    if (this.ui.panelOpen || this.transitioning || !this.trial) return;
+    const own = this.trial.look;
+    this.gongAt = e;
+    this.hold();
+    this.input.uiCapture = true;
+    this.input.clear();
+    this.ui.openPanel(renderGong(HERO_CLASSES, this.heroLook.cls, own.cls), () => this.resume());
+    this.panelKind = 'gong';
+    if (this.art.heroLook)
+      for (const c of this.ui.root.querySelectorAll<HTMLCanvasElement>('[data-gong-pic]')) {
+        const cls = c.dataset.gongPic as ClassId;
+        drawWardrobePreview(c, this.art.heroLook, { ...own, cls }, starterArmor(cls));
+      }
+    sfx('open');
+  }
+
+  /** Fight this run as `cls`: the beginner's kit of that class, and then the gong. */
+  private fightAs(id: string): void {
+    const cls = HERO_CLASSES.find((c) => c.id === id)?.id;
+    const e = this.gongAt;
+    if (!cls || !e || !this.trial) return;
+    this.gongAt = null;
+    this.ui.closePanel();
+    if (this.colosseum.running) return;
+    this.trialCls = cls === this.trial.look.cls ? null : cls;
+    this.trialBegin();
+    this.combat.hp = this.maxHp;
+    if (this.together && !this.together.keeps) this.together.askOrdeal('gong', e.x, e.y);
+    else this.strikeGong();
   }
 
   private strikeGong(): void {
@@ -1565,7 +1616,7 @@ export class Game {
     }
     const first = RINGS[b.ring]!.bouts[0]!.kind === b.kind;
     this.ui.showTitle(b.name, first ? `${RINGS[b.ring]!.name} · ${RINGS[b.ring]!.word}` : boutLine(bout));
-    this.gallery.begin(p.x, this.combat.hp);
+    this.gallery.begin(p.x, this.combat.hp, bout === 0);
     sfx('deepBell');
     this.writeSave();
   }
@@ -1670,13 +1721,15 @@ export class Game {
       this.tellBout = 2;
       tg.sure('bout-is', this.colosseum.bout, this.colosseum.running);
     }
+    const champion = this.colosseum.phase === 'fight' ? this.foes.find(f => f.kind === BOUTS[this.colosseum.bout]?.kind) : undefined;
+    if (champion) {
+      const answer = this.gallery.watch(this.player.x, this.combat.hp, champion.x, champion.hp / champion.maxHp);
+      if (answer) sfx(answer);
+      this.gallery.perform(dt, this.cam.x, this.r.w, galleryVoice);
+    }
     for (const f of this.foes) {
       // A blade reaches whichever of the king's segments is nearest the one who swings it.
       if (f instanceof Centipede) f.near = { x: this.player.x + 5, y: this.player.y + 11 };
-      if (this.colosseum.phase === 'fight' && f.kind === BOUTS[this.colosseum.bout]?.kind) {
-        const answer = this.gallery.watch(this.player.x, this.combat.hp, f.x, f.hp / f.maxHp);
-        if (answer) sfx(answer);
-      }
     }
   }
 
@@ -2144,6 +2197,12 @@ export class Game {
       this.awakenInFeilheim();
       return;
     }
+    // Between two bouts (T-159): Interact says you are ready, as the button does.
+    if (this.boonStep === 'ready' && a === 'interact' && !this.near) {
+      this.input.consume(a);
+      this.sayReady();
+      return;
+    }
     // The Colosseum's death screen (T-152): after a moment to read it, Jump or Interact lets you up. Esc still pauses.
     if (this.fallen && (a === 'interact' || a === 'jump')) {
       this.input.consume(a);
@@ -2224,8 +2283,8 @@ export class Game {
     const land = landOf(e.id);
     if (land) return this.touchWaystone(e, land);
     if (e.id === 'gong') {
-      if (this.together && !this.together.keeps) this.together.askOrdeal(e.id, e.x, e.y);
-      else this.strikeGong();
+      // First who you fight as (T-158), then the gong.
+      if (!this.colosseum.running) this.openGong(e);
       return;
     }
     if (e.id?.startsWith('ordeal-')) {
@@ -2574,7 +2633,8 @@ export class Game {
     this.input.uiCapture = false;
     this.input.clear();
     if (!document.hidden) this.loop.start();
-    if (chosen) this.boonDone();
+    // The next champion does not come by itself (T-159): you say when.
+    if (chosen) this.boonStep = 'ready';
   }
 
   /** Esc and the Menu button (T-009). Not over another panel, during the portal transition or during the defeat sequence. */
@@ -2824,6 +2884,11 @@ export class Game {
   private onPanelClick(e: MouseEvent): void {
     const t = e.target as HTMLElement;
     if (this.panelKind === 'boons') return this.takeBoon(t.closest<HTMLElement>('[data-boon]')?.dataset.boon ?? '');
+    if (this.panelKind === 'gong') {
+      const cls = t.closest<HTMLElement>('[data-class]')?.dataset.class;
+      if (cls) this.fightAs(cls);
+      return;
+    }
     if (this.panelKind === 'counter' && this.counterAt) {
       const {home,service} = this.counterAt;
       if (t.closest('[data-atlas]')) return this.openMap();
@@ -3994,6 +4059,8 @@ export class Game {
       }
     } else if (this.defeatSeq?.skippable && !this.ui.busy && this.defeatSeq.stage !== 'done') {
       hint = `${skipName(this.promptDevice)} — Skip memory sequence`;
+    } else if (this.boonStep === 'ready') {
+      hint = `${actName(this.promptDevice)} — Ready for the next champion`;
     } else if (this.mayRise() && !this.ui.busy) {
       // On touch the Jump pad says it: a tap on the picture does nothing.
       hint = `${this.promptDevice === 'touch' ? 'Jump' : skipName(this.promptDevice)} — Rise`;
@@ -4010,6 +4077,7 @@ export class Game {
     // Nothing to tear free from under the death screen (T-152).
     const ail = hint || this.fallen ? undefined : this.ails.list[0]?.[0];
     if (ail) hint = `${AILS[ail].name}${ail === 'web' || ail === 'mire' || ail === 'chill' ? ' · dash to tear free' : ''}`;
+    this.ui.setReady(this.boonStep === 'ready' && !this.ui.panelOpen);
     this.ui.setHint(hint);
 
     // Player control
