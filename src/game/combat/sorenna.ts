@@ -196,7 +196,8 @@ export class Sorenna extends Foe {
       case 'seek': {
         this.facing = dx < 0 ? -1 : 1;
         const far = Math.abs(dx) > D.keep;
-        if (far && this.t < D.seek) this.step(this.facing * D.stride * dt);
+        if (this.pursuit) this.step(this.pursuit.velocity(this, dx, dt, w) * dt);
+        else if (far && this.t < D.seek) this.step(this.facing * D.stride * dt);
         if ((!far || this.t >= D.seek) && this.unhurried) this.begin(this.next(), px, w);
         break;
       }
