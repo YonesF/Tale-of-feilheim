@@ -152,10 +152,14 @@ export class Vermin extends Rotten {
   protected to = 0;
   protected awake = false;
   private skit = 0;
+  private climb = 0;
+  private bank = 0;
+  private twitch = 0;
+  private scratch = 0;
   /** Its last move was the leap, so next it comes on its legs; whether it runs now, how far (px), and the rest it owes (s) (T-150). */
   private sprang = false;
   private chained = 0;
-  private going = false;
+  protected going = false;
   private ran = 0;
   private owed = 0;
   /** The level its leap began on (T-153): the cricket lands on the ledge you stand on, and the mark is there from the start. */
@@ -188,13 +192,14 @@ export class Vermin extends Rotten {
   hurtbox(): Box | null {
     const d = VERMIN[this.kind];
     // High on her thread the spider is out of reach.
-    if (this.dead || !this.awake || (this.state === 'go' && d.go.arc > 200)) return null;
+    if (this.dead || !this.awake || (this.state === 'go' && this.kind === 'spider')) return null;
     return { x: this.x - d.width / 2, y: this.y - this.lift() - d.height, w: d.width, h: d.height };
   }
   /** How far off the floor it is (px): a leap's arc, the fly's hover. */
   protected lift(): number {
     const { go } = VERMIN[this.kind];
-    const hover = this.kind === 'fly' && !this.dead ? 8 + Math.sin(this.t * 4) * 4 : 0;
+    if (this.kind === 'spider' && this.state === 'go') return this.climb;
+    const hover = this.kind === 'fly' && !this.dead ? 8 + Math.sin(this.t * 4) * 4 + (this.state === 'cast' && this.going ? 10 * (1 - Math.cos(this.t * 8)) : 0) : 0;
     if (this.state !== 'go' || !go.arc) return hover;
     const k = Math.min(1, this.t / go.time);
     // Its feet are already counted where it will land; the picture comes over from where it sprang.
@@ -230,6 +235,8 @@ export class Vermin extends Rotten {
     if (!this.awake) return;
     const d = VERMIN[this.kind];
     const aim = w.player.x + w.player.w / 2;
+    this.twitch = Math.max(0, this.twitch - dt);
+    this.scratch = Math.max(0, this.scratch - dt);
     const next = d.rage[this.rage];
     if (next !== undefined && this.hp <= this.maxHp * next && this.grounded) {
       this.rage++;
@@ -249,6 +256,9 @@ export class Vermin extends Rotten {
         return;
       case 'cast':
         this.beat(w);
+        // Art calls already own their world coordinates. Leave the casting pose after release,
+        // but never move a marked landing or cut into the punishable rest.
+        if (!this.marks.length && this.t > 0.32 && this.pursuit) this.scurry(dt, w, aim);
         if (this.t >= this.length) {
           // One upon another, as many as the ring's wrath asks.
           const chain = this.marks.length ? 0 : pressOf(this.wrath).chain;
@@ -260,6 +270,7 @@ export class Vermin extends Rotten {
             return this.attack(w, aim);
           }
           this.chained = 0;
+          this.going = false;
           this.set('recover');
         }
         return;
@@ -287,20 +298,42 @@ export class Vermin extends Rotten {
     }
   }
 
-  /** On its legs, straight at you, and then a volley from close by. */
+  private scurry(dt: number, w: World, aim: number): void {
+    const vx = this.pursuit!.velocity(this, aim - this.x, dt, w);
+    const next = this.x + vx * dt;
+    const way = Math.sign(vx);
+    this.going = Math.abs(vx) > 4 && w.groundAt(next, this.y + 2);
+    if (!this.going) return;
+    if (way !== this.facing && !this.twitch) {
+      this.twitch = w.reduced ? 0 : 0.14;
+      if (!this.scratch) w.sfx(this.kind === 'fly' ? 'buzz' : this.kind === 'maggot' ? 'squelch' : 'mandible');
+      this.scratch = 0.38;
+    }
+    this.facing = way;
+    this.ran += Math.abs(next - this.x);
+    this.x = next;
+    if (!this.scratch && this.kind !== 'fly') {
+      this.scratch = this.kind === 'maggot' ? 0.68 : 0.31;
+      w.sfx(this.kind === 'maggot' ? 'squelch' : 'skitter');
+    }
+  }
+
+  /** On its legs, then a volley from close by. */
   private hunt(dt: number, w: World, aim: number): void {
     const g = gaitOf(this.kind)!;
     const [l, r] = this.ring as [number, number];
     const half = TIMING.margin + VERMIN[this.kind].width / 2;
     this.facing = aim < this.x ? -1 : 1;
-    const step = (g.speed + g.rage * this.rage) * dt;
+    const vx = this.pursuit?.velocity(this, aim - this.x, dt, w);
+    if (vx) this.facing = Math.sign(vx);
+    const step = (vx === undefined ? g.speed + g.rage * this.rage : Math.abs(vx)) * dt;
     const to = Math.max(l + half, Math.min(r - half, this.x + this.facing * step));
     // Up on a ledge it cannot run after you: it leaps again (T-153).
     if (onLedge(w, this.x, this.y) && (!w.groundAt(to, this.y + 2) || Math.abs(w.player.y + w.player.h - this.y) > LEAP.level)) {
       if (this.t >= this.owed && this.arts!.clearFor(this)) this.setOff(w, aim);
       return;
     }
-    this.going = chases(g, Math.abs(aim - this.x), this.going) && Math.abs(to - this.x) > step * 0.5;
+    this.going = (vx === undefined ? chases(g, Math.abs(aim - this.x), this.going) : !!vx) && Math.abs(to - this.x) > step * 0.5;
     if (this.going) {
       this.x = to;
       footfall(w, g, this.ran, this.ran + step, this.x, this.y, this.facing);
@@ -325,6 +358,7 @@ export class Vermin extends Rotten {
     const s = this.turn % 2 && this.kind === 'fly' ? -side : side;
     const land = d.go.doom ? aim : aim + s * d.stand;
     this.sprang = true;
+    this.going = false;
     this.from = this.x;
     this.to = Math.max(l + TIMING.margin + d.width / 2, Math.min(r - TIMING.margin - d.width / 2, land));
     if (!d.go.arc) this.to = this.x + Math.sign(this.to - this.x) * Math.min(84 + this.rage * 24, Math.abs(this.to - this.x));
@@ -340,21 +374,44 @@ export class Vermin extends Rotten {
     if (d.go.doom) this.open([{ rot: d.go.doom, x: this.to, delay: 0, dir: 1 }], d.go.time);
     else this.marks = [];
     this.set('go');
-    w.sfx(this.kind === 'maggot' ? 'squelch' : this.kind === 'fly' ? 'buzz' : 'skitter');
+    w.sfx(this.kind === 'maggot' ? 'squelch' : this.kind === 'fly' ? 'buzz' : this.kind === 'spider' ? 'shriek' : 'skitter');
   }
 
   private travel(w: World, aim: number): void {
     const d = VERMIN[this.kind];
     const k = Math.min(1, this.t / d.go.time);
+    const before = this.x;
     // The maggot hauls itself in three heaves; the rest go smoothly.
     const u = d.go.arc ? k : (Math.floor(k * 3) + Math.min(1, ((k * 3) % 1) * 1.8)) / 3;
     this.x = this.from + (this.to - this.from) * Math.min(1, u);
+    if (this.kind === 'spider') {
+      const [l, r] = this.ring as [number, number];
+      const side = this.from < (l + r) / 2 ? -1 : 1;
+      const wall = side < 0 ? l + 34 : r - 34;
+      const rise = Math.min(1, Math.max(0, (k - 0.21) / 0.21));
+      const across = Math.min(1, Math.max(0, (k - 0.44) / 0.36));
+      const drop = Math.max(0, (k - 0.8) / 0.2);
+      this.x = this.from + (wall - this.from) * Math.min(1, k / 0.26) + (this.to - wall) * across;
+      const high = d.go.arc * (rise - drop * drop);
+      this.ran += Math.abs(high - this.climb) + Math.abs(this.x - before);
+      this.climb = high;
+      const ontoWall = Math.min(1, Math.max(0, (k - 0.23) / 0.12));
+      const ontoWeb = Math.min(1, Math.max(0, (k - 0.40) / 0.12));
+      this.bank = -side * Math.PI / 2 * (ontoWall + ontoWeb) * Math.max(0, 1 - drop * 2);
+      this.facing = side;
+    } else if (this.kind === 'fly') {
+      const [l, r] = this.ring as [number, number];
+      const swoop = Math.sin(k * Math.PI * 2) * 56;
+      this.x = Math.max(l + 36, Math.min(r - 36, this.x + swoop));
+      if (Math.abs(this.x - before) > 0.1) this.facing = Math.sign(this.x - before);
+    }
     if (Math.floor(this.t * 5) !== this.skit) {
       this.skit = Math.floor(this.t * 5);
       if (this.kind === 'spider') w.sfx('skitter');
     }
     if (k < 1) return;
     this.x = this.to;
+    this.climb = this.bank = 0;
     this.facing = aim < this.x ? -1 : 1;
     if (d.go.doom) {
       // It lands as the blow: the mark was shown for the whole of the leap.
@@ -365,6 +422,7 @@ export class Vermin extends Rotten {
 
   protected attack(w: World, aim: number): void {
     this.sprang = false;
+    this.going = false;
     this.facing = aim < this.x ? -1 : 1;
     this.turn++;
     this.marks = [];
@@ -383,6 +441,7 @@ export class Vermin extends Rotten {
 
   private frame(time: number): number {
     const P = SHEET.pose;
+    if (this.state === 'cast' && this.going && !this.dead) return P.go[0] + Math.floor(this.ran / 7) % P.go[1];
     const step = (p: readonly number[], u: number) => p[0]! + Math.max(0, Math.min(p[1]! - 1, Math.floor(u * p[1]!)));
     if (this.dead) return step(P.death, this.t / (TIMING.death * 0.8));
     switch (this.state) {
@@ -421,11 +480,20 @@ export class Vermin extends Rotten {
       const f = this.frame(time);
       g.save();
       g.translate(X, Y);
+      const climbing = this.kind === 'spider' && this.state === 'go';
+      const moving = (this.state === 'hunt' || this.state === 'cast') && this.going && !this.dead;
+      if (climbing) {
+        g.translate(0, -31);
+        g.rotate(this.bank);
+        g.translate(0, 31);
+      } else if (moving && this.twitch) {
+        g.scale(1 + this.twitch * 0.42, 1 - this.twitch * 0.67);
+      }
       g.scale(this.facing, 1);
       if (this.flash > 0) g.globalAlpha = 0.6;
       if (this.dead && this.t > TIMING.death - 0.5) g.globalAlpha = Math.max(0, (TIMING.death - this.t) / 0.5);
       const gait = gaitOf(this.kind);
-      if (this.state === 'hunt' && this.going && gait && runs) g.drawImage(runs, runFrame(gait, this.ran) * C.w, gait.row * C.h, C.w, C.h, -C.x, -C.y, C.w, C.h);
+      if ((moving || (climbing && this.t < VERMIN.spider.go.time * 0.8)) && gait && runs) g.drawImage(runs, runFrame(gait, this.ran) * C.w, gait.row * C.h, C.w, C.h, -C.x, -C.y, C.w, C.h);
       else g.drawImage(bodies, (f % C.cols) * C.w, (VERMIN[this.kind].row * 2 + Math.floor(f / C.cols)) * C.h, C.w, C.h, -C.x, -C.y, C.w, C.h);
       g.restore();
     }
@@ -612,6 +680,10 @@ export class Centipede extends Vermin {
       this.follow(head, floor);
       return;
     }
+    if (!this.dead && this.state === 'cast' && this.going) {
+      this.follow([this.x, floor - 6 - Math.sin(this.t * 18) * 5], floor);
+      return;
+    }
     // At rest he stands: hood and belly upright, swaying like something smelling the air, and the rest of him behind.
     const up = this.dead ? 0.12 : this.state === 'dormant' ? 0.3 : this.state === 'rear' ? 1.1 : this.state === 'cast' ? 0.86 : 1;
     const [l, r] = (this.ring[1] ? this.ring : [this.x - 400, this.x + 400]) as [number, number];
@@ -679,7 +751,7 @@ export class Centipede extends Vermin {
       g.clip();
       if (this.dead && this.t > TIMING.death - 0.6) g.globalAlpha = Math.max(0, (TIMING.death - this.t) / 0.6);
       else if (this.flash > 0) g.globalAlpha = 0.7;
-      const pace = this.state === 'rush' ? 26 : this.state === 'leap' ? 20 : 8;
+      const pace = this.state === 'rush' || (this.state === 'cast' && this.going) ? 26 : this.state === 'leap' ? 20 : 8;
       // His belly comes unstitched when he means it, and stays so from his second rage.
       const open = !this.dead && (this.rage > 1 || ['tell', 'cast', 'rear', 'rush', 'leap', 'roar'].includes(this.state));
       for (let i = KING.segments - 1; i >= 0; i--) {
