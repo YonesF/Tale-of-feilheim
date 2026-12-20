@@ -120,6 +120,7 @@ import { blow, BOUTS, COLOSSEUM, COL_FLAGS, RINGS, wrathOf } from './data/coloss
 import { BOON_RULES, BOONS, type BoonId } from './data/boons.ts';
 import { deal, sumOf, take, thirstOf, withBoons } from './systems/boons.ts';
 import { boonSheet, renderBoons, renderGong, renderHand, wireBoons } from './systems/boon-ui.ts';
+import { captureFall } from './world/falls.ts';
 import { entrances } from './world/entrances.ts';
 import { Gallery } from './world/gallery.ts';
 import { boutLine, Colosseum, fallenText } from './systems/colosseum.ts';
@@ -1641,12 +1642,15 @@ export class Game {
 
   private boutWon(bout: number, souls: number, last: boolean): void {
     this.revive();
-    this.gallery.react('victory', this.player.x);
+    const kind = BOUTS[bout]!.kind;
+    const boss = this.foes.find(f => f.kind === kind);
+    this.auBarks = [];
+    this.gallery.celebrate(captureFall(this.r, kind, boss, this.player.x, COLOSSEUM.floor * T, this.time));
     souls = Math.round(souls * (1 + (this.trial ? sumOf(this.trial.hand, 'souls') : 0) / 100));
     this.hud.hideBoss();
     sfx('cheer');
     sfx('heal');
-    this.later(() => sfx('cheer'), 700);
+    galleryVoice('roar', .155, 0);
     this.save.progress.flags[COL_FLAGS.bout + bout] = true;
     this.loot.hoard(this.player.x, this.player.y, souls);
     const p = this.player;
@@ -1661,7 +1665,7 @@ export class Game {
 
   private boutOver(bout: number): void {
     this.hud.hideBoss();
-    if (this.gallery.entrance) this.gallery.react('quiet', 0);
+    if (this.gallery.entrance || this.gallery.fall) this.gallery.react('quiet', 0);
     if (this.combat.dying) this.gallery.react('mourning', this.player.x);
     this.auBeams = [];
     this.auRunes = [];
@@ -1723,6 +1727,15 @@ export class Game {
     const entrance = this.gallery.entrance;
     const before = this.gallery.age;
     this.gallery.tick(dt);
+    const fall = this.gallery.fall;
+    if (fall) {
+      this.gallery.ovation(before, galleryVoice);
+      if (before < fall.impact && this.gallery.age >= fall.impact) {
+        sfx(fall.cue);
+        sfx('galleryClap');
+        if (!this.reduced) this.feel.shake(.34);
+      }
+    }
     if (entrance) {
       if (before < .32 && this.gallery.age >= .32) sfx(entrance.cue);
       if (before < entrance.impact && this.gallery.age >= entrance.impact) sfx(entrance.answer);
@@ -1730,7 +1743,7 @@ export class Game {
     const tg = this.together;
     if (this.colosseum.phase === 'choice') this.boonT += dt;
     if (!tg || tg.keeps) this.colosseum.update(dt);
-    else if (this.colosseum.running && !this.gallery.entrance) {
+    else if (this.colosseum.running && !this.gallery.entrance && !fall) {
       const boss = this.foes.find((f) => f.kind === BOUTS[this.colosseum.bout]!.kind);
       if (boss) this.boutBar(this.colosseum.bout, boss.hp / boss.maxHp);
     }
@@ -4279,9 +4292,14 @@ export class Game {
     // Mouse aiming must not pan the camera and move the player under the cursor.
     const ahead = aim ? move : this.pc.facing;
     if (ahead) this.look += (ahead * 24 - this.look) * Math.min(1, dt * 3);
-    const target = this.gallery.entrance ? this.entranceCamera() : p.x + p.w / 2 - this.r.w / 2 + this.look;
+    const fall = this.gallery.fall;
+    const focus = fall && !this.reduced && this.gallery.age < fall.impact + .85;
+    const centre = p.x + p.w / 2;
+    const target = this.gallery.entrance ? this.entranceCamera() :
+      focus ? Math.max(fall.x - this.r.w + 84, Math.min(fall.x - 84, (centre + fall.x - this.r.w) / 2)) :
+      centre - this.r.w / 2 + this.look;
     const bounded = this.clampCam(target);
-    this.camFollows = !this.gallery.entrance && bounded === target;
+    this.camFollows = !focus && !this.gallery.entrance && bounded === target;
     this.cam.x += (bounded - this.cam.x) * Math.min(1, dt * 7);
     this.cam.y = this.frameCamY(false, dt);
     if (this.area.outdoor) this.ui.setMinimapPlayer((p.x + p.w / 2) / T);
