@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-20 · The hunt in the ring (T-162)
+
+- All 25 champions now pursue, turn and reposition in the Colosseum. The Widow climbs the wall and runs across her web, the King crawls on his belly between volleys, and the vermin give themselves away by sound.
+
+## 2026-12-20 · Champion entrances (T-161)
+
+- All 25 Colosseum champions have their own entrance, sound cue and reception from the stands. Both fighters wait for the opening bell.
+
 ## 2026-12-20 · The last stretch in the Colosseum (T-160)
 
 - The crowd cheers louder and stamps faster as a champion weakens. Watch for a skeleton tossing its skull or laughing so hard its teeth chatter. Different spectators get the part each run.
