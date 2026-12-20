@@ -229,6 +229,10 @@ await together(N, async (games) => {
   }
   await until(pair[0], `g.together.keeps && g.together.company.length === 1`, 'the first in keeps the sand');
   await on(pair[1], `g.interact(g.ents.find((e) => e.id === 'gong'))`);
+  // The gong first asks which class to fight as (T-158): the guest takes the Bulwark's, for this run only.
+  await until(pair[1], `document.querySelectorAll('[data-gong] [data-class]').length === 4`, 'the gong asks who steps onto the sand');
+  await on(pair[1], `document.querySelector('[data-class="bulwark"]').click()`);
+  await until(pair[1], `g.heroLook.cls === 'bulwark' && g.trial.look.cls !== 'bulwark'`, 'the guest fights as a Bulwark, and is still their own outside');
   for (const s of pair) await until(s, `g.colosseum.running && g.foes.some((f) => f.kind === 'ghoul-warden')`, 'the first champion stands before both');
   await until(pair[0], `g.colosseum.phase === 'fight'`, 'the fight begins');
   must((await on<number>(pair[0], `return g.foes.find((f) => f.kind === 'pit').depth`)) === 1, 'the pit is deeper for two');
@@ -250,6 +254,10 @@ await together(N, async (games) => {
     await on(s, `g.takeBoon(g.boonOffer[${i}])`);
     await until(s, `g.boonStep === 'tree' && g.points >= 1`, 'a skill point follows the card', 10_000);
     await on(s, `g.ui.closePanel()`);
+    // The next champion waits for the Ready button (T-159).
+    await until(s, `g.boonStep === 'ready' && !document.querySelector('.g-ready').hidden`, 'the Ready button shows', 10_000);
+    await on(s, `document.querySelector('.g-ready').click()`);
+    await until(s, `g.boonStep === null`, 'ready is said', 10_000);
   };
   await choose(pair[1], 0);
   await sleep(1200);
