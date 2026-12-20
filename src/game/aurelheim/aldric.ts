@@ -270,7 +270,8 @@ export class KingAldric extends Foe implements Climber {
       case 'idle':
         this.facing = dx >= 0 ? 1 : -1;
         // He does not wait for you between two blows (T-150).
-        if (w.playerActive && Math.abs(dx) > ALDRIC.walk.stopRange) vx = this.facing * (crimson ? ALDRIC.walk.speedP2 : ALDRIC.walk.speedP1) * haste;
+        if (this.pursuit) vx = this.pursuit.velocity(this, dx, dt, w);
+        else if (w.playerActive && Math.abs(dx) > ALDRIC.walk.stopRange) vx = this.facing * (crimson ? ALDRIC.walk.speedP2 : ALDRIC.walk.speedP1) * haste;
         if (this.t > ALDRIC.idleDuration * tempo && w.playerActive) this.choose(w);
         break;
       case 'walk':
