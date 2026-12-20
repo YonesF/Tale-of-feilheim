@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-20 · Releases move to a public repository of their own (T-164, D-136)
+
+- The Windows game now downloads and updates from `YonesF/YonesF-Tale-of-feilheim-releases`, which holds releases and no source. The source repository can then be made private.
+- Games installed earlier still ask the old address; each release is published there too, and the first one carries the new address.
+
 ## 2026-12-20 · The fall of a champion (T-163)
 
 - Each of the 25 Colosseum champions now dies in its own way, with its own sound: the Briar Maw collapses into thorns, the Devoured God tears open, King Aldric leaves only his crown.
