@@ -16,6 +16,9 @@ Everyone enters [the Colosseum](T-146-colosseum.md) as a beginner and is made by
 
 There is no second gong any more: a run always starts at the first bout.
 
+- Since T-159 the next boss waits until you press the red Ready button (or Interact) after the card and the skill tree; online it still comes after the keeper’s patience.
+- Since T-158 the gong asks which class you fight the run as. The class is lent with the kit (`SaveManager.lend`), so your own is what is saved and what you have again at the gate.
+
 ## The deck
 
 24 cards, six to a suit (`data/boons.ts`): **Might** (damage), **Life** (hearts and protection), **Haste** (speed, dash and
