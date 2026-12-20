@@ -173,3 +173,9 @@ audience still. No network event, save field or gameplay random draw is involved
 
 Not checked: whether a person finds it fair (the pit and a champion striking together are not covered by the fairness
 test), and how the songs and the centipede's feet sound.
+
+## The fall of a champion (T-163)
+
+When a champion falls it is no longer simply gone. `world/falls.ts` keeps, for each of the 25, the moment its body breaks, how high above its feet, and the sound of it (`endings`), and draws the fall from a picture taken of the champion at the last blow, so a guest who has lost the foe still sees it. The camera holds both fighters until a little after the break. The braziers catch one after another outward from the blow, and the crowd answers once from each bank (`Gallery.celebrate`, `ovation`), then quiets before the cards. King Aldric leaves his crown.
+
+Checked: `tests/falls.test.ts` (25 distinct falls; the ovation’s order and end), all 25 falls played in the running game without an error, and the run goes on to the cards after each. Not checked: how it sounds. Under reduced motion there is no fall animation.
