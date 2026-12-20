@@ -52,7 +52,7 @@ export class GameUI {
   private panelClose: (() => void) | null = null;
   private hintText = '';
 
-  constructor(stage: HTMLElement, input: Input, signal: AbortSignal, handlers: { menu: () => void; map: () => void; help: () => void }) {
+  constructor(stage: HTMLElement, input: Input, signal: AbortSignal, handlers: { menu: () => void; map: () => void; help: () => void; ready?: () => void }) {
     const root = document.createElement('div');
     root.className = 'g-root';
     root.innerHTML = `
@@ -84,6 +84,7 @@ export class GameUI {
       </div>
       <div class="g-title" aria-live="polite"></div>
       <p class="g-hint" aria-live="polite"></p>
+      <button type="button" class="btn btn--primary g-ready" data-g="ready" hidden>Ready</button>
       <div class="g-notice" data-g-notice role="status" aria-live="polite" hidden>
         <span class="g-notice-text"></span>
         <button type="button" class="btn btn--sm btn--icon g-notice-close" data-g="notice-close" aria-label="Dismiss notice">${icon('close')}</button>
@@ -152,6 +153,7 @@ export class GameUI {
         if (what === 'menu') handlers.menu();
         else if (what === 'map') handlers.map();
         else if (what === 'help') handlers.help();
+        else if (what === 'ready') handlers.ready?.();
         else if (what === 'close') this.closePanel();
         else if (what === 'notice-close') this.hideNotice();
       },
@@ -256,6 +258,12 @@ export class GameUI {
     this.root.classList.toggle('is-aurelheim', realm === 'aurelheim');
     const kicker = this.root.querySelector<HTMLElement>('.g-area-kicker');
     if (kicker) kicker.textContent = realm === 'aurelheim' ? 'Realm IV · Aurelheim' : realm === 'stjernheim' ? 'Realm III · Stjernheim' : realm === 'vesper' ? 'Realm II · Vesperfen' : 'Realm I · Feilheim';
+  }
+
+  /** The Ready button between two bouts of the Colosseum (T-159): there while you look about, gone when you press it. */
+  setReady(on: boolean): void {
+    const b = this.root.querySelector<HTMLElement>('.g-ready')!;
+    if (b.hidden === on) b.hidden = !on;
   }
 
   setHint(text: string | null): void {
