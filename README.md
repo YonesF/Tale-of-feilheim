@@ -30,7 +30,7 @@ needed, because browsers do not run module scripts from `file://`).
 
 ## Windows downloads
 
-[Download the latest Windows ZIP](https://github.com/YonesF/Tale-of-feilheim/releases/latest)
+[Download the latest Windows ZIP](https://github.com/YonesF/YonesF-Tale-of-feilheim-releases/releases/latest)
 and extract it before playing. From 0.1.5 the original shortcut installs signed
 game and Electron updates on launch. Players on earlier versions need the ZIP
 once to enable runtime upgrades. Pushes to `main` automatically build, test,
