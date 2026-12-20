@@ -107,6 +107,7 @@ import { Together, touches, type Other, type Shot } from './net/together.ts';
 import { drawOther, TINTS } from './net/others.ts';
 import { inTest } from './net/places.ts';
 import type { Room } from './net/room.ts';
+import { Pursuit } from './combat/pursuit.ts';
 import { VERMIN_FOES, setVerminArt, Centipede, type Pit } from './combat/vermin.ts';
 import { floorOf, type ArtCall } from './combat/arts.ts';
 import { KITS } from './combat/kits.ts';
@@ -119,6 +120,7 @@ import { blow, BOUTS, COLOSSEUM, COL_FLAGS, RINGS, wrathOf } from './data/coloss
 import { BOON_RULES, BOONS, type BoonId } from './data/boons.ts';
 import { deal, sumOf, take, thirstOf, withBoons } from './systems/boons.ts';
 import { boonSheet, renderBoons, renderGong, renderHand, wireBoons } from './systems/boon-ui.ts';
+import { entrances } from './world/entrances.ts';
 import { Gallery } from './world/gallery.ts';
 import { boutLine, Colosseum, fallenText } from './systems/colosseum.ts';
 
@@ -1312,7 +1314,6 @@ export class Game {
       this.foes = [];
     },
     rouse: (boss) => {
-      sfx('cheer');
       (boss as unknown as { wake?(w: World): void }).wake?.(this.api);
     },
     fade: (fn) => {
@@ -1579,6 +1580,7 @@ export class Game {
     this.bossArena.clearBossAndShocks();
     boss.facing = -1;
     boss.wrath = wrathOf(bout);
+    boss.pursuit = new Pursuit(kind, T);
     if ('loose' in boss) boss.loose = true;
     if (kind === 'aldric') {
       const king = boss as KingAldric;
@@ -1616,7 +1618,9 @@ export class Game {
     }
     const first = RINGS[b.ring]!.bouts[0]!.kind === b.kind;
     this.ui.showTitle(b.name, first ? `${RINGS[b.ring]!.name} · ${RINGS[b.ring]!.word}` : boutLine(bout));
-    this.gallery.begin(p.x, this.combat.hp, bout === 0);
+    this.gallery.begin(p.x, this.combat.hp, bout === 0, entrances.find(e => e.kind === b.kind));
+    // Establish the two-shot under the existing fade, including on a narrow screen.
+    this.prev.cam = this.cam.x = this.entranceCamera();
     sfx('deepBell');
     this.writeSave();
   }
@@ -1657,6 +1661,7 @@ export class Game {
 
   private boutOver(bout: number): void {
     this.hud.hideBoss();
+    if (this.gallery.entrance) this.gallery.react('quiet', 0);
     if (this.combat.dying) this.gallery.react('mourning', this.player.x);
     this.auBeams = [];
     this.auRunes = [];
@@ -1707,13 +1712,25 @@ export class Game {
     this.enter(this.checkpoint.area, this.checkpoint.spawn, true, true);
   }
 
+  private entranceCamera(): number {
+    const right = COLOSSEUM.them * T;
+    const midpoint = (this.player.x + right) / 2;
+    return this.clampCam(Math.max(midpoint - this.r.w / 2, right + 62 - this.r.w));
+  }
+
   private updateColosseum(dt: number): void {
     if (this.area.id !== 'colosseum') return;
+    const entrance = this.gallery.entrance;
+    const before = this.gallery.age;
     this.gallery.tick(dt);
+    if (entrance) {
+      if (before < .32 && this.gallery.age >= .32) sfx(entrance.cue);
+      if (before < entrance.impact && this.gallery.age >= entrance.impact) sfx(entrance.answer);
+    }
     const tg = this.together;
     if (this.colosseum.phase === 'choice') this.boonT += dt;
     if (!tg || tg.keeps) this.colosseum.update(dt);
-    else if (this.colosseum.running) {
+    else if (this.colosseum.running && !this.gallery.entrance) {
       const boss = this.foes.find((f) => f.kind === BOUTS[this.colosseum.bout]!.kind);
       if (boss) this.boutBar(this.colosseum.bout, boss.hp / boss.maxHp);
     }
@@ -1721,7 +1738,7 @@ export class Game {
       this.tellBout = 2;
       tg.sure('bout-is', this.colosseum.bout, this.colosseum.running);
     }
-    const champion = this.colosseum.phase === 'fight' ? this.foes.find(f => f.kind === BOUTS[this.colosseum.bout]?.kind) : undefined;
+    const champion = !this.gallery.entrance && this.colosseum.phase === 'fight' ? this.foes.find(f => f.kind === BOUTS[this.colosseum.bout]?.kind) : undefined;
     if (champion) {
       const answer = this.gallery.watch(this.player.x, this.combat.hp, champion.x, champion.hp / champion.maxHp);
       if (answer) sfx(answer);
@@ -4018,6 +4035,7 @@ export class Game {
     this.pc.tickTimers(sdt);
 
     const locked =
+      Boolean(this.gallery.entrance) ||
       this.ui.busy ||
       this.fade.dir > 0 ||
       this.sitting ||
@@ -4171,11 +4189,11 @@ export class Game {
     const worn = this.ails.update(sdt);
     for (let i = 0; i < worn; i++) this.combat.wither();
     if (this.pc.dash) this.ails.dashed();
-    if (tg && !tg.keeps) {
+    if (tg && !tg.keeps && !this.gallery.entrance) {
       for (const f of this.foes)
         if (f.stunT <= 0 && !f.dead && (Math.abs(f.x - p.x) < 420 || this.area.id === 'colosseum') && touches(f, this.combat.hurtBox())) this.combat.hurtPlayer(this.harm(f), f.x);
     }
-    for (const f of tg && !tg.keeps ? [] : this.foes) {
+    for (const f of this.gallery.entrance || (tg && !tg.keeps) ? [] : this.foes) {
       // Only foes near the screen think; active bosses always do once awake.
       const far = (f.x < awakeL || f.x > awakeR || (tall && (f.y < awakeT || f.y > awakeB))) && !tg?.near(f) && this.area.id !== 'colosseum';
       if (far && !(f.isBoss && this.bossArena.arena === 'fight')) continue;
@@ -4261,9 +4279,9 @@ export class Game {
     // Mouse aiming must not pan the camera and move the player under the cursor.
     const ahead = aim ? move : this.pc.facing;
     if (ahead) this.look += (ahead * 24 - this.look) * Math.min(1, dt * 3);
-    const target = p.x + p.w / 2 - this.r.w / 2 + this.look;
+    const target = this.gallery.entrance ? this.entranceCamera() : p.x + p.w / 2 - this.r.w / 2 + this.look;
     const bounded = this.clampCam(target);
-    this.camFollows = bounded === target;
+    this.camFollows = !this.gallery.entrance && bounded === target;
     this.cam.x += (bounded - this.cam.x) * Math.min(1, dt * 7);
     this.cam.y = this.frameCamY(false, dt);
     if (this.area.outdoor) this.ui.setMinimapPlayer((p.x + p.w / 2) / T);
