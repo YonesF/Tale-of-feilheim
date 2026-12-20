@@ -28,8 +28,8 @@ test('first launch installs a newer signed game, available immediately and offli
   const game = await selectGame({ ...opts, get(url: string) { urls.push(url); return release()(url); } });
   assert.equal(readFileSync(join(game, 'bundle/run.js'), 'utf8'), 'menu');
   assert.deepEqual(urls, [
-    'https://github.com/YonesF/Tale-of-feilheim/releases/latest/download/feilheim-update.json',
-    'https://github.com/YonesF/Tale-of-feilheim/releases/download/v0.1.10/feilheim-0.1.10.bin',
+    'https://github.com/YonesF/YonesF-Tale-of-feilheim-releases/releases/latest/download/feilheim-update.json',
+    'https://github.com/YonesF/YonesF-Tale-of-feilheim-releases/releases/download/v0.1.10/feilheim-0.1.10.bin',
   ]);
   assert.equal(await selectGame({ ...opts, get() { throw Error('offline'); } }), game);
   assert.equal(await selectGame({ ...opts, get: release('0.1.8') }), game);
