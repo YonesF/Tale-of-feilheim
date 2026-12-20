@@ -4,6 +4,7 @@
  * master → music, effects and ambience buses. Master 0 is mute.
  */
 import { getSettings, LEGACY_SOUND_KEY, onSettingsChange, updateSettings, type VolumeChannel } from './settings.ts';
+import { GALLERY_RATE, gallerySample, type Voice } from './gallery-sound.ts';
 import { store } from './storage.ts';
 
 export type Sfx =
@@ -213,6 +214,39 @@ function noise(dur: number, vol: number, filter: BiquadFilterType, freq: number,
   src.connect(f).connect(g).connect(buses.effects);
   src.start(t, Math.random() * 0.5);
   src.stop(t + dur + 0.02);
+}
+
+// No looping sources. The fight simulation supplies one beat at a time.
+const crowdBuffers = new Map<Voice, AudioBuffer>();
+function crowdBuffer(context:AudioContext, voice:Voice): AudioBuffer {
+  let buffer = crowdBuffers.get(voice);
+  if (!buffer) {
+    const samples = gallerySample(voice);
+    buffer = context.createBuffer(1,samples.length,GALLERY_RATE);
+    buffer.getChannelData(0).set(samples);
+    crowdBuffers.set(voice,buffer);
+  }
+  return buffer;
+}
+
+export function prepareGallery(): void {
+  if (!soundEnabled() || !getSettings().volume.effects || !ensure() || !ctx) return;
+  for (const voice of ['roar','feet','teeth','clunk'] as const) crowdBuffer(ctx,voice);
+}
+
+export function galleryVoice(voice: Voice, volume: number, pan: number): void {
+  if (!soundEnabled() || !getSettings().volume.effects || !ensure() || !ctx || !buses) return;
+  if (ctx.state !== 'running') return;
+  const buffer = crowdBuffer(ctx,voice);
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.playbackRate.value = .91 + Math.random()*.18;
+  const gain = ctx.createGain();
+  gain.gain.value = volume;
+  const location = ctx.createStereoPanner();
+  location.pan.value = Math.max(-.85, Math.min(.85,pan));
+  source.connect(gain).connect(location).connect(buses.effects);
+  source.start();
 }
 
 export function sfx(name: Sfx): void {
