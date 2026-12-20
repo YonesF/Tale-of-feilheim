@@ -87,9 +87,12 @@ export class Dread extends RoadBoss {
     }
     if(this.state!=='hunt') { if(this.t>=timing.roar) this.hunt(0); return; }
     const g=gaitOf(this.kind)!;
-    this.going=chases(g,Math.abs(dx),this.going)&&this.advance(g.speed+(this.phase2?g.rage:0),dt,w);
+    const vx=this.pursuit?.velocity(this,dx,dt,w);
+    if(vx) this.facing=Math.sign(vx);
+    this.going=vx!==undefined ? !!vx && this.advance(Math.abs(vx),dt,w) : chases(g,Math.abs(dx),this.going)&&this.advance(g.speed+(this.phase2?g.rage:0),dt,w);
     if(this.t<this.owed || (this.going && this.t<this.owed+g.time) || !this.arts!.clearFor(this)) return;
     this.going=false;
+    this.facing=aim<this.x?-1:1;
     const art=this.arts!.perform(this,w,aim);
     this.tell=art.tell;
     this.duration=art.length;
