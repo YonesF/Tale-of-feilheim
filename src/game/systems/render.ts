@@ -34,6 +34,7 @@ import { drawDelve, drawDelveDoor, stain } from '../world/delve-art.ts';
 import { isDelve } from '../data/delves.ts';
 import { landOf } from '../data/waystones.ts';
 import { drawWaystone } from '../world/waystone-art.ts';
+import { drawEntrance } from '../world/entrances.ts';
 import type { Gallery } from '../world/gallery.ts';
 import { drawColosseum, drawColosseumProp } from '../world/colosseum-art.ts';
 import { Wretch } from '../combat/wretches.ts';
@@ -1253,11 +1254,14 @@ export class WorldRenderer {
     if (isAu) au!.drawAmbientLife(this.r, camX, camY, t, reduced);
     this.loot.drawPickups(this.r, camX, camY, t);
 
+    const audience = area.id === 'colosseum' && !reduced ? this.host.gallery : undefined;
     for (const f of this.host.foes) {
       // A star's beams and rings, and the Hollow Crypt's ranged spells & boss rites, reach far past whoever casts them.
       const margin = area.id === 'colosseum' ? 900 : f instanceof Wretch ? 260 : area.id === 'wilds' && f.isBoss ? 320 : scene ? 230 : isVigil(area.id) || f instanceof CryptFoe ? 200 : f instanceof Singer ? 150 : 60;
       if ((f.x > camX - margin && f.x < camX + w + margin) || ((area.id === 'vesper' || area.id === 'crypt' || scene) && f.isBoss)) {
-        f.draw(this.r, camX, camY, t);
+        if (audience?.entrance && audience.entrance.kind === f.kind) {
+          drawEntrance(ctx, audience.entrance, audience.age, f.x-camX, f.y-camY, () => f.draw(this.r, camX, camY, t));
+        } else f.draw(this.r, camX, camY, t);
         if (f instanceof Singer) drawCast(ctx, this.img.fenFx, f, camX, camY);
       }
     }
