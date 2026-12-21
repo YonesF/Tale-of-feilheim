@@ -67,7 +67,7 @@ export function renderGong(classes: readonly { id: string; name: string; lean: s
     <p class="g-gong-lead">Choose a class for this run and the gong is struck. Your own class waits for you at the gate.</p>
     <ul class="g-gong-list" aria-labelledby="g-gong-h">${classes
       .map((c) => `<li><button type="button" class="btn g-gong-class" data-class="${c.id}"${c.id === current ? ' aria-current="true" data-autofocus' : ''}>
-        <canvas width="48" height="48" class="g-gong-pic" data-gong-pic="${c.id}" aria-hidden="true"></canvas>
+        <canvas width="24" height="24" class="g-gong-pic" data-gong-pic="${c.id}" aria-hidden="true"></canvas>
         <span class="g-gong-name">${c.name}${c.id === own ? ' <small>· your own</small>' : ''}</span>
         <span class="g-gong-lean">${c.lean}</span>
       </button></li>`)
