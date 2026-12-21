@@ -4,7 +4,8 @@
  * itself before it can hurt: where it will lie, where it comes from, or the line it will take.
  */
 import { line, place, type Arsenal, type Shot } from '../combat/arts.ts';
-import { AILS, type Ail } from '../data/arts.ts';
+import { AILS, SILK, type Ail } from '../data/arts.ts';
+import { drawBane, lightBane } from './banes-art.ts';
 
 type Ink = CanvasRenderingContext2D;
 const OUT = '#0b0910';
@@ -164,7 +165,6 @@ const LOOKS: Record<string, Look> = {
   nymph: { turn: 0, paint(p, f) { p.l('#a07240', -3, 0, -8, -5 + (f % 2) * 3, 2); p.l('#d3ab66', -8, -5 + (f % 2) * 3, -10, 4); p.l('#a07240', 2, 2, 5, 5); p.e('#a07240', 0, 0, 5, 3); p.e('#d3ab66', 4, -1, 3); p.r('#d8ff7a', 5, -2, 2, 2); p.l('#d3ab66', 6, -3, 9, -7); } },
   screamring: { turn: 1, paint(p, f) { p.ring('#d8ff7a', 5 + (f % 2), -1.2, 1.2); p.ring('#8aa33a', 3, -1.2, 1.2); p.ring('#f8ffd0', 7, -0.7, 0.7); } },
   // The Widow of Hooks
-  webball: { turn: 2, rate: 8, paint(p) { p.e('#b8b2a6', 0, 0, 6); p.e('#f1ecdf', -1, -1, 5); for (let i = 0; i < 5; i++) p.l('#8f897e', -5 + i * 2, -4, -2 + i, 5); p.l('#f1ecdf', 5, 2, 9, 5); p.l('#f1ecdf', -5, 3, -8, 7); } },
   venomdrop: blob('#3f5a14', '#a6e04a', '#f2ffc0', 4),
   spiderling: { turn: 0, paint(p, f) { const k = f % 2 ? 2 : 0; for (const x of [-4, -1, 2, 5]) { p.l('#402838', x, -1, x - 3 + k, -4); p.l('#653f4e', x - 3 + k, -4, x - 5 + k * 1.5, 5); } p.e('#261825', -3, -1, 5, 3.6); p.e('#402838', 4, 0, 3, 2.4); p.r('#ff4a5c', 5, -1); p.r('#ff4a5c', 7, 0); } },
   // The Maggot Bishop
@@ -324,7 +324,6 @@ const RISES: Record<string, Rise> = {
   wellheart: (g, x, y, w, h, k, t) => { const Y = y - h / 2 - 2; for (let r = 20; r > 0; r -= 2) { g.strokeStyle = r > 12 ? '#4a5aa8' : r > 7 ? '#1c2350' : '#05060f'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, Y, (r * w * k) / 30, r * k, sin(t * 2 + r * 0.2) * 0.3, 0, 2 * PI); g.stroke(); } rect(g, '#ffffff', x - 1, Y - 1, 2, 2); },
   holeheart: (g, x, y, w, h, k, t) => { const Y = y - h * 0.55; g.fillStyle = '#030206'; g.beginPath(); g.arc(x, Y, w * 0.8 * k, 0, 2 * PI); g.fill(); for (let i = 0; i < 46; i++) { const a = (i / 46) * 2 * PI + t * 2; const q = w * 0.8 * k + 2 + sin(i * 5 + t * 9) * 2; rect(g, i % 3 ? '#ffc45c' : '#fff6d2', x + cos(a) * q * 1.25, Y + sin(a) * q * 0.9, 2, 2); } },
   jaws: (g, x, y, w, h, k) => { for (const s of [-1, 1]) { for (let i = 0; i < w / 2; i += 2) { const H = h * k * (0.55 + 0.45 * sin((i / (w / 2)) * 1.6)); const X = s < 0 ? x - w / 2 + i : x + w / 2 - i - 2; rect(g, '#0f0b1a', X, y - H, 2, H); rect(g, '#2b1c38', X, y - H, 2, 4); } for (let i = 0; i < 4; i++) { const X = x + s * (w / 2 - 4 - i * 6); for (let j = 0; j < 8; j++) rect(g, '#efe6c6', X - (4 - j / 2) / 2, y - h * k * (0.62 + i * 0.1) + j - 9, 4 - j / 2, 1); } } rect(g, '#bc2636', x - w * 0.2, y - 5, w * 0.4, 5); },
-  webnet: (g, x, y, w, h, k) => { const q = (w / 2) * k; for (let i = -3; i <= 3; i++) rod(g, '#e9e3d4', x, y - 1, x + (i * q) / 3, y - h + abs(i) * 2, 1); for (let r = 1; r <= 3; r++) rod(g, '#f1ecdf', x - (q * r) / 3, y - 2, x + (q * r) / 3, y - 2 - (r % 2) * 2, 1); rect(g, '#b8b2a6', x - q, y - 1, q * 2, 1); },
   bite: (g, x, y, w, h, k) => { for (const s of [-1, 1]) for (let j = 0; j < h * 0.8; j += 2) { const X = x + s * (w * 0.36 * (1 - k * 0.6) + sin((j / h) * 3) * 6); rect(g, OUT, X - 4, y - h + j, 8, 2); rect(g, j > h * 0.5 ? '#a6e04a' : '#e9e3d4', X - 3 + (j / h) * 2, y - h + j, 5 - (j / h) * 4, 2); } rect(g, '#6e1826', x - w / 3, y - h, (w * 2) / 3, 6); },
   maggots: (g, x, y, w, _h, _k, t) => { for (let i = 0; i < 8; i++) { const X = x + (i - 3.5) * (w / 8) + sin(t * 6 + i * 2) * 2, Y = y - 3 - abs(sin(t * 8 + i)) * 5; rect(g, OUT, X - 3, Y - 1, 7, 5); rect(g, i % 2 ? '#ecd0b6' : '#cba293', X - 2, Y, 5, 3); rect(g, '#42431c', X + 2, Y + 1, 1, 1); } },
   kneel: (g, x, y, w, h, k) => { rect(g, '#d4af58', x - w / 2, y - h * k, w, h * k); rect(g, '#fffbe8', x - w / 2, y - h * k, w, 3); for (let i = 0; i < w; i += 22) { rect(g, '#8a1f2c', x - w / 2 + i, y - h * k, 2, h * k); rect(g, '#fff5d4', x - w / 2 + i + 10, y - h * k - 5, 2, 6); } },
@@ -411,9 +410,47 @@ function brand(g: Ink, color: string, x: number, y: number, w: number, k: number
   g.globalAlpha = 1;
 }
 
+let silk: HTMLImageElement | undefined;
+export function setSilkArt(sheet: HTMLImageElement): void {
+  silk = sheet;
+}
+
+function drawSilk(g: Ink, s: Shot, camX: number, camY: number): void {
+  if (!silk) return;
+  const { cell, high, rows, spread, unfold, hold, shimmer, snap, tear } = SILK;
+  const age = s.age - s.b;
+  if (age >= 0) {
+    const f = age < spread ? floor(age / spread * unfold)
+      : age < spread + hold ? unfold + floor((age - spread) * 12) % shimmer
+      : unfold + shimmer + min(snap - 1, floor((age - spread - hold) / tear * snap));
+    g.drawImage(silk, f * cell, s.p * high, cell, high, round(s.vx - camX) - cell / 2, round(s.fl - camY) - high + 3, cell, high);
+    return;
+  }
+  // Keep the first length attached to the jaws. The loose end peels away as the knot drops.
+  const u = s.age / s.b;
+  const [x, y] = place(s);
+  const ax = s.x, ay = s.y;
+  const loose = max(0, (u - SILK.detach) / (1 - SILK.detach));
+  let px = ax, py = ay;
+  for (let i = 0; i <= 12; i++) {
+    const k = loose + (1 - loose) * i / 12;
+    const nx = ax + (x - ax) * k;
+    const ny = ay + (y - ay) * k + sin(k * PI) * (8 + sin(k * 12 - u * 17) * 2) * sin(u * PI);
+    if (i) rod(g, i % 4 ? '#9ba6ba' : '#e7f8ff', px - camX, py - camY, nx - camX, ny - camY, 1);
+    px = nx;
+    py = ny;
+  }
+  g.drawImage(silk, floor(u * 16) * cell, rows * high, cell, high, round(x - camX) - cell / 2, round(y - camY) - high + 11, cell, high);
+}
+
 export function drawArts(g: Ink, arms: Arsenal, camX: number, camY: number, t: number, w: number): void {
   const color = arms.kit.color;
   for (const s of arms.shots) {
+    // A boss's bane (T-165) draws itself, warning and all.
+    if (s.m === 'bane') {
+      drawBane(g, s, color, camX, camY, t, false);
+      continue;
+    }
     const a = s.age;
     const fl = s.fl - camY;
     if (a < 0) {
@@ -482,6 +519,11 @@ export function drawArts(g: Ink, arms: Arsenal, camX: number, camY: number, t: n
         break;
       }
       case 'lob': {
+        if (s.land === 'webnet') {
+          if (a < s.b) brand(g, '#c2dce7', s.vx - camX, fl, s.w2, 0.4 + 0.6 * a / s.b);
+          drawSilk(g, s, camX, camY);
+          break;
+        }
         if (a >= s.b) {
           const rise = RISES[s.land];
           if (rise) rise(g, round(s.vx - camX), round(fl), s.w2, s.h2, min(1, (a - s.b) / 0.09) * min(1, (s.life - a) / 0.2), t);
@@ -530,6 +572,11 @@ export function drawArts(g: Ink, arms: Arsenal, camX: number, camY: number, t: n
 export function lightArts(arms: Arsenal, out: [number, number, number, number][]): void {
   let n = 0;
   for (const s of arms.shots) {
+    if (s.m === 'bane') {
+      if (n < 14) lightBane(s, out);
+      n++;
+      continue;
+    }
     if (s.age < 0 || s.m === 'field' || s.m === 'gaze' || s.art === 'smoke' || ++n > 14) continue;
     const [x, y] = s.m === 'lob' && s.age >= s.b ? [s.vx, s.fl - 6] : place(s);
     out.push([x, y, 30, 0.6]);
