@@ -12,16 +12,17 @@ import { FoeRegistry, type FoeSpawnContext } from '../src/game/combat/registry.t
 import { ROAD_FOES } from '../src/game/combat/road.ts';
 import { chases, gaitOf, runFrame } from '../src/game/combat/sprint.ts';
 import type { World } from '../src/game/combat/types.ts';
+import { VERMIN_SHEET } from '../src/game/data/vermin.ts';
 import { VERMIN_FOES } from '../src/game/combat/vermin.ts';
 import { WRETCH_FOES } from '../src/game/combat/wretches.ts';
-import { GAITS, HUNT, type Runner } from '../src/game/data/gaits.ts';
+import { FLIGHT, GAITS, HUNT, type Runner } from '../src/game/data/gaits.ts';
 import { PHYS, PLAYER_BODY } from '../src/game/data/player.ts';
 import { COLOSSUS, MOORKING } from '../src/game/data/road.ts';
 import { GUARDIAN } from '../src/game/data/feilheim.ts';
 import { ALDRIC } from '../src/game/data/aurelheim.ts';
 import { createRng } from '../src/game/engine/rng.ts';
 import { Cell, type TileMap } from '../src/game/engine/physics.ts';
-import { RUN_FRAMES, gait, joint } from '../src/game/world/gait.ts';
+import { RUN_FRAMES, gait, joint, widowStep } from '../src/game/world/gait.ts';
 
 const T = 16;
 const DT = 1 / 60;
@@ -149,14 +150,32 @@ test('a stride: the foot goes back with the ground, comes forward lifted, and th
 });
 
 test('every running sheet holds eight pictures a row, and a row for everyone in it', () => {
-  for (const [file, w, h, kinds] of [
-    ['dreads-run', 112, 88, ['hart', 'maw']],
-    ['horrors-run', 208, 184, ['gallows', 'marrow']],
-    ['vermin-run', 224, 172, ['cricket', 'spider']],
-    ['wretches-run', 144, 124, ['ghoul-warden', 'flayer-warden', 'stalker-warden']],
+  for (const [file, w, h, kinds, wings] of [
+    ['dreads-run', 112, 88, ['hart', 'maw'], ['rime', 'seraph']],
+    ['horrors-run', 208, 184, ['gallows', 'marrow'], []],
+    ['vermin-run', 224, 172, ['cricket', 'spider'], ['cricket', 'fly']],
+    ['wretches-run', 144, 124, ['ghoul-warden', 'flayer-warden', 'stalker-warden'], []],
   ] as const) {
     const png = readFileSync(new URL(`../src/game/world/${file}.png`, import.meta.url));
-    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [w * RUN_FRAMES, h * kinds.length], file);
+    const extra = file === 'vermin-run' ? VERMIN_SHEET.stride.length - 1 : 0;
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [w * RUN_FRAMES, h * (kinds.length + wings.length + extra)], file);
+    wings.forEach((k,i) => assert.equal(FLIGHT[k].row, kinds.length + i, k));
     kinds.forEach((k, i) => assert.equal(GAITS[k].row, i, k));
+  }
+});
+
+test('the Widow always has support and planted claws hold still as the body advances', () => {
+  const cycle = GAITS.spider.cycle;
+  assert.deepEqual(VERMIN_SHEET.stride, [GAITS.spider.row, FLIGHT.fly.row + 1, FLIGHT.fly.row + 2]);
+  for (let frame = 0; frame < 240; frame++) {
+    let feet = 0;
+    for (const near of [true, false]) for (let i = 0; i < 4; i++) {
+      const [x, y] = widowStep(frame / 240, i, near, cycle);
+      const [next, lift] = widowStep((frame + 1) / 240, i, near, cycle);
+      if (y === 0) feet++;
+      if (y === 0 && lift === 0) assert.ok(Math.abs(next - x + cycle / 240) < 1e-8);
+      assert.ok(y <= 0);
+    }
+    assert.ok(feet >= 4);
   }
 });
