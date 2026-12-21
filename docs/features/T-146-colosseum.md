@@ -80,6 +80,21 @@ after the warning. Check that the mark stays fixed and that a harmless crossing 
 2026-12-20 validation passed TypeScript, production build, 919 tests, 16 local smoke checks and 12 online checks.
 A muted browser run with a stationary invulnerable fighter recorded travel for every champion.
 
+### Winged champions
+
+Each winged champion chooses one of three passes at takeoff, never the previous one. Target height,
+distance and the seeded combat roll influence that choice. Wingbeats change speed through each pass.
+The Widow of Rime dips, glides or retreats to maintain range. The Eyeless Sun climbs, hangs and dives
+with a varying crest and a possible pull-up. The Screaming Cricket bounds one to three times and
+the Lord of Flies loops, weaves or feints twice. Grounded turns separate flights. On a ledge the Cricket keeps its usual marked leap. Passes commit to a destination at takeoff, deal
+no contact damage and finish before the next warning. Already released spells remain dangerous.
+
+Flight lives in `combat/flight.ts`, with height, duration and wingbeat rates in `data/gaits.ts`.
+The feet on the sand still anchor ground effects. The sprite, hurtbox and light follow the flight
+height together. The last two rows of each of the dread and vermin movement sheets hold eight wing
+frames per champion. Run `node --test tests/colosseum.test.ts tests/sprint.test.ts` to check
+flight, landing, ledge pursuit and sheet layout.
+
 ## Champion entrances (T-161, D-134) [IMPLEMENTED]
 
 The gong starts a 1.9-second introduction. The camera frames the champion and the player together where space
