@@ -109,11 +109,13 @@ import { inTest } from './net/places.ts';
 import type { Room } from './net/room.ts';
 import { Pursuit } from './combat/pursuit.ts';
 import { VERMIN_FOES, setVerminArt, Centipede, type Pit } from './combat/vermin.ts';
-import { floorOf, type ArtCall } from './combat/arts.ts';
+import { floorOf, type Arsenal, type ArtCall, type Shot as ArtShot } from './combat/arts.ts';
+import { BANE_BY_ID } from './combat/banes/index.ts';
+import { drawBanesFront } from './world/banes-art.ts';
 import { KITS } from './combat/kits.ts';
-import { AILS } from './data/arts.ts';
+import { AILS, SILK } from './data/arts.ts';
 import { Ails } from './systems/ails.ts';
-import { drawAils, drawArts, lightArts } from './world/arts-art.ts';
+import { drawAils, drawArts, lightArts, setSilkArt } from './world/arts-art.ts';
 import { setStage } from './combat/sorenna.ts';
 import { setHall } from './combat/vesper.ts';
 import { blow, BOUTS, COLOSSEUM, COL_FLAGS, RINGS, wrathOf } from './data/colosseum.ts';
@@ -337,7 +339,12 @@ export class Game {
       skill: () => (this.ails.has('hush') ? null : this.skillId),
       skill2: () => (this.ails.has('hush') ? null : this.skill2Id),
       mods: () => this.mods,
-      hinder: () => (this.ails.speed < 1 || this.ails.jump < 1 || this.ails.has('slip') ? { speed: this.ails.speed, jump: this.ails.jump, slip: this.ails.has('slip') } : null),
+      hinder: () => {
+        const caught = this.area.id === 'colosseum' && this.foes.some(f => f.kind === 'spider' && !f.dead && f.arts?.inSilk(this.player));
+        const speed = caught ? Math.min(SILK.speed, this.ails.speed) : this.ails.speed;
+        const jump = this.ails.jump, slip = this.ails.has('slip');
+        return speed < 1 || jump < 1 || slip ? { speed, jump, slip } : null;
+      },
       onTriedSkill: () => {
         this.tried.skill = true;
       },
@@ -621,6 +628,8 @@ export class Game {
           for (const f of game.foes) if (f.arts?.shots.length) drawArts(game.r.ctx, f.arts, camX, camY, game.time, game.r.w);
         },
         drawAils: (camX: number, camY: number) => {
+          // What of the bosses' banes goes over the wanderer (T-165).
+          for (const f of game.foes) if (f.arts?.shots.length) drawBanesFront(game.r.ctx, f.arts, camX, camY, game.time);
           const p = game.player;
           drawAils(game.r.ctx, game.ails.list, p.x + p.w / 2 - camX, p.y - camY, game.time, game.r.w, game.r.h);
         },
@@ -1514,9 +1523,13 @@ export class Game {
       image(new URL('./world/vermin.png', import.meta.url).href),
       image(new URL('./world/rot-fx.png', import.meta.url).href),
       image(new URL('./world/vermin-run.png', import.meta.url).href),
+      image(new URL('./world/widow-silk.png', import.meta.url).href),
       this.preloadAurelheim(),
       image(boonSheet()),
-    ]).then(([a, b, c]) => setVerminArt(a, b, c)).catch((err: unknown) => {
+    ]).then(([a, b, c, silk]) => {
+      setSilkArt(silk);
+      setVerminArt(a, b, c);
+    }).catch((err: unknown) => {
       this.verminArt = null;
       throw err;
     }));
@@ -1526,7 +1539,7 @@ export class Game {
   private trialCls: ClassId | null = null;
   private gongAt: Ent | null = null;
 
-  /** At the gong: the four classes, each as you would look in it. Choosing one strikes it. */
+  /** Show each class in its own helm and colours. The run still uses the player's custom look. */
   private openGong(e: Ent): void {
     if (this.ui.panelOpen || this.transitioning || !this.trial) return;
     const own = this.trial.look;
@@ -1539,7 +1552,7 @@ export class Game {
     if (this.art.heroLook)
       for (const c of this.ui.root.querySelectorAll<HTMLCanvasElement>('[data-gong-pic]')) {
         const cls = c.dataset.gongPic as ClassId;
-        drawWardrobePreview(c, this.art.heroLook, { ...own, cls }, starterArmor(cls));
+        drawWardrobePreview(c, this.art.heroLook, { ...DEFAULT_LOOK, cls });
       }
     sfx('open');
   }
@@ -2613,9 +2626,10 @@ export class Game {
     if (f.dead) return arms.clear();
     const p = this.player;
     const px = p.x + p.w / 2;
-    const live = arms.shots.filter((s) => s.age < 0).length;
+    const live = arms.shots.filter((s) => s.age < 0 && s.m !== 'bane').length;
     arms.step(dt, px, p.y + p.h / 2);
-    if (arms.shots.filter((s) => s.age < 0).length < live && this.time - this.artHeard > 0.14) {
+    this.baneSounds(arms, dt);
+    if (arms.shots.filter((s) => s.age < 0 && s.m !== 'bane').length < live && this.time - this.artHeard > 0.14) {
       this.artHeard = this.time;
       sfx(arms.kit.voice);
       this.feel.shake(0.07);
@@ -2642,13 +2656,42 @@ export class Game {
         sfx(hit.ail === 'web' || hit.ail === 'mire' || hit.ail === 'poison' ? 'squelch' : hit.ail === 'stone' || hit.ail === 'chill' ? 'crumble' : hit.ail === 'burn' ? 'kindle' : 'undertow');
       }
       if (hit.pull) {
-        p.vx = Math.sign(f.x - px) * hit.pull;
+        // Toward what caught you: its boss, or a bane's own anchor (T-165).
+        p.vx = Math.sign(hit.from - px) * hit.pull;
         p.vy = -90;
       }
       if (hit.dmg) break;
     }
   }
   private artHeard = 0;
+  /** The banes (T-165): which shots have been heard begin, and when each of a bane's sounds was last played. */
+  private readonly baneTold = new WeakSet<ArtShot>();
+  private readonly baneHeard = new Map<string, number>();
+
+  /** A bane's own sounds: as its warning begins, as it strikes, and its further cues; once each, however many shots it has. */
+  private baneSounds(arms: Arsenal, dt: number): void {
+    for (const s of arms.shots) {
+      if (s.m !== 'bane') continue;
+      const b = BANE_BY_ID[s.art];
+      if (!b) continue;
+      const play = (key: string, name: Sfx): void => {
+        const k = s.art + key;
+        if (this.time - (this.baneHeard.get(k) ?? -9) < 0.12) return;
+        this.baneHeard.set(k, this.time);
+        sfx(name);
+      };
+      if (!this.baneTold.has(s)) {
+        this.baneTold.add(s);
+        if (s.age < 0) play(':tell', b.sound.tell);
+      }
+      const was = s.age - dt;
+      if (was < 0 && s.age >= 0) {
+        play(':strike', b.sound.strike);
+        this.feel.shake(0.1);
+      }
+      for (const c of b.sound.more ?? []) if (was < c.at && s.age >= c.at) play(`:${c.at}`, c.sfx);
+    }
+  }
   private ailTold = 0;
 
   /** Stops the world under a panel. Online it is everyone's, so it goes on (T-143). */
