@@ -3,6 +3,8 @@
  * healed between, every volley of the vermin and of the pit can be lived through on foot, and each champion can be
  * woken, fought and felled in the ring.
  */
+import { airborne, launch, wingFrame } from '../src/game/combat/flight.ts';
+import { FLIGHT, type Flier } from '../src/game/data/gaits.ts';
 import { Pursuit } from '../src/game/combat/pursuit.ts';
 import { PURSUIT } from '../src/game/data/pursuit.ts';
 import { test } from 'node:test';
@@ -508,5 +510,72 @@ test('vermin move after release, hold their tells and land where promised', () =
     }
     assert.ok(travel > 200, kind);
     if (kind === 'spider') assert.ok(wall && landed);
+  }
+});
+
+test('four winged champions cross the sand in the air and land before marking another attack', () => {
+  for (const kind of ['rime', 'seraph', 'cricket', 'fly']) {
+    const f = registry.spawn(kind, COLOSSEUM.them * T, FLOOR, ctx(7))!;
+    const w = ring(310);
+    f.wrath = wrathOf(BOUTS.findIndex(b => b.kind === kind));
+    f.pursuit = new Pursuit(kind, T);
+    if ('loose' in f) f.loose = true;
+    (f as unknown as { wake(w: World): void }).wake(w);
+    let height = 0, travel = 0, landed = false;
+    for (let i = 0; i < 900; i++) {
+      (w as { time: number }).time += DT;
+      const x = f.x;
+      f.update(DT, w);
+      if (f.rages) f.arts!.conduct(f, DT, w, f.brawls);
+      f.arts!.step(DT, 310, FLOOR - 11);
+      const body = f.hurtbox();
+      if (!body) continue;
+      const up = f.y - body.y - body.h;
+      if (up > 15) {
+        height = Math.max(height, up);
+        travel += Math.abs(f.x - x);
+        assert.ok(f.x > LEFT && f.x < RIGHT);
+        assert.ok(f.state === 'hunt' || f.state === 'cast', kind);
+        assert.equal(f.attackBox(), null);
+      }
+      if (height && f.state === 'tell') {
+        assert.ok(up < 15);
+        landed = true;
+        break;
+      }
+    }
+    assert.ok(landed && travel > 60 && height > 23, kind + ' altitude ' + height + ' distance ' + travel);
+  }
+});
+
+test('wingbeats change speed and all three routes land inside the gates without repeating', () => {
+  for (const kind of Object.keys(FLIGHT) as Flier[]) {
+    const w = ring(320);
+    const f = registry.spawn(kind, 220, FLOOR, ctx(17))!;
+    const routes = new Set<number>();
+    let last = -1;
+    for (let i = 0; i < 24; i++) {
+      const edge = FLIGHT[kind].radius;
+      f.x = i % 2 ? LEFT + edge : RIGHT - edge;
+      const pass = launch(kind, f.x, i % 3 ? 320 : f.x, w, last);
+      assert.notEqual(pass.route, last);
+      last = pass.route;
+      routes.add(last);
+      const frames = new Set<number>();
+      const speeds = new Set<number>();
+      for (let n = 0; n < 130; n++) {
+        const before = pass.strokes;
+        if (!airborne(f, pass, DT, w)) break;
+        frames.add(wingFrame(pass));
+        speeds.add(Math.round((pass.strokes - before) / DT * 10));
+        assert.ok(f.x >= LEFT + edge && f.x <= RIGHT - edge, kind);
+        assert.ok(pass.up >= 0 && pass.up <= FLIGHT[kind].height + .01, kind);
+      }
+      assert.equal(pass.up, 0);
+      assert.ok(Math.abs(f.x - pass.to) < .001);
+      assert.equal(frames.size, 8);
+      assert.ok(speeds.size > 1);
+    }
+    assert.equal(routes.size, 3);
   }
 });
