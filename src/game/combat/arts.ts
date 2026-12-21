@@ -27,9 +27,8 @@ import { overlap, type Box, type World } from './types.ts';
  *  field  drags you toward x at vx px/s while it lasts (away if below 0)
  *  gaze   strikes whoever looks at it
  *  chase  hunts at `b` px/s, turning `c` a second
- *  bane   a boss's own attack (T-165): where it hurts at each age is written in its own module (combat/banes/)
  */
-export type Motion = 'bolt' | 'lob' | 'hop' | 'ric' | 'spin' | 'hang' | 'pend' | 'sweep' | 'link' | 'hook' | 'wall' | 'pool' | 'field' | 'gaze' | 'chase' | 'bane';
+export type Motion = 'bolt' | 'lob' | 'hop' | 'ric' | 'spin' | 'hang' | 'pend' | 'sweep' | 'link' | 'hook' | 'wall' | 'pool' | 'field' | 'gaze' | 'chase';
 
 export interface Shot {
   art: string;
@@ -63,25 +62,7 @@ export interface Shot {
   l: number;
   r: number;
   age: number;
-  /** A bane's own numbers (T-165): whatever its module fixed when it began. */
-  q?: number[];
 }
-
-/**
- * A bane's shape (T-165): where it hurts at an age (never before 0), whether it is spent on whom it strikes, and when
- * it stops wounding if that is before its life ends (what is left after is only to be looked at).
- */
-export interface BaneHooks {
-  hurt(s: Shot, a: number): readonly Box[];
-  spent?: boolean;
-  until?(s: Shot): number;
-}
-const BANES = new Map<string, BaneHooks>();
-/** Registered by combat/banes/index.ts, so this engine needs no list of them. */
-export function useBane(id: string, hooks: BaneHooks): void {
-  BANES.set(id, hooks);
-}
-export const baneHooks = (id: string): BaneHooks | undefined => BANES.get(id);
 
 /** What an art is made from: where its boss stands and faces, whom it aims at, and the ground between two walls. */
 export interface Cast {
@@ -172,8 +153,6 @@ export function meets(s: Shot, me: Box, facing = 0): boolean {
   const a = s.age;
   if (a < 0 || a >= s.life) return false;
   switch (s.m) {
-    case 'bane':
-      return Boolean(BANES.get(s.art)?.hurt(s, a).some((h) => overlap(h, me)));
     case 'field':
       return true;
     case 'gaze':
@@ -285,7 +264,7 @@ export class Arsenal {
   /** Until the last thing in the air that wounds is gone (s). */
   get left(): number {
     let t = 0;
-    for (const s of this.shots) if (s.dmg) t = Math.max(t, (s.m === 'bane' ? BANES.get(s.art)?.until?.(s) ?? s.life : s.life) - s.age);
+    for (const s of this.shots) if (s.dmg) t = Math.max(t, s.life - s.age);
     return t;
   }
   /** Whether the next may begin: many at once would leave no way through, however good you are. */
@@ -332,8 +311,8 @@ export class Arsenal {
     for (const s of this.shots) {
       if (s.land === 'webnet' || !meets(s, me, facing)) continue;
       if (harmless && s.m !== 'field') continue;
-      out.push({ dmg: s.dmg, ail: s.ail, pull: s.pull, from: s.m === 'field' || s.m === 'pool' || s.m === 'bane' ? s.x : at, drag: s.m === 'field' ? s.vx : 0 });
-      if (s.dmg && (SPENT.has(s.m) || (s.m === 'bane' && BANES.get(s.art)?.spent))) s.age = s.life;
+      out.push({ dmg: s.dmg, ail: s.ail, pull: s.pull, from: s.m === 'field' || s.m === 'pool' ? s.x : at, drag: s.m === 'field' ? s.vx : 0 });
+      if (s.dmg && SPENT.has(s.m)) s.age = s.life;
     }
     return out.sort((a, b) => b.dmg - a.dmg);
   }
