@@ -6,8 +6,6 @@
  */
 import { SILK } from '../data/arts.ts';
 import { shot, type Art, type Cast, type Kit, type Shot } from './arts.ts';
-import { baneArt } from './bane.ts';
-import { BANES } from './banes/index.ts';
 
 const { PI, sin, cos, abs, atan2, max, min } = Math;
 const times = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i));
@@ -299,8 +297,7 @@ const aldric: Kit = { color: '#ffd76a', voice: 'clang', h: 46, arts: [
   })),
 ] };
 
-/** Each kit with its bane as its last art (T-165), so the arts before it keep their numbers online. */
-export const KITS: Readonly<Record<string, Kit>> = Object.freeze(Object.fromEntries(Object.entries({
+export const KITS: Readonly<Record<string, Kit>> = Object.freeze({
   'ghoul-warden': ghoul, hart, 'stalker-warden': stalker, 'lantern-warden': lantern, moorking, 'flayer-warden': flayer, rime, guardian, colossus, maw, wyrm, maera,
   seraph, bride, gallows, sorenna, choir, marrow, aldric, god, cricket, spider, maggot, fly, centipede,
-}).map(([kind, kit]) => [kind, BANES[kind] ? { ...kit, arts: [...kit.arts, baneArt(BANES[kind]!)] } : kit])));
+});
