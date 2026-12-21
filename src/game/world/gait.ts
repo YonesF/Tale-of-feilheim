@@ -24,3 +24,11 @@ export function joint(x0: number, y0: number, x1: number, y1: number, a: number,
   const h = Math.sqrt(Math.max(0, a * a - m * m));
   return [x0 + (dx / d) * m + (dy / d) * h * bend, y0 + (dy / d) * m - (dx / d) * h * bend];
 }
+
+/** Spider legs alternate across the body with the rear pair leading each wave.
+ * Each foot holds for slightly over half a cycle, giving the next leg time to take weight. */
+export function widowStep(u: number, i: number, near: boolean, cycle: number): [number, number] {
+  const duty = 0.54;
+  const phase = u + ((i + Number(near)) % 2) * 0.5 - i * 0.045;
+  return gait(phase, cycle * duty / 2, [17, 12, 15, 22][i]!, duty);
+}
