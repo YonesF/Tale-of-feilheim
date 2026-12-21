@@ -52,6 +52,8 @@ export const ROT_KEYS = Object.keys(ROTS) as Rot[];
 /** vermin.png: sixteen frames to a creature, then the centipede's parts at nine angles. rot-fx.png: one row a strike. */
 export const VERMIN_SHEET = deepFreeze({
   cell: { w: 224, h: 172, x: 112, y: 164, cols: 8, frames: 16 },
+  /** The Widow continues after the wing rows. Keep the first eight frames in her original row. */
+  stride: [1, 4, 5],
   pose: { idle: [0, 4], tell: [4, 3], cast: [7, 2], go: [9, 3], roar: [12, 1], death: [13, 3] },
   /** The king's parts: square cells, a row to a part, a column to an angle (degrees): from leaning back past upright to straight down. */
   part: { size: 128, angles: 16, from: -135, step: 15, rows: ['neck', 'torso0', 'torso1', 'torso2', 'torso3', 'maw0', 'maw1', 'back0', 'back1', 'back2', 'back3', 'thin0', 'thin2', 'tail', 'head', 'bite'] },
