@@ -55,8 +55,18 @@ function hunter(row,f,run=-1){
   }
   function wings(y,angel){
     for(const s of [-1,1]) for(let i=0;i<12;i++){
-      const x=s*(49-i*1.9),tip=y-23+i*3.7+sin(i*.3+a)*2-wind*12+(strike?13:0);
-      limb(6*s,y+5,x-s*6,tip+6,3,i%2?dark:low,mid);
+      // Flex the tips a little behind the shoulder on each downstroke.
+      const sweep=running ? sin(a-i*(angel ? .045 : .105)) : 0;
+      const fold=running ? Math.max(0,cos(a))*(angel?14:9) : 0;
+      const x=s*(49-i*1.9-fold);
+      const tip=y-23+i*3.7+sin(i*.3+a)*2-wind*12+(strike?13:0)+(running?15+sweep*(26-i*.83):0);
+      const shade=i%2?dark:low;
+      if(running){
+        // The elbow leads the outer feathers. The Seraph pulls tight on the recovery stroke.
+        const elbow=s*(23-i*.65-fold*.5), bend=y-3+sin(a+.7)*10+i*.9;
+        limb(6*s,y+5,elbow,bend,3,shade,mid);
+        limb(elbow,bend,x-s*6,tip+6,3,shade,mid);
+      } else limb(6*s,y+5,x-s*6,tip+6,3,shade,mid);
       line(x-s*7,tip+7,x,tip,high);
       line(x-s*8,tip+7,x-s*3,tip+3,mid);
       if(angel&&i%4===0)eye(x-s*9,tip+6,2);
@@ -187,8 +197,8 @@ function hunter(row,f,run=-1){
 }
 for(let row=0;row<4;row++)for(let f=0;f<12;f++)sheet.blit(hunter(row,f),f*112,row*88);
 // The two that have legs, running (T-150).
-const runs=new Pixmap(RUN_FRAMES*112,2*88);
-for(const [k,row] of [0,2].entries())for(let f=0;f<RUN_FRAMES;f++)runs.blit(hunter(row,0,f/RUN_FRAMES),f*112,k*88);
+const runs=new Pixmap(RUN_FRAMES*112,4*88);
+for(const [k,row] of [0,2,1,3].entries())for(let f=0;f<RUN_FRAMES;f++)runs.blit(hunter(row,0,f/RUN_FRAMES),f*112,k*88);
 writeFileSync(new URL('../src/game/world/dreads-run.png',import.meta.url),encodePNG(runs));
 
 // Rasterise each independently authored PixelFX frame at native game resolution.
