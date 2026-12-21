@@ -1,4 +1,5 @@
-import { HUNT } from '../data/gaits.ts';
+import { airborne, launch, wingFrame, type Flight } from './flight.ts';
+import { FLIGHT, HUNT } from '../data/gaits.ts';
 import { pressOf } from '../data/arts.ts';
 import { DREADS, DREAD_TIMING as timing, type DreadKind } from '../data/dreads.ts';
 import type { Renderer } from '../engine/core.ts';
@@ -24,6 +25,9 @@ export class Dread extends RoadBoss {
   private going=false;
   private ran=0;
   private owed=0;
+  private flight: Flight | null = null;
+  private lastRoute=-1;
+  private groundHunts=0;
   constructor(kind:DreadKind,x:number,y:number,rng:Rng) {
     super(x,y,rng,DREADS[kind].hp,false);
     this.kind=kind;
@@ -33,7 +37,7 @@ export class Dread extends RoadBoss {
   hurtbox() {
     if(this.dead) return null;
     const {width:w,height:h}=DREADS[this.kind];
-    return {x:this.x-w/2,y:this.y-h,w,h};
+    return {x:this.x-w/2,y:this.y-h-(this.flight?.up ?? 0),w,h};
   }
   hit(dmg:number,_dir:number,w:World) {
     if(this.dead || (!this.loose && Math.abs(w.player.x+w.player.w/2-this.x)>timing.leash) ||
@@ -57,6 +61,10 @@ export class Dread extends RoadBoss {
     if(!this.awake) {
       if(Math.abs(dx)<=d.reach) this.wake(w);
       return;
+    }
+    if(this.flight) {
+      if(airborne(this,this.flight,dt,w)) return;
+      this.flight=null;
     }
     if(!this.phase2 && this.hp<=this.maxHp/2) {
       this.checkPhase(w);
@@ -86,6 +94,15 @@ export class Dread extends RoadBoss {
       return;
     }
     if(this.state!=='hunt') { if(this.t>=timing.roar) this.hunt(0); return; }
+    if(this.pursuit && this.t<=dt && (this.kind==='rime'||this.kind==='seraph')) {
+      if(this.groundHunts) this.groundHunts--;
+      else {
+        this.flight=launch(this.kind,this.x,aim,w,this.lastRoute);
+        this.lastRoute=this.flight.route;
+        this.groundHunts=this.kind==='rime' && w.rng.next()<.46 ? 2 : 1;
+        return;
+      }
+    }
     const g=gaitOf(this.kind)!;
     const vx=this.pursuit?.velocity(this,dx,dt,w);
     if(vx) this.facing=Math.sign(vx);
@@ -114,7 +131,7 @@ export class Dread extends RoadBoss {
     return true;
   }
   lights(out:Light[]) {
-    if(!this.dead) out.push([this.x,this.y-39,48,this.state==='tell'?.95:.48]);
+    if(!this.dead) out.push([this.x,this.y-39-(this.flight?.up ?? 0),48,this.state==='tell'?.95:.48]);
   }
   draw(r:Renderer,camX:number,camY:number,time:number) {
     if(!sheet) return;
@@ -124,11 +141,27 @@ export class Dread extends RoadBoss {
       this.state.startsWith('roar')?7:Math.floor((time*(this.going?11:5)+this.phase)%4);
     const gait=gaitOf(this.kind)!,running=this.state==='hunt'&&this.going&&!this.dead&&gait.row>=0;
     g.save();
-    g.translate(Math.round(this.x-camX),Math.round(this.y-camY));
+    const up=this.flight?.up ?? 0;
+    if(up>4) {
+      g.fillStyle='#0a0710';
+      g.globalAlpha=.45-up*.003;
+      g.beginPath();
+      g.ellipse(Math.round(this.x-camX),Math.round(this.y-camY),28-up*.13,3,0,0,2*Math.PI);
+      g.fill();
+      g.globalAlpha=1;
+    }
+    g.translate(Math.round(this.x-camX),Math.round(this.y-camY-up));
     g.scale(this.facing,1);
     if(this.dead) {g.globalAlpha=this.fade(timing.death,.75); g.translate(0,Math.floor(this.t*7));}
     if(this.flash>0) g.globalAlpha*=.58;
-    if(running) g.drawImage(runs,runFrame(gait,this.ran)*112,gait.row*88,112,88,-56,-84,112,88);
+    if(this.flight && runs && !this.dead) {
+      g.save();
+      g.translate(0,-42);
+      g.rotate(this.flight.pitch);
+      g.drawImage(runs,wingFrame(this.flight)*112,FLIGHT[this.flight.kind].row*88,112,88,-56,-42,112,88);
+      g.restore();
+    }
+    else if(running) g.drawImage(runs,runFrame(gait,this.ran)*112,gait.row*88,112,88,-56,-84,112,88);
     else g.drawImage(sheet,frame*112,d.row*88,112,88,-56,-84,112,88);
     if(this.phase2&&!this.dead) {
       g.fillStyle=d.color;
