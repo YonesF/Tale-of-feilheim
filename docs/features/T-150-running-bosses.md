@@ -25,8 +25,16 @@ The Guardian and King Aldric also run between two blows instead of standing. The
 ## How it is built
 
 - `world/gait.ts`: the path of a foot and the bend of a knee, used by every painter. `combat/sprint.ts`: when to run, which picture, the footfalls.
-- Eight pictures to a stride, advanced by the ground covered. `world/{dreads,horrors,vermin,wretches}-run.png` come from the same bake scripts as
+- Eight pictures per row, advanced by the ground covered. `world/{dreads,horrors,vermin,wretches}-run.png` come from the same bake scripts as
   their sheets; `guard.run` and `aldric.run` sit at the end of their atlases, so no older picture moved.
+
+### The Widow's gait
+
+The Widow of Hooks uses 24 poses across rows 1, 4 and 5 of `vermin-run.png` (zero-based).
+`widowStep` staggers four opposing leg pairs, keeping at least four claws down over an 84 px stride.
+`scripts/bake-vermin.mjs` solves the knees and ankles at bake time. During retreats she can watch the
+player and reverse the stride. Climbing advances by distance up the wall and along the web, then she
+folds her legs and reaches out for the landing. Check a retreat, a wall crossing and a drop in the ring.
 
 ## Checks
 
