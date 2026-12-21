@@ -6,7 +6,8 @@ import { Pixmap, hex, mix, bayer } from './lib/pixmap.ts';
 import { encodePNG } from './lib/png.ts';
 import { Clay, ramp, grain } from './lib/sculpt.mjs';
 import { bakeRots } from './lib/rot-fx.mjs';
-import { RUN_FRAMES, gait } from '../src/game/world/gait.ts';
+import { RUN_FRAMES, gait, joint, widowStep } from '../src/game/world/gait.ts';
+import { GAITS } from '../src/game/data/gaits.ts';
 import { VERMIN, VERMIN_KINDS, VERMIN_SHEET as S } from '../src/game/data/vermin.ts';
 
 const { sin, cos, PI, abs, max, min, floor, hypot, round, sqrt } = Math;
@@ -91,7 +92,7 @@ const ART = {
     for (let i = 0; i < 8; i++) { const x = -i * 8.2, q = 18 - i * 1.6; for (let y = -q; y <= q; y++) m.put(x - sqrt(max(0, 1 - (y / q) ** 2)) * 4, Y + 4 + i * 1.2 + y, HUSK[y < -q * 0.3 ? 2 : 1]); }
     m.pit(-24, Y + 12, 15, 6.5, hex('#2c0a10')); for (let i = -3; i <= 3; i++) m.tube([[-24 + i * 4.4, Y + 6, 0.9], [-24 + i * 4.6, Y + 18, 0.6]], FLESH, { tex: 0, line: false }); drip(m, -18, Y + 18, 9 + p.breath * 3, PUS, 1.4); drip(m, -31, Y + 17, 6, PUS);
     // Wings, sawn together when it screams.
-    const saw = p.wind * 26 + p.roar * 34 + (p.hit ? 22 : 0) + (air ? 30 : 0);
+    const saw = p.flight === undefined ? p.wind * 26 + p.roar * 34 + (p.hit ? 22 : 0) + (air ? 30 : 0) : 23 + 31 * sin(p.a);
     for (const [k, b] of [[10, -0.15], [0, 0.06]]) { m.tube([[10, Y - 12, 4], [-22, Y - 20 - saw - k * 0.4, 8], [-66, Y - 10 - saw * 1.25 - k, 1.4]], WING, { bias: b, tex: 0.22 }); for (let i = 0; i < 9; i++) { const q = i / 9; m.ink(8 - q * 66, Y - 13 - saw * q * 1.2 - k * q, 2 - q * 70, Y - 20 - saw * q * 1.3 - k * q - 4 * sin(q * PI), WING[1]); } }
     hind(0, 0);
     // The saddle and the bowed head.
@@ -112,13 +113,31 @@ const ART = {
     const K = 24 + p.wind * 14 + p.roar * 16, curl = p.dead;
     const legs = (near) => {
       for (let i = 0; i < 4; i++) {
-        const s = i < 2 ? -1 : 1, k = i < 2 ? 1 - i : i - 2, [gx, gy] = tread(p, (i % 2) * 0.5 + (near ? 0 : 0.5) + (s > 0 ? 0.12 : 0), 12, 18), step = p.run ? gx : p.go && !tuck ? 0 : sin(p.a + i * 1.6 + (near ? 0 : 1)) * 2.5;
-        const hx = lean * 0.6 + 8 + s * (6 + k * 5), reach = 46 + k * 30 + (near ? 4 : -8);
-        let knee = [hx + s * reach * 0.52 + gx * 0.45, Y - K - (k ? 4 : 16) - (near ? 0 : 8) + gy * 0.4], foot = [hx + s * reach + step, (near ? 0 : -5) + gy];
-        if (!s || (s > 0 && k === 1 && !p.run && (p.wind || p.roar || p.hit))) { const lift = p.wind * 46 + p.roar * 56 - p.hit * 12; knee = [hx + s * 36, Y - K - 12 - lift * 0.3]; foot = [hx + s * (64 + p.hit * 18), -lift]; }
+        const s = i < 2 ? -1 : 1, k = i === 0 || i === 3 ? 1 : 0;
+        const [gx, gy] = p.run ? widowStep(p.u, i, near, GAITS.spider.cycle) : [0, 0];
+        const hx = lean * 0.6 + 8 + s * (6 + k * 5);
+        const anchor = (near ? [-78, -38, 39, 80] : [-65, -24, 26, 66])[i];
+        const reach = Math.abs(anchor - hx);
+        // Weight shifts above fixed claws. Front legs test the air before a strike.
+        const probe = i === 3 && p.f < 4 && !p.run ? Math.max(0, sin(p.a + (near ? 0 : PI))) : 0;
+        let foot = [anchor + gx + probe * 4, (near ? 0 : -5) + gy - probe * 7];
+        const hip = [hx, Y - 2];
+        const flex = -gy / 22;
+        // The lower two links fold as the toes lift. Solve the upper joint against
+        // their projected span, then solve the ankle between that knee and the claw.
+        const span = Math.min(hypot(foot[0] - hx, foot[1] - hip[1]) + 34, 96 + k * 4 - flex * 14);
+        let knee = joint(...hip, ...foot, 46 + (near ? 0 : 4), span, s);
+        // The middle pairs reach into depth, shortening both projected links.
+        const scale = k ? 1 : Math.min(1, (span + 3 + flex * 4) / 101);
+        let mid = joint(...knee, ...foot, 54 * scale, 47 * scale, s);
+        if (i === 3 && !p.run && (p.wind || p.roar || p.hit)) {
+          const lift = p.wind * 46 + p.roar * 56;
+          knee = [hx + s * 36, Y - K - 12 - lift * 0.3];
+          foot = [hx + s * (64 + p.hit * 18), -lift];
+        }
         if (tuck) { knee = [hx + s * (30 + k * 12), Y - 34 - k * 8]; foot = [hx + s * (24 + k * 22), Y + 22 + k * 8]; }
         if (curl) { knee = [hx + s * (30 - curl * 8), Y - 26 * (1 - curl) - 12]; foot = [hx + s * (reach * (1 - curl * 0.8)), -6 - curl * 22]; }
-        const mid = [(knee[0] * 0.45 + foot[0] * 0.55) + s * 6, (knee[1] * 0.42 + foot[1] * 0.58)];
+        if (tuck || curl || (i === 3 && !p.run && (p.wind || p.roar || p.hit))) mid = [(knee[0] * 0.45 + foot[0] * 0.55) + s * 6, (knee[1] * 0.42 + foot[1] * 0.58)];
         leg(m, [[hx, Y - 2], knee, mid, foot], HAIRY, { w: [5, 4, 2.7, 0.7], hooks: 6, size: 4.5, bias: near ? 0.04 : -0.2 });
         // Every foot is a hook.
         m.tube([[foot[0], foot[1] - 1, 1.6], [foot[0] + s * 5, foot[1] - 4, 1.2], [foot[0] + s * 6, foot[1] + 0, 0.4]], BONE, { tex: 0, bias: near ? 0 : -0.25 });
@@ -126,7 +145,7 @@ const ART = {
     };
     legs(false);
     // The abdomen: swollen past sense, split, and full of her young.
-    const bx = -34 + lean * 0.3, by = Y - 26 - p.wind * 8 + p.breath * 1.5;
+    const bx = -34 + lean * 0.3 - (p.run ? cos(p.a) * 1.8 : 0), by = Y - 26 - p.wind * 8 + (p.run ? sin(p.a * 2 - 1) * 1.6 : p.breath * 1.5);
     m.orb(bx, by, 38 + p.breath, 33 + p.breath, HAIRY, { tex: 0.28, bias: 0.02 }); hairs(m, bx, by, 38, 33, 70, HAIRY[3], 6, 3, -PI * 1.15, PI * 0.15); hairs(m, bx, by, 33, 28, 46, HAIRY[4], 4, 5, -PI, 0);
     m.pit(bx - 4, by + 8, 17, 12, hex('#240610')); for (let i = 0; i < 9; i++) { const a = i * 2.4, q = 3 + (i % 3) * 3.4; m.orb(bx - 4 + cos(a) * q * 1.3, by + 8 + sin(a) * q * 0.8, 3.4, 3.1, BELLY, { bias: 0.12 }); m.put(bx - 5 + cos(a) * q * 1.3, by + 7 + sin(a) * q * 0.8, hex('#12040a')); m.put(bx - 3 + cos(a) * q * 1.3, by + 7 + sin(a) * q * 0.8, hex('#12040a')); }
     // The faces: pressed out from inside, mouths open.
@@ -189,7 +208,9 @@ const ART = {
     const beat = p.f % 2 ? 1 : -1, Y = -62 + p.breath * 2 + p.wind * -6 + p.hit * 12 + p.dead * 42, lean = p.hit * 14 - p.wind * 8 + p.go * 3;
     // Wings: a blur of cell and vein.
     const wing = (s, bias) => {
-      const lift = p.dead ? 8 : beat * 24 + p.roar * 18, tip = [-66 - s * 10, Y - 50 - lift - s * 12];
+      const lift = p.dead ? 8 : (p.flight ? -10 + 34 * sin(p.a - s * .58) : beat * 24) + p.roar * 18;
+      const fold = p.flight ? 18 * max(0, cos(p.a - s * .58)) : 0;
+      const tip = [-66 - s * 10 + fold, Y - 50 - lift - s * 12];
       for (let k = 0; k < 4; k++) m.tube([[-2, Y - 14, 2.2], [-30 - s * 6, Y - 36 - lift * 0.6 + k * 7, 6.5 - k], [tip[0] + k * 8, tip[1] + k * 13, 1.2]], WING, { bias: bias - k * 0.03, tex: 0.3, line: k === 0 || k === 3 });
       for (let k = 0; k < 7; k++) { const q = 0.15 + k * 0.12; m.ink(-2 + (tip[0] + 2) * q, Y - 14 + (tip[1] - Y + 14) * q - 4, -2 + (tip[0] + 24) * q, Y - 14 + (tip[1] + 39 - Y + 14) * q + 4, WING[1]); }
       for (let k = 0; k < 5; k++) m.pit(-20 - k * 9, Y - 30 - lift * 0.5 - k * 4, 1.5, 2, hex('#0b1012'));
@@ -244,8 +265,20 @@ function creature(row, kind, p) {
 }
 for (const [row, kind] of KINDS.entries()) for (let f = 0; f < C.frames; f++) sheet.blit(creature(row, kind, pose(f)), (f % C.cols) * C.w, (row * 2 + floor(f / C.cols)) * C.h);
 // The two that run on their legs (T-150).
-const runs = new Pixmap(RUN_FRAMES * C.w, 2 * C.h);
-for (const [row, kind] of ['cricket', 'spider'].entries()) for (let f = 0; f < RUN_FRAMES; f++) runs.blit(creature(row, kind, running(f / RUN_FRAMES)), f * C.w, row * C.h);
+const runs = new Pixmap(RUN_FRAMES * C.w, (3 + S.stride.length) * C.h);
+for (let f = 0; f < RUN_FRAMES; f++) {
+  const a = f / RUN_FRAMES * PI * 2;
+  const flap = { ...pose(10), a, breath: cos(a), flight: true };
+  runs.blit(creature(0, 'cricket', flap), f * C.w, 2 * C.h);
+  runs.blit(creature(3, 'fly', flap), f * C.w, 3 * C.h);
+}
+for (let f = 0; f < RUN_FRAMES; f++) {
+  runs.blit(creature(0, 'cricket', running(f / RUN_FRAMES)), f * C.w, 0);
+  S.stride.forEach((row, i) => {
+    const u = (i + f / RUN_FRAMES) / S.stride.length;
+    runs.blit(creature(1, 'spider', running(u)), f * C.w, row * C.h);
+  });
+}
 
 // ── The Thousand-Legged King, a part at a time, turned in the light rather than turned as a picture ─────────────
 // He stands like a man and trails like a worm. Along a part x runs toward the head; +y is the belly, -y the back, so a
