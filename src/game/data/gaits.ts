@@ -28,7 +28,7 @@ export const GAITS = deepFreeze({
   god: { speed: 105, rage: 14, stop: 80, time: 1.2, cycle: 60, row: -1, step: null },
   // vermin-run.png
   cricket: { speed: 150, rage: 22, stop: 60, time: 1.5, cycle: 56, row: 0, step: 'skitter' },
-  spider: { speed: 165, rage: 18, stop: 66, time: 1.5, cycle: 52, row: 1, step: 'skitter' },
+  spider: { speed: 165, rage: 18, stop: 66, time: 1.5, cycle: 84, row: 1, step: 'skitter' },
   // wretches-run.png: the wardens run until they are near enough to strike (data/wretches.ts `near`).
   'ghoul-warden': { speed: 140, rage: 20, stop: 46, time: 0, cycle: 62, row: 0, step: null },
   'flayer-warden': { speed: 112, rage: 18, stop: 56, time: 0, cycle: 93, row: 1, step: 'thud' },
@@ -52,3 +52,13 @@ export const HUNT = deepFreeze({
  * (`under`), and the step it takes further in when they stand at a ledge's very end (`step`). The jump harms nobody.
  */
 export const LEAP = deepFreeze({ heed: 1.2, tell: 0.45, again: 2.5, level: 24, reach: 72, spare: 8, under: 4, step: 10 });
+
+// Colosseum passes. Heights and clearances in px, duration in seconds, beats per second.
+// Wing rows follow the two ground rows on each family's movement sheet.
+export const FLIGHT = deepFreeze({
+  rime:    { height: 74, duration: 1.58, radius: 52, beat: 2.5, row: 2 },
+  seraph:  { height: 94, duration: 1.44, radius: 52, beat: 3.4, row: 3 },
+  cricket: { height: 43, duration: 0.98, radius: 66, beat: 5.5, row: 2 },
+  fly:     { height: 64, duration: 1.42, radius: 74, beat: 7, row: 3 },
+});
+export type Flier = keyof typeof FLIGHT;
