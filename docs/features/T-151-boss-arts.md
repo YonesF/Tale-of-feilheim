@@ -66,3 +66,16 @@ short message (`World.art`) and every game works out the same shots, each hittin
 `world/arts-art.ts` paints them.
 
 Retired with this: the marked volleys of the hunters, horrors, wardens and vermin. Their pictures stay in the sheets, unused (TD-050).
+
+## The Widow's ground silk
+
+The Widow of Hooks occasionally spits two knots, rising to three and four through her rages when space allows.
+She holds her cast until the last thread comes loose. The knots aim at the player's old position and nearby sand,
+leaving at least 24 px between nets. Each opens over 0.24 s, holds for 4.2 s and unravels over 0.32 s.
+During the hold, feet in the bottom 11 px of the 54 px web reduce running speed to 48%. Walk out, jump clear
+or dash through to escape. The silk deals no damage and leaves no timed Webbed ailment. The strongest slow wins.
+
+The shared art call supplies the anchors and the seed for three shapes. Each player checks their own feet through
+`Arsenal.inSilk`. Rebuild the airborne knot, unfolding, shimmer and tear frames with `node scripts/bake-silk.mjs`
+using the sibling PixelFX checkout. Check both gates, jump through a net and cross its edge twice. Confirm that
+speed returns on exit and that a killing blow clears the snares. Automated coverage lives in `tests/arts.test.ts`.
