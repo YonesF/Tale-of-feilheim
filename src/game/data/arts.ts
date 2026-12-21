@@ -4,6 +4,12 @@
  */
 import { deepFreeze } from './freeze.ts';
 
+/** Widow's silk. The live threads span 54 px. Unfolding and breaking frames are harmless. */
+export const SILK = deepFreeze({
+  detach: 0.4, width: 54, height: 11, speed: 0.48, hold: 4.2, spread: 0.24, tear: 0.32,
+  cell: 64, rows: 3, high: 28, unfold: 6, shimmer: 16, snap: 8,
+});
+
 /**
  * What an art can do to you besides the wound. `time` is how long (s); `speed` and `jump` are shares of your own; `tick`
  * is the time between two hearts lost (s), and such a wound never takes the last one.
