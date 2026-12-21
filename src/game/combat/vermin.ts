@@ -4,8 +4,10 @@
  * punished in; but these cover the ground between, by leap, thread, crawl, wing and a thousand legs.
  * tests/vermin.test.ts proves every volley can be lived through on foot.
  */
-import { pressOf } from '../data/arts.ts';
-import { HUNT, LEAP } from '../data/gaits.ts';
+import { RUN_FRAMES } from '../world/gait.ts';
+import { SILK, pressOf } from '../data/arts.ts';
+import { airborne, launch, wingFrame, type Flight } from './flight.ts';
+import { FLIGHT, HUNT, LEAP } from '../data/gaits.ts';
 import { KING, PIT, PIT_PATIENCE, PIT_TELL, ROT_KEYS, ROTS, VERMIN, VERMIN_KINDS, VERMIN_SHEET as SHEET, VERMIN_TIMING as TIMING, type Rot, type VerminKind } from '../data/vermin.ts';
 import type { Renderer } from '../engine/core.ts';
 import type { Rng } from '../engine/rng.ts';
@@ -15,6 +17,7 @@ import { chases, footfall, gaitOf, groundUnder, onLedge, runFrame } from './spri
 import type { FoeRegistryEntry } from './registry.ts';
 import { overlap, type Box, type Light, type World } from './types.ts';
 
+const WIDOW_PIVOT = 31;
 let bodies: HTMLImageElement | undefined;
 let rots: HTMLImageElement | undefined;
 let runs: HTMLImageElement | undefined;
@@ -152,6 +155,9 @@ export class Vermin extends Rotten {
   protected to = 0;
   protected awake = false;
   private skit = 0;
+  private flight: Flight | null = null;
+  private lastRoute = -1;
+  private groundVolleys = 0;
   private climb = 0;
   private bank = 0;
   private twitch = 0;
@@ -161,6 +167,13 @@ export class Vermin extends Rotten {
   private chained = 0;
   protected going = false;
   private ran = 0;
+  /** Distance along the Widow's stride. Backing away reverses her footwork. */
+  private stride = 0;
+
+  private widowWalk(dx: number, aim: number): void {
+    if (Math.abs(aim - this.x) > 32) this.facing = Math.sign(aim - this.x);
+    this.stride += dx * this.facing;
+  }
   private owed = 0;
   /** The level its leap began on (T-153): the cricket lands on the ledge you stand on, and the mark is there from the start. */
   private rose = 0;
@@ -199,6 +212,7 @@ export class Vermin extends Rotten {
   protected lift(): number {
     const { go } = VERMIN[this.kind];
     if (this.kind === 'spider' && this.state === 'go') return this.climb;
+    if (this.flight) return this.flight.up + (this.kind === 'fly' ? 8 : 0);
     const hover = this.kind === 'fly' && !this.dead ? 8 + Math.sin(this.t * 4) * 4 + (this.state === 'cast' && this.going ? 10 * (1 - Math.cos(this.t * 8)) : 0) : 0;
     if (this.state !== 'go' || !go.arc) return hover;
     const k = Math.min(1, this.t / go.time);
@@ -237,6 +251,10 @@ export class Vermin extends Rotten {
     const aim = w.player.x + w.player.w / 2;
     this.twitch = Math.max(0, this.twitch - dt);
     this.scratch = Math.max(0, this.scratch - dt);
+    if (this.flight) {
+      if (airborne(this, this.flight, dt, w)) return;
+      this.flight = null;
+    }
     const next = d.rage[this.rage];
     if (next !== undefined && this.hp <= this.maxHp * next && this.grounded) {
       this.rage++;
@@ -256,9 +274,24 @@ export class Vermin extends Rotten {
         return;
       case 'cast':
         this.beat(w);
+        // Hold her jaws over the release point until the last filament has detached.
+        if (this.kind === 'spider' && this.arts?.shots.some(s => s.land === 'webnet' && s.age < s.b * SILK.detach)) return;
         // Art calls already own their world coordinates. Leave the casting pose after release,
         // but never move a marked landing or cut into the punishable rest.
-        if (!this.marks.length && this.t > 0.32 && this.pursuit) this.scurry(dt, w, aim);
+        if (!this.marks.length && this.t > 0.32 && this.pursuit) {
+          // Leave at least one grounded volley between passes and keep the cricket on its ledge.
+          if (this.t - dt <= .32 && (this.kind === 'fly' ||
+              (this.kind === 'cricket' && !onLedge(w, this.x, this.y)))) {
+            if (this.groundVolleys) this.groundVolleys--;
+            else {
+              this.flight = launch(this.kind, this.x, aim, w, this.lastRoute);
+              this.lastRoute = this.flight.route;
+              this.groundVolleys = this.kind === 'cricket' && w.rng.next() < .5 ? 2 : 1;
+              return;
+            }
+          }
+          this.scurry(dt, w, aim);
+        }
         if (this.t >= this.length) {
           // One upon another, as many as the ring's wrath asks.
           const chain = this.marks.length ? 0 : pressOf(this.wrath).chain;
@@ -304,12 +337,13 @@ export class Vermin extends Rotten {
     const way = Math.sign(vx);
     this.going = Math.abs(vx) > 4 && w.groundAt(next, this.y + 2);
     if (!this.going) return;
-    if (way !== this.facing && !this.twitch) {
+    if (this.kind === 'spider') this.widowWalk(next - this.x, aim);
+    else if (way !== this.facing && !this.twitch) {
       this.twitch = w.reduced ? 0 : 0.14;
       if (!this.scratch) w.sfx(this.kind === 'fly' ? 'buzz' : this.kind === 'maggot' ? 'squelch' : 'mandible');
       this.scratch = 0.38;
     }
-    this.facing = way;
+    if (this.kind !== 'spider') this.facing = way;
     this.ran += Math.abs(next - this.x);
     this.x = next;
     if (!this.scratch && this.kind !== 'fly') {
@@ -323,11 +357,11 @@ export class Vermin extends Rotten {
     const g = gaitOf(this.kind)!;
     const [l, r] = this.ring as [number, number];
     const half = TIMING.margin + VERMIN[this.kind].width / 2;
-    this.facing = aim < this.x ? -1 : 1;
     const vx = this.pursuit?.velocity(this, aim - this.x, dt, w);
-    if (vx) this.facing = Math.sign(vx);
+    const direction = vx ? Math.sign(vx) : aim < this.x ? -1 : 1;
+    if (this.kind !== 'spider') this.facing = direction;
     const step = (vx === undefined ? g.speed + g.rage * this.rage : Math.abs(vx)) * dt;
-    const to = Math.max(l + half, Math.min(r - half, this.x + this.facing * step));
+    const to = Math.max(l + half, Math.min(r - half, this.x + direction * step));
     // Up on a ledge it cannot run after you: it leaps again (T-153).
     if (onLedge(w, this.x, this.y) && (!w.groundAt(to, this.y + 2) || Math.abs(w.player.y + w.player.h - this.y) > LEAP.level)) {
       if (this.t >= this.owed && this.arts!.clearFor(this)) this.setOff(w, aim);
@@ -335,8 +369,9 @@ export class Vermin extends Rotten {
     }
     this.going = (vx === undefined ? chases(g, Math.abs(aim - this.x), this.going) : !!vx) && Math.abs(to - this.x) > step * 0.5;
     if (this.going) {
+      if (this.kind === 'spider') this.widowWalk(to - this.x, aim);
       this.x = to;
-      footfall(w, g, this.ran, this.ran + step, this.x, this.y, this.facing);
+      footfall(w, g, this.ran, this.ran + step, this.x, this.y, direction);
       this.ran += step;
     }
     if (this.t < this.owed || (this.going && this.t < this.owed + g.time) || !this.arts!.clearFor(this)) return;
@@ -393,7 +428,7 @@ export class Vermin extends Rotten {
       const drop = Math.max(0, (k - 0.8) / 0.2);
       this.x = this.from + (wall - this.from) * Math.min(1, k / 0.26) + (this.to - wall) * across;
       const high = d.go.arc * (rise - drop * drop);
-      this.ran += Math.abs(high - this.climb) + Math.abs(this.x - before);
+      if (!drop) this.stride += Math.hypot(high - this.climb, this.x - before);
       this.climb = high;
       const ontoWall = Math.min(1, Math.max(0, (k - 0.23) / 0.12));
       const ontoWeb = Math.min(1, Math.max(0, (k - 0.40) / 0.12));
@@ -447,7 +482,9 @@ export class Vermin extends Rotten {
     switch (this.state) {
       case 'tell': return step(P.tell, this.t / this.tell);
       case 'cast': return P.cast[0] + (Math.floor(this.t * 7) % P.cast[1]);
-      case 'go': return VERMIN[this.kind].go.arc ? step(P.go, this.t / VERMIN[this.kind].go.time) : P.go[0] + (Math.floor(this.t * 7) % P.go[1]);
+      case 'go':
+        if (this.kind === 'spider') return P.go[0] + (this.t / VERMIN.spider.go.time < 0.93 ? 1 : 2);
+        return VERMIN[this.kind].go.arc ? step(P.go, this.t / VERMIN[this.kind].go.time) : P.go[0] + (Math.floor(this.t * 7) % P.go[1]);
       case 'roar': return P.roar[0];
       default: return P.idle[0] + (Math.floor(time * (this.kind === 'fly' ? 14 : 5) + this.phase) % P.idle[1]);
     }
@@ -460,10 +497,18 @@ export class Vermin extends Rotten {
     const X = Math.round(this.x - camX + (this.state === 'roar' ? Math.sin(this.t * 70) * 1.4 : 0));
     const Y = Math.round(this.y - camY - up) + 2;
     if (this.kind === 'spider' && this.state === 'go') {
-      // The thread she climbs and comes down on.
-      g.fillStyle = '#e9e3d4';
+      // Two travel strands at the inverted claw planes. The far feet sit five pixels deeper.
+      const k = this.t / VERMIN.spider.go.time;
+      const top = Math.round(this.y - camY - VERMIN.spider.go.arc) + 2 - 2 * WIDOW_PIVOT;
+      const left = Math.round(this.ring[0]! - camX), right = Math.round(this.ring[1]! - camX);
+      const taut = Math.max(0, Math.min(1, (k - 0.2) * 6, (1 - k) * 6));
+      g.fillStyle = '#cbd9e4';
+      g.globalAlpha = 0.52 * taut;
+      g.fillRect(left, top, right - left, 1);
+      g.globalAlpha = 0.27 * taut;
+      g.fillRect(left, top + 5, right - left, 1);
       g.globalAlpha = 0.6;
-      g.fillRect(X, 0, 1, Math.max(0, Y - 70));
+      if (k > 0.8) g.fillRect(X, top, 1, Math.max(0, Y - 56 - top));
       g.globalAlpha = 1;
     }
     if (up > 6 && !this.dead) {
@@ -483,9 +528,9 @@ export class Vermin extends Rotten {
       const climbing = this.kind === 'spider' && this.state === 'go';
       const moving = (this.state === 'hunt' || this.state === 'cast') && this.going && !this.dead;
       if (climbing) {
-        g.translate(0, -31);
+        g.translate(0, -WIDOW_PIVOT);
         g.rotate(this.bank);
-        g.translate(0, 31);
+        g.translate(0, WIDOW_PIVOT);
       } else if (moving && this.twitch) {
         g.scale(1 + this.twitch * 0.42, 1 - this.twitch * 0.67);
       }
@@ -493,7 +538,21 @@ export class Vermin extends Rotten {
       if (this.flash > 0) g.globalAlpha = 0.6;
       if (this.dead && this.t > TIMING.death - 0.5) g.globalAlpha = Math.max(0, (TIMING.death - this.t) / 0.5);
       const gait = gaitOf(this.kind);
-      if ((moving || (climbing && this.t < VERMIN.spider.go.time * 0.8)) && gait && runs) g.drawImage(runs, runFrame(gait, this.ran) * C.w, gait.row * C.h, C.w, C.h, -C.x, -C.y, C.w, C.h);
+      const leap = this.state === 'go' && (this.kind === 'cricket' || this.kind === 'fly') ? this.kind : null;
+      if (leap && runs && !this.dead) {
+        const wing = FLIGHT[leap];
+        const frame = Math.floor(this.t * wing.beat * RUN_FRAMES) % RUN_FRAMES;
+        g.drawImage(runs, frame * C.w, wing.row * C.h, C.w, C.h, -C.x, -C.y, C.w, C.h);
+      } else if (this.flight && runs && !this.dead) {
+        g.translate(0, -48);
+        g.rotate(this.flight.pitch);
+        g.drawImage(runs, wingFrame(this.flight) * C.w, FLIGHT[this.flight.kind].row * C.h, C.w, C.h, -C.x, 48 - C.y, C.w, C.h);
+      } else if (this.kind === 'spider' && (moving || (climbing && this.t < VERMIN.spider.go.time * 0.8)) && gait && runs) {
+        const phase = this.stride / gait.cycle;
+        const index = Math.floor((phase - Math.floor(phase)) * SHEET.stride.length * RUN_FRAMES);
+        const row = SHEET.stride[Math.floor(index / RUN_FRAMES)]!;
+        g.drawImage(runs, (index % RUN_FRAMES) * C.w, row * C.h, C.w, C.h, -C.x, -C.y, C.w, C.h);
+      } else if (moving && gait && runs) g.drawImage(runs, runFrame(gait, this.ran) * C.w, gait.row * C.h, C.w, C.h, -C.x, -C.y, C.w, C.h);
       else g.drawImage(bodies, (f % C.cols) * C.w, (VERMIN[this.kind].row * 2 + Math.floor(f / C.cols)) * C.h, C.w, C.h, -C.x, -C.y, C.w, C.h);
       g.restore();
     }
