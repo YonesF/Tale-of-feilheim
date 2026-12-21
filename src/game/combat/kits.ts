@@ -4,7 +4,10 @@
  *
  * Distances px, times s. A wanderer runs 92 px/s, jumps 44 px high for 0.6 s and dashes 42 px through anything.
  */
+import { SILK } from '../data/arts.ts';
 import { shot, type Art, type Cast, type Kit, type Shot } from './arts.ts';
+import { baneArt } from './bane.ts';
+import { BANES } from './banes/index.ts';
 
 const { PI, sin, cos, abs, atan2, max, min } = Math;
 const times = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i));
@@ -214,7 +217,21 @@ const cricket: Kit = { color: '#d8ff7a', voice: 'chirr', h: 58, arts: [
 ] };
 
 const spider: Kit = { color: '#ff4a5c', voice: 'hiss', h: 62, arts: [
-  art('She spits webs', 0.55, (c) => times(5 + c.rage * 2, (i) => shot('webball', 'lob', { wait: i * 0.16, x: c.x + c.dir * 30, y: c.y - 46, vx: inside(c, c.aim + [0, -62, 62, -120, 120, -30, 30, 90, -90][i]!), b: 0.66, c: 40, stay: 3.2, sw: 12, sh: 12, w2: 38, h2: 8, land: 'webnet', dmg: 0, ail: 'web' }))),
+  art('She spits webs', 0.55, (c) => {
+    // Lay outward from the target. Skip crowded anchors at a gate and leave a running lane between nets.
+    const pins: number[] = [];
+    const side = roll(c, 7) < 0.5 ? -1 : 1;
+    for (const offset of [0, side, -side, 2 * side, -2 * side]) {
+      const x = inside(c, c.aim + offset * 98, SILK.width / 2);
+      if (pins.every(p => abs(x - p) >= SILK.width + 24)) pins.push(x);
+      if (pins.length === 2 + c.rage) break;
+    }
+    return pins.map((vx, i) => shot('webball', 'lob', {
+      wait: i * 0.19, x: c.x + c.dir * 40, y: c.y - 43, vx, b: 0.66, c: 27 + i * 4,
+      stay: SILK.spread + SILK.hold + SILK.tear, sw: 10, sh: 10,
+      w2: SILK.width, h2: SILK.height, land: 'webnet', dmg: 0, p: (i + c.seed) % SILK.rows,
+    }));
+  }),
   art('Reeled in', 0.85, (c) => times(2 + c.rage, (i) => i).flatMap((i) => [shot('silkline', 'hook', { wait: i * 1.05, x: c.x + c.dir * 20, y: c.y - (i % 2 ? 40 : 16), p: c.dir > 0 ? 0 : PI, c: 300, life: 0.62, sw: 11, pull: 340 }), shot('bite', 'pool', { wait: i * 1.05 + 0.62, ...on(c, c.x + c.dir * 50), life: 0.2, sw: 52, sh: 36, dmg: 2, ail: 'poison' })])),
   art('Venom', 0.55, (c) => times(9 + c.rage * 2, (i) => aimed('venomdrop', c.x + c.dir * 34, c.y - 40, (c.dir > 0 ? 0 : PI) - c.dir * (0.05 + i * 0.12), 150 + (i % 3) * 46, { wait: (i % 3) * 0.16, ay: 250, life: 1.9, sw: 8, sh: 8, ail: 'poison' }))),
   art('Her children', 0.75, (c) => times(8 + c.rage * 2, (i) => shot('spiderling', 'hop', { wait: i * 0.46, x: i % 2 ? c.l + 10 : c.r - 10, vx: (i % 2 ? 1 : -1) * (108 + (i % 3) * 16), b: 0.2, c: 3, life: 4, sw: 14, sh: 10, ail: 'poison' }))),
@@ -282,7 +299,8 @@ const aldric: Kit = { color: '#ffd76a', voice: 'clang', h: 46, arts: [
   })),
 ] };
 
-export const KITS: Readonly<Record<string, Kit>> = Object.freeze({
+/** Each kit with its bane as its last art (T-165), so the arts before it keep their numbers online. */
+export const KITS: Readonly<Record<string, Kit>> = Object.freeze(Object.fromEntries(Object.entries({
   'ghoul-warden': ghoul, hart, 'stalker-warden': stalker, 'lantern-warden': lantern, moorking, 'flayer-warden': flayer, rime, guardian, colossus, maw, wyrm, maera,
   seraph, bride, gallows, sorenna, choir, marrow, aldric, god, cricket, spider, maggot, fly, centipede,
-});
+}).map(([kind, kit]) => [kind, BANES[kind] ? { ...kit, arts: [...kit.arts, baneArt(BANES[kind]!)] } : kit])));
