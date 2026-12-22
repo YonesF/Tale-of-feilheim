@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-23 · Readable signs in the Hall of Champions
+
+- The Champions sign over the Colosseum gate, and the signs, ring titles, boss names and victory counts inside the Hall of Champions, are now sharp and easy to read. Long boss names take two lines instead of being squeezed.
+
+## 2026-12-22 · The first bug hunt (T-166)
+
+- You no longer spawn buried in your own blocks, return from a pit onto footing you dug away, or lose a Guardian win by travelling during its fall. Leaving a realm, vigil, the Colosseum or Aurelheim now gives back the checkpoint you had outside.
+- Saves: an old save's Old Well items land where they lay, a damaged soul count no longer throws away a journey, a full browser storage is reported, and adding a key no longer resets custom key layouts.
+- Online: re-entering a place you kept, rejoining and others' casts now work as they should, and bad packets can no longer freeze foes. The full list is in the [bug tracker](production/BUG_TRACKER.md).
+
 ## 2026-12-22 · The bosses' banes (T-165, D-137)
 
 - Each of the 25 bosses has a new attack of its own, its [bane](features/T-165-boss-banes.md), made from scratch with PixelFX: a tapeworm that inches after you, antlers in bleeding velvet growing through the sand, a rope of drowned choir heads, a line of kings each longer dead than the last. No other boss or attack moves like it.
