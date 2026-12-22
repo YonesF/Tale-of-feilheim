@@ -25,6 +25,16 @@ export type Row = keyof typeof KEY_ROWS;
 export const rows = Object.keys(KEY_ROWS) as Row[];
 export const slots = rows.flatMap(row => KEY_ROWS[row].slice(1).map((code, index) => ({ row, index, code })));
 const defaults = slots.map(s => s.code);
+/** A slot's lasting name in storage: its row and its place among that row's keys. New keys go at the end of a row. */
+const slotId = (slot: typeof slots[number]) => `${slot.row}:${slot.index}`;
+const slotIndex = new Map(slots.map((slot, i) => [slotId(slot), i]));
+/**
+ * The slots as `yf:keyboard-v1` stored them, one code per slot in this order (T-096). Frozen: it is how an old layout
+ * is read once KEY_ROWS grows (SAVE-7).
+ */
+const V1_SLOTS = ('left:0 left:1 right:0 right:1 up:0 up:1 down:0 down:1 jump:0 jump:1 jump:2 dash:0 dash:1 dash:2 dash:3 ' +
+  'attack:0 attack:1 interact:0 interact:1 skill:0 skill2:0 use:0 bag:0 tree:0 map:0 help:0 ' +
+  Array.from({ length: 9 }, (_, i) => `hotbar:${i}`).join(' ')).split(' ');
 const names: Record<string, string> = {
   ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓',
   ShiftLeft: 'L Shift', ShiftRight: 'R Shift', Space: 'Space', Enter: 'Enter',
@@ -41,14 +51,35 @@ export function keyLabel(code: string): string {
   return names[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
 }
 
+/**
+ * The keys for every slot, from a stored layout laid over the defaults (SAVE-7). `yf:keyboard-v2` keeps only the changed
+ * slots, by slot id, so a key added to KEY_ROWS later keeps every custom layout: unknown slots and unsafe codes are left
+ * out, and each entry is placed the way a confirmed swap is, so every slot keeps one key of its own. An old
+ * `yf:keyboard-v1` array is read by the slots it was written for; a malformed, partial or duplicate one gives the defaults.
+ */
 export function parseKeys(raw: unknown): string[] {
-  if (Array.isArray(raw) && raw.length === slots.length && new Set(raw).size === raw.length &&
-      raw.every(code => typeof code === 'string' && allowedKey(code))) return [...raw];
-  return [...defaults];
+  const out = [...defaults];
+  let entries: Array<[string, unknown]> = [];
+  if (Array.isArray(raw)) {
+    if (raw.length !== V1_SLOTS.length || new Set(raw).size !== raw.length ||
+        !raw.every(code => typeof code === 'string' && allowedKey(code))) return out;
+    entries = raw.map((code, i) => [V1_SLOTS[i], code]);
+  } else if (raw && typeof raw === 'object') entries = Object.entries(raw);
+  for (const [id, code] of entries) {
+    const i = slotIndex.get(id);
+    if (i === undefined || typeof code !== 'string' || !allowedKey(code)) continue;
+    const other = out.indexOf(code);
+    if (other >= 0) out[other] = out[i];
+    out[i] = code;
+  }
+  return out;
 }
 
-const storageKey = 'keyboard-v1';
-let keys = parseKeys(store.json<unknown>(storageKey, null));
+const storageKey = 'keyboard-v2';
+const v1Key = 'keyboard-v1';
+let keys = parseKeys(store.json<unknown>(storageKey, null) ?? store.json<unknown>(v1Key, null));
+/** The changed slots by id, as `yf:keyboard-v2` keeps them. */
+const changedSlots = () => Object.fromEntries(slots.flatMap((slot, i) => (keys[i] !== defaults[i] ? [[slotId(slot), keys[i]]] : [])));
 const lookup = new Map<string, typeof slots[number]>();
 const labels = {} as Record<Row, string[]>;
 function indexKeys() {
@@ -86,11 +117,13 @@ export function setKey(i: number, code: string, swap = false): boolean {
   }
   keys[i] = code;
   indexKeys();
-  store.set(storageKey, JSON.stringify(keys));
+  store.set(storageKey, JSON.stringify(changedSlots()));
+  store.remove(v1Key);
   return true;
 }
 export function resetKeys() {
   keys = [...defaults];
   indexKeys();
   store.remove(storageKey);
+  store.remove(v1Key);
 }
