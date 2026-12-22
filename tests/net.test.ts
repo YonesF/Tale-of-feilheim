@@ -346,3 +346,259 @@ test('a wanderer made without a name gets one that stays, and nothing else in th
   nameWanderer(store, 'Håkon the Grey');
   assert.equal(writes, 1, 'the same name is not written again');
 });
+
+// ── Bug hunt, cycle 1 (NET-1 to NET-7) ─────────────────────────────────
+const ids = (g: Game) => g.list.map((f) => (g.net as unknown as { metas: Map<Foe, { id: string }> }).metas.get(f)?.id);
+
+test('a keeper who builds its own place afresh hands it to those who stayed, and takes their foes (NET-1)', async () => {
+  const games = (await fill(3)).map((r, i) => {
+    const g = new Game(i + 1);
+    g.net = new Together(r, g);
+    return g;
+  });
+  for (const g of games) g.build();
+  pump();
+  run(games, 0.5);
+  const [k, a, b] = games;
+  k.list[0].hp = 2;
+  run(games, 0.3);
+  // A rise at a rest in the same place: the area is built again, foes and all.
+  k.build();
+  pump();
+  run(games, 1.5);
+  assert.equal(k.net.keeps, false);
+  assert.equal(games.filter((g) => g.net.keeps).length, 1);
+  const heir = a.net.keeps ? a : b;
+  for (const g of games) {
+    assert.deepEqual(ids(g), ids(heir), 'everyone holds the same foes');
+    assert.equal(g.list[0].hp, 2, 'the fight goes on as it stood');
+  }
+  // A hit from the one who came back reaches the foe the others fight.
+  k.list[1].hit(1, 1, world(k));
+  const hp = heir.list[1].hp;
+  pump();
+  assert.equal(heir.list[1].hp, hp - 1);
+  heir.list[0].x = 1190;
+  run(games, 0.5);
+  for (const g of games) assert.ok(Math.abs(g.list[0].x - 1190) < 2);
+});
+
+test('a keeper alone in its place keeps its new foes when it builds it again (NET-1)', async () => {
+  const games = (await fill(2)).map((r, i) => {
+    const g = new Game(i + 1);
+    g.net = new Together(r, g);
+    return g;
+  });
+  games[1].place = 'kingdom';
+  for (const g of games) g.build();
+  pump();
+  run(games, 0.3);
+  games[0].build();
+  pump();
+  run(games, 0.3);
+  assert.deepEqual(games.map((g) => g.net.keeps), [true, true]);
+  assert.ok(ids(games[0]).every(Boolean));
+});
+
+test('foe numbers stay unique when a keeper drops out and comes back in the same slot (NET-2)', async () => {
+  const rooms = await fill(3);
+  const [host, a, b] = rooms.map((r, i) => {
+    const g = new Game(i + 1);
+    g.net = new Together(r, g);
+    return g;
+  });
+  host.place = 'kingdom';
+  host.build();
+  a.build();
+  pump();
+  run([host, a, b], 0.3);
+  b.build();
+  pump();
+  run([host, a, b], 1);
+  assert.equal(a.net.keeps, true);
+  a.net.room.close();
+  pump();
+  assert.equal(b.net.keeps, true);
+  // Back in, in the same slot, with a game that counts from the start again.
+  const [h, gl] = pair();
+  rooms[0].admit(h);
+  const joined = Room.join('AAAAA', gl, me('G1'));
+  pump();
+  const { room } = await joined;
+  assert.equal(room.slot, 1);
+  const a2 = new Game(7);
+  a2.net = new Together(room, a2);
+  a2.build();
+  pump();
+  run([host, a2, b], 1.5);
+  b.place = 'kingdom';
+  b.build();
+  pump();
+  run([host, a2, b], 0.3);
+  assert.equal(a2.net.keeps, true);
+  b.place = 'wilds';
+  b.build();
+  pump();
+  run([host, a2, b], 1.5);
+  const ghoul = a2.list[0];
+  const born = registry.spawn('hound', 1400, FLOOR, ctx(3))!;
+  a2.list.push(born);
+  run([host, a2, b], 0.5);
+  assert.equal(new Set(ids(a2)).size, 4, 'four foes, four numbers');
+  assert.equal(b.list.length, 4, 'the new foe reaches the guest');
+  const ghoulHp = ghoul.hp;
+  const bornHp = born.hp;
+  b.list[0].hit(1, 1, world(b));
+  pump();
+  assert.equal(ghoul.hp, ghoulHp - 1);
+  assert.equal(born.hp, bornHp);
+});
+
+test('another player’s cast keeps where it began, and what cannot be read is left out (NET-3)', async () => {
+  const games = await four();
+  const shot = { ...games[1].shot(), skill: { id: 'ash-comet', t: 0.1, dir: -1, x0: 1234.5, y0: 280, castBounds: { left: 900, right: 1500 } } };
+  games[1].net.room.send('me', shot);
+  games[2].net.room.send('me', { ...shot, skill: { id: 'ash-comet', t: 0.1, dir: 1, x0: 'x', castBounds: { left: null } } });
+  pump();
+  assert.deepEqual(games[0].net.others.get(1)!.shot!.skill, shot.skill);
+  assert.deepEqual(games[0].net.others.get(2)!.shot!.skill, { id: 'ash-comet', t: 0.1, dir: 1 });
+});
+
+test('a player not heard from is held where last seen, not run off forever (NET-4)', async () => {
+  const games = await four();
+  games[1].net.room.send('me', { ...games[1].shot(), x: 1000, y: 280, vx: 120, vy: 300, grounded: false });
+  pump();
+  for (let i = 0; i < 60; i++) games[0].net.update(DT);
+  const { body } = games[0].net.others.get(1)!;
+  const at = { x: body.x, y: body.y };
+  assert.ok(Math.abs(body.x - 1000) < 40 && Math.abs(body.y - 280) < 100, `drawn at ${body.x}, ${body.y}`);
+  for (let i = 0; i < 60 * 7; i++) games[0].net.update(DT);
+  assert.ok(Math.hypot(body.x - at.x, body.y - at.y) < 0.5, 'and stays there');
+});
+
+test('a room closing closes the links that have not said hello yet (NET-5)', async () => {
+  const [host] = await fill(1);
+  const [h] = pair();
+  let closed = 0;
+  const close = h.close;
+  h.close = () => {
+    closed++;
+    close();
+  };
+  host.admit(h);
+  host.close();
+  assert.equal(closed, 1);
+  const [h2] = pair();
+  h2.close = () => void closed++;
+  host.admit(h2);
+  assert.equal(closed, 2, 'and turns new ones away');
+});
+
+test('a bad message is dropped, never laid over a foe in a shape it cannot use, and a bad welcome ends the join (NET-6)', async () => {
+  const guardian = registry.spawn('guardian', 100, FLOOR, ctx(1))!;
+  const lists = Object.entries(guardian).filter(([, v]) => Array.isArray(v) && !Object.isFrozen(v));
+  assert.ok(lists.some(([k]) => k === 'shards'));
+  const into = guardian as unknown as Record<string, unknown>;
+  applyFoe(guardian, Object.fromEntries(lists.map(([k]) => [k, { length: 2 }])));
+  for (const [k] of lists) assert.ok(Array.isArray(into[k]), `${k} stays a list`);
+  const games = await four();
+  const keeper = games[0].net.room;
+  for (const [t, d] of [['f', [5, []]], ['f', [[5, null], [5]]], ['born', [null, 5]], ['ev', [5, null]], ['foes', 5], ['book', { where: 5 }]] as const) keeper.send(t, d, 1);
+  pump();
+  run(games, 0.5);
+  assert.equal(games[1].list.length, 3, 'the guest still has its foes');
+  games[0].list[0].x = 1170;
+  run(games, 0.5);
+  assert.ok(Math.abs(games[1].list[0].x - 1170) < 2, 'and still hears of them');
+  for (const d of [{ slot: 1 }, { slot: 'x', players: [] }, null, { slot: 1, players: [null] }]) {
+    const [h, g] = pair();
+    h.onText = () => h.send(JSON.stringify({ t: 'welcome', d }));
+    const joining = Room.join('AAAAA', g, me('G'), 60_000);
+    pump();
+    await assert.rejects(joining, /could not read/);
+  }
+});
+
+test('newcomers see the others as they look now, not as they looked when they came (NET-7)', async () => {
+  const rooms = await fill(2);
+  rooms[1].rename({ name: 'G1', look: { cape: 'crimson' }, armor: null });
+  pump();
+  const [h, g] = pair();
+  rooms[0].admit(h);
+  const joined = Room.join('AAAAA', g, me('Late'));
+  pump();
+  const { room } = await joined;
+  assert.deepEqual(room.players.get(1)?.look, { cape: 'crimson' });
+  assert.equal(room.players.get(1)?.name, 'G1');
+});
+
+/** Two in the wilds, the host in town; the first in the wilds keeps it, and a foe there has been hurt. */
+async function wildsPair(): Promise<[Game, Game, Game[]]> {
+  const games = (await fill(3)).map((r, i) => {
+    const g = new Game(i + 1);
+    g.net = new Together(r, g);
+    return g;
+  });
+  games[0].place = 'kingdom';
+  for (const g of games) g.build();
+  pump();
+  run(games, 0.5);
+  const k = games[1].net.keeps ? games[1] : games[2];
+  k.list[0].hp = 2;
+  run(games, 0.5);
+  return [k, k === games[1] ? games[2] : games[1], games];
+}
+const shared = (games: Game[], label: string) => {
+  const here = games.filter((g) => g.place === 'wilds');
+  assert.equal(here.filter((g) => g.net.keeps).length, 1, `${label}: one keeper`);
+  for (const g of here) {
+    assert.equal(g.list.length, 3, `${label}: the place keeps its foes`);
+    assert.deepEqual(ids(g), ids(here.find((h) => h.net.keeps)!), `${label}: the same foes for all`);
+  }
+};
+
+test('two coming back into one place at once never leave it without foes (R-1)', async () => {
+  let [k, h, games] = await wildsPair();
+  // Both rise at the same rest in the same step (a party wipe).
+  k.build();
+  h.build();
+  pump();
+  run(games, 2.5);
+  shared(games, 'together');
+  [k, h, games] = await wildsPair();
+  // The one who stayed comes back too, before the foes have reached the first.
+  k.build();
+  pump();
+  h.build();
+  pump();
+  run(games, 2.5);
+  shared(games, 'one after the other');
+});
+
+test('the one who stayed leaving before the foes arrive leaves the place to the other, foes and all (R-1)', async () => {
+  const [k, h, games] = await wildsPair();
+  k.build();
+  pump();
+  h.place = 'kingdom';
+  h.build();
+  pump();
+  run(games, 2.5);
+  assert.equal(k.net.keeps, true);
+  assert.equal(k.list.length, 3);
+  k.list[0].x = 1190;
+  h.place = 'wilds';
+  h.build();
+  pump();
+  run(games, 1.5);
+  shared(games, 'back again');
+  assert.ok(Math.abs(h.list[0].x - 1190) < 2);
+});
+
+test('a link already let go of cannot change anyone’s look (R-3)', async () => {
+  const rooms = await fill(2);
+  const link = (rooms[0] as unknown as { links: Map<number, { onText: (t: string) => void }> }).links.get(1)!;
+  rooms[1].close();
+  pump();
+  assert.doesNotThrow(() => link.onText(JSON.stringify({ t: 'info', d: { look: { cape: 'ghost' } } })));
+  assert.equal(rooms[0].players.has(1), false);
+});
