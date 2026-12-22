@@ -57,6 +57,8 @@ Added by T-085 to T-111:
   lists and Sets), `compass.ts`, `rites.ts` (legendary set powers), `skyworks.ts` (Stjernheim's rules).
 - `src/title-scene/`: the living title screen (T-110).
 - `scripts/bake-*.mjs`: bake the PixelFX effect sheets, by hand, with the pinned checkout at `../pixelfx`.
+- `scripts/bake-banes.mjs`: the bosses' banes (T-165), from `scripts/banes/<kind>.mjs` into `world/banes.png` and
+  `world/bane-sheet.ts`; `scripts/preview-bane.mjs <kind>` shows one at work in the ring while it is made.
 
 ## Runtime flow
 
