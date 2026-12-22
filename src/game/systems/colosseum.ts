@@ -100,8 +100,10 @@ export class Colosseum {
       if (this.host.ready()) this.call(this.bout + 1);
       return;
     }
-    if (!this.host.standing() && this.phase !== 'after') return this.end();
     const boss = this.boss;
+    // A champion who fell in the same step as the last of you is still beaten: the win raises you (BUG-012).
+    const beaten = this.phase === 'fight' && Boolean(boss?.dead);
+    if (!this.host.standing() && this.phase !== 'after' && !beaten) return this.end();
     // Whoever ran it has left, and this game goes on from what it was shown: the bout begins again.
     if (!boss && this.phase !== 'after') return this.call(this.bout);
     if (this.phase === 'intro') {
