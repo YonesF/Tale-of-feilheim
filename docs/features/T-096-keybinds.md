@@ -14,7 +14,8 @@ and touch bindings are unchanged.
 
 - `engine/keybinds.ts` indexes all 35 key slots, including alternates and nine hotbar keys.
   Preserve slot order for the v1 array. Malformed, duplicate or unsupported codes restore
-  the default layout on load. Storage uses `yf:keyboard-v1` independently of adventure saves.
+  the default layout on load. Storage uses `yf:keyboard-v1` independently of adventure saves (since T-166, BUG-024:
+  `yf:keyboard-v2`, only the changed slots by slot id; a v1 array is still read, and removed at the next save).
   If storage is blocked the layout lasts for the current page only.
 - `systems/key-editor.ts` handles scoped key capture and conflict confirmation. Both menus
   dispose listeners through their existing abort signals. The input engine and gameplay
