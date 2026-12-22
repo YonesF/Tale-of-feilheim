@@ -176,6 +176,8 @@ export interface WorldRendererHost {
   /** What a boss's art has left on the wanderer (T-151). */
   drawAils?(camX: number, camY: number): void;
   drawOthers?(camX: number, camY: number): void;
+  /** What goes over the wanderer but under the light and fog: the parts of the bosses' banes drawn in front (T-165). */
+  drawFront?(camX: number, camY: number): void;
   otherLights?(lights: Array<[number, number, number, number]>): void;
   readonly uiBusy: boolean;
   readonly isTouch: boolean;
@@ -1307,6 +1309,7 @@ export class WorldRenderer {
     this.skills?.draw(this.r, camX, camY, px, py, this.host.foes, t);
     if (this.skills) for (const rite of this.skills.rites) rite.draw(ctx,this.img.riteFx,camX,camY);
     if (this.pc.skill) drawSkillCast(ctx, this.img.castFx, this.pc.skill, px + p.w / 2, py, p.h, camX, camY);
+    this.host.drawFront?.(camX, camY);
     this.drawLevelUp(camX, camY, px, py);
 
     if (scene) drawStarFront(this.r, scene, camX, camY);
