@@ -27,8 +27,9 @@ import { overlap, type Box, type World } from './types.ts';
  *  field  drags you toward x at vx px/s while it lasts (away if below 0)
  *  gaze   strikes whoever looks at it
  *  chase  hunts at `b` px/s, turning `c` a second
+ *  bane   a boss's own attack (T-165): where it hurts at each age is written in its own module (combat/banes/)
  */
-export type Motion = 'bolt' | 'lob' | 'hop' | 'ric' | 'spin' | 'hang' | 'pend' | 'sweep' | 'link' | 'hook' | 'wall' | 'pool' | 'field' | 'gaze' | 'chase';
+export type Motion = 'bolt' | 'lob' | 'hop' | 'ric' | 'spin' | 'hang' | 'pend' | 'sweep' | 'link' | 'hook' | 'wall' | 'pool' | 'field' | 'gaze' | 'chase' | 'bane';
 
 export interface Shot {
   art: string;
@@ -62,6 +63,32 @@ export interface Shot {
   l: number;
   r: number;
   age: number;
+  /** A bane's own numbers (T-165): whatever its module fixed when it began. */
+  q?: number[];
+}
+
+/**
+ * A bane's shape (T-165): where it hurts at an age (never before 0), whether it is spent on whom it strikes, and when
+ * it stops wounding if that is before its life ends (what is left after is only to be looked at).
+ */
+export interface BaneHooks {
+  hurt(s: Shot, a: number): readonly Box[];
+  spent?: boolean;
+  until?(s: Shot): number;
+}
+const BANES = new Map<string, BaneHooks>();
+/** Registered by combat/banes/index.ts, so this engine needs no list of them. */
+export function useBane(id: string, hooks: BaneHooks): void {
+  BANES.set(id, hooks);
+}
+export const baneHooks = (id: string): BaneHooks | undefined => BANES.get(id);
+/**
+ * Where a bane's touch comes from: the middle of the part of it that touches you, so knock-back throws you away from it and a
+ * raised guard reads it from the right side (its shot's own x is only an anchor, often on your other side).
+ */
+function baneFrom(s: Shot, me: Box, at: number): number {
+  const h = BANES.get(s.art)?.hurt(s, s.age).find((b) => overlap(b, me));
+  return h ? h.x + h.w / 2 : at;
 }
 
 /** What an art is made from: where its boss stands and faces, whom it aims at, and the ground between two walls. */
@@ -84,6 +111,8 @@ export interface Art {
   name: string;
   tell: number;
   make(c: Cast): Shot[];
+  /** Its boss's bane (T-165): the one attack no other boss has. */
+  bane?: boolean;
 }
 export interface Kit {
   color: string;
@@ -153,6 +182,8 @@ export function meets(s: Shot, me: Box, facing = 0): boolean {
   const a = s.age;
   if (a < 0 || a >= s.life) return false;
   switch (s.m) {
+    case 'bane':
+      return Boolean(BANES.get(s.art)?.hurt(s, a).some((h) => overlap(h, me)));
     case 'field':
       return true;
     case 'gaze':
@@ -198,6 +229,22 @@ export type ArtCall = [kind: string, art: number, x: number, y: number, dir: num
 const SPENT: ReadonlySet<Motion> = new Set<Motion>(['bolt', 'hop', 'ric', 'hang', 'chase', 'spin']);
 
 /** One boss's arts in flight. Not a plain record, so it is never sent with the foe itself (net/pack.ts). */
+/**
+ * A kit's arts shuffled, to be taken from the end: every art once before any comes again. In the first of a fight its
+ * bane (T-165) is among the first ART_RULES.baneBy taken, so a short fight shows it too.
+ */
+export function dealArts(arts: readonly Art[], next: () => number, first: boolean): number[] {
+  const bag = arts.map((_, i) => i);
+  for (let i = bag.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [bag[i], bag[j]] = [bag[j]!, bag[i]!];
+  }
+  const early = bag.length - Math.min(ART_RULES.baneBy, bag.length);
+  const at = first && ART_RULES.baneBy ? bag.findIndex((i) => arts[i]!.bane) : -1;
+  if (at >= 0 && at < early) [bag[at], bag[early]] = [bag[early]!, bag[at]!];
+  return bag;
+}
+
 export class Arsenal {
   readonly kit: Kit;
   shots: Shot[] = [];
@@ -212,6 +259,7 @@ export class Arsenal {
   /** Until it next throws one while doing something else (s). */
   private next = 1.2;
   private bag: number[] = [];
+  private dealt = false;
 
   constructor(kit: Kit) {
     this.kit = kit;
@@ -220,11 +268,8 @@ export class Arsenal {
   /** Every art once, in an order that changes, before any comes again. */
   private draw(w: World): number {
     if (!this.bag.length) {
-      this.bag = this.kit.arts.map((_, i) => i);
-      for (let i = this.bag.length - 1; i > 0; i--) {
-        const j = Math.floor(w.rng.next() * (i + 1));
-        [this.bag[i], this.bag[j]] = [this.bag[j]!, this.bag[i]!];
-      }
+      this.bag = dealArts(this.kit.arts, () => w.rng.next(), !this.dealt);
+      this.dealt = true;
     }
     return this.bag.pop()!;
   }
@@ -264,7 +309,7 @@ export class Arsenal {
   /** Until the last thing in the air that wounds is gone (s). */
   get left(): number {
     let t = 0;
-    for (const s of this.shots) if (s.dmg) t = Math.max(t, s.life - s.age);
+    for (const s of this.shots) if (s.dmg) t = Math.max(t, (s.m === 'bane' ? BANES.get(s.art)?.until?.(s) ?? s.life : s.life) - s.age);
     return t;
   }
   /** Whether the next may begin: many at once would leave no way through, however good you are. */
@@ -311,8 +356,9 @@ export class Arsenal {
     for (const s of this.shots) {
       if (s.land === 'webnet' || !meets(s, me, facing)) continue;
       if (harmless && s.m !== 'field') continue;
-      out.push({ dmg: s.dmg, ail: s.ail, pull: s.pull, from: s.m === 'field' || s.m === 'pool' ? s.x : at, drag: s.m === 'field' ? s.vx : 0 });
-      if (s.dmg && SPENT.has(s.m)) s.age = s.life;
+      const from = s.m === 'bane' ? baneFrom(s, me, at) : s.m === 'field' || s.m === 'pool' ? s.x : at;
+      out.push({ dmg: s.dmg, ail: s.ail, pull: s.pull, from, drag: s.m === 'field' ? s.vx : 0 });
+      if (s.dmg && (SPENT.has(s.m) || (s.m === 'bane' && BANES.get(s.art)?.spent))) s.age = s.life;
     }
     return out.sort((a, b) => b.dmg - a.dmg);
   }
