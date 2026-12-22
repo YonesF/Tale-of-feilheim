@@ -46,6 +46,9 @@ say that they are closed in the test.
   hands.
 - **Foes have a keeper.** The first player in a place thinks for its foes and sends those near the others 15 times a
   second. Hits on them go to the keeper. When the keeper leaves, the host names another, who goes on from what they saw.
+  A keeper who comes back into its own place while others are there (rising at a rest there, Go to a friend there) also
+  hands it on, and takes the foes the others are fighting. If it is named keeper again before those arrive (both rise at
+  once, or the other leaves), it keeps the foes it built itself, so a place is never left empty.
 - **Finding each other.** The code names a mailbox at two public MQTT brokers (EMQX, HiveMQ), and the notes left there are
   locked with a key made from the code (PBKDF2, AES-GCM). Then the games connect directly (WebRTC, Cloudflare's STUN).
 - **Privacy.** The players' games learn each other's internet address, and those three services see it. The panel says so.
