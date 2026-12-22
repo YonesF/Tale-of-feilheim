@@ -4,7 +4,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { UNDERCROFT_OFFSET } from '../src/game/world/undercroft.ts';
+import { UNDERCROFT_OFFSET, undercroft } from '../src/game/world/undercroft.ts';
+import { well } from '../src/game/world/well.ts';
 import {
   CORRUPTED_SAVE_BACKUP_FAILED_NOTICE,
   CORRUPTED_SAVE_NOTICE,
@@ -16,6 +17,8 @@ import {
   SAVE_BACKUP_V1_KEY,
   SAVE_BACKUP_V2_KEY,
   SAVE_BACKUPS_KEPT,
+  SAVE_V2_OLD_WELL_PX,
+  SAVE_WRITE_FAILED_NOTICE,
   SAVE_V2_WELL_SHIFT_PX,
   SAVE_DROPS_PER_AREA,
   SAVE_HOTBAR_SLOTS,
@@ -677,9 +680,27 @@ const V2_TEXT = JSON.stringify({
   world: { edits: { well: { '1,0': 'deadbeef|3,2.' } }, drops: { well: [['soil', 320, 96], ['stone', 0, 48]], kingdom: [['stick', 100, 50]] } },
 });
 
-test('the v2 -> v3 shift for items lying in the old Old Well is the Undercroft offset in pixels (TD-044)', () => {
-  assert.equal(SAVE_V2_WELL_SHIFT_PX, UNDERCROFT_OFFSET * 16);
-  assert.equal(SAVE_V2_WELL_SHIFT_PX, 2496);
+test('the v2 -> v3 shift for items lying in the old Old Well is the distance between the two maps\' shafts (TD-044)', () => {
+  const oldWell = well();
+  const crypt = undercroft();
+  // The Old Well's shaft is its own column 8; the Undercroft's is kingdom column 50 + UNDERCROFT_OFFSET = 206.
+  assert.equal(SAVE_V2_WELL_SHIFT_PX, crypt.spawns.entry - oldWell.spawns.entry);
+  assert.equal(SAVE_V2_WELL_SHIFT_PX, (50 + UNDERCROFT_OFFSET - 8) * 16);
+  assert.equal(SAVE_V2_WELL_SHIFT_PX, 3168);
+  assert.equal(crypt.spawnRows!.entry, oldWell.spawnRows!.entry, 'the landing sits on the same rows in both maps');
+  assert.deepEqual(SAVE_V2_OLD_WELL_PX, { w: oldWell.cols * 16, h: oldWell.rows * 16 });
+  // Every forage spot on the Old Well's hand-drawn landing and root cave (rows 0-14) is open ground in the Old Well and,
+  // moved by the shift, open ground in the Undercroft too: an item left there is not buried.
+  const solid = 'drokuivew';
+  const landing = (oldWell.forage ?? []).filter((f) => f.y <= 15 * 16);
+  assert.ok(landing.length >= 6);
+  for (const f of landing) {
+    const c = Math.floor(f.x / 16);
+    const r = Math.floor((f.y - 1) / 16);
+    assert.equal(solid.includes(oldWell.tiles[r][c]), false, `Old Well ${c},${r} is open`);
+    const moved: string = crypt.tiles[r][Math.floor((f.x + SAVE_V2_WELL_SHIFT_PX) / 16)];
+    assert.equal(solid.includes(moved), false, `Old Well ${c},${r} lands on open Undercroft ground, not '${moved}'`);
+  }
 });
 
 test('a v2 save upgrades to v3 with no XP and an untouched tree, kept once under backup:v2 (T-075)', () => {
@@ -697,7 +718,7 @@ test('a v2 save upgrades to v3 with no XP and an untouched tree, kept once under
     version: 3,
     progress: { ...v2.progress, xp: emptyXp() },
     character: { ...v2.character, tree: emptyTree() },
-    world: { edits: v2.world.edits, drops: { well: [['soil', 320 + 2496, 96], ['stone', 2496, 48]], kingdom: [['stick', 100, 50]] } },
+    world: { edits: v2.world.edits, drops: { well: [['soil', 320 + 3168, 96], ['stone', 3168, 48]], kingdom: [['stick', 100, 50]] } },
   });
   assert.equal(r.save.progress.flags.illusory, true, 'unknown flags are kept');
   assert.deepEqual(JSON.parse(mem.data.get(SAVE_KEY)!), r.save);
@@ -708,9 +729,17 @@ test('a v2 save upgrades to v3 with no XP and an untouched tree, kept once under
   assert.equal(mem.data.get(SAVE_BACKUP_V2_KEY), V2_TEXT);
 });
 
-test('the v2 -> v3 step moves only the old Old Well\'s items, by the offset, and keeps their order (TD-044)', () => {
+test('the v2 -> v3 step moves only the old Old Well\'s items, by the shaft distance, and keeps their order (TD-044)', () => {
   const v3 = migrate(JSON.parse(V2_TEXT), '2026-12-12T12:00:00.000Z');
-  assert.deepEqual(v3.world.drops.well, [['soil', 2816, 96], ['stone', 2496, 48]]);
+  assert.deepEqual(v3.world.drops.well, [['soil', 3488, 96], ['stone', 3168, 48]]);
+  // A v2 save written after T-059 already holds Undercroft coordinates (any item outside the 64 × 48 Old Well shows
+  // it): its list is left exactly where it was, the items inside the Old Well's box included.
+  const late = JSON.parse(V2_TEXT);
+  late.world.drops.well = [['stone', 227 * 16 + 8, 12 * 16], ['soil', 320, 96], ['stick', 300, 50 * 16]];
+  assert.deepEqual(migrate(late).world.drops.well, late.world.drops.well);
+  const deep = JSON.parse(V2_TEXT);
+  deep.world.drops.well = [['soil', 320, 96], ['stone', 400, 48 * 16]];
+  assert.deepEqual(migrate(deep).world.drops.well, deep.world.drops.well, 'a row below the Old Well marks it too');
   assert.deepEqual(v3.world.drops.kingdom, [['stick', 100, 50]]);
   // A v2 save with nothing lying in the well gets no 'well' entry.
   const bare = migrate({ version: 2, progress: {}, character: {}, world: { drops: { kingdom: [['stone', 1, 2]] } } });
@@ -745,7 +774,7 @@ test('a failed v2 backup leaves the v2 save untouched until a retry succeeds (T-
   const v3 = JSON.parse(stored.get(SAVE_KEY)!) as Save;
   assert.equal(v3.version, 3);
   assert.equal(v3.progress.xp.total, 25);
-  assert.deepEqual(v3.world.drops.well[0], ['soil', 2816, 96]);
+  assert.deepEqual(v3.world.drops.well[0], ['soil', 320 + SAVE_V2_WELL_SHIFT_PX, 96]);
 });
 
 test('a v3 save with damaged XP or tree fields is cleaned field by field, not thrown away (T-075)', () => {
@@ -774,4 +803,66 @@ test('a v3 save with damaged XP or tree fields is cleaned field by field, not th
   assert.deepEqual(bare.save.character.tree, emptyTree());
   assert.equal(parseSave(JSON.stringify({ version: 3, progress: { xp: [1] }, character: {} })).status, 'corrupted');
   assert.equal(parseSave(JSON.stringify({ version: 3, progress: {}, character: { tree: 5 } })).status, 'corrupted');
+});
+
+test('a bad souls value (NaN or Infinity, written as null) falls back to 0 and keeps the journey (SAVE-2)', () => {
+  for (const version of [1, 2, 3]) {
+    for (const souls of [null, 'many', Number.NaN, Number.POSITIVE_INFINITY]) {
+      const text = JSON.stringify({
+        version,
+        createdAt: '2026-12-10T10:00:00.000Z',
+        updatedAt: '2026-12-11T10:00:00.000Z',
+        progress: { chests: ['secret'], read: [], flags: { guardian: true } },
+        character: { relics: ['emberheart'], souls },
+      });
+      const mem = makeMemoryStorage({ [SAVE_KEY]: text });
+      const r = loadSave(createLocalStorageSaveStore(mem), '2026-12-12T12:00:00.000Z');
+      assert.notEqual(r.status, 'corrupted', `v${version} souls ${String(souls)}`);
+      assert.equal(r.save.character.souls, 0);
+      assert.deepEqual(r.save.character.relics, ['emberheart']);
+      assert.equal(r.save.progress.flags.guardian, true);
+      assert.equal([...mem.data.keys()].some((k) => k.startsWith(SAVE_BACKUP_CORRUPTED_PREFIX)), false);
+    }
+  }
+  // A souls value that goes non-finite in play is stored as null and still loads.
+  const mem = makeMemoryStorage();
+  const writer = new SaveManager(createLocalStorageSaveStore(mem), { now: () => '2026-12-12T12:00:00.000Z' });
+  writer.save.character.relics = ['emberheart'];
+  writer.save.character.souls = Number.NaN;
+  writer.markDirty();
+  assert.equal(writer.flush(), true);
+  const reader = new SaveManager(createLocalStorageSaveStore(mem), { now: () => '2026-12-12T13:00:00.000Z' });
+  assert.equal(reader.loadResult.status, 'ok');
+  assert.deepEqual(reader.save.character.relics, ['emberheart']);
+  assert.equal(reader.save.character.souls, 0);
+});
+
+test('writes that start failing are reported once, the change is retried, and recovery is reported (SAVE-3)', () => {
+  const mem = makeMemoryStorage();
+  let full = false;
+  const storage: StorageLike = {
+    getItem: (k) => mem.getItem(k),
+    setItem(k, v) {
+      if (full) throw new Error('QuotaExceededError');
+      mem.setItem(k, v);
+    },
+  };
+  const mgr = new SaveManager(createLocalStorageSaveStore(storage), { now: () => '2026-12-12T12:00:00.000Z' });
+  const told: Array<string | null> = [];
+  mgr.onWriteProblem = (n) => told.push(n);
+  mgr.markDirty();
+  assert.equal(mgr.flush(), true);
+  assert.deepEqual(told, [], 'a working write says nothing');
+  full = true;
+  mgr.save.character.relics = ['emberheart'];
+  mgr.markDirty();
+  assert.equal(mgr.flush(), false);
+  mgr.markDirty();
+  assert.equal(mgr.flush(), false);
+  assert.deepEqual(told, [SAVE_WRITE_FAILED_NOTICE], 'told once while it keeps failing');
+  full = false;
+  mgr.markDirty();
+  assert.equal(mgr.flush(), true);
+  assert.deepEqual(told, [SAVE_WRITE_FAILED_NOTICE, null]);
+  assert.deepEqual((JSON.parse(mem.data.get(SAVE_KEY)!) as Save).character.relics, ['emberheart']);
 });
