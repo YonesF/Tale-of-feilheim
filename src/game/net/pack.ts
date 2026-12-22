@@ -64,6 +64,8 @@ export function applyFoe(f: Foe, data: unknown): void {
     // A number stays a number and a word a word; what was empty may become anything plain, and the other way round.
     if (now !== null && now !== undefined && v !== null && typeof now !== typeof v) continue;
     if (typeof now === 'number' && v === null) continue;
+    // A list stays a list and a record a record: a foe that walks its list each frame would throw on a record (NET-6).
+    if (now !== null && now !== undefined && v !== null && Array.isArray(now) !== Array.isArray(v)) continue;
     into[k] = v;
   }
 }
