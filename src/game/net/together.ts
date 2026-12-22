@@ -18,6 +18,9 @@ import type { PlayerInfo, Room } from './room.ts';
 const EVERY = { me: 1 / 20, foes: 1 / 15, hud: 0.25 } as const;
 /** Foes this near to a player in the place stay awake and are told of (px). */
 const NEAR = { x: 440, y: 300 } as const;
+/** Another player is run ahead of their last word for at most this long, then held where they were last seen (s). Long
+ * enough to ride out a short hiccup on the line, short enough that a silent one never slides off or falls away. */
+const GLIDE = 0.3;
 /** A jump further than this is a step through a door, not a run: no gliding there (px). */
 const LEAP = 90;
 /** Sounds and sparks are heard this far from the foe that made them (px). */
@@ -37,7 +40,8 @@ export interface Shot {
   anim: string;
   frame: number;
   atk: { t: number; dir: number; n?: number } | null;
-  skill: { id: string; t: number; dir: number } | null;
+  /** A fixed-origin cast (CASTS) is drawn where it began, `x0`/`y0`, inside its wall limits. Older games leave these out. */
+  skill: { id: string; t: number; dir: number; x0?: number; y0?: number; castBounds?: { left: number; right: number } } | null;
   hp: number;
   max: number;
   /** Free to act, and so a foe's quarry. */
@@ -53,6 +57,8 @@ export interface Other {
   shot: Shot | null;
   /** Where they are drawn, gliding after the last word of them. */
   body: Body;
+  /** Seconds since the last word of them. */
+  quiet: number;
 }
 
 export interface TogetherHost {
@@ -86,17 +92,32 @@ interface Meta {
 
 const num = (v: unknown, lo = -1e6, hi = 1e6): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0);
 const word = (v: unknown, n = 60): string => (typeof v === 'string' ? v.slice(0, n) : '');
+/** A number only if one was sent. */
+const maybe = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? num(v) : undefined);
+
+function readSkill(v: unknown): Shot['skill'] {
+  if (!v || typeof v !== 'object') return null;
+  const k = v as Record<string, unknown>;
+  const out: NonNullable<Shot['skill']> = { id: word(k.id), t: num(k.t), dir: num(k.dir) < 0 ? -1 : 1 };
+  const x0 = maybe(k.x0);
+  const y0 = maybe(k.y0);
+  if (x0 !== undefined && y0 !== undefined) Object.assign(out, { x0, y0 });
+  const b = k.castBounds as Record<string, unknown> | null | undefined;
+  const left = maybe(b?.left);
+  const right = maybe(b?.right);
+  if (left !== undefined && right !== undefined && left <= right) out.castBounds = { left, right };
+  return out;
+}
 
 function readShot(d: unknown): Shot | null {
   if (!d || typeof d !== 'object') return null;
   const s = d as Record<string, unknown>;
-  const atk = s.atk as Shot['atk'];
-  const skill = s.skill as Shot['skill'];
+  const atk = s.atk && typeof s.atk === 'object' ? (s.atk as NonNullable<Shot['atk']>) : null;
   return {
     area: word(s.area), x: num(s.x), y: num(s.y), vx: num(s.vx, -900, 900), vy: num(s.vy, -900, 900), grounded: s.grounded === true,
     facing: num(s.facing) < 0 ? -1 : 1, anim: word(s.anim), frame: num(s.frame, 0, 99),
     atk: atk ? { t: num(atk.t), dir: num(atk.dir), n: num(atk.n) } : null,
-    skill: skill ? { id: word(skill.id), t: num(skill.t), dir: num(skill.dir) } : null,
+    skill: readSkill(s.skill),
     hp: num(s.hp, 0, 99), max: num(s.max, 1, 99), active: s.active === true, blink: s.blink === true, time: num(s.time),
   };
 }
@@ -112,9 +133,15 @@ export class Together {
   private readonly metas = new Map<Foe, Meta>();
   private readonly byId = new Map<string, Foe>();
   private count = 0;
+  /** Makes this game's foe numbers its own for the room's whole life: a player who drops out and comes back gets the
+   * same slot, but a new tag (NET-2). */
+  private readonly tag = Math.random().toString(36).slice(2, 7);
   private meT = 0;
   private foesT = 0;
   private askT = 0;
+  /** The foes this game built here itself, kept aside while it waits for the keeper's: if it is named keeper before
+   * they come (two rising at once, the keeper leaving meanwhile), the place is not left empty (R-1). */
+  private spare: Foe[] | null = null;
   /** The keeper's events since the last telling: [lossy, certain]. */
   private soft: unknown[][] = [];
   private firm: unknown[][] = [];
@@ -141,7 +168,7 @@ export class Together {
   }
 
   private meet(slot: number, info: PlayerInfo): void {
-    this.others.set(slot, { slot, info, shot: null, body: { x: 0, y: 0, w: 10, h: 22, vx: 0, vy: 0, grounded: true } });
+    this.others.set(slot, { slot, info, shot: null, body: { x: 0, y: 0, w: 10, h: 22, vx: 0, vy: 0, grounded: true }, quiet: 0 });
   }
 
   /** Whether this game thinks for the foes here. */
@@ -163,6 +190,7 @@ export class Together {
     this.soft = [];
     this.firm = [];
     this.role = 'waiting';
+    this.spare = null;
     this.askT = 0;
     this.meT = 0;
     if (this.room.isHost) this.move(0, this.here);
@@ -174,11 +202,12 @@ export class Together {
     const old = this.where.get(slot);
     if (area) this.where.set(slot, area);
     else this.where.delete(slot);
-    if (old && old !== area && this.keepers.get(old) === slot) {
-      const heir = [...this.where].find(([s, a]) => a === old && s !== slot);
-      if (heir) this.keepers.set(old, heir[0]);
-      else this.keepers.delete(old);
-    }
+    // A keeper who comes back into its own place (a rise at a rest there, Go to a friend there) has built it afresh: its
+    // foes are new. Those who stayed go on with the ones they are fighting, so the place passes to one of them (NET-1).
+    // Alone there, it keeps its own new foes.
+    const heir = old && this.keepers.get(old) === slot ? [...this.where].find(([s, a]) => a === old && s !== slot) : undefined;
+    if (heir) this.keepers.set(old!, heir[0]);
+    else if (old && old !== area && this.keepers.get(old) === slot) this.keepers.delete(old);
     if (area && !this.keepers.has(area)) this.keepers.set(area, slot);
     const book = { where: [...this.where], keepers: [...this.keepers] };
     this.room.send('book', book);
@@ -191,9 +220,20 @@ export class Together {
     const keeper = new Map(book.keepers).get(this.here);
     if (keeper === undefined) return;
     if (keeper === this.room.slot) {
-      if (this.role !== 'keeper') this.takeOver();
+      if (this.role !== 'keeper') {
+        // Named keeper before the last keeper's foes came: those built here are the place's foes after all.
+        if (this.role === 'guest' && this.askT >= 0 && this.spare) {
+          for (const f of this.host.foes()) this.metas.delete(f);
+          this.host.setFoes(this.spare);
+        }
+        this.spare = null;
+        this.takeOver();
+      }
     } else if (this.role !== 'guest' || this.keeper !== keeper) {
-      if (this.role !== 'guest') this.host.setFoes([]);
+      if (this.role !== 'guest') {
+        this.spare = this.host.foes();
+        this.host.setFoes([]);
+      }
       this.role = 'guest';
       this.askT = 0;
     }
@@ -211,7 +251,9 @@ export class Together {
 
   /** Gives a foe its number. */
   private enlist(f: Foe): Meta {
-    const m: Meta = { id: `${this.room.slot}.${this.count++}`, kind: f.kind, x: f.x, y: f.y, tx: f.x, ty: f.y, stun: 0 };
+    let id = `${this.room.slot}${this.tag}.${this.count++}`;
+    while (this.byId.has(id)) id = `${this.room.slot}${this.tag}.${this.count++}`;
+    const m: Meta = { id, kind: f.kind, x: f.x, y: f.y, tx: f.x, ty: f.y, stun: 0 };
     this.metas.set(f, m);
     this.byId.set(m.id, f);
     return m;
@@ -298,7 +340,8 @@ export class Together {
 
   private born(list: unknown): void {
     if (!Array.isArray(list)) return;
-    for (const e of list as unknown[][]) {
+    for (const e of list as unknown[]) {
+      if (!Array.isArray(e)) continue;
       const id = word(e[0]);
       if (!id || this.byId.has(id)) continue;
       const f = this.host.spawn(word(e[1]), num(e[2]), num(e[3]));
@@ -365,9 +408,13 @@ export class Together {
       if (!o.shot) continue;
       const b = o.body;
       const s = o.shot;
-      // Run a little ahead of the last word, then settle into the next.
-      s.x += s.vx * dt * 0.8;
-      if (!s.grounded) s.y += s.vy * dt * 0.8;
+      // Run a little ahead of the last word, then settle into the next. A word that does not come is not guessed at for
+      // long: they are held where they were last seen, not sent sliding off or falling through the floor (NET-4).
+      o.quiet += dt;
+      if (o.quiet <= GLIDE) {
+        s.x += s.vx * dt * 0.8;
+        if (!s.grounded) s.y += s.vy * dt * 0.8;
+      }
       const k = Math.hypot(s.x - b.x, s.y - b.y) > LEAP ? 1 : Math.min(1, dt * 18);
       b.x += (s.x - b.x) * k;
       b.y += (s.y - b.y) * k;
@@ -408,6 +455,8 @@ export class Together {
   }
 
   // ── What the others say ────────────────────────────────────────────
+  /** One message from another game. Its shape is checked here, so one that cannot be read is dropped (NET-6); what the
+   * game itself then does with it is not guarded, so a bug there still shows. */
   private hear(t: string, d: unknown, from: number): void {
     const other = this.others.get(from);
     const fromKeeper = this.role === 'guest' && from === this.keeper;
@@ -417,6 +466,7 @@ export class Together {
         if (!other || !s) return;
         const moved = other.shot?.area !== s.area;
         other.shot = s;
+        other.quiet = 0;
         if (moved) {
           other.body.x = s.x;
           other.body.y = s.y;
@@ -432,9 +482,12 @@ export class Together {
       case 'at':
         if (this.room.isHost) this.move(from, word(d));
         return;
-      case 'book':
-        if (from === 0) this.read(d as { where: [number, string][]; keepers: [string, number][] });
+      case 'book': {
+        const b = d as { where?: unknown; keepers?: unknown } | null;
+        const pairs = (v: unknown) => Array.isArray(v) && v.every((e) => Array.isArray(e) && e.length === 2);
+        if (from === 0 && b && pairs(b.where) && pairs(b.keepers)) this.read(b as { where: [number, string][]; keepers: [string, number][] });
         return;
+      }
       case 'foes?': {
         if (this.role !== 'keeper') return;
         this.muster();
@@ -446,8 +499,9 @@ export class Together {
         return;
       }
       case 'foes':
-        if (!fromKeeper) return;
+        if (!fromKeeper || !Array.isArray(d)) return;
         this.askT = -1;
+        this.spare = null;
         this.host.setFoes([]);
         this.metas.clear();
         this.byId.clear();
@@ -460,17 +514,20 @@ export class Together {
         return;
       case 'f': {
         if (!fromKeeper || !Array.isArray(d)) return;
-        const [list, events] = d as [[string, unknown][], unknown[][]];
-        for (const [id, data] of list ?? []) {
-          const f = this.byId.get(id);
-          if (f) this.lay(f, this.metas.get(f)!, data);
-        }
+        const [list, events] = d as unknown[];
+        if (Array.isArray(list))
+          for (const e of list as unknown[]) {
+            if (!Array.isArray(e)) continue;
+            const f = this.byId.get(word(e[0]));
+            if (f) this.lay(f, this.metas.get(f)!, e[1]);
+          }
         const x = this.host.shot().x;
-        for (const e of events ?? []) if (Math.abs(num(e[0]) - x) < EARSHOT) this.host.play(e.slice(1));
+        if (Array.isArray(events))
+          for (const e of events as unknown[]) if (Array.isArray(e) && Math.abs(num(e[0]) - x) < EARSHOT) this.host.play(e.slice(1));
         return;
       }
       case 'ev':
-        if (fromKeeper && Array.isArray(d)) for (const e of d as unknown[][]) this.host.play(e);
+        if (fromKeeper && Array.isArray(d)) for (const e of d as unknown[]) if (Array.isArray(e)) this.host.play(e);
         return;
       case 'hit':
       case 'stag':
