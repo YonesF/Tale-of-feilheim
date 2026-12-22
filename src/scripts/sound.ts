@@ -231,9 +231,20 @@ function crowdBuffer(context:AudioContext, voice:Voice): AudioBuffer {
   return buffer;
 }
 
+// Only the short defeat calls need to follow an early return to the gate.
+const jeers = new Map<AudioBufferSourceNode, GainNode>();
+export function hushJeers(): void {
+  for (const [source, gain] of jeers) {
+    const now = source.context.currentTime;
+    gain.gain.setTargetAtTime(0, now, .022);
+    source.stop(now + .12);
+  }
+  jeers.clear();
+}
+
 export function prepareGallery(): void {
   if (!soundEnabled() || !getSettings().volume.effects || !ensure() || !ctx) return;
-  for (const voice of ['roar','feet','teeth','clunk'] as const) crowdBuffer(ctx,voice);
+  for (const voice of ['roar','feet','teeth','clunk','boo','yell'] as const) crowdBuffer(ctx,voice);
 }
 
 export function galleryVoice(voice: Voice, volume: number, pan: number): void {
@@ -248,6 +259,10 @@ export function galleryVoice(voice: Voice, volume: number, pan: number): void {
   const location = ctx.createStereoPanner();
   location.pan.value = Math.max(-.85, Math.min(.85,pan));
   source.connect(gain).connect(location).connect(buses.effects);
+  if (voice === 'boo' || voice === 'yell') {
+    jeers.set(source, gain);
+    source.onended = () => jeers.delete(source);
+  }
   source.start();
 }
 
