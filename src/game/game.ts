@@ -109,7 +109,9 @@ import { inTest } from './net/places.ts';
 import type { Room } from './net/room.ts';
 import { Pursuit } from './combat/pursuit.ts';
 import { VERMIN_FOES, setVerminArt, Centipede, type Pit } from './combat/vermin.ts';
-import { floorOf, type ArtCall } from './combat/arts.ts';
+import { floorOf, type Arsenal, type ArtCall, type Shot as ArtShot } from './combat/arts.ts';
+import { BANE_BY_ID } from './combat/banes/index.ts';
+import { drawBanesFront } from './world/banes-art.ts';
 import { KITS } from './combat/kits.ts';
 import { AILS, SILK } from './data/arts.ts';
 import { Ails } from './systems/ails.ts';
@@ -636,6 +638,10 @@ export class Game {
         drawOthers: (camX: number, camY: number) => {
           for (const o of game.together?.company ?? []) drawOther(game.r, game.art, o, camX, camY);
           for (const f of game.foes) if (f.arts?.shots.length) drawArts(game.r.ctx, f.arts, camX, camY, game.time, game.r.w);
+        },
+        drawFront: (camX: number, camY: number) => {
+          // What of the bosses' banes goes over the wanderer, under the light and fog (T-165).
+          for (const f of game.foes) if (f.arts?.shots.length) drawBanesFront(game.r.ctx, f.arts, camX, camY, game.time);
         },
         drawAils: (camX: number, camY: number) => {
           const p = game.player;
@@ -2727,9 +2733,10 @@ export class Game {
     if (f.dead) return arms.clear();
     const p = this.player;
     const px = p.x + p.w / 2;
-    const live = arms.shots.filter((s) => s.age < 0).length;
+    const live = arms.shots.filter((s) => s.age < 0 && s.m !== 'bane').length;
     arms.step(dt, px, p.y + p.h / 2);
-    if (arms.shots.filter((s) => s.age < 0).length < live && this.time - this.artHeard > 0.14) {
+    this.baneSounds(arms, dt);
+    if (arms.shots.filter((s) => s.age < 0 && s.m !== 'bane').length < live && this.time - this.artHeard > 0.14) {
       this.artHeard = this.time;
       sfx(arms.kit.voice);
       this.feel.shake(0.07);
@@ -2756,13 +2763,42 @@ export class Game {
         sfx(hit.ail === 'web' || hit.ail === 'mire' || hit.ail === 'poison' ? 'squelch' : hit.ail === 'stone' || hit.ail === 'chill' ? 'crumble' : hit.ail === 'burn' ? 'kindle' : 'undertow');
       }
       if (hit.pull) {
-        p.vx = Math.sign(f.x - px) * hit.pull;
+        // Toward what caught you: its boss, or a bane's own anchor (T-165).
+        p.vx = Math.sign(hit.from - px) * hit.pull;
         p.vy = -90;
       }
       if (hit.dmg) break;
     }
   }
   private artHeard = 0;
+  /** The banes (T-165): which shots have been heard begin, and when each of a bane's sounds was last played. */
+  private readonly baneTold = new WeakSet<ArtShot>();
+  private readonly baneHeard = new Map<string, number>();
+
+  /** A bane's own sounds: as its warning begins, as it strikes, and its further cues; once each, however many shots it has. */
+  private baneSounds(arms: Arsenal, dt: number): void {
+    for (const s of arms.shots) {
+      if (s.m !== 'bane') continue;
+      const b = BANE_BY_ID[s.art];
+      if (!b) continue;
+      const play = (key: string, name: Sfx): void => {
+        const k = s.art + key;
+        if (this.time - (this.baneHeard.get(k) ?? -9) < 0.12) return;
+        this.baneHeard.set(k, this.time);
+        sfx(name);
+      };
+      if (!this.baneTold.has(s)) {
+        this.baneTold.add(s);
+        if (s.age < 0) play(':tell', b.sound.tell);
+      }
+      const was = s.age - dt;
+      if (was < 0 && s.age >= 0) {
+        play(':strike', b.sound.strike);
+        this.feel.shake(0.1);
+      }
+      for (const c of b.sound.more ?? []) if (was < c.at && s.age >= c.at) play(`:${c.at}`, c.sfx);
+    }
+  }
   private ailTold = 0;
 
   /** Stops the world under a panel. Online it is everyone's, so it goes on (T-143). */
