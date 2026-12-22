@@ -6,6 +6,7 @@
  * world/areas.ts; offscreen canvases are created via host.createCanvas().
  */
 import { drawKeeper } from '../world/keeper-art.ts';
+import { hallDoor, makeHall } from '../world/champion-art.ts';
 import { drawRoom } from '../world/room-art.ts';
 import { drawHaven } from '../world/haven-art.ts';
 import { isHaven } from '../world/havens.ts';
@@ -36,6 +37,8 @@ import { landOf } from '../data/waystones.ts';
 import { drawWaystone } from '../world/waystone-art.ts';
 import { drawFall } from '../world/falls.ts';
 import { drawEntrance } from '../world/entrances.ts';
+import { drawGifts } from '../world/gifts.ts';
+import { drawTomatoes, type Volley } from '../world/tomatoes.ts';
 import type { Gallery } from '../world/gallery.ts';
 import { drawColosseum, drawColosseumProp } from '../world/colosseum-art.ts';
 import { Wretch } from '../combat/wretches.ts';
@@ -167,6 +170,7 @@ export interface WorldRendererHost {
   /** The Colosseum (T-146): the ring being fought in, how wild the crowd is, and the bout on the sand (null: none). */
   ring?: number;
   gallery?: Gallery;
+  volley?: Volley | null;
   bout?: number | null;
   /** The other players of the online test and the light each carries (T-143). */
   /** What a boss's art has left on the wanderer (T-151). */
@@ -328,10 +332,13 @@ export class WorldRenderer {
     this.hurtVignette = null;
   }
 
+  private hall?: ReturnType<typeof makeHall>;
+
   /** Readies the tile caches for the area just entered: its chunks are painted as they near the view (T-054). */
   buildCaches(): void {
     const a = this.host.area;
     if (!a) return;
+    this.hall = a.id === 'champions' ? makeHall(this.grid.save.progress.flags) : undefined;
     this.chunkArea = a;
     this.pending = null;
     this.tileChunks.reset(a.cols, a.rows);
@@ -976,6 +983,10 @@ export class WorldRenderer {
       this.drawDigSprite(e.sprite, x, y, e.y);
       return;
     }
+    if (e.sprite?.startsWith('honour.')) {
+      if (e.id === 'hall-gate' && this.host.bout == null) hallDoor(this.r.ctx, x, y, this.host.reduced ? 0 : t);
+      return;
+    }
     if (e.sprite?.startsWith('col.')) {
       if (!this.gongHidden(e)) drawColosseumProp(this.r.ctx, e.sprite, x, y, this.host.reduced ? 0 : t);
       return;
@@ -1223,13 +1234,14 @@ export class WorldRenderer {
     const reduced = this.host.reduced;
 
     const scene = this.starScene(area);
-    if (area.counter) drawRoom(ctx,area.counter,camX,camY,reduced?0:t,this.host.lamps??0);
+    if (area.id === 'champions' && this.hall) this.hall(ctx,camX,camY,w,reduced?0:t);
+    else if (area.counter) drawRoom(ctx,area.counter,camX,camY,reduced?0:t,this.host.lamps??0);
     else if (isHaven(area.id)) drawHaven(ctx,area.id,camX,camY,reduced?0:t,this.host.lamps??0);
     else if (scene) drawStarSky(this.r, camX, camY, reduced ? 0 : t);
     else if (area.id === 'vesper') drawFen(this.r, this.img.vesper, camX, camY, reduced ? 0 : t);
     else if (isAu) au!.drawBackdrop(this.r, au!.images, camX, camY, t, reduced);
     else if (area.outdoor) this.drawOutdoorBackdrop(camX, camY);
-    else if (area.id === 'colosseum') drawColosseum(this.r, camX, camY, reduced ? 0 : t, this.host.ring ?? 0, this.host.gallery);
+    else if (area.id === 'colosseum') drawColosseum(this.r, camX, camY, reduced ? 0 : t, this.host.ring ?? 0, this.host.gallery, reduced ? null : this.host.volley);
     else if (isVigil(area.id)) drawVigil(ctx,area.id,w,camX,camY,reduced?0:t);
     else if (isDelve(area.id)) drawDelve(ctx, area.id, w, h, camX, camY, reduced ? 0 : t);
     else if (crypt) this.drawCryptBackdrop(camX, camY);
@@ -1242,7 +1254,7 @@ export class WorldRenderer {
     if (scene) {
       drawStarStone(this.r, area, camX, camY);
       drawStarWorks(this.r, scene, camX, camY);
-    } else if (!area.counter && area.id !== 'vesper' && area.id !== 'colosseum') this.drawChunks('fore', camX, camY);
+    } else if (!area.counter && area.id !== 'vesper' && area.id !== 'colosseum' && area.id !== 'champions') this.drawChunks('fore', camX, camY);
     if (isAu) au!.drawDynamicTiles(this.r, area, camX, camY, t, reduced, this.host.auBarricades, this.host.auTimedGate, this.bossArena.gates);
     else if (!scene) this.drawDynamicTiles(camX, camY);
     for (const e of ents) if (!e.back) this.drawEnt(e, camX, camY, t);
@@ -1269,6 +1281,8 @@ export class WorldRenderer {
         if (f instanceof Singer) drawCast(ctx, this.img.fenFx, f, camX, camY);
       }
     }
+    if (area.id === 'colosseum' && this.host.gallery?.favour.gifts.length)
+      drawGifts(ctx, this.host.gallery.favour, camX, camY, reduced);
     this.bossArena.drawShocks(this.r, camX, camY);
     if (isAu || (au && area.id === 'colosseum')) {
       au!.drawCombatFx(
@@ -1346,13 +1360,17 @@ export class WorldRenderer {
       ctx.drawImage(this.vignette, 0, 0);
     }
     const low = this.combat.hp === 1 && !this.combat.dying && !defeatSeq && (crypt || isAu) ? 0.18 + Math.sin(t * 4) * 0.08 : 0;
-    const sting = Math.max(low, this.combat.hurtFlash, this.combat.dying ? Math.min(0.85, this.combat.dying.t * 0.6) : 0);
+    // The defeat overlay already shades the edges. Leave the throwers visible through it.
+    const heckling = !reduced && area.id === 'colosseum' && this.host.volley?.tomatoes;
+    const sting = Math.max(low, this.combat.hurtFlash, this.combat.dying && !heckling ? Math.min(0.85, this.combat.dying.t * 0.6) : 0);
     if (sting > 0) {
       if (!this.hurtVignette) this.hurtVignette = this.makeVignette(w, h, 'rgba(98,36,39,0)', 'rgba(98,36,39,0.85)');
       ctx.globalAlpha = Math.min(1, sting);
       ctx.drawImage(this.hurtVignette, 0, 0);
       ctx.globalAlpha = 1;
     }
+
+    if (heckling && this.host.volley) drawTomatoes(ctx, this.host.volley, camX, camY);
 
     // Cinematic Defeat Sequence atmospheric haze: courtyard loses clarity while King Aldric's crimson eyes stay dominant!
     if (defeatSeq && defeatSeq.stage !== 'overwhelm') {
