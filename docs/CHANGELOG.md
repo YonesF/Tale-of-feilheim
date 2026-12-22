@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-22 · The bosses' banes (T-165, D-137)
+
+- Each of the 25 bosses has a new attack of its own, its [bane](features/T-165-boss-banes.md), made from scratch with PixelFX: a tapeworm that inches after you, antlers in bleeding velvet growing through the sand, a rope of drowned choir heads, a line of kings each longer dead than the last. No other boss or attack moves like it.
+- Each warns in its boss's colour before it can hurt, hurts only where it is drawn, and leaves a mess that does not. A boss shows its bane among its first two attacks of a fight, in the Colosseum and out in the world.
+
 ## 2026-12-20 · Releases move to a public repository of their own (T-164, D-136)
 
 - The Windows game now downloads and updates from `YonesF/YonesF-Tale-of-feilheim-releases`, which holds releases and no source. The source repository can then be made private.
