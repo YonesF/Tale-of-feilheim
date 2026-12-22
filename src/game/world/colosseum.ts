@@ -21,9 +21,10 @@ export function colosseum(): AreaDef {
     dark: 0.14,
     entities: [
       { kind: 'door', x: px(C.gate), y, sprite: 'col.door', to: { area: 'kingdom', spawn: 'arena' }, verb: 'Leave', name: 'the Colosseum' },
+      { kind: 'door', id: 'hall-gate', x: px(15), y, sprite: 'honour.gate', to: { area: 'champions', spawn: 'entry' }, verb: 'Enter', name: 'Hall of Champions' },
       { kind: 'tablet', x: px(C.gong), y, id: 'gong', sprite: 'col.gong', name: 'the gong', verb: 'Strike', glow: [52, 0.8] },
     ],
-    spawns: { entry: px(C.gate + 3) },
-    spawnRows: { entry: C.floor - 4 },
+    spawns: { entry: px(C.gate + 3), trophies: px(15) },
+    spawnRows: { entry: C.floor - 4, trophies: C.floor - 1 },
   };
 }
