@@ -92,6 +92,7 @@ during each milestone, and what to look up only when needed. Every session also 
 | [AUDIO_DIRECTION.md](production/AUDIO_DIRECTION.md) | Sound effects, music, ambience |
 | [PERFORMANCE_STANDARDS.md](production/PERFORMANCE_STANDARDS.md) | Frame budget, memory, load times, how to measure |
 | [TESTING_AND_QA.md](production/TESTING_AND_QA.md) | Test strategy, the regression checklist, the playtest harness |
+| [BUG_TRACKER.md](production/BUG_TRACKER.md) | Every bug hunt: what was found, fixed, verified and left open (T-166) |
 | [ASSET_MANAGEMENT.md](production/ASSET_MANAGEMENT.md) | Where assets live, naming, generation, licensing |
 | [STEAM_RELEASE_CHECKLIST.md](production/STEAM_RELEASE_CHECKLIST.md) | Platform and release requirements and when each is scheduled |
 
