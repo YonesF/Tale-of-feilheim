@@ -74,6 +74,8 @@ function packet(head: number, body: ArrayLike<number>): Uint8Array<ArrayBuffer> 
 /** Listens at a mailbox on every broker until closed, and posts from there. One broker that works is enough. */
 class Mailbox {
   private readonly lines = new Set<WebSocket>();
+  /** Every socket dialled, answered or not: closing the mailbox closes them all (NET-5). */
+  private readonly all = new Set<WebSocket>();
   private readonly posted: Uint8Array<ArrayBuffer>[] = [];
   private closed = false;
 
@@ -96,10 +98,12 @@ class Mailbox {
   private dial(url: string, box: string, heard: (raw: Uint8Array<ArrayBuffer>) => void, up: () => void): void {
     if (this.closed) return;
     const ws = new WebSocket(url, 'mqtt');
+    this.all.add(ws);
     ws.binaryType = 'arraybuffer';
     let beat = 0;
     ws.onopen = () => ws.send(packet(0x10, [...text2('MQTT'), 4, 2, 0, 60, ...text2('tof' + roll(16))]));
     ws.onmessage = (e) => {
+      if (this.closed) return ws.close();
       const b = new Uint8Array(e.data as ArrayBuffer);
       const kind = b[0]! >> 4;
       if (kind === 2 && b[3] === 0) ws.send(packet(0x82, [0, 1, ...text2(box), 0]));
@@ -118,6 +122,7 @@ class Mailbox {
     ws.onclose = () => {
       window.clearInterval(beat);
       this.lines.delete(ws);
+      this.all.delete(ws);
       // A host stays findable for as long as the world is open.
       if (!this.closed) setTimeout(() => this.dial(url, box, heard, up), 5000);
     };
@@ -132,7 +137,7 @@ class Mailbox {
 
   close(): void {
     this.closed = true;
-    for (const ws of this.lines) ws.close();
+    for (const ws of this.all) ws.close();
   }
 }
 
@@ -229,6 +234,9 @@ export async function hostRoom(me: PlayerInfo): Promise<Room> {
   const { box, key } = await unlockCode(code);
   return new Promise((resolve, reject) => {
     const met = new Set<string>();
+    /** Links still being made: a world closed meanwhile closes them too (NET-5). */
+    const pending = new Set<PeerLink>();
+    let shut = false;
     const mail = new Mailbox(
       box,
       (raw) =>
@@ -237,14 +245,28 @@ export async function hostRoom(me: PlayerInfo): Promise<Room> {
           // The same note comes once from each broker.
           if (n.desc?.type !== 'offer' || typeof n.back !== 'string' || !/^feiliheim\/\w{8,60}$/.test(n.back) || met.has(n.back)) return;
           met.add(n.back);
-          const link = new PeerLink((l) => room.admit(l));
+          if (shut) return;
+          const link = new PeerLink((l) => {
+            pending.delete(l);
+            room.admit(l);
+          });
+          pending.add(link);
+          // The room sets its own when it takes the link.
+          link.onClose = () => pending.delete(link);
           await link.pc.setRemoteDescription(n.desc);
-          mail.post(n.back, await lock(key, { desc: await link.describe(await link.pc.createAnswer()) }));
+          const desc = await link.describe(await link.pc.createAnswer());
+          if (shut) return link.close();
+          mail.post(n.back, await lock(key, { desc }));
         })().catch(() => undefined),
       () => resolve(room),
       () => reject(new Error(OFFLINE)),
     );
-    const room = Room.host(code, me, () => mail.close());
+    const room = Room.host(code, me, () => {
+      shut = true;
+      mail.close();
+      for (const link of [...pending]) link.close();
+      pending.clear();
+    });
   });
 }
 
