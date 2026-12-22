@@ -26,13 +26,73 @@ function glow(g: Ink, x: number, y: number, radius: number, colour: string) {
   g.fillStyle = grad;
   g.fillRect(x-radius,y-radius,2*radius,2*radius);
 }
-function label(g: Ink, text: string, x: number, y: number, c: string, size=12, width=104) {
-  g.textAlign = 'center';
-  g.font = size+'px "Jersey 10", monospace';
-  g.fillStyle = black;
-  g.fillText(text,x,y+1,width);
-  g.fillStyle = c;
-  g.fillText(text,x,y,width);
+/*
+ * Jersey 10 never lands on whole pixels below its own size, so the hall's signs came out soft, and squeezed into
+ * their width an "s" smeared into a "#". The one big heading keeps Jersey 10 at its own size; every smaller label
+ * uses bold Pixel Operator, also at its own size, where each of its pixels is one screen pixel. Each label is drawn
+ * large, sampled once per pixel, ringed in black, and wrapped, never squeezed, to fit.
+ */
+const FACES = {
+  sign: (n: number) => 56/3*n+'px "Jersey 10", monospace',
+  plate: (n: number) => 'bold '+1000/71.25*n+'px "Pixel Operator", monospace',
+  /** Narrower, for the ring titles between their curtains and a name too long for its plate in bold. */
+  thin: (n: number) => 1000/71.25*n+'px "Pixel Operator", monospace',
+};
+type Face = keyof typeof FACES;
+if (typeof document !== 'undefined') for (const f of Object.values(FACES)) void document.fonts?.load(f(1));
+const lettered = new Map<string, HTMLCanvasElement>();
+const FINE = 8;
+let hi: CanvasRenderingContext2D | undefined;
+function pen(face: Face) {
+  hi ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  hi.font = FACES[face](FINE);
+  return hi;
+}
+const wide = (text: string, face: Face = 'plate') => Math.ceil(pen(face).measureText(text).width/FINE);
+/** The text whole if it fits, else split in two at the space or hyphen that leaves the shorter longest line. */
+function wrap(text: string, width: number) {
+  if (wide(text) <= width) return [text];
+  let best = [text], most = Infinity;
+  for (let i=1;i<text.length;i++) {
+    const cut = text[i] === ' ' ? [text.slice(0,i), text.slice(i+1)] : text[i-1] === '-' ? [text.slice(0,i), text.slice(i)] : undefined;
+    const longest = cut ? Math.max(...cut.map(l => wide(l))) : Infinity;
+    if (longest < most) { best = cut!; most = longest; }
+  }
+  return best;
+}
+function letters(text: string, c: string, face: Face) {
+  const key = text+'|'+c+'|'+face;
+  const done = lettered.get(key);
+  if (done) return done;
+  const rise = 13, w = wide(text,face)+4, h = rise+5;
+  const ink = pen(face);
+  ink.canvas.width = w*FINE;
+  ink.canvas.height = h*FINE;
+  pen(face);
+  ink.fillStyle = '#fff';
+  ink.fillText(text,2*FINE,rise*FINE);
+  const big = ink.getImageData(0,0,w*FINE,h*FINE).data;
+  const on = Array.from({ length: w*h }, (_, i) => big[((i/w|0)*FINE + FINE/2)*w*FINE*4 + (i%w*FINE + FINE/2)*4 + 3]! >= 128);
+  const can = document.createElement('canvas');
+  can.width = w;
+  can.height = h;
+  const t = can.getContext('2d')!;
+  const img = t.createImageData(w,h), d = img.data;
+  const hue = [1,3,5].map(i => parseInt(c.slice(i,i+2),16)), dark = [1,3,5].map(i => parseInt(black.slice(i,i+2),16));
+  for (let i=0;i<w*h;i++) {
+    const px = i%w, edge = !on[i] && ((px>0 && on[i-1]) || (px<w-1 && on[i+1]) || on[i-w] || on[i+w] || on[i-2*w]);
+    const rgb = on[i] ? hue : edge ? dark : undefined;
+    if (rgb) d.set([...rgb, 255], i*4);
+  }
+  t.putImageData(img,0,0);
+  can.dataset.rise = String(rise);
+  if (document.fonts.check(ink.font)) lettered.set(key, can);
+  return can;
+}
+/** `y` is the baseline, as with fillText. */
+function label(g: Ink, text: string, x: number, y: number, c: string, face: Face = 'plate') {
+  const can = letters(text,c,face);
+  g.drawImage(can, round(x-can.width/2), round(y)-Number(can.dataset.rise));
 }
 function jewel(g: Ink, x: number, y: number, n: number, colour: string) {
   for(let j=-n;j<=n;j++) {
@@ -102,9 +162,10 @@ export function hallDoor(g: Ink,x: number,y: number,t: number, exit=false) {
   jewel(g,0,-38,2,rim);
   box(g,-17,-3,34,3,'#ed9b48');
   glow(g,0,-1,24,'#ffc3576a');
-  box(g,-30,-59,60,13,black);
-  box(g,-30,-59,60,1,gold);
-  label(g,exit?'Colosseum':'Champions',0,-49,rim,12,56);
+  const sign = exit?'Colosseum':'Champions', half = Math.max(30, (letters(sign,rim,'plate').width>>1)+3);
+  box(g,-half,-60,2*half,14,black);
+  box(g,-half,-60,2*half,1,gold);
+  label(g,sign,0,-48,rim);
   g.restore();
 }
 
@@ -227,8 +288,8 @@ function bay(g:Ink,i:number,h:Honours) {
     }
     box(g,s*45-6,-139,1,82,gold);
     box(g,s*45+6,-139,1,82,shadow);
-    jewel(g,s*45,-124,4,gold);
-    jewel(g,s*45,-124,2,black);
+    jewel(g,s*45,-116,4,gold);
+    jewel(g,s*45,-116,2,black);
   }
   glow(g,0,-155,70,colour+'60');
   for(let j=0;j<12;j++) {
@@ -239,9 +300,10 @@ function bay(g:Ink,i:number,h:Honours) {
   }
   jewel(g,0,-155,11,gold);
   jewel(g,0,-155,10,black);
-  label(g,String(i+1),0,-151,rim,12);
-  box(g,-42,-137,84,13,black);
-  label(g,RINGS[b.ring]!.name,0,-127,lettering[b.ring]!,12,80);
+  label(g,String(i+1),0,-151,rim);
+  const ring = RINGS[b.ring]!.name, span = Math.max(42, (wide(ring,'thin')>>1)+4);
+  box(g,-span,-137,2*span,15,black);
+  label(g,ring,0,-126,lettering[b.ring]!,'thin');
   g.save();
   g.translate(0,-94);
   if(h.wins) mount(g,i,h);
@@ -266,11 +328,14 @@ function bay(g:Ink,i:number,h:Honours) {
     box(g,-w,-26+3*j,w*2,3,j%2?'#231927':'#433041');
     box(g,-w,-26+3*j,w*2,1,j%2?'#392536':'#735244');
   }
-  box(g,-54,-60,108,35,h.wins?gold:'#504050');
-  box(g,-53,-59,106,33,black);
-  box(g,-51,-57,102,29,'#291c29');
-  label(g,b.name,0,-46,h.wins?'#ffe3ae':'#c3aebb',13,98);
-  label(g,winLabel(h),0,-33,h.wins?'#ffbd58':'#96879c',12,94);
+  // A deeper plate, over the top step, so a long name takes two lines and still leaves room for the tally.
+  box(g,-54,-64,108,44,h.wins?gold:'#504050');
+  box(g,-53,-63,106,42,black);
+  box(g,-51,-61,102,38,'#291c29');
+  const room = 100, weigh = (l: string[]): Face => l.some(t => wide(t) > room) ? 'thin' : 'plate';
+  const name = wrap(b.name,room), face = weigh(name), tally = winLabel(h);
+  name.forEach((l,j) => label(g,l,0,(name.length>1?-51:-45)+11*j,h.wins?'#ffe3ae':'#c3aebb',face));
+  label(g,tally,0,name.length>1?-28:-31,h.wins?'#ffbd58':'#96879c',weigh([tally]));
   g.restore();
 }
 
@@ -318,7 +383,7 @@ export function makeHall(flags:Record<string,boolean>) {
         jewel(g,edge,y,3,shadow);
         jewel(g,edge,y,1,rim);
       }
-      line(g,x+s*21,105,x+s*35,105,gold);
+      line(g,x+s*29,105,x+s*35,105,gold);
       jewel(g,x+s*37,105,2,rim);
       line(g,x+s*33,39,x+s*33,74,shadow,2);
       for(let j=39;j<74;j+=5) box(g,x+s*33,j,1,3,gold);
@@ -326,8 +391,8 @@ export function makeHall(flags:Record<string,boolean>) {
     jewel(g,x,75,7,shadow);
     jewel(g,x,75,5,gold);
     jewel(g,x,75,3,'#a93036');
-    label(g,'Champions',x,94,rim,18);
-    label(g,won+' / '+records.length,x,110,'#fff3cc',14);
+    label(g,'Champions',x,94,rim,'sign');
+    label(g,won+' / '+records.length,x,110,'#fff3cc');
   }
   return (ctx:Ink,camX:number,camY:number,w:number,t:number) => {
     ctx.save();
