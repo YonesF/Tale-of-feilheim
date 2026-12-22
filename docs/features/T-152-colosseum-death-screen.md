@@ -18,7 +18,9 @@ Elsewhere a death still shows the ember's title card.
 
 - **With others** (T-143): who falls while the company fights on sees a light veil high up, the same line, and "Your company fights on · You rise if they win". A win lifts it. When all have fallen it becomes the full screen and holds 5 s from then.
 - Esc still opens the pause menu over it. Alone, the pause stops its clock; online the world goes on, as it did.
-- Reduced motion: no flash, and the lines appear at once.
+- When the run ends, 17 skeletons in occupied seats take turns pelting the sand with tomatoes. The first splat lands before the Rise prompt. Pulp and seeds remain until the defeat screen clears. A party member waiting for others does not trigger the volley.
+- Two low boos and two scattered yells follow individual throws on the effects channel. Rising early fades them out. The music level stays unchanged.
+- Reduced motion skips the throws, their calls and the flash, and the lines appear at once.
 - The pause menu's song plays under it (T-154), and the ring's comes back as you rise.
 - The numbers are `COLOSSEUM.fallen` (`hold` 5, `early` 1.2) in `data/colosseum.ts`.
 
@@ -60,6 +62,7 @@ Elsewhere a death still shows the ember's title card.
 
 ## Checks
 
+- `tests/tomatoes.test.ts` checks seat selection, landing bounds and timing. `world/tomatoes.ts` samples the local defeat clock, with no damage, collision or network messages.
 - `tests/colosseum.test.ts`: every line names its champion, fits, and is said once; the screen's words alone, with cards, and waiting.
 - `npm run smoke` step 16: a fall to the Briar Maw, its line, a key pressed at once ignored, up by Space, the sand cleared.
 - `npm run online-smoke` step 10: the waiting screen for the fallen, gone with the win; both fallen see the king's line.
