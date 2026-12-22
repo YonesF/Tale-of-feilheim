@@ -107,7 +107,8 @@ export function moveBody(b: Body, dt: number, map: TileMap, cornerAssist = 0): b
     for (const x of [b.x + 0.25, b.x + b.w - 0.25]) {
       const col = Math.floor(x / s);
       const c = col < 0 || col >= map.cols || row >= map.rows ? Cell.Solid : map.cell(col, row);
-      if (c === Cell.Solid || c === Cell.OneWay) b.grounded = true;
+      // A plank holds only feet that stand on its top, as when landing: not feet that a dash carries through it (BUG-039).
+      if (c === Cell.Solid || (c === Cell.OneWay && b.y + b.h <= row * s + 0.5)) b.grounded = true;
     }
   }
   return b.grounded && !wasGrounded;
