@@ -1,3 +1,5 @@
+@import './glory.css';
+
 /* Adventure Mode UI — loaded with the game chunk only. */
 .g-root {
   position: absolute;
@@ -363,6 +365,12 @@
   background:
     linear-gradient(transparent 16%, rgba(9, 2, 4, 0.8) 34%, rgba(9, 2, 4, 0.8) 66%, transparent 84%),
     radial-gradient(140% 110% at 50% 50%, rgba(62, 6, 13, 0.32) 25%, rgba(6, 2, 4, 0.94));
+}
+/* Keep the inscription dark while leaving the hecklers and the sand visible. */
+.g-fallen:not(.is-waiting)::after {
+  background:
+    radial-gradient(ellipse 47% 45% at 50% 47%, rgba(9, 2, 4, .93) 18%, rgba(9, 2, 4, .76) 46%, transparent 87%),
+    linear-gradient(rgba(42, 4, 11, .37), rgba(48, 6, 9, .14) 82%, rgba(17, 2, 6, .31));
 }
 /* The flash sits over the words; the screen itself is never faded in, or the flash would be lost with it. */
 .g-fallen::before {
@@ -1422,6 +1430,60 @@ dl.g-stats dd {
 .has-touch .g-boss {
   bottom: auto;
   top: 166px;
+}
+
+/* A bronze clasp hanging from the champion's health bar. */
+.g-favour:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 3px auto 0;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 13px 5px;
+  color: #edca8e;
+  background: linear-gradient(#2b1e27, #100c17 65%);
+  box-shadow: inset 0 0 0 1px #996034, inset 0 -3px #543023;
+  clip-path: polygon(0 0,100% 0,100% 68%,98% 68%,98% 84%,96% 84%,96% 100%,4% 100%,4% 84%,2% 84%,2% 68%,0 68%);
+  font: 600 14px/1 var(--font-pixel);
+  text-shadow: 0 2px #09060d;
+  white-space: nowrap;
+}
+.g-favour svg { width: 18px; flex: none; }
+.g-favour b { color: #fff0cf; width: 10em; text-align: center; }
+.g-favour [role=meter] {
+  width: clamp(52px, 9cqw, 122px);
+  height: 8px;
+  background: #413039;
+  box-shadow: 0 0 0 1px #050408, 0 0 0 2px #765336;
+  mask: repeating-linear-gradient(90deg, black 0 calc(10% - 2px), transparent calc(10% - 2px) 10%);
+}
+.g-favour i {
+  display: block;
+  width: var(--filled);
+  height: 100%;
+  background: linear-gradient(#fff1b6 25%, #f5b64e 25% 70%, #b35727 70%);
+}
+.g-favour.is-full i { background: linear-gradient(#eaffed 25%, #6af1d0 25% 70%, #339e9c 70%); }
+.g-favour.is-full b { color: #a4ffe7; }
+@container frame (max-width: 490px) {
+  .g-favour:not([hidden]) { font-size: 12px; gap: 4px; padding-inline: 8px; }
+  .g-favour svg { width: 14px; }
+}
+
+/* Leave the attack lanes clear in short landscape windows. */
+@container frame (min-width: 750px) and (max-height: 570px) {
+  .g-root .g-boss.is-high { top: 9px; left: 57%; width: 38%; }
+  .g-boss.is-high .g-boss-name { font-size: 18px; }
+  .g-favour:not([hidden]) { font-size: 12px; gap: 5px; padding-inline: 9px; }
+  .g-favour svg { width: 14px; }
+}
+@container frame (max-width: 749px) and (max-height: 570px) {
+  .g-root .g-boss.is-high { top: 82px; }
+  .g-boss.is-high .g-boss-name { font-size: 16px; margin-bottom: 3px; }
+  .g-favour:not([hidden]) { font-size: 12px; padding-block: 1px 3px; }
+  .g-favour svg { width: 14px; }
 }
 
 /* Touch: two rows of actions on the right */
