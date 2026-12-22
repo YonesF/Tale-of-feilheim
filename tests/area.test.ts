@@ -483,6 +483,42 @@ test('groundBelow() from a spawn row finds the floor beneath it in an area talle
   assert.equal(rig.grid.solidAt(T + 4, 20 * T), false);
 });
 
+test('groundBelow() with a body height stands a buried spawn on top of the blocks set on it (BUG-006)', () => {
+  // A spawn row 2 above the floor (row 6), with a cave far below (rows 12–13) and ward stone under it.
+  const base = (): string[] => {
+    const rows: string[] = [];
+    for (let r = 0; r < 16; r++) rows.push(r < 6 ? '....' : r === 12 || r === 13 ? '....' : '####');
+    return rows;
+  };
+  const set = (rows: string[], r: number): void => { rows[r] = '#' + rows[r].slice(1); };
+  const H = 22; // the wanderer: two tiles tall
+  const rig = makeRig();
+  rig.grid.build(makeArea(base()));
+  assert.equal(rig.grid.groundBelow(4, 4, H), 6 * T, 'unbuilt: the same floor as without a height');
+  assert.equal(rig.grid.groundBelow(4, 4), 6 * T);
+  for (const [blocks, top] of [[[5], 5], [[4, 5], 4], [[3, 4, 5], 3]] as const) {
+    const rows = base();
+    for (const r of blocks) set(rows, r);
+    rig.grid.build(makeArea(rows));
+    const feet = rig.grid.groundBelow(4, 4, H);
+    assert.equal(feet, top * T, `blocks on rows ${blocks.join(', ')}: on top of them`);
+    for (let y = feet - H; y < feet; y += 4) assert.equal(rig.grid.solidAt(4, y), false, 'the body stands in open air');
+  }
+  // Blocks above and below a spawn row left open (three set down, the middle one dug again): the gap is too low for
+  // a body two tiles tall, so it stands on top of the pile, not through the ground beneath it.
+  const gap = base();
+  set(gap, 3);
+  set(gap, 5);
+  rig.grid.build(makeArea(gap));
+  assert.equal(rig.grid.groundBelow(4, 4), 5 * T, 'without a height: the block under the gap');
+  assert.equal(rig.grid.groundBelow(4, 4, H), 3 * T, 'with a height: on top of the pile');
+  // A floor with one free row under a ledge is no place for the body either: it stands on the ledge.
+  const low = ['....', '#...', '....', '#...', '....', '....', '####'];
+  rig.grid.build(makeArea(low));
+  assert.equal(rig.grid.groundBelow(4, 2), 3 * T, 'without a height: the first floor, one row under a ledge');
+  assert.equal(rig.grid.groundBelow(4, 2, H), 1 * T, 'with a height: the nearest floor above with room');
+});
+
 test('groundBelow(), solidAt() and groundAt() handle ceilings, OneWay, edges, corners and fallthrough', () => {
   const area = makeArea([
     '####.#', // r=0: solid ceiling on cols 0..3, 5; air at col 4
