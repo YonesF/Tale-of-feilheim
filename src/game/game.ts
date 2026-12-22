@@ -64,7 +64,7 @@ import { applyEdits, chunkKey, encodeChunk } from './systems/edits.ts';
 import { CHUNK } from './systems/chunks.ts';
 import { CAM_V, VIEW_ROWS, cameraY, fixedCamY, isTall, type VerticalCam } from './systems/camera.ts';
 import { WorldRenderer, frameKey, type Images } from './systems/render.ts';
-import { galleryVoice, prepareGallery, sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
+import { galleryVoice, hushJeers, prepareGallery, sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
 import { desktop, isAway } from '../scripts/desktop.ts';
 import { getSettings, onSettingsChange, reducedMotion, shakeAllowed } from '../scripts/settings.ts';
 import { applySettingChange, renderControls, renderPause, renderSettings, type PauseView } from './systems/pause.ts';
@@ -122,7 +122,13 @@ import { deal, sumOf, take, thirstOf, withBoons } from './systems/boons.ts';
 import { boonSheet, renderBoons, renderGong, renderHand, wireBoons } from './systems/boon-ui.ts';
 import { captureFall } from './world/falls.ts';
 import { entrances } from './world/entrances.ts';
-import { Gallery } from './world/gallery.ts';
+import { hecklers, jeer, type Volley } from './world/tomatoes.ts';
+import { Gladiator, roll, wear } from './systems/glory.ts';
+import { gongRank, titleBook } from './systems/glory-ui.ts';
+import { honours, recordWin, winLabel } from './systems/honours.ts';
+import { TROPHIES } from './data/trophies.ts';
+import type { GiftKind } from './systems/favour.ts';
+import { Gallery, visibleSeats, STANDS } from './world/gallery.ts';
 import { boutLine, Colosseum, fallenText } from './systems/colosseum.ts';
 
 interface Ent extends EntityDef {
@@ -269,7 +275,7 @@ export class Game {
   private ac = new AbortController();
   /** Which panel is open, so M and H can close their own panel again. */
   private counterAt?: {home:Haven; service:Service};
-  private panelKind: 'counter' | 'map' | 'help' | 'content' | 'pause' | 'wardrobe' | 'bag' | 'tree' | 'boons' | 'gong' | null = null;
+  private panelKind: 'counter' | 'map' | 'help' | 'content' | 'pause' | 'wardrobe' | 'bag' | 'tree' | 'boons' | 'gong' | 'glory' | null = null;
   /** A region found on the map (T-091) that no save has carried yet. */
   private mapFound = false;
   /** The skill tree screen's focus, this visit's pending ranks and its note (T-076). */
@@ -380,7 +386,7 @@ export class Game {
     this.combat = new PlayerCombat(this.player, this.pc, this.feel, {
       sfx: (name) => sfx(name),
       burst: (x, y, n, colors, speed, kind, life) => this.burst(x, y, n, colors, speed, kind, life),
-      flinchHud: () => this.hud.flinch(),
+      flinchHud: () => { this.gladiator.hit(); this.hud.flinch(); },
       hideBossBar: () => this.hud.hideBoss(),
       // In a bout the Colosseum's own death screen says it (T-152).
       showDeathTitle: (title, subtitle) => (this.fellInBout() ? this.fall() : this.ui.showTitle(title, subtitle)),
@@ -407,7 +413,10 @@ export class Game {
           this.drink();
         },
         dodged: () => {
-          if (this.area.id === 'colosseum' && this.colosseum.phase === 'fight') this.gallery.defend('dodge', this.player.x);
+          if (this.area.id === 'colosseum' && this.colosseum.phase === 'fight') {
+            this.gallery.defend('dodge', this.player.x);
+            this.gallery.favour.dodge(this.combat.hp);
+          }
           this.treeFx.dodged(this.foes, this.cam.x - 40, this.cam.x + this.r.w + 40);
         },
         shielded: () => {
@@ -614,6 +623,9 @@ export class Game {
         drawDig: (camX: number, camY: number, t: number) => game.drawDig(camX, camY, t),
         get ring() {
           return BOUTS[game.colosseum.bout]?.ring ?? 0;
+        },
+        get volley() {
+          return game.fallen;
         },
         get gallery() {
           return game.gallery;
@@ -983,6 +995,7 @@ export class Game {
         this.colosseum.mirror(n(a), 'choice');
         return this.openBoons(n(a));
       case 'bout-won':
+        if (this.colosseum.phase !== 'fight' || this.colosseum.bout !== n(a)) return;
         this.colosseum.mirror(n(a), 'after');
         return this.boutWon(n(a), Math.round(Math.max(0, n(b, 5000))), c === true);
       case 'bout-over':
@@ -1069,6 +1082,7 @@ export class Game {
   }
 
   destroy(): void {
+    hushJeers();
     if (this.opts.online) {
       this.opts.online.room.close();
       desktop?.setShared?.(false);
@@ -1309,7 +1323,7 @@ export class Game {
    * The death screen (T-152): the bout you fell in, seconds since the fall, when nobody of yours stood any more (null
    * while the rest of your company fights on), and the cards you held.
    */
-  private fallen: { bout: number; t: number; over: number | null; held: number } | null = null;
+  private fallen: (Volley & { bout: number; held: number }) | null = null;
 
   private readonly colosseum = new Colosseum({
     flags: () => this.save.progress.flags,
@@ -1534,16 +1548,56 @@ export class Game {
   /** The class chosen at the gong for this visit to the Colosseum (T-158); your own when null. */
   private trialCls: ClassId | null = null;
   private gongAt: Ent | null = null;
+  private readonly gladiator = new Gladiator();
+  private gloryTier = 0;
+
+  private openTitles(fromGong: boolean): void {
+    const book = roll(this.save.progress.flags);
+    this.gloryTier = book.earned.length ? -1 : 0;
+    const html = titleBook(book, this.gloryTier, fromGong);
+    if (fromGong) this.ui.replacePanel(html);
+    else {
+      this.gongAt = null;
+      this.hold();
+      this.input.uiCapture = true;
+      this.input.clear();
+      this.ui.openPanel(html, () => this.resume());
+    }
+    this.panelKind = 'glory';
+  }
+
+  private titleClick(t: HTMLElement): void {
+    if (t.closest('[data-to-gong]') && this.gongAt) return this.showGong();
+    const tier = t.closest<HTMLElement>('[data-tier]')?.dataset.tier;
+    const id = t.closest<HTMLElement>('[data-wear]')?.dataset.wear;
+    const flags = this.save.progress.flags;
+    let scroll = 0;
+    if (tier !== undefined) this.gloryTier = Number(tier);
+    else if (id) {
+      if (!wear(flags, roll(flags).equipped?.id === id ? '' : id)) return;
+      scroll = this.ui.root.querySelector('.gl-list')?.scrollTop ?? 0;
+      this.writeSave();
+      this.saves.flush();
+    } else return;
+    this.ui.replacePanel(titleBook(roll(flags), this.gloryTier, !!this.gongAt, id));
+    this.ui.root.querySelector('.gl-list')!.scrollTop = scroll;
+  }
 
   /** Show each class in its own helm and colours. The run still uses the player's custom look. */
   private openGong(e: Ent): void {
     if (this.ui.panelOpen || this.transitioning || !this.trial) return;
-    const own = this.trial.look;
     this.gongAt = e;
     this.hold();
     this.input.uiCapture = true;
     this.input.clear();
-    this.ui.openPanel(renderGong(HERO_CLASSES, this.heroLook.cls, own.cls), () => this.resume());
+    this.showGong();
+  }
+
+  private showGong(): void {
+    if (!this.trial) return;
+    const html = renderGong(HERO_CLASSES, this.heroLook.cls, this.trial.look.cls, gongRank(this.save.progress.flags));
+    if (this.panelKind === 'glory') this.ui.replacePanel(html);
+    else this.ui.openPanel(html, () => this.resume());
     this.panelKind = 'gong';
     if (this.art.heroLook)
       for (const c of this.ui.root.querySelectorAll<HTMLCanvasElement>('[data-gong-pic]')) {
@@ -1626,8 +1680,9 @@ export class Game {
       this.traps.setSafeOnEnter(p.x, p.y);
       this.loot.clearForArea();
     }
+    const title = this.gladiator.begin(this.save.progress.flags, bout);
     const first = RINGS[b.ring]!.bouts[0]!.kind === b.kind;
-    this.ui.showTitle(b.name, first ? `${RINGS[b.ring]!.name} · ${RINGS[b.ring]!.word}` : boutLine(bout));
+    this.ui.showTitle(b.name, first ? `${RINGS[b.ring]!.name} · ${RINGS[b.ring]!.word}` : boutLine(bout), undefined, !bout && title ? 'Challenger · ' + title : undefined);
     this.gallery.begin(p.x, this.combat.hp, bout === 0, entrances.find(e => e.kind === b.kind));
     // Establish the two-shot under the existing fade, including on a narrow screen.
     this.prev.cam = this.cam.x = this.entranceCamera();
@@ -1650,24 +1705,25 @@ export class Game {
   }
 
   private boutWon(bout: number, souls: number, last: boolean): void {
-    this.revive();
     const kind = BOUTS[bout]!.kind;
     const boss = this.foes.find(f => f.kind === kind);
     this.auBarks = [];
+    recordWin(this.save.progress.flags, bout, this.boutNew, this.gallery.favour.gifts);
+    const award = this.gladiator.finish(this.save.progress.flags, bout, this.heroLook.cls, this.combat.hp, this.gallery.favour.full);
+    this.revive();
     this.gallery.celebrate(captureFall(this.r, kind, boss, this.player.x, COLOSSEUM.floor * T, this.time));
     souls = Math.round(souls * (1 + (this.trial ? sumOf(this.trial.hand, 'souls') : 0) / 100));
     this.hud.hideBoss();
     sfx('cheer');
     sfx('heal');
     galleryVoice('roar', .155, 0);
-    this.save.progress.flags[COL_FLAGS.bout + bout] = true;
     this.loot.hoard(this.player.x, this.player.y, souls);
     const p = this.player;
     for (let i = 0; i < 26; i++) this.fx.emit(p.x + 5 + (Math.random() - 0.5) * 18, p.y + p.h - Math.random() * 24, 0, -24 - Math.random() * 34, 1.1, i % 2 ? '#f6b462' : '#fde3a0', 1, 0);
     if (last) {
       this.save.progress.flags[COL_FLAGS.won] = true;
-      this.ui.showTitle('The house is silent', 'Then every skull in it bows to you');
-    } else this.ui.showTitle(`${BOUTS[bout]!.name} falls`, `${souls} souls · Your wounds close`);
+      this.ui.showTitle('The house is silent', 'Then every skull in it bows to you', undefined, award);
+    } else this.ui.showTitle(`${BOUTS[bout]!.name} falls`, `${souls} souls · Your wounds close`, undefined, award);
     this.writeSave();
     this.saves.flush();
   }
@@ -1700,6 +1756,8 @@ export class Game {
 
   /** You fall in a bout: the death screen, with the champion's own line under YOU DIED (T-152). */
   private fall(): void {
+    this.gladiator.fall();
+    this.hud.hideFavour();
     this.gallery.react('mourning', this.player.x);
     this.fallen = { bout: this.colosseum.bout, t: 0, over: null, held: this.trial?.hand.length ?? 0 };
     this.showFallen();
@@ -1710,6 +1768,9 @@ export class Game {
     const f = this.fallen;
     if (!f) return;
     const waiting = f.over === null && Boolean(this.together?.company.some((o) => o.shot!.hp > 0));
+    if (f.over !== null && !this.reduced && !f.tomatoes) {
+      f.tomatoes = hecklers(this.cam.x, this.r.w, this.player.x + this.player.w / 2, Math.floor(this.time * 1000));
+    }
     this.ui.showFallen(fallenText(f.bout, f.held, waiting), waiting);
   }
 
@@ -1721,6 +1782,7 @@ export class Game {
 
   /** Up again at the gate: the screen fades out as the picture goes dark. */
   private rise(): void {
+    hushJeers();
     this.ui.hideFallen();
     this.enter(this.checkpoint.area, this.checkpoint.spawn, true, true);
   }
@@ -1729,6 +1791,30 @@ export class Game {
     const right = COLOSSEUM.them * T;
     const midpoint = (this.player.x + right) / 2;
     return this.clampCam(Math.max(midpoint - this.r.w / 2, right + 62 - this.r.w));
+  }
+
+  /** Ceremonial keepsakes. Neither pickup modifies combat stats or cooldowns. */
+  private takeGift(kind: GiftKind): void {
+    const p = this.player;
+    sfx('chime');
+    this.burst(p.x + p.w / 2, p.y + 12, 12, [kind === 'flask' ? '#ff5660' : '#63edff', '#ffdf8b'], 68, 3, .48);
+  }
+
+  private updateFavour(dt: number, fraction: number): void {
+    const favour = this.gallery.favour;
+    const x = this.player.x + this.player.w / 2;
+    favour.watch(dt, this.combat.hp, fraction, this.pc.dashShield);
+    if (favour.full && !favour.gifts.length) {
+      const seats = visibleSeats(this.cam.x, this.r.w, Math.floor(this.time * 1000));
+      if (favour.offer(seats, x, this.cam.x - Math.round(this.cam.x * STANDS))) {
+        this.gallery.react('rally', x);
+        galleryVoice('roar', .14, 0);
+        sfx('chime');
+      }
+    }
+    if (favour.gifts.length) favour.collect(x, this.player.y + this.player.h, kind => this.takeGift(kind));
+    const waiting = favour.gifts.some(gift => !gift.taken);
+    this.hud.showFavour(favour.points, favour.notice || (waiting ? 'Walk over gifts' : ''));
   }
 
   private updateColosseum(dt: number): void {
@@ -1762,6 +1848,8 @@ export class Game {
     }
     const champion = !this.gallery.entrance && this.colosseum.phase === 'fight' ? this.foes.find(f => f.kind === BOUTS[this.colosseum.bout]?.kind) : undefined;
     if (champion) {
+      if (!this.combat.dying && this.combat.hp > 0 && champion.hp > 0)
+        this.updateFavour(dt, champion.hp / champion.maxHp);
       const answer = this.gallery.watch(this.player.x, this.combat.hp, champion.x, champion.hp / champion.maxHp);
       if (answer) sfx(answer);
       this.gallery.perform(dt, this.cam.x, this.r.w, galleryVoice);
@@ -2321,6 +2409,23 @@ export class Game {
     const here = this.area.id;
     const land = landOf(e.id);
     if (land) return this.touchWaystone(e, land);
+    if (here === 'champions' && e.id === 'glory-book') return this.openTitles(false);
+    if (here === 'champions' && e.id?.startsWith('trophy.')) {
+      const index = Number(e.id.slice(7));
+      const bout = BOUTS[index]!;
+      const h = honours(this.save.progress.flags, index);
+      const trophy = TROPHIES[index]!;
+      const gifts = [h.ruby && 'Ruby flask', h.azure && 'Azure hourglass'].filter(Boolean);
+      sfx(h.wins ? 'chime' : 'blip');
+      this.ui.say(bout.name, [
+        RINGS[bout.ring]!.name + ' · Bout ' + (index + 1) + ' · ' + winLabel(h),
+        ...(h.wins ? [trophy.name + ' — ' + trophy.lore,
+          gifts.length ? 'Gifts of the crowd · ' + gifts.join(' · ') : 'Win with a gift from the crowd to display it here.']
+          : ['Defeat this champion in the Colosseum to claim the trophy.']),
+        ...(h.minimum ? ['Older records kept the first victory alone. This tally is a minimum.'] : []),
+      ], () => undefined);
+      return;
+    }
     if (e.id === 'gong') {
       // First who you fight as (T-158), then the gong.
       if (!this.colosseum.running) this.openGong(e);
@@ -2706,8 +2811,8 @@ export class Game {
     const { id, counter } = area;
     const at = (body.x + body.w / 2) / T;
     return {
-      area: id === 'colosseum' ? 'kingdom' : isDelve(id) ? 'wilds' : isVigil(id) ? VIGILS[id].haven : counter?.home ?? id,
-      col: id === 'colosseum' ? 109 : isDelve(id) ? (delveColumn(this.areas.wilds, id) ?? 4) : isVigil(id) ? 51.5 : counter ? sites[services.indexOf(counter.service)] + 0.5 : at,
+      area: id === 'colosseum' || id === 'champions' ? 'kingdom' : isDelve(id) ? 'wilds' : isVigil(id) ? VIGILS[id].haven : counter?.home ?? id,
+      col: id === 'colosseum' || id === 'champions' ? 109 : isDelve(id) ? (delveColumn(this.areas.wilds, id) ?? 4) : isVigil(id) ? 51.5 : counter ? sites[services.indexOf(counter.service)] + 0.5 : at,
       row: (body.y + body.h) / T,
     };
   }
@@ -2923,7 +3028,9 @@ export class Game {
   private onPanelClick(e: MouseEvent): void {
     const t = e.target as HTMLElement;
     if (this.panelKind === 'boons') return this.takeBoon(t.closest<HTMLElement>('[data-boon]')?.dataset.boon ?? '');
+    if (this.panelKind === 'glory') return this.titleClick(t);
     if (this.panelKind === 'gong') {
+      if (t.closest('[data-open-titles]')) return this.openTitles(true);
       const cls = t.closest<HTMLElement>('[data-class]')?.dataset.class;
       if (cls) this.fightAs(cls);
       return;
@@ -4044,6 +4151,7 @@ export class Game {
       const f = this.fallen;
       if (f) {
         f.t += dt;
+        if (!this.reduced && this.fade.dir === 0) jeer(f, dt, this.cam.x, this.r.w, galleryVoice);
         if (!waits && f.over === null) {
           f.over = f.t;
           this.showFallen();
@@ -4109,7 +4217,7 @@ export class Game {
     if (this.tip) {
       this.tip.t -= dt;
       if (this.tip.t <= 0 || this.tip.done()) this.tip = null;
-      else if (!hint && !locked) hint = tipText(this.tip.id, this.promptDevice);
+      else if (!hint && !locked && !this.colosseum.running) hint = tipText(this.tip.id, this.promptDevice);
     }
     // On a ledge in the Colosseum the bar says how to get down through it (T-153). Touch players walk off its end.
     if (!hint && !locked && !this.ails.list.length && this.area.id === 'colosseum' && this.promptDevice !== 'touch' && onLedge(this.grid.map, this.player))
