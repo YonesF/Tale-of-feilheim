@@ -1,3 +1,4 @@
+import { Favour } from '../systems/favour.ts';
 import type { Fall } from './falls.ts';
 import type { Entrance } from './entrances.ts';
 import { COLOSSEUM } from '../data/colosseum.ts';
@@ -17,6 +18,22 @@ export function occupied(seat:number, bank:number): boolean {
   const x = (seat + (bank%2)*.5)*STEP;
   const aisle = (x - 70 + 1680) % 168;
   return aisle >= 13 && aisle <= 155 && seatRandom(seat,bank+70) >= .06;
+}
+
+/** Shared seat coordinates for gifts and the post-defeat tomato volley. */
+const floor = COLOSSEUM.floor * 16;
+export const banks = [floor - 64, floor - 86, floor - 114, floor - 141] as const;
+export function visibleSeats(camX: number, width: number, seed: number) {
+  const sx = Math.round(camX * STANDS);
+  const seats = [];
+  for (let bank = 0; bank < banks.length; bank++) {
+    for (let seat = Math.floor(sx / STEP); seat * STEP < sx + width; seat++) {
+      const x = (seat + (bank % 2) * .5) * STEP;
+      if (x < sx + 15 || x > sx + width - 15 || !occupied(seat, bank)) continue;
+      seats.push({ seat, bank, x, order: seatRandom(4 * seat + bank, seed) });
+    }
+  }
+  return seats.sort((a, b) => a.order - b.order);
 }
 
 type Comic = { seat:number; bank:number; x:number; gag:'teeth'|'clunk' };
@@ -41,6 +58,7 @@ export function castGallery(random = Math.random): Comic[] {
 }
 
 export class Gallery {
+  favour = new Favour();
   entrance?: Entrance;
   fall?: Fall;
 
@@ -130,6 +148,7 @@ export class Gallery {
       this.cast=castGallery(this.random);
       this.turn=0;
     }
+    this.favour = new Favour();
     this.stampAge=1;
     this.beat=0;
     this.beatIn=.45;
@@ -145,6 +164,7 @@ export class Gallery {
     this.age = 0;
     this.origin = x;
     this.call = call;
+    if (call === 'quiet' || call === 'mourning' || call === 'victory') this.favour = new Favour();
     this.fall = undefined;
     if (call !== 'arrival') this.entrance = undefined;
     if(call==='arrival' || call==='victory' || call==='quiet' || call==='mourning') this.comic=undefined;
@@ -209,6 +229,13 @@ export function response(crowd: Gallery, delay: number, seed: number, time: numb
   if (!time) return 'still';
   const age = crowd.age - delay;
   const beat = Math.floor(time * (5 + seed * 2) + seed * 9) % 2;
+  const salute = crowd.favour.age - delay;
+  if (crowd.favour.gifts.length && salute >= 0 && salute < 1.24) {
+    if (salute < .26) return 'raise';
+    if (seed < .27) return beat ? 'wave' : 'flag';
+    if (seed < .53) return beat ? 'open' : 'clap';
+    return beat ? 'shout' : 'cup';
+  }
   if (crowd.entrance) {
     const e = crowd.entrance;
     const since = crowd.age - e.impact - delay*.45;
@@ -407,19 +434,19 @@ export function paintGallery(g: CanvasRenderingContext2D, cloth: readonly string
 }
 
 export function drawSeat(g: CanvasRenderingContext2D, sheet: HTMLCanvasElement, crowd: Gallery,
-  x:number,y:number,seat:number,bank:number,seed:number,camX:number,t:number): void {
+  x:number,y:number,seat:number,bank:number,seed:number,camX:number,t:number,throwSide=0,throwAge=0): void {
   const distance = crowd.origin - (x + camX);
   const delay = Math.abs(distance)/850 + bank*.055 + seed*.11;
-  const actor = t && crowd.comic?.seat===seat && crowd.comic.bank===bank ? crowd.comic : undefined;
+  const actor = t && !throwSide && crowd.comic?.seat===seat && crowd.comic.bank===bank ? crowd.comic : undefined;
   const laugh = actor?.gag==='teeth';
   const toss = actor?.gag==='clunk';
-  const pose = toss ? 'open' : laugh ? 'lean' : response(crowd,delay,seed,t);
-  const lookLeft = t && crowd.call !== 'quiet' && crowd.age < 3.5 ? distance < 0 : seed < .5;
+  const pose = throwSide ? (throwAge < 0 ? 'salute' : 'point') : toss ? 'open' : laugh ? 'lean' : response(crowd,delay,seed,t);
+  const lookLeft = throwSide ? throwSide < 0 : t && crowd.call !== 'quiet' && crowd.age < 3.5 ? distance < 0 : seed < .5;
   const row = (Math.abs(seat*7 + bank*11 + Math.floor(seed*31)) % 6) + (lookLeft ? 6 : 0);
   const elapsed = crowd.age-delay;
   const since = crowd.fall ? crowd.age - crowd.fall.impact - delay * .46 : -1;
   const wild = t && since >= 0 && crowd.age < 2.96;
-  const jump = wild ? Math.abs(Math.sin(since * (7 + seed * 2))) * (5 + seed * 8) :
+  const jump = throwSide ? 0 : wild ? Math.abs(Math.sin(since * (7 + seed * 2))) * (5 + seed * 8) :
     pose==='raise' || pose==='shout' ? Math.abs(Math.sin(elapsed*7))*(3+seed*5) :
     pose==='bow' || !t ? 0 : Math.sin(t*3+seed*40)*.8;
   const src = poses.indexOf(pose)*FRAME;
