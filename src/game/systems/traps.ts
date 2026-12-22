@@ -108,7 +108,7 @@ export class Traps {
     return [e.x + Math.sin(a) * len, e.y + Math.cos(a) * len, a];
   }
 
-  /** Records the player's position in place when grounded on two Solid cells (not returning/dying). */
+  /** Record solid footing only when both feet are clear of spike tiles. */
   recordSafeFooting(map: TileMap, cells: Uint8Array): void {
     const p = this.body;
     if (p.grounded && !this.returning && !this.combat.dying) {
@@ -118,6 +118,9 @@ export class Traps {
       const rr = Math.floor((p.x + p.w - 1) / T);
       const cols = map.cols;
       if (row < map.rows && cells[row * cols + l] === Cell.Solid && cells[row * cols + rr] === Cell.Solid) {
+        // The pit floor is solid too. This runs before damage, so even a shielded
+        // landing or a retracted spike must leave the last safe position intact.
+        if (this.spikes.some(s => s.r === row - 1 && s.c >= l && s.c <= rr)) return;
         this.safe.x = p.x;
         this.safe.y = p.y;
       }
