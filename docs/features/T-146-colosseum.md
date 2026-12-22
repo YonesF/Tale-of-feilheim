@@ -16,6 +16,43 @@ comes out in turn, each harder than the last, before a crowd of the kingdom's sk
 | Pay | 12 + 5 per bout souls, 35 % of it for a bout won before; 1,200 more for the last one's first fall. XP only the first time a bout is won |
 | Saved | Flags `colosseum.bout.N`, `colosseum.won`. No save version changed |
 
+## Crowd favour
+
+A crowned skull under the boss bar tracks each fighter's favour from 0 to 100. Damage to the champion counts for the whole company, while dodges, survival and gifts are personal. No favour or pickups carry over to a new bout.
+
+| Action | Favour |
+| --- | --- |
+| Hit the champion | 5 for the first strike, 9 for the second and 13 thereafter. Keep the gap at or below 1.15 seconds. Taking damage breaks the chain. Damage ticks within 0.28 seconds of a scored hit do not score again. |
+| Dash through an incoming hit | 24 once per dash, or 36 with one heart left. Empty dashes earn nothing. |
+| Counter after falling to one heart | 20 instead of the usual strike within 2.5 seconds, once per escape. A successful dodge spends this opportunity too. |
+
+At 100 the stands salute and two spectators throw ceremonial gifts. Walk over each item once and win the bout to display it in the Hall of Champions. Neither gift changes health, wards, cooldowns, damage, currency or the champion's behaviour. Reduced motion shows the landed items without the throw.
+
+`systems/favour.ts` tracks the score and collection. `world/gallery.ts` selects occupied seats, shared with the tomato volley. `world/gifts.ts` paints both sprites. Run `node --test tests/favour.test.ts tests/gallery.test.ts tests/tomatoes.test.ts` to verify the scoring, reset and seat rules.
+
+## Hall of Champions
+
+Between runs, use the Champions door between the gate and the gong. Both ends of the walkable gallery have a return door to the arena. The world map places it at the Colosseum. The entrance disappears for the entire run.
+
+The 25 mounts follow the five rings in bout order. A clear replaces the chained lock with a carved likeness and weapons. The plaque shows Colosseum victories for that champion. Inspect it to read about the keepsake and see which crowd gifts have been preserved. A ruby flask and azure hourglass light separate sockets. They can be earned on different wins. Losing ends the chance to bank that bout's gifts.
+
+### Gladiator ranks and champion titles
+
+Open **Champion titles** below the class portraits at the gong or read the illuminated register to the right of the Hall entrance. Choose an earned title to wear it or choose the worn title again to remove it. The gong shows your rank and title. The first introduction announces your title. The victory banner names promotions and highlights the highest new rarity, giving the all-boss crown priority. These honours confer no combat benefits.
+
+The twelve ranks from Unknown Prisoner to Legendary Champion count distinct bosses at 0, 1, 3, 5, 8, 10, 13, 15, 18, 20, 23 and 25. The collection has 29 common, 37 uncommon, 87 rare, 65 epic and 12 legendary titles. Each boss offers seven challenges across victories, clean fights, gifts, one-heart finishes and classes. The ring, class and arena challenges count across runs unless explicitly stated.
+
+- **Sovereign of the Ossuary** requires all 25 victories. The final boss flag alone is insufficient.
+- **The Unbroken** requires one victory without taking a hit. A spent ward or a heart lost to poison breaks the attempt. A fully blocked or dodged attack is safe.
+- **The Crowd's Favourite** requires a victory at full favour. A previously banked gift also proves that feat.
+- **Deathless** requires all 25 victories in sequence in one run without dying. Your company can still earn a victory if you fall, but resurrection cannot restore the streak.
+
+`data/glory.ts` supplies the names. `systems/glory.ts` derives the roll from Hall tallies and personal Save v3 boolean flags, checking health and favour before revival. Older victories and trophy sockets count immediately. Earlier class picks, hits, deaths and remaining hearts cannot be reconstructed. The online test retains its session-only saves. `tests/glory.test.ts` covers attainability, rank thresholds, legacy credit, interrupted runs and title selection across save parsing.
+
+The hall reads the adventure's Save v3 progress flags. `systems/honours.ts` maintains one tally key per kind, replacing its previous key, and permanent flags for the two optional trophies. Older clear flags prove one win at minimum. A plus sign denotes this lower bound even as new victories accrue. The existing online test keeps progress for its session only.
+
+`world/champions.ts` defines the room and doors, `data/trophies.ts` the carvings and inscriptions, and `world/champion-art.ts` the cached bays and live lights. Run `node --test tests/champions.test.ts` for room layout, win counts, save round trips, legacy records and trophy collection.
+
 ## The ladder
 
 Since T-153 the ladder climbs bout by bout and the ring has ledges: [the numbers now](T-153-colosseum-ledges-and-ladder.md). The table below is as T-146 left it.
