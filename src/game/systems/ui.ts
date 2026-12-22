@@ -195,13 +195,13 @@ export class GameUI {
     this.areaName.parentElement!.style.setProperty('--scene-row', String(hudSceneRow(name)));
   }
 
-  showTitle(title: string, subtitle: string, kicker?: string): void {
+  showTitle(title: string, subtitle: string, kicker?: string, accolade?: string): void {
     this.title.innerHTML = '';
     this.title.classList.toggle('is-realm', Boolean(kicker));
-    if (kicker) {
+    if (kicker || accolade) {
       const k = document.createElement('p');
       k.className = 'g-title-kicker';
-      k.textContent = kicker;
+      k.textContent = kicker ?? accolade ?? '';
       this.title.append(k);
     }
     const h = document.createElement('p');
@@ -528,7 +528,10 @@ export class GameUI {
         if (at) stepControl(at, dir);
       } else moveFocus(frame, dir, menu ? '.g-panel-close, .g-panel-body' : '.g-panel-body');
     }
-    if (f.state.ry) this.panelBody.scrollTop += f.state.ry * PAD.scrollSpeed * f.dt;
+    if (f.state.ry) {
+      const scroll = this.panelBody.querySelector<HTMLElement>('[data-pad-scroll]') ?? this.panelBody;
+      scroll.scrollTop += f.state.ry * PAD.scrollSpeed * f.dt;
+    }
   }
 
   /** Keeps Tab inside the open panel. */
