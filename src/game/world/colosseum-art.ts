@@ -4,7 +4,8 @@
  * crowd are the kingdom's own skeletons: the benches answer the blows on the sand in waves.
  * No DOM at import.
  */
-import { occupied, seatRandom as rnd, STANDS, STEP, Gallery, drawSeat, gallerySize, paintGallery } from './gallery.ts';
+import { banks as BANKS, occupied, seatRandom as rnd, STANDS, STEP, Gallery, drawSeat, gallerySize, paintGallery } from './gallery.ts';
+import type { Volley } from './tomatoes.ts';
 import type { Renderer } from '../engine/core.ts';
 import { COLOSSEUM as C } from '../data/colosseum.ts';
 
@@ -14,7 +15,6 @@ const H = C.rows * 16;
 const FLOOR = C.floor * 16;
 /** The arena wall's top, and where each bank of the crowd has its feet, nearest first. */
 const WALL = FLOOR - 66;
-const BANKS = [WALL + 2, WALL - 20, WALL - 48, WALL - 75] as const;
 const TOP = BANKS[BANKS.length - 1]!;
 
 /** How much slower than the sand the stands and the arcades go by. */
@@ -341,7 +341,7 @@ function paint(ring: number): Plates {
 }
 
 const empty = new Gallery();
-export function drawColosseum(r: Renderer, camX: number, camY: number, t: number, ring: number, gallery = empty): void {
+export function drawColosseum(r: Renderer, camX: number, camY: number, t: number, ring: number, gallery = empty, volley?: Volley | null): void {
   const hype = t ? gallery.heat : 0;
   if (!plates || painted !== ring) {
     plates = paint(ring);
@@ -373,7 +373,12 @@ export function drawColosseum(r: Renderer, camX: number, camY: number, t: number
       const x = i * STEP + off;
       // The aisles stay clear, and here and there a seat is empty.
       if (!occupied(i,b)) continue;
-      drawSeat(g, plates.spectators, gallery, x - sx, y + 2, i, b, rnd(i,b), camX, t);
+      const shot = volley?.tomatoes?.find(s => s.seat === i && s.bank === b);
+      const gift = t && gallery.favour.age < 1.1 ? gallery.favour.gifts.find(s => s.seat === i && s.bank === b) : undefined;
+      const age = gift ? gallery.favour.age - gift.release :
+        shot && volley && volley.over !== null ? volley.t - volley.over - shot.release : -1;
+      drawSeat(g, plates.spectators, gallery, x - sx, y + 2, i, b, rnd(i,b), camX, t,
+        age >= -.24 && age < .32 ? (gift ?? shot)?.side ?? 0 : 0, age);
     }
     if (b) {
       g.fillStyle = L.sky[0];
