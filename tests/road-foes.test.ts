@@ -268,3 +268,62 @@ test('the four hunts get faster eastward',()=>{
     last=DREADS[kind].tell;
   }
 });
+
+test('an imp crossing into a wall is never lifted up through the rock above (BUG-018)', () => {
+  // The wanderer two tiles from the wall: the imp hovers 64 px to their far side, into the stone.
+  const w = stubWorld(58 * T);
+  // A wall of stone from column 60 rising to the top of the map, as beside a delve's low corridor.
+  w.map.cell = (c, r) => (r >= FLOOR_ROW || c === 0 || c >= 60 ? Cell.Solid : Cell.Air);
+  const imp = spawn('imp', 59 * T, createRng(3));
+  let highest = imp.y;
+  for (let i = 0; i < 60 * 20; i++) {
+    w.time += 1 / 60;
+    imp.update(1 / 60, w);
+    highest = Math.min(highest, imp.y);
+    assert.equal(w.solidAt(imp.x, imp.y), false, `in open air at ${i}: (${imp.x.toFixed(1)}, ${imp.y.toFixed(1)})`);
+  }
+  assert.ok(imp.x < 60 * T, 'it stays on its side of the wall');
+  assert.ok(highest > 3 * T, `never carried up to the top of the map (highest ${highest.toFixed(0)})`);
+});
+
+test('under a low roof an imp hovers low enough to be struck, and lights no coal inside the stone (BUG-018)', () => {
+  const w = stubWorld(40 * T);
+  // A corridor three tiles high: stone from the top of the map down to row 8.
+  const roof = (FLOOR_ROW - 3) * T;
+  w.map.cell = (c, r) => (r >= FLOOR_ROW || r < FLOOR_ROW - 3 || c === 0 || c === 119 ? Cell.Solid : Cell.Air);
+  const imp = spawn('imp', 44 * T, createRng(3)) as Foe & { coal: { x: number; y: number } | null };
+  let buried = 0;
+  let coalsInStone = 0;
+  let lit: unknown = null;
+  const frames = 60 * 20;
+  for (let i = 0; i < frames; i++) {
+    w.time += 1 / 60;
+    imp.update(1 / 60, w);
+    const box = imp.hurtbox();
+    if (box && box.y + box.h <= roof) buried++;
+    if (imp.coal && imp.coal !== lit) {
+      lit = imp.coal;
+      if (w.solidAt(imp.coal.x, imp.coal.y)) coalsInStone++;
+    }
+  }
+  assert.ok(lit, 'it throws');
+  assert.equal(coalsInStone, 0, 'every coal is lit in the air');
+  assert.ok(buried / frames < 0.05, `its body is in the stone ${((buried / frames) * 100).toFixed(1)}% of the time`);
+});
+
+test('an imp still rises along a cliff face to a wanderer on the ledge above (BUG-018)', () => {
+  for (const tiles of [5, 7, 9]) {
+    const w = stubWorld(66 * T);
+    w.map.cell = (c, r) => (r >= FLOOR_ROW || c === 0 || c === 119 || (c >= 60 && r >= FLOOR_ROW - tiles) ? Cell.Solid : Cell.Air);
+    w.player.y = (FLOOR_ROW - tiles) * T - w.player.h;
+    const imp = spawn('imp', 59 * T, createRng(3));
+    let crossed = false;
+    for (let i = 0; i < 60 * 20 && !crossed; i++) {
+      w.time += 1 / 60;
+      imp.update(1 / 60, w);
+      assert.equal(w.solidAt(imp.x, imp.y), false, `${tiles} tiles: never in the stone`);
+      crossed = imp.x >= 60 * T;
+    }
+    assert.ok(crossed, `${tiles} tiles high: it crosses over the cliff`);
+  }
+});
