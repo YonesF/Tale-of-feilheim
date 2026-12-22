@@ -60,7 +60,7 @@ export function wireBoons(root: HTMLElement): void {
  * The choice at the gong (T-158): which class to fight the run as. A picture and a line for each; the one you are is
  * marked and focused. `data-class` on each button; the canvases are painted by the game.
  */
-export function renderGong(classes: readonly { id: string; name: string; lean: string }[], current: string, own: string): string {
+export function renderGong(classes: readonly { id: string; name: string; lean: string }[], current: string, own: string, rank = ''): string {
   return `<div class="g-gong" data-gong data-nav="menu">
     <p class="kicker">The Ossuary Colosseum</p>
     <h2 class="g-panel-title" id="g-gong-h">Who steps onto the sand?</h2>
@@ -72,5 +72,6 @@ export function renderGong(classes: readonly { id: string; name: string; lean: s
         <span class="g-gong-lean">${c.lean}</span>
       </button></li>`)
       .join('')}</ul>
+    ${rank}
   </div>`;
 }
