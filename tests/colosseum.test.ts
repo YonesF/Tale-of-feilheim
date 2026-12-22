@@ -313,7 +313,7 @@ for (const [i, b] of BOUTS.entries())
     setHall();
   });
 
-test('the ring: level sand between two walls, a way out, and a gong', () => {
+test('the ring: level sand between two walls, gates to town and the Hall of Champions, and a gong', () => {
   const a = colosseum();
   assert.ok(a.tiles.length === a.rows && a.tiles.every((r) => r.length === a.cols));
   for (let c = COLOSSEUM.ring[0]; c <= COLOSSEUM.ring[1]; c++) {
@@ -326,7 +326,9 @@ test('the ring: level sand between two walls, a way out, and a gong', () => {
     for (const keep of [COLOSSEUM.gate, COLOSSEUM.gate + 3, COLOSSEUM.gong]) assert.ok(keep < from || keep > to);
     assert.ok(row === COLOSSEUM.floor - 2 || COLOSSEUM.ledges.some(([r, f, t]) => r === row + 2 && (Math.abs(f - to) <= 2 || Math.abs(from - t) <= 2)), 'two tiles above the sand, or above a ledge beside it');
   }
-  assert.deepEqual(a.entities.map((e) => e.kind), ['door', 'tablet']);
+  assert.deepEqual(a.entities.map(e => e.kind), ['door', 'door', 'tablet']);
+  assert.deepEqual(a.entities.filter(e => e.kind === 'door').map(e => e.to?.area), ['kingdom', 'champions']);
+  assert.equal(a.entities[2]!.id, 'gong');
   assert.equal(RINGS.length, 5);
 });
 
