@@ -5,6 +5,7 @@
  */
 import { line, place, type Arsenal, type Shot } from '../combat/arts.ts';
 import { AILS, SILK, type Ail } from '../data/arts.ts';
+import { drawBane, lightBane } from './banes-art.ts';
 
 type Ink = CanvasRenderingContext2D;
 const OUT = '#0b0910';
@@ -445,6 +446,11 @@ function drawSilk(g: Ink, s: Shot, camX: number, camY: number): void {
 export function drawArts(g: Ink, arms: Arsenal, camX: number, camY: number, t: number, w: number): void {
   const color = arms.kit.color;
   for (const s of arms.shots) {
+    // A boss's bane (T-165) draws itself, warning and all.
+    if (s.m === 'bane') {
+      drawBane(g, s, color, camX, camY, t, false);
+      continue;
+    }
     const a = s.age;
     const fl = s.fl - camY;
     if (a < 0) {
@@ -566,6 +572,11 @@ export function drawArts(g: Ink, arms: Arsenal, camX: number, camY: number, t: n
 export function lightArts(arms: Arsenal, out: [number, number, number, number][]): void {
   let n = 0;
   for (const s of arms.shots) {
+    if (s.m === 'bane') {
+      if (n < 14) lightBane(s, out);
+      n++;
+      continue;
+    }
     if (s.age < 0 || s.m === 'field' || s.m === 'gaze' || s.art === 'smoke' || ++n > 14) continue;
     const [x, y] = s.m === 'lob' && s.age >= s.b ? [s.vx, s.fl - 6] : place(s);
     out.push([x, y, 30, 0.6]);
