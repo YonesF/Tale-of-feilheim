@@ -19,6 +19,7 @@ import { PlayerController, type PlayerHost } from '../src/game/systems/player.ts
 import { PlayerCombat, type CombatHost } from '../src/game/systems/combat.ts';
 import { BossArena, type ArenaDef, type ArenaHost } from '../src/game/systems/arena.ts';
 import type { Sfx } from '../src/scripts/sound.ts';
+import type { World } from '../src/game/combat/types.ts';
 
 const T = 16;
 const DT = 1 / 60;
@@ -609,6 +610,15 @@ test('shocks travel, stop at walls, expire at duration, knock back both ways, an
   // 3) Wall stop: closed exit gate at col 24 (x = 384). Overlap the player just inside the wall so t = 99 must skip the hit too.
   const wallRig = makeRig({ x: 24 * T - 10, y: FLOOR_Y - PLAYER_BODY.height });
   // After +DT step, s.x = 379.583 overlaps hurtBox [375, 383], and probe s.x + 6 = 385.583 hits col 24 wall -> t = 99
+  // 2b) A shock dies with the one that threw it (BUG-011): never a blow from a fallen Guardian.
+  const thrower = { dead: false };
+  const deadRig = makeRig({ x: 12 * T - 4, y: FLOOR_Y - PLAYER_BODY.height });
+  deadRig.bossArena.spawnShock(12 * T, FLOOR_Y, 1, thrower);
+  thrower.dead = true;
+  withStubbedRandom([0.99], () => deadRig.bossArena.updateShocks(DT));
+  assert.equal(deadRig.bossArena.shocks.length, 0, 'the shock is gone the frame after its thrower fell');
+  assert.equal(deadRig.combat.hp, BASELINE.browser.health.baseMaxHp, 'and it hurt no one on its way out');
+
   wallRig.bossArena.shocks = [{ x: 24 * T - sw.box.halfWidth - 0.5, y: FLOOR_Y, dir: 1, t: 0 }];
   withStubbedRandom([0.99], () => wallRig.bossArena.updateShocks(DT));
   assert.equal(wallRig.bossArena.shocks.length, 0, 'wall ends shockwave with t = 99 and filters it out');
@@ -652,6 +662,25 @@ test('shocks travel, stop at walls, expire at duration, knock back both ways, an
   withStubbedRandom([0.99], () => rightHit.bossArena.updateShocks(DT));
   assert.equal(rightHit.combat.hp, BASELINE.browser.health.baseMaxHp - sw.damage);
   assert.equal(rightHit.body.vx, BASELINE.browser.health.knockbackVx, 'dir=+1 shock 9.5 px past centre still knocks player right');
+});
+
+test('a fallen Guardian is "settling" until its defeat is settled, so the game lets no one leave and lose the win (BUG-016)', () => {
+  const rig = makeRig({ areaId: 'crypt', guardianDefeated: false });
+  const boss = new Guardian(18 * T, FLOOR_Y, createRng(1015), false);
+  rig.bossArena.attachGuardian(boss);
+  rig.bossArena.arena = 'fight';
+  assert.equal(rig.bossArena.settling, false, 'alive');
+  boss.dead = true;
+  boss.state = 'dying';
+  boss.t = 0;
+  assert.equal(rig.bossArena.settling, true, 'fallen, the win not yet kept');
+  // A world that does nothing: only the dying state's effects are called.
+  const world = new Proxy({}, { get: (_, k) => (k === 'map' ? rig.map : () => undefined) }) as unknown as World;
+  boss.update(GUARDIAN.dyingDuration / 2, world);
+  assert.equal(rig.bossArena.settling, true, 'still falling');
+  boss.update(GUARDIAN.dyingDuration, world);
+  assert.equal(rig.save.progress.flags.guardian, true, 'onDefeat settled the win');
+  assert.equal(rig.bossArena.settling, false, 'settled');
 });
 
 test('winBoss() runs all 10 effects in exact order, schedules 1400/1200 ms callbacks, drops relic at (boss.x, boss.y - 30), and wires onDefeat', () => {
