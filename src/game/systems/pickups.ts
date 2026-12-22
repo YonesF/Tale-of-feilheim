@@ -231,6 +231,8 @@ export class Loot {
       } else if (
         k.kind === 'flask' &&
         k.t > pk.collectDelay &&
+        // Not by the fallen: the flask stays lying for when they rise (BUG-037).
+        !this.combat.dying &&
         this.combat.hp < this.host.maxHp &&
         overlap(box, { x: k.x - pk.flaskBox.halfWidth, y: k.y - pk.flaskBox.height, w: pk.flaskBox.width, h: pk.flaskBox.height })
       ) {
