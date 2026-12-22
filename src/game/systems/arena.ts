@@ -29,6 +29,8 @@ export interface Shock {
   y: number;
   dir: number;
   t: number;
+  /** Who threw it: a shock dies with the one that threw it (BUG-011). */
+  from?: { readonly dead: boolean } | null;
 }
 
 export interface ArenaDef {
@@ -120,9 +122,14 @@ export class BossArena {
     this.boss = guardian;
   }
 
+  /** The Guardian has fallen and its win is not settled yet: no leaving now, or the win is lost (BUG-016). */
+  get settling(): boolean {
+    return Boolean(this.boss?.settling && this.arena === 'fight');
+  }
+
   /** Pushes a new ground shockwave onto the current shocks array (World.shock). */
-  spawnShock(x: number, y: number, dir: number): void {
-    this.shocks.push({ x, y, dir, t: 0 });
+  spawnShock(x: number, y: number, dir: number, from: { readonly dead: boolean } | null = null): void {
+    this.shocks.push({ x, y, dir, t: 0, from });
   }
 
   /** Closes or opens a portcullis column; closing turns its cells Solid immediately. */
@@ -196,6 +203,10 @@ export class BossArena {
   updateShocks(sdt: number): void {
     for (const s of this.shocks) {
       const sw = GUARDIAN.shockwave;
+      if (s.from?.dead) {
+        s.t = 99;
+        continue;
+      }
       s.t += sdt;
       s.x += s.dir * sw.speed * sdt;
       if (this.host.solidAt(s.x + s.dir * sw.box.halfWidth, s.y - 4)) s.t = 99;
