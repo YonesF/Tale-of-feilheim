@@ -559,6 +559,10 @@ export class Guardian extends Foe {
   /** Called once when the death animation settles. */
   onDefeat: (() => void) | null = null;
   private settled = false;
+  /** Fallen, and its defeat not yet settled (onDefeat runs after GUARDIAN.dyingDuration): the win is still to be kept. */
+  get settling(): boolean {
+    return this.dead && !this.settled;
+  }
   /** The visitor prefers reduced motion: no shudder on the wind-ups. */
   private still = false;
 
