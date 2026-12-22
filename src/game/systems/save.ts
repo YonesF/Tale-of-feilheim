@@ -5,7 +5,7 @@
  * T-075 (D-058) made Save v3: experience (`progress.xp`: the total, the anti-grind ledger, the first kills and the
  * regions seen) and the skill tree's state (`character.tree`: ranks, the two ability slots, respecs and the bosses'
  * bonus points; nothing spends points before T-076). A v2 save is backed up once under `backup:v2` before it is
- * upgraded, and its items lying in the old Old Well are moved 156 columns east, into the Undercroft (TD-044).
+ * upgraded, and its items lying in the old Old Well are moved 198 columns east, into the Undercroft (TD-044).
  *
  * T-056 (D-049) made Save v2: the bag (`character.bag`), the forage gathered (`progress.gathered`), and the world the
  * player changed (`world.edits`, per area and chunk, encoded against the area's original tiles by `systems/edits.ts`,
@@ -33,11 +33,18 @@ export const SAVE_BACKUP_V1_KEY = 'yf:adventure:backup:v1';
 /** The untouched v2 text, kept once when a v2 save is first upgraded to v3 (T-075). */
 export const SAVE_BACKUP_V2_KEY = 'yf:adventure:backup:v2';
 /**
- * How far the v2 -> v3 step moves the items a v2 save left lying in `well` (px, TD-044): the Undercroft's column
- * offset (`UNDERCROFT_OFFSET`, 156 in `world/undercroft.ts`) times the 16 px tile. A local copy keeps this module free
- * of the world painter; a test checks the two agree.
+ * How far the v2 -> v3 step moves the items a v2 save left lying in the old Old Well (px, TD-044): from the Old Well's
+ * shaft (its own column 8, `world/well.ts`) to the same shaft in the Undercroft (column 50 + `UNDERCROFT_OFFSET` = 206,
+ * `world/undercroft.ts`), 198 columns of 16 px; the rows are the same in both maps. A local copy keeps this module free
+ * of the world painters; a test checks it against the two maps' entry spawns.
  */
-export const SAVE_V2_WELL_SHIFT_PX = 156 * 16;
+export const SAVE_V2_WELL_SHIFT_PX = (50 + 156 - 8) * 16;
+/**
+ * The old Old Well's size in px (64 × 48 tiles, `world/well.ts`). Save v2 outlived it: from T-059 to T-075 a v2 save
+ * already held Undercroft coordinates. Only a `well` list lying wholly inside this box is in Old Well coordinates and
+ * moved; any item outside it marks the list as the Undercroft's, left as it is.
+ */
+export const SAVE_V2_OLD_WELL_PX = { w: 64 * 16, h: 48 * 16 } as const;
 /** How many timestamped backups of each kind (corrupted, replaced) are kept; older ones are removed (T-056). */
 export const SAVE_BACKUPS_KEPT = 3;
 /** The hotbar's length in a save; matches `HOTBAR_SLOTS` in `systems/craft.ts` (checked by a test). */
@@ -53,6 +60,9 @@ export const CORRUPTED_SAVE_NOTICE =
   'Your saved progress could not be read. A copy was kept and a new save was started.';
 export const CORRUPTED_SAVE_BACKUP_FAILED_NOTICE =
   'Your saved progress could not be read. A backup could not be written, so your save was left untouched and progress in this session will not be saved.';
+/** Shown while writes fail (SAVE-3): a full or blocked browser storage. The game keeps trying on the next change. */
+export const SAVE_WRITE_FAILED_NOTICE =
+  'Your progress could not be saved: the browser refused to store it (its storage may be full). The game keeps trying.';
 export const NEWER_SAVE_NOTICE =
   'Your save is from a newer version of the game. It was left untouched, and progress in this session will not be saved.';
 
@@ -310,7 +320,10 @@ function migrateV0ToV1(raw: Record<string, unknown>, now: string): SaveV1 {
   };
 }
 
-/** Validates and normalises a parsed v1 object, returning null if its shape is corrupt. */
+/**
+ * Validates and normalises a parsed v1 object, returning null if its shape is corrupt. A bad `souls` value is not
+ * structural (JSON writes NaN and Infinity as null): `cleanSouls` turns it into 0 and the journey is kept.
+ */
 function normalizeV1(raw: Record<string, unknown>, now: string): SaveV1 | null {
   if (!isRecord(raw.progress) || !isRecord(raw.character)) return null;
   const { progress, character } = raw;
@@ -318,7 +331,6 @@ function normalizeV1(raw: Record<string, unknown>, now: string): SaveV1 | null {
   if (progress.read !== undefined && !Array.isArray(progress.read)) return null;
   if (progress.flags !== undefined && !isRecord(progress.flags)) return null;
   if (character.relics !== undefined && !Array.isArray(character.relics)) return null;
-  if (character.souls !== undefined && (typeof character.souls !== 'number' || !Number.isFinite(character.souls))) return null;
 
   const createdAt = cleanIsoDate(raw.createdAt, now);
   const updatedAt = cleanIsoDate(raw.updatedAt, createdAt);
@@ -478,12 +490,15 @@ function normalizeV2(raw: Record<string, unknown>, now: string): SaveV2 | null {
 
 /**
  * Upgrades a normalised v2 save to v3 (T-075): every v2 field kept, no experience and an untouched tree added, and
- * the items lying in `well` moved SAVE_V2_WELL_SHIFT_PX east (TD-044): they were saved in the small Old Well's
- * columns, which lie 156 columns west of the same place in the Undercroft.
+ * the items lying in `well` moved SAVE_V2_WELL_SHIFT_PX east (TD-044) when they were saved in the small Old Well's
+ * columns, which lie 198 columns west of the same place in the Undercroft. A list with any item outside the Old Well
+ * was written after the Undercroft replaced it (T-059), already in Undercroft coordinates, and is not moved.
  */
 function migrateV2ToV3(v2: SaveV2): SaveV3 {
   const drops = { ...v2.world.drops };
-  if (drops.well) drops.well = drops.well.map(([id, x, y]): [string, number, number] => [id, x + SAVE_V2_WELL_SHIFT_PX, y]);
+  const old = SAVE_V2_OLD_WELL_PX;
+  if (drops.well && drops.well.every(([, x, y]) => x >= 0 && x < old.w && y >= 0 && y < old.h))
+    drops.well = drops.well.map(([id, x, y]): [string, number, number] => [id, x + SAVE_V2_WELL_SHIFT_PX, y]);
   return {
     version: 3,
     createdAt: v2.createdAt,
@@ -790,6 +805,12 @@ export class SaveManager {
   beforeWrite: (() => void) | null = null;
   readonly readOnly: boolean;
   readonly notice: string | null;
+  /**
+   * Called when writes start failing (with SAVE_WRITE_FAILED_NOTICE) and when one succeeds again (with null), so the
+   * player learns that progress is no longer being kept (SAVE-3). The failed change stays dirty and is retried.
+   */
+  onWriteProblem: ((notice: string | null) => void) | null = null;
+  private failing = false;
 
   private store: SaveStore;
   private debounceMs: number;
@@ -825,6 +846,11 @@ export class SaveManager {
     Object.assign(c, kit);
   }
 
+  /** The player's own skill tree, also while the Colosseum lends a beginner's (BUG-014: what levels ease is theirs). */
+  get ownTree(): Save['character']['tree'] {
+    return (this.kept ?? this.save.character).tree;
+  }
+
   /** The wanderer's own things back. */
   giveBack(): void {
     if (!this.kept) return;
@@ -852,7 +878,7 @@ export class SaveManager {
     if (this.readOnly || !this.dirty) return false;
     if (this.pendingBackup !== null) {
       // Retry the older version's backup before writing; never overwrite it while its backup fails.
-      if (!this.store.backup(this.pendingBackup.reason, this.pendingBackup.raw, this.now())) return false;
+      if (!this.store.backup(this.pendingBackup.reason, this.pendingBackup.raw, this.now())) return this.wrote(false);
       this.pendingBackup = null;
     }
     this.beforeWrite?.();
@@ -862,6 +888,15 @@ export class SaveManager {
     this.save.updatedAt = this.now();
     const ok = this.store.save(JSON.stringify(this.kept ? { ...this.save, character: { ...this.save.character, ...this.kept } } : this.save));
     if (ok) this.dirty = false;
+    return this.wrote(ok);
+  }
+
+  /** Tells onWriteProblem when writes start failing or work again (SAVE-3), and passes the result on. */
+  private wrote(ok: boolean): boolean {
+    if (ok === this.failing) {
+      this.failing = !ok;
+      this.onWriteProblem?.(ok ? null : SAVE_WRITE_FAILED_NOTICE);
+    }
     return ok;
   }
 
