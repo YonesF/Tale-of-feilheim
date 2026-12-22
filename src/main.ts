@@ -215,11 +215,13 @@ async function create(viaPad: boolean, replacing: boolean): Promise<void> {
         // With nothing to replace, the game writes the new journey itself, after the film. The desktop game writes it here: a
         // graphics card lost during the film starts its page again (desktop/main.cjs), and the new wanderer would be gone.
         // Continue shows such a journey its film.
-        if (!replacing && !desktop && !onlineAfterCreate) return void play(usingPad, look, true);
+        // Taken once: a journey that could not be set aside must not send a later New game to the online panel.
+        const online = onlineAfterCreate;
+        onlineAfterCreate = false;
+        if (!replacing && !desktop && !online) return void play(usingPad, look, true);
         const result = startOver(createLocalStorageSaveStore(), look);
         // Made for the online test: back to its panel with the new wanderer.
-        if (onlineAfterCreate && result !== 'kept') {
-          onlineAfterCreate = false;
+        if (online && result !== 'kept') {
           quit();
           return openOnline();
         }
@@ -248,6 +250,8 @@ function devOpening(): boolean {
 }
 
 function quit(notice?: string): void {
+  // Whatever brought you back, a creator opened for the online test is done with (BUG-036).
+  onlineAfterCreate = false;
   closeCreator?.();
   closeCreator = null;
   stop?.();
@@ -266,6 +270,8 @@ function quit(notice?: string): void {
 // ── The menu's panels: Settings, Credits and the New game question ─────────────
 // Built on open and removed on close, so the game's own panel (.g-panel, #g-panel-h) stays the only one.
 let panel: HTMLElement | null = null;
+/** The open "Start anew?" question was asked by Play together, so Start anew leads back to the online panel (SAVE-4). */
+let panelForOnline = false;
 let panelAbort: AbortController | null = null;
 let panelFrom: HTMLElement | null = null;
 
@@ -299,7 +305,9 @@ function openPanel(html: string, from: HTMLElement): void {
     if (t.closest('[data-title-back], [data-pause="back"]') || t === el) closePanel();
     else if (t.closest('[data-title-confirm]')) {
       const pad = viaPad();
+      const online = panelForOnline;
       closePanel(false);
+      onlineAfterCreate = online;
       void create(pad, true);
     }
   }, { signal });
@@ -309,6 +317,7 @@ function openPanel(html: string, from: HTMLElement): void {
 
 function closePanel(withSound = true): void {
   if (!panel) return;
+  panelForOnline = false;
   panelAbort?.abort();
   panelAbort = null;
   panel.remove();
@@ -351,7 +360,19 @@ onlineButton.hidden = !(desktop?.online || import.meta.env.DEV);
 let onlineAfterCreate = false;
 onlineButton.addEventListener('click', () => {
   const pad = viaPad();
-  if (state.kind !== 'saved') {
+  // A journey from a newer version stays untouched, as Continue keeps it (SAVE-4).
+  if (state.kind === 'newer') {
+    saveLine.textContent = 'Play together needs a journey this version can read: yours was saved by a newer version.';
+    saveLine.hidden = false;
+    return;
+  }
+  // An unreadable one is replaced only after the same "Start anew?" question New game asks.
+  if (state.kind === 'unreadable') {
+    openPanel(renderNewGame(state), onlineButton);
+    panelForOnline = true;
+    return;
+  }
+  if (state.kind === 'none') {
     onlineAfterCreate = true;
     void create(pad, false);
     return;
