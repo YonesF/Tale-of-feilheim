@@ -135,6 +135,17 @@ test('moveBody() lands a falling body on a one-way platform, and lets it through
   assert.equal(inside.y + inside.h, FLOOR, 'feet already below its top fall through to the floor');
 });
 
+test('a body held level (a dash) with its feet inside a plank is not standing on it; one on its top is (BUG-039)', () => {
+  const grid = makeGrid();
+  // A dash sets vy = 0 every step: the "resting" branch decides whether there is ground.
+  const dashing: Body = { x: LEFT + 20, y: TOP + 6 - 22, w: 10, h: 22, vx: 0, vy: 0, grounded: false };
+  moveBody(dashing, DT, grid.map);
+  assert.equal(dashing.grounded, false, 'feet 6 px into the plank: in the air');
+  const standing: Body = { x: LEFT + 20, y: TOP - 22, w: 10, h: 22, vx: 0, vy: 0, grounded: true };
+  moveBody(standing, DT, grid.map);
+  assert.equal(standing.grounded, true, 'feet on its top: standing');
+});
+
 /** Runs a foe for `seconds`, recording the range of its feet. */
 function patrol(foe: { x: number; y: number; facing: number; update(dt: number, w: World): void }, w: World, seconds: number) {
   const seen = { minX: foe.x, maxX: foe.x, ys: new Set<number>(), turns: 0 };
