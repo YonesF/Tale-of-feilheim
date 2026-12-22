@@ -3,7 +3,9 @@ import { achievements, type AchievementId } from '../content/achievements.ts';
 import { store } from './storage.ts';
 import { sfx } from './sound.ts';
 
-const unlocked = new Set<string>(store.json<string[]>('ach', []));
+/** Only the strings of a stored list count: a hand-edited or foreign yf:ach (an object, a number) must not stop the game starting. */
+const storedAch: unknown = store.json<unknown>('ach', []);
+const unlocked = new Set<string>(Array.isArray(storedAch) ? storedAch.filter((id): id is string => typeof id === 'string') : []);
 const changed = new Set<() => void>();
 
 export function isUnlocked(id: AchievementId): boolean {
