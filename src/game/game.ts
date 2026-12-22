@@ -188,6 +188,14 @@ export interface GameOptions {
   opening?: boolean;
 }
 
+/**
+ * The places whose door is the rest while you are inside (BUG-015): delves, vigils, the realms and the Colosseum.
+ * Entering one from outside keeps the checkpoint you came with; leaving to the outside gives it back.
+ */
+function inner(a: string | undefined): boolean {
+  return a !== undefined && (isDelve(a) || isVigil(a) || a === 'vesper' || a === 'stjernheim' || a === 'colosseum' || a === 'aurelheim');
+}
+
 export class Game {
   /** The seed this game's gameplay randomness started from (D-014, T-011): `__game.seed` in dev builds. */
   readonly seed: number;
@@ -776,7 +784,7 @@ export class Game {
         // Everyone near gets souls of their own.
         this.together?.sure('drop', x, y, souls, chance);
       },
-      shock: (x, y, dir) => this.bossArena.spawnShock(x, y, dir),
+      shock: (x, y, dir) => this.bossArena.spawnShock(x, y, dir, this.actor),
       spawnProjectile: (p) => {
         if (!this.au) return;
         this.together?.sure('au', 'p', p);
@@ -813,8 +821,21 @@ export class Game {
 
     this.resizeObs = new ResizeObserver(() => this.resize());
     this.ac.signal.addEventListener('abort', onSettingsChange((next, prev) => {
-      if (next.zoom !== prev.zoom) this.resize();
+      // A Resolution changes the renderer's pixels even where the frame keeps its CSS size (BUG-034).
+      if (next.zoom !== prev.zoom || next.resolution !== prev.resolution) this.resize();
     }));
+    // So does the screen's scale (moving the window to another monitor, or the OS's scaling): no resize event follows.
+    const watchScale = (): void => {
+      matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener(
+        'change',
+        () => {
+          this.resize();
+          watchScale();
+        },
+        { once: true, signal },
+      );
+    };
+    watchScale();
     this.resizeObs.observe(this.ui.viewport);
     window.addEventListener('keydown', (e) => this.ui.trapFocus(e), { signal });
     document.addEventListener(
@@ -860,13 +881,16 @@ export class Game {
     if (this.opts.opening) this.wakeFromOpening();
     this.ui.showTitle('The Awakening Grounds', 'Home');
     if (this.saves.notice) this.ui.showNotice(this.saves.notice);
+    // A browser that stops taking writes says so (SAVE-3); the desktop window warns and retries on its own.
+    if (!desktop) this.saves.onWriteProblem = (notice) => (notice ? this.ui.showNotice(notice) : this.ui.hideNotice());
     if (this.save.progress.flags.sorenna) void this.preloadAurelheim();
     if (!this.ui.isTouch) {
       const x0 = this.player.x;
       this.tip = { id: 'move', t: 20, done: () => this.tried.interact || Math.abs(this.player.x - x0) > 160 };
     }
     this.loop.start();
-    wantAmbient(true);
+    // Not in a tab already hidden while the game loaded: visibilitychange starts the wind on return (BUG-035).
+    wantAmbient(!document.hidden);
     // The player may have gone to another window while the game was loading.
     this.pauseWhileAway();
   }
@@ -957,7 +981,7 @@ export class Game {
       area: this.area.id, x: r(p.x), y: r(p.y), vx: r(p.vx), vy: r(p.vy), grounded: p.grounded, facing: this.pc.facing,
       anim: this.pc.anim.name, frame: this.pc.anim.frame,
       atk: atk ? { t: atk.t, dir: atk.dir, n: atk.n } : null,
-      skill: skill ? { id: skill.id, t: skill.t, dir: skill.dir } : null,
+      skill: skill ? { id: skill.id, t: skill.t, dir: skill.dir, x0: r(skill.x0), y0: r(skill.y0), castBounds: skill.castBounds } : null,
       hp: this.combat.hp, max: this.maxHp, active: this.playerActive(), blink: this.combat.inv > 0 && Math.floor(this.combat.inv * 14) % 2 === 0,
       time: this.time,
     };
@@ -1094,6 +1118,10 @@ export class Game {
       desktop?.setShared?.(false);
     }
     this.carryMap();
+    // Sorenna's dome and Maera's hall are module state the Colosseum borrows: give them back with the game, so the
+    // next game started from the title does not fight in the ring's bounds (BUG-008).
+    setStage();
+    setHall();
     this.saves.dispose();
     this.loop.stop();
     this.ac.abort();
@@ -2040,14 +2068,14 @@ export class Game {
       this.area = target;
       this.buildArea(spawn);
       // A fall in a delve brings you back to the door you came in by; above ground the last rest counts again.
-      if (isDelve(id) && !respawn) {
-        if (!below) this.aboveDelve = this.checkpoint;
-        this.checkpoint = { area: id, spawn };
-      } else if (below && !isDelve(id) && this.aboveDelve) {
+      // So too in a vigil, a realm or the Colosseum: their doors are rests only while you are inside (BUG-015).
+      if (inner(id) && !respawn) {
+        if (!inner(from)) this.aboveDelve = this.checkpoint;
+        if (id !== 'aurelheim') this.checkpoint = { area: id, spawn };
+      } else if (inner(from) && !inner(id) && this.aboveDelve) {
         this.checkpoint = this.aboveDelve;
         this.aboveDelve = null;
       }
-      if ((isVigil(id) || id === 'vesper' || id === 'stjernheim' || id === 'colosseum') && !respawn) this.checkpoint = {area:id, spawn};
       if (id === 'stjernheim') void this.preloadAurelheim();
       if (id === 'crypt' && from !== 'crypt') {
         // A new descent: full health, a fresh blessing waits at the first shrine.
@@ -2093,7 +2121,7 @@ export class Game {
       const x = this.area.spawns[spawn] ?? this.area.spawns.start ?? this.area.spawns.entry ?? 48;
       const p = this.player;
       p.x = x - p.w / 2;
-      p.y = this.grid.groundBelow(x, this.area.spawnRows?.[spawn]) - p.h;
+      p.y = this.grid.groundBelow(x, this.area.spawnRows?.[spawn], p.h) - p.h;
       if (this.landing) {
         p.x = this.landing.x;
         p.y = this.landing.y - 1;
@@ -2348,8 +2376,9 @@ export class Game {
     else if (a === 'help') this.openHelp();
     else if (a === 'bag') this.openBag();
     else if (a === 'tree') this.openTree();
-    else if (a === 'slotNext') this.hand.bag.cycle(1);
-    else if (a === 'slotPrev') this.hand.bag.cycle(-1);
+    // The held item changes only where the hand works, as with the hotbar keys and the wheel (BUG-041).
+    else if (a === 'slotNext' && this.area.editable) this.hand.bag.cycle(1);
+    else if (a === 'slotPrev' && this.area.editable) this.hand.bag.cycle(-1);
   }
 
   /** One gamepad frame (T-010, D-035): the open panel's controls, or else play and dialogue. */
@@ -2364,6 +2393,8 @@ export class Game {
       if (f.pressed.has('menu')) this.ui.closePanel();
       else if (f.pressed.has('b')) this.onAction('back');
       else if (f.pressed.has('view')) this.onAction('map');
+      // The right stick folds the bag away again, as the left stick does the tree (BUG-042).
+      else if (f.pressed.has('rs') && this.panelKind === 'bag') this.ui.closePanel();
       else if (this.panelKind !== 'tree' || !this.treePad(f)) this.ui.padNav(f);
       return;
     }
@@ -2607,6 +2638,11 @@ export class Game {
     this.combat.hp = this.maxHp;
     this.treeFx.recharge();
     if (e.id) this.checkpoint = { area: this.area.id, spawn: e.id };
+    // A rest in a vigil, Vesperfen or Stjernheim stays the place you return to after you leave it, as a rest does,
+    // wherever you go from there.
+    // Delves and Aurelheim still give back the rest outside (Aurelheim is only set up by its portal).
+    const id = this.area.id;
+    if (e.id && inner(id) && !isDelve(id) && id !== 'aurelheim') this.aboveDelve = this.checkpoint;
     const lit = this.area.id === 'stjernheim' ? STAR_FLAGS.rest : this.area.id === 'wilds' ? FAR_REST : null;
     if (e.id && lit && !this.save.progress.flags[lit + e.id]) {
       // The map offers the way back to a rest once it has been found.
@@ -2669,8 +2705,9 @@ export class Game {
     sfx('levelup');
     // T-076: Last Stand is ready again, and the respec price eases one step per level (saved only if it moved).
     this.treeFx.recharge();
-    if (this.save.character.tree.respecs > 0) {
-      decayRespecs(this.save.character.tree, levels);
+    // The player's own tree: in the Colosseum the one worn is lent (BUG-014).
+    if (this.saves.ownTree.respecs > 0) {
+      decayRespecs(this.saves.ownTree, levels);
       this.writeSave();
     }
     if (!this.combat.dying && !this.defeatSeq && this.combat.hp > 0)
@@ -2819,7 +2856,8 @@ export class Game {
 
   /** Esc and the Menu button (T-009). Not over another panel, during the portal transition or during the defeat sequence. */
   private openPause(): void {
-    if (this.ui.panelOpen || this.transitioning || this.defeatSeq) return;
+    // Nor while a fallen Guardian's win is being settled: Return to title would lose it (BUG-016).
+    if (this.ui.panelOpen || this.transitioning || this.defeatSeq || this.bossArena.settling) return;
     this.hold();
     this.input.uiCapture = true;
     this.input.clear();
@@ -2868,8 +2906,15 @@ export class Game {
       this.ui.closePanel();
       return;
     }
-    if (this.ui.panelOpen) this.ui.closePanel();
+    // Like M and the pause menu: not while the picture fades or a defeat plays out (BUG-009), when travel would cut
+    // it short.
+    if (this.transitioning || this.defeatSeq) return;
+    // Nor while you are dying (like goTo: travel would skip the fall and heal you, BUG-017), or while a fallen
+    // Guardian's win is still being settled (BUG-016).
+    if (this.combat.dying || this.bossArena.settling) return;
+    // Lines first: ending them may open what follows (a smith's counter), which then closes properly (BUG-010).
     if (this.ui.busy) this.ui.endDialogue();
+    if (this.ui.panelOpen) this.ui.closePanel();
     const spawnCols: Record<string, Record<string, number>> = {};
     for (const [id, a] of Object.entries(this.areas)) {
       if (!a) continue;
@@ -2906,6 +2951,7 @@ export class Game {
       this.ui.closePanel();
       return;
     }
+    if (this.transitioning || this.defeatSeq) return;
     if (this.ui.panelOpen) this.ui.closePanel();
     this.hold();
     this.input.uiCapture = true;
@@ -3127,6 +3173,8 @@ export class Game {
           return;
         }
         if (gear.startsWith('wear-')) {
+          // Like a single piece (armorPress): nothing is put on inside the Colosseum (BUG-013).
+          if (this.trial) return this.openBag('In the Colosseum you fight in what you began with.');
           const suit = SUITS.find(s => s.key === gear.slice(5) && s.affinity === v.sets);
           if (suit && wearSuit(this.armor, suit)) {
             this.refreshArmor('Equipped ' + suit.name);
@@ -3385,7 +3433,13 @@ export class Game {
   /** What the hand reads of the world this step (T-055). */
   private handWorld(): HandWorld {
     const map = this.grid.map;
-    const bodies = [this.player, ...this.foes.map((f) => f.hurtbox()).filter((b): b is Box => b !== null)];
+    // Every living foe holds its ground, struck or not: one asleep, hidden or veiled has no hurt box, but a block set
+    // on it would bury it for good (BUG-038). The others online stand where they stand too.
+    const bodies: Box[] = [
+      this.player,
+      ...this.foes.flatMap((f) => (f.dead ? [] : [f.hurtbox() ?? { x: f.x - T / 2, y: f.y - 2 * T, w: T, h: 2 * T }])),
+      ...(this.together?.company.map((o) => o.body) ?? []),
+    ];
     return {
       area: this.area,
       tileSize: T,
@@ -3428,6 +3482,7 @@ export class Game {
     setTile(a.tiles, c, r, ch);
     if (a === this.area) {
       this.grid.cells[r * a.cols + c] = cellOfTile(ch, a.theme);
+      this.traps.tileChanged(c, r);
       // The tile's neighbours change their edges too; only these tiles are painted again (TD-040).
       this.view.repaintTiles(c - 1, r - 1, c + 2, r + 2);
     }
@@ -4194,7 +4249,8 @@ export class Game {
         }
       }
       const due = f ? f.over !== null && f.t - f.over > COLOSSEUM.fallen.hold : this.combat.dying.t > PLAYER_HEALTH.respawnDelay;
-      if (!waits && due && this.fade.dir === 0) this.rise();
+      // A Guardian still falling (burned to death after you fell) is won first: the respawn would rebuild him (EDGE-1, BUG-053).
+      if (!waits && due && this.fade.dir === 0 && !this.bossArena.settling) this.rise();
     }
     if (this.resting > 0) this.resting -= sdt;
     this.combat.tickTimers(sdt, dt);
@@ -4531,7 +4587,12 @@ export class Game {
       // Frame the whole chamber during the fight when it fits.
       const l = a.gates[0] * T - 8;
       const r = (a.gates[1] + 1) * T + 8;
-      if (r - l <= this.r.w) min = max = Math.round((l + r) / 2 - this.r.w / 2);
+      if (r - l <= this.r.w) {
+        // Centred on the chamber, but never past the area's ends where the area is wider than the view (BUG-040).
+        let c = Math.round((l + r) / 2 - this.r.w / 2);
+        if (max >= 0) c = Math.max(0, Math.min(max, c));
+        min = max = c;
+      }
       else {
         min = Math.max(min, l);
         max = Math.min(max, r - this.r.w);
