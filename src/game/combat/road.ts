@@ -696,6 +696,9 @@ interface Coal {
   vy: number;
   t: number;
 }
+/** How far above its feet an imp lights its coal (px). */
+const COAL_LIFT = 24;
+
 export class Imp extends RoadFoe {
   readonly kind = 'imp';
   private vx = 0;
@@ -742,7 +745,16 @@ export class Imp extends RoadFoe {
         break;
       case 'hover': {
         const hx = Math.max(this.home - IMP.hover.leash, Math.min(this.home + IMP.hover.leash, px + this.side * IMP.hover.offsetX));
-        const hy = py + IMP.hover.offsetY + Math.sin(w.time * 3 + this.phase) * 5;
+        let hy = py + IMP.hover.offsetY + Math.sin(w.time * 3 + this.phase) * 5;
+        // Under a low roof it hovers lower, so its body and the coal it lights stay clear of the stone (BUG-018).
+        const T = w.map.size;
+        // Both the column it steers to and the one it is in, so a lip it is still under holds it low too (QA3-1).
+        for (const cx of [hx, this.x])
+          for (let yy = py - 2; yy >= hy - COAL_LIFT; yy -= 2)
+            if (w.solidAt(cx, yy)) {
+              hy = Math.max(hy, (Math.floor(yy / T) + 1) * T + COAL_LIFT + 1);
+              break;
+            }
         const k = Math.min(1, dt * IMP.hover.steer);
         this.vx += ((hx - this.x) * 1.5 - this.vx) * k;
         this.vy += ((hy - this.y) * 1.5 - this.vy) * k;
@@ -762,7 +774,7 @@ export class Imp extends RoadFoe {
           const T = IMP.throw.flight,
             g = IMP.throw.gravity;
           const sx = this.x + this.facing * 4,
-            sy = this.y - 24;
+            sy = this.y - COAL_LIFT;
           this.coal = { x: sx, y: sy, vx: Math.max(-120, Math.min(120, (px - sx) / T)), vy: (py - 6 - sy - 0.5 * g * T * T) / T, t: 0 };
           this.set('throw');
           w.sfx('fire');
@@ -785,9 +797,33 @@ export class Imp extends RoadFoe {
         break;
     }
     if (this.state !== 'hang') {
-      this.x += this.vx * dt;
-      this.y += this.vy * dt;
-      if (this.state !== 'dying') while (this.y > 20 && w.solidAt(this.x, this.y)) this.y -= 1;
+      if (this.state === 'dying') {
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+      } else {
+        // Each way on its own, lifted over a step of stone but never up through a whole wall of it into the rock
+        // above (BUG-018): a way that would bury it is not taken, and the other still is (it rises along a cliff).
+        const lift = (): boolean => {
+          const top = Math.max(20, this.y - w.map.size);
+          let y = this.y;
+          while (y > top && w.solidAt(this.x, y)) y -= 1;
+          if (w.solidAt(this.x, y)) return false;
+          this.y = y;
+          return true;
+        };
+        const x0 = this.x;
+        this.x += this.vx * dt;
+        if (w.solidAt(this.x, this.y) && !lift()) {
+          this.x = x0;
+          this.vx = 0;
+        }
+        const y0 = this.y;
+        this.y += this.vy * dt;
+        if (w.solidAt(this.x, this.y) && !lift()) {
+          this.y = y0;
+          this.vy = 0;
+        }
+      }
     }
     this.flap += dt * (this.state === 'glow' ? 16 : 10);
     const c = this.coal;
