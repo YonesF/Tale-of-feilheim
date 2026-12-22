@@ -58,7 +58,7 @@ during each milestone, and what to look up only when needed. Every session also 
 | [Bosses that run](features/T-150-running-bosses.md) | Which bosses run, how fast, and what keeps it fair |
 | [The Colosseum's cards](features/T-148-colosseum-cards.md) | What a run gives and takes, the deck, and how the player's own things are kept |
 | [Camera zoom](features/T-147-camera-zoom.md) | The zoom setting and what each place shows |
-| [The Ossuary Colosseum](features/T-146-colosseum.md) | The arena: the bouts, the ladder, the five vermin and the crowd |
+| [The Ossuary Colosseum](features/T-146-colosseum.md) | The arena, bouts, ladder, five vermin, crowd favour, Hall of Champions, gladiator ranks and titles |
 | [Waystones, and friends on the map](features/T-144-waystones.md) | The East Road's 13 travel stones, and how the map and compass show the other players |
 | [The Far Road](features/T-138-far-road.md) | The five lands and bosses past the Hollow Crown, their rites, watchfires and the road's rising boss health |
 | [The keeper roads](features/T-137-keeper-roads.md) | Four realm approaches, seals, combat patterns, caches, shortcuts and rewards |
