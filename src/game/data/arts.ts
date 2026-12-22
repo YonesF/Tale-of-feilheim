@@ -75,4 +75,10 @@ export const ART_RULES = deepFreeze({
   reach: 300,
   /** The most that may fly at once from one boss. */
   most: 130,
+  /**
+   * A boss's bane (T-165) is among the first this many arts of a fight, so a short fight shows it too (0: wherever the shuffle
+   * puts it). Not 1: a long bane opening every fight would slow the rings' pace (tests/colosseum.test.ts), and those that fight
+   * mostly with their own blows (the Guardian) still reach their second art well before they fall.
+   */
+  baneBy: 2,
 });
