@@ -461,6 +461,19 @@ test('soul collection honours delay, pre-move radius, 1 save write per soul, 0.0
   assert.equal(rig.sfxLog.filter((s) => s === 'soul').length, 2);
 });
 
+test('a fallen wanderer drinks no flask: it stays lying for when they rise (BUG-037)', () => {
+  const rig = makeRig({ x: 120, hp: 0 });
+  rig.combat.dying = { t: 0.2 };
+  rig.loot.placeFlask(rig.body.x + rig.body.w / 2, rig.body.y + rig.body.h);
+  for (let i = 0; i < 30; i++) rig.loot.updatePickups(DT);
+  assert.equal(rig.loot.pickups[0].taken, false);
+  assert.equal(rig.combat.hp, 0);
+  rig.combat.dying = null;
+  rig.combat.hp = 2;
+  rig.loot.updatePickups(DT);
+  assert.equal(rig.loot.pickups[0].taken, true, 'risen and hurt, it is drunk');
+});
+
 test('flask collection respects delay, refuses full hp, caps at maxHp, and reads hp live across two flasks in one frame', () => {
   const rig = makeRig({ x: 120, hp: 5 });
   const pcx = rig.body.x + rig.body.w / 2;
