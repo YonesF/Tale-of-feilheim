@@ -487,6 +487,43 @@ test('pendulums compute head with/without defaults, enforce 140 px reach, exact 
   assert.equal(apexRig.body.vx, BASELINE.browser.health.knockbackVx);
 });
 
+test('landing on the solid bottom of a spike pit cannot replace the return point', () => {
+  for (const x of [5 * T - 6, 6 * T + 2, 8 * T - 4]) {
+    const rig = makeRig({ x: 3 * T, grounded: true });
+    for (let c = 5; c < 8; c++) rig.traps.addSpike(c, FLOOR_ROW - 1, false);
+    rig.traps.recordSafeFooting(rig.map, rig.cells);
+    const ledge = { ...rig.traps.safe };
+    rig.body.x = x;
+    // Movement grounds the player before the hazard pass, even during dash immunity.
+    rig.pc.dashShield = .1;
+    rig.traps.recordSafeFooting(rig.map, rig.cells);
+    rig.traps.updateHazards([]);
+    assert.deepEqual(rig.traps.safe, ledge);
+    rig.pc.dashShield = 0;
+    rig.traps.recordSafeFooting(rig.map, rig.cells);
+    rig.traps.updateHazards([]);
+    assert.equal(rig.pitFades.length, 1);
+    rig.pitFades[0]();
+    assert.equal(rig.body.x, ledge.x);
+    assert.equal(rig.body.y, ledge.y);
+    rig.traps.updateHazards([]);
+    assert.equal(rig.pitFades.length, 1, 'no second return while invulnerable');
+  }
+});
+
+test('retracted spikes are unsafe for returns, but the floor next to them is safe', () => {
+  const rig = makeRig({ x: 5 * T - PLAYER_BODY.width, grounded: true });
+  rig.traps.addSpike(5, FLOOR_ROW - 1, true);
+  rig.traps.recordSafeFooting(rig.map, rig.cells);
+  assert.equal(rig.traps.safe.x, rig.body.x);
+  rig.body.x = 5 * T;
+  rig.traps.recordSafeFooting(rig.map, rig.cells);
+  assert.equal(rig.traps.safe.x, 5 * T - PLAYER_BODY.width);
+  rig.body.x = 6 * T;
+  rig.traps.recordSafeFooting(rig.map, rig.cells);
+  assert.equal(rig.traps.safe.x, rig.body.x);
+});
+
 test('safe footing records only when grounded on two Solid cells, mutating safe in place', () => {
   const rig = makeRig({ x: 4 * T + 2, y: FLOOR_Y - PLAYER_BODY.height, grounded: true });
   // Make col 6 Air (pit edge after col 5) and col 8 OneWay
