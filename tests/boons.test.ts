@@ -11,6 +11,7 @@ import { DEFAULT_LOOK } from '../src/game/data/looks.ts';
 import { SaveManager } from '../src/game/systems/save.ts';
 import { starterArmor } from '../src/game/data/armor.ts';
 import { createRng } from '../src/game/engine/rng.ts';
+import { decayRespecs } from '../src/game/systems/tree.ts';
 import type { Foe } from '../src/game/combat/foes.ts';
 import type { World } from '../src/game/combat/types.ts';
 
@@ -102,6 +103,22 @@ test('in the Colosseum the save still holds what is the wanderer’s own', () =>
   assert.deepEqual([own.relics, own.tree.ranks, own.souls], [['bloodstone'], { 'stout-heart': 2 }, 150], 'souls are earned, the rest is untouched');
   m.giveBack();
   assert.deepEqual([m.save.character.relics, m.save.character.tree.ranks], [['bloodstone'], { 'stout-heart': 2 }]);
+});
+
+test('levels gained in the Colosseum ease the wanderer’s own respec price, not the lent tree’s (BUG-014)', () => {
+  let stored = '';
+  const m = new SaveManager({ load: () => null, save: (raw) => Boolean((stored = raw)), backup: () => true }, { schedule: () => 0 as never, cancel: () => undefined });
+  m.save.character.tree.respecs = 3;
+  assert.equal(m.ownTree, m.save.character.tree, 'outside the ring the tree worn is their own');
+  m.lend({ relics: [], tree: { ranks: {}, slots: [null, null], respecs: 0, bonusPoints: [] }, armor: starterArmor('blade') });
+  assert.equal(m.save.character.tree.respecs, 0, 'the lent tree');
+  assert.equal(m.ownTree.respecs, 3, 'their own, put away');
+  decayRespecs(m.ownTree, 2);
+  m.markDirty();
+  assert.ok(m.flush());
+  assert.equal(JSON.parse(stored).character.tree.respecs, 1, 'what is written is eased');
+  m.giveBack();
+  assert.equal(m.save.character.tree.respecs, 1);
 });
 
 test('a class chosen at the gong is lent with the kit: the save keeps the wanderer’s own class, and it comes back at the gate (T-158)', () => {
