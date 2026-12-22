@@ -131,7 +131,7 @@ test('one or two occupied seats per run, different acts, no change of cast betwe
 });
 
 test('gallery samples have bounded non-silent audio and clean endpoints', () => {
-  for (const voice of ['roar','feet','teeth','clunk'] as const) {
+  for (const voice of ['roar','feet','teeth','clunk','boo','yell'] as const) {
     const samples=gallerySample(voice,createRng(10).next);
     assert.equal(Math.abs(samples[0]!),0);
     assert.equal(Math.abs(samples[samples.length-1]!),0);
