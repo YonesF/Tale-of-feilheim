@@ -67,6 +67,8 @@ export class Room {
   /** The host's world as it is now, asked for each time someone arrives. */
   welcome: (() => Welcome) | null = null;
   private readonly links = new Map<number, Link>();
+  /** Host: connections that have not said hello yet. Closed with the room all the same (NET-5). */
+  private readonly strangers = new Set<Link>();
   private closed = false;
   /** Messages that came before the game was ready to hear them. */
   private early: [string, unknown, number][] = [];
@@ -90,7 +92,9 @@ export class Room {
 
   /** Host: a new connection. It is nobody until it has said hello. */
   admit(link: Link): void {
+    if (this.closed) return link.close();
     let slot = -1;
+    this.strangers.add(link);
     link.onText = (text) => {
       const p = parse(text);
       if (!p || this.closed) return;
@@ -106,6 +110,7 @@ export class Room {
         if (free === undefined) return refuse('That world is full: four are already in it.');
         if (!this.welcome) return refuse('The host is still entering the world. Try again in a moment.');
         slot = free;
+        this.strangers.delete(link);
         const info = clean(me);
         // Two of the same name could not be told apart.
         const taken = new Set([...this.players.values()].map((q) => q.name));
@@ -117,8 +122,12 @@ export class Room {
         this.onJoin?.(slot, info);
         return;
       }
+      // A link already let go of (or whose slot is someone else's now) speaks for nobody.
+      if (this.links.get(slot) !== link) return;
       if (['welcome', 'joined', 'left', 'no'].includes(p.t)) return;
       p.s = slot;
+      // Kept for whoever comes next, who is told everyone's look in the welcome (NET-7).
+      if (p.t === 'info') this.players.set(slot, { ...clean(p.d), name: this.players.get(slot)!.name });
       if (p.to === undefined) {
         this.pass(p, slot, p.t === 'me' || p.t === 'f');
         this.hear(p);
@@ -126,6 +135,7 @@ export class Room {
       else this.links.get(p.to)?.send(JSON.stringify(p), p.t === 'me' || p.t === 'f');
     };
     link.onClose = () => {
+      this.strangers.delete(link);
       if (slot < 0 || this.links.get(slot) !== link) return;
       const info = this.players.get(slot)!;
       this.links.delete(slot);
@@ -152,12 +162,17 @@ export class Room {
         const p = parse(text);
         if (p?.t === 'no') return stop(String(p.d));
         if (p?.t !== 'welcome') return;
+        const d = p.d as { slot?: unknown; players?: unknown; world?: Welcome } | null;
+        const slot = d?.slot;
+        const isSlot = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < MAX_PLAYERS;
+        // A welcome this game cannot read ends the join with a reason, not a wait that never ends (NET-6).
+        if (!d || !isSlot(slot) || slot === 0 || !Array.isArray(d.players) || !d.players.every((e) => Array.isArray(e) && isSlot(e[0])))
+          return stop('The host sent something this game could not read. You may have different versions of the game.');
         clearTimeout(timer);
-        const d = p.d as { slot: number; players: [number, unknown][]; world: Welcome };
-        const room = new Room(code, d.slot);
-        for (const [slot, info] of d.players) room.players.set(slot, clean(info));
+        const room = new Room(code, slot);
+        for (const [s, info] of d.players as [number, unknown][]) room.players.set(s, clean(info));
         room.follow(link);
-        resolve({ room, world: d.world });
+        resolve({ room, world: d.world ?? { progress: null, world: null } });
       };
       link.send(JSON.stringify({ t: 'hello', d: { v: PROTOCOL, me } }));
     });
@@ -169,10 +184,11 @@ export class Room {
       const p = parse(text);
       if (!p || this.closed) return;
       if (p.t === 'joined') {
-        const { slot, info } = p.d as { slot: number; info: unknown };
+        const { slot, info } = (p.d ?? {}) as { slot?: unknown; info?: unknown };
+        if (!Number.isInteger(slot) || (slot as number) < 1 || (slot as number) >= MAX_PLAYERS) return;
         const who = clean(info);
-        this.players.set(slot, who);
-        this.onJoin?.(slot, who);
+        this.players.set(slot as number, who);
+        this.onJoin?.(slot as number, who);
       } else if (p.t === 'left') {
         const slot = p.d as number;
         const who = this.players.get(slot);
@@ -223,8 +239,9 @@ export class Room {
   close(): void {
     if (this.closed) return;
     this.closed = true;
-    for (const link of this.links.values()) link.close();
+    for (const link of [...this.links.values(), ...this.strangers]) link.close();
     this.links.clear();
+    this.strangers.clear();
     this.shut?.();
   }
 }
