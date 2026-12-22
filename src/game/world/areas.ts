@@ -16,6 +16,7 @@ import { FACADE_DOOR_X, FRAMES } from '../../generated/atlas.ts';
 import type { AreaDef, AreaId, EntityDef } from './types.ts';
 import { crypt } from './crypt.ts';
 import { undercroft } from './undercroft.ts';
+import { champions } from './champions.ts';
 import { colosseum } from './colosseum.ts';
 import { wilds } from './wilds.ts';
 import { buildDelve } from './delves.ts';
@@ -301,5 +302,5 @@ export function buildWorld(): Record<Exclude<AreaId, 'aurelheim'>, AreaDef> {
   const delves = Object.fromEntries(DELVE_IDS.map((id) => [id, buildDelve(id)])) as Record<DelveId, AreaDef>;
   return { ...rooms, ...havens, ...delves,
     charnel: vigil('charnel'), soundings: vigil('soundings'), orbits: vigil('orbits'), eclipse: vigil('eclipse'),
-    vesper: vesper(), stjernheim: stjernheim(), kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: undercroft(), wilds: wilds(), colosseum: colosseum() };
+    vesper: vesper(), stjernheim: stjernheim(), kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: undercroft(), wilds: wilds(), colosseum: colosseum(), champions: champions() };
 }
