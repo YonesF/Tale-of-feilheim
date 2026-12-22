@@ -156,6 +156,26 @@ test('when the last fighter falls the run ends, and the next begins at the first
   assert.equal(r.c.bout, 0);
 });
 
+test('a champion felled in the same step as the last fighter is a win, not a fall (BUG-012)', () => {
+  const r = run();
+  r.c.start(3);
+  r.pass(COLOSSEUM.intro + 1);
+  assert.equal(r.c.phase, 'fight');
+  r.kill();
+  r.fall();
+  r.c.update(DT);
+  assert.ok(r.log.at(-1)!.startsWith('won 3 '), 'the bout is won');
+  assert.ok(!r.log.includes('over 3'), 'and the run is not over');
+  assert.equal(r.flags[COL_FLAGS.bout + 3], true, 'the bout is kept');
+  // A fall with the champion still up ends the run as before.
+  const s = run();
+  s.c.start(3);
+  s.pass(COLOSSEUM.intro + 1);
+  s.fall();
+  s.c.update(DT);
+  assert.deepEqual(s.log.slice(-2), ['clear', 'over 3']);
+});
+
 test('when the one who ran it leaves, the next takes the bout up from its beginning', () => {
   const r = run({}, 2);
   r.c.mirror(7, 'fight');
