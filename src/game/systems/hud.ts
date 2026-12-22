@@ -141,6 +141,10 @@ export class Hud {
   private bossName: HTMLElement;
   private bossFill: HTMLElement;
   private bossChip: HTMLElement;
+  private favour: HTMLElement;
+  private favourText: HTMLElement;
+  private favourBar: HTMLElement;
+  private favourValue = -1;
   private xp: HTMLElement;
   private xpLevel: HTMLElement;
   private xpBar: HTMLElement;
@@ -201,6 +205,22 @@ export class Hud {
     this.bossName = this.boss.querySelector('.g-boss-name')!;
     this.bossChip = this.boss.querySelector('.g-boss-chip')!;
     this.bossFill = this.boss.querySelector('.g-boss-fill')!;
+    this.favour = document.createElement('div');
+    this.favour.className = 'g-favour';
+    this.favour.hidden = true;
+    this.favour.innerHTML = `
+      <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+        <path fill="#c47c38" d="M1 1h2v2h3V2h1V0h2v2h1v1h3V1h2v5H1z"/>
+        <path fill="#ffdb79" d="M2 4h12v1H2zM7 1h2v2H7z"/>
+        <path fill="#d64635" d="M7 3h2v3H7z"/>
+        <path fill="#ae7651" d="M2 6h12v7h-3v3H5v-3H2z"/>
+        <path fill="#ffe5ad" d="M3 6h10v6h-3v3H6v-3H3z"/>
+        <path fill="#2b1923" d="M4 8h3v3H4zM9 8h3v3H9zM7 11h2v2H7zM7 14h2v2H7z"/>
+      </svg>
+      <span>Favour</span><div role="meter" aria-label="Crowd favour"><i></i></div><b></b>`;
+    this.favourBar = this.favour.querySelector('[role=meter]')!;
+    this.favourText = this.favour.querySelector('b')!;
+    this.boss.append(this.favour);
     root.append(this.boss);
   }
 
@@ -317,7 +337,24 @@ export class Hud {
     }
   }
 
+  showFavour(points: number, notice: string): void {
+    if (this.favour.hidden) this.favour.hidden = false;
+    if (points !== this.favourValue) {
+      this.favourValue = points;
+      this.favourBar.setAttribute('aria-valuenow', String(points));
+      this.favourBar.style.setProperty('--filled', points + '%');
+      this.favour.classList.toggle('is-full', points === 100);
+    }
+    const label = notice || (points === 100 ? 'Honoured' : points + ' / 100');
+    if (label !== this.favourText.textContent) this.favourText.textContent = label;
+  }
+
+  hideFavour(): void {
+    this.favour.hidden = true;
+  }
+
   hideBoss(): void {
+    this.hideFavour();
     this.boss.hidden = true;
     this.boss.classList.remove('is-aldric', 'is-crimson');
   }
