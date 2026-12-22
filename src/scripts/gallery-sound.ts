@@ -1,6 +1,6 @@
 /** Short, reusable crowd recordings synthesised locally. No audio context or DOM at import. */
 export const GALLERY_RATE = 22050;
-export type Voice = 'roar' | 'feet' | 'teeth' | 'clunk';
+export type Voice = 'roar' | 'feet' | 'teeth' | 'clunk' | 'boo' | 'yell';
 
 /** Resonant bands for a hollow open vowel, stone impact or a jaw snapping shut. */
 function resonator(hz: number, width: number) {
@@ -18,8 +18,31 @@ function resonator(hz: number, width: number) {
 
 export function gallerySample(voice: Voice, random = Math.random): Float32Array {
   const rate = GALLERY_RATE;
-  const data = new Float32Array(Math.floor(rate * (voice === 'roar' ? 1.21 : .48)));
-  if (voice === 'roar') {
+  const seconds = voice === 'boo' ? 1.58 : voice === 'yell' ? .78 : voice === 'roar' ? 1.21 : .48;
+  const data = new Float32Array(Math.floor(rate * seconds));
+  if (voice === 'boo' || voice === 'yell') {
+    // Rounded, falling "oo" from the benches. A few higher, ragged open vowels answer.
+    const boo = voice === 'boo';
+    for (let v = 0; v < (boo ? 16 : 4); v++) {
+      const start = Math.floor(random() * rate * (boo ? .28 : .13));
+      const length = Math.floor(rate * (boo ? .81 + random() * .4 : .36 + random() * .24));
+      const pitch = boo ? 109 + random() * 86 : 230 + random() * 160;
+      const low = resonator(boo ? 330 + random() * 95 : 680 + random() * 190, boo ? 96 : 170);
+      const high = resonator(boo ? 810 + random() * 210 : 1440 + random() * 410, 190);
+      let phase = random();
+      for (let i = 0; i < length; i++) {
+        const u = i / length;
+        const sweep = boo ? 1.1 - .28 * u : .91 + .42 * Math.sin(4 * u);
+        const step = pitch * (sweep + .025 * Math.sin(31 * u + v)) / rate;
+        phase += step;
+        const pulse = phase >= 1 ? 1 : 0;
+        phase -= pulse;
+        const breath = pulse - step + (random() - .5) * (boo ? .055 : .28);
+        const env = Math.min(1, u * (boo ? 7 : 13), (1 - u) * 2.6);
+        data[start + i] += (low(breath) + high(breath) * 1.25) * env;
+      }
+    }
+  } else if (voice === 'roar') {
     // Loose unison. Each throat has a different pitch, entrance, rise and two vowel resonances.
     for (let v = 0; v < 23; v++) {
       const freq = 122 + random() * 175;
