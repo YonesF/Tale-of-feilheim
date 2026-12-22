@@ -165,12 +165,28 @@ export class AreaGrid {
     return area.entities.filter((e) => !e.group || keep.has(e));
   }
 
-  /** Top of the first floor beneath open air (skips ceilings), looking down from `fromRow` (T-053: tall areas). */
-  groundBelow(x: number, fromRow = 1): number {
+  /**
+   * Top of the first floor beneath open air (skips ceilings), looking down from `fromRow` (T-053: tall areas).
+   * Given a body's height `h`, the floor must also leave that body room to stand, and a spawn buried under
+   * blocks the wanderer set down stands on top of them rather than inside or beneath them (BUG-006).
+   */
+  groundBelow(x: number, fromRow = 1, h = 0): number {
     const T = this.tileSize;
     const col = Math.floor(x / T);
-    for (let r = Math.max(1, fromRow); r < this.map.rows; r++) {
-      if (this.map.cell(col, r) === Cell.Solid && this.map.cell(col, r - 1) !== Cell.Solid) return r * T;
+    const solid = (r: number): boolean => r >= 0 && this.map.cell(col, r) === Cell.Solid;
+    const room = Math.max(1, Math.ceil(h / T));
+    let from = Math.max(1, fromRow);
+    if (h > 0 && solid(from)) while (from > 1 && solid(from - 1)) from--;
+    const fits = (r: number): boolean => {
+      for (let k = 1; k <= room; k++) if (solid(r - k)) return false;
+      return true;
+    };
+    for (let r = from; r < this.map.rows; r++) {
+      if (!solid(r)) continue;
+      if (fits(r)) return r * T;
+      // No room under what was built over it: stand on the nearest floor above that has room, rather than
+      // through the ground into a cave or the ward stone (BUG-006).
+      if (h > 0) for (let u = r - 1; u >= 1; u--) if (solid(u) && fits(u)) return u * T;
     }
     return this.map.rows * T;
   }
