@@ -40,7 +40,11 @@ export function drawOther(r: Renderer, img: Images & { heroLook?: HTMLImageEleme
   r.withAtlas(atlasOf(img, o.info), () => {
     PlayerController.prototype.draw.call(stub as unknown as PlayerController, r, camX, camY, body.x, body.y, s.blink, false);
   });
-  if (s.skill && img.castFx) drawSkillCast(r.ctx, img.castFx, s.skill as unknown as PlayerSkill, body.x + body.w / 2, body.y, body.h, camX, camY);
+  if (s.skill && img.castFx) {
+    // A fixed-origin cast is drawn where it began; a game that does not say where is drawn at the body (NET-3).
+    const skill = { ...s.skill, x0: s.skill.x0 ?? body.x + body.w / 2, y0: s.skill.y0 ?? body.y };
+    drawSkillCast(r.ctx, img.castFx, skill as unknown as PlayerSkill, body.x + body.w / 2, body.y, body.h, camX, camY);
+  }
   const g = r.ctx;
   const x = Math.round(body.x + body.w / 2 - camX);
   const y = Math.round(body.y - camY - 9);
