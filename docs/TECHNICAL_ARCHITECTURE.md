@@ -366,7 +366,7 @@ others. Files, rules and limits: [the online test](features/T-143-online-test.md
 | `yf:ach` | `scripts/achievements.ts` | A JSON array of unlocked achievement ids |
 | `yf:settings` | `scripts/settings.ts` | Player settings JSON (`SettingsV1`: four volumes, `screenShake`, `motion`, `resolution`: `'auto' \| '1280x720' \| '1600x900' \| '1920x1080'`, added in version 1 by T-083 and read as `'auto'` when missing) |
 | `yf:sound` | `scripts/settings.ts`, `scripts/sound.ts` | Legacy: `'off'` is a mute request, turned into master 0 at load and removed (stops new sounds at once) |
-| `yf:keyboard-v1` | `engine/keybinds.ts` | A JSON array of 35 key codes in slot order (T-096). A malformed, duplicate or unsupported entry restores the defaults. Kept outside the journey, so a New game keeps it |
+| `yf:keyboard-v2` | `engine/keybinds.ts` | A JSON object of only the changed slots, keyed by slot id (`row:index`), laid over the defaults (T-166, BUG-024), so a key added to `KEY_ROWS` later keeps every custom layout. Unknown slots and unsafe codes are left out. An old `yf:keyboard-v1` array (35 codes in the T-096 slot order) is read by its frozen slot list until the layout is next saved, which removes it. Kept outside the journey, so a New game keeps it |
 | `yf:opening` | `src/main.ts`, `systems/opening.ts` (format: `systems/opening-state.ts`) | The opening film (T-082): `{"version":1,"seen":true,"captions":true}`. `seen` once it was shown; `captions`, the player's C. Outside the journey, so a New game keeps it; anything unreadable reads as not seen, captions on |
 
 All storage access never throws: `SaveStore` (`src/game/systems/save.ts`) wraps `localStorage` for the adventure save
@@ -394,8 +394,10 @@ interface SaveV3 {                     // src/game/systems/save.ts
 ```
 
 - **Migration:** `migrate()` goes v0 → v1 → v2 → v3. `migrateV2ToV3` adds `emptyXp()` and `emptyTree()` and moves
-  every item lying in `world.drops.well` `SAVE_V2_WELL_SHIFT_PX` (2,496 px = `UNDERCROFT_OFFSET` 156 × 16, pinned by
-  a test) east, paying TD-044. A save that is already v3 is never shifted again. `normalizeV3` cleans the new fields
+  every item lying in `world.drops.well` `SAVE_V2_WELL_SHIFT_PX` (3,168 px: 198 columns, from the Old Well's shaft at
+  its column 8 to the Undercroft's at column 50 + `UNDERCROFT_OFFSET` 156; pinned by a test against both maps' entry
+  spawns) east, paying TD-044, but only when every item of the list lies inside the old 64 × 48 Old Well: a list with
+  any item outside it was written after T-059 in Undercroft coordinates and is left as it is (T-166, BUG-019). A save that is already v3 is never shifted again. `normalizeV3` cleans the new fields
   one by one (`cleanXp`, `cleanTree`: counts must be whole and ≥ 0, unknown kinds are kept, a slot that repeats the
   other is dropped); only a wrong type of the whole `xp` or `tree` makes a save corrupted.
 - **Backups:** a v2 save is copied untouched to `backup:v2` once, with the same retry through `pendingBackup` as v0
@@ -457,7 +459,7 @@ interface SaveV2 {                     // src/game/systems/save.ts
   The 512 × 192 Undercroft (T-059) has not been measured; measuring it is planned for T-060 (queued).
 - **The Old Well grown into the Undercroft (T-059):** edits saved in the old 64 × 48 Old Well fail their chunk hash and
   are skipped. Items saved lying inside ground are lifted to the first open tile above on load (`Hand.unbury()`), or
-  let go. Items lying in the old Old Well kept their old coordinates, 156 columns west, until Save v3's migration
+  let go. Items lying in the old Old Well kept their old coordinates, 198 columns west, until Save v3's migration
   moved them (T-075, TD-044 closed).
 
 ### Save v1 `[IMPLEMENTED]` (D-016, T-003)
