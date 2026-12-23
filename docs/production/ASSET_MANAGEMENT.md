@@ -1,6 +1,6 @@
 # Asset management
 
-The [keeper sheet](../features/T-137-keeper-roads.md) combines four animated foes and five original PixelFX sequences. Run `node scripts/bake-keepers.mjs` from the project root with the sibling PixelFX checkout. The checked-in PNG is sufficient for game builds.
+The [keeper sheet](../features/T-137-keeper-roads.md) combines four animated foes and their five strikes. Run `node scripts/bake-keepers.mjs` from the project root; since T-173 it needs nothing else. The checked-in PNG is sufficient for game builds.
 
 The [Far Road sheets](../features/T-138-far-road.md#how-it-is-built) are `world/horrors.png` (`node scripts/bake-horrors.mjs`, needs the sibling PixelFX checkout) and `world/far-road.png` (`node scripts/bake-far-road.mjs`, needs nothing else). Both are painted in code; run the scripts by hand after changing them, as `npm run art` does not.
 
@@ -33,7 +33,7 @@ effect used. Their frames are in `src/game/data/star-fx.ts`. The realm's other s
 [IMPLEMENTED] T-136. `node scripts/bake-crypt-fx.mjs` writes the 19 original effects of `src/game/world/crypt-fx.png`
 (2464 × 1356, about 871 kB) from the same pinned PixelFX core painter (`../pixelfx`), with no stock catalogue effect
 used. Their frame dimensions and anchors live in `src/game/data/crypt-fx.ts` and are drawn by `src/game/world/crypt-art.ts`.
-The expanded bestiary sprite sheet `public/art/crypt-foes.png` (520 × 132, 3 rows × 10 frames at 52 × 44) is painted by
+The expanded bestiary sprite sheet `public/art/crypt-foes.png` (1936 × 192, 3 rows × 22 frames at 88 × 64 since T-173) is painted by
 `scripts/art/crypt-foes.ts` via `npm run art` without moving any frame in `public/art/atlas.png`.
 
 ## Inventory `[IMPLEMENTED]` (2026-12-07)
@@ -51,6 +51,9 @@ The expanded bestiary sprite sheet `public/art/crypt-foes.png` (520 × 132, 3 ro
 | `src/film/` (4 files, added 2026-12-13, T-082; the real film since 2026-12-14) | The opening film, *The Fall of the Golden Crown*: `opening.webm` (VP9 and Opus, the first choice, 24,774,383 bytes) and `opening.mp4` (H.264 and AAC, the fallback, 41,713,809 bytes), both 1920 × 1080 at 24 fps, 94.6 s, with no burned-in captions; `opening-poster.jpg` (1280 px wide, the text mode's backdrop, 149,544 bytes); `opening.en.vtt` (1,570 bytes; the captions the game draws as HTML; the title line `l02:title` shows only in the text mode). Vite hashes the media into the build and inlines the VTT in the bundle | `cinematics/fall-of-the-golden-crown/build.sh` | No |
 | `cinematics/fall-of-the-golden-crown/` (added 2026-12-13, T-082) | **The film's source:** its AI-generated paintings (`plates/0.png` to `5.png`), 14 four-pose character sheets (`plates/acting/`) and the files `tools/acting.py` bakes from them (`plates/motion/`, never edited by hand), about 95 MB in all; the page that animates them (`src/`), the narration script (`voice/lines.json`) and recording (`voice/Algenib.flac`), the score and the mix (`audio/`), the treatment, the style (`style/`), the fonts the picture uses (`fonts/`), the production notes and QA report (`PRODUCTION.md`, `QA.md`) and the credits (`CREDITS`). `build.sh` reads `subtitles_en.vtt` and also writes the film with burned-in captions and its poster here, and its working files in `out/`; the film's MP4 masters and `out/` are not kept in git (`.gitignore`) | People, with the Lemo-Opuscar library | Yes, then `sh build.sh` |
 | `public/assets/` (19 files) | **Portfolio heritage:** the developer's portrait (`yones.webp`) and CV (`Yones-Feili-CV.pdf`), 7 company and university logos (`logos/`), 10 project screenshots | The owner and third parties | — |
+
+What the bosses throw is `public/art/arms.png` with `src/generated/arms.ts` (T-173), from `npm run art`. The effect sheets
+share the brush in `scripts/lib/heat.ts`; `scripts/lib/spell.mjs` lends it to the ones baked with PixelFX.
 
 The game's own sounds have no files: they are synthesised ([AUDIO_DIRECTION.md](AUDIO_DIRECTION.md)). The one soundtrack
 on file is the opening film's, inside `src/film/opening.webm` and `opening.mp4` (T-082).
