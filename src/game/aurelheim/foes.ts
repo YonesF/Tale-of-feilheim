@@ -16,6 +16,7 @@ import type { FoeRegistryEntry } from '../combat/registry.ts';
 import type { Rng } from '../engine/rng.ts';
 import { DAWN_ARCHER, GILDED_CHAMPION, ROYAL_SENTINEL, ROYAL_SWORDSMAN } from '../data/aurelheim.ts';
 import { KingAldric } from './aldric.ts';
+import { eased, shaken, struck, warned } from '../combat/keys.ts';
 
 const GOLD_SPARK = ['#fff5d4', '#ebd07e', '#d4af58'] as const;
 const STEEL_SPARK = ['#ecf2f6', '#cbd5dd', '#a7b3bd'] as const;
@@ -190,7 +191,7 @@ export class RoyalSwordsman extends Foe {
       w.burst(this.x, this.y - 16, 4, CRIMSON_MIST, 45, 3, 0.65);
       if (!this.spoke) {
         this.spoke = true;
-        w.bark?.(this.x, this.y - 30, nextLoyalLine());
+        w.bark?.(this.x, this.y - 46, nextLoyalLine());
       }
       w.drop(this.x, this.y - 10, ROYAL_SWORDSMAN.drops.souls, ROYAL_SWORDSMAN.drops.flaskChance);
       return true;
@@ -221,22 +222,22 @@ export class RoyalSwordsman extends Foe {
         key = 'rsword.guard.0';
         break;
       case 'windup':
-        key = 'rsword.windup.0';
+        key = `rsword.${warned(this.t, ROYAL_SWORDSMAN.attack.windupDuration, 'windup')}.0`;
         break;
       case 'strike':
-        key = 'rsword.strike.0';
+        key = `rsword.${struck(this.t, 'strike')}.0`;
         break;
       case 'recover':
-        key = 'rsword.strike.1';
+        key = this.t > ROYAL_SWORDSMAN.attack.recoverDuration - 0.16 ? 'rsword.rise.0' : 'rsword.strike.1';
         break;
       case 'hurt':
-        key = 'rsword.hurt.0';
+        key = `rsword.${shaken(this.t, ROYAL_SWORDSMAN.hit.hurtDuration)}.0`;
         break;
       case 'dying':
         key = `rsword.death.${this.t < 0.2 ? 0 : this.t < 0.5 ? 1 : 2}`;
         break;
       default:
-        key = Math.abs(this.b.vx) > 2 ? `rsword.walk.${Math.floor(this.stride / 6) % 4}` : `rsword.idle.${Math.floor(time * 2 + this.phase) % 2}`;
+        key = Math.abs(this.b.vx) > 2 ? `rsword.walk.${Math.floor(this.stride / 3) % 8}` : `rsword.idle.${Math.floor(time * 4 + this.phase) % 4}`;
     }
     const alpha = this.state === 'dying' && this.t > 1.7 ? Math.max(0, 1 - (this.t - 1.7) / 0.7) : 1;
     this.sprite(r, key, camX, camY, alpha);
@@ -407,7 +408,7 @@ export class RoyalSentinel extends Foe {
       w.sfx('hit');
       w.burst(this.x, this.y - 15, 9, GOLD_SPARK, 90, 3, 0.6);
       w.burst(this.x, this.y - 17, 5, CRIMSON_MIST, 50, 3, 0.7);
-      w.bark?.(this.x, this.y - 32, 'Stand firm… for the Light…');
+      w.bark?.(this.x, this.y - 46, 'Stand firm… for the Light…');
       w.drop(this.x, this.y - 12, ROYAL_SENTINEL.drops.souls, ROYAL_SENTINEL.drops.flaskChance);
       return true;
     }
@@ -426,22 +427,22 @@ export class RoyalSentinel extends Foe {
         key = 'rsent.block.0';
         break;
       case 'windup':
-        key = 'rsent.windup.0';
+        key = `rsent.${warned(this.t, ROYAL_SENTINEL.attack.windupDuration, 'windup')}.0`;
         break;
       case 'bash':
-        key = 'rsent.bash.0';
+        key = this.t > ROYAL_SENTINEL.attack.bashDuration - 0.08 ? 'rsent.bash.1' : `rsent.${struck(this.t, 'bash')}.0`;
         break;
       case 'recover':
-        key = 'rsent.recover.0';
+        key = `rsent.${eased(this.t, ROYAL_SENTINEL.attack.recoverDuration, 'recover')}.0`;
         break;
       case 'hurt':
-        key = 'rsent.hurt.0';
+        key = `rsent.${shaken(this.t, ROYAL_SENTINEL.hit.hurtDuration)}.0`;
         break;
       case 'dying':
         key = `rsent.death.${this.t < 0.2 ? 0 : this.t < 0.5 ? 1 : 2}`;
         break;
       default:
-        key = Math.abs(this.b.vx) > 1.5 ? `rsent.walk.${Math.floor(this.stride / 6) % 4}` : `rsent.idle.${Math.floor(time * 1.8 + this.phase) % 2}`;
+        key = Math.abs(this.b.vx) > 1.5 ? `rsent.walk.${Math.floor(this.stride / 3) % 8}` : `rsent.idle.${Math.floor(time * 3.4 + this.phase) % 4}`;
     }
     const alpha = this.state === 'dying' && this.t > 1.7 ? Math.max(0, 1 - (this.t - 1.7) / 0.7) : 1;
     this.sprite(r, key, camX, camY, alpha);
@@ -617,7 +618,7 @@ export class DawnArcher extends Foe {
         key = `rarch.death.${this.t < 0.18 ? 0 : this.t < 0.45 ? 1 : 2}`;
         break;
       default:
-        key = `rarch.idle.${Math.floor(time * 2 + this.phase) % 2}`;
+        key = `rarch.idle.${Math.floor(time * 4 + this.phase) % 4}`;
     }
     const alpha = this.state === 'dying' && this.t > 1.5 ? Math.max(0, 1 - (this.t - 1.5) / 0.7) : 1;
     this.sprite(r, key, camX, camY, alpha);
@@ -695,7 +696,7 @@ export class GildedChampion extends Foe {
         if (sees) {
           this.set('engage');
           this.facing = dx > 0 ? 1 : -1;
-          w.bark?.(this.x, this.y - 38, 'None pass.');
+          w.bark?.(this.x, this.y - 60, 'None pass.');
         }
         break;
       case 'engage':
@@ -794,7 +795,7 @@ export class GildedChampion extends Foe {
       w.sfx('hit');
       w.burst(this.x, this.y - 18, 12, GOLD_SPARK, 110, 3, 0.7);
       w.burst(this.x, this.y - 20, 8, CRIMSON_MIST, 65, 3, 0.85);
-      w.bark?.(this.x, this.y - 38, 'For… the Radiant…');
+      w.bark?.(this.x, this.y - 60, 'For… the Radiant…');
       w.drop(this.x, this.y - 14, GILDED_CHAMPION.drops.souls, GILDED_CHAMPION.drops.flaskChance);
       return true;
     }
@@ -820,26 +821,29 @@ export class GildedChampion extends Foe {
         key = 'rchamp.guard.0';
         break;
       case 'windup':
+        key = `rchamp.${warned(this.t, GILDED_CHAMPION.combo.windupDuration, 'windup')}.0`;
+        break;
       case 'comboPause':
-        key = 'rchamp.windup.0';
+        // The blade is already low: it turns over there and comes back up.
+        key = 'rchamp.turn.0';
         break;
       case 'slash1':
-        key = 'rchamp.slash1.0';
+        key = `rchamp.${struck(this.t, 'slash1')}.0`;
         break;
       case 'slash2':
         key = 'rchamp.slash2.0';
         break;
       case 'recover':
-        key = 'rchamp.recover.0';
+        key = `rchamp.${eased(this.t, GILDED_CHAMPION.combo.recoverDuration, 'recover')}.0`;
         break;
       case 'hurt':
-        key = 'rchamp.hurt.0';
+        key = `rchamp.${shaken(this.t, GILDED_CHAMPION.hit.hurtDuration)}.0`;
         break;
       case 'dying':
         key = `rchamp.death.${this.t < 0.2 ? 0 : this.t < 0.55 ? 1 : 2}`;
         break;
       default:
-        key = Math.abs(this.b.vx) > 2 ? `rchamp.walk.${Math.floor(this.stride / 7) % 4}` : `rchamp.idle.${Math.floor(time * 1.8 + this.phase) % 2}`;
+        key = Math.abs(this.b.vx) > 2 ? `rchamp.walk.${Math.floor(this.stride / 3.5) % 8}` : `rchamp.idle.${Math.floor(time * 3.4 + this.phase) % 4}`;
     }
     const alpha = this.state === 'dying' && this.t > 1.9 ? Math.max(0, 1 - (this.t - 1.9) / 0.7) : 1;
     this.sprite(r, key, camX, camY, alpha);
