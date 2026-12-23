@@ -38,8 +38,8 @@ src/content/             portfolio text the panels show (types.ts plus data file
 src/lib/url.ts           base-URL helpers, PORTFOLIO_URL
 src/styles/              tokens.css, fonts.css (+ fonts/*.woff2), base.css, creator.css, opening.css (T-082)
 src/film/                the opening film (T-082): opening.webm (VP9 + Opus, 24,774,383 bytes), opening.mp4 (H.264 + AAC, 41,713,809 bytes), opening-poster.jpg (149,544 bytes), opening.en.vtt (1,570 bytes); hashed into dist/bundle/ (the captions into the script)
-src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas.ts, hero-look.ts, ui-icons.ts, item-icons.ts (T-065)
-scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, perf.ts, art/* (painters, palettes; art/icons/* the item icons, T-065), lib/* (pixmap, PNG, CDP)
+src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas.ts, hero-look.ts, ui-icons.ts, item-icons.ts (T-065), scenery.ts (T-170), road-foes.ts (T-172), arms.ts (T-173)
+scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, perf.ts, art/* (painters, palettes; art/icons/* the item icons, T-065; art/scenery/* the carved world, T-170), lib/* (figure: the sculptor of characters, T-172; heat: the brush of the effects, pack: cells onto a sheet, T-173; pixmap, PNG, CDP)
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
 public/licenses/         the fonts' licence texts and README.txt, copied into every build
@@ -55,7 +55,7 @@ Added by T-085 to T-111:
 - `combat/`: `vesper.ts` (its foes and Maera), `stars.ts` (Stjernheim's foes), `sorenna.ts`.
 - `systems/`: `key-editor.ts` (Settings → Controls), `bag-hero.ts` (the bag's character and stats), `armory.ts` (armour
   lists and Sets), `compass.ts`, `rites.ts` (legendary set powers), `skyworks.ts` (Stjernheim's rules).
-- `src/title-scene/`: the living title screen (T-110, T-167); `guardian.txt` is baked by hand with
+- `src/title-scene/`: the living title screen (T-110, T-167), painted on planes the compositor slides (`planes.ts`, T-168); `guardian.txt` is baked by hand with
   `scripts/bake-title.ts` from `scripts/title/colossus.ts`.
 - `scripts/bake-*.mjs`: bake the PixelFX effect sheets, by hand, with the pinned checkout at `../pixelfx`.
 - `scripts/bake-banes.mjs`: the bosses' banes (T-165), from `scripts/banes/<kind>.mjs` into `world/banes.png` and
@@ -514,6 +514,18 @@ interface SaveV1 {                     // src/game/systems/save.ts
     `FACADE_DOOR_X`), `aurelheim-atlas.ts`, `hero-look.ts` (the look layers' rows and columns, T-044),
     `ui-icons.ts` and `item-icons.ts` (`ITEM_ICONS`, T-065);
   - `public/favicon.svg`.
+- **The carved world (T-170):** `scripts/art/scenery/painters.ts` paints ground, walls, buildings and props in up to six
+  worker threads onto the fourteen sheets `public/art/scenery-*.png`; `src/generated/scenery.ts` holds where
+  each lies. `world/scenery.ts` lays them, `world/fixtures.ts` picks a thing's picture and `world/road-scenes.ts` builds
+  the East Road's far ruins. Since T-171 `world/verge-art.ts` lays the ground between road and distance,
+  `world/firelight.ts` the light on walls and the shadows at feet, and `world/life.ts` what sways, drips, bends and
+  falls ([feature doc](features/T-170-carved-world.md)). All of it reads the area and the clock and changes neither.
+- **The living (T-172):** `scripts/lib/figure.ts` sculpts and lights a body, `scripts/art/rig.ts` poses it, and a painter
+  for each kind of character makes its frames ([feature doc](features/T-172-the-living.md)). Three sheets are new:
+  `public/art/road-foes.png`, `townsfolk.png` (cells in `world/townsfolk.ts`) and `singers.png` (`world/singer-sheet.ts`).
+- **Its second pass (T-173):** `scripts/art/arms.ts` and `hazards.ts` paint what the bosses throw and call up onto
+  `public/art/arms.png`; `world/arts-art.ts` lays it, `world/beam.ts` draws every beam, `world/warning.ts` every warning,
+  and `combat/keys.ts` chooses the drawings between two poses ([feature doc](features/T-173-the-living-second-pass.md)).
 - **The item icons (T-065):** `itemSheet(CATALOGUE)` (`scripts/art/icons/index.ts`) paints every catalogue item at
   its index into `public/art/item-icons.png`, 32 columns of 16 × 16 cells, an indexed PNG. `ITEM_ICONS` holds its
   URL, size, `cell`, `cols`, `count` and `catalogue`, a hash of the ids and templates it was painted for, which
