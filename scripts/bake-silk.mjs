@@ -1,6 +1,7 @@
 // Widow of Hooks. Original PixelFX silk, baked at game resolution. Run node scripts/bake-silk.mjs.
 import { writeFileSync } from 'node:fs';
 import { hex, createFrame, createFx, composite } from '../../pixelfx/src/core/index.js';
+import './lib/spell.mjs'; // what fades tears away in clumps
 import { SILK as S } from '../src/game/data/arts.ts';
 import { Pixmap } from './lib/pixmap.ts';
 import { encodePNG } from './lib/png.ts';
