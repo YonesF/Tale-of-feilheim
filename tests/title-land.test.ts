@@ -17,7 +17,7 @@ import { hem } from '../src/title-scene/wanderer.ts';
 import { lightDiff, mistColor, pulse } from '../src/title-scene/land.ts';
 import { fbmP, h01, hash } from '../src/title-scene/land-util.ts';
 
-const raw = () => inflateSync(readFileSync(new URL('../src/title-scene/guardian.bin', import.meta.url)));
+const raw = () => inflateSync(Buffer.from(readFileSync(new URL('../src/title-scene/guardian.txt', import.meta.url), 'utf8'), 'base64'));
 const art = withGuardian(paintLand(), guardianSheet(raw()));
 const sheet = (name: string): Sheet => art.sheets.find((s) => s.name === name)!;
 
