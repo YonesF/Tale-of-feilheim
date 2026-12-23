@@ -6,29 +6,44 @@ export const art = {
     "h": 270
   },
   "wordmark": {
-    "url": "./art/wordmark.png?v=275be8b2",
-    "w": 183,
-    "h": 44
+    "url": "./art/wordmark.png?v=f613bc6b",
+    "w": 287,
+    "h": 94
   },
   "title": {
-    "url": "./art/title.png?v=54107582",
-    "w": 480,
-    "h": 270
+    "url": "./art/title.png?v=72d465b0",
+    "w": 640,
+    "h": 360
   },
-  "menu-play": {
-    "url": "./art/menu-play.png?v=186240aa",
-    "w": 161,
-    "h": 29
+  "wordmark-small": {
+    "url": "./art/wordmark-small.png?v=b5b31aab",
+    "w": 183,
+    "h": 61
   },
-  "menu-iron": {
-    "url": "./art/menu-iron.png?v=09719c67",
-    "w": 161,
-    "h": 25
+  "menu-stones": {
+    "url": "./art/menu-stones.png?v=7dcd346d",
+    "w": 564,
+    "h": 176
   },
-  "menu-lit": {
-    "url": "./art/menu-lit.png?v=f3250144",
-    "w": 161,
-    "h": 25
+  "menu-line": {
+    "url": "./art/menu-line.png?v=30ab5dc4",
+    "w": 188,
+    "h": 60
+  },
+  "menu-cap": {
+    "url": "./art/menu-cap.png?v=e381bd70",
+    "w": 200,
+    "h": 15
+  },
+  "menu-base": {
+    "url": "./art/menu-base.png?v=da1ac3f8",
+    "w": 208,
+    "h": 16
+  },
+  "menu-mark": {
+    "url": "./art/menu-mark.png?v=5213c98c",
+    "w": 15,
+    "h": 9
   },
   "vesper": {
     "url": "./art/vesper.png?v=24eddf56",
