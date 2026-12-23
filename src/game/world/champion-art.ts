@@ -3,7 +3,13 @@ import { BOUTS, RINGS } from '../data/colosseum.ts';
 import { TROPHIES } from '../data/trophies.ts';
 import { honours, winLabel, type Honours } from '../systems/honours.ts';
 import { BAY, HALL_FLOOR, hallWidth, mountX } from './champions.ts';
+import { SCENERY } from '../../generated/scenery.ts';
+import { drawFixture } from './fixtures.ts';
 import { seatRandom as noise } from './gallery.ts';
+
+/** The hall's carved bays and what stands in them (T-170). */
+export interface HallSheets { walls: HTMLImageElement; props: HTMLImageElement }
+const CARVED = SCENERY.walls.at as unknown as Readonly<Record<string, readonly number[]>>;
 
 type Ink = CanvasRenderingContext2D;
 const { round, sin, cos, PI } = Math;
@@ -140,9 +146,20 @@ function register(g: Ink, t: number) {
   g.restore();
 }
 
-export function hallDoor(g: Ink,x: number,y: number,t: number, exit=false) {
+export function hallDoor(g: Ink,x: number,y: number,t: number, exit=false, props?: HTMLImageElement) {
   g.save();
   g.translate(round(x),round(y));
+  if (props) {
+    drawFixture(g,props,'hall.door.0',0,1);
+    for(const s of [-1,1]) {
+      glow(g,s*25,-30,20,'#ff7b2844');
+      drawFixture(g,props,'torch.'+(Math.floor(t*9)+(s>0?3:0))%6,s*25,-20);
+    }
+    glow(g,0,-1,24,'#ffc3574a');
+    doorSign(g,exit);
+    g.restore();
+    return;
+  }
   for(const [w,c] of [[24,black],[22,gold],[21,shadow],[19,'#936049'],[17,black]] as const) {
     box(g,-w,-38,w*2,38,c);
     for(let j=0;j<w;j++) box(g,-w+j,-38-j,2*(w-j),1,c);
@@ -162,11 +179,15 @@ export function hallDoor(g: Ink,x: number,y: number,t: number, exit=false) {
   jewel(g,0,-38,2,rim);
   box(g,-17,-3,34,3,'#ed9b48');
   glow(g,0,-1,24,'#ffc3576a');
+  doorSign(g,exit);
+  g.restore();
+}
+
+function doorSign(g: Ink, exit: boolean) {
   const sign = exit?'Colosseum':'Champions', half = Math.max(30, (letters(sign,rim,'plate').width>>1)+3);
   box(g,-half,-60,2*half,14,black);
   box(g,-half,-60,2*half,1,gold);
   label(g,sign,0,-48,rim);
-  g.restore();
 }
 
 // A matched pair of arms behind the boss shield.
@@ -196,10 +217,12 @@ function arm(g: Ink, type: typeof TROPHIES[number]['arms'], side: number) {
     }
     if (bow) line(g,27,-26,34,23,'#c9a890');
   } else if(type==='axe') {
-    for(let j=-10;j<=10;j++) {
-      const x=round(j*j*.043);
-      box(g,32-x,-17+j,12+x,1,'#7b6b77');
-      box(g,43-x,-17+j,3,1,'#ffefc3');
+    // A bearded axe: a narrow neck at the shaft that flares into a crescent edge (T-172).
+    for(const ring of [true,false]) for(let j=-10;j<=11;j++) for(let x=0;x<=12;x++) {
+      const edge=12-round(j*j*.05), flare=3+x*x*.075;
+      if(x>edge || Math.abs(j)>flare) continue;
+      if(ring) { box(g,32+x,-18+j,3,3,black); continue; }
+      box(g,33+x,-17+j,1,1,x>=edge-1?'#fff2d7':x>=edge-3?'#aeb4c8':Math.abs(j)>flare-1?(j<0?'#a19aa8':'#3f3546'):j<0?'#7d7488':'#625869');
     }
     jewel(g,32,-17,4,gold);
   } else if(type==='bell') {
@@ -218,7 +241,37 @@ function arm(g: Ink, type: typeof TROPHIES[number]['arms'], side: number) {
   g.restore();
 }
 
-function mount(g:Ink,i:number,h:Honours) {
+/**
+ * A trophy at the hall's own pixel (T-170): its coarse rows doubled by rounding every corner two like pixels turn, then
+ * lit along the upper left of each patch and shaded along the lower right.
+ */
+function likeness(g:Ink,rows:readonly string[],palette:Readonly<Record<string,string>>) {
+  const n=rows[0]!.length, w=2*n-1;
+  const at=(x:number,y:number)=>x<0||y<0||x>=w||y>=rows.length?'.':rows[y]![x<n?x:w-1-x] ?? '.';
+  const fine:string[][]=Array.from({length:rows.length*2},()=>Array<string>(w*2).fill('.'));
+  for(let y=0;y<rows.length;y++) for(let x=0;x<w;x++) {
+    const p=at(x,y), u=at(x,y-1), r=at(x+1,y), d=at(x,y+1), l=at(x-1,y);
+    const eye=p==='e';
+    fine[2*y]![2*x]=!eye && l===u && l!==d && u!==r ? u : p;
+    fine[2*y]![2*x+1]=!eye && u===r && u!==l && r!==d ? r : p;
+    fine[2*y+1]![2*x]=!eye && d===l && d!==r && l!==u ? l : p;
+    fine[2*y+1]![2*x+1]=!eye && r===d && r!==u && d!==l ? d : p;
+  }
+  const px=(x:number,y:number)=>fine[y]?.[x] ?? '.';
+  for(let y=-1;y<=fine.length;y++) for(let x=-1;x<=w*2;x++) {
+    const p=px(x,y), X=x-w, Y=y-16;
+    if(p==='.') {
+      if(px(x-1,y)!=='.' || px(x+1,y)!=='.' || px(x,y-1)!=='.' || px(x,y+1)!=='.') box(g,X,Y,1,1,black);
+      continue;
+    }
+    box(g,X,Y,1,1,palette[p]!);
+    if(p==='e' || p==='x') { if(p==='e' && px(x,y-1)!=='e') box(g,X,Y,1,1,'#fff6cd'); continue; }
+    if(px(x,y-1)!==p && px(x-1,y)!==p) box(g,X,Y,1,1,'#fff3d455');
+    else if(px(x,y+1)!==p || px(x+1,y)!==p) box(g,X,Y,1,1,'#150a1c59');
+  }
+}
+
+function mount(g:Ink,i:number,h:Honours,carved=false) {
   const piece=TROPHIES[i]!;
   for(const s of [-1,1]) arm(g,piece.arms,s);
   for(let j=-24;j<=30;j++) {
@@ -227,8 +280,9 @@ function mount(g:Ink,i:number,h:Honours) {
     if(w>2 && j>-23) box(g,2-w,j,w*2-3,1,'#241425');
   }
   glow(g,0,0,28,piece.light+'63');
-  const palette:Record<string,string>={w:'#fff5da',h:'#e5c7a2',m:piece.metal,s:'#4c3545',x:black,g:gold,y:rim,e:piece.light};
-  for(const outline of [true,false]) for(const [j,row] of piece.rows.entries()) {
+  const palette:Readonly<Record<string,string>>={w:'#fff5da',h:'#e5c7a2',m:piece.metal,s:'#4c3545',x:black,g:gold,y:rim,e:piece.light};
+  if(carved) likeness(g,piece.rows,palette);
+  else for(const outline of [true,false]) for(const [j,row] of piece.rows.entries()) {
     for(let k=0;k<row.length;k++) {
       const c=row[k]!;
       if(c==='.') continue;
@@ -263,10 +317,11 @@ function mount(g:Ink,i:number,h:Honours) {
   }
 }
 
-function bay(g:Ink,i:number,h:Honours) {
+function bay(g:Ink,i:number,h:Honours,walls?:HTMLImageElement) {
   const b=BOUTS[i]!, colour=glass[b.ring]!;
   g.save();
   g.translate(mountX(i),HALL_FLOOR);
+  if(walls) { carvedBay(g,i,h,walls); g.restore(); return; }
   // Lancet glass, narrow stone ribs, a velvet swallowtail and a little rose window.
   for(let j=0;j<147;j++) {
     const w=Math.min(56,round(Math.sqrt(j)*6.5));
@@ -292,6 +347,36 @@ function bay(g:Ink,i:number,h:Honours) {
     jewel(g,s*45,-116,2,black);
   }
   glow(g,0,-155,70,colour+'60');
+  number(g,i);
+  const ring = RINGS[b.ring]!.name, span = Math.max(42, (wide(ring,'thin')>>1)+4);
+  box(g,-span,-137,2*span,15,black);
+  label(g,ring,0,-126,lettering[b.ring]!,'thin');
+  prize(g,i,h);
+  for(const [j,w] of [51,49,46,44,43,44,48,50].entries()) {
+    box(g,-w,-26+3*j,w*2,3,j%2?'#231927':'#433041');
+    box(g,-w,-26+3*j,w*2,1,j%2?'#392536':'#735244');
+  }
+  // A deeper plate, over the top step, so a long name takes two lines and still leaves room for the tally.
+  box(g,-54,-64,108,44,h.wins?gold:'#504050');
+  box(g,-53,-63,106,42,black);
+  box(g,-51,-61,102,38,'#291c29');
+  plate(g,i,h);
+  g.restore();
+}
+
+/** The same bay on its carved wall: only what differs from champion to champion is still set in here. */
+function carvedBay(g:Ink,i:number,h:Honours,walls:HTMLImageElement) {
+  const b=BOUTS[i]!, [sx,sy,w,H]=CARVED['hallbay'+b.ring]!;
+  g.drawImage(walls,sx!,sy!,w!,H!,-w!/2,-HALL_FLOOR,w!,H!);
+  glow(g,0,-155,h.wins?62:40,glass[b.ring]!+(h.wins?'66':'3c'));
+  number(g,i);
+  label(g,RINGS[b.ring]!.name,0,-125,lettering[b.ring]!,'thin');
+  prize(g,i,h,true);
+  plate(g,i,h);
+}
+
+function number(g:Ink,i:number) {
+  const colour=glass[BOUTS[i]!.ring]!;
   for(let j=0;j<12;j++) {
     const a=j*PI/6;
     jewel(g,16*cos(a),-155+16*sin(a),5,black);
@@ -301,12 +386,13 @@ function bay(g:Ink,i:number,h:Honours) {
   jewel(g,0,-155,11,gold);
   jewel(g,0,-155,10,black);
   label(g,String(i+1),0,-151,rim);
-  const ring = RINGS[b.ring]!.name, span = Math.max(42, (wide(ring,'thin')>>1)+4);
-  box(g,-span,-137,2*span,15,black);
-  label(g,ring,0,-126,lettering[b.ring]!,'thin');
+}
+
+/** What was won here, or the lock on it. */
+function prize(g:Ink,i:number,h:Honours,carved=false) {
   g.save();
   g.translate(0,-94);
-  if(h.wins) mount(g,i,h);
+  if(h.wins) mount(g,i,h,carved);
   else {
     jewel(g,0,0,25,'#15121f');
     jewel(g,0,0,22,'#564050');
@@ -324,33 +410,36 @@ function bay(g:Ink,i:number,h:Honours) {
     box(g,-1,2,3,4,black);
   }
   g.restore();
-  for(const [j,w] of [51,49,46,44,43,44,48,50].entries()) {
-    box(g,-w,-26+3*j,w*2,3,j%2?'#231927':'#433041');
-    box(g,-w,-26+3*j,w*2,1,j%2?'#392536':'#735244');
-  }
-  // A deeper plate, over the top step, so a long name takes two lines and still leaves room for the tally.
-  box(g,-54,-64,108,44,h.wins?gold:'#504050');
-  box(g,-53,-63,106,42,black);
-  box(g,-51,-61,102,38,'#291c29');
-  const room = 100, weigh = (l: string[]): Face => l.some(t => wide(t) > room) ? 'thin' : 'plate';
-  const name = wrap(b.name,room), face = weigh(name), tally = winLabel(h);
-  name.forEach((l,j) => label(g,l,0,(name.length>1?-51:-45)+11*j,h.wins?'#ffe3ae':'#c3aebb',face));
-  label(g,tally,0,name.length>1?-28:-31,h.wins?'#ffbd58':'#96879c',weigh([tally]));
-  g.restore();
 }
 
-export function makeHall(flags:Record<string,boolean>) {
+/** Its name and the count of its falls. */
+function plate(g:Ink,i:number,h:Honours) {
+  const room = 100, weigh = (l: string[]): Face => l.some(t => wide(t) > room) ? 'thin' : 'plate';
+  const name = wrap(BOUTS[i]!.name,room), face = weigh(name), tally = winLabel(h);
+  name.forEach((l,j) => label(g,l,0,(name.length>1?-51:-45)+11*j,h.wins?'#ffe3ae':'#c3aebb',face));
+  label(g,tally,0,name.length>1?-28:-31,h.wins?'#ffbd58':'#96879c',weigh([tally]));
+}
+
+export function makeHall(flags:Record<string,boolean>,sheets?:HallSheets) {
   const c=document.createElement('canvas');
   c.width=hallWidth;
   c.height=240;
   const g=c.getContext('2d')!;
   box(g,0,0,hallWidth,240,black);
-  for(let y=0;y<208;y+=9) for(let x=-8;x<hallWidth;x+=16) {
+  if(sheets) {
+    const [sx,sy,w,H]=CARVED.hallend!;
+    g.drawImage(sheets.walls,sx!,sy!,w!,H!,0,0,w!,H!);
+    g.save();
+    g.translate(hallWidth,0);
+    g.scale(-1,1);
+    g.drawImage(sheets.walls,sx!,sy!,w!,H!,0,0,w!,H!);
+    g.restore();
+  } else for(let y=0;y<208;y+=9) for(let x=-8;x<hallWidth;x+=16) {
     box(g,x+y%2*8,y,15,8,noise(x,y)>.5?'#231c2d':'#201928');
   }
   const records=BOUTS.map((_,i)=>honours(flags,i));
-  records.forEach((h,i)=>bay(g,i,h));
-  for(let x=BAY;x<hallWidth;x+=BAY) {
+  records.forEach((h,i)=>bay(g,i,h,sheets?.walls));
+  if(!sheets) for(let x=BAY;x<hallWidth;x+=BAY) {
     for(const s of [-1,1]) {
       box(g,x+s*5-2,0,5,208,'#493040');
       box(g,x+s*5-2,0,1,208,'#976544');
@@ -364,15 +453,23 @@ export function makeHall(flags:Record<string,boolean>) {
     jewel(g,x,135,6,gold);
     jewel(g,x,135,4,black);
   }
-  for(let y=208;y<240;y+=8) for(let x=-16;x<hallWidth;x+=32) {
-    box(g,x+y%16*2,y,31,7,'#382a3a');
-    box(g,x+y%16*2,y,31,1,'#876152');
+  if(!sheets) {
+    for(let y=208;y<240;y+=8) for(let x=-16;x<hallWidth;x+=32) {
+      box(g,x+y%16*2,y,31,7,'#382a3a');
+      box(g,x+y%16*2,y,31,1,'#876152');
+    }
+    box(g,0,211,hallWidth,15,'#54182c');
+    for(const y of [212,224]) box(g,0,y,hallWidth,1,gold);
+    for(let x=0;x<hallWidth;x+=16) jewel(g,x,218,2,'#a94b3a');
   }
-  box(g,0,211,hallWidth,15,'#54182c');
-  for(const y of [212,224]) box(g,0,y,hallWidth,1,gold);
-  for(let x=0;x<hallWidth;x+=16) jewel(g,x,218,2,'#a94b3a');
   const won = records.filter(r=>r.wins).length;
   for(const x of [56,hallWidth-56]) {
+    if(sheets) {
+      for(const s of [-1,1]) { line(g,x+s*29,106,x+s*35,106,gold); jewel(g,x+s*37,106,2,rim); }
+      label(g,'Champions',x,95,rim,'sign');
+      label(g,won+' / '+records.length,x,111,'#fff3cc');
+      continue;
+    }
     glow(g,x,100,68,'#953b3050');
     box(g,x-49,74,98,46,black);
     for (const s of [-1,1]) {
@@ -400,7 +497,10 @@ export function makeHall(flags:Record<string,boolean>) {
     ctx.drawImage(c,0,0);
     for(let x=BAY;x<hallWidth;x+=BAY) {
       if(x<camX-40 || x>camX+w+40) continue;
-      flame(ctx,x,142,t ? t+x : 0);
+      if(sheets) {
+        glow(ctx,x,134,30+sin(13*t+x)*1.5,'#ff7b2850');
+        drawFixture(ctx,sheets.props,'torch.'+(Math.floor(t*9)+(x>>7))%6,x,156);
+      } else flame(ctx,x,142,t ? t+x : 0);
       glow(ctx,x,205,32,'#ff933428');
     }
     for(let i=0;i<records.length;i++) {
@@ -414,7 +514,7 @@ export function makeHall(flags:Record<string,boolean>) {
     }
     ctx.globalAlpha=1;
     if(camX < 142) register(ctx,t);
-    for(const x of [56,hallWidth-56]) if(x>=camX-48 && x<=camX+w+48) hallDoor(ctx,x,208,t,true);
+    for(const x of [56,hallWidth-56]) if(x>=camX-48 && x<=camX+w+48) hallDoor(ctx,x,208,t,true,sheets?.props);
     ctx.restore();
   };
 }
