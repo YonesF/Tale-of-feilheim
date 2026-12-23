@@ -20,19 +20,31 @@ import { capital, lineCourse, marker, menuStones, plinth } from './art/title-men
 import { paintTitle } from './art/title.ts';
 import { paintVesper } from './art/vesper.ts';
 import { paintStarProps, paintStarSky, paintStarTiles } from './art/stjernheim.ts';
-import { paintSorenna, paintStarFoes } from './art/stjernheim-foes.ts';
+import { paintSorenna } from './art/sorenna.ts';
+import { paintStarFoes } from './art/stjernheim-foes.ts';
 import { paintCryptFoes } from './art/crypt-foes.ts';
-import { paintSky, paintFar, paintMid, paintFog } from './art/scenes.ts';
-import { heroFrames, heroCombatFrames, slashFrames, npcFrames, bonfireFrames, chestFrames, torchFrames, promptFrames, padPromptFrame, glow } from './art/sprites.ts';
+import { roadSheet } from './art/road-foes.ts';
+import { armFrames } from './art/arms.ts';
+import { hazardFrames } from './art/hazards.ts';
+import { packSheet } from './lib/pack.ts';
+import { singerSheet } from './art/singers.ts';
+import { townSheet } from './art/townsfolk.ts';
+import { paintSky, paintFog } from './art/scenes.ts';
+import { paintVale } from './art/scenery/vale.ts';
+import { shockFrames, slashFrames } from './art/blows.ts';
+import { bonfireFrames, chestFrames, torchFrames, promptFrames, padPromptFrame, glow } from './art/sprites.ts';
 import { tiles, facades, props } from './art/world.ts';
-import { skeletonFrames, crowFrames, guardianFrames, shockFrames, cryptTiles, adventureProps, relicIcons } from './art/adventure.ts';
+import { cryptTiles, adventureProps, relicIcons } from './art/adventure.ts';
+import { skeletonFrames, crowFrames, guardianFrames } from './art/bestiary.ts';
+import { npcFrames } from './art/folk.ts';
 import { A } from './art/aurelheim-palette.ts';
 import { paintAurelheimSky, paintAurelheimFar, paintAurelheimMid, paintAurelheimPalace } from './art/aurelheim-scenes.ts';
 import { portalFrames, aurelheimTiles, aurelheimProps } from './art/aurelheim-world.ts';
 import { swordsmanFrames, sentinelFrames, archerFrames, championFrames, aldricFrames, aurelheimFx } from './art/aurelheim-actors.ts';
 import { itemIcon, type RampName } from './art/items.ts';
 import { UI_ICONS, maskToPath, frameImage, faviconImage } from './art/icons.ts';
-import { heroLookSheet, LOOK_CELL } from './art/hero-look.ts';
+import { heroFrames, heroLookSheet, LOOK_CELL } from './art/hero-look.ts';
+import { HERO_H, HERO_W } from './art/wanderer.ts';
 import { paintCapeStall, STALL_H, STALL_W } from './art/cloakwright.ts';
 import { skillFxSprites } from './art/skill-fx.ts';
 import { growthFxSprites } from './art/growth-fx.ts';
@@ -49,6 +61,18 @@ import { treeFxSprites } from './art/tree-fx.ts';
 import { abilityFxSprites } from './art/ability-fx.ts';
 import { digSheet } from './art/dig.ts';
 import { itemSheet, SHEET_COLS } from './art/icons/index.ts';
+import { BEAM, MIST } from './art/scenery/air.ts';
+import type { Mural } from './art/scenery/crypt.ts';
+import { fit } from './art/scenery/fit.ts';
+import { altOf, CELL, MASS_COLS, MASSES } from './art/scenery/mass.ts';
+import { DELVE_SHINES } from './art/scenery/delves.ts';
+import { paintScenery, scenerySheets } from './art/scenery/painters.ts';
+import { fenNave } from './art/scenery/fen.ts';
+import { LANDS } from './art/scenery/lands.ts';
+import { shopSheet, type Flame } from './art/scenery/shops.ts';
+import { TOWNS } from './art/scenery/towns.ts';
+import { VEIN } from './art/scenery/veins.ts';
+import { works, type Prop } from './art/scenery/props.ts';
 import { CATALOGUE } from '../src/game/data/catalogue.ts';
 import { arsenal } from '../src/content/arsenal.ts';
 import { skillTree } from '../src/content/skills.ts';
@@ -60,6 +84,8 @@ mkdirSync(ART, { recursive: true });
 mkdirSync(GEN, { recursive: true });
 
 const t0 = Date.now();
+// The realms' scenery is painted by other hands while this one does the rest (T-170).
+const painting = paintScenery();
 const urls: Record<string, { url: string; w: number; h: number }> = {};
 let bytes = 0;
 
@@ -87,8 +113,7 @@ function strip(frames: Pixmap[]): Pixmap {
 
 // ── Parallax scene ────────────────────────────────────────────────────────
 const sky = paintSky();
-const { far, lights } = paintFar();
-const mid = paintMid();
+const { far, lights } = paintVale();
 const fog = paintFog();
 save('sky.png', sky);
 save('wordmark.png', paintWordmark());
@@ -106,9 +131,14 @@ save('stjernheim-props.png', paintStarProps());
 save('stjernheim-foes.png', paintStarFoes());
 save('sorenna.png', paintSorenna());
 save('crypt-foes.png', paintCryptFoes());
+const road = roadSheet();
+save('road-foes.png', road.img);
+const arms = packSheet({ ...armFrames(), ...hazardFrames() });
+save('arms.png', arms.img);
+save('townsfolk.png', townSheet());
+save('singers.png', singerSheet());
 save('far.png', far);
 save('far-lights.png', lights);
-save('mid.png', mid);
 save('fog.png', fog);
 
 // ── Sprite strips for CSS animation (the loading bonfire) ─────────────────
@@ -149,7 +179,7 @@ save('pad-prompt.png', padPromptFrame());
 // ── Game atlas (shelf-packed) ─────────────────────────────────────────────
 const sprites: Array<{ name: string; img: Pixmap }> = [];
 const add = (name: string, img: Pixmap) => sprites.push({ name, img });
-for (const [anim, frames] of Object.entries(hero)) frames.forEach((f, i) => add(`hero.${anim}.${i}`, f));
+for (const [key, f] of hero) add(key, f);
 for (const [who, frames] of Object.entries(npcFrames())) frames.forEach((f, i) => add(`npc.${who}.${i}`, f));
 fire.forEach((f, i) => add(`fire.${i}`, f));
 chests.forEach((f, i) => add(`chest.${i}`, f));
@@ -165,13 +195,12 @@ add('glow.fire', glow(52, P.fire3));
 add('glow.mystic', glow(22, P.mys4));
 
 // Combat: the wanderer's blade, the bestiary, the crypt.
-for (const [anim, frames] of Object.entries(heroCombatFrames())) frames.forEach((f, i) => add(`hero.${anim}.${i}`, f));
 slashFrames().forEach((f, i) => add(`fx.slash.${i}`, f));
 shockFrames().forEach((f, i) => add(`fx.shock.${i}`, f));
 const bestiary = { skel: skeletonFrames(), crow: crowFrames(), guard: guardianFrames() };
 for (const [who, anims] of Object.entries(bestiary))
   for (const [anim, frames] of Object.entries(anims)) if (anim !== 'run') frames.forEach((f, i) => add(`${who}.${anim}.${i}`, f));
-for (const [name, img] of Object.entries(cryptTiles())) add(`tile.${name}`, img);
+for (const [name, img] of Object.entries({ ...cryptTiles(), ...works() })) add(`tile.${name}`, img);
 for (const [name, frames] of Object.entries(adventureProps())) frames.forEach((f, i) => add(`prop.${name}.${i}`, f));
 const relicArt = relicIcons();
 for (const [id, img] of Object.entries(relicArt)) if (!Object.hasOwn(SEAL_RELICS,id)) add(`relic.${id}`, img);
@@ -243,7 +272,7 @@ function saveSeparate(name: string, img: Pixmap): { url: string; w: number; h: n
 const auSky = saveSeparate('aurelheim-sky.png', paintAurelheimSky());
 const auFar = saveSeparate('aurelheim-far.png', paintAurelheimFar());
 const auMid = saveSeparate('aurelheim-mid.png', paintAurelheimMid());
-const auPalace = saveSeparate('aurelheim-palace.png', paintAurelheimPalace());
+const auPalace = saveSeparate('aurelheim-palace.png', fit(paintAurelheimPalace()));
 
 const auSprites: Array<{ name: string; img: Pixmap }> = [];
 const addAu = (name: string, img: Pixmap) => auSprites.push({ name, img });
@@ -295,6 +324,56 @@ const itemIcons = itemSheet(CATALOGUE);
 const itemIconsMeta = saveSeparate('item-icons.png', itemIcons);
 const catalogueHash = createHash('sha1').update(CATALOGUE.map((it) => `${it.id}:${it.icon.t}`).join(',')).digest('hex').slice(0, 8);
 
+// ── The realms' scenery (T-170): the ground and masonry of every place, and the walls behind the rooms ──
+const painted = await painting;
+save('mid.png', painted('hill')[0].img);
+const [cryptWall] = painted('crypt');
+const { candles, beams } = cryptWall.extra as Omit<Mural, 'img'>;
+const [firstMass, ...otherMass] = scenerySheets.masses.map((id) => painted(id)[0].img);
+for (const m of otherMass) firstMass.blit(m, 0, 0);
+/** Shelves of props on one sheet, tallest first, and where each lies: `[x, y, w, h, feet from the left, feet from the bottom]`. */
+function shelve(list: readonly Prop[], w: number): { img: Pixmap; at: Record<string, number[]> } {
+  const order = [...list].sort((a, b) => b.img.h - a.img.h || b.img.w - a.img.w || (a.name < b.name ? -1 : 1));
+  const at: Record<string, number[]> = {};
+  let x = 0;
+  let y = 0;
+  let row = 0;
+  for (const p of order) {
+    if (x + p.img.w > w) { x = 0; y += row + 1; row = 0; }
+    at[p.name] = [x, y, p.img.w, p.img.h, Math.floor(p.img.w / 2) + (p.ax ?? 0), p.ay ?? 0];
+    x += p.img.w + 1;
+    row = Math.max(row, p.img.h);
+  }
+  const img = new Pixmap(w, y + row);
+  for (const p of order) img.blit(p.img, at[p.name][0], at[p.name][1]);
+  return { img, at };
+}
+const propSheet = shelve([...painted('houses'), ...TOWNS.flatMap((id) => painted(`town.${id}`)), ...painted('props')], 1024);
+const wallSheet = shelve(scenerySheets.walls.map((id) => painted(id)[0]), 1160);
+const shopRooms = shopSheet((id) => { const [p] = painted(`shop.${id}`); return { img: p.img, flames: p.extra as Flame[] }; });
+const { lamps, roses } = fenNave();
+// Seven lands to a sheet, so that each has colours enough of its own.
+const landSheets = [LANDS.slice(0, 7), LANDS.slice(7)].map((ids, i) => { const s = shelve([...ids].flatMap((id) => painted(`land.${id}`)), 1284); return { ...saveSeparate(`scenery-lands-${i + 1}.png`, fit(s.img)), at: s.at }; });
+const citySheet = shelve(painted('cities'), 964);
+const lifeSheet = shelve(painted('life'), 420);
+const starSheet = shelve(painted('star'), 272);
+const sunSheet = shelve(painted('sun'), 512);
+const scenery = {
+  cities: { ...saveSeparate('scenery-cities.png', fit(citySheet.img)), at: citySheet.at },
+  life: { ...saveSeparate('scenery-life.png', fit(lifeSheet.img)), at: lifeSheet.at },
+  star: { ...saveSeparate('scenery-star.png', fit(starSheet.img)), at: starSheet.at },
+  sun: { ...saveSeparate('scenery-sun.png', fit(sunSheet.img)), at: sunSheet.at },
+  lands: landSheets,
+  fen: { ...saveSeparate('scenery-fen.png', fit(painted('fen')[0].img)), lamps, roses },
+  shops: { ...saveSeparate('scenery-shops.png', fit(shopRooms.img)), at: shopRooms.at, flames: shopRooms.flames },
+  walls: { ...saveSeparate('scenery-walls.png', fit(wallSheet.img)), at: wallSheet.at, shines: DELVE_SHINES },
+  props: { ...saveSeparate('scenery-props.png', fit(propSheet.img)), at: propSheet.at },
+  mass: { ...saveSeparate('scenery-mass.png', fit(firstMass)), cell: CELL, cols: MASS_COLS, ids: MASSES.map((m) => m.id), vein: VEIN, alt: altOf() },
+  crypt: { ...saveSeparate('scenery-crypt.png', fit(cryptWall.img)), candles: candles.sort((a, b) => a[0] - b[0] || a[1] - b[1]), beams: beams.sort((a, b) => a[0] - b[0]) },
+  deep: saveSeparate('scenery-deep.png', fit(painted('deep')[0].img)),
+  air: { ...saveSeparate('scenery-air.png', painted('air')[0].img), beam: BEAM, mist: MIST },
+};
+
 // ── Tab icon: the bonfire as crisp SVG rectangles ─────────────────────────
 const fav = faviconImage();
 const svgRects: string[] = [];
@@ -345,7 +424,7 @@ writeFileSync(
 writeFileSync(
   join(GEN, 'hero-look.ts'),
   `${banner}export const HERO_LOOK = ${JSON.stringify(
-    { ...heroLookMeta, cell: LOOK_CELL, layers: heroLook.layers, frames: heroLook.frames },
+    { ...heroLookMeta, cell: LOOK_CELL, frameW: HERO_W, frameH: HERO_H, layers: heroLook.layers, frames: heroLook.frames },
     null,
     2,
   )} as const;\n`,
@@ -354,6 +433,15 @@ writeFileSync(
   join(GEN, 'dig.ts'),
   `${banner}export const DIG_ART = ${JSON.stringify({ ...digMeta, frames: dig.frames }, null, 2)} as const;\n`,
 );
+writeFileSync(
+  join(GEN, 'road-foes.ts'),
+  `${banner}/** The East Road's bestiary: [x, y, w, h, feet x, feet y] on the sheet. */\nexport const ROAD_FRAMES: Record<string, readonly [number, number, number, number, number, number]> = ${JSON.stringify(road.frames)};\n`,
+);
+writeFileSync(
+  join(GEN, 'arms.ts'),
+  `${banner}/** What the Colosseum's bosses throw and call up (T-151, T-173): [x, y, w, h, anchor x, anchor y] on the sheet. */\nexport const ARMS_FRAMES: Record<string, readonly [number, number, number, number, number, number]> = ${JSON.stringify(arms.frames)};\n`,
+);
+writeFileSync(join(GEN, 'scenery.ts'), `${banner}export const SCENERY = ${JSON.stringify(scenery)} as const;\n`);
 writeFileSync(
   join(GEN, 'item-icons.ts'),
   `${banner}/** The item icon sheet (T-065): cell i is CATALOGUE[i]; \`catalogue\` is a hash of the ids it was painted for. */\nexport const ITEM_ICONS = ${JSON.stringify({ ...itemIconsMeta, cell: 16, cols: SHEET_COLS, count: CATALOGUE.length, catalogue: catalogueHash })} as const;\n`,
