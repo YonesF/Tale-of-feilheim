@@ -1,7 +1,7 @@
 /**
  * The living title scene's weather (T-110): what moves in front of the land. Snow in three depths, soft rain,
- * tumbling autumn leaves, spring petals, summer fireflies, the brand's embers rising from the valley by the castle at
- * dusk and night, birds crossing the day sky and bats around the towers at dusk.
+ * tumbling autumn leaves, spring petals, summer fireflies, the brand's embers rising from the town at dusk
+ * and night, birds crossing the day sky and bats around the Guardian's helm at dusk.
  *
  * Every particle's place is a pure function of time and a seeded hash (fixed pools, nothing allocated per frame);
  * only the wind's drift is carried from frame to frame, so a change of wind never makes the flakes jump.
@@ -19,10 +19,7 @@ const wrap = (v: number, lo: number, span: number): number => lo + (((v - lo) % 
 export function drawWeather(f: Frame, env: Env): void {
   const ctx = f.ctx;
   windAcc += env.wind * f.dt * 24;
-  const m = ctx.getTransform();
-  const ox = m.e, oy = m.f, s = f.s;
-  const snapX = (x: number) => (Math.round(x * s + ox) - ox) / s;
-  const snapY = (y: number) => (Math.round(y * s + oy) - oy) / s;
+  const snapX = Math.round, snapY = Math.round;
   const night = 1 - smoothstep(0, 0.3, env.light);
   const now = f.now;
 
@@ -32,7 +29,7 @@ export function drawWeather(f: Frame, env: Env): void {
   }
 
   // Birds by day, bats at dusk: up in the sky, behind the falling things.
-  birds(ctx, env, now, snapX, snapY);
+  birds(ctx, f, env, now, snapX, snapY);
   bats(ctx, env, now, snapX, snapY);
   embers(ctx, f, env, night, now, snapX, snapY);
   fireflies(ctx, f, env, night, now, snapX, snapY);
@@ -51,9 +48,9 @@ type Snap = (v: number) => number;
 
 // ── Snow ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const N_SNOW = 320;
-const SNOW_V = [8, 14, 23];
-const SNOW_SIZE = [0.55, 1, 1.6];
+const N_SNOW = 620;
+const SNOW_V = [11, 19, 32];
+const SNOW_SIZE = [1, 1, 2];
 const SNOW_A = [0.5, 0.78, 0.95];
 const SNOW_DRIFT = [0.5, 1, 1.7];
 
@@ -66,9 +63,8 @@ function snowColour(env: Env): string {
 
 function snow(ctx: CanvasRenderingContext2D, f: Frame, env: Env, now: number, snapX: Snap, snapY: Snap): void {
   const amt = env.precip.amount;
-  const L = f.viewL - 10, span = f.viewR - f.viewL + 20, top = -10, ht = f.viewB + 20;
+  const L = f.viewL - 10, span = f.viewR - f.viewL + 20, top = f.viewT - 10, ht = f.viewB - f.viewT + 20;
   ctx.fillStyle = snowColour(env);
-  const px1 = 1 / f.s;
   for (let i = 0; i < N_SNOW; i++) {
     const h = hash(i, 201);
     if (h > amt) continue;
@@ -78,46 +74,43 @@ function snow(ctx: CanvasRenderingContext2D, f: Frame, env: Env, now: number, sn
     const sway = (2 + layer * 3) * Math.sin(now * (0.5 + 0.7 * hash(i, 204)) + 6.28 * hash(i, 205));
     const x = wrap(L + hash(i, 206) * span + windAcc * SNOW_DRIFT[layer]! + sway, L, span);
     ctx.globalAlpha = SNOW_A[layer]! * smoothstep(h, h + 0.08, amt);
-    const sz = Math.max(px1, Math.round(SNOW_SIZE[layer]! * f.s) / f.s);
+    const sz = SNOW_SIZE[layer]!;
     ctx.fillRect(snapX(x), snapY(y), sz, sz);
   }
 }
 
 function stillSnow(ctx: CanvasRenderingContext2D, f: Frame, env: Env, snapX: Snap, snapY: Snap): void {
   ctx.fillStyle = snowColour(env);
-  const n = Math.round(60 * env.precip.amount);
+  const n = Math.round(140 * env.precip.amount);
   for (let i = 0; i < n; i++) {
     const layer = i % 3;
     ctx.globalAlpha = SNOW_A[layer]!;
-    const sz = Math.max(1 / f.s, Math.round(SNOW_SIZE[layer]! * f.s) / f.s);
-    ctx.fillRect(snapX(f.viewL + hash(i, 206) * (f.viewR - f.viewL)), snapY(hash(i, 203) * f.viewB), sz, sz);
+    const sz = SNOW_SIZE[layer]!;
+    ctx.fillRect(snapX(f.viewL + hash(i, 206) * (f.viewR - f.viewL)), snapY(f.viewT + hash(i, 203) * (f.viewB - f.viewT)), sz, sz);
   }
   ctx.globalAlpha = 1;
 }
 
 // ── Rain ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const N_RAIN = 170;
+const N_RAIN = 300;
 function rain(ctx: CanvasRenderingContext2D, f: Frame, env: Env, now: number): void {
   const amt = env.precip.amount;
-  const L = f.viewL - 20, span = f.viewR - f.viewL + 40, ht = f.viewB + 30;
+  const L = f.viewL - 20, span = f.viewR - f.viewL + 40, ht = f.viewB - f.viewT + 30;
   const slant = 0.12 + env.wind * 0.3;
   const lit = 120 + 90 * env.light;
   for (let layer = 0; layer < 2; layer++) {
-    ctx.strokeStyle = `rgba(${Math.round(lit + 10)},${Math.round(lit + 22)},${Math.round(lit + 50)},${(layer ? 0.42 : 0.26) * Math.min(1, amt * 1.5)})`;
-    ctx.lineWidth = (layer ? 1.6 : 1) / f.s;
-    ctx.beginPath();
+    ctx.fillStyle = `rgba(${Math.round(lit + 10)},${Math.round(lit + 22)},${Math.round(lit + 50)},${(layer ? 0.42 : 0.26) * Math.min(1, amt * 1.5)})`;
     for (let i = layer; i < N_RAIN; i += 2) {
       const h = hash(i, 211);
       if (h > amt) continue;
       const v = (layer ? 300 : 210) * (0.85 + 0.3 * hash(i, 212));
       const len = layer ? 9 : 6;
-      const y = -10 + fract(hash(i, 213) + (now * v) / ht) * ht;
+      const y = f.viewT - 10 + fract(hash(i, 213) + (now * v) / ht) * ht;
       const x = wrap(L + hash(i, 214) * span + windAcc * 3 + y * slant, L, span);
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - slant * len, y - len);
+      // Each drop is a few whole pixels in a leaning column.
+      for (let k = 0; k < len; k += 3) ctx.fillRect(Math.round(x - slant * k), Math.round(y - k), 1, 3);
     }
-    ctx.stroke();
   }
 }
 
@@ -125,14 +118,14 @@ function rain(ctx: CanvasRenderingContext2D, f: Frame, env: Env, now: number): v
 
 const LEAF_COLS = ['#b5341f', '#d9622a', '#eba23a', '#8c3622', '#c9862c', '#a4481c'];
 const PETAL_COLS = ['#f6bccd', '#ffe6ef', '#ffffff', '#eaa2bd'];
-const N_LEAF = 46, N_PETAL = 80;
+const N_LEAF = 74, N_PETAL = 130;
 
 function tumblers(
   ctx: CanvasRenderingContext2D, f: Frame, env: Env, now: number, snapX: Snap, snapY: Snap,
   n: number, seed: number, cols: readonly string[], vFall: number, swayAmp: number, drift: number, size: number,
 ): void {
   const amt = env.precip.amount;
-  const L = f.viewL - 16, span = f.viewR - f.viewL + 32, ht = f.viewB + 24;
+  const L = f.viewL - 16, span = f.viewR - f.viewL + 32, ht = f.viewB - f.viewT + 24;
   const dim = 0.45 + 0.55 * Math.max(env.light, env.warmth * 0.8);
   for (let i = 0; i < n; i++) {
     const h = hash(i, seed);
@@ -140,14 +133,14 @@ function tumblers(
     const near = hash(i, seed + 1) > 0.6;
     const v = vFall * (0.7 + 0.6 * hash(i, seed + 2)) * (near ? 1.4 : 1);
     const ph = 6.28 * hash(i, seed + 3);
-    const y = -12 + fract(hash(i, seed + 4) + (now * v) / ht) * ht;
+    const y = f.viewT - 12 + fract(hash(i, seed + 4) + (now * v) / ht) * ht;
     const sway = swayAmp * Math.sin(now * (0.6 + 0.5 * hash(i, seed + 5)) + ph);
     const x = wrap(L + hash(i, seed + 6) * span + windAcc * drift * (near ? 1.5 : 1) + sway + now * 3, L, span);
     // Tumbling: the leaf turns edge-on and back.
     const turn = Math.abs(Math.cos(now * (1.6 + 2 * hash(i, seed + 7)) + ph));
     const sz = (near ? size * 1.5 : size);
-    const w = Math.max(1 / f.s, Math.round(sz * (0.35 + 0.65 * turn) * f.s) / f.s);
-    const hh = Math.max(1 / f.s, Math.round(sz * 0.6 * f.s) / f.s);
+    const w = Math.max(1, Math.round(sz * (0.35 + 0.65 * turn)));
+    const hh = Math.max(1, Math.round(sz * 0.6));
     const ci = i % cols.length;
     ctx.fillStyle = cols[ci]!;
     ctx.globalAlpha = smoothstep(h, h + 0.08, amt) * dim * (near ? 1 : 0.8);
@@ -157,7 +150,7 @@ function tumblers(
     if (near) {
       ctx.fillStyle = cols[(ci + 1) % cols.length]!;
       const flip = Math.sin(now * 2.3 + ph) > 0 ? 1 : -1;
-      ctx.fillRect(X + (flip > 0 ? w * 0.5 : 0), Y + hh - 0.5 / f.s, w * 0.5, Math.max(1 / f.s, hh * 0.6));
+      ctx.fillRect(X + (flip > 0 ? w >> 1 : 0), Y + hh, Math.max(1, w >> 1), 1);
     }
   }
 }
@@ -178,7 +171,7 @@ function fireflies(ctx: CanvasRenderingContext2D, f: Frame, env: Env, night: num
   if (amt < 0.02) return;
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < N_FLY; i++) {
-    const hx = 150 + hash(i, 241) * 340, hy = 176 + hash(i, 242) * 78;
+    const hx = -330 + hash(i, 241) * 480, hy = 270 + hash(i, 242) * 84;
     if (hx < f.viewL - 10 || hx > f.viewR + 10) continue;
     const r = 0.6 + 0.8 * hash(i, 243);
     const x = hx + 10 * Math.sin(now * 0.31 * r + 6.28 * hash(i, 244)) + 4 * Math.sin(now * 0.83 + i);
@@ -208,15 +201,14 @@ function embers(ctx: CanvasRenderingContext2D, f: Frame, env: Env, night: number
   const amt = clamp01(night * 0.75 + env.warmth * 0.7) * season * (1 - wet);
   if (amt < 0.02) return;
   ctx.globalCompositeOperation = 'lighter';
-  const px1 = 1 / f.s;
   for (let i = 0; i < N_EMBER; i++) {
     if (hash(i, 251) > amt) continue;
     const P = 4 + 3 * hash(i, 252);
     const cyc = now / P + hash(i, 253);
     const n = Math.floor(cyc);
     const age = cyc - n;
-    const x0 = 300 + hash(n * 61 + i, 254) * 170;
-    const y0 = 150 + hash(n * 61 + i, 255) * 50;
+    const x0 = -150 + hash(n * 61 + i, 254) * 290;
+    const y0 = 268 + hash(n * 61 + i, 255) * 60;
     const rise = (7 + 8 * hash(i, 256)) * age * P;
     const x = x0 + 6 * Math.sin(now * (0.8 + hash(i, 257)) + i) + windAcc * 0.25 + age * P * 1.5;
     const y = y0 - rise;
@@ -227,7 +219,7 @@ function embers(ctx: CanvasRenderingContext2D, f: Frame, env: Env, night: number
     ctx.globalAlpha = a * 0.18;
     ctx.fillRect(X - 1, Y - 1, 3, 3);
     ctx.globalAlpha = a;
-    const sz = i % 4 === 0 ? 1 : Math.max(px1, Math.round(0.6 * f.s) / f.s);
+    const sz = 1;
     ctx.fillRect(X, Y, sz, sz);
   }
   ctx.globalCompositeOperation = 'source-over';
@@ -248,7 +240,7 @@ function flapper(ctx: CanvasRenderingContext2D, X: number, Y: number, up: boolea
   }
 }
 
-function birds(ctx: CanvasRenderingContext2D, env: Env, now: number, snapX: Snap, snapY: Snap): void {
+function birds(ctx: CanvasRenderingContext2D, f: Frame, env: Env, now: number, snapX: Snap, snapY: Snap): void {
   const day = smoothstep(0.35, 0.8, env.light) * (1 - 0.7 * (env.precip.kind === 'rain' ? env.precip.amount : 0));
   if (day < 0.02) return;
   const SLOT = 30;
@@ -259,9 +251,9 @@ function birds(ctx: CanvasRenderingContext2D, env: Env, now: number, snapX: Snap
   if (age < 0 || age > DUR) return;
   const dir = hash(slot, 263) < 0.5 ? 1 : -1;
   const n = 3 + Math.floor(hash(slot, 264) * 5);
-  const y0 = 46 + hash(slot, 265) * 60;
-  const x0 = dir > 0 ? 120 : 500;
-  const v = (380 / DUR) * dir;
+  const y0 = 54 + hash(slot, 265) * 90;
+  const x0 = dir > 0 ? f.viewL - 10 : f.viewR + 10;
+  const v = ((f.viewR - f.viewL + 60) / DUR) * dir;
   ctx.fillStyle = env.warmth > 0.4 ? '#1a0f18' : '#262a38';
   ctx.globalAlpha = 0.85 * day * Math.min(1, age, DUR - age);
   for (let j = 0; j < n; j++) {
@@ -273,7 +265,7 @@ function birds(ctx: CanvasRenderingContext2D, env: Env, now: number, snapX: Snap
   ctx.globalAlpha = 1;
 }
 
-const N_BAT = 6;
+const N_BAT = 9;
 function bats(ctx: CanvasRenderingContext2D, env: Env, now: number, snapX: Snap, snapY: Snap): void {
   const amt = smoothstep(0.62, 0.76, env.day) * (1 - smoothstep(0.9, 0.98, env.day)) * (1 - env.weights.winter) * (1 - env.precip.amount * 0.6);
   if (amt < 0.02) return;
@@ -281,8 +273,8 @@ function bats(ctx: CanvasRenderingContext2D, env: Env, now: number, snapX: Snap,
   for (let i = 0; i < N_BAT; i++) {
     if (hash(i, 271) > amt) continue;
     const r = 0.7 + 0.6 * hash(i, 272);
-    const x = 382 + 46 * Math.sin(now * 0.37 * r + 6.28 * hash(i, 273)) + 14 * Math.sin(now * 1.9 * r + i);
-    const y = 92 + 22 * Math.sin(now * 0.53 * r + 6.28 * hash(i, 274)) + 7 * Math.sin(now * 2.7 + i * 2);
+    const x = -4 + 92 * Math.sin(now * 0.37 * r + 6.28 * hash(i, 273)) + 14 * Math.sin(now * 1.9 * r + i);
+    const y = 66 + 40 * Math.sin(now * 0.53 * r + 6.28 * hash(i, 274)) + 7 * Math.sin(now * 2.7 + i * 2);
     ctx.globalAlpha = Math.min(1, amt * 1.4);
     flapper(ctx, snapX(x), snapY(y), Math.sin(now * 17 * r + i) > 0, true);
   }
