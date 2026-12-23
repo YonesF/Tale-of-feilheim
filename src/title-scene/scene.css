@@ -1,9 +1,13 @@
-/* The living title scene (T-110, T-167): a small canvas shown enlarged by whole device pixels, over the painted
-   backdrop. Its size is set by scene.ts, which also gives the title its native pixel, --dot. */
+/* The living title scene (T-110, T-167, T-168): a stack of small canvases shown enlarged by whole device pixels, over
+   the painted backdrop. planes.ts sizes and slides them; scene.ts gives the title its native pixel, --dot. */
 .title-scene > .ts-canvas {
   position: absolute;
   top: 0;
   left: 0;
   max-width: none;
   image-rendering: pixelated;
+  will-change: transform;
 }
+.title-scene > .ts-canvas[hidden] { display: none; }
+/* Painted at the screen's own resolution, so it may glide between two device pixels. */
+.title-scene > .ts-fine { image-rendering: auto; }
