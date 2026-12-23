@@ -8,9 +8,9 @@ import { h01, vnoise } from './land-util.ts';
 export const M = {
   EMPTY: 0, ROCK: 1, CLIFF: 2, STONE: 3, ROOF: 4, WINDOW: 5, WOOD: 6, PINE: 7, LEAF: 8, GRASS: 9, DIRT: 10,
   STEEL: 11, CAPE: 12, BANNER: 13, GATE: 14, GOLD: 15, BRANCH: 16, SNOW: 17, PLUME: 18, LEATHER: 19, ICE: 20,
-  WATER: 21, MOSS: 22, FAR: 23, BLOSSOM: 24, FLOWER: 25,
+  WATER: 21, MOSS: 22, FAR: 23, BLOSSOM: 24, FLOWER: 25, EMBER: 26, IRON: 27, HORN: 28, BRONZE: 29, PLASTER: 30,
 } as const;
-export const MAT_COUNT = 26;
+export const MAT_COUNT = 31;
 
 /** Edge flags: the neighbour on that side is farther back (or empty). */
 export const EL = 1, ER = 2, ET = 4, EB = 8, ETZ = 16;
@@ -32,9 +32,11 @@ export interface Sheet {
   rim: number;
   /** How much the light's shading flattens out (far layers read as soft silhouettes), 0..1. */
   flat: number;
+  /** How far apart in depth two neighbours must lie to count as an edge: 0 for painted layers, more for sculpted ones. */
+  ztol: number;
   mat: Uint8Array;
-  /** Normal: high nibble x, low nibble y, each 0..15 for -1..1. */
-  nrm: Uint8Array;
+  /** Normal: 7 bits x, 7 bits y, each 0..127 for -1..1. */
+  nrm: Uint16Array;
   /** Brightness offset (crevices, brick joints, texture), -128..127 ≈ -1..1 of the light range. */
   tex: Int8Array;
   /** Snow key: lower catches snow sooner. */
@@ -49,25 +51,27 @@ export interface Sheet {
   z: Uint8Array;
   /** A stable random byte per pixel (for leaves, flowers). */
   rnd: Uint8Array;
+  /** How much of the ember's light reaches the pixel, 0..255 (shadowed and facing it, baked). */
+  emb: Uint8Array;
 }
 
-export function makeSheet(name: string, x0: number, y0: number, w: number, h: number, depth: number, opts: Partial<Pick<Sheet, 'hazeTo' | 'snowBase' | 'rim' | 'flat'>> = {}): Sheet {
+export function makeSheet(name: string, x0: number, y0: number, w: number, h: number, depth: number, opts: Partial<Pick<Sheet, 'hazeTo' | 'snowBase' | 'rim' | 'flat' | 'ztol'>> = {}): Sheet {
   const n = w * h;
   return {
     name, x0, y0, w, h, depth,
-    hazeTo: opts.hazeTo ?? 'air', snowBase: opts.snowBase ?? 0, rim: opts.rim ?? 1, flat: opts.flat ?? 0,
-    mat: new Uint8Array(n), nrm: new Uint8Array(n), tex: new Int8Array(n), sk: new Uint8Array(n).fill(255),
-    vr: new Uint8Array(n), under: new Uint8Array(n), hz: new Uint8Array(n), edge: new Uint8Array(n), z: new Uint8Array(n), rnd: new Uint8Array(n),
+    hazeTo: opts.hazeTo ?? 'air', snowBase: opts.snowBase ?? 0, rim: opts.rim ?? 1, flat: opts.flat ?? 0, ztol: opts.ztol ?? 0,
+    mat: new Uint8Array(n), nrm: new Uint16Array(n), tex: new Int8Array(n), sk: new Uint8Array(n).fill(255),
+    vr: new Uint8Array(n), under: new Uint8Array(n), hz: new Uint8Array(n), edge: new Uint8Array(n), z: new Uint8Array(n), rnd: new Uint8Array(n), emb: new Uint8Array(n),
   };
 }
 
 const q = (v: number): number => {
-  const r = Math.round((v + 1) * 7.5);
-  return r < 0 ? 0 : r > 15 ? 15 : r;
+  const r = Math.round((v + 1) * 63.5);
+  return r < 0 ? 0 : r > 127 ? 127 : r;
 };
-export const encN = (nx: number, ny: number): number => (q(nx) << 4) | q(ny);
-export const decNx = (n: number): number => (n >> 4) / 7.5 - 1;
-export const decNy = (n: number): number => (n & 15) / 7.5 - 1;
+export const encN = (nx: number, ny: number): number => (q(nx) << 7) | q(ny);
+export const decNx = (n: number): number => (n >> 7) / 63.5 - 1;
+export const decNy = (n: number): number => (n & 127) / 63.5 - 1;
 
 /** Paint one pixel (world coordinates) if it is at or in front of what is there. */
 export function put(s: Sheet, x: number, y: number, mat: number, z: number, nx: number, ny: number, tex = 0, vr = 0): void {
@@ -192,7 +196,7 @@ function ledgeSnow(s: Sheet, x: number, y: number, ny: number, wx: number, wy: n
  * upward faces and the ground, never on walls. `bias(x, y)` lowers the key (more snow), e.g. with altitude.
  */
 export function finish(s: Sheet, hz: (x: number, y: number) => number, bias: (x: number, y: number) => number = () => 0, seed = 7): void {
-  const { w, h, mat, z, edge, sk, nrm } = s;
+  const { w, h, mat, z, edge, sk, nrm, ztol } = s;
   // Open sky: empty pixels reachable from the top or the sides. Holes (under arches, between piers) are not sky.
   const sky = new Uint8Array(w * h);
   const stack = new Int32Array(w * h);
@@ -221,13 +225,13 @@ export function finish(s: Sheet, hz: (x: number, y: number) => number, bias: (x:
       if (y > 0 && sky[i - w]) e |= ET;
       if (y < h - 1 && sky[i + w]) e |= EB;
       // Snow settles on any top that something lower lies behind.
-      if (y === 0 || !mat[i - w] || z[i - w] < zi) e |= ETZ;
+      if (y === 0 || !mat[i - w] || z[i - w] + ztol < zi) e |= ETZ;
       edge[i] = e;
       // A contact shadow where a nearer part overlaps this one, so parts read apart.
       let occ = 0;
-      if (x > 0 && mat[i - 1] && z[i - 1] > zi) occ++;
-      if (x < w - 1 && mat[i + 1] && z[i + 1] > zi) occ++;
-      if (y > 0 && mat[i - w] && z[i - w] > zi) occ += 2;
+      if (x > 0 && mat[i - 1] && z[i - 1] > zi + ztol) occ++;
+      if (x < w - 1 && mat[i + 1] && z[i + 1] > zi + ztol) occ++;
+      if (y > 0 && mat[i - w] && z[i - w] > zi + ztol) occ += 2;
       if (occ) s.tex[i] = Math.max(-128, s.tex[i] - 10 * Math.min(3, occ));
     }
   for (let y = 0; y < h; y++)
