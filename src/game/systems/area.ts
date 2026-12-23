@@ -11,6 +11,7 @@ import type { Lighting } from '../engine/light.ts';
 import { BLADE } from '../data/player.ts';
 import { overlap, type Box } from '../combat/types.ts';
 import type { AreaDef, EntityDef } from '../world/types.ts';
+import { layStone } from '../world/scenery.ts';
 import type { PlayerAttack } from './player.ts';
 import type { Save } from './save.ts';
 import type { Sfx } from '../../scripts/sound.ts';
@@ -292,7 +293,7 @@ export class AreaGrid {
   }
 
   /** Draws visible dynamic tiles ('I', 'X', 't') in dyn order. */
-  drawDynamicTiles(r: Renderer, area: AreaDef, camX: number, camY: number, time: number, reduced: boolean): void {
+  drawDynamicTiles(r: Renderer, area: AreaDef, camX: number, camY: number, time: number, reduced: boolean, stone?: HTMLImageElement): void {
     const T = this.tileSize;
     const w = r.w;
     for (const d of this.dyn) {
@@ -301,6 +302,14 @@ export class AreaGrid {
       const y = d.r * T - camY;
       const q = (d.r & 1) * 2 + (d.c & 1);
       if (d.ch === 'I') {
+        if (stone) {
+          // The wall that is not there is laid in the same stone as the walls that are (T-170).
+          const seen = area.id === 'kingdom' ? this.illusoryFound : this.seenThrough;
+          r.ctx.globalAlpha = seen ? 0.45 : 1;
+          layStone(r.ctx, stone, area, d.c, d.r, x, y);
+          r.ctx.globalAlpha = 1;
+          continue;
+        }
         r.draw(
           this.tileArtAbove(area, d.c, d.r) ? `tile.crypt-floor-${(d.c * 7 + d.r * 3) % 3}` : `tile.crypt-wall-2-${q}`,
           x,
