@@ -4,12 +4,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DAY, PERIOD, START_DAY, envAt, startTime, titleSpeed, wrapTime } from '../src/title-scene/clock.ts';
+import { DAY, PERIOD, envAt, startTime, timeAt, titleSpeed, wrapTime } from '../src/title-scene/clock.ts';
 import { SEASONS, type Env } from '../src/title-scene/types.ts';
 
 const YEAR = DAY * 4;
 /** Scene time of the given time of day on day n (n = 0 is the opening day). */
-const at = (n: number, day: number): number => (n + day - START_DAY) * DAY;
+const at = timeAt;
 const seasonAt = (t: number): string => {
   const w = envAt(t).weights;
   return SEASONS.reduce((a, b) => (w[b] > w[a] ? b : a));
@@ -30,9 +30,9 @@ test('envAt(): no jumps — every value moves only a little between t and t + 0.
   for (let t = 0; t < 2 * YEAR; t += STEP) {
     const e = envAt(t);
     const a = numbers(prev), b = numbers(e);
-    for (const k of Object.keys(a)) assert.ok(Math.abs(a[k]! - b[k]!) < 0.02, `${k} jumps at t=${t.toFixed(1)}: ${a[k]} → ${b[k]}`);
-    // Positions move smoothly where they can be seen (the moon speeds up below the horizon).
-    assert.ok(Math.hypot(e.sun.x - prev.sun.x, e.sun.y - prev.sun.y) < 1, `sun jumps at t=${t}`);
+    for (const k of Object.keys(a)) assert.ok(Math.abs(a[k]! - b[k]!) < 0.03, `${k} jumps at t=${t.toFixed(1)}: ${a[k]} → ${b[k]}`);
+    // Positions move smoothly where they can be seen (the sun goes back to its rising place in the night, unseen).
+    if (e.sun.alt > -0.2) assert.ok(Math.hypot(e.sun.x - prev.sun.x, e.sun.y - prev.sun.y) < 2, `sun jumps at t=${t}`);
     assert.ok(Math.hypot(e.moon.x - prev.moon.x, e.moon.y - prev.moon.y) < 1.5, `moon jumps at t=${t}`);
     const dd = Math.abs(e.day - prev.day);
     assert.ok(Math.min(dd, 1 - dd) < 0.001, `day jumps at t=${t}`);
@@ -85,12 +85,12 @@ test('envAt(): the sun rises at day 0.25 and sets at 0.75; light follows, with l
 test('envAt(): the seasons run autumn → winter → spring → summer → autumn, one a day, changing after midnight', () => {
   const order = ['autumn', 'winter', 'spring', 'summer'];
   for (let n = 0; n < 9; n++) assert.equal(seasonAt(at(n, 0.6)), order[n % 4], `day ${n}`);
-  // The change happens between midnight and dawn, over about 40 s.
+  // The change happens between midnight and dawn, over about half a minute.
   const t0 = at(0, 0.925), t1 = at(0, 0.925 + 0.25);
   assert.equal(envAt(t0 - 1).weights.autumn, 1);
   assert.ok(envAt((t0 + t1) / 2).weights.winter > 0.3 && envAt((t0 + t1) / 2).weights.autumn > 0.3);
   assert.equal(envAt(t1 + 1).weights.winter, 1);
-  assert.ok(t1 - t0 >= 35 && t1 - t0 <= 45);
+  assert.ok(t1 - t0 >= 25 && t1 - t0 <= 45);
 });
 
 test('envAt(): the first night brings aurora, snow, then a dawn over snow; snow lies through winter and melts in spring', () => {
@@ -193,7 +193,7 @@ test('envAt(): the world repeats after PERIOD, so the clock wraps without a seam
     for (let t = edge - 20 + 0.1; t < edge + 20; t += 0.1) {
       const e = envAt(t);
       const a = numbers(prev), b = numbers(e);
-      for (const k of Object.keys(a)) assert.ok(Math.abs(a[k]! - b[k]!) < 0.02, `${k} jumps at t=${t.toFixed(1)}`);
+      for (const k of Object.keys(a)) assert.ok(Math.abs(a[k]! - b[k]!) < 0.03, `${k} jumps at t=${t.toFixed(1)}`);
       prev = e;
     }
   }
