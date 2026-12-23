@@ -27,19 +27,19 @@ export class Lighting {
       for (let x = 0; x < r * 2; x++) {
         const d = Math.hypot(x + 0.5 - r, y + 0.5 - r) / r;
         if (d >= 1) continue;
-        // Smooth falloff, then quantised to five bands with a 4x4 ordered dither.
+        // Smooth falloff in fourteen bands: close enough that no edge shows, with a breath of dither where two meet (T-170).
         const v = 1 - Math.max(0, (d - 0.25) / 0.75);
         const k = v * v * (3 - 2 * v);
-        const level = Math.min(4, Math.floor(k * 4 + (BAYER4[(y & 3) * 4 + (x & 3)] + 0.5) / 16));
-        img.data[(y * r * 2 + x) * 4 + 3] = level * 63;
+        const level = Math.min(14, Math.floor(k * 14 + (BAYER4[(y & 3) * 4 + (x & 3)] + 0.5) / 16));
+        img.data[(y * r * 2 + x) * 4 + 3] = level * 18;
       }
     g.putImageData(img, 0, 0);
     this.discs.set(r, c);
     return c;
   }
 
-  /** Starts a frame: everything dark at `alpha`. */
-  begin(w: number, h: number, alpha: number): void {
+  /** Starts a frame: everything dark at `alpha`, in the shade the place's own night has (`r, g, b`). */
+  begin(w: number, h: number, alpha: number, shade = '4, 5, 9'): void {
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
@@ -48,7 +48,7 @@ export class Lighting {
     g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
     g.clearRect(0, 0, w, h);
-    g.fillStyle = `rgba(4, 5, 9, ${alpha})`;
+    g.fillStyle = `rgba(${shade}, ${alpha})`;
     g.fillRect(0, 0, w, h);
     g.globalCompositeOperation = 'destination-out';
   }
