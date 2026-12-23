@@ -3,6 +3,7 @@
  * wall and the old masonry behind a ruin. Painted once into canvases, in code; no DOM at import.
  */
 import { delve, type DelveId } from '../data/delves.ts';
+import { drawFixture, picture } from './fixtures.ts';
 
 type Ctx = CanvasRenderingContext2D;
 const W = 480;
@@ -140,9 +141,10 @@ function mouth(id: DelveId): HTMLCanvasElement {
 }
 
 /** Draws `delve.mouth` or `delve.crack` with its feet at (x, y). `id` is the delve behind it. */
-export function drawDelveDoor(g: Ctx, sprite: string, id: DelveId, x: number, y: number, t: number): void {
+export function drawDelveDoor(g: Ctx, sprite: string, id: DelveId, x: number, y: number, t: number, carved?: HTMLImageElement): void {
   const hue = delve(id).hue;
   if (sprite === 'delve.mouth') {
+    if (carved && picture(`mouth.${id}`)) { drawFixture(g, carved, `mouth.${id}`, x, y + 1); return; }
     g.drawImage(mouth(id), Math.round(x - 48), Math.round(y - 86));
     return;
   }
