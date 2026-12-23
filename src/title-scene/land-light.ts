@@ -58,11 +58,11 @@ export function sunWeight(sunK: number, moonK: number): number {
 /**
  * The unit direction toward a light at native x with altitude alt: low lights come from behind the land (rimming
  * the silhouettes), high ones light the faces. Even a high sun lights one side of things more than the other, so
- * forms read; the side turns over smoothly as the light passes x = 330 (within ±10 native px).
+ * forms read; the side turns over smoothly as the light passes TURN_X (within ±10 native px).
  */
 export function keyDir(x: number, altitude: number): [number, number, number] {
   const alt = clamp(altitude, 0, 1);
-  const side = clamp((x - 330) / 160, -1, 1);
+  const side = clamp((x - TURN_X) / 160, -1, 1);
   const turn = smoothstep(-KEY_TURN, KEY_TURN, side) * 2 - 1;
   const kx = turn * Math.max(0.45, Math.abs(side)) * (1 - alt * 0.35);
   const ky = -(0.25 + alt * 0.75);
@@ -70,6 +70,8 @@ export function keyDir(x: number, altitude: number): [number, number, number] {
   const n = Math.hypot(kx, ky, kz) || 1;
   return [kx / n, ky / n, kz / n];
 }
+/** The native x at which the key light's side turns over: a little left of the Guardian's axis. */
+const TURN_X = -22;
 /** Half the window (in side units, 160 px each) over which the key light's side turns over. */
 const KEY_TURN = 0.065;
 
@@ -148,7 +150,12 @@ const ALB: readonly (readonly [Alb, Alb, Alb, Alb])[] = (() => {
   set(M.BRANCH, vary([0.3, 0.24, 0.24], 0.08));
   set(M.DIRT, vary([0.36, 0.27, 0.21], 0.08));
   set(M.STEEL, vary([0.5, 0.53, 0.62], 0.04));
-  set(M.CAPE, vary([0.78, 0.1, 0.1], 0.05));
+  set(M.CAPE, vary([0.52, 0.1, 0.13], 0.08));
+  set(M.EMBER, vary([1, 0.6, 0.3], 0));
+  set(M.PLASTER, vary([0.62, 0.52, 0.42], 0.1, 0.02));
+  set(M.IRON, vary([0.36, 0.37, 0.48], 0.07, 0.012));
+  set(M.HORN, vary([0.78, 0.7, 0.58], 0.06, 0.01));
+  set(M.BRONZE, vary([0.66, 0.47, 0.27], 0.08, 0.015));
   set(M.BANNER, vary([0.72, 0.09, 0.12], 0.05));
   set(M.GOLD, vary([0.9, 0.68, 0.28], 0.05));
   set(M.SNOW, vary([0.9, 0.93, 1.0], 0.02));
@@ -192,7 +199,7 @@ export function albedo(m: number, v: number, w: Readonly<Record<SeasonId, number
 }
 
 /** Lit levels per ramp, and haze bands. */
-export const LEVELS = 7;
+export const LEVELS = 9;
 export const BANDS = 7;
 const DMIN = -0.45, DMAX = 1.05;
 const RIMS = 3;
@@ -235,8 +242,14 @@ function used(s: Sheet): Uint8Array {
   return u;
 }
 
-const HOT_WIN: readonly RGB[] = [[0.85, 0.36, 0.14], [0.85, 0.36, 0.14], [1.0, 0.62, 0.24], [1.0, 0.62, 0.24], [1.0, 0.86, 0.5], [1.0, 0.86, 0.5], [1.0, 0.86, 0.5]];
-const HOT_GATE: readonly RGB[] = [[0.8, 0.32, 0.12], [0.8, 0.32, 0.12], [0.8, 0.32, 0.12], [1.0, 0.64, 0.26], [1.0, 0.64, 0.26], [1.0, 0.9, 0.6], [1.0, 0.9, 0.6]];
+const HOT_WIN: readonly RGB[] = [
+  [0.62, 0.2, 0.1], [0.85, 0.36, 0.14], [0.85, 0.36, 0.14], [1.0, 0.62, 0.24], [1.0, 0.62, 0.24], [1.0, 0.74, 0.36], [1.0, 0.86, 0.5], [1.0, 0.86, 0.5], [1.0, 0.95, 0.72],
+];
+const HOT_GATE: readonly RGB[] = [[0.8, 0.32, 0.12], [0.8, 0.32, 0.12], [0.8, 0.32, 0.12], [1.0, 0.64, 0.26], [1.0, 0.64, 0.26], [1.0, 0.64, 0.26], [1.0, 0.9, 0.6], [1.0, 0.9, 0.6], [1.0, 0.9, 0.6]];
+/** The ember, from dead coal to its white heart: its own light, the same at every hour. */
+const HOT_EMBER: readonly RGB[] = [
+  [0.16, 0.05, 0.06], [0.32, 0.07, 0.06], [0.55, 0.12, 0.06], [0.8, 0.22, 0.07], [0.96, 0.4, 0.1], [1.0, 0.58, 0.16], [1.0, 0.76, 0.32], [1.0, 0.9, 0.58], [1.0, 0.98, 0.86],
+];
 const t1 = (c: number): number => (c / (1 + c * 0.22)) * 1.18;
 const pk = (r: number, g: number, b: number): number =>
   ((255 << 24) | (Math.round(clamp(b) * 255) << 16) | (Math.round(clamp(g) * 255) << 8) | Math.round(clamp(r) * 255)) >>> 0;
@@ -245,7 +258,7 @@ const pk = (r: number, g: number, b: number): number =>
 export function buildPalette(s: Sheet, L: Light, out?: Palette): Palette {
   const p: Palette = out ?? {
     ramp: new Uint32Array(MAT_COUNT * 4 * BANDS * LEVELS), rim: new Uint32Array(MAT_COUNT * 4 * BANDS * RIMS),
-    dl: new Float32Array(256), rimBy: new Uint8Array(16), snowT: 0, leafT: 0, blossomT: 0, flowerT: 0, texK: 1,
+    dl: new Float32Array(16384), rimBy: new Uint8Array(16), snowT: 0, leafT: 0, blossomT: 0, flowerT: 0, texK: 1,
   };
   const [hr, hg, hb] = s.hazeTo === 'air' ? L.haze : L.dark;
   const u = used(s);
@@ -276,6 +289,7 @@ export function buildPalette(s: Sheet, L: Light, out?: Palette): Palette {
           let r = A[0] * lit[li], g = A[1] * lit[li + 1], bl = A[2] * lit[li + 2];
           if (on > 0) { const h = hot[k]; r += (h[0] - r) * on; g += (h[1] - g) * on; bl += (h[2] - bl) * on; }
           r = t1(r); g = t1(g); bl = t1(bl);
+          if (m === M.EMBER) [r, g, bl] = HOT_EMBER[k]!;
           p.ramp[base * LEVELS + k] = pk(r + (hr - r) * hk, g + (hg - g) * hk, bl + (hb - bl) * hk);
         }
         for (let q = 1; q <= RIMS; q++) {
@@ -290,7 +304,7 @@ export function buildPalette(s: Sheet, L: Light, out?: Palette): Palette {
       }
     }
   }
-  for (let n = 0; n < 256; n++) {
+  for (let n = 0; n < 16384; n++) {
     const nx = decNx(n), ny = decNy(n);
     const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
     const dot = nx * L.kx + ny * L.ky + nz * L.kz;
@@ -317,9 +331,9 @@ export function buildPalette(s: Sheet, L: Light, out?: Palette): Palette {
 }
 
 const NOSNOW = new Uint8Array(MAT_COUNT);
-for (const m of [M.WINDOW, M.GATE, M.WATER, M.STEEL, M.CAPE, M.PLUME, M.GOLD, M.LEATHER, M.BANNER]) NOSNOW[m] = 1;
+for (const m of [M.EMBER, M.WINDOW, M.GATE, M.WATER, M.CAPE, M.LEATHER, M.BANNER]) NOSNOW[m] = 1;
 const NORIM = new Uint8Array(MAT_COUNT);
-for (const m of [M.WINDOW, M.GATE]) NORIM[m] = 1;
+for (const m of [M.EMBER, M.WINDOW, M.GATE]) NORIM[m] = 1;
 /** How much of a level the ordered dither spreads over: small, so most pixels are flat colour. */
 const DITH = 0.23;
 
@@ -349,7 +363,8 @@ export function recolor(s: Sheet, p: Palette, out: Uint32Array, y0 = 0, y1 = s.h
       const base = (m * 4 + v) * BANDS + band;
       const rs = NORIM[m] ? 0 : rimBy[e & 15];
       if (rs) { out[i] = rim[base * RIMS + rs - 1]; continue; }
-      const d = dl[nrm[i]] + tex[i] * texK;
+      // The ember lights itself: its level is its own heat.
+      const d = m === M.EMBER ? tex[i] / 100 : dl[nrm[i]] + tex[i] * texK;
       let k = (((d - DMIN) / (DMAX - DMIN)) * (LEVELS - 1) + 0.5 + (b - 0.5) * DITH) | 0;
       if (k < 0) k = 0; else if (k >= LEVELS) k = LEVELS - 1;
       out[i] = ramp[base * LEVELS + k];
