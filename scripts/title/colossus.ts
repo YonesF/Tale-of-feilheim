@@ -52,7 +52,7 @@ const cY = cos(YAW), sY = sin(YAW), cH = cos(HYAW), sH = sin(HYAW), cP = cos(HPI
 /** The ember star on the breastplate, in body space. */
 const STAR = { x: 0, y: 178, z: 47 };
 /** Part ids, for the surface's own detail. */
-const P = { HELM: 1, SLIT: 2, HORN: 3, GORGET: 4, CHEST: 5, CORE: 6, BELT: 7, FAULD: 8, PAUL: 9, ARM: 10, ELBOW: 11, FORE: 12, HAND: 13, CAPE: 14, POMMEL: 15, GRIP: 16, GUARD: 17, BLADE: 18, TRIM: 19, SPIKE: 20 } as const;
+const P = { HELM: 1, SLIT: 2, HORN: 3, GORGET: 4, CHEST: 5, CORE: 6, BELT: 7, FAULD: 8, PAUL: 9, ARM: 10, ELBOW: 11, FORE: 12, HAND: 13, CAPE: 14, POMMEL: 15, GRIP: 16, GUARD: 17, BLADE: 18, TRIM: 19, SPIKE: 20, CUFF: 21, FINGER: 22, STUD: 23 } as const;
 
 let bd = 0, bp = 0;
 const add = (d: number, p: number): void => { if (d < bd) { bd = d; bp = p; } };
@@ -70,6 +70,66 @@ function horn(x: number, y: number, z: number, side: number): number {
   }
   if (side < 0) d = max(d, (x * 0.62 - y * 0.78) - 5 + 3 * sin(y * 1.1 + z * 0.9));
   return d;
+}
+
+// ── The gauntlets ───────────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * His hands, one over the other on the hilt, each as tall as four fingers of a man whose helm is a hundred high. A
+ * hand is modelled in its own space: X from the hilt out towards its arm, Y down, Z to the viewer; `s` is its side.
+ */
+interface Hand { s: number; y: number; z: number; c: number; n: number }
+const hand = (s: number, y: number, z: number, roll: number): Hand => ({ s, y, z, c: cos(roll), n: sin(roll) });
+const HANDS = [hand(1, 227, 78, 0.05), hand(-1, 263.5, 78, 0.03)];
+/** A finger is this tall; the four of them lie this far apart. */
+const PITCH = 8.4;
+/** The back of the hand, seen from above: a slab from the wrist to the knuckles. */
+const BACK = { x: 25, z: -0.5, ex: -0.648, ez: 0.761, half: 18 };
+/** A finger's joints, seen from above, and its thickness at each: knuckle, two joints and the tip. */
+const JOINTS = [[12.5, 13.5, 4.7], [-6.5, 16.5, 4.5], [-17.5, 7.5, 4.1], [-16, -4, 3.3]] as const;
+
+let hx = 0, hy = 0, hz = 0;
+/** Takes a point of the body into a hand's space (hx, hy, hz). */
+function toHand(h: Hand, x: number, y: number, z: number): void {
+  const X = x * h.s, Y = y - h.y;
+  hx = X * h.c - Y * h.n; hy = X * h.n + Y * h.c; hz = z - h.z;
+}
+/** Which finger a height belongs to (0 the first), and its middle. */
+const fingerAt = (y: number): number => clamp(floor(y / PITCH + 2), 0, 3);
+const fingerY = (k: number): number => (k - 1.5) * PITCH;
+/** The knuckles and joints lie on a curve: the middle fingers reach farther than the outer two. */
+const reach = (k: number): number => [1.6, -0.6, -0.2, 2.8][k]!;
+
+/** The plate's flutes: 1 along the middle of each finger, -1 between them, drawing together towards the wrist. */
+const flute = (u: number, y: number): number => cos((y / (PITCH * mix(0.74, 1, clamp((u + BACK.half) / (BACK.half * 2)))) + 0.5) * Math.PI * 2);
+
+function gauntlet(h: Hand, x: number, y: number, z: number): void {
+  toHand(h, x, y, z);
+  const X = hx, Y = hy, Z = hz;
+  // Far off, its bounds are enough.
+  const far = box(X - 8, Y + 1, Z - 3, 38, 25, 27, 2);
+  if (far > 6) { add(far, P.HAND); return; }
+  // The back of the hand: a heavy plate, bowed, fluted from the wrist out to each knuckle, under a lame at the wrist.
+  const u = (X - BACK.x) * BACK.ex + (Z - BACK.z) * BACK.ez, v = (X - BACK.x) * -BACK.ez + (Z - BACK.z) * BACK.ex;
+  const bow = 3 * (1 - (Y / 17) ** 2), wrist = step(-7.5, -8.5, u) * 1.7;
+  add(box(u, Y, v + 1, BACK.half, 16.8 - max(0, -u) * 0.12, 8 + max(-3, bow) + flute(u, Y) * 0.8 + wrist, 5) * 0.8, P.HAND);
+  // The fingers, plate by plate, round the hilt; each knuckle under a bronze stud.
+  for (let k = 0; k < 4; k++) {
+    const fy = fingerY(k), sh = reach(k);
+    if (abs(Y - fy) > 12) continue;
+    for (let j = 0; j < 3; j++) {
+      const a = JOINTS[j]!, b = JOINTS[j + 1]!;
+      const ax = a[0] + sh * (j ? 1 : 0.6), bx = b[0] + sh, ex = bx - ax, ez = b[1] - a[1], L2 = ex * ex + ez * ez;
+      const t = clamp(((X - ax) * ex + (Z - a[1]) * ez) / L2);
+      // Two laps to a joint, each edge proud of the next.
+      const edge = ((t * (j === 2 ? 1 : 2)) % 1) * 0.9;
+      add((hypot(X - ax - ex * t, (Y - fy) * 1.04, Z - a[1] - ez * t) - mix(a[2], b[2], t) - edge + 0.4) * 0.85, P.FINGER);
+    }
+    const kx = X - 14 - sh * 0.6;
+    add(ell(kx, Y - fy, Z - 14.5, 5.4, 4.4, 5.2) * 0.9, P.HAND);
+    add(ell(kx - 0.5, Y - fy, Z - 18.6, 3.2, 3, 3.2) * 0.9, P.STUD);
+  }
+  // The thumb closes behind the hilt, on his side of it, so only its root shows over the fist.
+  add(limb(X, Y, Z, 21, -11, -3, 3, -14, -9, 6, 5), P.HAND);
 }
 
 /** Distance to the statue at a world point; leaves the part in `bp`. */
@@ -159,30 +219,36 @@ function map(wx: number, wy: number, wz: number): number {
 
   // Arms: down to the elbows, then in to the sword.
   {
-    const lift = side > 0 ? 0 : 5;
     add(limb(ax, y, z, 104, 190, -2, 117, 244, 12, 21, 17), P.ARM);
     add(ell(ax - 119, y - 250, z - 14, 21, 17, 19) * 0.9, P.ELBOW);
     add(max(ell(ax - 128, y - 250, z - 12, 15, 23, 21), -(ax - 121)) * 0.8, P.TRIM);
-    const t = clamp((118 - ax) / 92);
-    const flare = 3.4 * step(0.78, 0.98, t) + 2 * step(0.2, 0.02, t);
-    add((limb(ax, y, z, 116, 252, 18, 27, 238 + lift, 68, 17, 11) - flare) * 0.8, P.FORE);
-    // Gauntlets folded over the grip, one above the other.
-    const hy = side > 0 ? 229 : 243;
-    add(smin(ell(ax - 15, y - hy, z - 74, 14, 9, 11), limb(ax, y, z, 27, 238 + lift, 68, 14, hy, 74, 10, 8), 5), P.HAND);
-    for (let k = 0; k < 4; k++) add(limb(ax, y, z, 12, hy - 6.5 + k * 4, 83 - k * 0.6, -7, hy - 5.5 + k * 4, 84 - k * 0.6, 3.1, 2.5), P.HAND);
+    // The forearm, then the gauntlet's cuff flaring back over it, edged in bronze, and lames at the wrist.
+    const h = side > 0 ? HANDS[0]! : HANDS[1]!, wy = h.y + (side > 0 ? 4 : -2), wz = h.z - 15;
+    add(limb(ax, y, z, 117, 252, 18, 40, wy, wz, 18, 13) * 0.9, P.FORE);
+    const ex = 84 - 36, ey = 252 - wy, ez = 18 - wz, k = 48 / 81;
+    const cx = ex, cy = ey * k, cz = ez * k, L = hypot(cx, cy, cz);
+    const u = ((ax - 36) * cx + (y - wy) * cy + (z - wz) * cz) / L;
+    const q = hypot(ax - 36 - (cx * u) / L, y - wy - (cy * u) / L, z - wz - (cz * u) / L);
+    const flare = 14 + step(12, L, u) * 8.5;
+    add(max(q - flare, abs(u - L * 0.62) - L * 0.38) * 0.8, P.CUFF);
+    add((hypot(q - flare, u - L) - 2.3) * 0.8, P.TRIM);
+    add((hypot(q - flare + 0.6, u - L * 0.27) - 1.7) * 0.8, P.TRIM);
+    add(max(q - 13.4 - ((u + 40) % 4.6) * 0.42, abs(u - 4) - 9) * 0.8, P.CUFF);
   }
+  for (const h of HANDS) gauntlet(h, x, y, z);
 
   // The sword: pommel, grip, guard and a blade as wide as a road, driven into the earth.
   {
     const zz = z - 74;
-    add(ell(x, y - 211, zz, 9.5, 9.5, 8), P.POMMEL);
-    add(max(hypot(x, zz) - 5 - 0.6 * sin(y * 1.6), abs(y - 236) - 20), P.GRIP);
-    const arm = box(x, y - 259 + ax * 0.04 - step(34, 50, ax) * 4, zz, 50, 5 + ax * 0.03, 7, 3);
+    add(ell(x, y - 200, zz, 11.5, 11, 10), P.POMMEL);
+    add(max(hypot(x, zz) - 8.5, abs(y - 211) - 2) * 0.9, P.POMMEL);
+    add(max(hypot(x, zz) - 6 - 0.6 * sin(y * 1.6), abs(y - 246) - 38), P.GRIP);
+    const arm = box(x, y - 289 + ax * 0.04 - step(38, 56, ax) * 4, zz - 4, 56, 5.5 + ax * 0.03, 8, 3);
     add(arm * 0.9, P.GUARD);
-    add(ell(ax - 51, y - 254, zz, 6.5, 8, 7), P.GUARD);
-    add(ell(x, y - 260, zz - 5, 9, 9, 6), P.TRIM);
-    const bw = 17 - (y - 262) * 0.018;
-    add(max(ax - bw, abs(zz) - 6 + ax * 0.32 + (ax < 4.5 ? 1.6 : 0), 262 - y) * 0.85, P.BLADE);
+    add(ell(ax - 57, y - 284, zz - 4, 7, 8.5, 8), P.GUARD);
+    add(ell(x, y - 290, zz - 10, 10, 9, 6), P.TRIM);
+    const bw = 19 - (y - 292) * 0.018;
+    add(max(ax - bw, abs(zz) - 6 + ax * 0.3 + (ax < 5 ? 1.6 : 0), 292 - y) * 0.85, P.BLADE);
   }
 
   // The cloak: heavy folds off the shoulders, torn along one side.
@@ -200,6 +266,7 @@ PART_MAT[P.HELM] = M.IRON; PART_MAT[P.SLIT] = M.EMBER; PART_MAT[P.HORN] = M.HORN
 PART_MAT[P.CORE] = M.EMBER; PART_MAT[P.BELT] = M.BRONZE; PART_MAT[P.FAULD] = M.IRON; PART_MAT[P.PAUL] = M.IRON; PART_MAT[P.ARM] = M.IRON;
 PART_MAT[P.ELBOW] = M.IRON; PART_MAT[P.FORE] = M.IRON; PART_MAT[P.HAND] = M.IRON; PART_MAT[P.CAPE] = M.CAPE; PART_MAT[P.POMMEL] = M.BRONZE;
 PART_MAT[P.GRIP] = M.LEATHER; PART_MAT[P.GUARD] = M.BRONZE; PART_MAT[P.BLADE] = M.STEEL; PART_MAT[P.TRIM] = M.BRONZE; PART_MAT[P.SPIKE] = M.IRON;
+PART_MAT[P.CUFF] = M.IRON; PART_MAT[P.FINGER] = M.STEEL; PART_MAT[P.STUD] = M.BRONZE;
 
 /** Rays climb a little as they go in: the viewer stands far below and looks up. */
 const RISE = -0.2;
@@ -222,7 +289,7 @@ function cast(px: number, py: number): Hit | null {
       let occ = 0, w = 1;
       for (const s of [2, 5, 10, 18]) { occ += w * (s - min(s, max(0, map(px + nx * s, y + ny * s, z + nz * s)))) / s; w *= 0.72; }
       const ao = clamp(1 - occ / 2.3);
-      return { part, x: px, y, z, nx, ny, nz, ao, emb: emberAt(px, y, z, nx, ny, nz) };
+      return { part, x: px, y, z, nx, ny, nz, ao, emb: emberAt(px, y, z, nx, ny, nz, HELD.has(part) ? 34 : 0) };
     }
     t += d;
     if (t > 230) return null;
@@ -234,9 +301,15 @@ function cast(px: number, py: number): Hit | null {
 const LX = STAR.x * cY + (STAR.z + 20) * sY, LZ = -STAR.x * sY + (STAR.z + 20) * cY, LY = STAR.y;
 export const EMBER_AT = { x: LX - 3, y: LY + 9 };
 
-/** The ember's light on a surface: falling off with distance, shadowed by the arms, the hands and the helm. */
-function emberAt(x: number, y: number, z: number, nx: number, ny: number, nz: number): number {
-  const dx = LX - x, dy = LY - y, dz = LZ - z, D = hypot(dx, dy, dz) || 1;
+/** What he holds out under the ember, which its glow in the air before him lights as well. */
+const HELD: ReadonlySet<number> = new Set([P.HAND, P.FINGER, P.STUD, P.CUFF, P.POMMEL]);
+
+/**
+ * The ember's light on a surface: falling off with distance, shadowed by the arms, the hands and the helm. `out` is
+ * how far before the star the light stands.
+ */
+function emberAt(x: number, y: number, z: number, nx: number, ny: number, nz: number, out: number): number {
+  const dx = LX - x, dy = LY - y, dz = LZ + out - z, D = hypot(dx, dy, dz) || 1;
   const face = (nx * dx + ny * dy + nz * dz) / D;
   if (face <= -0.15) return 0;
   let sh = 1;
@@ -273,7 +346,24 @@ function detail(h: Hit): number {
       break;
     }
     case P.FORE: { if (((ax + 3) % 21) < 1.4) t -= 0.35; break; }
-    case P.HAND: { if (((ax + 40) % 5.5) < 1) t -= 0.25; break; }
+    case P.FINGER: case P.HAND: {
+      toHand(HANDS.reduce((a, b) => (abs(y - a.y) < abs(y - b.y) ? a : b)), x, y, z);
+      if (h.part === P.FINGER) {
+        // Dark between the fingers, light along the top of each.
+        const k = fingerAt(hy), v = (hy - fingerY(k)) / PITCH, u = hx - reach(k);
+        t += v > 0.36 ? -0.42 : v < -0.4 ? -0.3 : v < -0.12 ? 0.2 : 0;
+        if (abs(u + 6.5) < 0.9 || abs(u - 3) < 0.7) t -= 0.34;
+        else if (abs(u + 4.8) < 0.8 || abs(u - 4.6) < 0.8) t += 0.16;
+      } else if (hx > 14) {
+        // The flutes of the plate, its lame at the wrist and a rivet at either end of that.
+        const u = (hx - BACK.x) * BACK.ex + (hz - BACK.z) * BACK.ez, f = flute(u, hy);
+        t += f < -0.72 ? -0.34 : f > 0.75 ? 0.12 : 0;
+        if (abs(u + 7.4) < 0.8) t -= 0.4; else if (abs(u + 8.8) < 0.8) t += 0.18;
+        if (abs(u + 11.5) < 1.3 && abs(abs(hy) - 10.5) < 1.3) t += 0.45;
+      }
+      break;
+    }
+    case P.CUFF: { if (h.ny < -0.3) t += 0.1; break; }
     case P.HORN: { if ((hypot(ax - 21, y - 70) % 7) < 1.2) t -= 0.32; break; }
     case P.BLADE: { if (ax < 4.5) t -= 0.2; if (n3(x * 0.3, y * 0.5, 1) > 0.74) t += 0.25; if (ax < 3 && ((y + 3) % 11) < 6 && abs(ax - 1.4) < 1) t -= 0.4; break; }
     case P.GRIP: { if (((y + x * 0.5) % 4 + 4) % 4 < 1.3) t -= 0.4; break; }
@@ -339,7 +429,7 @@ export function paintColossus(from = 0, to = SPAN.h, every = 1): Sheet {
     // Moss, lichen and turf where rain has stood for an age.
     const up = -avg((q) => q.ny);
     const damp = f3(h.x * 0.05, h.y * 0.07, h.z * 0.05);
-    if ((mat === M.IRON || mat === M.BRONZE) && part !== P.HAND && part !== P.HELM && up > 0.62 - (damp - 0.5) * 1.1 && ao > 0.35) {
+    if ((mat === M.IRON || mat === M.BRONZE) && part !== P.HAND && part !== P.FINGER && part !== P.STUD && part !== P.CUFF && part !== P.HELM && up > 0.62 - (damp - 0.5) * 1.1 && ao > 0.35) {
       mat = M.MOSS; tex = tex * 0.6 + (h3(X + i, Y + j, 5) - 0.5) * 0.35;
     } else if (part === P.HELM && up > 0.8 - (damp - 0.5) * 0.9) { mat = M.MOSS; tex *= 0.7; }
     const vr = (floor(h3(floor(h.x / 9), floor(h.y / 7), part) * 4) << 6) | (floor(h3(X + i, Y + j, 1) * 64));
