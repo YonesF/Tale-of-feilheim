@@ -2,6 +2,7 @@
 // fourteen of strike and ruin. What is drawn stands inside the box the game tests (DOOMS), give or take loose sparks.
 import { createFrame, createFx, composite, fit, sparkle, crystal } from '../../../pixelfx/src/core/index.js';
 import { Pixmap } from './pixmap.ts';
+import { Heat, cracks, flare } from './spell.mjs';
 import { DOOMS, DOOM_KEYS, HORROR_SHEET } from '../../src/game/data/horrors.ts';
 
 const { sin, cos, PI, abs, max, min, floor, round, sqrt } = Math;
@@ -20,7 +21,7 @@ const RAMPS = {
 const OF = { hands: 'sea', tide: 'sea', bell: 'sea', noose: 'rope', hook: 'rope', blade: 'rope', pipe: 'glass', scream: 'glass', pane: 'glass', fang: 'blood', thread: 'blood', bloom: 'blood', eclipse: 'sun', grasp: 'sun', rift: 'sun', corona: 'sun' };
 const STEEL = fit(['#10121a', '#2c313e', '#596172', '#939cab', '#d4d9dc', '#ffffff'], 6);
 const BONE = fit(['#1d1418', '#503a3c', '#8d6f62', '#c4a88a', '#ead9b8', '#fffbea'], 6);
-const FLESH = fit(['#10182a', '#2c4254', '#557a82', '#8cb0a8', '#c4e0cc', '#f4fff0'], 6);
+const FLESH = fit(['#0b1420', '#22374a', '#3e6270', '#6b9490', '#9fc4ae', '#d8eed2'], 6);
 
 // A tapered limb with a lit upper edge and a dark lower one.
 function limb(p, pts, C, k = 1) {
@@ -78,13 +79,21 @@ function warn(p, key, u, C) {
 // The strikes. t runs 0..1 over the fourteen frames; the first five are the live ones, the rest is what is left.
 const STRIKE = {
   hands(p, t, C, k) {
-    const up = out3(t * 5) * (1 - cl((t - 0.6) * 2.5));
-    p.ellipse(0, 0, 18, 3.5, C[0], k); p.ellipse(0, 0, 15, 2.4, C[1], k);
-    for (const [i, [x, h, l]] of [[-12, 21, -3], [11, 24, 3], [-5, 28, -2], [5, 31, 2], [0, 23, 0]].entries()) {
-      const H = h * up, w = sin(t * 9 + i * 2) * 2; if (H < 3) continue;
-      limb(p, [[x, 1, 2.6], [x + l * 0.6 + w, -H * 0.5, 2], [x + l + w, -H + 7, 1.5]], FLESH, k); claw(p, x + l + w, -H + 7, -PI / 2 + l * 0.06, 8, 0.36, FLESH, k, t < 0.3 ? 0.1 : 0.6, 0.7);
+    // Three of the drowned, reaching up through black water for an ankle.
+    const up = out3(t * 5) * (1 - cl((t - 0.6) * 2.5)), shut = cl((t - 0.16) * 4);
+    new Heat().blob(0, 0, 19, 1, 0.24).draw(p, [C[0], C[0], C[1], C[1], C[2]], { grain: 0.3, eat: (1 - k) * 0.6, gain: 1.3 });
+    for (const [i, [x, h, l]] of [[-11, 20, -3], [11, 23, 3], [0, 29, -1]].entries()) {
+      const H = h * up, w = sin(t * 9 + i * 2) * 1.6, X = x + l + w, Y = -H; if (H < 3) continue;
+      limb(p, [[x, 1, 3.4], [x + l * 0.5 + w * 0.6, -H * 0.5, 2.3], [X, Y + 3, 2]], FLESH, k);
+      const fingers = [-0.85, -0.3, 0.24, 0.78].map((a, j) => { const g = -PI / 2 + a * (1 - shut * 0.45), L = 5.4 - abs(j - 1.5) * 0.7, b = g - a * shut * 1.9; return [[X + cos(g) * 2, Y + sin(g) * 2, 1.3], [X + cos(g) * (2 + L), Y + sin(g) * (2 + L), 1.1], [X + cos(g) * (2 + L) + cos(b) * L * 0.9, Y + sin(g) * (2 + L) + sin(b) * L * 0.9, 0.5]]; });
+      for (const q of fingers) limb(p, q, FLESH, k);
+      limb(p, [[X + 2, Y + 1, 1.2], [X + 5.6 - shut * 2, Y - 0.6, 1], [X + 6 - shut * 4, Y - 4, 0.4]], FLESH, k);
+      p.circle(X, Y, 3.1, FLESH[1], k); p.circle(X - 0.5, Y - 0.5, 2.5, FLESH[3], k); p.line(X - 1.6, Y - 1.4, X + 0.4, Y - 1.8, FLESH[4], k); p.line(X - 1.4, Y + 1, X + 1.6, Y + 0.6, FLESH[1], k);
+      for (const q of fingers) p.px(q[2][0], q[2][1], FLESH[0]);
+      // Weed and a shackle: somebody meant them to stay down.
+      p.line(X - 2.4, Y + 5, X + 2.4, Y + 4.4, STEEL[3], k); p.line(X - 2.4, Y + 6, X + 2.4, Y + 5.4, STEEL[1], k); for (let j = 0; j < 7 * up; j++) p.dot(X + 2 + sin(j * 0.8 + t * 8), Y + 7 + j, C[2], k);
     }
-    debris(p, 34, t, 18, C, 90); p.glow(0, -14, 24, C[3], 0.5 * k);
+    debris(p, 34, t, 18, C, 90); p.glow(0, -10, 22, C[3], 0.26 * k);
   },
   tide(p, t, C, k) {
     // A rolling head of black water with a face of foam: loops while it travels.
@@ -107,7 +116,8 @@ const STRIKE = {
     const jerk = t < 0.12 ? t / 0.12 : 1, y = -78 + jerk * 56 - out3((t - 0.18) * 3) * 48;
     for (let Y = -D.y + 2; Y < y - 7; Y++) { const s = sin(Y * 0.5 + t * 26) * 1.6 * cl(1 - t * 2); for (let i = -1; i <= 1; i++) p.dot(s + i, Y, C[(Y + i * 2 + 900) % 5 < 2 ? 4 : i > 0 ? 1 : 3], k); }
     for (let i = 0; i < 7; i++) p.line(-3, y - 14 + i * 2, 3, y - 15 + i * 2, C[i % 2 ? 4 : 2], k);
-    p.ring(0, y, 8, 2.4, C[3], k); p.ring(0, y, 8, 1, C[5], k); p.ring(0, y, 5.6, 0.9, C[1], k);
+    // The loop itself: laid rope, drawn long by a weight that is not there yet.
+    for (let j = 0; j < 72; j++) { const g = j / 72 * 2 * PI, X = sin(g) * (7.4 - cos(g) * 1.6), Y = y + 2 - cos(g) * 9.4, lay = j % 6; p.circle(X, Y, 1.9, C[0], k); p.circle(X, Y, 1.35, C[lay < 2 ? 4 : lay < 4 ? 3 : 2], k); if (lay === 0) p.dot(X - 0.6, Y - 0.6, C[5], k); }
     for (let i = 0; i < 5; i++) { const q = cl(1 - abs(t - 0.12 - i * 0.03) * 9); p.line((i - 2) * 3.4, -2, (i - 2) * 3.4, -2 - 80 * q, C[5 - (i & 1)], q * 0.9); }
     debris(p, 18, t, 14, C, 60); p.glow(0, y, 18, C[4], 0.6 * k); p.glowLine(0, 0, 0, -84, 10, C[3], 0.4 * cl(1 - t * 2.5));
   },
@@ -133,7 +143,7 @@ const STRIKE = {
       p.ellipse(x, -H, w, 1.6, C[0], k); p.poly([[x - 2, -H * 0.72], [x + 2, -H * 0.72], [x, -H * 0.72 - 5]], C[0], k); p.dot(x, -H * 0.72 - 1, C[5], k);
       for (let i = 0; i < 9; i++) { const q = (i / 9 + t * 3) % 1; p.dot(x + sin(q * 9 + i) * (2 + q * 5), max(-D.y + 2, -H - q * 34), C[5 - floor(q * 3)], (1 - q) * k); }
     }
-    for (let i = 0; i < 3; i++) p.ring(0, -80, 5 + ((t * 2 + i / 3) % 1) * 26, 1, C[4], k * 0.6 * (1 - (t * 2 + i / 3) % 1)); debris(p, 24, t, 16, C, 60); p.glowLine(0, 0, 0, -90, 18, C[3], 0.55 * k);
+    for (let i = 0; i < 6; i++) { const q = (t * 2 + i / 6) % 1, a = -PI * (0.16 + 0.68 * ((i * 0.37) % 1)), r = 6 + q * 26; p.arc(0, -80, r, 2.6 * (1 - q), a - 0.34, a + 0.34, C[q < 0.5 ? 4 : 3], k); } debris(p, 24, t, 16, C, 60); p.glowLine(0, 0, 0, -90, 18, C[3], 0.55 * k);
   },
   scream(p, t, C, k) {
     // A voice you can see: nested crescents with teeth, loops while it travels.
@@ -175,7 +185,7 @@ const STRIKE = {
   eclipse(p, t, C, k) {
     const cy = -27, R = 23 * out3(t * 5) * (t > 0.5 ? cl(1 - (t - 0.5) * 2.1) : 1);
     for (let i = 0; i < 26; i++) { const a = i / 26 * 2 * PI + t * 1.2, L = R + 2 + (i % 3) * 2.4 + sin(t * 24 + i * 2) * 1.5; if (R > 2) p.tri(cos(a - 0.09) * R, cy + sin(a - 0.09) * R, cos(a + 0.09) * R, cy + sin(a + 0.09) * R, cos(a + 0.12) * min(28, L + 2), cy + sin(a + 0.12) * min(27, L + 2), C[3 + (i & 1)], k); }
-    p.circle(0, cy, R, C[0]); p.ring(0, cy, R, 2, C[4]); p.ring(0, cy, R, 1, C[5]);
+    if (R > 4) new Heat().ring(0, cy, R, 6, 1, 1, 0.16, 7).draw(p, C, { grain: 0.4, gain: 1.3, rise: t * 50 }); p.circle(0, cy, R - 2, C[0]);
     for (let s = 0; s < 3; s++) for (let j = 0; j < 40; j++) { const u = j / 40, a = s * 2.1 + u * 4 - t * 9, d = R * (1 - u) * 0.9; p.dot(cos(a) * d, cy + sin(a) * d, C[u < 0.3 ? 3 : u < 0.7 ? 2 : 1]); } p.ellipse(0, cy, R * 0.16, R * 0.42, C[5]); p.ellipse(0, cy, R * 0.06, R * 0.34, C[0]);
     for (let i = 0; i < 30; i++) { const q = (rnd(i, 2) + t * 1.6) % 1, a = rnd(i, 3) * 2 * PI + q * 1.5, d = t < 0.5 ? 46 * (1 - q) + R * 0.7 : R + q * 40; p.dot(cos(a) * d, min(0, cy + sin(a) * d), C[3 + (i % 3)], k * (t < 0.5 ? q : 1 - q)); } p.glow(0, cy, 42, C[3], 0.75 * k);
   },
@@ -189,15 +199,20 @@ const STRIKE = {
   },
   rift(p, t, C, k) {
     // The ground opens along a running crack, and light gets out: loops while it travels.
-    for (let x = -20; x < 20; x++) { const u = (x + 20) / 40, h = 17 * (0.25 + 0.75 * u ** 1.2) * (0.55 + 0.45 * abs(sin(x * 0.9 + t * 33))) * (u > 0.94 ? 0.5 : 1) * k; for (let y = 0; y < h; y++) { const v = y / h; p.dot(x + v * 2, -y, C[v > 0.8 ? 2 : v > 0.55 ? 3 : v > 0.25 ? 4 : 5], k); } p.dot(x, 0, C[5], k); p.dot(x, 1, C[0], k); }
+    cracks(p, -2, 0, 22, 1, C, { seed: 6, arms: 6, sy: 0.12, hot: k });
+    const fire = new Heat(); for (let i = 0; i < 9; i++) { const u = i / 8, x = -19 + u * 38; fire.lick(x, 1, (5 + 15 * u ** 1.3 + 3 * sin(t * 33 + i * 2.1)) * (i === 8 ? 0.6 : 1) * k, 2.6 + 1.6 * u, -7 * (1 - u * 0.4), t * 26 + i * 1.7); }
+    fire.draw(p, C, { grain: 0.4, rise: t * 90, gain: 1.25, seed: 3 });
     for (let i = 0; i < 4; i++) { const x = 14 - i * 9; crystal(p, x, 0, (13 - i * 2) * k, 5, 3, ['#14040c', '#2a0c14', '#451720', '#6a2a2a', '#a04a36'], { a: k }); }
     for (let i = 0; i < 14; i++) { const q = (rnd(i, 5) + t * 3) % 1; p.dot(14 - q * 40, -4 - q * 18 * rnd(i, 6), C[3 + (i % 3)], (1 - q) * k); } p.glow(8, -7, 24, C[3], 0.7 * k);
   },
   corona(p, t, C, k) {
-    const w = 9.5 * (t < 0.06 ? 0.4 : 1) * k;
-    for (let y = 0; y < 112; y++) { const n = sin(y * 0.23 - t * 34) * 1.6 + sin(y * 0.6 + t * 20) * 0.8, W = max(0, w + n - 1.5); for (let x = -W; x <= W; x++) { const u = abs(x) / max(1, W); p.dot(x, -y, u < 0.18 ? C[0] : u < 0.36 ? C[5] : u < 0.6 ? C[4] : u < 0.84 ? C[3] : C[2], k); } }
+    // The sun's own hair, let down once: strands of fire plaited round a line of night.
+    const w = 10.5 * (t < 0.06 ? 0.45 : 1) * (0.25 + 0.75 * k), hair = new Heat();
+    for (let s = 0; s < 3; s++) { const pts = []; for (let i = 0; i <= 14; i++) { const y = i * 8, a = y * 0.075 - t * 15 + s * 2.1; pts.push([sin(a) * w * 0.5, -y, w * (0.5 + 0.12 * cos(a))]); } hair.limb(pts, 0.94); }
+    hair.draw(p, C, { grain: 0.5, rise: -t * 170, gain: 1.3, eat: (1 - k) * 0.55, size: 4, seed: 12 });
+    for (let y = 2; y < 110; y++) { const x = sin(y * 0.11 - t * 20) * 1.2; if (k > 0.35) { p.dot(x, -y, C[0], k * 1.3); if (y % 7 < 4) p.dot(x + 1, -y, C[1], k); } }
     for (let i = 0; i < 22; i++) { const q = (rnd(i, 1) + t * 2.4) % 1; p.rect(sin(i * 2.4) * (8 + q * 5), -q * 110, 1, 3, C[4 + (i & 1)], k * (1 - q * 0.5)); }
-    p.ellipse(0, 0, 12 + t * 14, 2.6, C[4], k); p.ellipse(0, 0, 8 + t * 8, 1.4, C[5], k); for (let i = 0; i < 10; i++) { const a = -PI * (i + 0.5) / 10, L = 9 + rnd(i, floor(t * 14)) * 12; p.line(0, 0, cos(a) * L, sin(a) * L * 0.6, C[5], k); } p.ellipse(0, -110, 11, 4, C[4], k); p.ellipse(0, -110, 7, 2, C[0], k); debris(p, 20, t, 14, C, 70); p.glowLine(0, 0, 0, -110, 24, C[3], 0.7 * k);
+    cracks(p, 0, 0, 24, cl(t * 6), C, { seed: 9, arms: 8, hot: k }); const splash = new Heat(); for (let i = -3; i <= 3; i++) splash.lick(i * 4, 1, (19 - abs(i) * 3 + 3 * sin(t * 30 + i * 2)) * k, 3, i * 5, t * 24 + i); splash.draw(p, C, { grain: 0.35, gain: 1.25, rise: t * 60 }); if (t < 0.2) flare(p, 0, -4, 20 * (1 - t * 3), 1, C, 3); debris(p, 20, t, 14, C, 70); p.glowLine(0, 0, 0, -110, 24, C[3], 0.7 * k);
   },
 };
 
