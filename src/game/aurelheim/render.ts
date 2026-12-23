@@ -15,6 +15,21 @@ import type { Renderer } from '../engine/core.ts';
 import type { AreaDef } from '../world/types.ts';
 import type { AuBark, AuBarricade, AuBeam, AuProjectile, AuRuneZone, AuSlashArc, AurelheimImages, AuTimedGate } from './types.ts';
 
+/** A thread of light standing from y0 to y1, its beads running along it: dark-edged, so that it shows on a bright sky too. */
+function thread(g: CanvasRenderingContext2D, X: number, y0: number, y1: number, crimson: boolean, a: number, t: number): void {
+  const x = Math.round(X), top = Math.round(y0), h = Math.round(y1) - top;
+  if (h <= 0) return;
+  g.globalAlpha = Math.min(1, a) * 0.5;
+  g.fillStyle = crimson ? '#5c0f24' : '#8a5a1c';
+  g.fillRect(x - 1, top, 3, h);
+  g.globalAlpha = Math.min(1, a);
+  g.fillStyle = crimson ? '#e8485e' : '#ffd976';
+  g.fillRect(x, top, 1, h);
+  g.fillStyle = '#fffbea';
+  for (let y = ((Math.round(t * 90) % 11) + 11) % 11; y < h; y += 11) g.fillRect(x, top + y, 1, Math.min(5, h - y));
+  g.globalAlpha = 1;
+}
+
 const T = 16;
 
 /** 0 below `a`, 1 above `b`, a smooth S-curve between: eases scenery changes with no visible jump. */
@@ -87,7 +102,7 @@ export function drawAurelheimBackdrop(
     const x = (((b.x + driftT * b.speed - camX * 0.08) % span) + span) % span - 20;
     if (x < -16 || x > w + 16) continue;
     const y = b.y + (reduced ? 0 : Math.sin(time * 2.2 + b.phase) * 2.5);
-    const frame = reduced ? 0 : Math.floor(time * 4.5 + b.phase) % 2;
+    const frame = reduced ? 1 : Math.floor(time * 7 + b.phase) % 4;
     r.draw(`au.bird.${frame}`, x, y);
   }
 
@@ -235,7 +250,7 @@ export function drawAurelheimAmbientLife(r: Renderer, camX: number, camY: number
     const bx = bf.x + (reduced ? 0 : Math.sin(time * 0.9 + bf.phase) * 18);
     if (bx < camX - 20 || bx > camX + r.w + 20) continue;
     const by = bf.y + (reduced ? 0 : Math.sin(time * 2.4 + bf.phase * 2) * 5);
-    const frame = reduced ? 0 : Math.floor(time * 8 + bf.phase * 3) % 2;
+    const frame = reduced ? 0 : Math.floor(time * 13 + bf.phase * 3) % 4;
     r.drawFeet(`au.butterfly.${frame}`, bx - camX, by - camY, Math.cos(time * 0.9 + bf.phase) < 0);
   }
 }
@@ -292,19 +307,23 @@ export function drawAurelheimCombatFx(
     r.drawFeet(`fx.rune.${f}`, sx, sy + 2);
     if (!active) {
       // Clear warning shimmer before eruption
-      const warnAlpha = 0.25 + (z.t / z.delay) * 0.45;
-      ctx.fillStyle = z.crimson ? `rgba(212, 50, 72, ${warnAlpha.toFixed(2)})` : `rgba(245, 221, 160, ${warnAlpha.toFixed(2)})`;
-      ctx.fillRect(Math.round(sx - 1), Math.round(sy - 36 * (z.t / z.delay)), 2, Math.round(36 * (z.t / z.delay)));
+      // Threads of light climbing out of the seal, the middle one the highest.
+      const k = z.t / z.delay;
+      for (const [q, tall] of [[0, 36], [-5, 22], [5, 24], [-9, 12], [9, 14]] as const) thread(ctx, sx + q, sy - Math.round(tall * k), sy, !!z.crimson, 0.35 + k * 0.5, -time);
     } else {
       // Erupting golden/crimson light spire with luminous tapered tip
       const k = 1 - (z.t - z.delay) / z.activeDur;
       const beamH = Math.round(54 * Math.min(1, k * 2));
       const key = z.crimson ? 'fx.cbeam.1' : 'fx.beam.1';
       ctx.save();
+      // It ends in tongues, not in a cut: each strip of it as high as it burns.
       ctx.beginPath();
-      ctx.rect(Math.round(sx - 12), Math.round(sy - beamH), 24, beamH);
+      for (let q = -12; q < 12; q += 2) {
+        const e = Math.abs(q + 1) / 12, h1 = Math.round(beamH * (1 - e * e * 0.46) - 5 - 5 * Math.sin(q * 1.9 + time * 23));
+        if (h1 > 0) ctx.rect(Math.round(sx) + q, Math.round(sy) - h1, 2, h1);
+      }
       ctx.clip();
-      for (let yy = sy - beamH; yy < sy; yy += 32) r.draw(key, sx - 12, yy);
+      for (let yy = sy - 32; yy > sy - beamH - 32; yy -= 32) r.draw(key, sx - 12, yy);
       ctx.restore();
       r.glow(z.crimson ? 'glow.crimson' : 'glow.sun', sx, sy - beamH, 0.55);
       r.glow('glow.sun', sx, sy - 6, 0.45);
@@ -320,16 +339,18 @@ export function drawAurelheimCombatFx(
       // Telegraphed vertical sighting ray & ground seal
       const frac = b.t / b.delay;
       r.drawFeet(`fx.rune.${frac > 0.65 ? 1 : 0}`, sx, sy + 2);
-      ctx.fillStyle = b.crimson ? `rgba(212, 50, 72, ${(0.22 + frac * 0.5).toFixed(2)})` : `rgba(255, 245, 212, ${(0.25 + frac * 0.5).toFixed(2)})`;
-      ctx.fillRect(Math.round(sx - 1), 0, 2, Math.round(sy));
-      if (frac > 0.65) {
-        ctx.fillStyle = 'rgba(255, 249, 232, 0.45)';
-        ctx.fillRect(Math.round(sx - 5), 0, 10, Math.round(sy));
-      }
+      // Threads of it come down first; two more close in on the middle one as it is about to fall.
+      thread(ctx, sx, 0, sy, !!b.crimson, 0.45 + frac * 0.55, time);
+      if (frac > 0.3) for (const s of [-1, 1]) thread(ctx, sx + s * Math.round(11 - 8 * ((frac - 0.3) / 0.7)), 0, sy, !!b.crimson, frac * 0.8, time + s);
     } else {
       const f = Math.floor((b.t - b.delay) * 18) % 3;
       const key = `${b.crimson ? 'fx.cbeam' : 'fx.beam'}.${f}`;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(Math.round(sx - 12), 0, 24, Math.round(sy) + 2);
+      ctx.clip();
       for (let yy = 0; yy < sy; yy += 32) r.draw(key, sx - 12, yy);
+      ctx.restore();
       r.glow(b.crimson ? 'glow.crimson' : 'glow.sun', sx, sy - 8, 0.65);
     }
   }
