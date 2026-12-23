@@ -124,8 +124,8 @@ const RULE = `<div class="cr-rule" aria-hidden="true">${DIAMOND}</div>`;
 // ── The altar ───────────────────────────────────────────────────────────
 /** The preview canvas in art pixels; CSS scales it by whole numbers. */
 export const ALTAR = { w: 56, h: 48 } as const;
-/** Where the 20×24 wanderer frame is drawn, so its feet rest on the plinth's top step. */
-export const HERO_AT = { x: 18, y: 15 } as const;
+/** Where the wanderer's feet stand: the plinth's top step. */
+export const HERO_AT = { x: 28, y: 38 } as const;
 /** The plinth's top row, where the wanderer stands. */
 export const PLINTH_TOP = 38;
 
