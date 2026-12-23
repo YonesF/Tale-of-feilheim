@@ -1,8 +1,10 @@
 /**
- * The living title scene (T-110, T-167): shared types. The scene is drawn in native pixels onto a small canvas (about
+ * The living title scene (T-110, T-167): shared types. The scene is painted in native pixels onto small canvases (about
  * 640 × 360) that the page shows enlarged by a whole number of device pixels, so every pixel is the same size and
  * sharp. World x counts from the Guardian's axis, from LEFT to W; y = H is the foot of a 360 px tall view.
  */
+import type { Planes } from './planes.ts';
+
 export const W = 440;
 export const H = 360;
 /** The world's left edge in native pixels: wide windows show more of the land west of the view. */
@@ -44,9 +46,13 @@ export interface Env {
   cloud: number;
 }
 
-/** How a frame is drawn: the context is moved (by whole pixels) so its units are world pixels. */
+/** How a frame is drawn: every plane's context is moved so its units are world pixels. */
 export interface Frame {
-  ctx: CanvasRenderingContext2D;
+  planes: Planes;
+  /** The plane in front of everything (falling things, sparks), at the screen's own resolution. */
+  air: CanvasRenderingContext2D;
+  /** Rounds a world place in `air` to a device pixel. */
+  snap(v: number): number;
   /** The world's x and y range on screen. */
   viewL: number;
   viewR: number;
