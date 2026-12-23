@@ -55,7 +55,8 @@ Added by T-085 to T-111:
 - `combat/`: `vesper.ts` (its foes and Maera), `stars.ts` (Stjernheim's foes), `sorenna.ts`.
 - `systems/`: `key-editor.ts` (Settings → Controls), `bag-hero.ts` (the bag's character and stats), `armory.ts` (armour
   lists and Sets), `compass.ts`, `rites.ts` (legendary set powers), `skyworks.ts` (Stjernheim's rules).
-- `src/title-scene/`: the living title screen (T-110).
+- `src/title-scene/`: the living title screen (T-110, T-167); `guardian.bin` is baked by hand with
+  `scripts/bake-title.ts` from `scripts/title/colossus.ts`.
 - `scripts/bake-*.mjs`: bake the PixelFX effect sheets, by hand, with the pinned checkout at `../pixelfx`.
 - `scripts/bake-banes.mjs`: the bosses' banes (T-165), from `scripts/banes/<kind>.mjs` into `world/banes.png` and
   `world/bane-sheet.ts`; `scripts/preview-bane.mjs <kind>` shows one at work in the ring while it is made.
