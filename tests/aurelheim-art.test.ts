@@ -1,5 +1,5 @@
 /**
- * Aurelheim's repainted sprites (T-049, D-040): the same frames in the same sizes, coloured outlines instead of black,
+ * Aurelheim's repainted sprites (T-049, D-040): redrawn frame by frame in T-172, with coloured outlines instead of black,
  * sky-blue cloth instead of burgundy, and crimson kept for the king's corruption.
  */
 import { test } from 'node:test';
@@ -40,18 +40,18 @@ const has = (img: Pixmap, set: readonly Color[]) => {
 const CRIMSON = [A.crim0, A.crim1, A.crim2, A.crim3, A.crim4, A.crim5];
 const BURGUNDY = [A.burg0, A.burg1, A.burg2, A.burg3, A.burg4];
 
-test('the atlas keeps every frame, in the same size, and the same 512 × 620 sheet', () => {
+test('the atlas holds every painted frame, in the size it was painted, on one 512 × 1683 sheet', () => {
   const sprites = allSprites();
   assert.deepEqual([...sprites.keys()].sort(), Object.keys(AURELHEIM_FRAMES).sort());
   for (const [name, img] of sprites) {
     const [, , w, h] = AURELHEIM_FRAMES[name];
     assert.deepEqual([img.w, img.h], [w, h], name);
   }
-  assert.equal(sprites.size, 182);
-  assert.deepEqual([AURELHEIM_ART.atlas.w, AURELHEIM_ART.atlas.h], [512, 620]);
+  assert.equal(sprites.size, 232);
+  assert.deepEqual([AURELHEIM_ART.atlas.w, AURELHEIM_ART.atlas.h], [512, 1683]);
   // The frame counts the foes' animations play.
   const counts = Object.fromEntries(Object.entries(actors).map(([who, a]) => [who, Object.values(a).map((f) => f.length).join('')]));
-  assert.deepEqual(counts, { rsword: '2411213', rsent: '24112113', rarch: '2421113', rchamp: '241111113', aldric: '22812111111' });
+  assert.deepEqual(counts, { rsword: '481121111113', rsent: '4811211111113', rarch: '4421113', rchamp: '481111111111113', aldric: '44812111111111111' });
 });
 
 test('selout edges each part in its own ramp’s darkest shade, never in black', () => {
