@@ -7,8 +7,9 @@
  */
 import { writeFileSync } from 'node:fs';
 import {
-  Lights, P, Particles, Rng, TAU, band, clearFrame, composite, createFrame, createFx, crystal, fit, flare, sparkle,
+  Lights, P, Particles, Rng, TAU, band as hoop, clearFrame, composite, createFrame, createFx, crystal, fit, sparkle,
 } from '../../pixelfx/src/core/index.js';
+import { Heat, band, cracks, flare, slash } from './lib/spell.mjs';
 import { STAR_FX, STAR_FX_ROWS } from '../src/game/data/star-fx.ts';
 import { Pixmap, hex } from './lib/pixmap.ts';
 import { encodePNG } from './lib/png.ts';
@@ -22,35 +23,31 @@ const VOID = ramp('#05040f', '#1a1238', '#4a2a8a', '#8a5ad6', '#d0a8ff', '#fffff
 
 const out = (t) => 1 - (1 - t) ** 3;
 const tail = (u, from = 0.55) => Math.max(0, Math.min(1, (1 - u) / (1 - from)));
-/** A comet-tailed arc: bright at its head, thinning behind. */
-function sweep(p, x, y, r, a0, a1, w, c, k = 1, sy = 1) {
-  const n = Math.ceil(Math.abs(a1 - a0) * r * 1.4);
-  for (let i = 0; i <= n; i++) {
-    const u = i / n;
-    const a = a0 + (a1 - a0) * u;
-    const t = w * u ** 0.8;
-    for (let o = -t; o <= t; o += 0.5) {
-      const d = Math.abs(o) / (t + 0.01);
-      p.dot(x + Math.cos(a) * (r + o), y + Math.sin(a) * (r + o) * sy, d < 0.3 ? c[5] : d < 0.65 ? c[4] : c[3], k * (0.25 + u));
-    }
-  }
-  p.glow(x + Math.cos(a1) * r, y + Math.sin(a1) * r * sy, w * 4 + 3, c[3], 0.5 * k);
+/** A swing of light: a hard edge outside, its tail combed out behind. */
+const sweep = (p, x, y, r, a0, a1, w, c, k = 1, sy = 1) => slash(p, x, y, r, a0, a1, w, c, k, sy, Math.round(r));
+/** A splinter of light pointing along `a`: tip at r1, tail at r0. */
+function dart(p, x, y, a, r0, r1, w, lit, dim, sy = 1) {
+  const c = Math.cos(a), s = Math.sin(a), m = r0 + (r1 - r0) * 0.7, q = (r, o) => [x + c * r - s * o, y + (s * r + c * o) * sy];
+  p.poly([q(r0, 0), q(m, -w), q(r1, 0)], lit);
+  p.poly([q(r0, 0), q(m, w), q(r1, 0)], dim);
 }
+// What burns here burns from rose to gold.
+const COMET = ramp('#3b1540', '#7a2a5c', '#c94f5a', '#ef8a45', '#ffc862', '#fff0b8', '#ffffff');
+const CORONA = ramp('#1a1040', '#43237c', '#8a3f9c', '#d9629f', '#ff9fc8', '#ffe0ee', '#ffffff');
 
 const looped = (draw) => ({ draw });
 const FX = {
   // Light falling inward to a point: every warning wears it.
   gather: looped((p, u) => {
-    for (let i = 0; i < 12; i++) {
-      const k = (u + i / 12) % 1;
+    for (let i = 0; i < 9; i++) {
+      const k = (u + i / 9) % 1;
       const a = i * 2.4 + k * 1.3;
-      const r = 27 * (1 - k) ** 1.4 + 3;
-      const b = r + 5 * (1 - k);
-      p.line(Math.cos(a) * b, Math.sin(a) * b, Math.cos(a) * r, Math.sin(a) * r, k > 0.6 ? STAR[5] : STAR[3], Math.min(1, k * 3));
-      p.glow(Math.cos(a) * r, Math.sin(a) * r, 3, STAR[3], 0.4 * k);
+      const r = 28 * (1 - k) ** 1.4 + 3;
+      dart(p, 0, 0, a, r + 3 + 9 * (1 - k) * Math.min(1, k * 4), r, 0.8 + k * 1.1, k > 0.6 ? STAR[5] : STAR[4], k > 0.6 ? STAR[3] : STAR[2]);
     }
-    sparkle(p, 0, 0, 4 + 2 * Math.sin(u * TAU), STAR[4], STAR[3]);
-    p.glow(0, 0, 16, STAR[2], 0.4);
+    // A star forming, one point at a time.
+    for (let i = 0; i < 4; i++) dart(p, 0, 0, (i * TAU) / 4, 0, 4.5 + 2.5 * Math.sin(u * TAU + i * 1.6), 1.5, STAR[5], STAR[3]);
+    p.glow(0, 0, 14, STAR[2], 0.3);
   }),
 
   // A graduated brass ring, spinning too fast to read the hours on.
@@ -58,7 +55,7 @@ const FX = {
     const a = u * TAU * 0.5;
     for (let i = 0; i < 2; i++) sweep(p, 0, 0, 12, a + i * Math.PI, a + i * Math.PI + 2.6, 2.2, GOLD, 0.9);
     p.circle(0, 0, 8.5, GOLD[1], 0.35);
-    band(p, 0, 0, 9, 1, 2, 0.9, GOLD);
+    hoop(p, 0, 0, 9, 1, 2, 1, GOLD);
     for (let i = 0; i < 8; i++) {
       const b = a * 2 + (i * TAU) / 8;
       p.tri(Math.cos(b) * 13.5, Math.sin(b) * 13.5, Math.cos(b - 0.22) * 9, Math.sin(b - 0.22) * 9, Math.cos(b + 0.22) * 9, Math.sin(b + 0.22) * 9, i % 2 ? GOLD[3] : GOLD[4]);
@@ -105,15 +102,10 @@ const FX = {
   // One star of a figure, struck.
   node: {
     draw(p, u) {
-      const k = tail(u, 0.2);
-      flare(p, 0, 0, 12 * (1 - u) ** 1.4, k, STAR);
-      band(p, 0, 0, 2 + 9 * out(u), 1, 2 * k + 0.5, k * 0.9, GOLD);
-      for (let i = 0; i < 5; i++) {
-        const a = i * 1.257 + 0.4;
-        const r = 3 + 9 * out(u);
-        p.line(Math.cos(a) * (r - 2), Math.sin(a) * (r - 2), Math.cos(a) * r, Math.sin(a) * r, GOLD[4], k);
-      }
-      p.glow(0, 0, 12, STAR[3], 0.7 * k);
+      const k = tail(u, 0.2), o = out(u);
+      for (let i = 0; i < 6; i++) dart(p, 0, 0, (i * TAU) / 6 + 0.4 + (i % 2) * 0.3, 1 + 8 * o, 4 + (i % 2 ? 7 : 9.5) * o, 1.9 * k, GOLD[4], GOLD[2]);
+      if (u < 0.6) flare(p, 0, 0, 13 * (1 - u) ** 1.2, k, STAR, 5);
+      p.glow(0, 0, 12, STAR[3], 0.45 * k);
     },
   },
 
@@ -135,14 +127,16 @@ const FX = {
         draw(p) {
           const u = t / 0.46;
           const k = tail(u, 0.25);
-          for (let i = 0; i < 8; i++) {
-            const a = (i * TAU) / 8 + 0.2;
-            const r = 34 * out(Math.min(1, u * 1.5));
-            const q = 11 * k;
-            p.poly([[Math.cos(a) * r, Math.sin(a) * r], [Math.cos(a + 0.34) * r * 0.62, Math.sin(a + 0.34) * r * 0.62], [Math.cos(a) * (r - q * 1.8), Math.sin(a) * (r - q * 1.8)], [Math.cos(a - 0.34) * r * 0.62, Math.sin(a - 0.34) * r * 0.62]], i % 2 ? ROSE[3] : ROSE[2], k * 0.8);
-            p.line(Math.cos(a) * r * 0.4, Math.sin(a) * r * 0.4, Math.cos(a) * r, Math.sin(a) * r, ROSE[5], k);
+          // A rose of glass: three rounds of petals, the outer ones opening last and shattering first.
+          const petals = new Heat();
+          for (const [n, far, wide, late] of [[9, 36, 8.5, 0.1], [7, 25, 8, 0.05], [5, 14, 7, 0]]) {
+            const o = out(Math.max(0, Math.min(1, (u - late) * 1.7)));
+            for (let i = 0; i < n; i++) {
+              const a = (i * TAU) / n + far * 0.3 + o * 0.5, r = far * o, c = a + 0.34;
+              if (o > 0.05) petals.limb([[Math.cos(a) * r * 0.4, Math.sin(a) * r * 0.4, wide * 0.4 * k + 0.5], [Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8, wide * k * 0.9 + 0.5], [Math.cos(c) * r, Math.sin(c) * r, 0.5]]);
+            }
           }
-          band(p, 0, 0, 36 * out(Math.min(1, u * 1.3)), 1, 3 * k + 0.5, k, ROSE, undefined, u < 0.3);
+          petals.draw(p, CORONA, { grain: 0.2, eat: Math.max(0, u - 0.35) * 1.1, gain: 1.1, bright: 2, size: 5 });
           if (u < 0.3) flare(p, 0, 0, 26 * (1 - u * 2.4), 1, ROSE);
           ps.draw(p);
           lights.draw(p);
@@ -153,14 +147,13 @@ const FX = {
 
   muzzle: {
     draw(p, u) {
-      const k = tail(u, 0.3);
-      for (let i = 0; i < 6; i++) {
-        const a = (i * TAU) / 6 + u;
-        p.line(Math.cos(a) * 5, Math.sin(a) * 5, Math.cos(a) * (9 + 13 * out(u)), Math.sin(a) * (9 + 13 * out(u)), i % 2 ? STAR[4] : STAR[3], k);
+      const k = tail(u, 0.3), o = out(u);
+      for (let i = 0; i < 9; i++) {
+        const a = (i * TAU) / 9 + 0.3 + (i % 3) * 0.12;
+        dart(p, 0, 0, a, 3 + 11 * o, 9 + (8 + (i % 3) * 4) * o, 2.6 * k, STAR[5], STAR[3]);
       }
-      band(p, 0, 0, 5 + 13 * out(u), 1, 3 * k + 0.5, k, STAR, undefined, true);
-      p.circle(0, 0, 7 * (1 - u), STAR[5], k);
-      p.glow(0, 0, 24, STAR[3], 0.8 * k);
+      if (u < 0.7) flare(p, 0, 0, 17 * (1 - u), k, STAR, 9);
+      p.glow(0, 0, 22, STAR[3], 0.5 * k);
     },
   },
 
@@ -169,38 +162,31 @@ const FX = {
     draw(p, u) {
       const k = tail(u, 0.3);
       const r = 36 * out(Math.min(1, u * 1.6));
-      for (let i = 0; i < 12; i++) {
-        const a = (i * TAU) / 12;
-        const n = i % 2 ? 0.72 : 1;
-        p.tri(Math.cos(a) * r * n, Math.sin(a) * r * n, Math.cos(a - 0.13) * r * 0.35, Math.sin(a - 0.13) * r * 0.35, Math.cos(a + 0.13) * r * 0.35, Math.sin(a + 0.13) * r * 0.35, i % 2 ? GOLD[3] : GOLD[4], k);
-        p.glowLine(0, 0, Math.cos(a) * r * n, Math.sin(a) * r * n, 4, GOLD[3], 0.25 * k);
+      for (let i = 0; i < 14; i++) {
+        const a = (i * TAU) / 14 + (i % 3) * 0.07;
+        const n = [1, 0.62, 0.82][i % 3];
+        dart(p, 0, 0, a, r * 0.24, r * n, (i % 3 ? 2.2 : 3.6) * (0.4 + 0.6 * k), i % 3 ? GOLD[4] : GOLD[5], i % 3 ? GOLD[2] : GOLD[3]);
       }
       for (const [d, s] of [[0.5, 7], [0.82, 4], [-0.6, 5]]) {
         const pts = Array.from({ length: 7 }, (_, i) => [d * r * 0.8 + Math.cos((i * TAU) / 6) * s, -d * r * 0.5 + Math.sin((i * TAU) / 6) * s]);
         p.polyline(pts, STAR[3], k * 0.8);
       }
       band(p, 0, 0, r * 0.96, 1, 2.5 * k + 0.5, k, GOLD);
-      p.circle(0, 0, 11 * (1 - u) ** 1.5, GOLD[5], k);
-      p.glow(0, 0, 40, GOLD[2], 0.7 * k);
+      if (u < 0.7) flare(p, 0, 0, 20 * (1 - u) ** 1.2, k, GOLD, 4);
+      p.glow(0, 0, 38, GOLD[2], 0.4 * k);
     },
   },
 
   // Flame shed by something falling. Drawn behind the little comet wherever it goes.
   comet: looped((p, u) => {
-    for (let i = 0; i < 9; i++) {
-      const x = (i - 4) * 2.3;
-      const n = 17 - Math.abs(i - 4) * 2.4 + 4 * Math.sin(u * TAU + i * 2.1);
-      for (let y = 0; y < n; y++) {
-        const v = y / n;
-        p.dot(x + Math.sin(u * TAU + i + v * 4) * 1.6 * v, 2 - y, v < 0.3 ? GOLD[4] : v < 0.65 ? GOLD[3] : ROSE[3], 1.2 - v);
-      }
+    const h = new Heat();
+    for (let i = 0; i < 6; i++) h.lick((i - 2.5) * 2.9, 5, 25 - Math.abs(i - 2.5) * 4.4 + 4 * Math.sin(u * TAU + i * 2.1), 3.7, (i - 2.5) * 1.6 + 2 * Math.sin(u * TAU + i), u * TAU + i * 1.3);
+    h.draw(p, COMET, { grain: 0.4, rise: u * 26, gain: 1.12 });
+    for (let i = 0; i < 5; i++) {
+      const k = (u + i / 5) % 1;
+      if (k < 0.8) p.line(Math.sin(i * 2.7) * 10, 2 - k * 20, Math.sin(i * 2.7) * 9.4, -k * 20, i % 2 ? GOLD[4] : ROSE[3]);
     }
-    for (let i = 0; i < 6; i++) {
-      const k = (u + i / 6) % 1;
-      p.line(Math.sin(i * 2.7) * 10, 4 - k * 20, Math.sin(i * 2.7) * 9, 1 - k * 20, i % 2 ? GOLD[4] : ROSE[3], 1 - k);
-    }
-    sweep(p, 0, 1, 10, Math.PI * 0.95, Math.PI * 0.05, 1.3, GOLD, 0.8);
-    p.glow(0, -2, 17, GOLD[2], 0.5);
+    p.glow(0, -2, 17, GOLD[2], 0.3);
   }),
 
   // Where it landed, still burning.
@@ -218,8 +204,10 @@ const FX = {
         draw(p) {
           const u = t / 0.7;
           const k = tail(u, 0.6);
-          band(p, 0, 0, 13 + 5 * out(u), 0.2, 3, k, GOLD);
-          for (let i = -2; i <= 2; i++) p.line(i * 4, 0, i * 8 * out(Math.min(1, u * 4)), -Math.abs(i), GOLD[3], k);
+          cracks(p, 0, 0, 25, out(Math.min(1, u * 4)), COMET, { seed: 14, arms: 9, hot: k });
+          const h = new Heat();
+          for (let i = -2; i <= 2; i++) h.lick(i * 5, 1, (17 - Math.abs(i) * 4 + 3 * Math.sin(u * 40 + i * 2)) * Math.min(1, u * 8) * k, 3.6, i * 2, u * 30 + i);
+          h.draw(p, COMET, { grain: 0.4, rise: u * 80, eat: (1 - k) * 0.7, gain: 1.15 });
           if (u < 0.15) flare(p, 0, -4, 18 * (1 - u * 5), 1, GOLD);
           ps.draw(p);
           lights.draw(p);
@@ -271,14 +259,14 @@ const FX = {
           const k = tail(u, 0.2);
           if (u < 0.12) {
             p.circle(0, -16, 13, VOID[0]);
-            band(p, 0, -16, 15, 1, 3, 1, VOID, undefined, true);
+            for (let i = 0; i < 9; i++) dart(p, 0, -16, (i * TAU) / 9 + 0.2, 27 - (i % 3) * 4, 12, 2.4, VOID[5], VOID[3]);
           } else {
             const r = 46 * out((u - 0.12) / 0.88);
             band(p, 0, -14, r, 0.72, 6 * k + 1, k, VOID, undefined, u < 0.35);
             band(p, 0, -14, r * 0.66, 0.72, 3 * k + 0.5, k * 0.7, ROSE);
             for (let i = 0; i < 10; i++) {
-              const a = (i * TAU) / 10;
-              p.line(Math.cos(a) * r * 0.35, -14 + Math.sin(a) * r * 0.25, Math.cos(a) * r * 0.9, -14 + Math.sin(a) * r * 0.65, VOID[4], k * 0.8);
+              const a = (i * TAU) / 10 + (i % 3) * 0.13;
+              dart(p, 0, -14, a, r * 0.4, r * (i % 2 ? 0.86 : 1.08), 3 * k, i % 3 ? VOID[4] : ROSE[4], i % 3 ? VOID[2] : ROSE[2], 0.72);
             }
           }
           if (u < 0.35) flare(p, 0, -16, 34 * (1 - u * 2.4), 1, VOID);
@@ -407,7 +395,7 @@ const FX = {
       o.a = 1;
       return o.c;
     });
-    band(p, 0, 0, 14, 0.32, 2.4, 1, GOLD, (g) => Math.sin(g) > -0.1 || Math.abs(Math.cos(g)) > 0.56);
+    hoop(p, 0, 0, 14, 0.32, 2.4, 1, GOLD, (g) => Math.sin(g) > -0.1 || Math.abs(Math.cos(g)) > 0.56);
     const a = u * TAU;
     sparkle(p, Math.cos(a) * 13, Math.sin(a) * 13 * 0.32, 2, GOLD[4], GOLD[3]);
     p.glow(0, 0, 15, ROSE[3], 0.45);
@@ -451,13 +439,13 @@ const FX = {
           p.disc(0, 0, r * 0.92, VOID[1], 0.55 * k);
           for (let i = 0; i < 26; i++) {
             const a = (i * TAU) / 26 + 0.1;
-            const n = r * (0.82 + 0.22 * Math.sin(i * 5.1) ** 2);
-            p.line(Math.cos(a) * r * 0.45, Math.sin(a) * r * 0.45, Math.cos(a) * n, Math.sin(a) * n, i % 3 ? VOID[4] : ROSE[4], k);
+            const n = r * (0.8 + 0.26 * Math.sin(i * 5.1) ** 2);
+            dart(p, 0, 0, a, r * (0.42 + 0.2 * Math.sin(i * 3.3) ** 2), n, 4.4 * k, i % 3 ? VOID[4] : ROSE[4], i % 3 ? VOID[2] : ROSE[2]);
           }
           band(p, 0, 0, r, 1, 7 * k + 1, k, VOID, undefined, u < 0.4);
           band(p, 0, 0, r * 0.9, 1, 3 * k + 0.5, k * 0.8, ROSE);
           p.circle(0, 0, 18 * (1 - u), VOID[0], k);
-          band(p, 0, 0, 22 * (1 - u * 0.6), 1, 3, k, GOLD, undefined, true);
+          hoop(p, 0, 0, 22 * (1 - u * 0.6), 1, 3, k, GOLD, undefined, true);
           if (u < 0.3) flare(p, 0, 0, 80 * (1 - u * 2.4), 1, ROSE);
           ps.draw(p);
           lights.draw(p);
@@ -468,18 +456,10 @@ const FX = {
 
   // The ring of light round a covered sun, laid along the floor in pieces.
   corona: looped((p, u) => {
-    for (let i = 0; i < 9; i++) {
-      const x = -22 + i * 5.5;
-      const s = Math.sin(u * TAU + i * 1.7);
-      const h = 34 + 14 * s;
-      for (let y = 0; y < h; y++) {
-        const v = y / h;
-        const sway = Math.sin(v * 4 + u * TAU + i) * 3 * v;
-        p.dot(x + sway, -y, v < 0.25 ? ROSE[5] : v < 0.55 ? ROSE[3] : VOID[3], 1.1 - v);
-        p.dot(x + sway + 1, -y, v < 0.4 ? ROSE[4] : VOID[3], 0.9 - v);
-      }
-      p.glow(x, -8, 9, ROSE[3], 0.3);
-    }
+    const h = new Heat();
+    for (let i = 0; i < 7; i++) h.lick(-21 + i * 7, 2, 40 + 15 * Math.sin(u * TAU + i * 1.7), 5.4, 5 * Math.sin(u * TAU + i * 2.3), u * TAU + i * 1.1);
+    h.draw(p, CORONA, { grain: 0.5, rise: u * 52, gain: 1.1, size: 5 });
+    p.glow(0, -8, 24, ROSE[3], 0.3);
   }),
 
   divewave: looped((p, u) => {
@@ -543,8 +523,7 @@ const FX = {
             p.tri(Math.cos(a) * r, Math.sin(a) * r, Math.cos(a - 0.4) * 5, Math.sin(a - 0.4) * 5, Math.cos(a + 0.4) * 5, Math.sin(a + 0.4) * 5, i % 2 ? GOLD[3] : STAR[4], k * 0.85);
             p.line(0, 0, Math.cos(a) * r, Math.sin(a) * r, STAR[5], k);
           }
-          band(p, 0, 0, 12 + 26 * out(u), 1, 1.5, k, GOLD);
-          band(p, 0, 0, 6 + 24 * out(u), 1, 1, k * 0.8, STAR);
+          for (let i = 0; i < 12; i++) dart(p, 0, 0, (i * TAU) / 12 + 0.26, 8 + 24 * out(u), 13 + (i % 2 ? 24 : 29) * out(u), 2.2 * k, GOLD[4], GOLD[2]);
           ps.draw(p);
           lights.draw(p);
         },
@@ -554,7 +533,7 @@ const FX = {
 
   // The crown an elite wears: five points on a slow ring, the far half dimmer.
   crown: looped((p, u) => {
-    band(p, 0, 0, 14, 0.3, 1.5, 0.9, GOLD);
+    hoop(p, 0, 0, 14, 0.3, 1.5, 1, GOLD);
     for (let i = 0; i < 5; i++) {
       const a = ((i + u) * TAU) / 5;
       const far = Math.sin(a) < 0;
@@ -625,6 +604,7 @@ const FX = {
   }),
 };
 
+const EMBERS = '#6fe3ff';
 const ids = Object.keys(STAR_FX);
 const width = Math.max(...ids.map((id) => STAR_FX[id].w * STAR_FX[id].frames));
 const height = ids.reduce((n, id) => n + STAR_FX[id].h, 0);
@@ -646,6 +626,8 @@ for (const id of ids) {
     fx.draw(clearFrame(frame));
     tile.data.fill(0);
     composite(frame, tile.data);
+    // The very last of it: two motes, where a slower fade would have left a grid of dots.
+    if (!loop && !tile.data.some((v) => v)) for (const [x, y] of [[-3, -6 - f], [5, -3 - f]]) tile.set(ox + x, oy + y, hex(EMBERS));
     if (!tile.data.some((v) => v)) throw new Error(`${id}: frame ${f} is empty`);
     sheet.blit(tile, f * w, STAR_FX_ROWS[id]);
   }
