@@ -15,6 +15,7 @@ import { Foe, walk } from './foes.ts';
 import { overlap, type Box, type Light, type World } from './types.ts';
 import type { FoeRegistryEntry } from './registry.ts';
 import { drawCryptFoe } from '../world/crypt-art.ts';
+import { into, through } from './keys.ts';
 
 const EMBER = ['#fde3a0', '#f6b462', '#e88b42'] as const;
 const MYSTIC = ['#d7c9eb', '#9580b5', '#5a4a78'] as const;
@@ -52,8 +53,9 @@ export abstract class CryptFoe extends Foe {
 
   /** Sprite row index in public/art/crypt-foes.png (0 acolyte, 1 wraith, 2 oathbound). */
   abstract readonly sheetRow: 0 | 1 | 2;
-  /** Current sprite frame index 0..9. */
+  /** Current sprite frame index 0..16: 0-3 stand, 4-9 move, 10-13 the two attacks, 14 hurt, 15-16 fallen. */
   abstract frameIndex(): number;
+  /** Columns 17–21 (T-173): into the first blow, through it, into the second, through it, and up again from the rest. */
   /** Exact hurt boxes for any active attack or active warning telegraph. */
   abstract zones(): Box[];
 
@@ -81,6 +83,10 @@ export class AshenAcolyte extends CryptFoe {
   private stride = 0;
   private poise = 0;
   private nextMove: 'bolt' | 'pillar' = 'bolt';
+  /** What it is resting from: a thrown bolt, or the pillar still burning out where it rose. */
+  get threwBolt(): boolean {
+    return this.nextMove === 'pillar';
+  }
 
   /** Live horizontal cinder orb, if any (cleared on hit wall, range cap, or death). */
   orb: CinderOrb | null = null;
@@ -143,14 +149,15 @@ export class AshenAcolyte extends CryptFoe {
   }
 
   frameIndex(): number {
-    if (this.dead) return 9;
-    if (this.state === 'hurt' || this.state === 'recover') return 8;
-    if (this.state === 'boltWarn') return 4;
-    if (this.state === 'boltStrike') return 5;
-    if (this.state === 'pillarWarn') return 6;
-    if (this.state === 'pillarStrike') return 7;
-    if (Math.abs(this.b.vx) > 6) return 2 + (Math.floor(this.stride * 6) % 2);
-    return Math.floor((this.clock + this.phase) * 1.8) % 2;
+    if (this.dead) return this.t < 0.16 ? 15 : 16;
+    if (this.state === 'hurt') return this.t > ASHEN_ACOLYTE.hit.hurtDuration * 0.6 ? 21 : 14;
+    if (this.state === 'recover') return this.t > (this.nextMove === 'bolt' ? ASHEN_ACOLYTE.pillar.recover : ASHEN_ACOLYTE.bolt.recover) - 0.16 ? 21 : 14;
+    if (this.state === 'boltWarn') return into(this.t, 17, 10);
+    if (this.state === 'boltStrike') return through(this.t, 18, 11);
+    if (this.state === 'pillarWarn') return into(this.t, 19, 12);
+    if (this.state === 'pillarStrike') return through(this.t, 20, 13);
+    if (Math.abs(this.b.vx) > 6) return 4 + (Math.floor(this.stride * 8) % 6);
+    return Math.floor((this.clock + this.phase) * 3.6) % 4;
   }
 
   update(dt: number, w: World): void {
@@ -419,14 +426,15 @@ export class CryptWraith extends CryptFoe {
   }
 
   frameIndex(): number {
-    if (this.dead) return 9;
-    if (this.state === 'hurt' || this.state === 'recover') return 8;
-    if (this.state === 'reapWarn') return 4;
-    if (this.state === 'reapStrike') return 5;
-    if (this.state === 'blinkFade') return 6;
-    if (this.state === 'blinkAppear') return 7;
-    if (Math.abs(this.b.vx) > 6) return 2 + (Math.floor(this.stride * 6) % 2);
-    return Math.floor((this.clock + this.phase) * 2) % 2;
+    if (this.dead) return this.t < 0.16 ? 15 : 16;
+    if (this.state === 'hurt') return this.t > CRYPT_WRAITH.hit.hurtDuration * 0.6 ? 21 : 14;
+    if (this.state === 'recover') return this.t > CRYPT_WRAITH.reap.recover - 0.16 ? 21 : 14;
+    if (this.state === 'reapWarn') return into(this.t, 17, 10);
+    if (this.state === 'reapStrike') return through(this.t, 18, 11);
+    if (this.state === 'blinkFade') return into(this.t, 19, 12);
+    if (this.state === 'blinkAppear') return through(this.t, 20, 13);
+    if (Math.abs(this.b.vx) > 6) return 4 + (Math.floor(this.stride * 8) % 6);
+    return Math.floor((this.clock + this.phase) * 4) % 4;
   }
 
   private pickBlinkTarget(w: World, px: number, py: number, dx: number): readonly [number, number] | null {
@@ -651,6 +659,8 @@ export class OathboundSentinel extends CryptFoe {
 
   /** Locked floor coordinates for Ember Fissure spikes. */
   fissurePts: Array<readonly [number, number]> = [];
+  /** The last fissure, for the drawing of its spikes going down again; empty after a cleave. */
+  spentPts: Array<readonly [number, number]> = [];
 
   constructor(x: number, y: number, rng: Rng) {
     super(x, y, rng, OATHBOUND.hp, 'patrol');
@@ -706,14 +716,15 @@ export class OathboundSentinel extends CryptFoe {
   }
 
   frameIndex(): number {
-    if (this.dead) return 9;
-    if (this.state === 'hurt' || this.state === 'recover') return 8;
-    if (this.state === 'cleaveWarn') return 4;
-    if (this.state === 'cleaveStrike') return 5;
-    if (this.state === 'fissureWarn') return 6;
-    if (this.state === 'fissureStrike') return 7;
-    if (Math.abs(this.b.vx) > 5) return 2 + (Math.floor(this.stride * 5) % 2);
-    return Math.floor((this.clock + this.phase) * 1.5) % 2;
+    if (this.dead) return this.t < 0.16 ? 15 : 16;
+    if (this.state === 'hurt') return this.t > OATHBOUND.hit.hurtDuration * 0.6 ? 21 : 14;
+    if (this.state === 'recover') return this.t > (this.damage === OATHBOUND.damage.cleave ? OATHBOUND.cleave.recover : OATHBOUND.fissure.recover) - 0.16 ? 21 : 14;
+    if (this.state === 'cleaveWarn') return into(this.t, 17, 10);
+    if (this.state === 'cleaveStrike') return through(this.t, 18, 11);
+    if (this.state === 'fissureWarn') return into(this.t, 19, 12);
+    if (this.state === 'fissureStrike') return through(this.t, 20, 13);
+    if (Math.abs(this.b.vx) > 5) return 4 + (Math.floor(this.stride * 7) % 6);
+    return Math.floor((this.clock + this.phase) * 3) % 4;
   }
 
   private planFissure(w: World): Array<readonly [number, number]> {
@@ -814,6 +825,7 @@ export class OathboundSentinel extends CryptFoe {
           w.sfx('slam');
           w.shake(0.06);
           w.burst(this.x + this.facing * 20, this.y - 4, 10, EMBER, 95, 4);
+          this.spentPts = [];
           this.set('cleaveStrike');
         }
         break;
@@ -848,6 +860,7 @@ export class OathboundSentinel extends CryptFoe {
         }
         const total = every * Math.max(0, this.fissurePts.length - 1) + live;
         if (this.t >= total) {
+          this.spentPts = this.fissurePts;
           this.fissurePts = [];
           this.cooldown = OATHBOUND.fissure.cooldown;
           this.set('recover');
