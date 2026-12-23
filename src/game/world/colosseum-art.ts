@@ -6,6 +6,8 @@
  */
 import { banks as BANKS, occupied, seatRandom as rnd, STANDS, STEP, Gallery, drawSeat, gallerySize, paintGallery } from './gallery.ts';
 import type { Volley } from './tomatoes.ts';
+import { drawFixture } from './fixtures.ts';
+import { drawRelic, drawRim, drawRingFace, drawRingWall } from './scenery.ts';
 import type { Renderer } from '../engine/core.ts';
 import { COLOSSEUM as C } from '../data/colosseum.ts';
 
@@ -39,8 +41,25 @@ const canvas = (w: number, h: number): [HTMLCanvasElement, Ctx] => {
 interface Plates { halo: HTMLCanvasElement; banners: HTMLCanvasElement; spectators: HTMLCanvasElement; far: HTMLCanvasElement; stands: HTMLCanvasElement; ring: HTMLCanvasElement }
 let plates: Plates | null = null;
 let painted = -1;
+let carvedWith: HTMLImageElement | undefined;
 
-function paint(ring: number): Plates {
+/** The carved wall of the ring and its two ends (T-170), in the colour of this ring's own light. */
+function dressRing(g: Ctx, walls: HTMLImageElement, tone: string): void {
+  const [face, f] = canvas(W, H);
+  drawRingFace(f, walls, 47, WALL - 30, W);
+  for (const far of [false, true]) drawRingWall(f, walls, far ? W - 72 : 0, FLOOR - 288, far);
+  f.globalCompositeOperation = 'color';
+  const [tint, q] = canvas(W, H);
+  q.drawImage(face, 0, 0);
+  q.globalCompositeOperation = 'source-in';
+  q.fillStyle = tone;
+  q.fillRect(0, 0, W, H);
+  f.globalAlpha = 0.6;
+  f.drawImage(tint, 0, 0);
+  g.drawImage(face, 0, 0);
+}
+
+function paint(ring: number, walls?: HTMLImageElement): Plates {
   const L = LOOK[ring]!;
   const S = L.stone;
   const bad = ring === LOOK.length - 1;
@@ -62,6 +81,23 @@ function paint(ring: number): Plates {
   for (let i = 0; i < 130; i++) f(rnd(i, 1) * 960, rnd(i, 2) * 90, 1, 1, i % 7 ? '#8f8798' : '#fff6dc');
   for (const mx of [250, 730]) {
     const r = 30;
+    if (walls) {
+      // Its light lies on the haze round it, in steps; then the seas and the old wounds of its face.
+      const face = bad ? ['#5d6a2a', '#84943f', '#a9b85a', '#d3e08a'] : ring === 1 ? ['#a04a2c', '#cf7844', '#f0a060', '#ffd09a'] : ['#968a80', '#bfb39a', '#e9dfc4', '#fffaea'];
+      const disc = (cx: number, cy: number, R: number, c: string) => { for (let y = -R; y <= R; y++) { const q = Math.round(Math.sqrt(R * R - y * y)); f(cx - q, cy + y, q * 2, 1, c); } };
+      fg.globalAlpha = 0.09;
+      for (const k of [58, 48, 40, 34]) disc(mx, 62, k, face[1]);
+      fg.globalAlpha = 1;
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+        const q = Math.hypot(x, y);
+        if (q > r) continue;
+        let v = 2.3 - (q / r) ** 3 * 0.7 + (x + y) * -0.008;
+        for (const [a, b, R] of [[-9, -7, 10], [6, -12, 6], [10, 6, 9], [-4, 12, 7], [-18, 6, 5]] as const) v -= Math.max(0, Math.min(1, (R + 2 - Math.hypot(x - a, y - b)) / 4)) * 0.75;
+        for (const [a, b, R] of [[14, -6, 3], [-12, 17, 3], [2, 1, 2], [17, 14, 2]] as const) { const d = Math.hypot(x - a, y - b); if (d < R) v -= 0.8; else if (d < R + 1.4 && x - a + y - b > 0) v += 0.9; }
+        v += (((x & 1) * 2 + (y & 1) * 3) % 4) / 4 * 0.5 - 0.25;
+        f(mx + x, 62 + y, 1, 1, face[Math.max(0, Math.min(3, Math.round(v)))]);
+      }
+    } else
     for (let y = -r; y <= r; y++) {
       const q = Math.sqrt(r * r - y * y);
       f(mx - q, 62 + y, q * 2, 1, bad ? '#a9b85a' : ring === 1 ? '#f0a060' : '#e9dfc4');
@@ -74,7 +110,23 @@ function paint(ring: number): Plates {
       f(mx - 3, 52, 6, 20, '#d9f07c');
     }
   }
-  for (let storey = 0; storey < 2; storey++) {
+  if (walls) {
+    // The rim takes this ring's stone and stands a little into its sky.
+    const [rim, q] = canvas(960, H), [tint, n] = canvas(960, H);
+    for (const x of [0, 480]) drawRim(q, walls, x, 26);
+    n.drawImage(rim, 0, 0);
+    n.globalCompositeOperation = 'source-in';
+    n.fillStyle = S[2];
+    n.fillRect(0, 0, 960, H);
+    q.globalCompositeOperation = 'color';
+    q.globalAlpha = 0.7;
+    q.drawImage(tint, 0, 0);
+    q.globalCompositeOperation = 'source-atop';
+    q.globalAlpha = 0.24;
+    q.fillStyle = L.sky[1];
+    q.fillRect(0, 0, 960, H);
+    fg.drawImage(rim, 0, 0);
+  } else for (let storey = 0; storey < 2; storey++) {
     const y0 = storey ? 34 : 92;
     const tall = storey ? 56 : 74;
     const step = storey ? 48 : 60;
@@ -192,7 +244,9 @@ function paint(ring: number): Plates {
   shade.addColorStop(1, '#090511d9');
   ng.fillStyle=shade;
   ng.fillRect(0,WALL,W,FLOOR-WALL);
+  if (walls) dressRing(ng, walls, L.stone[2]);
   // The cornice, with skulls along it.
+  if (!walls) {
   p(0, WALL - 4, W, 6, S[1]);
   p(0, WALL - 5, W, 1, S[4]);
   p(0, WALL + 2, W, 1, S[0]);
@@ -252,8 +306,9 @@ function paint(ring: number): Plates {
     ng.fillStyle=wash;
     ng.fillRect(x-65,WALL,130,FLOOR-WALL);
   }
+  }
   // The gates at both ends: iron over the dark, in a jaw of stone.
-  for (const side of [0, 1]) {
+  if (!walls) for (const side of [0, 1]) {
     const gx = side ? W - 64 : 0;
     p(gx, 0, 64, WALL - 4, S[0]);
     for (let y = 0; y < WALL; y += 11) for (let x = 0; x < 64; x += 16) p(gx + x + ((y / 11) % 2) * 8, y, 14, 9, rnd(x + gx, y) > 0.5 ? S[1] : S[2]);
@@ -282,7 +337,21 @@ function paint(ring: number): Plates {
   for (let i = 0; i < 34; i++) {
     const x = 66 + rnd(i, 31) * (W - 132);
     const y = FLOOR + 5 + rnd(i, 32) * 44;
-    if (i % 4 === 0) for (let k = 0; k < 5; k++) p(x + k * 2 - 8, y - 1 + (k % 2), 14 - k * 2, 2, bad ? '#39431a' : '#5c1a1a');
+    if (walls && i % 4) {
+      // Each lies half under the sand, with its own shadow beside it (T-171).
+      ng.globalAlpha = 0.3;
+      p(x + 2, y + 10, 18, 3, '#120a0a');
+      ng.globalAlpha = 1;
+      drawRelic(ng, walls, (i * 5) % 6, Math.round(x), Math.round(y));
+      for (let k = 0; k < 20; k++) p(x + 1 + k, y + 12 - (rnd(k, i) > 0.6 ? 1 : 0), 1, 2, L.sand[rnd(k, i + 9) > 0.5 ? 3 : 2]!);
+    } else if (walls) {
+      // Blood, sunk in: a ragged pool, darker where it lay longest, and what flew from it.
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -13; dx <= 13; dx++) {
+        const q = (dx / 12) ** 2 + (dy / 3.4) ** 2 + (rnd(Math.floor((x + dx) / 2), Math.floor(y + dy)) - 0.5) * 0.9;
+        if (q < 1) p(x + dx, y + dy, 1, 1, bad ? (q < 0.4 ? '#2c3414' : '#4a5524') : q < 0.36 ? '#471418' : q < 0.72 ? '#632022' : '#83402e');
+      }
+      for (let k = 0; k < 6; k++) p(x + 14 + rnd(i, k + 60) * 16, y - 3 + rnd(i, k + 70) * 7, 1 + (k % 2), 1, bad ? '#3c451c' : '#6c2a26');
+    } else if (i % 4 === 0) for (let k = 0; k < 5; k++) p(x + k * 2 - 8, y - 1 + (k % 2), 14 - k * 2, 2, bad ? '#39431a' : '#5c1a1a');
     else if (i % 4 === 1) {
       p(x, y, 9, 2, S[4]);
       p(x - 1, y - 1, 2, 4, S[4]);
@@ -326,7 +395,7 @@ function paint(ring: number): Plates {
       }
     ng.globalAlpha = 1;
   }
-  paintLedges(ng, S);
+  paintLedges(ng, S, walls);
   const [spectators, portraits] = canvas(...gallerySize);
   paintGallery(portraits, L.cloth, L.flame);
   // A soft pool of light baked with each ring, shared by all its lanterns.
@@ -341,11 +410,12 @@ function paint(ring: number): Plates {
 }
 
 const empty = new Gallery();
-export function drawColosseum(r: Renderer, camX: number, camY: number, t: number, ring: number, gallery = empty, volley?: Volley | null): void {
+export function drawColosseum(r: Renderer, camX: number, camY: number, t: number, ring: number, gallery = empty, volley?: Volley | null, walls?: HTMLImageElement): void {
   const hype = t ? gallery.heat : 0;
-  if (!plates || painted !== ring) {
-    plates = paint(ring);
+  if (!plates || painted !== ring || carvedWith !== walls) {
+    plates = paint(ring, walls);
     painted = ring;
+    carvedWith = walls;
   }
   const g = r.ctx;
   const L = LOOK[ring]!;
@@ -584,7 +654,7 @@ function gate(): HTMLCanvasElement {
 }
 
 /** Draws `col.gate` (the town's), `col.gong` and `col.door` with their feet at (x, y). */
-export function drawColosseumProp(g: Ctx, sprite: string, x: number, y: number, t: number): void {
+export function drawColosseumProp(g: Ctx, sprite: string, x: number, y: number, t: number, carved?: HTMLImageElement): void {
   const X = Math.round(x);
   const Y = Math.round(y);
   const b = (dx: number, dy: number, w: number, h: number, col: string) => {
@@ -598,12 +668,17 @@ export function drawColosseumProp(g: Ctx, sprite: string, x: number, y: number, 
     }
   };
   if (sprite === 'col.gate') {
-    g.drawImage(gate(), X - 66, Y - 120);
-    fire(-45, -46, 1);
-    fire(45, -46, 2);
+    if (carved) drawFixture(g, carved, 'col.gate.0', X, Y + 1);
+    else g.drawImage(gate(), X - 66, Y - 120);
+    for (const [i, dx] of [[0, -45], [3, 45]] as const) if (carved) drawFixture(g, carved, `flame.${(Math.floor(t * 10) + i) % 6}`, X + dx, Y - 45); else fire(dx, -46, i + 1);
     return;
   }
   if (sprite !== 'col.gong') return;
+  if (carved) {
+    drawFixture(g, carved, 'gong.0', X, Y + 1);
+    drawFixture(g, carved, 'gong.1', X + Math.round(Math.sin(t * 1.7) * 0.8), Y - 9);
+    return;
+  }
   // A gong hung between two tusks, beaten thin, with a face in it.
   for (const s of [-1, 1]) for (let i = 0; i < 46; i++) b(s * (21 - Math.sin(i * 0.07) * 5) - 2, -i, 5 - i * 0.04, 1, i % 6 ? '#a38a73' : '#dcc6a0');
   b(-20, -48, 41, 3, '#3a3038');
@@ -626,7 +701,7 @@ export function drawColosseumProp(g: Ctx, sprite: string, x: number, y: number, 
  * the grain of the stone, in the ring's own light. Painted once into the ring's plate from `COLOSSEUM.ledges`, since
  * the tile layer is not drawn here.
  */
-function paintLedges(g: Ctx, S: readonly string[]): void {
+function paintLedges(g: Ctx, S: readonly string[], walls?: HTMLImageElement): void {
   const dot = (x: number, y: number, w: number, h: number, c: string) => {
     g.fillStyle = c;
     g.fillRect(Math.round(x), Math.round(y), w, h);
@@ -644,6 +719,10 @@ function paintLedges(g: Ctx, S: readonly string[]): void {
     g.globalAlpha = 1;
     // Two corbels carry it: blocks stepping back into the wall.
     for (const cx of [x + 5, x + w - 15]) {
+      if (walls) {
+        drawRelic(g, walls, 6, cx - 5, y + THICK - 1);
+        continue;
+      }
       dot(cx - 1, y + THICK - 1, 12, 9, S[0]!);
       dot(cx, y + THICK, 10, 7, S[2]!);
       dot(cx, y + THICK, 10, 1, S[1]!);
