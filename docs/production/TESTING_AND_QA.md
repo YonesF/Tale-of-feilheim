@@ -568,7 +568,8 @@ lying identical ([feature doc](../features/T-056-save-v2.md)).
 - the realms and systems of T-085 to T-111: `tests/vesper.test.ts` and `tests/vesper-art.test.ts` (Vesperfen's gates,
   attacks and painting), `tests/stjernheim.test.ts` (its map, foes, Sorenna, wells, lenses, shards and trials),
   `tests/armor.test.ts` (pieces, saves, odds and set bonuses), `tests/keybinds.test.ts`, `tests/realm-hud.test.ts`,
-  `tests/compass.test.ts`, and `tests/title-clock.test.ts` and `tests/title-land.test.ts` (T-110);
+  `tests/compass.test.ts`, and `tests/title-clock.test.ts` and `tests/title-land.test.ts` (T-110, T-167), and
+  `tests/title-menu.test.ts` (T-167: the menu's stones, the logo and the sizes in the stylesheet);
 - the music's step notation and songs (T-089, D-066) in Node: note names to MIDI and Hz; a part of the wrong length
   refused; holds, chords, accents and drum hits read; swing; for each of the six songs every part fits its section,
   every note lies between A1 and D7, every voice plays and every section has a voice, the loop runs 30–150 s, and the
