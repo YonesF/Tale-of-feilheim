@@ -13,25 +13,11 @@
  * moves, and they are their own sheet in code with their own count pin (tests/tree.test.ts).
  */
 import { bayer, Pixmap, type Color } from '../lib/pixmap.ts';
+import { burnFrames } from './blows.ts';
 import { P, RAMPS } from './palette.ts';
 
 type Ramp = readonly Color[];
 type Branch = keyof typeof RAMPS;
-
-/** Burn: a fire6 base, a fire5 and fire4 tongue and a dithered fire2 tip; frame 1 leans its tip to the right. */
-const BURN = [
-  ['...2...', '..2.2..', '..424..', '.45542.', '.45654.', '4566654', '4566654', '.46664.', '..444..'],
-  ['....2..', '...2.2.', '...424.', '..4554.', '.45654.', '4566654', '4566654', '.46664.', '..444..'],
-] as const;
-
-function burnFrames(): Pixmap[] {
-  const pal: Record<string, Color> = { '2': P.fire2, '4': P.fire4, '5': P.fire5, '6': P.fire6 };
-  return BURN.map((rows) => {
-    const img = new Pixmap(7, 9);
-    img.ascii(rows, pal);
-    return img;
-  });
-}
 
 /** Stat: a cut gem (a rhombus) with a light facet up-left and a dark one down-right. */
 function statGlyph(r: Ramp): Pixmap {
