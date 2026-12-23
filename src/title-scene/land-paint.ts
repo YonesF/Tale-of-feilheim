@@ -19,7 +19,7 @@ export const EMBER = { x: -10, y: 170 };
 const SQUARE = { x: -20, y: 322 };
 
 /** A lit window: its middle, size, own random byte, and the layer it hangs on. */
-export interface Lamp { x: number; y: number; w: number; h: number; v: number; on: 'perch' | 'vale' }
+export interface Lamp { x: number; y: number; w: number; h: number; v: number }
 export interface Mist { y0: number; h: number; dens: Uint8Array; depth: number; speed: number; alpha: number; after: string }
 export interface LandArt {
   sheets: Sheet[];
@@ -150,34 +150,6 @@ function paintWoods(): Sheet {
   return s;
 }
 
-// ── What has settled on the Guardian ────────────────────────────────────────────────────────────────────────────
-
-function paintPerch(lamps: Lamp[]): Sheet {
-  const s = makeSheet('perch', -150, 66, 300, 120, 0.3, { flat: 0.04 });
-  // A little wood on the shoulder over the town.
-  const ground = (x: number) => 133 + ((x + 90) / 46) ** 2 * 15;
-  for (let i = 0; i < 17; i++) {
-    const x = Math.round(-126 + i * 4.3 + h01(i, 1, 80) * 3);
-    if (Math.abs(x + 92) < 6) continue;
-    pine(s, x, Math.round(ground(x)) + 1, 8 + h01(i, 2, 80) * 13, 60 + (h01(i, 3, 80) * 20 | 0), 81);
-  }
-  // A watch-house on the other, with its lamp and a ladder down the plates.
-  const x = 106, y = 131;
-  rect(s, x - 6, y - 21, 13, 23, M.STONE, 90, (px) => [(px - x) / 8, 0], (px, py) => (((py + 40) % 4 === 0) || ((px + ((py >> 2) & 1) * 3) % 6 === 0) ? -0.28 : 0) + (h01(px, py, 82) - 0.5) * 0.25, 64);
-  rect(s, x - 8, y - 24, 17, 3, M.STONE, 91, up, () => -0.02, 0);
-  for (let i = -8; i <= 8; i += 4) rect(s, x + i, y - 27, 2, 3, M.STONE, 91, up, () => 0.05);
-  poly(s, [x - 6, y - 26, x + 7, y - 26, x + 0.5, y - 42], M.ROOF, 92, (px) => [(px - x) / 7, -0.4], (_px, py) => (py % 3 === 0 ? -0.25 : 0.05));
-  line(s, x, y - 47, x, y - 42, M.BRONZE, 92, 0, 0, 0.3);
-  const lamp = (lx: number, ly: number, w: number, h: number) => { rect(s, lx, ly, w, h, M.WINDOW, 93, () => [0, 0], () => 0.4, 0); lamps.push({ x: lx + w / 2, y: ly + h / 2, w, h, v: 7, on: 'perch' }); };
-  lamp(x - 1, y - 18, 3, 5);
-  lamp(x - 4, y - 8, 2, 3);
-  for (let i = 0; i < 40; i++) { const ly = y + i, lx = x + 9 + i * 0.52; put(s, lx, ly, M.WOOD, 90, -0.4, 0, 0.1); put(s, lx + 4, ly, M.WOOD, 90, 0.4, 0, -0.2); if (i % 3 === 0) line(s, lx, ly, lx + 4, ly, M.WOOD, 89, 0, -0.5, 0.1); }
-  pine(s, x - 17, y + 3, 11, 80, 83);
-  pine(s, x - 23, y + 7, 8, 81, 83);
-  finish(s, () => 0.1, () => 0, 84);
-  return s;
-}
-
 // ── The town ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 interface Town { s: Sheet; lamps: Lamp[]; chimneys: { x: number; y: number }[] }
@@ -225,7 +197,7 @@ function house(t: Town, x: number, y: number, w: number, h: number, z: number, s
     const v = (h01(lx, ly, seed + k) * 256) | 0;
     rect(s, lx - 1, ly - 1, lw + 2, lh + 2, M.WOOD, z + 1, () => [0, 0], () => -0.25);
     rect(s, lx, ly, lw, lh, M.WINDOW, z + 2, () => [0, 0], (_, py) => 0.55 - (py - ly) * 0.14, v & 0xff);
-    lamps.push({ x: lx + lw / 2, y: ly + lh / 2, w: lw, h: lh, v, on: 'vale' });
+    lamps.push({ x: lx + lw / 2, y: ly + lh / 2, w: lw, h: lh, v });
   };
   const floors = h > 12 ? 2 : 1;
   for (let f = 0; f < floors; f++)
@@ -247,7 +219,7 @@ function tower(t: Town, x: number, y: number, w: number, h: number, roof: number
   line(s, x, y - h - roof - 4, x, y - h - roof, M.BRONZE, z + 1, 0, 0, 0.35);
   for (let ly = y - h + 4, k = 0; ly < y - 5; ly += 9, k++) {
     rect(s, x - 1, ly, 2, 4, M.WINDOW, z + 2, () => [0, 0], () => 0.45, (h01(x, ly, seed) * 200) | 0);
-    t.lamps.push({ x, y: ly + 2, w: 2, h: 4, v: (h01(x, ly, seed) * 200) | 0, on: 'vale' });
+    t.lamps.push({ x, y: ly + 2, w: 2, h: 4, v: (h01(x, ly, seed) * 200) | 0 });
   }
 }
 
@@ -435,16 +407,15 @@ function emberLight(s: Sheet, ox: number, oy: number, reach: number, k: number, 
 export function paintLand(): LandArt {
   const windows: Lamp[] = [], chimneys: LandArt['chimneys'] = [], water: LandArt['water'] = [];
   const cliffTop = new Int16Array(CLIFF.x1 - CLIFF.x0);
-  const perch = paintPerch(windows), vale = paintVale(windows, chimneys, water), cliff = paintCliff(cliffTop);
-  emberLight(perch, 0, 0, 70, 1.1, 40);
+  const vale = paintVale(windows, chimneys, water), cliff = paintCliff(cliffTop);
   emberLight(vale, 0, 0, 110, 1.25, 70);
   // The cliff as it lies on a wide screen, across the valley from the light.
   emberLight(cliff, -95, 316, 130, 1.1, 60);
   return {
-    sheets: [paintRange(), paintWoods(), perch, vale, cliff, paintEdge()],
+    sheets: [paintRange(), paintWoods(), vale, cliff, paintEdge()],
     mists: [
       mist(196, 92, 0.09, 2.2, 0.75, 'range', 301, 1), mist(236, 92, 0.2, 3.6, 0.85, 'woods', 302, 1),
-      mist(262, 70, 0.36, 5, 0.72, 'perch', 303, 0.6), mist(318, 60, 0.6, 7.5, 0.4, 'vale', 304, 1),
+      mist(262, 70, 0.36, 5, 0.72, 'guardian', 303, 0.6), mist(318, 60, 0.6, 7.5, 0.4, 'vale', 304, 1),
     ],
     windows, chimneys, water, cliffTop,
   };
