@@ -25,6 +25,7 @@ import { edge, follow, notice, type Climber } from '../combat/sprint.ts';
 import type { Box, World } from '../combat/types.ts';
 import type { Rng } from '../engine/rng.ts';
 import { ALDRIC } from '../data/aurelheim.ts';
+import { eased, struck, warned } from '../combat/keys.ts';
 
 const GOLD_FX = ['#fff5d4', '#f5dda0', '#d4af58'] as const;
 const CRIMSON_FX = ['#ff5c6e', '#d43248', '#a51f32'] as const;
@@ -40,6 +41,12 @@ export const ALDRIC_FINAL_HP = ALDRIC.finalHp;
  * After this many seconds he ends it himself (without the skilled recognition).
  */
 export const ALDRIC_PATIENCE = ALDRIC.phase2Patience;
+
+/** Where his eyes are in each pose, from his feet and the way he faces (px): the crimson glow lies on them. */
+const EYES: Readonly<Record<string, readonly [number, number]>> = {
+  idle: [5, -46], walk: [6, -45], run: [12, -43], slashWind: [-1, -44], 'slash.0': [16, -40], 'slash.1': [14, -40], castWind: [1, -46], cast: [11, -43],
+  ward: [4, -45], lift: [2, -45], coil: [-2, -43], swing: [8, -42], rise: [10, -43], reach: [3, -46], ebb: [8, -45], phase2: [1, -49], finalCast: [1, -50], standOver: [8, -43],
+};
 
 export class KingAldric extends Foe implements Climber {
   readonly kind = 'aldric' as const;
@@ -217,7 +224,7 @@ export class KingAldric extends Foe implements Climber {
     w.burst(this.x, this.y - 34, 18, GOLD_FX, 130, 3, 0.9);
     w.burst(this.x, this.y - 34, 14, CRIMSON_FX, 115, 3, 1.0);
     // He acknowledges the resistance before revealing what it was up against.
-    w.bark?.(this.x, this.y - 56, earned ? 'You fight well. Now see what you were fighting.' : 'Enough. Kneel.');
+    w.bark?.(this.x, this.y - 82, earned ? 'You fight well. Now see what you were fighting.' : 'Enough. Kneel.');
     this.onFinalOverwhelm?.(earned);
   }
 
@@ -416,30 +423,31 @@ export class KingAldric extends Foe implements Climber {
     const fade = this.state === 'dying' ? Math.max(0, 1 - this.t / 1.6) : 1;
     // At a run in the duel; calmly, when he comes to stand over you.
     const runs = Math.abs(this.b.vx) > ALDRIC.walk.approachSpeed + 1;
+    const tempo = (this.bossPhase >= 2 ? ALDRIC.phase2.tempoMultiplier : 1) * (this.patient ? ALDRIC.sand.tempo : 1);
     switch (casts && ['idle', 'walk', 'slashRecover'].includes(this.state) ? 'judgmentWind' : runs && this.state === 'idle' ? 'walk' : this.state) {
       case 'waiting':
       case 'idle':
-        key = `aldric.idle.${Math.floor(time * 1.6) % 2}`;
+        key = `aldric.idle.${Math.floor(time * 3) % 4}`;
         break;
       case 'walk':
-        key = runs ? `aldric.run.${Math.floor(this.stride / 7) % 8}` : `aldric.walk.${Math.floor(this.stride / 12) % 2}`;
+        key = runs ? `aldric.run.${Math.floor(this.stride / 7) % 8}` : `aldric.walk.${Math.floor(this.stride / 6) % 4}`;
         break;
       case 'slashWind':
-        key = 'aldric.slashWind.0';
+        key = `aldric.${warned(this.t, ALDRIC.slash.windupDuration * (this.patient ? 1 : tempo), 'slashWind')}.0`;
         break;
       case 'slash':
-        key = 'aldric.slash.0';
+        key = `aldric.${struck(this.t, 'slash')}.0`;
         break;
       case 'slashRecover':
-        key = 'aldric.slash.1';
+        key = this.t > ALDRIC.slash.recoverDuration * tempo - 0.16 ? 'aldric.rise.0' : 'aldric.slash.1';
         break;
       case 'judgmentWind':
       case 'crownWind':
       case 'dominionWind':
-        key = 'aldric.castWind.0';
+        key = this.t < 0.1 && !casts ? 'aldric.reach.0' : 'aldric.castWind.0';
         break;
       case 'castRecover':
-        key = 'aldric.cast.0';
+        key = `aldric.${eased(this.t, ALDRIC.castRecoverDuration * tempo, 'cast', 'ebb')}.0`;
         break;
       case 'ward':
         key = 'aldric.ward.0';
@@ -461,8 +469,9 @@ export class KingAldric extends Foe implements Climber {
     if (this.aegisFlash > 0) r.glow('glow.sun', this.x - camX, this.y - 24 - camY, Math.min(1, this.aegisFlash / 0.18) * 0.8);
     this.sprite(r, key, camX, camY, fade);
     // Subtle unmistakable crimson eye glow (intensifies in Phase II, III & StandOver!)
-    const eyeX = this.x + this.facing * 2 - camX;
-    const eyeY = this.y - 42 - camY;
+    const [ex, ey] = EYES[key.slice(7)] ?? EYES[key.split('.')[1]] ?? EYES.idle;
+    const eyeX = this.x + this.facing * ex - camX;
+    const eyeY = this.y + ey - camY;
     const eyeAlpha = this.bossPhase >= 2 || this.state === 'standOver' ? 0.55 + Math.sin(time * 5) * 0.15 : 0.24;
     r.glow('glow.crimson', eyeX, eyeY, eyeAlpha);
   }
