@@ -6,14 +6,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Env, SeasonId } from '../src/title-scene/types.ts';
 import { M, decNx, decNy, encN, type Sheet } from '../src/title-scene/land-sheet.ts';
-import { WID, X0, X1, paintLand } from '../src/title-scene/land-paint.ts';
+import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
+import { CLIFF, EMBER, WID, X0, X1, paintLand } from '../src/title-scene/land-paint.ts';
+import { guardianSheet, withGuardian } from '../src/title-scene/land-load.ts';
+import { fitFor, stageFor } from '../src/title-scene/fit.ts';
 import { buildPalette, keyDir, lightAt, recolor, recolorMist, sunWeight } from '../src/title-scene/land-light.ts';
 import { envAt } from '../src/title-scene/clock.ts';
 import { hem } from '../src/title-scene/wanderer.ts';
-import { lightDiff, mistColor } from '../src/title-scene/land.ts';
+import { lightDiff, mistColor, pulse } from '../src/title-scene/land.ts';
 import { fbmP, h01, hash } from '../src/title-scene/land-util.ts';
 
-const art = paintLand();
+const raw = () => inflateSync(readFileSync(new URL('../src/title-scene/guardian.bin', import.meta.url)));
+const art = withGuardian(paintLand(), guardianSheet(raw()));
 const sheet = (name: string): Sheet => art.sheets.find((s) => s.name === name)!;
 
 function season(id: SeasonId): Record<SeasonId, number> {
@@ -48,15 +53,15 @@ test('periodic noise repeats across the width it tiles', () => {
   for (const y of [0, 3.3, 11]) assert.ok(Math.abs(fbmP(0, y, 8, 5) - fbmP(8, y, 8, 5)) < 1e-9);
 });
 
-test('normals survive their nibble encoding', () => {
+test('normals survive their encoding', () => {
   for (const [nx, ny] of [[0, 0], [-1, 1], [0.6, -0.4], [1, -1]]) {
     const n = encN(nx, ny);
-    assert.ok(Math.abs(decNx(n) - nx) < 0.07 && Math.abs(decNy(n) - ny) < 0.07);
+    assert.ok(Math.abs(decNx(n) - nx) < 0.01 && Math.abs(decNy(n) - ny) < 0.01);
   }
 });
 
 test('the land is painted the same way every time', () => {
-  const again = paintLand();
+  const again = withGuardian(paintLand(), guardianSheet(raw()));
   assert.equal(again.sheets.length, art.sheets.length);
   for (let i = 0; i < art.sheets.length; i++) {
     const a = art.sheets[i], b = again.sheets[i];
@@ -71,30 +76,50 @@ test('layers go back to front and cover the world from the far west to past the 
   const depths = art.sheets.map((s) => s.depth);
   assert.deepEqual([...depths].sort((a, b) => a - b), depths);
   assert.ok(art.sheets.length >= 6);
-  for (const s of art.sheets) {
-    assert.ok(s.x0 >= X0 && s.x0 + s.w <= X1, s.name);
-    assert.ok(s.y0 + s.h >= 200, s.name);
-  }
+  assert.deepEqual(art.sheets.map((s) => s.name), ['range', 'woods', 'guardian', 'perch', 'vale', 'cliff', 'edge']);
+  // The far layers and the valley run the whole width (the cliff and the firs are placed by the screen instead).
+  for (const n of ['range', 'woods', 'vale']) assert.ok(sheet(n).x0 === X0 && sheet(n).x0 + sheet(n).w === X1, n);
   // The near layers reach the bottom across the whole width, so nothing of the sky shows under the land.
   const edge = sheet('edge');
-  for (let x = 0; x < edge.w; x += 7) assert.ok(edge.mat[(edge.h - 1) * edge.w + x], `edge bottom at ${x + edge.x0}`);
+  for (let x = 0; x < edge.w - 1; x += 7) assert.ok(edge.mat[(edge.h - 1) * edge.w + x], `edge bottom at ${x + edge.x0}`);
   for (const m of art.mists) assert.equal(m.dens.length, WID * m.h);
 });
 
-test('the castle stands on the right with windows, a gate, banners and chimneys; the cliff leaves room for the saved portrait', () => {
-  const castle = sheet('castle');
-  let windows = 0, roofs = 0;
-  for (let i = 0; i < castle.mat.length; i++) { if (castle.mat[i] === M.WINDOW) windows++; if (castle.mat[i] === M.ROOF) roofs++; }
-  assert.ok(windows > 100 && roofs > 800, `${windows} window px, ${roofs} roof px`);
-  assert.ok(art.windows.length > 40);
-  for (const w of art.windows) assert.ok(w.x > 230 && w.x < X1, `window at ${w.x}`);
-  assert.ok(art.gate.x > 320 && art.gate.x < 350);
-  assert.ok(art.banners.length >= 3 && art.chimneys.length >= 2 && art.falls.length >= 1);
+test('the Guardian fills the valley with his ember alight, a keep and a town have grown on him, and the cliff has turf to stand on', () => {
+  const guardian = sheet('guardian');
+  let solid = 0, ember = 0, fired = 0;
+  for (let i = 0; i < guardian.mat.length; i++) { if (guardian.mat[i]) solid++; if (guardian.mat[i] === M.EMBER) ember++; if (guardian.emb[i]) fired++; }
+  assert.ok(solid > 40000 && ember > 200 && fired > 10000, `${solid} px, ${ember} of ember, ${fired} lit by it`);
+  assert.equal(guardian.mat[(EMBER.y - guardian.y0) * guardian.w + EMBER.x - guardian.x0], M.EMBER, 'the ember is where the scene puts its glow');
+  assert.ok(art.windows.filter((w) => w.on === 'perch').length >= 2 && art.windows.filter((w) => w.on === 'vale').length > 60);
+  assert.ok(art.chimneys.length >= 4 && art.water.length >= 4);
   const cliff = sheet('cliff');
-  assert.ok(!cliff.mat.includes(M.STEEL), 'no baked-in armour behind the portrait');
-  const { x, y } = art.heroAt;
-  assert.ok(x > 270 && x < 300 && y > 197 && y < 211);
-  assert.ok(cliff.mat[(y + 2 - cliff.y0) * cliff.w + x - cliff.x0]);
+  assert.equal(art.cliffTop.length, CLIFF.x1 - CLIFF.x0);
+  for (let x = -330; x < -14; x++) assert.ok(cliff.mat[(art.cliffTop[x - CLIFF.x0]! + 2 - cliff.y0) * cliff.w + x - cliff.x0], `turf at ${x}`);
+});
+
+test('the native pixel is a whole number of device pixels, and the menu fits at every size', () => {
+  // The stone with every item and a two-line save line, and the logo over it (native px, scripts/art/title-menu.ts).
+  const stone = 15 + 32 + 27 + 6 * 24 + 16;
+  for (const [w, h, dpr] of [[1280, 720, 1], [1920, 1080, 1], [2560, 1440, 1], [3440, 1440, 1], [3840, 2160, 2], [1366, 768, 1], [1024, 768, 1], [800, 600, 1], [2880, 1800, 2]]) {
+    const f = fitFor(w!, h!, dpr), logo = f.shape === 'short' ? 61 : 94, foot = f.shape === 'short' ? 14 : 24;
+    assert.ok(Number.isInteger(f.n) && f.n >= 1 && f.vw >= w! / f.n && f.vh >= h! / f.n);
+    assert.ok(logo + stone + foot + 4 - (f.shape === 'short' ? 13 : 0) <= f.vh, `${w}x${h}: ${f.shape} ${f.vh}`);
+    const s = stageFor(f, f.shape === 'short' ? 204 : 251, 100, logo);
+    assert.ok(s.tip < s.gx && s.gx < f.vw && s.tip + s.heroX > 204, `${w}x${h}: the wanderer stands clear of the menu`);
+  }
+  assert.equal(fitFor(1920, 1080).n, 3);
+  assert.equal(fitFor(1280, 720).n, 2);
+  assert.equal(fitFor(1170, 2532, 3).shape, 'tall');
+  assert.equal(fitFor(2532, 1170, 3).shape, 'side');
+  assert.ok(fitFor(720, 1280, 2).vw >= 188, 'the stone fits across a small phone');
+});
+
+test('the ember beats gently, and holds still for reduced motion', () => {
+  let lo = 1, hi = 0;
+  for (let t = 0; t < 20; t += 0.02) { const v = pulse(t, false); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  assert.ok(lo > 0.6 && hi <= 1.02 && hi - lo > 0.15, `${lo}..${hi}`);
+  assert.equal(pulse(1, true), pulse(7, true));
 });
 
 test('the cape stays pinned at the neck as the hem moves with time and wind', () => {
@@ -107,12 +132,12 @@ test('the cape stays pinned at the neck as the hem moves with time and wind', ()
 
 test('the light rig: dark blue nights, bright days, warm low suns', () => {
   const day = lightAt(env()), night = lightAt(env(NIGHT));
-  const dusk = lightAt(env({ day: 0.74, light: 0.4, warmth: 1, sun: { x: 420, y: 160, alt: 0.03 } }));
+  const dusk = lightAt(env({ day: 0.74, light: 0.4, warmth: 1, sun: { x: 40, y: 160, alt: 0.03 } }));
   assert.ok(lum(day.amb) > lum(night.amb) * 2.5);
   assert.ok(night.amb[2] > night.amb[0], 'night ambient is blue');
   assert.ok(night.key[2] > night.key[0], 'moonlight is cold');
   assert.ok(dusk.key[0] > dusk.key[2] * 2, 'a low sun is red-gold');
-  assert.ok(dusk.kx > 0, 'a setting sun behind the castle lights from the right');
+  assert.ok(dusk.kx > 0, 'a setting sun behind the Guardian lights from the right');
   assert.ok(night.glow > 0.9 && day.glow < 0.1, 'windows light up at night');
   assert.equal(lightDiff(day, day), 0);
   assert.ok(lightDiff(day, night) > 0.2);
@@ -121,7 +146,7 @@ test('the light rig: dark blue nights, bright days, warm low suns', () => {
 });
 
 test('recolouring is stable, leaves empty pixels clear and keeps lit pixels opaque', () => {
-  const s = sheet('castle');
+  const s = sheet('perch');
   const p = buildPalette(s, lightAt(env()));
   const a = new Uint32Array(s.w * s.h), b = new Uint32Array(s.w * s.h);
   recolor(s, p, a);
@@ -148,12 +173,12 @@ test('winter lays snow on the cliff and the far peaks keep theirs all year', () 
   const bare = count(cliff, env(), bright);
   const snowy = count(cliff, env({ weights: season('winter'), snow: 1 }), bright);
   assert.ok(snowy > bare + 800, `${bare} → ${snowy} bright px`);
-  const peaks = sheet('peaks');
+  const peaks = sheet('range');
   assert.ok(count(peaks, env({ weights: season('summer') }), bright) > 200, 'summer peaks still white');
 });
 
 test('broadleaf trees drop their leaves in winter and fill out in summer', () => {
-  const wood = sheet('wood');
+  const wood = sheet('cliff');
   const clear = (px: number, i: number) => px === 0 && wood.mat[i] === M.LEAF;
   const summer = count(wood, env({ weights: season('summer') }), clear);
   const winter = count(wood, env({ weights: season('winter') }), clear);
@@ -181,12 +206,12 @@ test('the key light never flips: over two days its direction, colour and rim mov
   }
 });
 
-test('the sun hands the key light to the moon smoothly, and the side turns over smoothly at x = 330', () => {
+test('the sun hands the key light to the moon smoothly, and the side turns over smoothly by his axis', () => {
   assert.equal(sunWeight(1, 0), 1);
   assert.equal(sunWeight(0, 0.5), 0);
   assert.equal(sunWeight(0, 0), 1);
   assert.ok(Math.abs(sunWeight(0.3, 0.3) - 0.5) < 1e-9);
-  // Left of the castle the light comes from the left, right of it from the right, and never with a jump between.
-  assert.ok(keyDir(200, 0.3)[0] < -0.3 && keyDir(460, 0.3)[0] > 0.3);
-  for (let x = 300; x < 360; x += 0.25) assert.ok(Math.abs(keyDir(x + 0.25, 0.3)[0] - keyDir(x, 0.3)[0]) < 0.03, `kx jumps at x=${x}`);
+  // Left of the Guardian the light comes from the left, right of it from the right, and never with a jump between.
+  assert.ok(keyDir(-160, 0.3)[0] < -0.3 && keyDir(120, 0.3)[0] > 0.3);
+  for (let x = -60; x < 20; x += 0.25) assert.ok(Math.abs(keyDir(x + 0.25, 0.3)[0] - keyDir(x, 0.3)[0]) < 0.03, `kx jumps at x=${x}`);
 });
