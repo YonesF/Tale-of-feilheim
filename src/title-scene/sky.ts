@@ -7,19 +7,21 @@
  * Everything static is painted once into small offscreen canvases (created lazily on the first draw, so Node can
  * import this file): the cloud sprites, the moon, the milky band, the aurora strip. That one-off painting runs in
  * slices of at most ONE_OFF_MS a frame (all at once for a still frame), and each piece fades in when it is whole.
- * Each frame only refills the 4 × 270 dither strip when the sky's colours have moved, recolours the cloud atlas
+ * Each frame only refills the 4 px wide dither strip when the sky's colours have moved, recolours the cloud atlas
  * when its tones have, and blits; the glows' gradients are kept and remade only when their colour or strength moves.
  */
-import { H, LEFT, SEASONS, W, type Env, type Frame, type SeasonId } from './types.ts';
+import { LEFT, SEASONS, W, type Env, type Frame, type SeasonId } from './types.ts';
 import { PERIOD, clamp01, hash, smoothstep } from './clock.ts';
 
-/** The sky canvas spans the whole world width, in native pixels. */
+/** The sky spans the whole world's width, in native pixels. */
 const SW = W - LEFT;
-const HZ = 200;
+const HZ = 262;
+/** The tallest view the sky is painted for, native px. */
+const STRIP_H = 1024;
 /** The most one-off painting (the band, the moon, the cloud atlas) may take of a moving frame, ms. */
 const ONE_OFF_MS = 3;
-/** Gradient stops (native y). */
-const STOPS = [0, 44, 92, 136, 178];
+/** Gradient stops, as parts of the way from the view's top down to the hills. */
+const STOPS = [0, 0.25, 0.52, 0.77, 1];
 /** Ordered-dither quantum for the sky bands (colour units). */
 const Q = 3;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -156,7 +158,6 @@ const fbm = (x: number, y: number, seed: number): number =>
   0.55 * vnoise2(x, y, seed) + 0.3 * vnoise2(x * 2.1, y * 2.1, seed + 1) + 0.15 * vnoise2(x * 4.3, y * 4.3, seed + 2);
 
 interface State {
-  sky: HTMLCanvasElement; skyCtx: CanvasRenderingContext2D;
   strip: HTMLCanvasElement; stripCtx: CanvasRenderingContext2D; stripImg: ImageData;
   tmp: HTMLCanvasElement; tmpCtx: CanvasRenderingContext2D;
   band: Band;
@@ -169,26 +170,25 @@ interface State {
   /** Frames drawn so far: the first leaves the one-off painting for later ones (the moon, then the band, then clouds). */
   n: number;
   /** The colours the strip was last painted with (and its flash), and the pattern made from it. */
-  stripCols: Float32Array; stripFlash: number; pattern: CanvasPattern | null;
+  stripCols: Float32Array; stripFlash: number; stripTop: number; pattern: CanvasPattern | null;
 }
 let st: State | null = null;
 
 function state(): State {
   if (st) return st;
-  const [sky, skyCtx] = canvas(SW, H);
-  const [strip, stripCtx] = canvas(4, H);
-  const [tmp, tmpCtx] = canvas(MOON_D + 2, MOON_D + 2);
+  const [strip, stripCtx] = canvas(4, STRIP_H);
+  const [tmp, tmpCtx] = canvas(SUN_R * 2 + 4, SUN_R * 2 + 4);
   st = {
-    sky, skyCtx, strip, stripCtx, stripImg: stripCtx.createImageData(4, H), tmp, tmpCtx,
+    strip, stripCtx, stripImg: stripCtx.createImageData(4, STRIP_H), tmp, tmpCtx,
     band: newBand(), aurora: [paintAuroraStrip(AURORA_GREEN), paintAuroraStrip(AURORA_ROSE)], sun: paintSun(), clouds: newClouds(), moons: new Map(), moon: null, n: 0,
-    stripCols: new Float32Array(15).fill(-1), stripFlash: -1, pattern: null,
+    stripCols: new Float32Array(15).fill(-1), stripFlash: -1, stripTop: NaN, pattern: null,
   };
   return st;
 }
 
 // ── The milky band ──────────────────────────────────────────────────────────────────────────────────────────────
 
-const BAND_H = 190;
+const BAND_H = 262;
 /** The band is painted a few rows a frame from the first frames on (it is needed only once night falls). */
 interface Band { c: HTMLCanvasElement; x: CanvasRenderingContext2D; img: ImageData; row: number; readyAt: number }
 function newBand(): Band {
@@ -205,14 +205,14 @@ function paintBand(b: Band, until: number): boolean {
   for (; py < BAND_H; py++) {
     if (py > b.row && performance.now() > until) break;
     for (let px = 0; px < SW; px++) {
-      const yc = 168 - (px / SW) * 150 + 10 * Math.sin(px * 0.011 + 1.3);
-      const wdt = 24 + 7 * Math.sin(px * 0.017 + 0.4);
+      const yc = 268 - (px / SW) * 270 + 14 * Math.sin(px * 0.0085 + 1.3);
+      const wdt = 34 + 10 * Math.sin(px * 0.013 + 0.4);
       const dn = (py - yc) / wdt;
       if (dn * dn > 9) continue;
       let dens = Math.exp(-dn * dn) * (0.45 + 0.75 * fbm(px * 0.035, py * 0.06, 71));
       // A dark rift of dust along the band.
       const rift = Math.exp(-(((dn - 0.18 - 0.25 * Math.sin(px * 0.027)) / 0.22) ** 2));
-      dens *= (1 - 0.75 * rift * fbm(px * 0.05, py * 0.08, 73)) * (1 - smoothstep(140, BAND_H - 2, py));
+      dens *= (1 - 0.75 * rift * fbm(px * 0.05, py * 0.08, 73)) * (1 - smoothstep(196, BAND_H - 2, py));
       const i = (py * SW + px) * 4;
       const star = hash(py * SW + px, 75);
       if (star < dens * 0.05) {
@@ -234,7 +234,7 @@ function paintBand(b: Band, until: number): boolean {
 
 // ── Stars ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const N_STARS = 360;
+const N_STARS = 1500;
 const starX = new Float32Array(N_STARS), starY = new Float32Array(N_STARS), starB = new Float32Array(N_STARS);
 const starKind = new Uint8Array(N_STARS), starCol = new Uint8Array(N_STARS), starRate = new Float32Array(N_STARS), starPh = new Float32Array(N_STARS);
 const STAR_COLS = ['#ffffff', '#cfe0ff', '#ffe8c4'];
@@ -245,9 +245,9 @@ const STAR_COLS = ['#ffffff', '#cfe0ff', '#ffe8c4'];
   order.sort((a, b) => Math.floor(hash(a, 9) * 3) - Math.floor(hash(b, 9) * 3));
   order.forEach((src, i) => {
     starX[i] = LEFT + hash(src, 1) * SW;
-    starY[i] = 2 + 188 * hash(src, 2) ** 1.45;
+    starY[i] = -230 + 480 * hash(src, 2) ** 1.2;
     const k = hash(src, 3);
-    starKind[i] = k < 0.66 ? 0 : k < 0.93 ? 1 : 2;
+    starKind[i] = k < 0.7 ? 0 : k < 0.965 ? 1 : 2;
     starB[i] = 0.35 + 0.65 * hash(src, 4);
     starCol[i] = Math.floor(hash(src, 9) * 3);
     starRate[i] = 0.6 + 2.6 * hash(src, 5);
@@ -257,13 +257,13 @@ const STAR_COLS = ['#ffffff', '#cfe0ff', '#ffe8c4'];
 
 // ── The moon ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const MOON_R = 27;
+const MOON_R = 57;
 const MOON_D = MOON_R * 2 + 2;
 const MOON_TONES = hexes('#262a40', '#4b4d66', '#76768a', '#a19ea6', '#c9c1b6', '#e8dec8', '#fff6e2');
 const CRATERS: [number, number, number][] = [];
-for (let i = 0; i < 16; i++) {
+for (let i = 0; i < 34; i++) {
   const a = hash(i, 81) * 6.283, r = Math.sqrt(hash(i, 82)) * 0.85;
-  CRATERS.push([Math.cos(a) * r, Math.sin(a) * r, 0.05 + 0.13 * hash(i, 83) ** 2]);
+  CRATERS.push([Math.cos(a) * r, Math.sin(a) * r, 0.03 + 0.14 * hash(i, 83) ** 2.4]);
 }
 
 /** A moon being painted, a band of rows a frame. */
@@ -283,7 +283,7 @@ function paintMoon(mp: MoonPaint, phase: number, y0: number, y1: number): void {
       const nz = Math.sqrt(1 - r2);
       let a = 0.9;
       a -= 0.22 * smoothstep(0.5, 0.72, fbm(nx * 1.7 + 3.1, ny * 1.7 + 1.7, 91));
-      a -= 0.06 * fbm(nx * 6, ny * 6, 93);
+      a -= 0.1 * fbm(nx * 7, ny * 7, 93);
       for (let c = 0; c < CRATERS.length; c++) {
         const cr = CRATERS[c]!;
         const dx = (nx - cr[0]) / cr[2], dy = (ny - cr[1]) / cr[2];
@@ -334,7 +334,7 @@ function moonSprite(s: State, phase: number, until: number): HTMLCanvasElement |
 
 // ── The sun ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const SUN_R = 8;
+const SUN_R = 59;
 function paintSun(): HTMLCanvasElement {
   const D = SUN_R * 2 + 2;
   const [c, x] = canvas(D, D);
@@ -344,10 +344,11 @@ function paintSun(): HTMLCanvasElement {
     const r = Math.sqrt(dx * dx + dy * dy) / SUN_R;
     if (r > 1) continue;
     const i = (py * D + px) * 4;
-    const v = r > 0.86 ? (bayer(px, py) > -0.1 ? 1 : 0) : 1;
-    if (!v) continue;
-    img.data[i] = 255; img.data[i + 1] = 255; img.data[i + 2] = 255;
-    img.data[i + 3] = r > 0.86 ? 200 : 255;
+    // Bands of heat, dithered into each other, with darker streaks of haze across the lower half.
+    const haze = Math.sin(py * 0.42 + 0.5 * Math.sin(px * 0.05)) > 0.55 && dy > 6 ? 0.1 + 0.16 * (dy / SUN_R) : 0;
+    const v = 1 - Math.round((r * r * 0.34 + haze + (bayer(px, py)) * 0.06) * 14) / 14;
+    img.data[i] = 255; img.data[i + 1] = Math.round(255 * v); img.data[i + 2] = Math.round(255 * v * v);
+    img.data[i + 3] = 255;
   }
   x.putImageData(img, 0, 0);
   return c;
@@ -355,7 +356,7 @@ function paintSun(): HTMLCanvasElement {
 
 // ── The aurora strip: a vertical ribbon, bright green at its lower hem, teal, then violet fading upwards ────────
 
-const AUR_H = 64;
+const AUR_H = 96;
 const AURORA_GREEN = hexes('#e4ffee', '#62f2a4', '#28d0a0', '#2a94b8', '#6a4ac0', '#8a36b0');
 const AURORA_ROSE = hexes('#ffe0f4', '#ff7ac4', '#c25ad8', '#6a4ad0', '#3c32a8', '#2a2080');
 function paintAuroraStrip(stops: readonly number[]): HTMLCanvasElement {
@@ -381,9 +382,9 @@ function paintAuroraStrip(stops: readonly number[]): HTMLCanvasElement {
 
 /** The aurora's curtains: where they hang, how wide they wave, how bright. */
 const CURTAINS = [
-  { x0: 120, x1: 486, y: 98, h: 92, a: 0.85, sp: 1, ph: 0, v: 0 },
-  { x0: -150, x1: 330, y: 76, h: 76, a: 0.6, sp: 0.8, ph: 2.1, v: 0 },
-  { x0: 236, x1: 486, y: 60, h: 46, a: 0.42, sp: 1.25, ph: 4.2, v: 1 },
+  { x0: -330, x1: 440, y: 150, h: 134, a: 0.85, sp: 1, ph: 0, v: 0 },
+  { x0: -900, x1: 60, y: 118, h: 112, a: 0.6, sp: 0.8, ph: 2.1, v: 0 },
+  { x0: -200, x1: 440, y: 88, h: 70, a: 0.42, sp: 1.25, ph: 4.2, v: 1 },
 ];
 
 // ── Clouds ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -405,10 +406,10 @@ interface CloudAtlas {
 }
 /** Sprite kinds: 0 big cumulus, 1 medium, 2 small far puff, 3 long streak. */
 const SPRITE_DEFS: [number, number, number][] = [
-  [0, 120, 44], [0, 98, 38], [0, 140, 48],
-  [1, 72, 27], [1, 58, 23], [1, 86, 30],
-  [2, 40, 15], [2, 30, 12], [2, 50, 17],
-  [3, 190, 8], [3, 150, 7], [3, 230, 9],
+  [0, 168, 58], [0, 132, 48], [0, 196, 62],
+  [1, 98, 34], [1, 78, 28], [1, 116, 38],
+  [2, 54, 18], [2, 40, 14], [2, 66, 20],
+  [3, 250, 9], [3, 190, 7], [3, 310, 11],
 ];
 
 /**
@@ -500,7 +501,7 @@ function* shadeCloud(kind: number, w: number, h: number, seed: number, side: num
   return out;
 }
 
-const AW = 512;
+const AW = 1024;
 function newClouds(): CloudAtlas {
   const sprites: CloudSprite[] = [];
   let cx = 0, cy = 0, rowH = 0;
@@ -582,10 +583,10 @@ const CLOUDS: CloudInst[] = [];
 const whole = (v: number): number => (Math.max(1, Math.round((v * PERIOD) / (SW + 300))) * (SW + 300)) / PERIOD;
 {
   const layerOf = (sp: number) => (sp >= 6 && sp <= 8 ? 0 : sp >= 3 && sp <= 5 ? 1 : sp >= 9 ? 1 : 2);
-  const picks = [6, 7, 8, 6, 7, 8, 7, 3, 4, 5, 3, 4, 9, 10, 11, 10, 0, 1, 2, 0, 1, 9, 5, 2];
+  const picks = [6, 7, 8, 6, 7, 8, 7, 3, 4, 5, 3, 4, 9, 10, 11, 10, 0, 1, 2, 0, 1, 9, 5, 2, 3, 7, 10, 1, 6, 11, 4, 0];
   picks.forEach((sp, i) => {
     const layer = layerOf(sp);
-    const yBand = layer === 0 ? [14, 64] : layer === 1 ? [40, 118] : [86, 150];
+    const yBand = layer === 0 ? [20, 90] : layer === 1 ? [50, 160] : [112, 196];
     CLOUDS.push({
       sp, layer,
       y: yBand[0]! + hash(i, 101) * (yBand[1]! - yBand[0]!),
@@ -608,14 +609,16 @@ const mix3 = (a: readonly number[], b: readonly number[], k: number, i = 0): [nu
 const GLOW_DUSK = [255, 150, 70], GLOW_DAWN = [255, 214, 150], GLOW_DAY = [255, 246, 220];
 const MOON_COLD = [170, 190, 255], MOON_WARM = [255, 150, 80];
 
-/** Fills the 4 × H dither strip from the five stops: smooth between stops, ordered-dithered to Q steps. */
-function paintStrip(s: State, cols: Float32Array, flash: number): void {
+/** Fills the dither strip from the five stops, from the view's top down: smooth between stops, dithered to Q steps. */
+function paintStrip(s: State, cols: Float32Array, flash: number, top: number): void {
   const d = s.stripImg.data;
   let seg = 0;
-  for (let y = 0; y < H; y++) {
-    while (seg < STOPS.length - 2 && y >= STOPS[seg + 1]!) seg++;
+  const tall = HZ - top;
+  for (let y = 0; y < STRIP_H; y++) {
+    const at = y / tall;
+    while (seg < STOPS.length - 2 && at >= STOPS[seg + 1]!) seg++;
     const y0 = STOPS[seg]!, y1 = STOPS[seg + 1]!;
-    const k = smoothstep(0, 1, Math.min(1, (y - y0) / (y1 - y0)));
+    const k = smoothstep(0, 1, Math.min(1, (at - y0) / (y1 - y0)));
     const i0 = seg * 3, i1 = i0 + 3;
     const r = cols[i0]! + (cols[i1]! - cols[i0]!) * k + flash * 70;
     const g = cols[i0 + 1]! + (cols[i1 + 1]! - cols[i0 + 1]!) * k + flash * 74;
@@ -690,31 +693,28 @@ export function drawSky(f: Frame, env: Env): void {
   const now = f.reduced ? 0 : f.now;
   // The one-off painting (the moon, the band, the clouds) may take this long a frame; a still frame finishes it.
   const until = f.still ? Infinity : performance.now() + ONE_OFF_MS;
-  const m = ctx.getTransform();
-  const ox = m.e, oy = m.f, sc = f.s;
-  const snapX = (x: number) => (Math.round(x * sc + ox) - ox) / sc;
-  const snapY = (y: number) => (Math.round(y * sc + oy) - oy) / sc;
+  const snapX = Math.round, snapY = Math.round;
 
-  // 1. The gradient, dithered, into the native sky canvas, with the glows of the hour.
+  // 1. The gradient, dithered, with the glows of the hour.
   mixLook(skyCols, SKY, env);
   weatherTint(skyCols, env, AURORA_SKY);
   const flash = lightning(env, f.now, f.reduced);
   // The strip (and its pattern) is painted again only when the colours have moved by a visible amount.
-  let moved = flash !== s.stripFlash || !s.pattern;
+  let moved = flash !== s.stripFlash || !s.pattern || s.stripTop !== f.viewT;
   for (let i = 0; i < 15 && !moved; i++) moved = Math.abs(skyCols[i]! - s.stripCols[i]!) > 0.4;
-  const sk = s.skyCtx;
   if (moved) {
-    paintStrip(s, skyCols, flash);
+    paintStrip(s, skyCols, flash, f.viewT);
+    s.stripTop = f.viewT;
     s.stripCols.set(skyCols);
     s.stripFlash = flash;
-    s.pattern = sk.createPattern(s.strip, 'repeat');
+    s.pattern = ctx.createPattern(s.strip, 'repeat');
   }
-  sk.setTransform(1, 0, 0, 1, 0, 0);
-  sk.globalCompositeOperation = 'source-over';
-  sk.globalAlpha = 1;
+  const sk = ctx, viewW = f.viewR - f.viewL, viewH = f.viewB - f.viewT;
+  sk.save();
+  sk.translate(f.viewL, f.viewT);
   sk.fillStyle = s.pattern!;
-  sk.fillRect(0, 0, SW, H);
-  sk.setTransform(1, 0, 0, 1, -LEFT, 0);
+  sk.fillRect(0, 0, viewW, viewH);
+  sk.restore();
   sk.globalCompositeOperation = 'screen';
 
   const sunVis = smoothstep(-0.14, 0.02, env.sun.alt);
@@ -722,17 +722,17 @@ export function drawSky(f: Frame, env: Env): void {
   const glow = mix3(GLOW_DAY, dawnSide ? GLOW_DAWN : GLOW_DUSK, clamp01(env.warmth * 1.2));
   const clear = 1 - 0.55 * smoothstep(0.5, 1, env.cloud);
   // The wide band of light along the hills under a low sun, and the sun's own glow.
-  radial(sk, 0, env.sun.x, HZ - 6, 360, 0.48, glow, env.warmth * 0.7 * clear, 0.4);
-  radial(sk, 1, env.sun.x, env.sun.y, 150, 1, glow, (0.16 + 0.34 * env.warmth) * sunVis * clear);
-  radial(sk, 2, env.sun.x, env.sun.y, 34, 1, GLOW_DAY, 0.5 * sunVis * clear, 0.5);
+  radial(sk, 0, env.sun.x, HZ - 6, 560, 0.4, glow, env.warmth * 0.7 * clear, 0.4);
+  radial(sk, 1, env.sun.x, env.sun.y, 260, 1, glow, (0.16 + 0.34 * env.warmth) * sunVis * clear);
+  radial(sk, 2, env.sun.x, env.sun.y, 104, 1, glow, 0.42 * sunVis * clear, 0.62);
   // God-rays fanning up from a low sun.
-  const rays = env.warmth * sunVis * clear * smoothstep(-0.1, 0.05, env.sun.alt) * (1 - smoothstep(0.25, 0.45, env.sun.alt));
+  const rays = env.warmth * sunVis * clear * smoothstep(-0.1, 0.05, env.sun.alt) * (1 - smoothstep(0.36, 0.6, env.sun.alt));
   if (rays > 0.02) {
     // Each ray is drawn along x from the sun, turned into place; its gradient (the glow fading out) is kept.
     for (let i = 0; i < 9; i++) {
       const ang = -Math.PI / 2 + (i - 4) * 0.24 + 0.04 * Math.sin(now * 0.07 + i * 1.3);
       const wd = 0.03 + 0.025 * hash(i, 141);
-      const len = 260 + 60 * hash(i, 142);
+      const len = 460 + 90 * hash(i, 142);
       const a = rays * (0.09 + 0.07 * Math.sin(now * 0.4 + i * 2.1)) * (0.6 + 0.4 * hash(i, 143));
       const k = RAYS[i]!;
       if (stale(k, glow, 1)) {
@@ -760,10 +760,10 @@ export function drawSky(f: Frame, env: Env): void {
   const moonLow = clamp01((1 - smoothstep(0.05, 0.55, env.moon.alt)) * 0.7 + env.warmth * 0.6);
   const moonGlow = mix3(MOON_COLD, MOON_WARM, moonLow);
   const nightK = 1 - 0.75 * env.light;
-  radial(sk, 3, env.moon.x, env.moon.y, 120, 1, moonGlow, 0.22 * moonVis * nightK * clear, 0.3);
-  radial(sk, 4, env.moon.x, env.moon.y, 46, 1, moonGlow, 0.3 * moonVis * nightK * clear, 0.45);
+  radial(sk, 3, env.moon.x, env.moon.y, 230, 1, moonGlow, 0.22 * moonVis * nightK * clear, 0.3);
+  radial(sk, 4, env.moon.x, env.moon.y, 98, 1, moonGlow, 0.3 * moonVis * nightK * clear, 0.45);
   // The northern lights lift the whole northern sky.
-  radial(sk, 5, 300, 96, 330, 0.34, [40, 210, 160], env.aurora * 0.22, 0.4);
+  radial(sk, 5, 0, 150, 520, 0.34, [40, 210, 160], env.aurora * 0.22, 0.4);
   // The milky band and the stars come out as the light goes.
   const starVis = (1 - smoothstep(0.02, 0.42, env.light)) * (1 - 0.6 * smoothstep(0.45, 0.95, env.cloud));
   // Painted in slices from the third frame on (so the title's first paint comes quickly), first while it shows;
@@ -777,26 +777,14 @@ export function drawSky(f: Frame, env: Env): void {
     sk.globalAlpha = 1;
   }
   sk.globalCompositeOperation = 'source-over';
-  ctx.drawImage(s.sky, 0, 0, SW, H, LEFT, 0, SW, H);
-  // A tall screen may frame the land lower, under more sky: the zenith's colour goes on up.
-  if (oy > 0) {
-    ctx.fillStyle = rgb(skyCols[0]!, skyCols[1]!, skyCols[2]!);
-    ctx.fillRect(f.viewL, -oy / sc - 1, f.viewR - f.viewL, oy / sc + 1.5);
-  }
-  if (f.viewB > H) {
-    ctx.fillStyle = rgb(skyCols[12]!, skyCols[13]!, skyCols[14]!);
-    ctx.fillRect(f.viewL, H - 0.5, f.viewR - f.viewL, f.viewB - H + 1);
-  }
 
-  // 2. Stars, crisp at the screen's resolution: tiny ones a device pixel, bright ones a native pixel with a glint.
+  // 2. Stars: faint and bright ones a pixel, a few with a glint.
   if (starVis > 0.01) {
-    const dpx = 1 / sc;
-    const small = Math.max(1, Math.round(sc * 0.5)) / sc;
     let col = -1;
     for (let i = 0; i < N_STARS; i++) {
       const x = starX[i]!, y = starY[i]!;
-      if (x < f.viewL - 2 || x > f.viewR + 2) continue;
-      let a = starVis * starB[i]! * (1 - smoothstep(120, 192, y));
+      if (x < f.viewL - 2 || x > f.viewR + 2 || y < f.viewT - 2) continue;
+      let a = starVis * starB[i]! * (1 - smoothstep(170, 256, y));
       const mdx = x - env.moon.x, mdy = y - env.moon.y;
       const dm = Math.sqrt(mdx * mdx + mdy * mdy);
       a *= 0.25 + 0.75 * smoothstep(MOON_R * 1.1, MOON_R * 3.2, dm * (moonVis > 0 ? 1 : 99));
@@ -806,15 +794,18 @@ export function drawSky(f: Frame, env: Env): void {
       ctx.globalAlpha = a * tw;
       const X = snapX(x), Y = snapY(y);
       const kind = starKind[i]!;
-      if (kind === 0) ctx.fillRect(X, Y, dpx, dpx);
-      else if (kind === 1) ctx.fillRect(X, Y, small, small);
+      if (kind === 0) { ctx.globalAlpha = a * tw * 0.55; ctx.fillRect(X, Y, 1, 1); }
+      else if (kind === 1) ctx.fillRect(X, Y, 1, 1);
       else {
         ctx.fillRect(X, Y, 1, 1);
         const glint = a * Math.max(0, tw - 0.55) * 1.6;
         if (glint > 0.03) {
           ctx.globalAlpha = glint;
-          ctx.fillRect(X - 1, Y + 0.5 - dpx, 3, dpx * 2 > 1 ? 1 : dpx * 2);
-          ctx.fillRect(X + 0.5 - dpx, Y - 1, dpx * 2 > 1 ? 1 : dpx * 2, 3);
+          ctx.fillRect(X - 1, Y, 3, 1);
+          ctx.fillRect(X, Y - 1, 1, 3);
+          ctx.globalAlpha = glint * 0.4;
+          ctx.fillRect(X - 2, Y, 5, 1);
+          ctx.fillRect(X, Y - 2, 1, 5);
         }
       }
     }
@@ -828,22 +819,21 @@ export function drawSky(f: Frame, env: Env): void {
 
   // 4. The sun.
   if (sunVis > 0.01) {
-    const hot = mix3(GLOW_DAY, [255, 168, 90], clamp01(env.warmth * 1.1));
+    const hot = mix3(GLOW_DAY, [255, 196, 112], clamp01(env.warmth * 1.1));
     const tc = s.tmpCtx;
     const D = SUN_R * 2 + 2;
     tc.globalCompositeOperation = 'source-over';
     tc.clearRect(0, 0, s.tmp.width, s.tmp.height);
     tc.drawImage(s.sun, 0, 0);
-    tc.globalCompositeOperation = 'source-atop';
+    tc.globalCompositeOperation = 'multiply';
     tc.fillStyle = rgb(hot[0], hot[1], hot[2]);
     tc.fillRect(0, 0, D, D);
+    tc.globalCompositeOperation = 'destination-in';
+    tc.drawImage(s.sun, 0, 0);
     tc.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = sunVis * (1 - 0.6 * smoothstep(0.6, 1, env.cloud));
-    ctx.drawImage(s.tmp, 0, 0, D, D, env.sun.x - D / 2, env.sun.y - D / 2, D, D);
+    ctx.drawImage(s.tmp, 0, 0, D, D, snapX(env.sun.x - D / 2), snapY(env.sun.y - D / 2), D, D);
     ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'screen';
-    radial(ctx, 6, env.sun.x, env.sun.y, 22, 1, hot, 0.55 * sunVis * clear, 0.4);
-    ctx.globalCompositeOperation = 'source-over';
   }
 
   // 5. The moon: big, cratered, its phase drifting; pale by day, gold-orange low in the dusk, silver at night.
@@ -896,7 +886,7 @@ function shootingStar(ctx: CanvasRenderingContext2D, f: Frame, vis: number): voi
   const age = f.now - slot * SLOT - hash(slot, 152) * 5;
   const DUR = 0.9;
   if (age < 0 || age > DUR) return;
-  const x0 = 140 + hash(slot, 153) * 330, y0 = 12 + hash(slot, 154) * 70;
+  const x0 = f.viewL + hash(slot, 153) * (f.viewR - f.viewL), y0 = f.viewT + 16 + hash(slot, 154) * 90;
   const dir = hash(slot, 155) < 0.7 ? -1 : 1;
   const vx = dir * 150, vy = 62;
   const hx = x0 + vx * age, hy = y0 + vy * age;
@@ -906,14 +896,14 @@ function shootingStar(ctx: CanvasRenderingContext2D, f: Frame, vis: number): voi
   g.addColorStop(0, `rgba(255,255,240,${a.toFixed(3)})`);
   g.addColorStop(1, 'rgba(200,220,255,0)');
   ctx.strokeStyle = g;
-  ctx.lineWidth = 1.2 / f.s * 1.5;
+  ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(hx, hy);
   ctx.lineTo(hx - vx * len, hy - vy * len);
   ctx.stroke();
   ctx.globalAlpha = a;
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(hx - 0.5, hy - 0.5, 1, 1);
+  ctx.fillRect(Math.round(hx), Math.round(hy), 1, 1);
   ctx.globalAlpha = 1;
 }
 
@@ -922,23 +912,23 @@ function drawAurora(ctx: CanvasRenderingContext2D, s: State, env: Env, now: numb
   const t = now;
   for (let ci = 0; ci < CURTAINS.length; ci++) {
     const c = CURTAINS[ci]!;
-    const x0 = Math.max(c.x0, Math.floor(f.viewL / 3) * 3 - 3), x1 = Math.min(c.x1, f.viewR + 3);
+    const x0 = Math.max(c.x0, Math.floor(f.viewL / 2) * 2 - 2), x1 = Math.min(c.x1, f.viewR + 2);
     const span = c.x1 - c.x0;
-    for (let x = x0; x < x1; x += 3) {
+    for (let x = x0; x < x1; x += 2) {
       const u = (x - c.x0) / span;
       const edge = smoothstep(0, 0.16, u) * smoothstep(1, 0.84, u);
       const p = x * 0.016 + t * 0.11 * c.sp + c.ph;
       const fold3 = Math.sin(x * 0.075 + t * 0.23 * c.sp + c.ph);
-      const yb = c.y + 9 * Math.sin(p) + 5 * Math.sin(x * 0.043 - t * 0.19 * c.sp + c.ph) + 4 * fold3 * fold3 * fold3 + 0.06 * (x - 300);
+      const yb = c.y + 9 * Math.sin(p) + 5 * Math.sin(x * 0.043 - t * 0.19 * c.sp + c.ph) + 4 * fold3 * fold3 * fold3 + 0.03 * x;
       const fold = 0.5 + 0.5 * Math.sin(x * 0.055 + t * 0.29 * c.sp + 3 * Math.sin(x * 0.009 + t * 0.045 + c.ph));
       const rays = 0.7 + 0.3 * Math.sin(x * 0.61 + t * 0.85 + 2 * Math.sin(x * 0.13 + c.ph));
       const h = c.h * (0.6 + 0.4 * Math.sin(x * 0.021 + t * 0.15 + c.ph)) * (0.75 + 0.25 * rays);
       // Calmer over the logo and the menu on the left.
-      const calm = 0.6 + 0.4 * smoothstep(90, 220, x);
+      const calm = f.tall ? 1 : 0.55 + 0.45 * smoothstep(-300, -120, x);
       const a = env.aurora * c.a * 1.5 * edge * calm * (0.3 + 0.7 * fold * fold) * rays;
       if (a < 0.015) continue;
       ctx.globalAlpha = Math.min(1, a);
-      ctx.drawImage(s.aurora[c.v]!, ((x / 3) | 0) & 7, 0, 1, AUR_H, x, yb - h, 3, h);
+      ctx.drawImage(s.aurora[c.v]!, ((x >> 1) & 7), 0, 1, AUR_H, x, Math.round(yb - h), 2, Math.round(h));
     }
   }
   ctx.globalAlpha = 1;
