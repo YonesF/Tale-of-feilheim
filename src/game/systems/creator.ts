@@ -10,7 +10,7 @@ import { loadImage } from '../engine/core.ts';
 import { PAD, usePads } from '../engine/gamepad.ts';
 import { reducedMotion } from '../../scripts/settings.ts';
 import { sfx } from '../../scripts/sound.ts';
-import { drawLookFrame, recolouredSheet } from './look.ts';
+import { drawLook, recolouredSheet } from './look.ts';
 import { ALTAR, HERO_AT, altarPixels, classSkill, creatorNote, renderCreator } from './creator-view.ts';
 import { focusables, moveFocus, stepControl, wireWidgets, type WidgetChange } from './widgets.ts';
 
@@ -72,9 +72,10 @@ export async function createCharacter(host: HTMLElement, opts: CreatorOptions): 
   function draw(): void {
     g.clearRect(0, 0, canvas.width, canvas.height);
     g.drawImage(altar, 0, 0);
-    drawLookFrame(g, coloured, look, `hero.idle.${reducedMotion() ? 0 : frame}`, HERO_AT.x, HERO_AT.y, 20, 24);
+    drawLook(g, coloured, look, `hero.idle.${reducedMotion() ? 0 : frame}`, HERO_AT.x, HERO_AT.y);
+    // The small picture beside the choices is the head and shoulders.
     mini.clearRect(0, 0, 20, 24);
-    mini.drawImage(canvas, HERO_AT.x, HERO_AT.y, 20, 24, 0, 0, 20, 24);
+    mini.drawImage(canvas, HERO_AT.x - 10, HERO_AT.y - 33, 20, 24, 0, 0, 20, 24);
   }
 
   function refresh(): void {
@@ -199,9 +200,9 @@ export async function createCharacter(host: HTMLElement, opts: CreatorOptions): 
   // Recolour only on choice changes. The idle preview redraws the 56×48 altar canvas, never the atlas.
   const timer = window.setInterval(() => {
     if (document.hidden || finished) return;
-    frame = (frame + 1) % 4;
+    frame = (frame + 1) % 6;
     draw();
-  }, 180);
+  }, 280);
 
   return () => {
     finished = true;
