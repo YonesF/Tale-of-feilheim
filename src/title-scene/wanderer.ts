@@ -216,8 +216,8 @@ export function drawWanderer(g: Brush, x: number, y: number, t: number, env: Env
   const { day, night, look } = portrait;
   const breath = Math.sin(t * 1.85);
   const gaze = Math.pow(.5 - .5 * Math.cos(t * .78), 4);
-  const shift = .8 * Math.sin(t * .89);
-  const lift = -.85 * breath;
+  const shift = Math.round(.8 * Math.sin(t * .89));
+  const lift = Math.round(-.85 * breath);
   const cloth = cloaks[look.cape];
   g.save();
   g.translate(x, y + 1);
@@ -235,7 +235,7 @@ export function drawWanderer(g: Brush, x: number, y: number, t: number, env: Env
     g.fillRect(-6 - i, sy, 1, 1);
   }
   // The near shoulder rolls back on the inhale. Turn the head about the
-  // neck, keeping the far cheek raised towards the castle spires.
+  // neck, keeping the far cheek raised towards the Guardian.
   function body(sprite: HTMLCanvasElement): void {
     g.drawImage(sprite, 0, 36, 40, 12, -20, -12, 40, 12);
     g.drawImage(sprite, 0, 18, 40, 18, -20 + shift, -30 + lift, 40, 18 - lift);
@@ -249,7 +249,7 @@ export function drawWanderer(g: Brush, x: number, y: number, t: number, env: Env
   g.globalAlpha = fade;
   if (cloth) g.drawImage(mantle(cloth, t, env.wind), -40 + shift, -30 + lift);
   g.save();
-  g.translate(1 + shift + .8 * gaze, -30 + lift - gaze * .55);
+  g.translate(1 + shift + Math.round(.8 * gaze), -30 + lift - Math.round(gaze * .55));
   g.rotate(-.11 - .09 * gaze);
   head(night);
   g.globalAlpha = fade * env.light;
