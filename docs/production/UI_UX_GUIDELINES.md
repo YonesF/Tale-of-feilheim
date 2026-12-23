@@ -178,10 +178,10 @@ the chosen look is kept for this visit. Feature criteria and checks: [T-045](../
 The sizes are tokens in `src/styles/tokens.css` (`--fs-label` 14 px, `--fs-meta` 15 px, `--fs-h2` clamped 44–64 px,
 and others).
 
-The title shows the living scene of [T-110](../features/T-110-living-title.md) behind the menu; reduced motion holds it
-on one still frame. The 480 × 270 dusk painting and its embers (T-090) are the backdrop if that scene fails. The gilded
-wordmark (T-090) is drawn over either, and the heading keeps its HTML text. New game or Continue leads in crimson and
-gold, diamonds mark focus, and tall screens place the menu below the castle.
+The title shows the living scene of [T-167](../features/T-167-the-vigil.md) behind the menu; reduced motion holds it on
+one still frame, and a painted dusk is the backdrop if that scene fails. The menu is a carved stone with one course per
+item, laid out in the scene's own pixel (`--dot`). New game or Continue leads in crimson and bronze. A hovered or
+focused course lights up, and a bronze blade beside it marks focus. The logo is art; the heading keeps its HTML text.
 
 ### Components
 
