@@ -1,10 +1,14 @@
 import { VIGILS, type Vigil } from '../data/vigils.ts';
+import { SCENERY } from '../../generated/scenery.ts';
+import type { ScenerySheets } from './scenery.ts';
+const WALLS = SCENERY.walls.at as unknown as Readonly<Record<string, readonly number[]>>;
 
 // One wide plate for the active road. Keep the silhouettes under the playfield
 // dark enough for the ivory edge on a warning to survive at low brightness.
 let plate: HTMLCanvasElement | undefined;
-let current: Vigil | undefined;
-function paint(id: Vigil) {
+let current: string | undefined;
+function paint(id: Vigil, cities?: HTMLImageElement) {
+  const carved = Boolean(cities);
   const canvas = document.createElement('canvas');
   const w = canvas.width = 960;
   canvas.height = 240;
@@ -35,7 +39,8 @@ function paint(id: Vigil) {
     box(x,y,1,1,hue+'80');
     if(i%31===0){box(x-1,y,3,1,hue);box(x,y-2,1,5,hue);}
   }
-  for(let x=115;x<w;x+=320) {
+  // Where the city stands low, so that nothing covers what hangs over it.
+  for(let x=carved?242:115;x<w;x+=carved?480:320) {
     const y=92;
     const halo=g.createRadialGradient(x,y,3,x,y,92);
     halo.addColorStop(0,hue+'b0'); halo.addColorStop(1,hue+'00');
@@ -57,7 +62,12 @@ function paint(id: Vigil) {
       disc(x,y,19,hue);disc(x+5,y-4,17,'#437175');
     } else {
       ring(x,y,28,hue+'80');ring(x,y,23,hue,3);
-      for(let j=-2;j<=2;j++) {
+      if(carved) {
+        // The moon over the pyres: a dull ember, smoke drawn across it.
+        disc(x,y,17,'#a8482c');disc(x-1,y-1,16,'#d8784a');disc(x-3,y-4,11,'#ee9c62');
+        for(const [dx,dy,r] of [[-6,4,3],[5,-3,4],[2,8,2],[-9,-5,2],[8,6,2]]) disc(x+dx,y+dy,r,'#bc5c38');
+        for(let j=0;j<5;j++) box(x-26+j*5,y-7+j*5,34-(j%2)*9,1,ridge+'90');
+      } else for(let j=-2;j<=2;j++) {
         const base=y+28+Math.abs(j)*6;
         box(x+j*9-2,base,5,46,ridge);box(x+j*9,base-9,1,9,hue);disc(x+j*9,base-4,2,hue);
       }
@@ -74,8 +84,11 @@ function paint(id: Vigil) {
     for(let j=y+6;j<168;j+=9) for(let i=x-r+2;i<x+r-1;i+=4)
       if(roll(3)) box(i,j,1,4,hue+'99');
   }
-  for(let x=0;x<w;x+=5+roll(12)) tower(x,135+roll(27),2+roll(5),ridge);
-  for(let x=35;x<w;x+=160) {
+  if(cities) {
+    const [sx,sy,sw,sh]=(SCENERY.cities.at as unknown as Readonly<Record<string, readonly number[]>>)['city.'+id]!;
+    for(let x=0;x<w;x+=sw!) g.drawImage(cities,sx!,sy!,sw!,sh!,x,22,sw!,sh!);
+  } else for(let x=0;x<w;x+=5+roll(12)) tower(x,135+roll(27),2+roll(5),ridge);
+  if(!carved) for(let x=35;x<w;x+=160) {
     tower(x,94+roll(24),10,ink);
     for(const sign of [-1,1]) tower(x+sign*14,122+roll(15),6,ink);
     if(id==='charnel') {
@@ -92,7 +105,7 @@ function paint(id: Vigil) {
         box(x+j,rise,1,4,ink);
         if(j%10===0) box(x+j,rise-7,2,8,ink);
       }
-      box(x+25,8,1,69,ink);disc(x+25,81,5,ink);box(x+18,85,15,2,ink);box(x+24,87,3,2,hue);
+      {box(x+25,8,1,69,ink);disc(x+25,81,5,ink);box(x+18,85,15,2,ink);box(x+24,87,3,2,hue);}
     } else if(id==='eclipse') {
       box(x+18,26,2,125,ink);box(x+14,32,27,2,ink);
       for(let j=0;j<17;j++) box(x+21+j,34,1,39+roll(19),'#692032');
@@ -159,10 +172,16 @@ export function drawSeal(g: CanvasRenderingContext2D,id: Vigil,x:number,y:number
   }
 }
 
-export function drawVigil(ctx: CanvasRenderingContext2D,id: Vigil,w:number,camX:number,camY:number,t:number) {
-  if(!plate || current!==id) { plate=paint(id); current=id; }
+export function drawVigil(ctx: CanvasRenderingContext2D,id: Vigil,w:number,camX:number,camY:number,t:number,scenery?:Pick<ScenerySheets,'walls'|'cities'>) {
+  const walls=scenery?.walls, wanted=id+(walls?' carved':'');
+  if(!plate || current!==wanted) { plate=paint(id,scenery?.cities); current=wanted; }
   const start=Math.floor(camX*.22);
   for(let x=-start;x<w;x+=plate.width) ctx.drawImage(plate,x,-camY);
+  if(walls) {
+    // The arcade stands between the city and the road, and slips by at half its pace (T-170).
+    const [sx,sy,sw,sh]=WALLS['arcade.'+id]!;
+    for(let x=-(((Math.floor(camX*.5)-60)%sw!+sw!)%sw!);x<w;x+=sw!) ctx.drawImage(walls,sx!,sy!,sw!,sh!,x,-camY,sw!,sh!);
+  }
   ctx.fillStyle=VIGILS[id].hue+'a0';
   for(let i=0;i<42;i++) {
     const x=Math.round((i*117+Math.sin(i+t)*5-camX*.5+w*4)%w);
