@@ -70,7 +70,7 @@ export function heroPanels(hero: BagHero, skillPage: boolean, heldIcon: string, 
       <div>${hero.armor?.equipped.helmet ? socket(mark(0), 'Armor helmet', 'Choose or remove your helmet below.', 'helm') : socket(mark(0), look.helm ? 'Hide helm' : 'Show helm', 'Toggle your class helm without changing your stats.', 'helm')}
       ${socket(mark(1),cape,'Cycle through capes you own. Buy more at the Cloakwright.', 'cape')}
       ${socket(heldIcon || mark(2), hero.hand,'Select a hotbar slot to change the item in your hand.')}</div>
-      <canvas data-bag-hero width="36" height="36" aria-label="Equipped ${cls.name}"></canvas>
+      <canvas data-bag-hero width="40" height="39" aria-label="Equipped ${cls.name}"></canvas>
       <div>${skillIcons}${socket(mark(5),'Skill tree','Learn abilities and choose your two active skills.', 'tree')}</div>
     </div>
     ${hero.armor ? armorSlots(hero.armor, view?.slot) : ''}
