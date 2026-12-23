@@ -1,6 +1,6 @@
 /**
  * Draws the expanded Hollow Crypt (Realm I) bestiary sprites and scratch-built PixelFX effects:
- *   - `public/art/crypt-foes.png`: 3 rows × 10 frames (52×44, feet at y=42) for Ashen Acolyte, Crypt Wraith, Oathbound Sentinel
+ *   - `public/art/crypt-foes.png`: 3 rows × 22 frames (88×64, feet at y=62; T-172, T-173) for Ashen Acolyte, Crypt Wraith, Oathbound Sentinel
  *   - `src/game/world/crypt-fx.png`: 19 bespoke PixelFX animations baked by `scripts/bake-crypt-fx.mjs`
  *
  * Pure canvas rendering with cached white hit-flash sheets; safe to import in Node tests (no-op when `art` is null).
@@ -11,6 +11,7 @@ import type { AshenAcolyte, CryptFoe, CryptWraith, OathboundSentinel } from '../
 import type { Guardian } from '../combat/foes.ts';
 import { CRYPT_FX, CRYPT_FX_ROWS, type CryptFxId } from '../data/crypt-fx.ts';
 import { ASHEN_ACOLYTE, CRYPT_WRAITH, GUARDIAN, OATHBOUND } from '../data/feilheim.ts';
+import { dangerBox, dangerRing } from './warning.ts';
 
 type Ink = CanvasRenderingContext2D;
 
@@ -19,14 +20,13 @@ export interface CryptSheets {
   fx: HTMLImageElement;
 }
 
-const CELL_W = 52;
-const CELL_H = 44;
-const CELL_FEET = 42;
+const CELL_W = 88;
+const CELL_H = 64;
+const CELL_FEET = 62;
 
 const EMBER_WARN = '#f6b462';
 const CRIMSON_WARN = '#c45a47';
 const MYSTIC_WARN = '#b49ed4';
-const WHITE_CORE = '#fde3a0';
 
 let art: CryptSheets | null = null;
 const whites = new Map<HTMLImageElement, HTMLCanvasElement>();
@@ -80,41 +80,9 @@ function bar(g: Ink, color: string, x: number, y: number, w: number, h: number, 
   g.globalAlpha = 1;
 }
 
-/** Subtle floor & corner telegraph bracket matching an exact combat hurtbox (R-V3). */
+/** The ground a blow will take, at its exact edges. */
 function warnBracket(g: Ink, box: Box, camX: number, camY: number, color: string, k: number): void {
-  const x = Math.round(box.x - camX);
-  const y = Math.round(box.y - camY);
-  const w = Math.round(box.w);
-  const h = Math.round(box.h);
-  const clamped = Math.max(0, Math.min(1, k));
-  bar(g, color, x, y, w, h, 0.06 + 0.1 * clamped);
-  // Bright rising floor band so ground hazards read cleanly in crypt darkness
-  bar(g, color, x, y + h - 3, w, 3, 0.45 + 0.45 * clamped);
-  bar(g, WHITE_CORE, x + 2, y + h - 2, Math.max(2, w - 4), 1, 0.35 + 0.5 * clamped);
-  const corner = Math.min(5, Math.floor(w / 3), Math.floor(h / 3));
-  bar(g, WHITE_CORE, x, y, corner, 1, 0.4 + 0.5 * clamped);
-  bar(g, WHITE_CORE, x + w - corner, y, corner, 1, 0.4 + 0.5 * clamped);
-  bar(g, WHITE_CORE, x, y, 1, corner, 0.4 + 0.5 * clamped);
-  bar(g, WHITE_CORE, x + w - 1, y, 1, corner, 0.4 + 0.5 * clamped);
-}
-
-/** Subtle radial warning ring for Crucible Nova (R-V3). */
-function warnRing(g: Ink, sx: number, sy: number, radius: number, color: string, k: number): void {
-  const clamped = Math.max(0, Math.min(1, k));
-  const dots = Math.max(20, Math.round(radius * 0.85));
-  for (let i = 0; i < dots; i++) {
-    const a = (i / dots) * Math.PI * 2;
-    bar(g, i % 3 === 0 ? WHITE_CORE : color, sx + Math.cos(a) * radius, sy + Math.sin(a) * radius, 2, 2, 0.45 + 0.5 * clamped);
-    // Inward-contracting ember pulse ring showing the crucible pull
-    const inner = radius * (1 - clamped * 0.72);
-    if (i % 2 === 0) bar(g, color, sx + Math.cos(a) * inner, sy + Math.sin(a) * inner, 1, 1, 0.7);
-  }
-  g.globalAlpha = 0.06 + 0.12 * clamped;
-  g.fillStyle = color;
-  g.beginPath();
-  g.arc(Math.round(sx), Math.round(sy), radius, 0, Math.PI * 2);
-  g.fill();
-  g.globalAlpha = 1;
+  dangerBox(g, box.x - camX, box.y - camY, box.w, box.h, color, k);
 }
 
 function drawSpriteCell(
@@ -215,24 +183,26 @@ export function drawCryptFoe(r: Renderer, foe: CryptFoe, camX: number, camY: num
     if (a.orb) {
       drawCryptFx(g, 'cinderOrb', a.orb.x - camX, a.orb.y - camY, a.orb.t, a.orb.dir < 0, 1);
     }
-    if (a.state === 'pillarStrike') {
-      drawCryptFx(g, 'emberPillar', a.pillarX - camX, a.pillarY - camY + 1, a.t, false, 1);
-    }
+    // What a blow leaves behind burns out over the rest that follows it.
+    if (a.state === 'pillarStrike' || (a.state === 'recover' && !a.threwBolt)) drawCryptFx(g, 'emberPillar', a.pillarX - camX, a.pillarY - camY + 1, a.state === 'recover' ? ASHEN_ACOLYTE.pillar.strike + a.t : a.t, false, 1);
   } else if (foe.kind === 'crypt-wraith') {
     const w = foe as CryptWraith;
     if (w.state === 'blinkAppear') {
       drawCryptFx(g, 'wraithMist', sx, sy - 6, w.t, flip, 1);
-    } else if (w.state === 'reapStrike') {
-      drawCryptFx(g, 'soulScythe', sx + w.facing * 18, sy - 16, w.t, flip, 1);
+    } else if (w.state === 'reapStrike' || w.state === 'recover') {
+      drawCryptFx(g, 'soulScythe', sx + w.facing * 18, sy - 16, w.state === 'recover' ? CRYPT_WRAITH.reap.strike + w.t : w.t, flip, 1);
     }
   } else if (foe.kind === 'oathbound') {
     const o = foe as OathboundSentinel;
-    if (o.state === 'cleaveStrike') {
-      drawCryptFx(g, 'cinderCleave', sx + o.facing * 20, sy - 1, o.t, flip, 1);
-    } else if (o.state === 'fissureStrike') {
-      const { every } = OATHBOUND.fissure;
-      o.fissurePts.forEach((pt, i) => {
-        const localT = o.t - i * every;
+    const rests = o.state === 'recover';
+    if (o.state === 'cleaveStrike' || (rests && !o.spentPts.length)) {
+      drawCryptFx(g, 'cinderCleave', sx + o.facing * 20, sy - 1, rests ? OATHBOUND.cleave.strike + o.t : o.t, flip, 1);
+    } else if (o.state === 'fissureStrike' || rests) {
+      const { every, live } = OATHBOUND.fissure;
+      const pts = rests ? o.spentPts : o.fissurePts;
+      const since = rests ? every * (pts.length - 1) + live + o.t : o.t;
+      pts.forEach((pt, i) => {
+        const localT = since - i * every;
         if (localT >= 0) drawCryptFx(g, 'emberSpike', pt[0] - camX, pt[1] - camY + 1, localT, false, 1);
       });
     }
@@ -277,7 +247,7 @@ export function drawGuardianFx(r: Renderer, boss: Guardian, camX: number, camY: 
     const k = boss.t / (GUARDIAN.nova.windupDuration * tempo);
     const nx = boss.x - camX;
     const ny = boss.y - camY - 24;
-    warnRing(g, nx, ny, GUARDIAN.nova.radius, EMBER_WARN, k);
+    dangerRing(g, nx, ny, GUARDIAN.nova.radius, EMBER_WARN, k);
     drawCryptFx(g, 'cruciblePull', nx, ny, boss.t, false, 1);
   }
 
