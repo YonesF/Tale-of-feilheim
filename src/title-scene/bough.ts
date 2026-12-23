@@ -1,4 +1,4 @@
-/** A foreground bough at the screen edge. Cache each season at native resolution. */
+/** A foreground bough in the top right corner. Cache each season at native resolution. */
 import { SEASONS, type Env, type SeasonId } from './types.ts';
 import { h01 } from './land-util.ts';
 
@@ -61,10 +61,10 @@ function paint(season: SeasonId): HTMLCanvasElement {
   return c;
 }
 
-export function drawBough(g: CanvasRenderingContext2D, env: Env, scale: number): void {
+export function drawBough(g: CanvasRenderingContext2D, env: Env, width: number): void {
   g.save();
-  g.scale(scale, scale);
-  g.imageSmoothingEnabled = false;
+  g.translate(width, 0);
+  g.scale(-1, 1);
   for (const id of SEASONS) {
     if (!env.weights[id]) continue;
     g.globalAlpha = env.weights[id] * (.78 + env.light * .22);
