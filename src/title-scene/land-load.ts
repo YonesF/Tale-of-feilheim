@@ -22,9 +22,10 @@ export function withGuardian(art: LandArt, guardian: Sheet): LandArt {
 }
 
 export async function loadLand(): Promise<LandArt> {
-  const file = fetch(new URL('./guardian.bin', import.meta.url)).then(async (r) => {
-    if (!r.ok || !r.body) throw new Error(`guardian.bin: ${r.status}`);
-    return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  const file = fetch(new URL('./guardian.txt', import.meta.url)).then(async (r) => {
+    if (!r.ok) throw new Error(`guardian.txt: ${r.status}`);
+    const packed = Uint8Array.from(atob(await r.text()), (c) => c.charCodeAt(0));
+    return new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
   });
   // Asked for first and painted meanwhile; a failure is only told once both are in.
   file.catch(() => {});
