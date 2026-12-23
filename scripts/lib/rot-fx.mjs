@@ -2,6 +2,7 @@
 // strike and ruin. What is drawn stands inside the box the game tests (ROTS), give or take loose drops and sparks.
 import { createFrame, createFx, composite, fit } from '../../../pixelfx/src/core/index.js';
 import { Pixmap } from './pixmap.ts';
+import { Heat, cracks, flare, slash } from './spell.mjs';
 import { ROTS, ROT_KEYS, VERMIN_SHEET } from '../../src/game/data/vermin.ts';
 
 const { sin, cos, PI, abs, max, min, floor, round, sqrt } = Math;
@@ -61,55 +62,69 @@ function warn(p, key, u, C) {
   if (key === 'silk') { p.line(0, -h, 0, -h * (1 - u), C[4], a); p.circle(0, -h * (1 - u), 1.4, C[5], a); }
   if (key === 'breach') for (let i = 0; i < 9; i++) p.tri(-22 + i * 5.5, 0, -18 + i * 5.5, 0, -20 + i * 5.5 + sin(u * 30 + i), -3 - u * 9 * rnd(i, floor(u * 20)), C[2], a);
   if (key === 'legs') for (const x of [-6, 1, 7]) p.tri(x - 2, 0, x + 2, 0, x + 1, -3 - u * 6, C[3], a);
-  if (key === 'stomp') p.ring(0, -2, 40 * (1.2 - u * 0.7), 1, C[4], a * 0.7);
+  if (key === 'stomp') cracks(p, 0, 0, 37, u, C, { seed: 5, arms: 8, sy: 0.14, hot: 0.4 + u * 0.4 });
   if (key === 'fangs') for (const s of [-1, 1]) p.tri(s * 18, -h, s * 11, -h, s * 13, -h + 12 + u * 5, BONE[4], a);
 }
 
 const STRIKE = {
   spear(p, t, C, k) {
-    const f = out3(t * 7);
-    for (const [i, x] of [-5, 0, 5].entries()) { const y = -92 * (1 - f) - (i === 1 ? 0 : 5), L = 62 - i * 6; p.line(x, y - L, x, y - 8, BONE[1], k); p.line(x + 1, y - L, x + 1, y - 8, BONE[4], k); p.tri(x - 2, y - 10, x + 4, y - 10, x + 1, min(0, y), BONE[5], k); p.circle(x + 1, y - L, 2, BONE[3], k); p.dot(x + 1, y - L - 1, BONE[5], k); if (f < 1) p.line(x, y - L - 24, x, y - L, C[4], 0.5 * k); }
-    if (t > 0.12) { debris(p, 18, t - 0.1, 16, C, 80); p.ellipse(0, 0, 10 + t * 10, 2.4, C[3], k * 0.8); }
-    p.glow(0, -10, 22, C[3], 0.5 * k);
+    const f = out3(t * 7), shake = t > 0.12 ? sin(t * 60) * (1 - cl(t * 2.4)) : 0;
+    for (const [i, x] of [-5, 5, 0].entries()) {
+      const mid = i === 2, y = min(0, -92 * (1 - f) - (mid ? 0 : 4)), L = mid ? 66 : 56 - i * 5, lean = (x * 0.5) / 60, X = (Y) => x + (Y - y) * -lean + shake * ((y - Y) / L);
+      for (let Y = y - L; Y < y - 12; Y++) { p.dot(X(Y) - 1, Y, BONE[3], k); p.dot(X(Y), Y, BONE[2], k); p.dot(X(Y) + 1, Y, BONE[0], k); if ((Y | 0) % 9 === 0) p.dot(X(Y), Y, BONE[1], k); }
+      p.poly([[X(y) - 4, y - 13], [X(y) + 0.5, y - 20], [X(y) + 5, y - 13], [X(y) + 0.5, y + 1]], C[0], k); p.poly([[X(y) - 3, y - 13], [X(y) + 0.5, y - 18], [X(y) + 0.5, y]], BONE[5], k); p.poly([[X(y) + 0.5, y - 18], [X(y) + 4, y - 13], [X(y) + 0.5, y]], BONE[2], k);
+      for (let j = 0; j < 3; j++) p.line(X(y) - 1.6, y - 20 - j * 2, X(y) + 1.6, y - 20.6 - j * 2, C[j & 1 ? 2 : 1], k);
+      if (mid) for (let j = 0; j < 11; j++) { const w = sin(j * 0.6 - t * 14) * 1.6; p.line(X(y - 30) + 1 + j, y - 30 + w, X(y - 30) + 1 + j, y - 22 + w - (j > 8 ? 3 : 0), C[(j + 1) % 4 === 0 ? 1 : 2], k); }
+      p.circle(X(y - L), y - L, 1.8, C[3], k);
+    }
+    if (t > 0.12) { cracks(p, 0, 0, 16, cl(t * 4), C, { seed: 3, arms: 6, sy: 0.2, hot: k }); debris(p, 18, t - 0.1, 16, C, 80); }
+    p.glow(0, -8, 18, C[3], 0.3 * k);
   },
   skull(p, t, C, k) {
     // A burning skull that rolls, jaw going: loops while it travels.
     const b = sin(t * 40) * 1.2;
-    for (let i = 0; i < 26; i++) { const q = (rnd(i, 1) + t * 3) % 1, x = 2 - q * 30, y = -8 - sin(q * 5 + i) * 4 - q * 9 * rnd(i, 3); p.circle(x, y, (1 - q) * 4.4, C[q < 0.3 ? 4 : q < 0.6 ? 3 : 2], k * (1 - q * 0.6)); }
+    const fire = new Heat(); for (let i = -2; i <= 2; i++) { const pts = []; for (let j = 0; j <= 6; j++) { const v = j / 6; pts.push([2 - v * (31 - abs(i) * 4), -9 + i * 3 * (1 - v * 0.4) - v * v * 7 + sin(v * 6 - t * 38 + i * 1.7) * 2.4 * v, 5 * (1 - v) ** 0.8 + 0.3]); } fire.limb(pts); }
+    fire.blob(2, -10, 10.4).draw(p, C, { grain: 0.4, eat: (1 - k) * 0.6, gain: 1.2, seed: 3 });
     p.circle(2, -9 + b * 0.3, 8, C[0], k); p.circle(2, -9 + b * 0.3, 7, BONE[3], k); p.circle(0, -11 + b * 0.3, 4.6, BONE[4], k);
     p.circle(5, -9, 2.1, C[0], k); p.circle(-0.5, -9, 1.9, C[0], k); p.dot(5, -9, C[5], k); p.dot(-0.5, -9, C[5], k);
     for (let i = 0; i < 5; i++) p.line(1 + i * 1.8, -4, 1 + i * 1.8, -2 + b * 0.7, i % 2 ? BONE[5] : BONE[1], k);
     p.glow(0, -8, 22, C[3], 0.7 * k);
   },
   wisp(p, t, C, k) {
-    const y = -34;
-    for (let i = 0; i < 22; i++) { const q = (rnd(i, 1) + t * 2.6) % 1; p.circle(-q * 34, y + sin(q * 7 + i * 2) * 6, (1 - q) * 3.4, C[q < 0.4 ? 4 : 2], k * (1 - q) * 0.9); }
-    p.circle(2, y, 7.4, C[0], k); p.circle(2, y, 6.2, C[4], k); p.ellipse(5, y + 4, 2, 3 + sin(t * 30), C[0], k);
-    p.ellipse(5, y - 2, 1.6, 2.4, C[0], k); p.ellipse(0, y - 2, 1.5, 2.2, C[0], k); p.dot(5, y - 2, C[5], k); p.dot(0, y - 2, C[5], k);
-    p.glow(0, y, 24, C[4], 0.6 * k);
+    // Somebody's last breath, still screaming, its shroud streaming out behind.
+    const y = -34, veil = new Heat();
+    for (let i = -2; i <= 2; i++) { const pts = []; for (let j = 0; j <= 6; j++) { const v = j / 6; pts.push([3 - v * (34 - abs(i) * 5), y + i * 2.6 + sin(v * 5 - t * 30 + i) * 3 * v, 4.6 * (1 - v) ** 0.7 + 0.3]); } veil.limb(pts); }
+    veil.blob(3, y, 9, 1, 1.05).draw(p, C, { grain: 0.52, eat: (1 - k) * 0.6, gain: 1.25, seed: 14, bright: 1.6 });
+    p.poly([[4, y - 4.4], [7.6, y - 3.4], [7, y - 0.4], [4.6, y - 1]], C[0], k); p.poly([[-2, y - 3.4], [1, y - 4.4], [1, y - 1], [-1.4, y - 0.4]], C[0], k); p.dot(5.6, y - 2.4, C[5], k); p.dot(-0.4, y - 2.4, C[5], k);
+    p.ellipse(3.4, y + 4, 2.3, 3.2 + sin(t * 30), C[0], k); p.line(1.6, y + 1.6, 5, y + 1.6, C[4], k);
+    p.glow(0, y, 22, C[4], 0.3 * k);
   },
   geyser(p, t, C, k) {
-    const H = 72 * out3(t * 6);
-    for (let y = 0; y < H; y++) { const v = y / 72, W = (6 + 8 * sin(v * 3 + 0.6) + sin(y * 0.5 - t * 40) * 1.6) * k; for (let x = -W; x <= W; x++) { const u = abs(x) / max(1, W); p.dot(x, -y, u > 0.8 ? C[1] : u > 0.45 ? C[2] : (y + floor(t * 40)) % 7 < 3 ? C[3] : C[2], k); } p.dot(-W * 0.4, -y, C[4], k * 0.8); }
-    for (let i = 0; i < 24; i++) { const a = -PI * (0.12 + 0.76 * rnd(i, 1)), q = t * (36 + rnd(i, 2) * 26); p.circle(cos(a) * q, min(0, -H * 0.9 + sin(a) * q + t * t * 90), 1.8 * (1 - t), C[3 + (i % 2)], k); }
+    // The drain under the sand, giving back what it was fed.
+    const H = 72 * out3(t * 6), up = new Heat();
+    for (const [i, x] of [0, -6, 6].entries()) { const L = H * (i ? 0.72 : 1), pts = []; for (let j = 0; j <= 7; j++) { const v = j / 7; pts.push([x * (1 + v * 1.1) + sin(v * 7 - t * 24 + i * 2) * 2.4 * v, -L * v, ((i ? 5 : 8) * (1 - v * 0.62) + 2.4 * v * v) * (0.35 + 0.65 * k)]); } up.limb(pts); up.blob(pts[7][0], pts[7][1], (i ? 4 : 6.4) * k + 0.4); }
+    for (let i = -3; i <= 3; i++) if (i) up.limb([[i * 1.6, -H * 0.9, 3 * k], [i * 7, -H * (1.02 - abs(i) * 0.05), 2.4 * k], [i * (9 + t * 6), -H * (0.86 - t * 0.35), 1.4 * k + 0.3]]);
+    up.draw(p, C, { grain: 0.42, rise: -t * 210, eat: (1 - k) * 0.5, gain: 1.15, seed: 6, bright: 1.9 });
+    for (let i = 0; i < 16; i++) { const a = -PI * (0.12 + 0.76 * rnd(i, 1)), q = t * (36 + rnd(i, 2) * 26); p.circle(cos(a) * q, min(0, -H * 0.9 + sin(a) * q + t * t * 90), 1.7 * (1 - t), C[2 + (i % 3)], k); }
     p.ellipse(0, 0, 15 + t * 6, 3, C[1], k); p.ellipse(0, 0, 11, 2, C[3], k);
   },
   chirr(p, t, C, k) {
-    // Sound you can see: three bows of it, standing on the sand.
-    for (let i = 0; i < 3; i++) { const x0 = 8 - i * 8, r = 15 - i * 2.4 + sin(t * 44 + i) * 1.2; for (let a = -1.45; a <= 0.1; a += 0.05) { const x = x0 + cos(a) * r * 0.5, y = sin(a) * r; p.dot(x, y, C[i ? 4 - (i > 1 ? 1 : 0) : 5], k); p.dot(x - 1, y, C[3 - (i > 1 ? 1 : 0)], k); p.dot(x - 2, y, C[2], k * 0.7); } }
+    // Sound you can see: three bows of it, standing on the sand and throwing it up.
+    for (let i = 2; i >= 0; i--) slash(p, 7 - i * 8, 0, 14.5 - i * 2 + sin(t * 44 + i) * 0.8, i % 2 ? 0.02 : -2.1, i % 2 ? -2.1 : 0.02, 4.4 - i * 0.9, i ? C.slice(0, 6 - (i > 1 ? 1 : 0)) : C, k, 1, i * 4 + (floor(t * 30) % 3));
+    const dust = new Heat(); for (let i = 0; i < 6; i++) dust.lick(12 - i * 5, 1, (6 + 3 * sin(t * 40 + i * 2)) * k, 2.2, -5, t * 30 + i); dust.draw(p, C, { grain: 0.5, gain: 1 });
     for (let i = 0; i < 12; i++) { const q = (rnd(i, 5) + t * 4) % 1; p.dot(12 - q * 34, -1 - rnd(i, 6) * 14 * q, C[4 + (i & 1)], k * (1 - q)); }
     p.ellipse(0, 0, 13, 1.6, C[2], k); p.glow(4, -8, 18, C[4], 0.55 * k);
   },
   stomp(p, t, C, k) {
     const r = out3(t * 3.4);
     for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const x = s * (6 + i * 5) * (0.5 + r * 0.5), h = (30 - i * 3) * (1 - (t - 0.1) * 0.9) * (0.7 + rnd(i, s + 4) * 0.5); if (h > 2) { p.tri(x - 4, 0, x + 4, 0, x + s * 5, -h, C[0], k); p.tri(x - 2.6, 0, x + 2.6, 0, x + s * 4, -h + 2, C[2 + (i % 2)], k); p.line(x, -2, x + s * 3.5, -h + 4, C[4], k); } }
-    debris(p, 70, t, 40, C, 95); for (let i = 0; i < 10; i++) { const a = -PI * (i + 0.5) / 10, q = 10 + r * 28; p.line(cos(a) * q * 0.6, sin(a) * q * 0.4, cos(a) * q, sin(a) * q * 0.7, C[5], k * (1 - t)); }
-    p.ellipse(0, 0, 36 * r, 4, C[1], k); p.ellipse(0, 0, 30 * r, 2.6, C[3], k * 0.8); p.glow(0, -8, 40, C[3], 0.6 * k * (1 - t));
+    debris(p, 70, t, 40, C, 95); cracks(p, 0, 0, 40, r, C, { seed: 5, arms: 8, sy: 0.14, hot: k }); const dust = new Heat(); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) dust.blob(s * (9 + i * 8) * r, -3 - i * 0.6 - t * 6, (6.4 - i * 0.6) * k + 0.4, 1, 0.8); dust.draw(p, C.slice(0, 4), { grain: 0.6, gain: 1.1, eat: t * 0.6, seed: 4, bright: 1.6 }); p.glow(0, -8, 40, C[3], 0.6 * k * (1 - t));
   },
   kick(p, t, C, k) {
     const q = out3(t * 6);
-    for (let j = 0; j < 5; j++) for (let a = -1.35; a < 0.25; a += 0.02) { const r = 40 - j * 3.4, u = (a + 1.35) / 1.6; if (u > q) break; p.dot(-18 + cos(a) * r * 1.15, -4 + sin(a) * r * 0.92, C[j === 1 ? 5 : j < 3 ? 4 : 2], k * (0.4 + u * 0.6)); }
-    for (let i = 0; i < 4; i++) { const a = -1.2 + i * 0.42; p.tri(-18 + cos(a) * 36, -4 + sin(a) * 33, -18 + cos(a + 0.12) * 36, -4 + sin(a + 0.12) * 33, -18 + cos(a + 0.05) * 48, -4 + sin(a + 0.05) * 42, BONE[4], k * cl(q * 4 - i)); }
+    // Two shins like scythes, saw-toothed down the back, one behind the other.
+    for (const [i, [r, w]] of [[41, 6.4], [30, 4]].entries()) { const a1 = -1.5 + 1.72 * cl(q * 1.1 - i * 0.08), a0 = -1.5 + 1.5 * cl((t - 0.12) * 1.5); if (a1 - a0 > 0.1) slash(p, -18, -3, r, a0, a1, w * k + 0.4, C, k, 0.94, 3 + i * 4); }
+    for (let i = 0; i < 6; i++) { const a = -1.3 + i * 0.27, X = -18 + cos(a) * 43, Y = -3 + sin(a) * 40.4; p.poly([[X - 2, Y - 1], [X + 1.6, Y + 2], [X + cos(a - 0.5) * 9, Y + sin(a - 0.5) * 9]], C[1], k * cl(q * 6 - i)); p.line(X, Y, X + cos(a - 0.5) * 7.5, Y + sin(a - 0.5) * 7.5, BONE[4], k * cl(q * 6 - i)); }
     debris(p, 50, t, 22, C, 70); p.glow(8, -20, 30, C[4], 0.45 * k);
   },
   silk(p, t, C, k) {
@@ -132,11 +147,14 @@ const STRIKE = {
     p.glow(0, -18, 30, C[3], 0.5 * k);
   },
   bile(p, t, C, k) {
-    const H = 86 * out3(t * 5.5);
-    for (let y = 0; y < H; y++) { const v = y / 86, W = (9 + 7 * v + sin(y * 0.22 - t * 26) * 2.2 + sin(y * 0.61 + t * 17)) * k; for (let x = -W; x <= W; x++) { const u = x / max(1, W), n = rnd(floor(x / 2) + 40, floor((y + t * 160) / 3)); p.dot(x, -y, abs(u) > 0.86 ? C[0] : abs(u) > 0.62 ? C[1] : n > 0.86 ? C[5] : n > 0.5 ? C[3] : C[2], k); } }
+    const H = 86 * out3(t * 5.5), gush = new Heat(), W = 0.35 + 0.65 * k;
+    { const pts = []; for (let j = 0; j <= 9; j++) { const v = j / 9; pts.push([sin(v * 8 - t * 22) * 2.6 * v, -H * v, (10.5 + 5 * v + 1.6 * sin(v * 15 - t * 30)) * W]); } gush.limb(pts); }
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) gush.limb([[s * 6, -H * (0.95 - i * 0.24), 5 * W], [s * (13 + i), -H * (0.93 - i * 0.24), 3.6 * W], [s * (15 + i + t * 4), -H * (0.8 - i * 0.22) + t * 16, 1.2 * W]]);
+    for (let i = -3; i <= 3; i++) gush.lick(i * 5, 1, (15 - abs(i) * 2) * W, 4, i * 4, t * 26 + i);
+    gush.draw(p, C, { grain: 0.6, rise: -t * 150, eat: (1 - k) * 0.5, gain: 1.2, size: 5, seed: 8, bright: 1.8 });
     for (let i = 0; i < 9; i++) { const y = (rnd(i, 4) * 86 + t * 70) % 86, x = (rnd(i, 5) - 0.5) * 18; if (y < H) { p.ellipse(x, -y, 3.4, 1.8, GRUB[1], k); p.ellipse(x - 0.5, -y - 0.4, 2.4, 1.1, GRUB[4], k); p.dot(x + 2.4, -y, C[0], k); } }
     for (let i = 0; i < 20; i++) { const a = -PI * rnd(i, 1), q = t * (30 + rnd(i, 2) * 30); p.circle(cos(a) * q, min(0, -H + sin(a) * q * 0.7 + t * t * 120), 2.4 * (1 - t), C[3 + (i % 2)], k); }
-    p.ellipse(0, 0, 17 + t * 7, 3.4, C[1], k); p.ellipse(0, 0, 13 + t * 5, 2.2, C[3], k); p.glow(0, -30, 34, C[3], 0.4 * k);
+    p.glow(0, -30, 34, C[3], 0.22 * k);
   },
   grub(p, t, C, k) {
     // A fat one, rolling end over end and leaving itself behind.
@@ -148,7 +166,9 @@ const STRIKE = {
     for (let i = 0; i < 8; i++) { const q = (rnd(i, 3) + t * 3) % 1; p.circle(-6 - q * 20, -2 - sin(q * PI) * 10 * rnd(i, 4), 1.4 * (1 - q), C[4], k); } p.glow(0, -8, 16, C[3], 0.35 * k);
   },
   swarm(p, t, C, k) {
-    const y = -35;
+    // They fly in the shape of the face they are eating.
+    const y = -35, mass = new Heat(); for (let i = 0; i < 7; i++) { const g = i * 0.9 + t * 14; mass.blob(cos(g) * 9 - 2, y + sin(g * 1.3) * 3.4, 7 + 1.6 * sin(g * 2)); } mass.limb([[-6, y, 6], [-24, y + sin(t * 20) * 3, 0.6]]);
+    mass.draw(p, [C[0], C[0], C[1], C[1], C[2]], { grain: 0.75, eat: (1 - k) * 0.6, gain: 1.25, size: 3, rise: t * 90, seed: floor(t * 20) % 3 + 2 });
     for (let i = 0; i < 74; i++) { const a = rnd(i, 1) * 2 * PI + t * (18 + rnd(i, 2) * 20), q = sqrt(rnd(i, 3)), x = cos(a) * 17 * q + sin(i + t * 30), yy = y + sin(a * 1.3 + i) * 8 * q; p.rect(round(x), round(yy), 2, 1, C[i % 5 === 0 ? 4 : 1], k); p.dot(round(x) + (floor(t * 60 + i) & 1), round(yy) - 1, C[3], k * 0.8); }
     p.circle(3, y, 5, C[0], k * 0.9); p.circle(1, y - 1, 1.2, C[5], k); p.circle(6, y - 1, 1.2, C[5], k); p.line(1, y + 3, 6, y + 3, C[4], k);
     for (let i = 0; i < 16; i++) { const q = (rnd(i, 7) + t * 2.4) % 1; p.dot(-14 - q * 26, y + (rnd(i, 8) - 0.5) * 16, C[2 + (i % 2)], k * (1 - q)); } p.glow(2, y, 22, C[4], 0.35 * k);
@@ -157,14 +177,20 @@ const STRIKE = {
     const f = out3(t * 7), r = 30 * out3(t * 3);
     if (f < 1) for (let i = 0; i < 5; i++) p.line(-10 + i * 5, -D.y + 4, -6 + i * 3, -46 * (1 - f), C[4], 0.5);
     for (let i = 0; i < 60; i++) { const a = -PI * rnd(i, 1), q = r * (0.4 + rnd(i, 2) * 0.7); p.rect(round(cos(a) * q), round(sin(a) * q * 1.35 * (1 - t * 0.5)), 2, 1, C[i % 4 ? 1 + (i % 2) : 4], k); }
+    cracks(p, 0, 0, 34, cl(t * 4), C, { seed: 7, arms: 7, sy: 0.15, hot: k }); const cloud = new Heat(); for (let i = 0; i < 9; i++) { const a = -PI * (i + 0.5) / 9; cloud.limb([[cos(a) * 6, sin(a) * 4, 7 * k + 0.4], [cos(a) * r * 0.86, sin(a) * r * 1.1, (6.4 - abs(i - 4) * 0.4) * k + 0.4]]); }
+    cloud.draw(p, [C[0], C[0], C[1], C[1], C[2], C[3]], { grain: 0.8, eat: t * 0.62, gain: 1.15, seed: 3, rise: t * 40 }); if (t < 0.24) flare(p, 0, -5, 26 * (1 - t * 2.4), 1, C, 9);
     for (let i = 0; i < 9; i++) { const a = -PI * (i + 0.5) / 9, L = 16 + 20 * out3(t * 5); p.tri(cos(a - 0.1) * 8, sin(a - 0.1) * 7, cos(a + 0.1) * 8, sin(a + 0.1) * 7, cos(a) * L, sin(a) * L * 1.1, C[3 + (i % 2)], k * cl(1.3 - t * 1.6)); }
-    p.ellipse(0, 0, r, 3.4, C[1], k); p.ellipse(0, 0, r * 0.8, 2, C[4], k); debris(p, 56, t, 24, C, 80); p.glow(0, -12, 36, C[4], 0.55 * k * (1 - t * 0.6));
+    debris(p, 56, t, 24, C, 80); p.glow(0, -12, 34, C[4], 0.3 * k * (1 - t * 0.6));
   },
   venom(p, t, C, k) {
-    const H = 78 * out3(t * 6);
-    for (const [s, w] of [[-1, 3.4], [1, 3.4], [0, 5]]) for (let y = 0; y < H; y++) { const x = s * (4 + 7 * sin(y * 0.075 + t * 9 + (s + 1))), W = w * k * (1 - y / 110); p.rect(round(x - W), -y, round(W * 2), 1, C[s ? 2 : 3], k); p.dot(x - W * 0.4, -y, C[s ? 4 : 5], k); p.dot(x - W, -y, C[0], k); p.dot(x + W, -y, C[0], k); }
+    // Three jets, crossing, and each of them has a head: it learnt that from what it eats.
+    const H = 78 * out3(t * 6), W = 0.3 + 0.7 * k, jets = new Heat(), heads = [];
+    for (const [i, s] of [-1, 1, 0].entries()) { const pts = [], L = H * (s ? 0.82 : 1); for (let j = 0; j <= 10; j++) { const v = j / 10; pts.push([s * (4 + 7 * sin(v * 5.6 + t * 9 + s + 1)) * (0.4 + 0.6 * v), -L * v, (s ? 3.6 : 5) * W * (1 - v * 0.45)]); } jets.limb(pts); heads.push([...pts[10], i]); const [x, y] = pts[10]; jets.blob(x, y, 4.6 * W); for (const e of [-1, 1]) jets.limb([[x, y - 1, 2.8 * W], [x + e * 3.4, y - 7, 1.4 * W], [x + e * 1.6, y - 11, 0.3]]); }
+    for (let i = -3; i <= 3; i++) jets.lick(i * 4, 1, (13 - abs(i) * 2) * W, 3.4, i * 5, t * 28 + i);
+    jets.draw(p, C, { grain: 0.4, rise: -t * 190, eat: (1 - k) * 0.5, gain: 1.25, seed: 5, bright: 1.9 });
+    for (const [x, y] of heads) for (const e of [-1, 1]) p.dot(x + e * 1.6, y - 0.6, C[0], k * 1.4);
     for (let i = 0; i < 14; i++) { const q = (rnd(i, 4) + t * 1.8) % 1; p.ring((rnd(i, 5) - 0.5) * 28, -q * 76, 1.4 + rnd(i, 6) * 1.6, 1, C[4], k * (1 - q)); }
-    p.ellipse(0, 0, 15 + t * 8, 3, C[1], k); p.ellipse(0, 0, 11 + t * 6, 2, C[4], k); debris(p, 26, t, 18, C, 110); p.glow(0, -26, 30, C[4], 0.5 * k);
+    debris(p, 26, t, 18, C, 110); p.glow(0, -26, 28, C[4], 0.26 * k);
   },
   legs(p, t, C, k) {
     const up = out3(t * 7) * (1 - cl((t - 0.6) * 2.4));
@@ -175,8 +201,8 @@ const STRIKE = {
     const r = out3(t * 4);
     for (let i = 0; i < 13; i++) { const u = (i - 6) / 6, h = (92 - abs(u) * 46) * r * (1 - cl((t - 0.45) * 1.3)) * (0.75 + rnd(i, 2) * 0.35), x = u * 21; if (h < 3) continue; p.tri(x - 5, 0, x + 5, 0, x + u * 12, -h, C[0], k); p.tri(x - 3.4, 0, x + 3.4, 0, x + u * 11, -h + 3, i % 3 ? C[1] : C[2], k); p.line(x - 1, -2, x + u * 10, -h + 6, C[3 + (i % 2)], k); }
     debris(p, 46, t, 60, C, 130); debris(p, 40, t * 0.9, 24, BONE, 110, 11);
-    for (let i = 0; i < 10; i++) { const a = -PI * (i + 0.5) / 10, q = 12 + r * 30; p.line(cos(a) * q * 0.5, sin(a) * q * 0.4, cos(a) * q, sin(a) * q, C[5], k * cl(1 - t * 2.4)); }
-    p.ellipse(0, 0, 25 + t * 4, 4.6, C[0], k); p.ellipse(0, 0, 20, 3, C[2], k); p.glow(0, -30, 44, C[3], 0.65 * k);
+    cracks(p, 0, 0, 44, cl(t * 5), C, { seed: 8, arms: 9, sy: 0.12, hot: k }); const under = new Heat(); for (let i = -5; i <= 5; i++) under.lick(i * 4, 1, (26 - abs(i) * 3 + 4 * sin(t * 30 + i * 2)) * k * r, 3.6, i * 3, t * 24 + i); under.draw(p, C, { grain: 0.4, gain: 1.2, eat: (1 - k) * 0.5 });
+    if (t < 0.22) flare(p, 0, -10, 40 * (1 - t * 2.4), 1, C, 5); p.glow(0, -26, 40, C[3], 0.35 * k);
   },
 };
 
