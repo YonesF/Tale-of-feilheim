@@ -1,6 +1,6 @@
 /**
- * The title's Guardian (T-167): the format of guardian.bin, the statue's material map as scripts/bake-title.ts bakes
- * it. Whole planes one after the other, each byte stored as its difference from the one before, then deflated.
+ * The title's Guardian (T-167): the format of guardian.txt, the statue's material map as scripts/bake-title.ts bakes
+ * it. Whole planes one after the other, each byte stored as its difference from the one before, then deflated and written as base64.
  */
 import { makeSheet, type Sheet } from './land-sheet.ts';
 import { hash } from './land-util.ts';
@@ -27,7 +27,7 @@ export function packGuardian(s: Sheet): Uint8Array {
 export function unpackGuardian(raw: Uint8Array): Sheet {
   const [x0, y0, w, h] = new Int16Array(raw.slice(0, 8).buffer) as unknown as [number, number, number, number];
   const n = w * h;
-  if (raw.length !== 8 + n * PLANES) throw new Error('guardian.bin is not whole');
+  if (raw.length !== 8 + n * PLANES) throw new Error('guardian.txt is not whole');
   const s = makeSheet('guardian', x0, y0, w, h, 0.3, { rim: 1, flat: 0.04, ztol: 9 });
   const plane = (k: number, put: (i: number, v: number) => void) => {
     for (let i = 0, v = 0; i < n; i++) { v = (v + raw[8 + k * n + i]!) & 255; put(i, v); }
