@@ -5,13 +5,15 @@
  * into fixed-width tiles; a tile's pixels are a pure function of its layer and index (and the land's biomes), built
  * from deterministic hashes of the layer's own world coordinate, so walking far always shows new shapes and the same
  * place always looks the same. Every biome has its own palette and set pieces, and where two biomes meet the layers
- * cross-fade with an ordered dither. A few landmarks stand at fixed places (the town's lights behind you, Frostfell's
+ * dissolve into each other. A few landmarks stand at fixed places (the town's lights behind you, Frostfell's
  * high peak, the Moor's great circle and lantern, the Great Skull, the volcano, the Thorn Mother) and the Hollow
  * Crown's citadel grows nearer as one walks its ruins.
  *
  * The generator (masks, palettes, shading into RGBA bytes) is pure and runs in Node; only `drawRoadBackdrop` touches
  * the DOM, caching painted tiles in canvases (an LRU of `CACHE_MAX`), building at most a few per frame.
  */
+
+import { BACK, HOLLOW, LAMP, paintScene, sceneAt } from './road-scenes.ts';
 
 export const TILE_W = 256;
 export const TILE_H = 216;
@@ -44,6 +46,10 @@ const M_COLD = 14;
 const M_WARM = 15;
 /** Blossom in its own shade. */
 const M_PETAL = 16;
+/** Flower in the mass, four tones from shade to light. */
+const M_BLOOM = 40;
+/** Bone and pale stone turned from the light. */
+const M_SHADE = 17;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Hashing and noise
@@ -104,9 +110,8 @@ export function bayer(x: number, y: number): number {
 }
 
 function mix(a: number, b: number, t: number): number {
-  const ch = (c: number, s: number) => (c >> s) & 255;
-  const l = (s: number) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * t);
-  return (l(16) << 16) | (l(8) << 8) | l(0);
+  const r = (a >> 16) & 255, g = (a >> 8) & 255, c = a & 255;
+  return (Math.round(r + (((b >> 16) & 255) - r) * t) << 16) | (Math.round(g + (((b >> 8) & 255) - g) * t) << 8) | Math.round(c + ((b & 255) - c) * t);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -267,6 +272,13 @@ export function biomeMix(col: number, biomeAt: (col: number) => string): BiomeMi
   return { a, b, t };
 }
 
+/** Soft noise over a plane, 0 to 1. */
+function grain2(x: number, y: number, round = 0): number {
+  const X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), N = round && X + 1 === round ? 0 : X + 1;
+  const p = h2(X, Y + 500), q = h2(N, Y + 500), m = h2(X, Y + 501), n = h2(N, Y + 501);
+  return (p + (q - p) * a) * (1 - b) + (m + (n - m) * a) * b;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Masks
 
@@ -413,10 +425,10 @@ interface Ctx {
 }
 
 /** Calls fn for every hashed cell whose feature might reach [lx0, lx1]. */
-function cells(c: Ctx, cw: number, maxW: number, seed: number, fn: (x: number, r: () => number) => void): void {
+function cells(c: Ctx, cw: number, maxW: number, seed: number, fn: (x: number, r: () => number, cell: number) => void): void {
   for (let k = Math.floor((c.lx0 - maxW) / cw); k <= Math.floor((c.lx1 + maxW) / cw); k++) {
     const r = rngOf(Math.floor(h2(k, seed) * 4294967296));
-    fn(k * cw + Math.floor(r() * cw * 0.8), r);
+    fn(k * cw + Math.floor(r() * cw * 0.8), r, k);
   }
 }
 
@@ -479,14 +491,21 @@ function ribcage(mk: Mask, x: number, gy: number, len: number, H: number, w: num
 }
 
 function skull(mk: Mask, x: number, gy: number, s: number, r: () => number): void {
-  const cy = gy - 9 * s;
-  mk.ell(x, cy, 12 * s, 9 * s, M_LIGHT);
-  mk.rect(x - 2 * s, cy, 18 * s, 7 * s, M_LIGHT); // snout
-  for (let i = 0; i < 6; i++) mk.rect(x + i * 2.6 * s - s, gy - 2 * s, Math.max(1, s), 2 * s, M_LIGHT);
-  mk.ell(x + 2 * s, cy - 1 * s, 3 * s, 3 * s, M_DARK);
-  mk.ell(x + 11 * s, cy + 3 * s, 1.5 * s, 1.5 * s, M_DARK);
-  mk.rect(x - 9 * s, gy - 1, 26 * s, 1, M_DARK);
-  if (r() < 0.7) mk.curve(x - 4 * s, cy - 7 * s, x - 14 * s, cy - 18 * s, x - 2 * s, cy - 24 * s, 3 * s, 1, M_LIGHT);
+  // Half sunk and leaning on its jaw (T-170): dome, brow, a long tapering muzzle, a cheekbone and the teeth below it.
+  const cy = gy - 10 * s;
+  const horned = r() < 0.7;
+  if (horned) mk.curve(x - 7 * s, cy - 5 * s, x - 22 * s, cy - 10 * s, x - 17 * s, cy - 25 * s, 4 * s, 1, M_SHADE);
+  mk.ell(x - 2 * s, cy, 12 * s, 9 * s, M_SHADE);
+  for (let i = 0; i <= 24 * s; i++) { const v = i / (24 * s); mk.span(x + i, cy - (5.4 - 3.6 * v + Math.sin(v * 9) * 0.5) * s, cy + (6.4 - 1.2 * v) * s, M_SHADE); }
+  mk.ell(x - 3 * s, cy - 2 * s, 10 * s, 6.6 * s, M_LIGHT);
+  for (let i = 0; i <= 22 * s; i++) { const v = i / (24 * s); mk.span(x + i, cy - (5.4 - 3.6 * v + Math.sin(v * 9) * 0.5) * s, cy + (1.6 - 1.4 * v) * s, M_LIGHT); }
+  mk.line(x - 6 * s, cy + 5 * s, x + 9 * s, cy + 3 * s, 2 * s, M_LIGHT);
+  mk.ell(x + 3.4 * s, cy - 0.6 * s, 3.6 * s, 2.8 * s, M_DARK);
+  mk.ell(x + 19 * s, cy - 0.8 * s, 2.2 * s, 1.1 * s, M_DARK);
+  mk.ell(x - 7 * s, cy + 3 * s, 1.8 * s, 2.4 * s, M_DARK);
+  for (let i = 0; i < 7; i++) { const tx = x + (3 + i * 3) * s; mk.tri(tx - 1.1 * s, tx + 1.1 * s, cy + 5 * s, tx, cy + 5 * s, M_LIGHT); mk.span(tx, cy + 5 * s, cy + (i % 3 === 1 ? 7.4 : 9) * s, M_LIGHT); }
+  mk.curve(x - 9 * s, gy, x + 4 * s, gy - 1 * s, x + 22 * s, gy - 2.4 * s, 2 * s, s, M_SHADE);
+  if (horned) mk.curve(x - 3 * s, cy - 7 * s, x - 12 * s, cy - 20 * s, x + 4 * s, cy - 26 * s, 3.4 * s, 1, M_LIGHT);
 }
 
 function briar(mk: Mask, x: number, gy: number, H: number, r0: number, r: () => number): void {
@@ -593,20 +612,16 @@ function maple(m: Mask, x: number, g: number, h: number, r: () => number): void 
   const fork = g - h * 0.43;
   m.curve(x, g, x - bend, g - h * 0.14, x + bend, fork, 6, 3, M_BASE);
   m.line(x - 5, g, x, g - 11, 2, M_BASE);
+  const heads: [number, number, number][] = [];
   for (let j = 0; j < 7; j++) {
-    const u = x + bend + (j - 3) * h * 0.12;
-    const v = g - h * (0.99 - Math.abs(j - 3) * 0.1 - r() * 0.13);
-    m.curve(x + bend, fork, u, fork - 8, u, v, 3, 1, M_BASE);
-    for (let k = 0; k < 13; k++) {
-      const a = Math.round(u + (r() - 0.5) * 22);
-      const b = Math.round(v + (r() - 0.5) * 13);
-      m.ell(a, b, 3 + r() * 6, 2 + r() * 3, k < 5 ? M_CLIFF : M_ACC);
-      for (let p = 0; p < 5; p++) {
-        m.rect(a + r() * 14 - 7, b - 4 - r() * 3, 2, 1, k >= 9 ? M_LEAF : M_ACC);
-      }
-      if (k >= 10) m.ell(a, b - 3, 3, 1, M_LEAF);
-    }
+    const u = x + bend + (j - 3) * h * 0.13;
+    const v = g - h * (0.97 - Math.abs(j - 3) * 0.1 - r() * 0.13);
+    m.curve(x + bend, fork, x + bend + (u - x - bend) * 0.4, fork - h * 0.12, u, v, 2, 0.8, M_BASE);
+    heads.push([u, v, 13 + r() * 7], [u + (r() - 0.5) * 16, v + 9 + r() * 6, 9 + r() * 5]);
   }
+  // The crown closes over the fork: only the foot of a bough shows under it.
+  for (const [dx, dy, s] of [[-0.16, 0.6, 0.17], [0.17, 0.62, 0.16], [0, 0.7, 0.2]]) heads.push([x + bend + dx * h, g - dy * h, s * h]);
+  for (const [u, v, s] of heads.sort((p, q) => p[1] - q[1])) mass(m, u, v, s, s * 0.6);
 }
 
 /** A chapel tower standing in the water it drowned in, leaning a little, one window still lit. */
@@ -626,13 +641,20 @@ function gibbet(mk: Mask, x: number, gy: number, h: number, d: number, r: () => 
   mk.line(x, gy, x + 1, gy - h, t, M_BASE);
   mk.line(x - d * 2, gy - h, x + d * h * 0.5, gy - h + 1, t, M_BASE);
   mk.line(x, gy - h * 0.76, x + d * h * 0.2, gy - h, t, M_BASE);
+  // Whoever hangs there: the head fallen to one side, the arms straight down, a robe that ends in rags.
   const hx = x + d * h * 0.42;
-  const l = h * (0.16 + r() * 0.16);
-  mk.span(hx, gy - h, gy - h + l, M_MASONRY);
-  mk.ell(hx + 1, gy - h + l + h * 0.04, h * 0.045, h * 0.055, M_LIGHT);
-  mk.rect(hx - h * 0.045, gy - h + l + h * 0.1, Math.max(2, h * 0.1), h * 0.24, M_ACC);
-  mk.span(hx - h * 0.02, gy - h + l + h * 0.3, gy - h + l + h * 0.44, M_LIGHT);
-  mk.span(hx + h * 0.04, gy - h + l + h * 0.3, gy - h + l + h * 0.42, M_LIGHT);
+  const top = gy - h + h * (0.16 + r() * 0.16);
+  const s = Math.max(1, h * 0.05);
+  mk.span(hx, gy - h, top, M_MASONRY);
+  const long = h * (0.26 + r() * 0.08);
+  for (let j = 0; j < long; j++) {
+    const v = j / long, w = s * (v < 0.12 ? 0.6 + v * 5 : 1.2 - Math.sin(v * 2.4) * 0.34 + v * 0.3);
+    for (let i = -Math.round(w); i <= Math.round(w); i++) if (v < 0.78 || h2(Math.round(hx) + i, 77) > (v - 0.78) * 3.4) mk.set(hx + i, top + s * 1.5 + j, i < -w * 0.2 ? M_ACC : i > w * 0.5 ? M_DARK : M_BLOOM);
+  }
+  for (const q of [-1, 1]) mk.line(hx + q * s * 1.2, top + s * 2.4, hx + q * s * 1.5, top + s * 2 + long * 0.56, Math.max(1, s * 0.34), M_LIGHT);
+  for (const q of [-0.5, 0.6]) mk.line(hx + q * s, top + s * 1.5 + long * 0.9, hx + q * s * 1.1, top + s * 1.5 + long * (1.16 + q * 0.06), Math.max(1, s * 0.34), M_LIGHT);
+  mk.ell(hx + d * s * 0.5, top + s * 0.8, s * 0.8, s, M_LIGHT);
+  if (s > 3) mk.set(hx + d * s * 0.7, top + s * 0.9, M_DARK);
 }
 
 /** A pointed window with its glass in, lit. `w` is half its width. */
@@ -653,32 +675,55 @@ function lancet(mk: Mask, x: number, gy: number, w: number, h: number, broken: b
   }
 }
 
+/** One mass of a tree's crown. */
+/**
+ * How ragged a crown is at a place, and how light: its sprays and clumps, which come round every 512 pixels and are worked
+ * out once. The crowns lie three and four deep, so each place is asked for again and again.
+ */
+const CROWN_W = 512;
+const ragged = new Float32Array(CROWN_W * TILE_H).fill(NaN);
+const lightOf = new Float32Array(CROWN_W * TILE_H);
+function crown(X: number, Y: number): number {
+  const x = X & (CROWN_W - 1), k = Y * CROWN_W + x;
+  if (ragged[k] !== ragged[k]) {
+    const spray = grain2(x / 3.2, Y / 2.1, 160) - 0.5, clump = grain2(x / 8, Y / 6.5 + 40, 64) - 0.5;
+    ragged[k] = spray * 0.7 + clump * 0.5;
+    lightOf[k] = spray * 0.9 + clump * 1.1;
+  }
+  return k;
+}
+
+function mass(mk: Mask, ex: number, ey: number, rx: number, ry: number): void {
+  for (let dy = -Math.ceil(ry * 1.2); dy <= ry * 1.2; dy++) for (let dx = -Math.ceil(rx * 1.2); dx <= rx * 1.2; dx++) {
+    const d = (dx / rx) ** 2 + (dy / ry) ** 2;
+    if (d > 1.6) continue;
+    const X = Math.round(ex + dx), Y = Math.round(ey + dy);
+    if (X < mk.x0 || X >= mk.x0 + mk.w || Y < 0 || Y >= TILE_H) continue;
+    const k = crown(X, Y);
+    if (d + ragged[k] > 1) continue;
+    const lit = -(dy / ry) * 0.5 - (dx / rx) * 0.34 + lightOf[k];
+    mk.set(X, Y, lit > 0.52 ? M_BLOOM + 3 : lit > 0.08 ? M_BLOOM + 2 : lit > -0.4 ? M_BLOOM + 1 : M_BLOOM);
+  }
+}
+
 /** A tree in flower: a bare bent trunk under heaps of blossom. */
 function flowering(mk: Mask, x: number, gy: number, h: number, r: () => number): void {
   const bend = (r() - 0.5) * h * 0.24;
   const w = Math.max(1, h / 14);
-  mk.curve(x, gy, x - bend * 0.6, gy - h * 0.3, x + bend, gy - h * 0.6, w * 1.5, w * 0.8, M_LIGHT);
+  mk.curve(x, gy, x - bend * 0.6, gy - h * 0.3, x + bend, gy - h * 0.6, w * 1.5, w * 0.8, M_BASE);
   const heads: [number, number, number][] = [];
   for (let k = 0; k < 6; k++) {
     const a = -Math.PI * (0.08 + 0.168 * k + r() * 0.05);
     const ex = x + bend + Math.cos(a) * h * 0.42;
     const ey = gy - h * 0.6 + Math.sin(a) * h * 0.36;
-    mk.curve(x + bend, gy - h * 0.58, x + bend + Math.cos(a) * h * 0.16, ey + h * 0.06, ex, ey, w * 0.8, 1, M_LIGHT);
+    mk.curve(x + bend, gy - h * 0.58, x + bend + Math.cos(a) * h * 0.16, ey + h * 0.06, ex, ey, w * 0.6, 0.8, M_BASE);
     heads.push([ex, ey, h * (0.13 + r() * 0.06)]);
   }
-  // Many small clusters, shaded by where they hang in the head: dark beneath, then flower, then moonlight on top.
-  for (const [ex, ey, s] of heads) {
-    const n = 12 + Math.round(s * 2.2);
-    for (let k = 0; k < n; k++) {
-      const a = r() * Math.PI * 2;
-      const q = Math.sqrt(r());
-      const u = ex + Math.cos(a) * q * s * 1.5;
-      const v = ey + Math.sin(a) * q * s * 0.8;
-      const size = Math.min(4.5, Math.max(1, s * 0.26)) * (0.7 + r() * 0.6);
-      const up = (ey - v) / s + (r() - 0.5) * 0.5;
-      mk.ell(u, v, size, size * 0.65, k < n * 0.25 || up < -0.5 ? M_PETAL : up > 0.45 ? M_LIGHT : M_ACC);
-    }
-  }
+  // The heart of the crown closes over the fork, so a tree is a tree and not a hand held up.
+  for (const [dx, dy, s] of [[-0.2, 0.7, 0.17], [0.19, 0.68, 0.16], [0, 0.8, 0.2], [-0.02, 0.62, 0.15]]) heads.push([x + bend + dx * h, gy - dy * h, h * s]);
+  // Every head is a mass of flower: ragged at its edge, lit from the upper left, broken into sprays that catch the light
+  // or fall into the shade of the ones above (T-171).
+  for (const [ex, ey, s] of heads.sort((p, q) => p[1] - q[1])) mass(mk, ex, ey, s * 1.6, s * 0.98);
 }
 
 /** A piece of land that hangs where it broke. */
@@ -727,7 +772,7 @@ function paintLandmark(c: Ctx, lm: Landmark, x: number): void {
       for (let i = -56; i <= 56; i++)
         for (let y = BASE_Y - 70; y < BASE_Y - 20; y++) {
           const d = Math.hypot(i / 56, (y - (BASE_Y - 30)) / 40);
-          if (d < 1 && mk.get(x + i, y) === 0 && bayer(x + i, y) < 0.45 * (1 - d) * (1 - d)) mk.set(x + i, y, M_HALO);
+          if (d < 1 && d < 0.86 + 0.14 * fbm1(y / 5, 3) && mk.get(x + i, y) === 0) mk.set(x + i, y, M_HALO);
         }
       for (let i = -40; i < 40; i += 7 + Math.floor(r() * 4)) {
         const hh = 8 + r() * 12;
@@ -895,6 +940,34 @@ const LM_W = 160;
 // ---------------------------------------------------------------------------------------------------------------
 // Each biome's layers
 
+/** The works of men in this layer's distance (T-170), each on the ground of its own cell. */
+function paintScenes(c: Ctx): void {
+  const { mk, layer: L, biome: b } = c;
+  if (L !== 1 && L !== 2) return;
+  cells(c, L === 1 ? 196 : 372, 130, 91000 + L * 577 + BIOMES.indexOf(b) * 13, (x, r, cell) => {
+    const kind = sceneAt(b, L, cell);
+    if (r() < 0.16 || !kind) return;
+    const s = paintScene(kind, L === 1 ? 0.62 + r() * 0.22 : 1.12 + r() * 0.3, r);
+    const flip = r() < 0.4;
+    const half = s.w >> 1;
+    // It stands on the lowest ground under it, so no part of it hangs.
+    let foot = 0;
+    for (let i = -half + 6; i < half - 6; i += 3) foot = Math.max(foot, c.gy(x + i));
+    foot = Math.min(foot, c.gy(x) + 14) + 1;
+    const at = (i: number, j: number) => s.at(flip ? -i : i, j);
+    for (let i = -half; i < s.w - half; i++) for (let j = 0; j < s.h; j++) {
+      const v = at(i, j);
+      if (!v) continue;
+      const top = !at(i, j + 1) || (v !== BACK && at(i, j + 1) === BACK);
+      const left = !at(i - 1, j) || at(i - 1, j) === BACK;
+      const right = !at(i + 1, j) || at(i + 1, j) === BACK;
+      // Lit along its tops and its left, turned from the light on its right, coursed with stone between.
+      const course = j % 5 === 0 || (i + (Math.floor(j / 5) % 2) * 4 + 400) % 8 === 0;
+      mk.set(x + i, foot - j, v === LAMP ? M_GLOW : v === HOLLOW ? M_DARK : v === BACK ? (top ? M_CLIFF : M_DARK) : top ? M_MASONRY : left ? M_CRAG : right ? M_DARK : course && h2(x + i, j) < 0.34 ? M_DARK : h2((x + i) >> 2, j >> 1) < 0.1 ? M_CRAG : M_CLIFF);
+    }
+  });
+}
+
 function paintBiome(c: Ctx, viewW: number, tile: number): void {
   const { mk, layer: L, biome: b } = c;
   const gy = c.gy;
@@ -933,6 +1006,7 @@ function paintBiome(c: Ctx, viewW: number, tile: number): void {
   // The land itself.
   for (let x = c.lx0 - 1; x <= c.lx1 + 1; x++) mk.span(x, gy(x), TILE_H - 1, M_BASE);
   const seed = 50000 + L * 1009 + BIOMES.indexOf(b) * 7;
+  paintScenes(c);
 
   switch (b) {
     case 'r':
@@ -942,7 +1016,8 @@ function paintBiome(c: Ctx, viewW: number, tile: number): void {
           if (r() < 0.7) {
             const g = gy(x) + 2;
             mk.span(x, g, g - 6, M_BASE);
-            for (let k = 0; k < 3; k++) mk.ell(x + (r() - 0.5) * 10, g - 7 - r() * 6, 4 + r() * 4, 3 + r() * 3, M_ACC);
+            const crowns = Array.from({ length: 4 }, (_v, k) => [x + (k - 1.5) * 4 + (r() - 0.5) * 5, g - 7 - r() * 7 - (k % 3 ? 3 : 0), 4.5 + r() * 3] as const);
+            for (const [u, v, s] of crowns.sort((p, q) => p[1] - q[1])) mass(mk, u, v, s, s * 0.66);
           }
         });
       if (L === 2)
@@ -1018,7 +1093,7 @@ function paintBiome(c: Ctx, viewW: number, tile: number): void {
           const ay = 34 + 14 * Math.sin(x / 41) + 10 * fbm1(x / 30, seed);
           const len = 18 + 26 * fbm1(x / 23, seed + 5);
           for (let y = Math.round(ay); y < ay + len && y < top - 4; y++)
-            if (bayer(x, y) < 0.32 * (1 - (y - ay) / len) * fbm1(x / 12, seed + 9) * 1.6) mk.set(x, y, M_AUR);
+            if ((1 - (y - ay) / len) * fbm1(x / 12, seed + 9) > 0.16) mk.set(x, y, M_AUR);
         }
       }
       if (L === 1) {
@@ -1343,13 +1418,13 @@ function paintBiome(c: Ctx, viewW: number, tile: number): void {
           if (v < 0.75) {
             const w = 8 + Math.floor(r() * 10);
             const hh = 14 + r() * 40 * (0.4 + fbm1(x / 200, seed));
-            mk.rect(x, g - hh, w, hh, M_BASE);
-            for (let i = 0; i < w; i++) if (h2(x + i, seed + 4) < 0.5) mk.span(x + i, g - hh, g - hh + h2(x + i, seed + 5) * hh * 0.3, 0);
+            // Broken along the top, and darker than the mountains it stands before.
+            for (let i = 0; i < w; i++) mk.span(x + i, g - hh + (h2(x + i, seed + 4) < 0.5 ? h2(x + i, seed + 5) * hh * 0.3 : 0), g, M_CLIFF);
             if (r() < 0.15) mk.set(x + 2 + Math.floor(r() * (w - 4)), g - hh * 0.5, M_GLOW);
           } else if (v < 0.9) {
             const hh = 40 + r() * 40;
-            mk.rect(x, g - hh, 4, hh, M_BASE);
-            if (r() < 0.6) mk.tri(x - 1, x + 4, g - hh, x + 1.5, g - hh - 10, M_BASE);
+            mk.rect(x, g - hh, 4, hh, M_CLIFF);
+            if (r() < 0.6) mk.tri(x - 1, x + 4, g - hh, x + 1.5, g - hh - 10, M_CLIFF);
           }
         });
       if (L === 1) {
@@ -1434,6 +1509,7 @@ function shadeAt(mask: Uint8Array, w: number, i: number, x: number, y: number, p
       if (mask[i + 1] !== M_LIGHT) return mix(pal.light, pal.base, 0.45);
       if (mask[i + 2] !== M_LIGHT && bayer(x, y) < 0.5) return mix(pal.light, pal.base, 0.25);
       return pal.light;
+    case M_SHADE: return mix(pal.light, pal.dark, up === M_SHADE ? 0.52 : 0.34);
     case M_LEAF: return mix(pal.acc, pal.glow, up === M_LEAF ? 0.16 : 0.35);
     case M_CRAG: return mix(pal.base, pal.rim, 0.54);
     case M_CLIFF: return mix(pal.dark, pal.base, 0.42);
@@ -1443,10 +1519,14 @@ function shadeAt(mask: Uint8Array, w: number, i: number, x: number, y: number, p
     case M_GLOW:
       return pal.glow;
     case M_PETAL: return mix(pal.acc, pal.base, 0.4);
+    case M_BLOOM: return mix(pal.acc, pal.base, 0.62);
+    case M_BLOOM + 1: return mix(pal.acc, pal.base, 0.34);
+    case M_BLOOM + 2: return mix(pal.acc, pal.rim, 0.06);
+    case M_BLOOM + 3: return mix(pal.acc, pal.rim, 0.42);
     case M_COLD: return mix(pal.base, bayer(x, y) < 0.3 ? 0x9ad8ff : 0x4a7ad8, 0.74);
     case M_WARM: return mix(pal.base, bayer(x, y) < 0.3 ? 0xffe2a0 : 0xe89a3c, 0.78);
     case M_HALO:
-      return bayer(x, y) < 0.55 ? pal.halo : -1;
+      return pal.halo;
     case M_AUR:
       return pal.aur;
   }
@@ -1457,10 +1537,52 @@ function shadeAt(mask: Uint8Array, w: number, i: number, x: number, y: number, p
  * Paints one layer tile into RGBA bytes (TILE_W x TILE_H; transparent where the sky shows). Pure and deterministic:
  * the same layer, index, biomes, view width and tile size always give the same bytes.
  */
+/**
+ * The form of a hill or a mountain's side (T-170): slopes that catch the light and slopes that turn from it, long and
+ * steep far off, low and rolling near, in flat tones with a hard edge between them.
+ */
+function relief(x: number, y: number, layer: number, tones: readonly number[]): number {
+  const steep = layer < 2;
+  const u = steep ? x + (y - 60) * 0.85 : x * 0.42 + y * 2.6;
+  const v = steep ? x - (y - 60) * 0.7 : x * 0.42 - y * 2.2;
+  const a = wave(0, u, steep ? 15 : 24, 811 + layer) * 0.6 + wave(1, v, steep ? 11 : 19, 823 + layer) * 0.4 + (wave(2, x * 0.2 + y * 1.7, 1, 829) - 0.5) * 0.12;
+  return tones[a > 0.68 ? 0 : a > 0.57 ? 1 : a < 0.27 ? 4 : a < 0.38 ? 3 : 2];
+}
+const tonesOf = (pal: LayerPalette): readonly number[] => [mix(pal.base, pal.rim, 0.24), mix(pal.base, pal.rim, 0.11), pal.base, mix(pal.base, pal.dark, 0.24), mix(pal.base, pal.dark, 0.5)];
+
+/**
+ * Three lines of noise, remembered. A tile asks for the same few thousand values fifty thousand times over; each is worked
+ * out once, at a tenth of a pixel, and kept until its place in the ring is wanted for another.
+ */
+const RING = 16384;
+const kept = [0, 1, 2].map(() => ({ at: new Int32Array(RING).fill(-2147483648), scale: 0, seed: 0, value: new Float32Array(RING) }));
+function wave(line: number, x: number, scale: number, seed: number): number {
+  const w = kept[line], q = Math.round(x * 10), k = q & (RING - 1);
+  if (w.scale !== scale || w.seed !== seed) { w.at.fill(-2147483648); w.scale = scale; w.seed = seed; }
+  if (w.at[k] !== q) { w.at[k] = q; w.value[k] = noise1(q / 10 / scale, seed); }
+  return w.value[k];
+}
+
+/** How much of its own strength a light in the sky keeps: these are veils, the night shows through them. */
+const VEIL = new Float32Array(256).fill(1);
+VEIL[M_HALO] = 0.2;
+VEIL[M_AUR] = 0.24;
+
+/** Mist in seven sheets, their edges drifting: `t` 0 to 1 becomes a share of the mist's colour (T-170). */
+const sheet = (t: number, drift: number): number => Math.max(0, Math.min(1, Math.round(t * 7 + drift) / 7));
+
 export function paintTile(layer: number, index: number, biomeAt: (col: number) => string, viewW = 384, tile = 16): Uint8ClampedArray {
+  const job = startTile(layer, index, biomeAt, viewW, tile);
+  while (!stepTile(job, TILE_W));
+  return job.out;
+}
+
+/** A tile on its way: its lands' shapes first, one to a step, and then its columns from the left. */
+interface TileJob { layer: number; index: number; viewW: number; tile: number; mixes: BiomeMix[]; todo: string[]; masks: Map<string, Uint8Array>; x: number; out: Uint8ClampedArray }
+
+function startTile(layer: number, index: number, biomeAt: (col: number) => string, viewW: number, tile: number): TileJob {
   const f = LAYERS[layer];
   const lx0 = index * TILE_W;
-  const lx1 = lx0 + TILE_W - 1;
   // Which biome each column shows, and the cross-fade.
   const mixes: BiomeMix[] = [];
   const used = new Set<string>();
@@ -1470,58 +1592,89 @@ export function paintTile(layer: number, index: number, biomeAt: (col: number) =
     used.add(m.a);
     if (m.t > 0) used.add(m.b);
   }
-  const masks = new Map<string, Mask>();
-  for (const b of used) {
+  return { layer, index, viewW, tile, mixes, todo: [...used], masks: new Map(), x: 0, out: new Uint8ClampedArray(TILE_W * TILE_H * 4) };
+}
+
+/** Goes on with a tile, by one land's shapes or by so many columns; true once it is whole. */
+function stepTile(job: TileJob, columns: number): boolean {
+  const { layer, mixes, masks, out } = job;
+  const lx0 = job.index * TILE_W;
+  const lx1 = lx0 + TILE_W - 1;
+  const b = job.todo.pop();
+  if (b !== undefined) {
     const mk = new Mask(lx0 - 1);
     const gy = (x: number) => Math.round(BASE_Y - heightAt(b, layer, x));
-    paintBiome({ mk, layer, biome: b, lx0, lx1, gy }, viewW, tile);
-    masks.set(b, mk);
+    paintBiome({ mk, layer, biome: b, lx0, lx1, gy }, job.viewW, job.tile);
+    masks.set(b, mk.m);
+    return false;
   }
-  const out = new Uint8ClampedArray(TILE_W * TILE_H * 4);
-  for (let x = 0; x < TILE_W; x++) {
+  const end = Math.min(TILE_W, job.x + columns);
+  let tonesA: readonly number[] = [], tonesB: readonly number[] = [], of = '';
+  for (let x = job.x; x < end; x++) {
     const m = mixes[x];
     const ax = lx0 + x;
-    const mkA = (masks.get(m.a) as Mask).m;
-    const mkB = (masks.get(m.b) as Mask | undefined)?.m ?? mkA;
+    const mkA = masks.get(m.a) as Uint8Array;
+    const mkB = masks.get(m.b) ?? mkA;
     const palA = palOf(m.a, layer);
     const palB = palOf(m.b, layer);
+    if (of !== m.a + m.b) { of = m.a + m.b; tonesA = tonesOf(palA); tonesB = tonesOf(palB); }
     const cA = COLORS[m.a];
     const cB = COLORS[m.b];
     const mistA = m.a === 'm' && layer > 0 ? BASE_Y - 24 - layer * 6 - 10 * fbm1(ax / 50, 71 + layer) : -99;
     const mistB = m.b === 'm' && layer > 0 ? BASE_Y - 24 - layer * 6 - 10 * fbm1(ax / 50, 71 + layer) : -99;
-    for (let y = 0; y < TILE_H; y++) {
-      const useB = m.t > 0 && bayer(ax, y) < m.t;
-      const mk = useB ? mkB : mkA;
-      const pal = useB ? palB : palA;
-      const c = useB ? cB : cA;
-      const mist = useB ? mistB : mistA;
+    const drift = fbm1(ax / 26, 311 + layer) * 1.6 - 0.8;
+    // One land at a pixel: its colour, and how solid it is. The fog, the haze and the mist are veils laid over it.
+    let alpha = 0;
+    const look = (mk: Uint8Array, pal: LayerPalette, tones: readonly number[], c: BiomeColors, mist: number, y: number): number => {
       const i = y * MW + x + 1;
       const v = mk[i];
       let col = v ? shadeAt(mk, MW, i, ax, y, pal) : -1;
+      if (v === M_BASE && col === pal.base) col = relief(ax, y, layer, tones);
+      alpha = 1;
       if (col >= 0) {
-        // Ground fog: the low land fades into mist, dithered.
+        alpha = VEIL[v];
+        // Ground fog: the low land fades into mist, sheet by sheet.
         if ((v === M_BASE || v === M_ACC || v === M_DARK) && y > BASE_Y - c.fogH) {
           const t = Math.min(1, (y - (BASE_Y - c.fogH)) / c.fogH) * c.fogK * (layer === 3 ? 0.5 : 1);
-          if (bayer(ax, y) < t) col = pal.fog;
+          col = mix(col, pal.fog, sheet(t, drift));
         }
         // The Moor's mist banks drift through the middle distance.
-        if (mist > 0 && v !== M_GLOW && v !== M_HALO && Math.abs(y - mist) < 5 && bayer(ax, y) < 0.35 * (1 - Math.abs(y - mist) / 5)) col = pal.mist;
-      } else if (layer === 0 && y > BASE_Y - c.hazeH) {
-        // The far layer's horizon haze (the Wastes' red glow, the town's warmth, Frostfell's cold).
-        const t = (y - (BASE_Y - c.hazeH)) / c.hazeH;
-        if (bayer(ax, y) < t * c.hazeK) col = pal.haze;
-      } else if (mist > 0 && layer === 1 && y > BASE_Y - 40) {
-        if (bayer(ax, y) < ((y - (BASE_Y - 40)) / 40) * 0.3) col = pal.mist;
+        if (mist > 0 && v !== M_GLOW && v !== M_HALO && Math.abs(y - mist) < 5) col = mix(col, pal.mist, Math.abs(y - mist) < 2.5 ? 0.3 : 0.16);
+        return col;
       }
-      if (col < 0) continue;
+      if (layer === 0 && y > BASE_Y - c.hazeH) {
+        // The far layer's horizon haze (the Wastes' red glow, the town's warmth, Frostfell's cold).
+        alpha = sheet((y - (BASE_Y - c.hazeH)) / c.hazeH, drift) * c.hazeK;
+        return pal.haze;
+      }
+      if (mist > 0 && layer === 1 && y > BASE_Y - 40) {
+        alpha = sheet((y - (BASE_Y - 40)) / 40, drift) * 0.3;
+        return pal.mist;
+      }
+      alpha = 0;
+      return 0;
+    };
+    for (let y = 0; y < TILE_H; y++) {
+      let col = look(mkA, palA, tonesA, cA, mistA, y);
+      let a = alpha;
+      // At a pass one land dissolves into the next.
+      if (m.t > 0) {
+        const colB = look(mkB, palB, tonesB, cB, mistB, y);
+        const b = alpha;
+        const sum = a * (1 - m.t) + b * m.t;
+        if (sum > 0) col = mix(col, colB, (b * m.t) / sum);
+        a = sum;
+      }
+      if (a <= 0) continue;
       const o = (y * TILE_W + x) * 4;
       out[o] = (col >> 16) & 255;
       out[o + 1] = (col >> 8) & 255;
       out[o + 2] = col & 255;
-      out[o + 3] = 255;
+      out[o + 3] = Math.round(a * 255);
     }
   }
-  return out;
+  job.x = end;
+  return end >= TILE_W;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1577,7 +1730,7 @@ export function paintCitadel(s: number): { w: number; h: number; data: Uint8Clam
       const i = y * W + x;
       let col = shadeAt(mk.m, W, i, x, y, pal);
       if (col < 0) continue;
-      if (mk.m[i] === M_BASE && y > H * 0.75 && bayer(x, y) < ((y - H * 0.75) / (H * 0.25)) * 0.5) col = pal.fog;
+      if (mk.m[i] === M_BASE && y > H * 0.75) col = mix(col, pal.fog, sheet((y - H * 0.75) / (H * 0.25), 0) * 0.5);
       const o = i * 4;
       data[o] = (col >> 16) & 255;
       data[o + 1] = (col >> 8) & 255;
@@ -1646,8 +1799,14 @@ const MOON: Record<string, [number, number, number, number]> = {
 const SKY_H = 228;
 
 export function paintRoadSky(biome: string, width: number): Uint8ClampedArray {
-  const [night, dusk, light] = SKY[biomeKey(biome)];
   const out = new Uint8ClampedArray(width * SKY_H * 4);
+  paintSkyColumns(out, biome, width, 0, width);
+  return out;
+}
+
+/** Columns `from` to `to` of a sky; the stars come with the last of them. */
+function paintSkyColumns(out: Uint8ClampedArray, biome: string, width: number, from: number, to: number): void {
+  const [night, dusk, light] = SKY[biomeKey(biome)];
   const moon = Math.round(width * 0.55);
   const put = (x: number, y: number, color: number) => {
     if (x < 0 || x >= width || y < 0 || y >= SKY_H) return;
@@ -1659,7 +1818,7 @@ export function paintRoadSky(biome: string, width: number): Uint8ClampedArray {
   };
   const ramp = [0x0a0b11, night, dusk, light];
   const [lit, low, limb, halo] = MOON[biome] ?? [0xfff2c2, 0xffd692, 0xffe4ac, 0xffc387];
-  for (let x = 0; x < width; x++) {
+  for (let x = from; x < to; x++) {
     const dx = x - moon;
     for (let y = 0; y < SKY_H; y++) {
       const dy = y - 121;
@@ -1667,10 +1826,10 @@ export function paintRoadSky(biome: string, width: number): Uint8ClampedArray {
       const grain = bayer(x, y);
       const v = Math.min(2.99, Math.max(0, (y - 30) / 51));
       const k = Math.floor(v);
-      let col = mix(ramp[k], ramp[k + 1], Math.min(1, Math.floor((v - k) * 12 + grain) / 12));
+      let col = mix(ramp[k], ramp[k + 1], Math.min(1, Math.round((v - k) * 14 + (grain - 0.5) * 0.3) / 14));
       if (d < 86) {
         const glow = Math.pow(1 - d / 86, 3);
-        col = mix(col, halo, Math.floor(glow * 24 + grain) / 24);
+        col = mix(col, halo, Math.round(glow * 24) / 24);
         if (Math.abs(d - 26) < 0.46 && grain < 0.58) col = mix(col, 0xffdf9d, 0.35);
         if (biome === 'e') {
           // The Last Dark has no moon. Something stands in front of the sun and does not move on.
@@ -1691,6 +1850,7 @@ export function paintRoadSky(biome: string, width: number): Uint8ClampedArray {
       put(x, y, col);
     }
   }
+  if (to < width) return;
   const r = rngOf(1889);
   for (let i = 0; i < width * 0.62; i++) {
     const x = Math.floor(r() * width);
@@ -1703,7 +1863,6 @@ export function paintRoadSky(biome: string, width: number): Uint8ClampedArray {
       put(x, y, 0xffefc1);
     } else put(x, y, i % 4 ? mix(dusk, 0xffe7c2, 0.32) : 0xfad8bb);
   }
-  return out;
 }
 
 const skies = new Map<string, Surface>();
@@ -1711,12 +1870,21 @@ const skies = new Map<string, Surface>();
 /** Forgets every painted tile (e.g. when the land's biomes change). */
 export function clearRoadBackdrop(): void {
   cache.clear();
+  ahead = null;
   skies.clear();
+  dawning = null;
   citadels.length = 0;
 }
 
 /** At most this many tiles are painted per frame; the rest come on the next frames. */
 const BUILD_PER_FRAME = 3;
+/** Columns of the next tile painted in one frame, while nothing is waited for. */
+const SLICE = 40;
+let ahead: TileJob | null = null;
+/** The next land's sky, painted ahead in the same way: how far off it is looked for, in map columns, and how much a frame. */
+const SKY_AHEAD = 40;
+const SKY_SLICE = 24;
+let dawning: { key: string; biome: string; out: Uint8ClampedArray; x: number } | null = null;
 
 export interface RoadBackdropOpts {
   camX: number;
@@ -1743,15 +1911,20 @@ export function drawRoadBackdrop(ctx: CanvasRenderingContext2D, o: RoadBackdropO
   const top = Math.round(o.groundY) - BASE_Y;
   const centerCol = (o.camX + o.viewW / 2) / o.tile;
   const sky = biomeMix(centerCol, o.biomeAt);
+  // The land one stands in and one to each side.
+  const keepSky = (key: string, image: Surface) => {
+    skies.delete(key);
+    skies.set(key, image);
+    if (skies.size > 3) skies.delete(skies.keys().next().value as string);
+  };
   const drawSky = (b: string, alpha: number) => {
     const key = b + o.viewW;
     let image = skies.get(key);
     if (!image) {
       image = toCanvas(paintRoadSky(b, o.viewW), o.viewW, SKY_H);
-      skies.set(key, image);
       budget--;
-      if (skies.size > 2) skies.delete(skies.keys().next().value as string);
     }
+    keepSky(key, image);
     ctx.globalAlpha = alpha;
     ctx.drawImage(image, 0, top + BASE_Y - SKY_H);
     ctx.globalAlpha = 1;
@@ -1768,8 +1941,15 @@ export function drawRoadBackdrop(ctx: CanvasRenderingContext2D, o: RoadBackdropO
     }
     if (budget <= 0) return null;
     budget--;
-    const cv = toCanvas(paintTile(L, idx, o.biomeAt, o.viewW, o.tile), TILE_W, TILE_H);
-    cache.set(k, cv);
+    // Wanted now: what is left of it is painted at once.
+    const job = ahead?.layer === L && ahead.index === idx ? ahead : startTile(L, idx, o.biomeAt, o.viewW, o.tile);
+    if (job === ahead) ahead = null;
+    while (!stepTile(job, TILE_W));
+    return keep(job);
+  };
+  const keep = (job: TileJob): Surface => {
+    const cv = toCanvas(job.out, TILE_W, TILE_H);
+    cache.set(`${job.layer}:${job.index}`, cv);
     while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
     return cv;
   };
@@ -1807,11 +1987,24 @@ export function drawRoadBackdrop(ctx: CanvasRenderingContext2D, o: RoadBackdropO
     ctx.fillStyle = hexOf(paletteFor(m.t > 0.5 ? m.b : m.a, 3).fog);
     ctx.fillRect(0, bottom, o.viewW, o.viewH - bottom);
   }
-  // Spare budget: paint the neighbours ahead of time, so walking never waits on a tile.
-  for (let L = 0; L < LAYERS.length && budget > 0; L++) {
-    const [i0, i1] = visible[L];
-    if (!cache.has(`${L}:${i1 + 1}`)) get(L, i1 + 1);
-    else if (!cache.has(`${L}:${i0 - 1}`)) get(L, i0 - 1);
+  // Nothing to wait for: the neighbours are painted ahead of time, a slice to a frame, so walking never waits on a tile and
+  // no single frame pays for a whole one (T-171).
+  if (budget === BUILD_PER_FRAME && sky.t === 0 && !dawning) {
+    const next = [SKY_AHEAD, -SKY_AHEAD].map((d) => biomeMix(centerCol + d, o.biomeAt).a).find((b) => !skies.has(b + o.viewW));
+    if (next) dawning = { key: next + o.viewW, biome: next, out: new Uint8ClampedArray(o.viewW * SKY_H * 4), x: 0 };
+  }
+  if (budget === BUILD_PER_FRAME && dawning) {
+    const to = Math.min(o.viewW, dawning.x + SKY_SLICE);
+    paintSkyColumns(dawning.out, dawning.biome, o.viewW, dawning.x, to);
+    dawning.x = to;
+    if (to === o.viewW) { keepSky(dawning.key, toCanvas(dawning.out, o.viewW, SKY_H)); dawning = null; }
+  } else if (budget === BUILD_PER_FRAME) {
+    for (let L = 0; L < LAYERS.length && !ahead; L++) {
+      const [i0, i1] = visible[L];
+      const next = [i1 + 1, i0 - 1].find((i) => !cache.has(`${L}:${i}`));
+      if (next !== undefined) ahead = startTile(L, next, o.biomeAt, o.viewW, o.tile);
+    }
+    if (ahead && stepTile(ahead, SLICE)) { keep(ahead); ahead = null; }
   }
   if (!o.reduced) drawSpecks(ctx, o, centerCol);
 }
