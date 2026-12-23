@@ -6,7 +6,7 @@ extremely beautiful and unique main menu with the same components, in high-quali
 ## What it is
 
 - **The Forgotten Guardian, grown to a mountain.** He kneels behind his planted sword over a town that has settled
-  round its point. Pines, a ruined keep and scaffolds stand on his shoulders, one horn is broken, and the ember burns
+  round its point. Moss grows on his shoulders, one horn is broken, and the ember burns
   in his cracked breastplate. The sun at dusk and the moon at night come to stand behind his helm.
 - **He is awake.** The ember beats like a slow heart and lights his arms, the rooftops and the river. His eyes follow
   the pointer a little and blink. Sparks climb past his helm.
@@ -24,7 +24,7 @@ Settings, Watch the opening, Credits, and Quit in the desktop game. The panels k
 
 ## One pixel for everything
 
-The canvas is small, about 640 × 360 native pixels, and shown enlarged by a whole number of **device** pixels.
+The scene is painted in about 640 × 360 native pixels and shown enlarged by a whole number of **device** pixels.
 `fit.ts` picks that number and one of four shapes; `scene.ts` gives it to the page as `--dot` and `data-fit`, and
 `base.css` lays out the logo, stones and letters in multiples of `--dot`. Jersey 10 is set at 56/3 dots and Pixel
 Operator at 1000/71.25, so a font pixel is a scene pixel too.
@@ -35,6 +35,42 @@ Operator at 1000/71.25, so a font pixel is a scene pixel too.
 | `short` | Under 350 native px high or 600 wide | The small logo |
 | `side` | Under 480 CSS px high (a phone on its side) | The logo beside the stone, so items stay large enough to touch |
 | `tall` | Narrower than 1.15 : 1 | The logo in the sky, the Guardian under it, the stone at the foot |
+
+## Motion (T-168)
+
+The owner, 2026-12-23: the trees on the shoulder float, and the mouse, clouds, sun and moon move jerkily. The frames
+were steady at 60 a second; the steps were too long. Everything moved in whole native pixels, three device pixels at
+1080p, so a slow cloud stood still and then jumped, and each layer jumped at its own time as the pointer moved.
+
+- `planes.ts`: each thing that moves by itself has a canvas of its own, 19 in all, which the compositor slides by
+  fractions of a device pixel. The land's layers come to rest on whole device pixels, where they are sharpest. Where a
+  native pixel is over 4 device pixels (4K) the land is painted small and slid by whole device pixels, to save memory.
+- Still layers are painted only when their light changes, the clouds every 12 frames, what lives (the ember, the fire,
+  the town) every other frame. Snow, rain, leaves, sparks and birds are drawn on device pixels in the plane in front.
+- Each of the three cloud layers drifts as one, about twice as fast as before. The pointer's lean starts and stops softly.
+- The picture froze for a fifth of a second about 50 s in, when the moon's ice halo first drew a ring-shaped gradient.
+  The halo is a sprite now. Avoid new kinds of gradient in the middle of the scene.
+- The pines and the ladder are gone from his shoulders.
+- The planes' memory is given back while the game runs.
+
+Measured at 1920 × 1080 (GTX 1660 Ti) during a sweep of the pointer: every layer moves in at least 291 of 299 frames,
+the nearest by at most 0.6 device px a frame (before: 3 px at a time). 16.7 ms between frames, 17.1 at worst, also at
+4K; no frame over 25 ms in a whole year of the cycle at six times its speed.
+
+## His hands (T-169)
+
+The owner, 2026-12-23: the hands are too small for him, make them bigger and more detailed; remove the little tower.
+
+- Each gauntlet is now in proportion to the helm (a fist is a little over a third of its height; before, a fifth): a
+  plated back, bronze-studded knuckles, four jointed fingers and a thumb round the hilt, one hand over the other. The
+  forearms are heavier, under flared cuffs edged in bronze. `gauntlet()` in `scripts/title/colossus.ts` models one hand
+  in its own space; `HANDS` places the two.
+- Pommel, grip, guard and blade grew with them. The ember lights what he holds under it.
+- The right hand was mended the same day: the owner saw its little finger vanish into the cuff and the hand sit
+  oddly. Both hands now show four whole fingers with fluted plates, close round the grip one over the other, with the
+  thumbs behind it.
+- Nothing stands on his shoulders any more: the tower and its layer (`perch`) are gone.
+- The haze over his arms drifts. By height alone it had drawn straight dotted lines across them.
 
 ## How it is made
 
