@@ -14,6 +14,7 @@ import { chases, edge, follow, footfall, gaitOf, runFrame, standAt, type Climber
 import type { FoeRegistryEntry } from './registry.ts';
 import { footing, stride, surfaceNear, wallAt } from './road.ts';
 import { overlap, type Box, type Light, type World } from './types.ts';
+import { dangerBox } from '../world/warning.ts';
 
 let sheet: HTMLImageElement | undefined;
 let runs: HTMLImageElement | undefined;
@@ -330,14 +331,17 @@ export class Wretch extends Foe implements Climber {
       case 'tell':
         return P.tell[0] + Math.min(P.tell[1] - 1, Math.floor((this.t / (this.warden ? this.told : d.tell * this.fury)) * P.tell[1]));
       case 'strike':
-        return P.strike[0] + (this.t < 0.12 ? 0 : 1);
+        // Every blow of the volley is struck, not only the first.
+        return P.strike[0] + (this.t < 0.12 || this.marks.some((m) => this.t >= m.delay && this.t < m.delay + 0.12) ? 0 : 1);
       case 'rest':
+        return P.rest[0] + (Math.floor(time * 3 + this.phase) % P.rest[1]);
       case 'hurt':
-        return P.rest[0];
+        return P.dying[0];
       case 'dying':
         return P.dying[0] + Math.min(P.dying[1] - 1, Math.floor((this.t / TIMING.dying) * P.dying[1]));
       default:
-        return P.move[0] + (this.floats || Math.abs(this.b.vx) < 2 ? Math.floor(time * 4 + this.phase) % P.move[1] : Math.floor(this.stepped / 9) % P.move[1]);
+        // Standing it breathes; walking, a stride covers 36 px of ground however fast it goes.
+        return this.floats || Math.abs(this.b.vx) < 2 ? P.idle[0] + (Math.floor(time * 4 + this.phase) % P.idle[1]) : P.move[0] + (Math.floor(this.stepped / 6) % P.move[1]);
     }
   }
 
@@ -392,22 +396,7 @@ export class Wretch extends Foe implements Climber {
     if (at < 0) {
       const whole = WRETCHES[this.kind].tell * this.fury + m.delay;
       const u = Math.max(0, Math.min(1, 1 + at / whole));
-      g.fillStyle = '#0b0912';
-      g.fillRect(x - w / 2 - 1, y - 2, w + 2, 3);
-      g.fillStyle = color;
-      g.globalAlpha = 0.45 + 0.55 * u;
-      g.fillRect(x - w / 2, y - 1, w, 1);
-      for (const s of [-1, 1]) {
-        const e = s < 0 ? x - w / 2 : x + w / 2 - 1;
-        g.fillRect(e, y - 7, 1, 7);
-        g.fillRect(s < 0 ? e : e - 3, y - 7, 4, 1);
-      }
-      g.globalAlpha = 0.1 + 0.2 * u;
-      g.fillRect(x - w / 2, y - Math.round(h * u), w, Math.round(h * u));
-      g.globalAlpha = 1;
-      g.fillStyle = '#fffbe8';
-      const k = Math.round((w / 2) * u);
-      g.fillRect(x - k, y - 1, k * 2, 1);
+      dangerBox(g, x - w / 2, y - h, w, h, color, u);
       return;
     }
     const B = SHEET.blow;
