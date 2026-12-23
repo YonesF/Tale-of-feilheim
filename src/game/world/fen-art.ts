@@ -1,6 +1,9 @@
 import type { Renderer } from '../engine/core.ts';
 import type { Singer } from '../combat/vesper.ts';
 import { FEN } from '../data/vesper.ts';
+import { SCENERY } from '../../generated/scenery.ts';
+import { flutter, type Firelight } from './firelight.ts';
+import { SINGER_ART, singerCell, type SingerRow } from './singer-sheet.ts';
 
 type Ink = CanvasRenderingContext2D;
 const ink = '#100f23',
@@ -80,7 +83,98 @@ function greatBell(g: Ink, x: number) {
   p(pearl, x - 2, 117, 2, 5);
 }
 
-export function drawFen(r: Renderer, sheet: HTMLImageElement, cx: number, cy: number, t: number) {
+/** Where the tribunal's bells hang: the offset from its middle, the top, and the picture's own `[x, y, w, h, to its middle]`. */
+const PEAL = [
+  [-155, 88, 152, 240, 56, 56, 28], [-72, 58, 96, 240, 56, 60, 28], [0, 42, 0, 240, 96, 98, 47], [72, 58, 96, 240, 56, 60, 28], [155, 88, 152, 240, 56, 56, 28],
+] as const;
+/** The nave as it is carved (T-171): sky, water, the outer ruin, mist, then the near plane with everything alight in it. */
+function drawNave(r: Renderer, sheet: HTMLImageElement, cx: number, cy: number, t: number, fen: HTMLImageElement, F: Firelight) {
+  const g = r.ctx,
+    p = brush(g);
+  g.save();
+  g.translate(0, -cy);
+  const far = Math.round(cx * 0.33);
+  g.drawImage(sheet, far, 0, r.w, 240, 0, 0, r.w, 240);
+  for (let y = 157; y < 192; y += 2) {
+    const drift = Math.round(Math.sin(t * 2 + y * 3) * 2 + Math.sin(y * 0.4 + t));
+    g.drawImage(sheet, Math.max(0, far + drift), y, r.w, 1, 0, y, r.w, 1);
+  }
+  // The moon's road over the water, broken by it.
+  const moon = 268 - far;
+  if (moon > -60 && moon < r.w + 60)
+    for (let i = 0; i < 26; i++) {
+      const y = 158 + i * 1.32,
+        w = 4 + i * 0.7 + Math.sin(t * 1.7 + i * 2.4) * (3 + i * 0.3);
+      g.globalAlpha = 0.5 - i * 0.012;
+      if (w > 1) p(i % 3 ? '#a8e4cc' : '#e4f8dc', moon - w + Math.sin(t * 0.9 + i * 1.7) * 3, y, w * 2, 1);
+    }
+  g.globalAlpha = 1;
+  const mid = Math.round(cx * 0.62);
+  g.drawImage(fen, mid, 0, Math.min(r.w, 1480 - mid), 240, 0, 0, Math.min(r.w, 1480 - mid), 240);
+  // Mist lying on the lake in long slow bands, and rings where the arches drip.
+  for (let i = 0; i < 7; i++) {
+    const w = 150 + ((i * 53) % 90),
+      x = ((((i * 211 - cx * 0.74 + t * (3 + (i % 3))) % (r.w + 260)) + r.w + 260) % (r.w + 260)) - 250;
+    g.globalAlpha = 0.09;
+    for (let k = 0; k < 4; k++) p('#a9dccb', x + k * 13, 163 + ((i * 7) % 20) + k, w - k * 26, 1);
+  }
+  for (let i = 0; i < 9; i++) {
+    const life = (t * 0.45 + i * 0.37) % 1,
+      x = ((i * 173 + Math.floor(t * 0.45 + i * 0.37) * 61) % 1920) - cx,
+      y = 180 + ((i * 5) % 9);
+    if (x < -20 || x > r.w + 20 || !t) continue;
+    if (life < 0.3) { g.globalAlpha = 0.6; p('#bfe9da', x, y - (0.3 - life) * 240, 1, 3); continue; }
+    g.globalAlpha = 0.5 * (1 - life);
+    const q = 2 + (life - 0.3) * 12;
+    p('#c6f0e0', x - q, y, 3, 1); p('#c6f0e0', x + q - 2, y, 3, 1); p('#c6f0e0', x - q * 0.5, y - 1, q, 1); p('#7fc0b4', x - q * 0.5, y + 1, q, 1);
+  }
+  g.globalAlpha = 1;
+  g.drawImage(sheet, cx, 240, r.w, 240, 0, 0, r.w, 240);
+  // The roses let the moon through in their own colours; it leans down across the nave.
+  F.begin(g);
+  SCENERY.fen.roses.forEach(([x, y, R], i) => {
+    const X = x - cx;
+    if (X < -180 || X > r.w + 120) return;
+    const breath = t ? Math.sin(t * 0.7 + i) * 0.07 : 0;
+    F.fall(g, 'frost', X, y, R * 2 + 24, 0.62 + breath);
+    F.fall(g, 'soul', X + 62, 172, 72, 0.44 + breath);
+  });
+  SCENERY.fen.lamps.forEach(([x, y], i) => F.fall(g, 'fire', x - cx, y, 48, 0.62 + flutter(t, i * 3 + 1) * 1.2));
+  F.end(g);
+  g.globalCompositeOperation = 'lighter';
+  for (const [x, y, R] of SCENERY.fen.roses) {
+    const X = x - cx;
+    if (X < -180 || X > r.w + 120) continue;
+    for (let k = 0; k < 5; k++) {
+      const u = (k - 2) / 2.6;
+      g.fillStyle = k % 2 ? 'rgba(150, 110, 190, 0.05)' : 'rgba(110, 200, 200, 0.055)';
+      g.beginPath();
+      g.moveTo(Math.round(X + (u - 0.16) * R), y + R * 0.5);
+      g.lineTo(Math.round(X + (u + 0.16) * R), y + R * 0.5);
+      g.lineTo(Math.round(X + 62 + (u + 0.2) * R * 2.1), 192);
+      g.lineTo(Math.round(X + 62 + (u - 0.2) * R * 2.1), 192);
+      g.fill();
+    }
+  }
+  g.globalCompositeOperation = 'source-over';
+  const altar = 104 * 16 - cx;
+  if (altar < r.w + 190) {
+    PEAL.forEach(([dx, y, sx, sy, w, h, half], i) => {
+      const x = altar + dx;
+      for (let k = Math.abs(dx) > 100 ? 70 : 26; k < y + 6; k += 5) { p(ink, x - 2, k, 5, 4); p(k % 10 < 5 ? '#5a5866' : '#403f4e', x - 1, k, k % 10 < 5 ? 1 : 3, 4); }
+      // They have not stopped moving since she cut the rope.
+      g.drawImage(fen, sx, sy, w, h, x - half + (t ? Math.round(Math.sin(t * 0.8 + i * 1.9) * (i === 2 ? 0.6 : 1.1)) : 0), y - (i === 2 ? 8 : 6), w, h);
+    });
+  }
+  for (let i = 0; i < 26; i++) {
+    g.globalAlpha = 0.35 + 0.3 * Math.sin(t * 1.4 + i * 2.1);
+    p(i % 4 ? '#8fe8cc' : '#ffe2a0', ((((i * 79 + t * (4 + (i % 3) * 3) - cx * 0.9) % (r.w + 8)) + r.w + 8) % (r.w + 8)) - 4, 118 + 54 * Math.sin(i * 31 + t * 0.4), 1, 1);
+  }
+  g.restore();
+}
+
+export function drawFen(r: Renderer, sheet: HTMLImageElement, cx: number, cy: number, t: number, fen?: HTMLImageElement, F?: Firelight) {
+  if (fen && F) { drawNave(r, sheet, cx, cy, t, fen, F); return; }
   const g = r.ctx,
     p = brush(g);
   g.save();
@@ -141,49 +235,80 @@ export function drawRushes(g: Ink, cx: number, cy: number, player: number, t: nu
   g.restore();
 }
 
-// Masks are hand-pixelled facing right. Lower-case strokes shade the lit metal.
-const mitre = [
-  '...g......p......g...',
-  '...bg....pgp....gb...',
-  '...bg...pgbgp...gb...',
-  '...gbg..gbdbg..gbg...',
-  '....pgggbgogbgggp....',
-  '....bpbgbpjpbgbpb....',
-  '.....gbppgjgppbg.....',
-  '....dbggbbgbbggbd....',
-  '....dgbdiiiiidbgd....',
-  '....dbdiiijjijjid....',
-  '....dbdsiibpibgid....',
-  '....dbdsiibpgpbid....',
-  '...dsbgsiidgpgdid....',
-  '...dsbdsiidbgdid.....',
-  '..dsdbdssiididss.....',
-  '..dsdbggssiiissg.....',
-  '.dsddbbpgbbbbgpb.....',
-];
-const hood = [
-  '....ggg....',
-  '...gbbbg...',
-  '..gbdbdbg..',
-  '..gddiddbg.',
-  '.bgiiiiiig.',
-  '.gdiiijiji.',
-  '.bdiiddpdi.',
-  'bgsiidbgdi.',
-  'bddsiidgi..',
-  'sdbggiidss.',
-];
-const ferryman = [
-  '.....bbg.....',
-  '....bbgbg....',
-  '..bbbgbbbgg..',
-  'gggggpppggggg',
-  '.ddiiiiiiiid.',
-  '..diiiiijjj..',
-  '..dsiipbpgd..',
-  '..dbsibbgi...',
-  '..dgdbddi....',
-];
+// Maera, her choir and the ferrymen are sculpted in scripts/art/singers.ts and cut from one sheet (T-172).
+let singers: HTMLImageElement | null = null;
+export function setSingerSheet(image: HTMLImageElement): void {
+  singers = image;
+}
+const whites = new Map<string, HTMLCanvasElement>();
+function drawVoice(g: Ink, row: SingerRow, pose: string, n: number, flash: boolean): void {
+  if (!singers) return;
+  const at = SINGER_ART[row],
+    [first, count] = at.poses[pose],
+    i = first + Math.max(0, Math.min(count - 1, Math.floor(n))),
+    [sx, sy] = singerCell(at, i);
+  g.drawImage(singers, sx, sy, at.w, at.h, -at.ox, -at.oy, at.w, at.h);
+  if (!flash) return;
+  // Its white silhouette, made the first time this picture is struck.
+  const key = row + i;
+  let c = whites.get(key);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = at.w;
+    c.height = at.h;
+    const k = c.getContext('2d')!;
+    k.drawImage(singers, sx, sy, at.w, at.h, 0, 0, at.w, at.h);
+    k.globalCompositeOperation = 'source-in';
+    k.fillStyle = pearl;
+    k.fillRect(0, 0, at.w, at.h);
+    whites.set(key, c);
+  }
+  g.save();
+  g.globalAlpha *= 0.75;
+  g.drawImage(c, -at.ox, -at.oy);
+  g.restore();
+}
+/** Which picture of a body this moment is. */
+function voiceOf(f: Singer, t: number): readonly [row: SingerRow, pose: string, n: number] {
+  const k = f.state === 'warn' ? f.t / f.warning : f.state === 'strike' ? f.t / f.duration : 0;
+  if (f.isBoss) {
+    const row = f.second ? 'cracked' : 'maera';
+    if (f.dead) return [row, 'fall', (f.t / FEN.fade) * 4];
+    switch (f.state) {
+      case 'sealed':
+        return [row, 'dirge', (t * 1.2) % 2];
+      case 'wake':
+        return [row, 'raise', (f.t / FEN.wake) * 3];
+      case 'dirge':
+        return [row, 'dirge', (t * 5) % 2];
+      case 'warn':
+        return f.move === 'lanterns' || f.move === 'return' || f.move === 'tide' ? [row, 'spread', k * 2] : [row, 'raise', k * 3.4];
+      case 'strike':
+        return f.move === 'lanterns' || f.move === 'return' ? [row, 'spread', 1] : [row, 'strike', k * 2];
+      case 'rest':
+        return [row, 'rest', (t * 1.6) % 2];
+    }
+    return [row, 'idle', (t * 6) % 6];
+  }
+  if (f.kind === 'skiff') {
+    if (f.dead) return ['skiff', 'fall', (f.t / FEN.fade) * 3];
+    if (f.state === 'warn') return ['skiff', f.move === 'sweep' ? 'wind' : 'aim', k * 2];
+    if (f.state === 'strike') return f.move === 'sweep' ? ['skiff', 'sweep', k * 3] : ['skiff', 'rush', (t * 12) % 2];
+    if (f.state === 'rest') return ['skiff', 'rest', (t * 1.6) % 2];
+    // Ten pixels to a step, whatever carries him.
+    const last = strides.get(f),
+      moved = last ? Math.abs(f.x - last.x) : 0;
+    const now = { x: f.x, way: (last?.way ?? 0) + (moved < 8 ? moved : 0), still: moved > 0.01 ? 0 : (last?.still ?? 9) + 1 };
+    strides.set(f, now);
+    return now.still < 4 ? ['skiff', 'move', (now.way / 2.5) % 8] : ['skiff', 'idle', (t * 4) % 4];
+  }
+  if (f.dead) return ['cantor', 'fall', (f.t / FEN.fade) * 3];
+  if (f.state === 'warn') return ['cantor', 'raise', k * 3.4];
+  if (f.state === 'strike') return ['cantor', 'strike', k * 2];
+  if (f.state === 'rest') return ['cantor', 'rest', (t * 1.6) % 2];
+  return ['cantor', 'idle', (t * 4) % 4];
+}
+const strides = new WeakMap<Singer, { x: number; way: number; still: number }>();
 
 export function drawSinger(g: Ink, f: Singer, cx: number, cy: number, t: number) {
   const p = brush(g),
@@ -260,11 +385,10 @@ export function drawSinger(g: Ink, f: Singer, cx: number, cy: number, t: number)
       for (let dy = -3; dy <= 3; dy++) p(gold, x + d * (FEN.sweep.radius - Math.abs(dy)), y - 7 + dy, 2);
   }
   if (f.kind === 'vent') {
-    for (let j = -2; j <= 2; j++) {
-      const h = 4 + (j % 2 ? 2 : 0) + (warn ? (6 * f.t) / f.warning : 0);
-      p(plum, x + j * 5 - 2, y - h, 4, h);
-      p(warn ? gold : jade, x + j * 5 - 1, y - h, 2, 3);
-    }
+    g.translate(x, y);
+    if (warn) drawVoice(g, 'vent', 'raise', (3 * f.t) / f.warning, false);
+    else if (active) drawVoice(g, 'vent', 'strike', 0, false);
+    else drawVoice(g, 'vent', 'idle', (t * 2) % 2, false);
     g.restore();
     return;
   }
@@ -285,117 +409,17 @@ export function drawSinger(g: Ink, f: Singer, cx: number, cy: number, t: number)
     for (let j = -18; j <= 18; j += 6) p('#ffca7028', j, -52, 2, 40);
   }
   const silenced = f.echoed && f.state === 'rest';
-  if (silenced) {
-    for (let i = -1; i <= 1; i++) p(jade, 12 * i, -61 + Math.sin(5 * t + i) * 3, 3, 3);
-    g.translate(0, 6);
-  }
-  const bowed = f.state === 'rest',
-    skiff = f.kind === 'skiff',
-    robe = f.second ? '#9b344f' : teal;
-  const h = (boss ? 47 : 26) + (bowed ? -5 : warn ? 3 : Math.round(Math.sin(t * 4)));
+  if (silenced) for (let i = -1; i <= 1; i++) p(jade, 12 * i, (boss ? -74 : -44) + Math.sin(5 * t + i) * 3, 3, 3);
   if (boss && f.state === 'dirge') {
-    for (let j = 0; j < 14; j++) {
-      const angle = (j * Math.PI) / 7;
-      p(jade, Math.cos(angle) * 26, Math.sin(angle) * 25 - 27, 2, 2);
+    for (let j = 0; j < 18; j++) {
+      const angle = (j * Math.PI) / 9 + t * 0.6;
+      p(j % 3 ? jade : pearl, Math.cos(angle) * 30, Math.sin(angle) * 9 - 6, 2, 1);
     }
   }
-  const light = f.flash > 0 ? pearl : warn ? gold : jade;
-  const glint = f.flash > 0 ? pearl : gold;
-  const palette: Record<string, string> = {
-    g: glint,
-    p: pearl,
-    b: bronze,
-    d: plum,
-    i: ink,
-    j: light,
-    s: slate,
-    o: robe,
-  };
-  const top = -h + (boss ? -6 : 0);
-  // Rippling pleats spread as the cantor gathers breath. Leave narrow, dark seams.
-  const length = h - 9;
-  for (let i = 0; i < length; i++) {
-    const k = i / length,
-      w = Math.floor((boss ? 7 : 4) + (boss ? 14 : 6) * k * k);
-    const left = Math.round(Math.sin(t * 4 - i * 0.19) * k * 2 - (active ? 5 * k : 0));
-    const y = 9 - h + i;
-    p(ink, left - w - 1, y, 2 * w + 3);
-    for (const d of [-1, 1]) {
-      p(slate, left + d * (w - 2) - 2, y, 4);
-      p(robe, left + d * (w - 1), y, 1);
-      p(boss ? plum : blue, left + d * Math.floor(w * 0.62) - 1, y, 3);
-      if (i % 7 !== 0) p(boss ? bronze : teal, left + d * Math.floor(w * 0.61), y);
-      if (k > 0.82 && i % 3 === 0) p(glint, left + d * (w - 2), y, 2);
-    }
-    if (k > 0.9) p(ink, left - w + 2, y, Math.floor(k * 4));
-  }
-  for (const d of [-1, 1]) {
-    const lift = f.move === 'sweep' && warn ? d * 5 : warn ? -6 : active ? 2 : 0;
-    const hand = boss
-      ? warn
-        ? f.move === 'lanterns'
-          ? -h + 22
-          : -h + 1
-        : -h + 19 + Math.round(3 * Math.sin(t * 4))
-      : -h + 15 + lift;
-    const reach = boss ? 19 : 8;
-    for (let j = 0; j < reach; j++) {
-      const yy = Math.round(10 - h + ((hand + h - 10) * j) / reach);
-      p(ink, d * j - 1, yy - 3, 3, 9);
-      p(robe, d * j, yy - 2, 1, 5);
-      p(bronze, d * j, yy - 3);
-      p(glint, d * j, yy + 2);
-    }
-    p(pearl, d * reach - 1, hand, 3, 3);
-    if (boss) {
-      p(gold, d * reach, hand + 2, 1, 4);
-      bell(g, d * reach, hand + 6, 1);
-      for (let j = 0; j < 15; j++) {
-        const u = d * (9 + Math.floor(j * 0.62)),
-          v = top + 17 - j;
-        p(ink, u - 1, v, 3, 3);
-        p(bronze, u, v, 2);
-        p(glint, u, v);
-        if (j % 4 === 1) p(glint, u, v - 3, 1, 3);
-      }
-    }
-  }
-  if (boss) {
-    for (const side of [-1, 1]) {
-      for (let j = 0; j < 21; j++) {
-        const k = side * (6 + Math.floor(j * 0.52));
-        p(plum, k - 2, top + 16 + j, 5, 2);
-        p(j % 5 === 0 ? glint : bronze, k, top + 16 + j);
-        p(robe, k - side * 2, top + 16 + j);
-      }
-    }
-  }
-  if (boss && f.second && !silenced)
-    for (let i = 0; i < 5; i++) bell(g, 34 * Math.cos(t + i * 1.257), -61 + 10 * Math.sin(t + i * 1.257), 1);
-  for (let j = 0; j < (boss ? 21 : 9); j++) {
-    const yy = 13 - h + j;
-    p(ink, -3, yy, 7);
-    p(j % 4 === 0 ? glint : bronze, -3, yy);
-    p(bronze, 3, yy);
-    if (j % 6 < 4) p(j % 3 ? robe : light, 0, yy);
-  }
-  const mask = boss ? mitre : skiff ? ferryman : hood;
-  for (let row = 0; row < mask.length; row++) {
-    const line = mask[row];
-    for (let i = 0; i < line.length; i++) {
-      const color = palette[line[i]];
-      if (color) p(color, i - Math.floor(line.length / 2), row + top);
-    }
-  }
-  if (skiff) {
-    for (let i = 0; i < 28; i++) {
-      const u = 9 + Math.round((i - 15) * (f.move === 'sweep' && warn ? -1.15 : active ? 1.4 : warn ? -0.18 : 0.16)),
-        v = -i;
-      p(ink, u - 1, v, 4);
-      p(i % 6 === 0 ? gold : bronze, u, v, 2);
-      if (i > 22) p(pearl, u, v);
-    }
-  }
+  // Five bells circle behind her once hers has cracked.
+  if (boss && f.second && !silenced && !f.dead)
+    for (let i = 0; i < 5; i++) bell(g, 50 * Math.cos(t + i * 1.257), -54 + 12 * Math.sin(t + i * 1.257), 1);
+  drawVoice(g, ...voiceOf(f, t), f.flash > 0);
   g.restore();
 }
 
