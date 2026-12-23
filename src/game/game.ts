@@ -131,6 +131,7 @@ import { honours, recordWin, winLabel } from './systems/honours.ts';
 import { TROPHIES } from './data/trophies.ts';
 import type { GiftKind } from './systems/favour.ts';
 import { Gallery, visibleSeats, STANDS } from './world/gallery.ts';
+import { REACH } from './world/scenery.ts';
 import { boutLine, Colosseum, fallenText } from './systems/colosseum.ts';
 
 interface Ent extends EntityDef {
@@ -3483,8 +3484,8 @@ export class Game {
     if (a === this.area) {
       this.grid.cells[r * a.cols + c] = cellOfTile(ch, a.theme);
       this.traps.tileChanged(c, r);
-      // The tile's neighbours change their edges too; only these tiles are painted again (TD-040).
-      this.view.repaintTiles(c - 1, r - 1, c + 2, r + 2);
+      // The tiles around change their edges, and the gloom inside the ground reaches further (T-170); only these are painted again (TD-040).
+      this.view.repaintTiles(c - REACH, r - REACH, c + REACH + 1, r + REACH + 1);
     }
     if (!told) this.together?.tile(a.id, c, r, ch);
     // Save v2 (T-056): the chunk's edits, encoded again against the area as built.
