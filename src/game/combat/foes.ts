@@ -18,6 +18,8 @@ export const FLASH = '#f6f1e6';
 const BONE = ['#e7dfce', '#bdb39f', '#8f8676'] as const;
 const DUST = ['#50515f', '#3c3d4c', '#6a6976'] as const;
 const FEATHER = ['#14151d', '#352a47', '#2e2f3c'] as const;
+/** Rows under the feet line in a flying crow's pictures (`CROW_PAD` in `scripts/art/bestiary.ts`). */
+const CROW_WING_ROOM = 5;
 const STRAW = ['#c5a46d', '#97794a', '#e3c891'] as const;
 const EMBER = ['#fde3a0', '#f6b462', '#e88b42'] as const;
 const GLINT = ['#c45a47', '#f6b462'] as const;
@@ -26,6 +28,7 @@ const WARN = '#c45a47';
 
 export type { FoeKind } from '../world/types.ts';
 import type { FoeKind } from '../world/types.ts';
+import { eased, shaken, struck, warned } from './keys.ts';
 
 export abstract class Foe {
   abstract readonly kind: FoeKind;
@@ -319,22 +322,22 @@ export class Skeleton extends Foe {
         key = this.t < 0.35 ? 'skel.death.2' : this.t < 0.65 ? 'skel.death.1' : 'skel.death.0';
         break;
       case 'windup':
-        key = 'skel.windup.0';
+        key = `skel.${warned(this.t, SKELETON.attack.windupDuration, 'windup')}.0`;
         break;
       case 'strike':
-        key = 'skel.strike.0';
+        key = this.t < 0.034 ? 'skel.swing.0' : 'skel.strike.0';
         break;
       case 'recover':
-        key = 'skel.strike.1';
+        key = this.t > SKELETON.attack.recoverDuration - 0.16 ? 'skel.rise.0' : 'skel.strike.1';
         break;
       case 'hurt':
-        key = 'skel.hurt.0';
+        key = `skel.${shaken(this.t, SKELETON.hit.hurtDuration)}.0`;
         break;
       case 'dying':
         key = `skel.death.${this.t < 0.15 ? 0 : this.t < 0.35 ? 1 : 2}`;
         break;
       default:
-        key = Math.abs(this.b.vx) > 1 ? `skel.walk.${Math.floor(this.stride / 6) % 4}` : `skel.idle.${Math.floor(time * 2 + this.phase) % 2}`;
+        key = Math.abs(this.b.vx) > 1 ? `skel.walk.${Math.floor(this.stride / 2.5) % 8}` : `skel.idle.${Math.floor(time * 3.4 + this.phase) % 4}`;
     }
     const alpha = this.state === 'dying' && this.t > 2.9 ? Math.max(0, 1 - (this.t - 2.9) / 0.7) : 1;
     this.sprite(r, key, camX, camY, alpha);
@@ -491,6 +494,8 @@ export class Crow extends Foe {
     else if (this.state === 'dying') key = 'crow.hurt.0';
     else key = `crow.fly.${Math.floor(this.flap) % 4}`;
     const alpha = this.state === 'dying' && this.t > 1 ? Math.max(0, 1 - (this.t - 1) / 0.4) : 1;
+    // A flying picture keeps room under the feet line for the beat of the wings.
+    if (this.state !== 'perch') camY -= CROW_WING_ROOM;
     this.sprite(r, key, camX, camY, alpha);
     // About to dive: it pulses ember-red so the warning reads even in the dark.
     if (this.state === 'telegraph') r.drawFeet(key, this.x - camX, this.y - camY + 1, this.facing < 0, 0.3 + 0.3 * Math.sin(this.t * 28), WARN);
@@ -1159,44 +1164,57 @@ export class Guardian extends Foe {
 
   draw(r: Renderer, camX: number, camY: number, time: number): void {
     let key: string;
+    const tempo = this.phase2 ? GUARDIAN.phase2.tempoMultiplier : 1,
+      G = GUARDIAN,
+      t = this.t;
     switch (this.state === 'idle' && Math.abs(this.b.vx) > 1 ? 'walk' : this.state) {
       case 'dormant':
         key = 'guard.death.0';
         break;
       case 'rise':
-        key = this.t < 0.8 ? 'guard.death.0' : 'guard.idle.0';
+        key = t < 0.8 ? 'guard.death.0' : t < 1 ? 'guard.rise.0' : 'guard.idle.0';
         break;
       case 'walk':
-        key = `guard.run.${Math.floor(this.stride / 7) % 8}`;
+        key = `guard.run.${Math.floor(this.stride / 5.2) % 8}`;
         break;
       case 'slamWind':
+        key = `guard.${warned(t, G.slam.windupDuration * tempo, 'raise')}.0`;
+        break;
       case 'pillarWind':
       case 'pillarStrike':
       case 'novaStrike':
       case 'roar':
-        key = 'guard.raise.0';
+        key = t < 0.08 && this.state !== 'pillarStrike' ? 'guard.lift.0' : 'guard.raise.0';
         break;
       case 'leap':
-        key = this.t < GUARDIAN.leap.flightDuration * 0.55 ? 'guard.raise.0' : 'guard.slam.0';
+        key = t < G.leap.flightDuration * 0.5 ? 'guard.raise.0' : t < G.leap.flightDuration * 0.66 ? 'guard.swing.0' : 'guard.slam.0';
         break;
       case 'slam':
-      case 'slamRecover':
+        key = `guard.${struck(t, 'slam')}.0`;
+        break;
       case 'leapBlast':
-      case 'leapRecover':
         key = 'guard.slam.0';
+        break;
+      case 'slamRecover':
+        key = `guard.${eased(t, G.slam.recoverDuration * (this.phase2 ? G.slam.recoverP2Multiplier : 1), 'slam', 'heave')}.0`;
+        break;
+      case 'leapRecover':
+        key = `guard.${eased(t, G.leap.recoverDuration * (this.phase2 ? G.leap.recoverP2Multiplier : 1), 'slam', 'heave')}.0`;
         break;
       case 'chargeWind':
       case 'sweepWind':
       case 'leapWind':
-      case 'novaWind':
-        key = 'guard.crouch.0';
+      case 'novaWind': {
+        const long = (this.state === 'chargeWind' ? G.charge : this.state === 'sweepWind' ? G.sweep : this.state === 'leapWind' ? G.leap : G.nova).windupDuration * tempo;
+        key = `guard.${warned(t, long, 'crouch', 'sink', 'brace')}.0`;
         break;
+      }
       case 'charge':
       case 'sweep':
-        key = 'guard.charge.0';
+        key = `guard.${struck(t, 'charge', 'thrust')}.0`;
         break;
       case 'stagger':
-        key = 'guard.stagger.0';
+        key = t < 0.09 ? 'guard.reel.0' : `guard.${eased(t, G.charge.staggerDuration, 'stagger')}.0`;
         break;
       case 'dying':
         key = 'guard.death.0';
@@ -1205,7 +1223,7 @@ export class Guardian extends Foe {
         key = 'guard.death.1';
         break;
       default:
-        key = `guard.idle.${Math.floor(time * 1.5) % 2}`;
+        key = `guard.idle.${Math.floor(time * 3) % 4}`;
     }
     // Wind-up shudder (suppressed under reduced motion; lights & PixelFX carry the telegraph cleanly).
     const winding =
