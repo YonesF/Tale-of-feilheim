@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { Pixmap, hex, mix, bayer } from './lib/pixmap.ts';
 import { encodePNG } from './lib/png.ts';
-import { Clay, ramp, grain } from './lib/sculpt.mjs';
+import { Clay, stuff, grain } from './lib/sculpt.mjs';
 import { bakeRots } from './lib/rot-fx.mjs';
 import { RUN_FRAMES, gait, joint, widowStep } from '../src/game/world/gait.ts';
 import { GAITS } from '../src/game/data/gaits.ts';
@@ -16,17 +16,17 @@ const KINDS = VERMIN_KINDS.filter((k) => VERMIN[k].row >= 0);
 const TOP = KINDS.length * 2 * C.h;
 const sheet = new Pixmap(max(C.cols * C.w, P.angles * P.size), TOP + P.rows.length * P.size);
 
-const HUSK = ramp('#1c1009', '#3d2415', '#6b4426', '#a07240', '#d3ab66', '#f6e3a6');
-const PUS = ramp('#1d1c0c', '#42431c', '#757a33', '#aab055', '#d9dc8c', '#fbfbd2');
-const HAIRY = ramp('#07050a', '#140d16', '#261825', '#402838', '#653f4e', '#976a70');
-const BELLY = ramp('#16060b', '#3a0d18', '#6e1826', '#a62d35', '#dc5c50', '#ffb096');
-const GRUB = ramp('#2a1820', '#5b3a42', '#95696a', '#cba293', '#ecd0b6', '#fff5de');
-const FLESH = ramp('#23101a', '#4a2230', '#7c4048', '#b06a66', '#d89d8a', '#f6d6b8');
-const SHELL = ramp('#070609', '#14111a', '#262231', '#433a4e', '#6d6070', '#a79a98');
-const BONE = ramp('#1b1520', '#3a2c36', '#6b5350', '#a08569', '#cdb894', '#efe6c6');
-const WING = ramp('#161a1c', '#2c373a', '#4c6064', '#7a9595', '#b0c8bf', '#e6f4e4');
-const GOLD = ramp('#1c0f0c', '#432613', '#7d4b1c', '#b98030', '#e9bd5a', '#fff0b4');
-const CLOTH = ramp('#12060c', '#2a0d18', '#4b1626', '#722438', '#9c3c4a', '#c9685f');
+const HUSK = stuff('chitin', '#1c1009', '#3d2415', '#6b4426', '#a07240', '#d3ab66', '#f6e3a6');
+const PUS = stuff('slime', '#1d1c0c', '#42431c', '#757a33', '#aab055', '#d9dc8c', '#fbfbd2');
+const HAIRY = stuff('hair', '#07050a', '#140d16', '#261825', '#402838', '#653f4e', '#976a70');
+const BELLY = stuff('slime', '#16060b', '#3a0d18', '#6e1826', '#a62d35', '#dc5c50', '#ffb096');
+const GRUB = stuff('slime', '#2a1820', '#5b3a42', '#95696a', '#cba293', '#ecd0b6', '#fff5de');
+const FLESH = stuff('flesh', '#23101a', '#4a2230', '#7c4048', '#b06a66', '#d89d8a', '#f6d6b8');
+const SHELL = stuff('chitin', '#070609', '#14111a', '#262231', '#433a4e', '#6d6070', '#a79a98');
+const BONE = stuff('bone', '#1b1520', '#3a2c36', '#6b5350', '#a08569', '#cdb894', '#efe6c6');
+const WING = stuff('slime', '#161a1c', '#2c373a', '#4c6064', '#7a9595', '#b0c8bf', '#e6f4e4');
+const GOLD = stuff('gold', '#1c0f0c', '#432613', '#7d4b1c', '#b98030', '#e9bd5a', '#fff0b4');
+const CLOTH = stuff('cloth', '#12060c', '#2a0d18', '#4b1626', '#722438', '#9c3c4a', '#c9685f');
 
 function pose(f) {
   const a = f < 4 ? (f / 4) * 2 * PI : f * 1.3;
@@ -63,48 +63,96 @@ function grin(m, x, y, w, open, r = BONE, tilt = 0) {
   m.pit(x, y + open / 2, w / 2 - 0.5, open / 2 + 1, hex('#3a0a12'));
   for (let i = 0; i < w; i++) { const u = i - w / 2, c = r[i % 3 === 0 ? 1 : 5 - (i % 3)]; const e = sqrt(max(0, 1 - (u / (w / 2)) ** 2)); for (let k = 0; k < 2.6 * e + 0.4; k++) { m.put(x + u, y + k - 1 + u * tilt, c); m.put(x + u, y + open - k + 1 + u * tilt, c); } }
 }
+/** A face pressed out from inside: brow, nose, cheeks, and one of four ways of screaming. */
+function visage(m, x, y, q, tilt, n, open) {
+  const c = cos(tilt), s = sin(tilt), at = (u, v) => [x + (u * c - v * s) * q, y + (u * s + v * c) * q], o = (u, v, a, b, opt) => m.orb(...at(u, v), a * q, b * q, FLESH, { rot: tilt, tex: 0, ...opt });
+  o(0, 0.06, 0.92, 1.16, { bias: -0.04 }); o(0, -0.5, 0.74, 0.42, { line: false, bias: 0.06 });
+  for (const k of [-1, 1]) { o(0.44 * k, 0.24, 0.3, 0.26, { line: false, bias: 0.05 }); m.pit(...at(0.36 * k, -0.12), 0.25 * q, 0.2 * q, m.out, tilt + k * [0.5, -0.4, 0.2][n % 3]); }
+  o(0, 0.1, 0.13, 0.3, { line: false, bias: 0.14 });
+  m.carve(...at(-0.62, -0.3), ...at(-0.12, -0.38 + (n % 2) * 0.12), -1.6); m.carve(...at(0.62, -0.3), ...at(0.12, -0.38 + (n % 2) * 0.12), -1.6);
+  const gape = 0.18 + open * 0.16; m.pit(...at([0, 0.06, -0.06][n % 3], 0.66), (n === 1 ? 0.34 : 0.24) * q, gape * q, hex('#1a0509'), tilt); m.ink(...at(-0.14, 0.56 - gape * 0.4), ...at(0.14, 0.56 - gape * 0.4), BONE[4]);
+  if (n !== 1) m.ink(...at(-0.36, 0.06), ...at(-0.4, 0.5), BELLY[2]); m.ink(...at(0.36, 0.06), ...at(0.4, 0.62), BELLY[2]);
+}
 function drip(m, x, y, n, c, wide = 1) { for (let i = 0; i < n; i++) m.put(x + sin(i * 0.5) * 0.6, y + i, i > n - 3 ? c[5] : c[3], i > n - 3 ? 1 : 0); if (wide > 1) m.orb(x, y + n, wide, wide + 0.8, c, { line: false }); }
 /** Boils, each with its white head. */
 function boils(m, list, r = PUS) { for (const [x, y, q] of list) { m.orb(x, y, q, q * 0.9, r); m.put(x - q * 0.2, y - q * 0.3, hex('#fffbe0'), 1); m.put(x - q * 0.2 + 1, y - q * 0.3, r[5], 1); } }
 
 const VERM = hex(VERMIN.cricket.color);
 const ART = {
-  // ── The Screaming Cricket: a cave cricket the colour of old teeth, on thighs too strong for it ───────────────
+  // ── The Screaming Cricket: a cave cricket the colour of old teeth, with a death's head on its saddle ────────
   cricket(m, p) {
     const jump = p.go, air = jump === 2, crouch = p.wind * 12 + (jump === 1 ? 14 : 0) + p.dead * 22, up = air ? -10 : 0;
-    const Y = -46 + crouch + up + p.breath * 1.4, sway = p.breath * 2, t = p.a;
-    const foot = (x) => (air ? -8 : 0);
-    // Feelers, longer than the rest of it.
-    for (const [k, l] of [[0, 1], [1, 0.86]]) m.tube([[56, Y - 14, 1.3], [78, Y - 50 - k * 12 + sway, 1], [66 - k * 20, Y - 88 + sin(t + k) * 5, 0.8], [10 - k * 34, Y - 102 * l + sin(t + k) * 8, 0.4]], HUSK, { tex: 0, bias: k ? -0.2 : 0 });
-    // The far hind leg, then the far small ones.
+    const Y = -48 + crouch + up + p.breath * 1.4, sway = p.breath * 2, t = p.a;
+    const foot = () => (air ? -8 : 0);
+    // Feelers, longer than the rest of it, ringed pale and dark.
+    for (const [k, l] of [[1, 0.86], [0, 1]]) {
+      m.tube([[58, Y - 16, 1.5], [80, Y - 50 - k * 12 + sway, 1.1], [68 - k * 20, Y - 88 + sin(t + k) * 5, 0.9], [12 - k * 34, Y - 100 * l + sin(t + k) * 8, 0.45]], HUSK, { tex: 0, bias: k ? -0.2 : 0.08 });
+    }
+    // The hind legs: a thigh like a ham, barred in chevrons, and a shin set with bone.
     const hind = (dx, bias) => {
       const [gx, gy] = tread(p, dx ? 0.5 : 0, 20, 16);
-      const knee = air ? [-74 + dx, Y + 4] : [-54 + dx - p.wind * 6 + gx * 0.5, Y - 60 + crouch * 0.7 - p.roar * 8 + gy * 0.4], ank = air ? [-104 + dx, Y + 34] : [-80 + dx + gx - (p.run ? 0 : 4), -6 + gy];
-      m.tube([[-16 + dx, Y + 4, 8], [(-16 + knee[0] + dx) / 2, (Y + 4 + knee[1]) / 2 + 2, 10.5], [knee[0], knee[1], 4.6]], HUSK, { bias });
-      for (let i = 0; i < 9; i++) { const q = i / 9, x = -16 + dx + (knee[0] + 16 - dx) * q, y = Y + 4 + (knee[1] - Y - 4) * q; m.ink(x + 3, y + 6, x - 5, y - 6, HUSK[bias ? 0 : 2]); }
-      leg(m, [knee, ank, [ank[0] - 14, foot() - 1 + gy]], HUSK, { w: [3.6, 2.2, 1], hooks: 8, size: 5, bias }); for (let i = 1; i < 8; i++) { const q = i / 8; m.tube([[knee[0] + (ank[0] - knee[0]) * q, knee[1] + (ank[1] - knee[1]) * q, 1.2], [knee[0] + (ank[0] - knee[0]) * q - 7, knee[1] + (ank[1] - knee[1]) * q - 3, 0.4]], HUSK, { tex: 0, bias }); }
+      const knee = air ? [-74 + dx, Y + 4] : [-52 + dx - p.wind * 6 + gx * 0.5, Y - 58 + crouch * 0.7 - p.roar * 8 + gy * 0.4], ank = air ? [-104 + dx, Y + 34] : [-80 + dx + gx - (p.run ? 0 : 4), -7 + gy];
+      const hip = [-12 + dx, Y + 6], L = hypot(knee[0] - hip[0], knee[1] - hip[1]), ux = (knee[0] - hip[0]) / L, uy = (knee[1] - hip[1]) / L;
+      const q = (u, v) => [hip[0] + ux * L * u - uy * v, hip[1] + uy * L * u + ux * v];
+      // The shin first: the knee closes over it.
+      m.tube([[...knee, 3.8], [(knee[0] + ank[0]) / 2 - 3, (knee[1] + ank[1]) / 2, 2.7], [...ank, 2.1]], HUSK, { bias: bias - 0.06 });
+      for (let i = 1; i < 9; i++) { const u = i / 9, x = knee[0] + (ank[0] - knee[0]) * u, y = knee[1] + (ank[1] - knee[1]) * u; m.tube([[x - 1, y, 1.3], [x - 7 - (i % 2) * 2, y - 3.6, 0.4]], BONE, { tex: 0, bias: bias - 0.05 }); if (i % 2) m.tube([[x + 1, y, 1], [x + 5, y - 3, 0.4]], BONE, { tex: 0, bias: bias - 0.2 }); }
+      for (const k of [-1, 0, 1]) m.tube([[ank[0], ank[1], 1.7], [ank[0] - 8, foot() - 3 + gy + k, 1.3], [ank[0] - 16 - k * 2, foot() - 1 + gy + k * 1.5 - 1, 0.5]], HUSK, { tex: 0, bias: bias + (k < 0 ? 0.08 : -0.08) });
+      m.plate([q(-0.08, -6), q(0.1, -11.5), q(0.3, -13), q(0.55, -10.4), q(0.8, -6.4), q(1, -4.4), q(1.05, 0), q(1, 4.4), q(0.8, 5.6), q(0.5, 8.4), q(0.25, 10), q(0.04, 9), q(-0.1, 3)], HUSK, { round: 9, bias: bias + 0.06 });
+      for (let i = 0; i < 8; i++) { const u = 0.1 + i * 0.105, w = 10.5 - i * 1.05; m.carve(...q(u + 0.08, -w), ...q(u, 0), -1.3, 0); m.carve(...q(u, 0), ...q(u + 0.08, w * 0.8), -1.3, 0); m.carve(...q(u + 0.13, -w), ...q(u + 0.05, 0), 0.8, 0); }
+      m.carve(...q(0.02, 0.6), ...q(0.96, 0.4), 0.9, 0);
+      m.orb(...knee, 5.2, 5, HUSK, { bias: bias + 0.12 }); m.carve(knee[0] - 3, knee[1] + 1, knee[0] + 3, knee[1] + 2, -1.4);
     };
-    hind(12, -0.26);
-    for (const [x, o, at] of [[22, 12, 0.25], [38, 22, 0.75]]) { const [gx, gy] = tread(p, at, 13, 12); leg(m, [[x, Y + 8], [x + o + gx * 0.4, Y + 2 - p.hit * 6 + gy * 0.5], [x + o + 8 + gx, foot() + gy]], HUSK, { w: [2.8, 2, 0.9], hooks: 4, size: 3, bias: -0.26 }); }
-    // The abdomen: a split sack of rings, wet inside, with its long egg-spike.
-    m.tube([[-58, Y + 14, 2], [-92, Y + 4 - p.wind * 8, 1.4], [-108, Y - 8 - p.wind * 12, 0.5]], SHELL, { tex: 0.05 });
-    m.tube([[6, Y + 2, 17], [-22, Y + 4, 19 + p.breath], [-46, Y + 10, 14], [-62, Y + 15, 6]], HUSK, { bias: -0.04, tex: 0.18 });
-    for (let i = 0; i < 8; i++) { const x = -i * 8.2, q = 18 - i * 1.6; for (let y = -q; y <= q; y++) m.put(x - sqrt(max(0, 1 - (y / q) ** 2)) * 4, Y + 4 + i * 1.2 + y, HUSK[y < -q * 0.3 ? 2 : 1]); }
-    m.pit(-24, Y + 12, 15, 6.5, hex('#2c0a10')); for (let i = -3; i <= 3; i++) m.tube([[-24 + i * 4.4, Y + 6, 0.9], [-24 + i * 4.6, Y + 18, 0.6]], FLESH, { tex: 0, line: false }); drip(m, -18, Y + 18, 9 + p.breath * 3, PUS, 1.4); drip(m, -31, Y + 17, 6, PUS);
-    // Wings, sawn together when it screams.
+    hind(13, -0.24);
+    const limb = (x, o, at, near) => {
+      const [gx, gy] = tread(p, at, 13, 12), k = [x + o + 6 + gx * 0.4, Y + (near ? 5 : -4) - p.hit * 6 + gy * 0.5], f = [x + o + 8 + gx, foot() + gy - 1], b = near ? 0.04 : -0.22;
+      m.tube([[x, Y + 8, 4], [...k, 2.9]], HUSK, { bias: b }); m.tube([[...k, 2.9], [(k[0] + f[0]) / 2 + 2, (k[1] + f[1]) / 2, 2], [...f, 0.9]], HUSK, { bias: b });
+      m.orb(...k, 3.2, 3.1, HUSK, { bias: b + 0.12 });
+      for (let i = 1; i < 5; i++) { const u = i / 5; m.tube([[k[0] + (f[0] - k[0]) * u, k[1] + (f[1] - k[1]) * u, 0.9], [k[0] + (f[0] - k[0]) * u - 4, k[1] + (f[1] - k[1]) * u - 3, 0.35]], BONE, { tex: 0, bias: b - 0.1 }); }
+      m.tube([[f[0], f[1], 1.1], [f[0] + 5, f[1] - 0.6, 0.6]], HUSK, { tex: 0, bias: b });
+    };
+    limb(22, 10, 0.25, false); limb(38, 18, 0.75, false);
+    // The egg-spike, and the abdomen: eight plates sliding one under the next, split along the belly.
+    m.tube([[-58, Y + 14, 2.6], [-90, Y + 4 - p.wind * 8, 1.7], [-108, Y - 8 - p.wind * 12, 0.5]], SHELL, { tex: 0 }); m.tube([[-56, Y + 10, 1.6], [-70, Y - 2, 1.2], [-78, Y - 14 + sin(t) * 2, 0.4]], HUSK, { tex: 0 });
+    for (let i = 7; i >= 0; i--) {
+      const x = 4 - i * 9, y = Y + 2 + i * 1.7 + (i === 3 ? -1 : 0), ry = 19.5 - i * 1.9 + p.breath * (i < 5 ? 0.7 : 0);
+      m.orb(x + 1, y + ry * 0.3, 7.6, ry * 0.82, GRUB, { bias: -0.18, tex: 0 });
+      m.orb(x, y - ry * 0.12, 8.6, ry * 0.92, HUSK, { bias: 0.05 - i * 0.012, keep: (X, V) => V < y + ry * 0.46 + (X - x) * 0.3 });
+      m.carve(x - 5, y - ry * 0.7, x - 7, y + ry * 0.2, -1.4, 0); m.put(x - 2, y - ry * 0.46, HUSK[5]);
+      if (i % 2 === 0) m.tube([[x + 1, y - ry * 0.98, 1.7], [x - 4, y - ry * 0.98 - 5, 0.4]], BONE, { tex: 0, bias: -0.1 });
+    }
+    // Where it split, something else has started breathing.
+    m.pit(-26, Y + 13, 16, 6, hex('#2c0a10')); m.pit(-26, Y + 14, 13, 3.6, hex('#54121c'));
+    for (let i = -3; i <= 3; i++) m.tube([[-26 + i * 4.6, Y + 6.6, 1.2], [-25.6 + i * 4.8, Y + 13, 1.1], [-26.4 + i * 4.6, Y + 19.4, 0.6]], BONE, { tex: 0 });
+    drip(m, -18, Y + 19, 9 + p.breath * 2, PUS, 1.4); drip(m, -33, Y + 18, 6, PUS);
+    // Wings, sawn together when it screams: old glass, leaded with veins.
     const saw = p.flight === undefined ? p.wind * 26 + p.roar * 34 + (p.hit ? 22 : 0) + (air ? 30 : 0) : 23 + 31 * sin(p.a);
-    for (const [k, b] of [[10, -0.15], [0, 0.06]]) { m.tube([[10, Y - 12, 4], [-22, Y - 20 - saw - k * 0.4, 8], [-66, Y - 10 - saw * 1.25 - k, 1.4]], WING, { bias: b, tex: 0.22 }); for (let i = 0; i < 9; i++) { const q = i / 9; m.ink(8 - q * 66, Y - 13 - saw * q * 1.2 - k * q, 2 - q * 70, Y - 20 - saw * q * 1.3 - k * q - 4 * sin(q * PI), WING[1]); } }
+    for (const [k, b] of [[12, -0.2], [0, 0.02]]) {
+      const tip = [-68, Y - 12 - saw * 1.25 - k], mid = [-28, Y - 24 - saw * 0.95 - k * 0.6];
+      m.plate([[12, Y - 10], [2, Y - 18 - saw * 0.3], [mid[0] - 2, mid[1] - 5], [tip[0] + 10, tip[1] - 5], tip, [tip[0] + 7, tip[1] + 5], [tip[0] + 15, tip[1] + 6], [mid[0] - 10, mid[1] + 12], [mid[0] + 6, mid[1] + 15], [0, Y - 8]], WING, { round: 5, bias: b, tex: 0 });
+      for (let i = 0; i < 6; i++) { const u = 0.12 + i * 0.15; m.carve(10 + (tip[0] - 10) * u, Y - 13 + (tip[1] - Y + 13) * u - 6 * sin(u * PI), 10 + (tip[0] - 10) * u - 8, Y - 13 + (tip[1] - Y + 13) * u + 9 * sin(u * PI), -1.8, 0); }
+      m.carve(8, Y - 13, mid[0], mid[1], -2, 1); m.carve(mid[0], mid[1], tip[0] + 6, tip[1], -2, 1); m.pit(mid[0] + 12, mid[1] + 9, 2, 1.6); m.pit(tip[0] + 18, tip[1] + 1, 1.6, 1.3);
+    }
     hind(0, 0);
-    // The saddle and the bowed head.
-    m.orb(20, Y - 4, 18, 18, HUSK, { rot: 0.2, tex: 0.2 }); m.ink(6, Y - 10, 34, Y - 16, HUSK[5]); m.ink(8, Y + 2, 36, Y - 2, HUSK[1]); boils(m, [[14, Y - 12, 3.2], [24, Y + 4, 2.4], [9, Y, 2]]);
-    for (const [x, o, at] of [[12, 4, 0], [30, 18, 0.5]]) { const [gx, gy] = tread(p, at, 13, 12); leg(m, [[x, Y + 10], [x + o + gx * 0.4, Y + 2 + gy * 0.5], [x + o + 6 + gx, foot() + gy]], HUSK, { w: [3.2, 2.3, 1], hooks: 5, size: 3.4 }); }
-    const hx = 46 + p.hit * 10 - p.wind * 6, hy = Y - 4 + p.breath - p.roar * 6;
-    m.orb(hx, hy, 15, 19, HUSK, { rot: -0.15, bias: 0.04 });
-    m.orb(hx + 5, hy - 8, 6, 7.5, SHELL); for (let i = 0; i < 16; i++) m.put(hx + 1 + (i % 5) * 2, hy - 13 + floor(i / 5) * 3 + (i % 2), i % 3 ? VERM : hex('#f8ffd0'), 1); m.ember(hx + 6, hy - 8, 1.6 + p.wind);
-    m.ember(hx - 6, hy - 10, 1.1);
-    grin(m, hx + 6, hy + 6, 14, 3 + p.wind * 5 + p.roar * 9 + p.hit * 6, BONE, 0.1);
-    for (const s of [0, 1]) m.tube([[hx + 2 + s * 10, hy + 13, 1.6], [hx + 6 + s * 12, hy + 22 + p.roar * 6, 1.2], [hx + 2 + s * 10 + sin(t) * 2, hy + 28, 0.6]], HUSK, { tex: 0 });
-    drip(m, hx + 8, hy + 16 + p.roar * 8, 8 + p.wind * 6, PUS, 1.3);
+    // The saddle: one great plate, and the pattern on it looks back.
+    m.orb(22, Y - 4, 19, 19, HUSK, { rot: 0.2, bias: 0.06 }); m.tube([[4, Y - 6, 1.7], [9, Y - 20, 2], [23, Y - 25, 2], [36, Y - 19, 1.6]], HUSK, { tex: 0, bias: 0.16, line: false }); m.tube([[6, Y + 6, 1.4], [18, Y + 14, 1.8], [33, Y + 11, 1.4]], HUSK, { tex: 0, bias: -0.08, line: false });
+    m.orb(20, Y - 12, 8.8, 7.6, GRUB, { tex: 0, bias: -0.02, line: false }); m.orb(20.6, Y - 4, 5.2, 4.8, GRUB, { tex: 0, bias: -0.06, line: false });
+    m.pit(16.4, Y - 11.4, 2.7, 3, HUSK[0], 0.2); m.pit(24.4, Y - 11.4, 2.7, 3, HUSK[0], -0.2); m.pit(20.4, Y - 6.6, 1, 1.6, HUSK[0]); for (let i = -2; i <= 2; i++) m.ink(20.6 + i * 1.9, Y - 3, 20.6 + i * 1.9, Y, HUSK[1]);
+    boils(m, [[9, Y + 3, 2.8], [33, Y + 5, 2.4]]);
+    limb(12, 2, 0, true); limb(30, 14, 0.5, true);
+    // The bowed head: a long face, an eye like a lamp, and a mouthful of somebody's teeth.
+    const hx = 47 + p.hit * 10 - p.wind * 6, hy = Y - 3 + p.breath - p.roar * 6, gape = 2 + p.wind * 6 + p.roar * 10 + p.hit * 7;
+    m.tube([[34, Y - 2, 8], [hx - 4, hy, 9]], HUSK, { bias: -0.2 });
+    m.tube([[hx + 1, hy + 15 + gape * 0.5, 5], [hx + 9, hy + 17 + gape * 0.8, 5.2], [hx + 15, hy + 13 + gape * 0.8, 2.4]], HUSK, { bias: -0.08 });
+    m.plate([[hx - 13, hy - 9], [hx - 7, hy - 19], [hx + 4, hy - 21], [hx + 13, hy - 14], [hx + 17, hy - 2], [hx + 18, hy + 8], [hx + 14, hy + 13], [hx + 2, hy + 13], [hx - 8, hy + 10], [hx - 13, hy + 1]], HUSK, { round: 9, bias: 0.1 });
+    m.carve(hx - 7, hy + 4, hx + 3, hy + 2, -1.5); m.carve(hx + 3, hy + 2, hx + 8, hy + 7, -1.5); m.carve(hx - 2, hy - 19, hx + 2, hy - 9, -1.4, 0); m.carve(hx + 11, hy - 3, hx + 15, hy + 5, 1, 0);
+    m.pit(hx + 9, hy + 13 + gape * 0.4, 8, 2.4 + gape * 0.5, hex('#3a0a12'));
+    for (let i = 0; i < 6; i++) { m.tube([[hx + 3 + i * 2.6, hy + 11, 1.2], [hx + 3 + i * 2.6, hy + 14.4 - (i % 2) * 0.8, 1]], BONE, { tex: 0, bias: 0.12 }); if (gape > 3) m.tube([[hx + 3.6 + i * 2.4, hy + 15 + gape * 0.86, 1], [hx + 3.6 + i * 2.4, hy + 12.4 + gape * 0.8, 0.8]], BONE, { tex: 0 }); }
+    m.orb(hx + 4, hy - 7, 7.6, 8.6, SHELL, { rot: 0.2 });
+    for (let j = -6; j <= 6; j += 2) for (let i = -5; i <= 5; i += 2) { const X = i + ((j / 2) & 1); if ((X / 6.4) ** 2 + (j / 7.4) ** 2 > 0.86) continue; m.put(hx + 4 + X, hy - 7 + j, X + j < -3 ? hex('#f8ffd0') : X + j < 3 ? VERM : hex('#6a7434'), 1); }
+    m.ember(hx + 5, hy - 7, 1.3 + p.wind * 1.1); m.pit(hx - 7, hy - 8, 2, 2.4); m.ember(hx - 7, hy - 8, 1);
+    for (const s of [0, 1]) m.tube([[hx + 1 + s * 11, hy + 17 + gape * 0.6, 1.9], [hx + 6 + s * 11, hy + 25 + gape * 0.8, 1.4], [hx + 2 + s * 9 + sin(t) * 2, hy + 31 + gape * 0.6, 0.6]], HUSK, { tex: 0 });
+    drip(m, hx + 8, hy + 20 + gape, 8 + p.wind * 6, PUS, 1.3);
   },
 
   // ── The Widow of Hooks: a spider that wears the faces it has eaten on its back ────────────────────────────────
@@ -138,7 +186,9 @@ const ART = {
         if (tuck) { knee = [hx + s * (30 + k * 12), Y - 34 - k * 8]; foot = [hx + s * (24 + k * 22), Y + 22 + k * 8]; }
         if (curl) { knee = [hx + s * (30 - curl * 8), Y - 26 * (1 - curl) - 12]; foot = [hx + s * (reach * (1 - curl * 0.8)), -6 - curl * 22]; }
         if (tuck || curl || (i === 3 && !p.run && (p.wind || p.roar || p.hit))) mid = [(knee[0] * 0.45 + foot[0] * 0.55) + s * 6, (knee[1] * 0.42 + foot[1] * 0.58)];
-        leg(m, [[hx, Y - 2], knee, mid, foot], HAIRY, { w: [5, 4, 2.7, 0.7], hooks: 6, size: 4.5, bias: near ? 0.04 : -0.2 });
+        leg(m, [[hx, Y - 2], knee, mid, foot], HAIRY, { w: [5.4, 4, 2.7, 0.7], hooks: 6, size: 4.5, bias: near ? 0.08 : -0.16 });
+        // Every joint is ringed: the colour of what she has drunk.
+        for (const [a, b, u] of [[knee, mid, 0.2], [knee, mid, 0.62], [mid, foot, 0.16], [mid, foot, 0.5]]) { const x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u, d = hypot(b[0] - a[0], b[1] - a[1]) || 1, w = (a === knee ? 3.4 : 2.1) * (1 - u * 0.3); m.tube([[x, y, w], [x + (b[0] - a[0]) / d * 2.4, y + (b[1] - a[1]) / d * 2.4, w]], BELLY, { tex: 0, line: false, bias: near ? -0.12 : -0.34 }); }
         // Every foot is a hook.
         m.tube([[foot[0], foot[1] - 1, 1.6], [foot[0] + s * 5, foot[1] - 4, 1.2], [foot[0] + s * 6, foot[1] + 0, 0.4]], BONE, { tex: 0, bias: near ? 0 : -0.25 });
       }
@@ -146,15 +196,17 @@ const ART = {
     legs(false);
     // The abdomen: swollen past sense, split, and full of her young.
     const bx = -34 + lean * 0.3 - (p.run ? cos(p.a) * 1.8 : 0), by = Y - 26 - p.wind * 8 + (p.run ? sin(p.a * 2 - 1) * 1.6 : p.breath * 1.5);
-    m.orb(bx, by, 38 + p.breath, 33 + p.breath, HAIRY, { tex: 0.28, bias: 0.02 }); hairs(m, bx, by, 38, 33, 70, HAIRY[3], 6, 3, -PI * 1.15, PI * 0.15); hairs(m, bx, by, 33, 28, 46, HAIRY[4], 4, 5, -PI, 0);
+    m.orb(bx, by, 38 + p.breath, 33 + p.breath, HAIRY, { tex: 0.28, bias: 0.07 });
+    // Bands of older hair over it, and the red glass that says whose web this is.
+    for (let i = 0; i < 4; i++) m.tube([[bx - 34 + i * 7, by + 9 - i * 6, 0.8], [bx - 14 + i * 7, by - 21 - i * 2.4, 1.7], [bx + 16 + i * 4, by - 24 + i * 6, 0.8]], HAIRY, { bias: 0.24, line: false }); hairs(m, bx, by, 38, 33, 70, HAIRY[3], 6, 3, -PI * 1.15, PI * 0.15); hairs(m, bx, by, 33, 28, 46, HAIRY[4], 4, 5, -PI, 0);
     m.pit(bx - 4, by + 8, 17, 12, hex('#240610')); for (let i = 0; i < 9; i++) { const a = i * 2.4, q = 3 + (i % 3) * 3.4; m.orb(bx - 4 + cos(a) * q * 1.3, by + 8 + sin(a) * q * 0.8, 3.4, 3.1, BELLY, { bias: 0.12 }); m.put(bx - 5 + cos(a) * q * 1.3, by + 7 + sin(a) * q * 0.8, hex('#12040a')); m.put(bx - 3 + cos(a) * q * 1.3, by + 7 + sin(a) * q * 0.8, hex('#12040a')); }
     // The faces: pressed out from inside, mouths open.
-    for (const [x, y, q, tilt] of [[-18, -16, 8.5, -0.3], [6, -20, 9.5, 0.1], [24, -4, 7.5, 0.5]]) { const X = bx + x, Yf = by + y; m.orb(X, Yf, q, q * 1.15, FLESH, { rot: tilt, bias: -0.06 }); m.pit(X - q * 0.36, Yf - q * 0.15, q * 0.2, q * 0.28); m.pit(X + q * 0.36, Yf - q * 0.15, q * 0.2, q * 0.28); m.pit(X, Yf + q * 0.5, q * 0.24, q * 0.34 + p.roar * 1.5 + p.breath * 0.4); m.ink(X - q * 0.6, Yf - q * 0.5, X - q * 0.1, Yf - q * 0.4, FLESH[1]); }
+    for (const [n, [x, y, q, tilt]] of [[-19, -14, 9, -0.3], [5, -20, 10.5, 0.08], [25, -4, 8, 0.45]].entries()) visage(m, bx + x, by + y, q, tilt, n, 0.4 + p.roar * 1.6 + p.wind * 0.8 + p.breath * 0.2);
     drip(m, bx - 12, by + 19, 12 + p.breath * 3, BELLY, 1.6); drip(m, bx + 5, by + 18, 8, BELLY);
     m.tube([[bx - 30, by + 18, 4], [bx - 38, by + 26, 2], [bx - 41, by + 32, 0.6]], HAIRY);
     // The front of her.
     const hx = 22 + lean, hy = Y - 8;
-    m.orb(hx - 4, hy, 23, 18, HAIRY, { tex: 0.2, bias: 0.05 }); hairs(m, hx - 4, hy, 23, 18, 40, HAIRY[4], 5, 8, -PI, 0);
+    m.orb(hx - 4, hy, 23, 18, HAIRY, { tex: 0.2, bias: 0.1 }); m.tube([[hx - 22, hy - 6, 1], [hx - 8, hy - 16, 2], [hx + 8, hy - 14, 1]], HAIRY, { bias: 0.28, line: false }); hairs(m, hx - 4, hy, 23, 18, 40, HAIRY[4], 5, 8, -PI, 0);
     for (const [x, y, q] of [[12, -4, 2.6], [4, -6, 2.9], [17, 0, 1.6], [-3, -9, 1.6], [9, -11, 1.5], [16, -9, 1.3], [1, 0, 1.3], [10, 3, 1.2]]) { m.pit(hx + x, hy + y, q + 1.2, q + 1.2); m.ember(hx + x, hy + y, q * 0.62 + p.wind * 0.4); }
     const gape = 4 + p.wind * 8 + p.roar * 10 - p.hit * 2;
     m.pit(hx + 12, hy + 12, 6 + gape * 0.3, 4 + gape * 0.4, hex('#3a0812'));
@@ -165,7 +217,7 @@ const ART = {
 
   // ── The Maggot Bishop: a heap of grub in a dead bishop's mitre, with the bishop's arms still on it ────────────
   maggot(m, p) {
-    const heave = p.go ? [0.2, 1, 0.5][p.go - 1] : 0, sag = p.dead * 46, sq = p.wind * 8 - p.hit * 12, b = p.breath;
+    const heave = p.go ? [0.2, 1, 0.5][p.go - 1] : 0, sag = p.dead * 46, sq = p.wind * 8 - p.hit * 3, b = p.breath;
     const lean = p.hit * 22 - p.wind * 12 + heave * 14;
     // The tail of it, folded on the sand, with lesser grubs at work in it.
     m.tube([[-14, -16, 18], [-48 + heave * 14, -18 - heave * 10, 17 + b], [-80 + heave * 26, -11, 10], [-100 + heave * 30, -7, 4]], GRUB, { bias: -0.1, tex: 0.12 });
@@ -175,6 +227,8 @@ const ART = {
     const at = (i) => { const [x, y, rx, ry] = rolls[i], k = i / 4; return [x + lean * k * k + sin(p.a + i * 0.9) * 1.6, y + sag * k * 0.8 + sq * k - abs(sin(p.a + i)) * 1.2, rx + sin(p.a + i * 1.4) * 1.8 + p.wind * (2 - k * 2) * 2, ry + p.wind * 1.5]; };
     for (let i = 0; i < 5; i++) {
       const [x, y, rx, ry] = at(i); m.orb(x, y, rx, ry, GRUB, { tex: 0.14, bias: 0.02 + i * 0.01 });
+      // Skin folded over skin: each roll creased where it sits on the next.
+      for (const [u, v, w] of [[-0.72, 0.1, 0.26], [-0.3, 0.42, 0.34], [0.34, 0.3, 0.3], [0.66, -0.06, 0.2]]) { m.carve(x + u * rx, y + v * ry, x + (u + w * 0.5) * rx, y + (v + 0.12) * ry, -1.2, 0.8); m.carve(x + (u + w * 0.5) * rx, y + (v + 0.12) * ry, x + (u + w) * rx, y + (v + 0.04) * ry, -1.2, 0.8); }
       for (let k = -8; k <= 8; k++) { const u = k / 8; m.put(x + u * rx * 0.92, y + ry * 0.78 * sqrt(1 - u * u * 0.8), GRUB[1]); m.put(x + u * rx * 0.92, y + ry * 0.78 * sqrt(1 - u * u * 0.8) - 1, GRUB[2]); }
       // Stubs of feet, in pairs, that never stop.
       for (const s of [-0.5, -0.1, 0.35, 0.7]) { const X = x + s * rx, yy = y + ry * 0.8; m.tube([[X, yy, 2.6], [X + sin(p.a * 1 + s * 9 + i) * 2, yy + 5, 1.2]], GRUB, { bias: -0.05, tex: 0 }); }
@@ -186,6 +240,8 @@ const ART = {
     // The stole, and the bishop's own arms.
     const [nx, ny] = at(3), [hx0, hy0] = at(4);
     for (const s of [-1, 1]) m.cloth(ny - 6, ny + 44, (v) => nx + s * 14 - 4 + sin(v * 4 + p.a) * 1.5, (v) => nx + s * 14 + 4 + sin(v * 4 + p.a) * 1.5, CLOTH, { folds: 2, torn: 0.4, seed: 5 + s });
+    // Gold thread on the stole: an orphrey down each edge and three crosses that have slipped.
+    for (const s of [-1, 1]) for (let i = 0; i < 30; i++) { const v = i / 44, X = nx + s * 14 + sin(v * 4 + p.a) * 1.5, V = ny - 6 + i * 1.1; if (i % 3) { m.put(X - 3.4, V, GOLD[i % 2 ? 4 : 3]); m.put(X + 3.4, V, GOLD[i % 2 ? 3 : 2]); } if (i % 10 === 5) { m.ink(X - 1.4, V, X + 1.4, V, GOLD[4]); m.ink(X, V - 2, X, V + 3, GOLD[5]); } }
     for (const s of [-1, 1]) {
       const up = p.wind * 40 + p.roar * 46, ex = nx + s * (27 + p.wind * 3), ey = ny + 18 - up * 0.4 + sag * 0.2, wx = nx + s * (24 + p.roar * 10) + p.hit * 20 + (s > 0 ? 12 : -4), wy = ny + 34 - up * 1.25 - p.hit * 10;
       m.tube([[nx + s * 19, ny + 4, 4.4], [ex, ey, 3.2], [wx, wy, 2.4]], FLESH, { bias: -0.06 });
@@ -194,8 +250,9 @@ const ART = {
     }
     // The head: all mouth, ring inside ring of teeth, under the mitre.
     const hx = hx0 + 6 + p.hit * 8, hy = hy0 - 14 + p.roar * -4 + p.dead * 4, gape = 6 + p.wind * 5 + p.roar * 8 + p.hit * 6;
-    m.orb(hx, hy, 18, 16, GRUB, { bias: 0.05 }); m.pit(hx + 4, hy + 2, gape + 2, gape, hex('#4a0e1a')); m.pit(hx + 5, hy + 2, gape * 0.5, gape * 0.5);
-    for (const [q, n, l] of [[gape + 2, 15, 5], [gape * 0.72, 11, 3.4]]) for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI + q; m.tube([[hx + 4 + cos(a) * q, hy + 2 + sin(a) * q * 0.95, 1.3], [hx + 4 + cos(a) * (q - l), hy + 2 + sin(a) * (q - l) * 0.95, 0.3]], BONE, { tex: 0, line: false }); }
+    m.orb(hx, hy, 18, 16, GRUB, { bias: 0.05 }); const ring = max(9, gape + 3);
+    m.orb(hx + 5, hy + 2, ring + 2.4, ring * 0.94 + 2.4, FLESH, { tex: 0, bias: 0.02 }); m.pit(hx + 5, hy + 2, ring, ring * 0.94, hex('#5a121e')); m.pit(hx + 5.6, hy + 2.6, ring * 0.7, ring * 0.66, hex('#2a0710')); m.pit(hx + 6, hy + 3, ring * 0.34, ring * 0.32);
+    for (const [q, n, l, b] of [[ring * 0.66, 9, 0.3, -0.2], [ring + 0.6, 12, 0.42, 0.1]]) for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI + (b > 0 ? 0.13 : 0.4); m.tube([[hx + 5 + cos(a) * q, hy + 2 + sin(a) * q * 0.94, 1.7], [hx + 5 + cos(a) * q * (1 - l), hy + 2 + sin(a) * q * 0.94 * (1 - l), 0.4]], BONE, { tex: 0, bias: b }); }
     for (const [x, y] of [[-8, -8], [-11, -2], [-5, -12]]) { m.pit(hx + x, hy + y, 2, 2); m.ember(hx + x, hy + y, 0.8); }
     drip(m, hx + 4, hy + gape + 2, 12 + p.wind * 8, PUS, 2);
     const my = hy - 12; m.cloth(my - 34, my + 4, (v) => hx - 2 - 15 * sin(min(1, v * 1.15) * PI * 0.5) - (v < 0.1 ? 0 : 1), (v) => hx - 2 + 15 * sin(min(1, v * 1.15) * PI * 0.5), CLOTH, { folds: 2, torn: 0.06, seed: 2, deep: 0.4 });
@@ -211,9 +268,15 @@ const ART = {
       const lift = p.dead ? 8 : (p.flight ? -10 + 34 * sin(p.a - s * .58) : beat * 24) + p.roar * 18;
       const fold = p.flight ? 18 * max(0, cos(p.a - s * .58)) : 0;
       const tip = [-66 - s * 10 + fold, Y - 50 - lift - s * 12];
-      for (let k = 0; k < 4; k++) m.tube([[-2, Y - 14, 2.2], [-30 - s * 6, Y - 36 - lift * 0.6 + k * 7, 6.5 - k], [tip[0] + k * 8, tip[1] + k * 13, 1.2]], WING, { bias: bias - k * 0.03, tex: 0.3, line: k === 0 || k === 3 });
-      for (let k = 0; k < 7; k++) { const q = 0.15 + k * 0.12; m.ink(-2 + (tip[0] + 2) * q, Y - 14 + (tip[1] - Y + 14) * q - 4, -2 + (tip[0] + 24) * q, Y - 14 + (tip[1] + 39 - Y + 14) * q + 4, WING[1]); }
-      for (let k = 0; k < 5; k++) m.pit(-20 - k * 9, Y - 30 - lift * 0.5 - k * 4, 1.5, 2, hex('#0b1012'));
+      // A pane of old membrane, ragged behind, leaded with veins and burnt through in places.
+      const root = [-2, Y - 14], lead = (u) => [root[0] + (tip[0] - root[0]) * u, root[1] + (tip[1] - root[1]) * u - 9 * sin(u * PI)], trail = (u) => [root[0] + (tip[0] + 26 - root[0]) * u, root[1] + (tip[1] + 41 - root[1]) * u + 5 * sin(u * PI)];
+      const back = []; for (let k = 9; k >= 1; k--) { const u = k / 9, [x, y] = trail(u); back.push([x, y]); if (k > 1) { const [a, b] = trail(u - 0.055), [c, d] = lead(u - 0.055); back.push([a + (c - a) * 0.13, b + (d - b) * 0.13]); } }
+      m.plate([root, lead(0.2), lead(0.45), lead(0.7), lead(0.9), tip, [tip[0] + 3, tip[1] + 11], [tip[0] + 13, tip[1] + 27], ...back], WING, { round: 5, bias: bias - 0.04, tex: 0 });
+      const mid = (u, v) => { const [a, b] = lead(u), [c, d] = trail(u); return [a + (c - a) * v, b + (d - b) * v]; };
+      for (const v of [0.26, 0.5, 0.75]) for (let k = 0; k < 8; k++) m.carve(...mid(0.1 + k * 0.105, v * (0.5 + k * 0.07)), ...mid(0.205 + k * 0.105, v * (0.57 + k * 0.07)), -2.2, 0.9);
+      for (let k = 0; k < 6; k++) { const u = 0.3 + k * 0.115; m.carve(...mid(u, 0.03), ...mid(u - 0.03, 0.26 + (k % 2) * 0.2), -2, 0); m.carve(...mid(u + 0.05, 0.5), ...mid(u + 0.02, 0.9), -2, 0); }
+      m.tube([[...root, 2.4], [...lead(0.3), 1.7], [...lead(0.7), 1.2], [...tip, 0.5]], SHELL, { bias: bias + 0.12, tex: 0 });
+      for (const [u, v, q] of [[0.52, 0.4, 2.4], [0.74, 0.66, 1.9], [0.86, 0.3, 1.5], [0.36, 0.72, 1.6]]) m.pit(...mid(u, v), q, q * 1.3, hex('#0b1012'), 0.6);
     };
     wing(1, -0.2);
     // Legs trail under it, and one still holds something.
@@ -283,10 +346,10 @@ for (let f = 0; f < RUN_FRAMES; f++) {
 // ── The Thousand-Legged King, a part at a time, turned in the light rather than turned as a picture ─────────────
 // He stands like a man and trails like a worm. Along a part x runs toward the head; +y is the belly, -y the back, so a
 // part turned straight up shows its belly to whoever he faces. His belly is a mouth, stitched shut until he feeds.
-const PLATE = ramp('#130812', '#2a1120', '#471a26', '#6c2a2a', '#954132', '#c8744c');
-const HULL = ramp('#1f0e1c', '#482331', '#7d453e', '#ad6c4b', '#d1985e', '#f3cd90');
-const LIMB = ramp('#140912', '#351a2c', '#64323b', '#985546', '#c47f5e', '#ecb98c');
-const BEAK = ramp('#1f1517', '#46322a', '#775a41', '#a6855c', '#cfb485', '#f2e4ba');
+const PLATE = stuff('chitin', '#130812', '#2a1120', '#471a26', '#6c2a2a', '#954132', '#c8744c');
+const HULL = stuff('chitin', '#1f0e1c', '#482331', '#7d453e', '#ad6c4b', '#d1985e', '#f3cd90');
+const LIMB = stuff('chitin', '#140912', '#351a2c', '#64323b', '#985546', '#c47f5e', '#ecb98c');
+const BEAK = stuff('bone', '#1f1517', '#46322a', '#775a41', '#a6855c', '#cfb485', '#f2e4ba');
 function part(name, angle) {
   const m = new Clay(P.size, P.size, P.size / 2, P.size / 2, VERMIN.centipede.color), c = cos(angle), s = sin(angle);
   m.under = 0.22;
