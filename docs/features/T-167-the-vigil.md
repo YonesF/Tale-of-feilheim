@@ -39,7 +39,8 @@ Operator at 1000/71.25, so a font pixel is a scene pixel too.
 ## How it is made
 
 - **The Guardian** is sculpted in `scripts/title/colossus.ts` as a signed distance field and baked by
-  `node scripts/bake-title.ts` (by hand, about 6 s) into `src/title-scene/guardian.bin` (169 KB). The file holds
+  `node scripts/bake-title.ts` (by hand, about 6 s) into `src/title-scene/guardian.txt` (228 KB of base64, about
+  170 KB over the wire; text because installed games refuse an update holding a file type they do not know). It holds
   materials, normals and ember light, not colours, so every hour, season and snowfall lights him like the painted
   layers. `guardian.ts` packs and unpacks it.
 - **The rest of the land** is painted by `land-paint.ts` in the worker. `land-load.ts` puts the Guardian among the
