@@ -54,7 +54,7 @@ export const WRETCH_TIMING = deepFreeze({
 export const WRETCH_SHEET = deepFreeze({
   small: { w: 96, h: 80, x: 48, y: 74 },
   warden: { w: 144, h: 124, x: 72, y: 116, scale: 1.55 },
-  frames: 12,
-  pose: { move: [0, 4], tell: [4, 3], strike: [7, 2], rest: [9, 1], dying: [10, 2] },
+  frames: 20,
+  pose: { idle: [0, 4], move: [4, 6], tell: [10, 3], strike: [13, 2], rest: [15, 2], dying: [17, 3] },
   blow: { w: 96, h: 80, x: 48, y: 74, frames: 6 },
 } as const);
