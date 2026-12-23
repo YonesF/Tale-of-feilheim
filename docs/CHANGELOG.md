@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 · The Vigil: a new main menu (T-167, D-138)
+
+- The [main menu](features/T-167-the-vigil.md) is made anew. The Forgotten Guardian kneels over the valley, large as a mountain, with a town at the point of his sword and the ember beating in his chest. The sun and the moon stand behind his helm, and his eyes follow you.
+- The menu is a carved stone whose signs and cracks take fire as you choose, and the new golden logo has his sword for its middle letter. All items work as before.
+- Your wanderer, the seasons, the weather and the northern lights are still there. Every pixel on the screen is now the same size, on phones and wide screens too.
+
 ## 2026-12-23 · Readable signs in the Hall of Champions
 
 - The Champions sign over the Colosseum gate, and the signs, ring titles, boss names and victory counts inside the Hall of Champions, are now sharp and easy to read. Long boss names take two lines instead of being squeezed.
