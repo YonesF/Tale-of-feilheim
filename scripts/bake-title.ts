@@ -1,6 +1,7 @@
 /**
  * Bakes the title screen's Guardian (T-167): the statue in scripts/title/colossus.ts, marched into a material map
- * and packed into src/title-scene/guardian.bin, which the title's worker unpacks. Far too slow to do at the title.
+ * and packed into src/title-scene/guardian.txt, which the title's worker unpacks. Far too slow to do at the title. The file is
+ * base64 text because the desktop updater of games already installed takes only the file types it knows (update.cjs).
  * Run it after changing the statue:  node scripts/bake-title.ts   (about ten seconds, on every core but two)
  */
 import { availableParallelism } from 'node:os';
@@ -31,6 +32,6 @@ if (!isMainThread) {
     for (const k of KEEP) s[k].set(p[k].subarray(y * s.w, (y + 1) * s.w) as never, y * s.w);
   }
   const out = deflateSync(packGuardian(s), { level: 9 });
-  writeFileSync(new URL('../src/title-scene/guardian.bin', import.meta.url), out);
-  console.log(`guardian.bin: ${s.w} × ${s.h}, ${(out.length / 1024).toFixed(0)} KB, ${((Date.now() - t0) / 1000).toFixed(1)} s on ${n} threads`);
+  writeFileSync(new URL('../src/title-scene/guardian.txt', import.meta.url), out.toString('base64').replace(/.{1,120}/g, '$&\n'));
+  console.log(`guardian.txt: ${s.w} × ${s.h}, ${(out.length / 1024).toFixed(0)} KB, ${((Date.now() - t0) / 1000).toFixed(1)} s on ${n} threads`);
 }
