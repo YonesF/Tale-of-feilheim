@@ -5,6 +5,7 @@
  */
 import type { Renderer } from '../engine/core.ts';
 import type { Star } from '../combat/stars.ts';
+import { into, through } from '../combat/keys.ts';
 import type { Sorenna } from '../combat/sorenna.ts';
 import type { Skyworks } from '../systems/skyworks.ts';
 import type { Lighting } from '../engine/light.ts';
@@ -12,7 +13,11 @@ import type { Box } from '../combat/types.ts';
 import type { AreaDef } from './types.ts';
 import { STAR_FX, STAR_FX_ROWS, type StarFxId } from '../data/star-fx.ts';
 import { SORENNA, STARS } from '../data/stjernheim.ts';
+import { SCENERY } from '../../generated/scenery.ts';
+import { layMass, layStone, type ScenerySheets } from './scenery.ts';
 import { DEEP_ROW, DOME, styleAt, WELLS } from './stjernheim.ts';
+import { dangerBox, dangerRing } from './warning.ts';
+import { drawBeam } from './beam.ts';
 
 type Ink = CanvasRenderingContext2D;
 export interface StarSheets {
@@ -76,51 +81,12 @@ function dots(g: Ink, x0: number, y0: number, x1: number, y1: number, c: string,
 
 /** Warns a box: a faint fill that rises to full, with lit corners. */
 function warnBox(g: Ink, b: Box, camX: number, camY: number, c: string, k: number): void {
-  const x = Math.round(b.x - camX);
-  const y = Math.round(b.y - camY);
-  const w = Math.round(b.w);
-  const h = Math.round(b.h);
-  bar(g, c, x, y, w, h, 0.1 + 0.1 * k);
-  bar(g, c, x, y + h * (1 - k), w, h * k, 0.2);
-  const n = Math.min(6, w / 3, h / 2);
-  for (const [cx, sx] of [[x, 1], [x + w, -1]] as const)
-    for (const [cy, sy] of [[y, 1], [y + h, -1]] as const) {
-      bar(g, '#ffffff', sx > 0 ? cx : cx - n, sy > 0 ? cy : cy - 1, n, 1, 0.5 + 0.5 * k);
-      bar(g, '#ffffff', sx > 0 ? cx : cx - 1, sy > 0 ? cy : cy - n, 1, n, 0.5 + 0.5 * k);
-    }
+  dangerBox(g, b.x - camX, b.y - camY, b.w, b.h, c, k);
 }
+const warnDisc = dangerRing;
 
-/** Warns a disc: its true edge in dots, and a ring closing on it. */
-function warnDisc(g: Ink, x: number, y: number, r: number, c: string, k: number): void {
-  const n = Math.round(r * 1.1);
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    bar(g, i % 3 ? c : '#ffffff', x + Math.cos(a) * r, y + Math.sin(a) * r, 2, 2, 0.55 + 0.45 * k);
-    const q = r * k;
-    if (i % 2) bar(g, c, x + Math.cos(a) * q, y + Math.sin(a) * q, 1, 1, 0.8);
-  }
-  g.globalAlpha = 0.1 + 0.14 * k;
-  g.fillStyle = c;
-  g.beginPath();
-  g.arc(x, y, r, 0, Math.PI * 2);
-  g.fill();
-  g.globalAlpha = 1;
-}
-
-/** A straight beam: soft, then solid, then white. */
-function beam(g: Ink, x0: number, y0: number, x1: number, y1: number, w: number, a: number, c: string): void {
-  g.lineCap = 'round';
-  for (const [k, col, al] of [[2.2, c, 0.22], [1.25, c, 0.6], [0.8, '#c8f8ff', 1], [0.36, '#ffffff', 1]] as const) {
-    g.globalAlpha = al * a;
-    g.strokeStyle = col;
-    g.lineWidth = Math.max(1, w * k);
-    g.beginPath();
-    g.moveTo(Math.round(x0), Math.round(y0));
-    g.lineTo(Math.round(x1), Math.round(y1));
-    g.stroke();
-  }
-  g.globalAlpha = 1;
-}
+/** Starlight along a line. */
+const beam = (g: Ink, x0: number, y0: number, x1: number, y1: number, w: number, a: number, c: string, t = 0): void => drawBeam(g, x0, y0, x1, y1, w, a, [c, '#c8f8ff', '#ffffff'], t);
 
 const whites = new Map<HTMLImageElement, HTMLCanvasElement>();
 /** The same sheet in plain white, for the frame a blow lands. */
@@ -140,39 +106,47 @@ function whiteOf(sheet: HTMLImageElement): HTMLCanvasElement {
   return c;
 }
 
-function cell(g: Ink, sheet: HTMLImageElement, size: number, feet: number, col: number, row: number, x: number, y: number, flip: boolean, alpha: number, flash: number): void {
+/** The painters' cells (`scripts/art/stjernheim-foes.ts`, `sorenna.ts`): width, height and the row the feet stand on. */
+const WARDEN = [80, 80, 72] as const;
+const QUEEN = [128, 112, 104] as const;
+function cell(g: Ink, sheet: HTMLImageElement, [w, h, feet]: readonly [number, number, number], col: number, row: number, x: number, y: number, flip: boolean, alpha: number, flash: number): void {
   if (alpha <= 0) return;
   g.save();
   g.translate(Math.round(x), Math.round(y));
   if (flip) g.scale(-1, 1);
   g.globalAlpha = alpha;
-  g.drawImage(sheet, col * size, row * size, size, size, -size / 2, -feet, size, size);
+  g.drawImage(sheet, col * w, row * h, w, h, -w / 2, -feet, w, h);
   if (flash > 0) {
     g.globalAlpha = Math.min(1, flash * 8) * alpha;
-    g.drawImage(whiteOf(sheet), col * size, row * size, size, size, -size / 2, -feet, size, size);
+    g.drawImage(whiteOf(sheet), col * w, row * h, w, h, -w / 2, -feet, w, h);
   }
   g.restore();
 }
 
 // ── Wardens ──────────────────────────────────────────────────────────────
 const ROW: Record<string, number> = { sentry: 0, acolyte: 1, lensbearer: 2, cometling: 3, umbral: 4, prismknight: 5, wanderstar: 6 };
+/** How high over the feet an elite's crown floats. */
+const CROWN: Record<string, number> = { sentry: 49, acolyte: 46, lensbearer: 36, cometling: 26, umbral: 27, prismknight: 50, wanderstar: 26 };
 const SECOND = new Set(['slam', 'nova', 'flare', 'well', 'shatter']);
 
+/** The walk's eight steps: the even ones stand in columns 4–7, the ones between them in 13–16 (T-173). */
+const stride = (n: number): number => (n & 1 ? 13 : 4) + ((n & 7) >> 1);
 function starFrame(f: Star, time: number): number {
   const late = SECOND.has(f.move) ? 2 : 0;
   switch (f.state) {
     case 'warn':
-      return 4 + late;
+      return into(f.t, 17 + late, 8 + late);
     case 'strike':
-      return 5 + late;
+      return through(f.t, 18 + late, 9 + late);
     case 'burn':
-    case 'rest':
     case 'hurt':
-      return 8;
+      return 12;
+    case 'rest':
+      return f.t > STARS[f.move].rest - 0.16 ? 21 : 12;
     case 'flee':
-      return 2 + (Math.floor(time * 10) & 1);
+      return stride(Math.floor(time * 32));
     default:
-      return f.state === 'seek' && Math.abs(f.b.vx) > 4 ? 2 + (Math.floor(time * 7) & 1) : Math.floor(time * 2.4) & 1;
+      return f.state === 'seek' && Math.abs(f.b.vx) > 4 ? stride(Math.floor(time * 16)) : Math.floor(time * 4.4 + f.home[0] * 0.37) & 3;
   }
 }
 
@@ -192,8 +166,8 @@ export function drawStar(g: Ink, f: Star, camX: number, camY: number, time: numb
     if (f.base === 'cometling' && !f.dead) {
       if (f.state !== 'rest') drawFx(g, 'comet', x, y - 10, time, f.facing < 0, f.state === 'strike' ? 1 : 0.75);
     }
-    cell(g, art.foes, 56, 52, starFrame(f, time), ROW[f.base]!, x, y - lift + 1, f.facing < 0, alpha, f.dead && f.t < 0.1 ? 1 : f.flash);
-    if (f.elite && !f.dead && alpha === 1) drawFx(g, 'crown', x, y - lift - (f.base === 'prismknight' ? 48 : f.base === 'cometling' ? 22 : f.base === 'umbral' ? 26 : 43), time);
+    cell(g, art.foes, WARDEN, starFrame(f, time), ROW[f.base]!, x, y - lift + 1, f.facing < 0, alpha, f.dead && f.t < 0.1 ? 1 : f.flash);
+    if (f.elite && !f.dead && alpha === 1) drawFx(g, 'crown', x, y - lift - CROWN[f.base]!, time);
     if (f.state === 'appear') drawFx(g, 'birth', x, y, f.t);
     if (f.state === 'hurt' || f.state === 'rest') for (let i = 0; i < 3; i++) bar(g, GOLD, x + Math.cos(time * 4 + i * 2.1) * 9, y - (f.base === 'umbral' || f.base === 'cometling' ? 20 : 36) + Math.sin(time * 4 + i * 2.1) * 2, 2, 2);
   }
@@ -306,7 +280,7 @@ function strikeStar(g: Ink, f: Star, camX: number, camY: number, time: number): 
     case 'constellation': {
       const pts = f.points();
       const a = live ? 1 : Math.max(0, 1 - f.t * 7);
-      if (a > 0) pts.slice(1).forEach((p, i) => beam(g, pts[i]![0] - camX, pts[i]![1] - camY, p[0] - camX, p[1] - camY, STARS.constellation.thick, a, GOLD));
+      if (a > 0) pts.slice(1).forEach((p, i) => beam(g, pts[i]![0] - camX, pts[i]![1] - camY, p[0] - camX, p[1] - camY, STARS.constellation.thick, a, GOLD, f.t + i));
       for (const p of pts) drawFx(g, 'node', p[0] - camX, p[1] - camY, after);
       break;
     }
@@ -318,7 +292,7 @@ function strikeStar(g: Ink, f: Star, camX: number, camY: number, time: number): 
       break;
     case 'ray': {
       const a = live ? 1 : Math.max(0, 1 - f.t * 8);
-      if (a > 0) beam(g, f.from[0] - camX, f.from[1] - camY, f.to[0] - camX, f.to[1] - camY, STARS.ray.thick, a, CYAN);
+      if (a > 0) beam(g, f.from[0] - camX, f.from[1] - camY, f.to[0] - camX, f.to[1] - camY, STARS.ray.thick, a, CYAN, f.t);
       drawFx(g, 'muzzle', f.from[0] - camX, f.from[1] - camY, after);
       drawFx(g, 'node', f.to[0] - camX, f.to[1] - camY, after);
       break;
@@ -350,22 +324,23 @@ function strikeStar(g: Ink, f: Star, camX: number, camY: number, time: number): 
 
 // ── Sorenna ──────────────────────────────────────────────────────────────
 function bossFrame(f: Sorenna, time: number): number {
-  if (f.dead) return 9;
-  const rest = f.move === 'dive' ? 9 : Math.floor(time * 1.6) & 1;
+  if (f.dead) return 14;
+  const idle = Math.floor(time * 3.4) & 3;
+  const rest = f.move === 'dive' ? 14 : idle;
   switch (f.state) {
     case 'warn':
-      return f.move === 'crescent' ? 3 : f.move === 'eclipse' ? 7 : 5;
+      return f.move === 'crescent' ? 8 : f.move === 'eclipse' ? 12 : 10;
     case 'strike':
-      return f.move === 'crescent' ? 4 : f.move === 'dive' ? 8 : f.move === 'eclipse' ? 7 : 6;
+      return f.move === 'crescent' ? 9 : f.move === 'dive' ? 13 : f.move === 'eclipse' ? 12 : 11;
     case 'rest':
       return rest;
     case 'turn':
     case 'wake':
-      return 6;
+      return 11;
     case 'seek':
-      return 2;
+      return 4 + (Math.floor(time * 5) & 3);
     default:
-      return Math.floor(time * 1.6) & 1;
+      return idle;
   }
 }
 
@@ -414,7 +389,7 @@ export function drawSorenna(g: Ink, f: Sorenna, camX: number, camY: number, time
   }
   if (f.dead) alpha = Math.max(0, 1 - f.t / 1.5);
   if (f.state === 'rest' && f.move === 'dive') lift = 0;
-  cell(g, art.sorenna, 88, 82, bossFrame(f, time), 0, x, y - lift - (f.dead ? f.t * 18 : 0) + 1, f.facing < 0, alpha, f.flash);
+  cell(g, art.sorenna, QUEEN, bossFrame(f, time), 0, x, y - lift - (f.dead ? f.t * 18 : 0) + 1, f.facing < 0, alpha, f.flash);
   if (f.dead) drawFx(g, 'bloom', x, y - 26, f.t);
   if (f.state === 'blink') {
     drawFx(g, 'gather', f.target - camX, y - 24, f.t);
@@ -536,6 +511,10 @@ export function drawStarSky(r: Renderer, camX: number, camY: number, t: number):
 const CHUNK = 256;
 const KEEP = 24;
 const chunks = new Map<string, HTMLCanvasElement>();
+/** The scenery's sheet of stone (T-170); without it the realm's own flat tiles are laid. */
+let carved: Pick<ScenerySheets, 'mass' | 'star'> | undefined;
+/** The archive's gatehouse and the tower beyond it, over the stone they are cut in: name, left edge, first and last row, and the part of its width that shows. */
+const WORKS = [['star.west', 211 * T - 12, 19, 37, 0, 72], ['star.east', 322 * T, 19, 37, 160, 32], ['star.east', 324 * T, 19, 37, 0, 160], ['star.east', 326 * T, 0, 18, 32, 128]] as const;
 const solid = (a: AreaDef, c: number, r: number): boolean => {
   if (c < 0 || c >= a.cols || r >= a.rows || r < 0) return true;
   const ch = a.tiles[r]![c];
@@ -570,8 +549,9 @@ const DECOR: ReadonlyArray<readonly [number, number, number]> = [
 export const DECOR_FLOORS = DECOR.filter(([n]) => n !== 10).map(([, c, r]) => [c, r] as const);
 
 /** The still parts of the stone, kept in squares and painted as they come near. */
-export function drawStarStone(r: Renderer, a: AreaDef, camX: number, camY: number): void {
+export function drawStarStone(r: Renderer, a: AreaDef, camX: number, camY: number, sheets?: Pick<ScenerySheets, 'mass' | 'star'>): void {
   if (!art) return;
+  if (sheets !== carved) { carved = sheets; chunks.clear(); }
   for (let cy = Math.max(0, Math.floor(camY / CHUNK)); cy * CHUNK < camY + r.h; cy++)
     for (let cx = Math.max(0, Math.floor(camX / CHUNK)); cx * CHUNK < camX + r.w; cx++) {
       if (cx * 16 >= a.cols || cy * 16 >= a.rows) continue;
@@ -594,12 +574,23 @@ function paintChunk(g: Ink, a: AreaDef, c0: number, r0: number): void {
     const y = floor * T - r0 * T;
     if (x > -40 && x < CHUNK + 40 && y > -8 && y < CHUNK + 90) prop(g, n, x, y, n === 9 ? 0.85 : 1);
   }
+  if (carved) {
+    g.save();
+    g.translate(-c0 * T, -r0 * T);
+    layMass(g, carved.mass, a, c0, r0, c0 + 16, r0 + 16, '#');
+    for (const [name, x, top, foot, from, w] of WORKS) {
+      const [sx, sy, , h] = (SCENERY.star.at as unknown as Readonly<Record<string, readonly number[]>>)[name];
+      // The gatehouse stands once; the tower's stone goes up as far as the wall does.
+      for (let y = (foot + 1) * T; y > top * T; y -= h) { const n = Math.min(h, y - top * T); g.drawImage(carved.star, sx + from, sy + h - n, w, n, x, y - n, w, n); }
+    }
+    g.restore();
+  }
   for (let r = r0; r < Math.min(a.rows, r0 + 16); r++)
     for (let c = c0; c < Math.min(a.cols, c0 + 16); c++) {
       const ch = a.tiles[r]![c];
       const x = (c - c0) * T;
       const y = (r - r0) * T;
-      if (ch === '#') stoneAt(g, a, c, r, x, y);
+      if (ch === '#' && !carved) stoneAt(g, a, c, r, x, y);
       else if (ch === '^') fit(g, 7, x, y);
       else if (ch === '=') {
         const l = a.tiles[r]![c - 1] === '=';
@@ -733,7 +724,7 @@ export function drawStarFront(r: Renderer, s: StarScene, camX: number, camY: num
     const y = row * T - camY;
     if (x < -T || x > r.w || y < -T || y > r.h) continue;
     g.globalAlpha = sky.veils[group]!;
-    stoneAt(g, a, c, row, x, y);
+    if (carved) layStone(g, carved.mass, a, c, row, x, y); else stoneAt(g, a, c, row, x, y);
     g.globalAlpha = 1;
     // It is not quite as still as stone.
     if ((c * 5 + row * 3 + Math.floor(time * 1.5)) % 7 === 0) bar(g, CYAN, x + ((c * 7 + Math.floor(time * 1.5) * 5) % 14), y + ((row * 11 + Math.floor(time * 1.5) * 3) % 14), 1, 1, 0.8);
