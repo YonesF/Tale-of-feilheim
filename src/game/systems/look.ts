@@ -46,13 +46,20 @@ export function lookRecolour(look: HeroLook): Map<number, number> {
   return map;
 }
 
-/** The sheet with the look's hair and skin, as a canvas. */
-export function recolouredSheet(sheet: HTMLImageElement, look: HeroLook): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = HERO_LOOK.w;
-  c.height = HERO_LOOK.h;
-  const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.drawImage(sheet, 0, 0);
+/** A look's own layers, recoloured once, over the sheet every other layer is drawn from. */
+export interface LookSheet {
+  sheet: CanvasImageSource;
+  /** Which row of `own` holds a recoloured layer. */
+  rows: ReadonlyMap<string, number>;
+  own: HTMLCanvasElement | null;
+}
+
+const { cell, frameW, frameH } = HERO_LOOK;
+/** Where the feet stand in a frame, from its left edge and top: the point `drawLook` puts on the ground. */
+const FOOT = { x: frameW / 2, y: frameH - 1 };
+
+/** Recolours the look's hair, skin, eyes and dyed cloth: only those layers, not the whole sheet. */
+export function recolouredSheet(sheet: HTMLImageElement, look: HeroLook): LookSheet {
   const head = lookRecolour(look);
   const eyes = EYES.find(e => e.id === look.eyes);
   if (eyes) head.set(rgb(EYES[0].ramp[1]), rgb(eyes.ramp[1]));
@@ -64,11 +71,16 @@ export function recolouredSheet(sheet: HTMLImageElement, look: HeroLook): HTMLCa
     const shades = [shadow, mid, highlight, light];
     heroClass(look.cls).cloak.forEach((c, i) => cloth.set(rgb(c), shades[i]));
   }
-  const cell = HERO_LOOK.cell;
-  HERO_LOOK.layers.forEach((layer, row) => {
-    const map = dye && layer === 'body.' + look.cls ? cloth : head;
-    if (map === head && !isRecoloured(layer)) return;
-    const data = g.getImageData(0, row * cell, c.width, cell);
+  const body = 'body.' + look.cls;
+  const layers = [...(dye ? [body] : []), 'head', `face.${look.face}`, `hair.${look.hair}`].filter((l) => HERO_LOOK.layers.includes(l as never));
+  const own = document.createElement('canvas');
+  own.width = HERO_LOOK.w;
+  own.height = layers.length * cell;
+  const g = own.getContext('2d', { willReadFrequently: true })!;
+  layers.forEach((layer, row) => {
+    g.drawImage(sheet, 0, HERO_LOOK.layers.indexOf(layer as never) * cell, own.width, cell, 0, row * cell, own.width, cell);
+    const map = layer === body ? cloth : head;
+    const data = g.getImageData(0, row * cell, own.width, cell);
     const px = data.data;
     for (let i = 0; i < px.length; i += 4) {
       if (px[i + 3] === 0) continue;
@@ -80,28 +92,33 @@ export function recolouredSheet(sheet: HTMLImageElement, look: HeroLook): HTMLCa
     }
     g.putImageData(data, 0, row * cell);
   });
-  return c;
+  return { sheet, own, rows: new Map(layers.map((l, i) => [l, i])) };
 }
 
 /** Stacks one hero frame of the look into `g` at (dx, dy), `w` × `h` pixels from the cell's top left. */
 export function drawLookFrame(
   g: CanvasRenderingContext2D,
-  sheet: CanvasImageSource,
+  from: LookSheet,
   look: HeroLook,
   frame: string,
   dx: number,
   dy: number,
-  w: number,
-  h: number,
+  w: number = frameW,
+  h: number = frameH,
   armor?: Armor,
 ): void {
   const col = HERO_LOOK.frames.indexOf(frame as never);
   if (col < 0) return;
-  const cell = HERO_LOOK.cell;
   for (const layer of lookLayers(look, armor)) {
-    const row = HERO_LOOK.layers.indexOf(layer as never);
-    g.drawImage(sheet, col * cell, row * cell, w, h, dx, dy, w, h);
+    const own = from.rows.get(layer);
+    if (own !== undefined) g.drawImage(from.own!, col * cell, own * cell, w, h, dx, dy, w, h);
+    else g.drawImage(from.sheet, col * cell, HERO_LOOK.layers.indexOf(layer as never) * cell, w, h, dx, dy, w, h);
   }
+}
+
+/** The same with the feet on (x, y): what the pictures in the panels use. */
+export function drawLook(g: CanvasRenderingContext2D, from: LookSheet, look: HeroLook, frame: string, x: number, y: number, armor?: Armor): void {
+  drawLookFrame(g, from, look, frame, x - FOOT.x, y - FOOT.y, frameW, frameH, armor);
 }
 
 /**
