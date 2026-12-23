@@ -8,7 +8,7 @@ Known bugs live in [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-bug
 | Layer | Tool | Covers | Status |
 | --- | --- | --- | --- |
 | Type check | `npm run check` (tsc, strict) | The whole repository | `[IMPLEMENTED]` |
-| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1 and v2 and the saved terrain edits, player settings, gamepad input, control prompts, seeded RNG, font licences, Aurelheim's knight barks, one-way platforms | `[IMPLEMENTED]`, 999 tests (2026-12-22, T-166) |
+| Unit and integration (Node) | `npm test` (`node --test`, `node:assert/strict`) | Physics, foes, bosses, level geometry, generated art, balance tables, foe registry, player controller, combat resolution, pickups/loot, traps, arena/boss flow, area grid, world renderer, Save v1 and v2 and the saved terrain edits, player settings, gamepad input, control prompts, seeded RNG, font licences, Aurelheim's knight barks, one-way platforms | `[IMPLEMENTED]`, 1021 tests (2026-12-23, T-171) |
 | Build | `npm run build` | Bundling, relative paths, art generation | `[IMPLEMENTED]` |
 | Browser smoke test | `npm run smoke` (`scripts/smoke.ts`, headless Chromium/Edge over CDP) | Boot, title, the character creator (T-045), the main menu (T-047), the Cloakwright's stall (T-046), every class skill (T-048), movement, Map/Esc panel, Esc pause menu → Return to title → second Begin, desktop & touch panel-overflow/visibility audit (all 30 panels + 4 pause views + `[data-quest]` at `1280×600` & `360×640`, `.g-touch` hidden, rendered controls, 4 real-touch Act tap-through cases), achievement toasts over loot panel and touch pads (layering, pass-through input, non-focusable, auto-dismissal), pause menu / settings / persistence / live reduced-motion & screen-shake / panel-key & held-Esc checks, and full gamepad play/menus/prompts/focus-rings/disconnect, no console/network errors | `[IMPLEMENTED]` T-002, T-007, T-008, T-009, T-010, T-045, T-047 |
 | Balance measurement | `npm run measure` (`scripts/measure.ts`, Node + `window.__game` over CDP) | Run speed, jump height, blade, dash, health, knockback, relics/blessings, foe/boss hits-to-kill, attack cycles, drops, area-spawn snapshots, 10-segment seeded player trace (`759` frames), 6-segment seeded combat trace (`669` frames), 5-segment seeded loot trace (`369` frames), 5-segment seeded trap trace (`533` frames), 4-segment seeded arena trace (`280` frames), seeded area trace (`7` builds + `206` frames), seeded render trace (`7` builds + `75` frames + `5` canvas pixel hashes), 6-segment seeded obstacle trace (`372` frames), 8-segment seeded interaction trace (`81` frames), full-descent seed replay (`browser.seedTrace`, 3 fresh pages), the camera trace in a 48-row cavern (`browser.cameraTrace`) and the chunk trace (`browser.chunkTrace`: seams in every theme and a 96-row cavern) against `tests/balance-baseline.json` | `[IMPLEMENTED]` T-004, T-005, T-006, T-011, T-023–T-028, T-032, T-033, T-053, T-054 |
@@ -569,7 +569,13 @@ lying identical ([feature doc](../features/T-056-save-v2.md)).
   attacks and painting), `tests/stjernheim.test.ts` (its map, foes, Sorenna, wells, lenses, shards and trials),
   `tests/armor.test.ts` (pieces, saves, odds and set bonuses), `tests/keybinds.test.ts`, `tests/realm-hud.test.ts`,
   `tests/compass.test.ts`, and `tests/title-clock.test.ts` and `tests/title-land.test.ts` (T-110, T-167), and
-  `tests/title-menu.test.ts` (T-167: the menu's stones, the logo and the sizes in the stylesheet);
+  `tests/title-menu.test.ts` (T-167: the menu's stones, the logo and the sizes in the stylesheet), and
+  `tests/title-planes.test.ts` (T-168: the title's layers glide and rest sharp),
+  `tests/scenery.test.ts` (T-170: every tile, prop and place has its carved picture, chunks meet without a seam, a dug
+  tile stays within what is repainted; T-171: every land and vigil has its own growth and city, flames burn inside their
+  rooms, and nothing hangs in the way),
+  `tests/living.test.ts` (T-172: every townsperson and singer is on its sheet, whole in its cell and on its feet; T-173: everything the bosses
+  throw has its pictures, and the keepers' strikes stay above the floor and end empty);
 - the music's step notation and songs (T-089, D-066) in Node: note names to MIDI and Hz; a part of the wrong length
   refused; holds, chords, accents and drum hits read; swing; for each of the six songs every part fits its section,
   every note lies between A1 and D7, every voice plays and every section has a voice, the loop runs 30–150 s, and the
