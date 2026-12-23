@@ -114,7 +114,7 @@ export const HAIR_STYLES: readonly LookOption[] = deepFreeze([
 
 /** The first ramp is the one the art build paints hair with; the game recolours it to the chosen one. */
 export const HAIR_COLOURS: readonly ColourOption[] = deepFreeze([
-  { id: 'ash', name: 'Ash', ramp: ['#4a4954', '#75737f', '#a19fa9'] },
+  { id: 'ash', name: 'Ash', ramp: ['#40383d', '#70655f', '#a89a8a'] },
   { id: 'raven', name: 'Raven', ramp: ['#121219', '#22222e', '#383846'] },
   { id: 'umber', name: 'Umber', ramp: ['#2c1a12', '#4a2d1c', '#6b4429'] },
   { id: 'auburn', name: 'Auburn', ramp: ['#4a1d14', '#7a3220', '#a8502e'] },
