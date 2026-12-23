@@ -15,6 +15,7 @@ import { CLIFF, EMBER, X0, X1, WID, type LandArt, type Mist } from './land-paint
 import { drawWanderer } from './wanderer.ts';
 import { drawHearth, drawPennants } from './watch.ts';
 import { BAYER4, clamp, h01, noise1, smoothstep } from './land-util.ts';
+import { MARGIN, type PlaneName } from './planes.ts';
 import { loadLand } from './land-load.ts';
 import type { LandMessage } from './land-worker.ts';
 
@@ -37,11 +38,16 @@ interface Look { smoke: string; smokeLit: string; ground: string; fly: string; g
 
 interface State {
   art: LandArt;
-  layers: { sheet: Sheet; t: Target; fire: Target | null }[];
-  mists: { m: Mist & { after: string }; t: Target; off: number }[];
+  /** `rev` and `version`: what its plane was last painted for. */
+  layers: { sheet: Sheet; t: Target; fire: Target | null; rev: string; version: number }[];
+  /** `off` is how far it has drifted, `at` where along that it was last painted. */
+  mists: { m: Mist & { after: string }; t: Target; off: number; at: number; rev: string }[];
   all: Target[];
   /** The light shown, and the light being made ready. */
   shown: Light | null;
+  /** Lights shown so far, and frames drawn. */
+  swaps: number;
+  n: number;
   job: { L: Light; i: number; row: number } | null;
   fade: number;
   fadeDur: number;
@@ -194,12 +200,12 @@ function glowOf(r: number, inner: RGB, outer: RGB, steps: number, curve: number)
 function init(art: LandArt): State {
   const layers = art.sheets.map((sheet) => {
     const t = sheetTarget(sheet);
-    return { sheet, t, fire: sheet.emb.some((e) => e > 0) ? fireTarget(sheet, t) : null };
+    return { sheet, t, fire: sheet.emb.some((e) => e > 0) ? fireTarget(sheet, t) : null, rev: '', version: -1 };
   });
-  const mists = art.mists.map((m) => ({ m, t: mistTarget(m), off: 0 }));
+  const mists = art.mists.map((m) => ({ m, t: mistTarget(m), off: 0, at: 0, rev: '' }));
   const all = [...layers.flatMap((l) => (l.fire ? [l.t, l.fire] : [l.t])), ...mists.map((m) => m.t)];
   return {
-    art, layers, mists, all, shown: null, job: null, fade: 1, fadeDur: 2, look: lookOf(null),
+    art, layers, mists, all, swaps: 0, n: 0, shown: null, job: null, fade: 1, fadeDur: 2, look: lookOf(null),
     glowSprite: glowOf(16, [1, 0.78, 0.46], [1, 0.42, 0.16], 9, 1.9), bloom: glowOf(120, [1, 0.66, 0.3], [0.95, 0.26, 0.1], 26, 2.3),
     lastT: NaN, rate: 1, catchUp: false, appear: 1, appearT: 1,
   };
@@ -258,6 +264,7 @@ function work(s: State, budgetMs: number, all: boolean): boolean {
 function swap(s: State, L: Light, fadeDur: number): void {
   for (const t of s.all) t.front = 1 - t.front;
   s.shown = L;
+  s.swaps++;
   s.look = lookOf(L);
   s.job = null;
   s.fade = fadeDur > 0 ? 0 : 1;
@@ -342,44 +349,73 @@ function drawLandInner(f: Frame, env: Env): void {
     s.appear = smoothstep(0, 1, s.appearT);
     if (s.appear < 1) placeholder(f, env);
   }
-  const { ctx } = f;
+  if (s.appear >= 1) f.planes.hide('base');
   const now = f.reduced ? 0 : f.now;
   const beat = pulse(now, f.reduced), fireK = beat * (1 - 0.5 * env.light);
-  for (const { sheet, t, fire } of s.layers) {
-    const d = shift(f, sheet.depth);
-    const x = Math.round((sheet.name === 'cliff' ? f.cliffX : sheet.name === 'edge' ? f.viewR : 0) + sheet.x0 + d.x);
-    const y = Math.round((sheet.name === 'cliff' ? f.cliffY : sheet.name === 'edge' ? f.viewB - 360 : 0) + sheet.y0 + d.y);
-    if (sheet.name === 'edge' && f.tall) continue;
-    blit(ctx, s, t, x, y);
-    if (fire) {
-      ctx.globalCompositeOperation = 'lighter';
-      // The cliff's share of the ember's light, less on tall screens, where it lies nearer than it was lit for.
-      blit(ctx, s, fire, x, y, fireK, true);
-      ctx.globalCompositeOperation = 'source-over';
+  // What a plane was painted for: while that stands, a layer where nothing lives is only slid, not painted again.
+  const rev = s.fade < 1 || s.appear < 1 ? '' : `${f.planes.version}.${s.swaps}`;
+  s.n++;
+  for (const layer of s.layers) {
+    const { sheet, t, fire } = layer, name = sheet.name;
+    if (name === 'edge' && f.tall) { f.planes.hide('edge'); layer.version = -1; continue; }
+    const x = Math.round((name === 'cliff' ? f.cliffX : name === 'edge' ? f.viewR : 0) + sheet.x0);
+    const y = Math.round((name === 'cliff' ? f.cliffY : name === 'edge' ? f.viewB - 360 : 0) + sheet.y0);
+    const d = lean(f, sheet.depth);
+    // Where something lives, every other frame is enough for it; the valley and the cliff take turns with the Guardian.
+    const turn = (s.n + Number(name === 'guardian')) % 2 === 0;
+    const stale = layer.version !== f.planes.version;
+    if (stale || f.still || (fire || !rev ? turn : layer.rev !== rev)) {
+      layer.rev = rev;
+      layer.version = f.planes.version;
+      // The cliff's plane holds the light the menu throws, the valley's its smoke, which drifts out of the sheet.
+      const ctx = name === 'cliff' ? f.planes.open('cliff')
+        : f.planes.open(name as PlaneName, x, name === 'vale' ? y - 40 : y, x + sheet.w, y + sheet.h);
+      if (ctx) {
+        blit(ctx, s, t, x, y);
+        if (fire) {
+          ctx.globalCompositeOperation = 'lighter';
+          blit(ctx, s, fire, x, y, fireK, true);
+          ctx.globalCompositeOperation = 'source-over';
+        }
+        if (name === 'guardian') guardianLife(f, ctx, s, env, now, beat);
+        if (name === 'vale') {
+          river(ctx, s, env, now, beat);
+          smoke(f, ctx, s, env, now);
+          lamps(f, ctx, s, now);
+        }
+        if (name === 'cliff') cliffLife(f, ctx, s, env, d, now);
+      }
     }
-    if (sheet.name === 'guardian') guardianLife(f, s, env, d, now, beat);
-    if (sheet.name === 'perch') lamps(f, s, 'perch', d, now);
-    if (sheet.name === 'vale') {
-      river(f, s, env, d, now, beat);
-      smoke(f, s, env, d, now);
-      lamps(f, s, 'vale', d, now);
-    }
-    if (sheet.name === 'cliff') cliffLife(f, s, env, d, now);
-    for (const mi of s.mists) {
-      if (mi.m.after !== sheet.name) continue;
-      if (!f.reduced) mi.off = (mi.off + f.dt * mi.m.speed * (0.65 + env.wind * 0.65)) % WID;
-      const a = clamp(env.fog * 1.15) * mi.m.alpha;
-      if (a < 0.01) continue;
-      const md = shift(f, mi.m.depth), my = Math.round(mi.m.y0 + md.y);
-      // The mist tiles across: only the copies that show are drawn.
-      for (let mx = Math.round(X0 + md.x + mi.off) - WID; mx < f.viewR; mx += WID) if (mx + WID > f.viewL) blit(ctx, s, mi.t, mx, my, a, true);
-    }
+    if (name === 'guardian') sparks(f, s, env, d, now);
+    if (name === 'cliff') fireflies(f, s, now, d);
+    f.planes.move(name as PlaneName, d.x, d.y);
+    s.mists.forEach((mi, i) => { if (mi.m.after === name) drift(f, s, env, mi, `mist${i}` as PlaneName, rev); });
   }
 }
 
-/** How far a layer leans with the pointer, in whole pixels: the nearer, the farther. */
-function shift(f: Frame, depth: number): { x: number; y: number } {
-  return { x: Math.round(-depth * f.px * 9), y: Math.round(-depth * f.py * 3) };
+/** How far a bank of mist slides before it is painted again, native px. */
+const MIST_RUN = 24;
+
+/** A bank of mist, sliding on the wind: painted on the native grid, and slid from there. It tiles across. */
+function drift(f: Frame, s: State, env: Env, mi: State['mists'][number], plane: PlaneName, rev: string): void {
+  if (!f.reduced) mi.off = (mi.off + f.dt * mi.m.speed * (0.65 + env.wind * 0.65)) % WID;
+  const a = clamp(env.fog * 1.15) * mi.m.alpha;
+  if (a < 0.01) { f.planes.hide(plane); mi.rev = ''; return; }
+  if (!rev || mi.rev !== rev || Math.abs(mi.off - mi.at) > MIST_RUN) {
+    mi.rev = rev;
+    mi.at = Math.round(mi.off);
+    const over = MARGIN + MIST_RUN + 1;
+    const ctx = f.planes.open(plane, -Infinity, mi.m.y0, Infinity, mi.m.y0 + mi.m.h, over);
+    if (ctx) for (let mx = X0 + mi.at - WID; mx < f.viewR + over; mx += WID) if (mx + WID > f.viewL - over) blit(ctx, s, mi.t, mx, mi.m.y0, 1, true);
+  }
+  const d = lean(f, mi.m.depth);
+  f.planes.move(plane, d.x + mi.off - mi.at, d.y);
+  f.planes.show(plane, a);
+}
+
+/** How far a layer leans with the pointer, native px: the nearer, the farther. */
+function lean(f: Frame, depth: number): { x: number; y: number } {
+  return { x: -depth * f.px * 9, y: -depth * f.py * 3 };
 }
 
 /** The ember's beat, about 0.7..1: a slow double throb, like a heart at rest, with a flame's unrest over it. */
@@ -393,10 +429,9 @@ export function pulse(now: number, still: boolean): number {
 /** His eyes, world px: two in the sight, which follow the pointer a little and close now and then. */
 const EYES = [{ x: -26, y: 72 }, { x: -4, y: 71 }];
 
-/** What lives in the Guardian: the ember's glow and its long flare, the eyes, and the sparks that leave him. */
-function guardianLife(f: Frame, s: State, env: Env, d: { x: number; y: number }, now: number, beat: number): void {
-  const { ctx } = f;
-  const night = 1 - env.light * 0.55, x = EMBER.x + d.x, y = EMBER.y + d.y;
+/** What lives in the Guardian: the ember's glow and its long flare, and the eyes. */
+function guardianLife(f: Frame, ctx: CanvasRenderingContext2D, s: State, env: Env, now: number, beat: number): void {
+  const night = 1 - env.light * 0.55, { x, y } = EMBER;
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = s.appear * beat * 0.62 * night;
   ctx.drawImage(s.bloom, x - 120, y - 120);
@@ -413,9 +448,9 @@ function guardianLife(f: Frame, s: State, env: Env, d: { x: number; y: number },
   // The eyes. A blink is a slow one: it is a very old helm.
   const slot = Math.floor(now / 7.3), age = now - slot * 7.3 - 1 - h01(slot, 5, 9) * 4;
   const lid = f.reduced || age < 0 || age > 0.5 ? 0 : Math.sin((age / 0.5) * Math.PI);
-  const gx = Math.round(f.px * 2.4), gy = Math.round(f.py * 0.8);
+  const gx = f.px * 2.4, gy = f.py * 0.8;
   for (const e of EYES) {
-    const ex = e.x + d.x, ey = e.y + d.y;
+    const ex = e.x, ey = e.y;
     ctx.globalAlpha = s.appear * (0.5 + 0.3 * beat) * (1 - lid) * night;
     ctx.drawImage(s.glowSprite, ex - 16, ey - 16);
     ctx.globalAlpha = s.appear * (1 - lid) * 0.9;
@@ -426,10 +461,15 @@ function guardianLife(f: Frame, s: State, env: Env, d: { x: number; y: number },
   if (lid > 0.35) {
     ctx.globalAlpha = s.appear * smoothstep(0.35, 0.9, lid);
     ctx.fillStyle = '#1a0a10';
-    for (const e of EYES) ctx.fillRect(e.x + d.x - 8, e.y + d.y - 2, 16, 5);
+    for (const e of EYES) ctx.fillRect(e.x - 8, e.y - 2, 16, 5);
   }
-  if (f.reduced) { ctx.globalAlpha = 1; return; }
-  // Sparks, out of the star and up past his helm on the wind.
+  ctx.globalAlpha = 1;
+}
+
+/** Sparks, out of the star and up past his helm on the wind. */
+function sparks(f: Frame, s: State, env: Env, d: { x: number; y: number }, now: number): void {
+  if (f.reduced) return;
+  const ctx = f.air, x = EMBER.x + d.x, y = EMBER.y + d.y;
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 34; i++) {
     const T = 4.5 + 4 * h01(i, 1, 311), c = now / T + h01(i, 2, 311), n = Math.floor(c), a = c - n;
@@ -439,53 +479,51 @@ function guardianLife(f: Frame, s: State, env: Env, d: { x: number; y: number },
     if (k < 0.05) continue;
     ctx.globalAlpha = s.appear * k;
     ctx.fillStyle = a < 0.25 ? '#ffe9a8' : a < 0.6 ? '#ff9a3c' : '#d8431e';
-    ctx.fillRect(Math.round(sx), Math.round(sy), 1, 1);
-    if (i % 5 === 0) { ctx.globalAlpha *= 0.4; ctx.fillRect(Math.round(sx) - 1, Math.round(sy), 3, 1); ctx.fillRect(Math.round(sx), Math.round(sy) - 1, 1, 3); }
+    const X = f.snap(sx), Y = f.snap(sy);
+    ctx.fillRect(X, Y, 1, 1);
+    if (i % 5 === 0) { ctx.globalAlpha *= 0.4; ctx.fillRect(X - 1, Y, 3, 1); ctx.fillRect(X, Y - 1, 1, 3); }
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
 }
 
 /** Lit windows, each flickering on its own, going on one by one as the light goes. */
-function lamps(f: Frame, s: State, on: 'perch' | 'vale', d: { x: number; y: number }, now: number): void {
+function lamps(f: Frame, ctx: CanvasRenderingContext2D, s: State, now: number): void {
   if (s.look.glow <= 0.02) return;
-  const { ctx } = f;
   ctx.globalCompositeOperation = 'lighter';
   for (const w of s.art.windows) {
-    if (w.on !== on) continue;
     const k = clamp(s.look.glow * 4.2 - (w.v >> 6) * 0.9);
     if (k <= 0.02) continue;
     const fl = f.reduced ? 1 : 0.82 + 0.12 * Math.sin(now * (2.1 + (w.v & 7) * 0.4) + w.v) + 0.06 * Math.sin(now * 7.3 + w.v * 3);
-    ctx.globalAlpha = s.appear * k * fl * (on === 'perch' ? 0.5 : 0.22);
-    ctx.drawImage(s.glowSprite, 6, 6, 20, 20, Math.round(w.x + d.x) - 10, Math.round(w.y + d.y) - 10, 20, 20);
+    ctx.globalAlpha = s.appear * k * fl * 0.22;
+    ctx.drawImage(s.glowSprite, 6, 6, 20, 20, Math.round(w.x) - 10, Math.round(w.y) - 10, 20, 20);
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
 }
 
 /** Smoke from the chimneys, leaning with the wind. */
-function smoke(f: Frame, s: State, env: Env, d: { x: number; y: number }, now: number): void {
+function smoke(f: Frame, ctx: CanvasRenderingContext2D, s: State, env: Env, now: number): void {
   if (f.reduced) return;
-  const { ctx } = f;
   s.art.chimneys.forEach((ch, c) => {
     if (c % 3 === 2) return;
     for (let i = 0; i < 9; i++) {
       const age = (now * 0.12 + i / 9 + c * 0.37) % 1;
-      const x = ch.x + d.x + age * age * 34 * (env.wind * 0.8 + 0.35) + Math.sin(now * 0.7 + i * 2 + c) * age * 3;
-      const y = ch.y + d.y - age * 32, r = Math.round(1 + age * 3);
+      const x = ch.x + age * age * 34 * (env.wind * 0.8 + 0.35) + Math.sin(now * 0.7 + i * 2 + c) * age * 3;
+      const y = ch.y - age * 32, r = Math.round(1 + age * 3);
       ctx.globalAlpha = s.appear * (1 - age) * 0.3 * Math.min(1, age * 7);
       ctx.fillStyle = i & 1 ? s.look.smoke : s.look.smokeLit;
-      ctx.fillRect(Math.round(x) - r, Math.round(y) - (r >> 1), r * 2, Math.max(1, r));
-      if (r > 1) ctx.fillRect(Math.round(x) - (r >> 1), Math.round(y) - r, r, r * 2);
+      // Left between pixels: a puff this faint drifts softly instead of stepping.
+      ctx.fillRect(x - r, y - (r >> 1), r * 2, Math.max(1, r));
+      if (r > 1) ctx.fillRect(x - (r >> 1), y - r, r, r * 2);
     }
   });
   ctx.globalAlpha = 1;
 }
 
 /** The river: the sky's light sliding on it, and the ember's, until it freezes. */
-function river(f: Frame, s: State, env: Env, d: { x: number; y: number }, now: number, beat: number): void {
+function river(ctx: CanvasRenderingContext2D, s: State, env: Env, now: number, beat: number): void {
   if (s.look.frozen) return;
-  const { ctx } = f;
   const tick = Math.floor(now * 5);
   for (let j = 0; j < s.art.water.length; j++) {
     const r = s.art.water[j]!;
@@ -495,7 +533,7 @@ function river(f: Frame, s: State, env: Env, d: { x: number; y: number }, now: n
       const warm = h01(i, j, 331) < 0.4;
       ctx.globalAlpha = s.appear * (warm ? 0.55 * beat * (1 - 0.7 * env.light) : 0.4);
       ctx.fillStyle = warm ? '#ff9a48' : s.look.glitter;
-      ctx.fillRect(x + d.x, r.y + d.y, 2 + ((i + j) % 3), 1);
+      ctx.fillRect(x, r.y, 2 + ((i + j) % 3), 1);
     }
   }
   ctx.globalAlpha = 1;
@@ -508,9 +546,8 @@ export function turfAt(art: LandArt, f: Frame, x: number): number {
 }
 
 /** On the cliff: the wanderer and the fire, ribbons on the swords, fireflies, and the light a chosen menu stone throws. */
-function cliffLife(f: Frame, s: State, env: Env, d: { x: number; y: number }, now: number): void {
-  const { ctx } = f;
-  const at = (x: number) => ({ x: f.cliffX + x + d.x, y: turfAt(s.art, f, x) + d.y });
+function cliffLife(f: Frame, ctx: CanvasRenderingContext2D, s: State, env: Env, d: { x: number; y: number }, now: number): void {
+  const at = (x: number) => ({ x: f.cliffX + x, y: turfAt(s.art, f, x) });
   const hearth = at(f.hearthX), hero = at(f.heroX);
   ctx.save();
   ctx.translate(hearth.x, hearth.y - 1);
@@ -521,18 +558,18 @@ function cliffLife(f: Frame, s: State, env: Env, d: { x: number; y: number }, no
   if (f.lit.k > 0.01) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = s.appear * f.lit.k * 0.26;
-    ctx.drawImage(s.bloom, Math.round(f.lit.x) - 120, Math.round(f.lit.y) - 120);
+    // The menu does not lean with the cliff, so neither does its light.
+    ctx.drawImage(s.bloom, Math.round(f.lit.x - d.x) - 120, Math.round(f.lit.y - d.y) - 120);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   }
-  fireflies(f, s, now, d.x, d.y);
 }
 
 /** Fireflies over the cliff and the valley on summer nights. */
-function fireflies(f: Frame, s: State, now: number, dx: number, dy: number): void {
+function fireflies(f: Frame, s: State, now: number, d: { x: number; y: number }): void {
   const a = s.look.summerNight;
   if (a < 0.03 || f.reduced) return;
-  const { ctx } = f;
+  const ctx = f.air;
   ctx.fillStyle = s.look.fly;
   for (let i = 0; i < 40; i++) {
     const bx = f.viewL + h01(i, 1, 5) * (f.viewR - f.viewL), by = 278 + h01(i, 2, 5) * 80;
@@ -541,7 +578,7 @@ function fireflies(f: Frame, s: State, now: number, dx: number, dy: number): voi
     const blink = Math.max(0, Math.sin(now * (0.8 + h01(i, 5, 5)) + i * 1.7));
     if (blink < 0.05) continue;
     ctx.globalAlpha = s.appear * a * blink;
-    ctx.fillRect(Math.round(x + dx * 0.8), Math.round(y + dy), 1, 1);
+    ctx.fillRect(f.snap(x + d.x * 0.8), f.snap(y + d.y), 1, 1);
   }
   ctx.globalAlpha = 1;
 }
@@ -572,7 +609,8 @@ function placeholder(f: Frame, env: Env): void {
   };
   const L = lightAt(env);
   const tone = (k: number): string => css([L.haze[0] + (L.dark[0] - L.haze[0]) * k, L.haze[1] + (L.dark[1] - L.haze[1]) * k, L.haze[2] + (L.dark[2] - L.haze[2]) * k]);
-  const { ctx } = f;
+  const ctx = f.planes.open('base');
+  if (!ctx) return;
   ctx.fillStyle = tone(0.22);
   ctx.fill(shapes.far);
   ctx.fillStyle = tone(0.46);
