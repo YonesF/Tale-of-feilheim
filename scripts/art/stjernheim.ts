@@ -3,6 +3,8 @@
  * Palette: indigo #0b0a24, violet #3b2a6b, cyan #6fe3ff, rose #ff8fc7, brass #e8b45a, ivory #fff4d0.
  */
 import { bayer, fbm, hex, mix, Pixmap, rng, valueNoise, withAlpha, type Color } from '../lib/pixmap.ts';
+import { orrery } from './scenery/orrery.ts';
+import { starCity, starCrystals, starShelves } from './scenery/starcity.ts';
 
 const T = 16;
 const INK = hex('0b0a24');
@@ -208,23 +210,6 @@ function halo(p: Pixmap, x: number, y: number, r: number, c: Color, k: number): 
     }
 }
 
-/** A domed tower with a slit for its telescope. */
-function observatory(p: Pixmap, x: number, base: number, w: number, h: number, c: Color, lit: Color, window: Color): void {
-  p.rect(x - w, base - h, w * 2, h, c);
-  p.rect(x - w - 2, base - h - 2, w * 2 + 4, 3, c);
-  for (let j = 0; j <= w; j++) {
-    const half = Math.round(Math.sqrt(w * w - j * j));
-    p.hline(x - half, x + half - 1, base - h - 2 - j, c);
-    p.set(x - half, base - h - 2 - j, lit);
-    p.set(x - half + 1, base - h - 2 - j, lit);
-  }
-  p.vline(x - w, base - h, base, lit);
-  p.line(x + 1, base - h - 3, x + Math.round(w * 0.6), base - h - w, window);
-  p.line(x + 3, base - h - Math.round(w * 0.5), x + w + 6, base - h - w - 8, lit);
-  p.vline(x, base - h - w - 8, base - h - w - 2, c);
-  for (let yy = base - h + 5; yy < base - 4; yy += 9) for (let i = -1; i <= 1; i++) if ((yy * 7 + i * 5 + x) % 3) p.rect(x + i * Math.round(w * 0.5), yy, 1, 3, window);
-}
-
 export const LAYER = { w: 640, h: 300 };
 /**
  * Backdrop sheet, LAYER.h tall bands: 0 the still sky, 1 far observatories, 2 near observatories and arches,
@@ -296,42 +281,9 @@ export function paintStarSky(): Pixmap {
     }
   for (let i = 0; i < 12; i++) p.rect(mx - 4 + Math.floor(rand() * 34), my - 20 + Math.floor(rand() * 44), 1 + Math.floor(rand() * 2), 1 + Math.floor(rand() * 2), withAlpha(IVORY, 200));
 
-  // 1 and 2: observatories on drifting rock.
-  const isle = (q: Pixmap, x: number, y: number, w: number, c: Color, lit: Color) => {
-    for (let i = -w; i <= w; i++) {
-      const d = Math.round((1 - (i / w) ** 2) * w * 0.8 * (0.6 + 0.6 * fbm(n, (x + i) / 7, 3, 3)));
-      q.vline(x + i, y, y + d, c);
-      q.set(x + i, y, lit);
-    }
-  };
-  const fc = hex('4a3a80');
-  const fl = hex('8a6cb8');
-  const far = new Pixmap(W, H);
-  for (const [x, y, w, h] of [[70, 214, 34, 30], [214, 196, 26, 38], [352, 222, 40, 24], [498, 204, 30, 42], [592, 230, 22, 18]] as const) {
-    isle(far, x, y, w, fc, fl);
-    observatory(far, x - Math.round(w * 0.2), y, Math.round(w * 0.36), h, fc, fl, hex('ffd27a'));
-    observatory(far, x + Math.round(w * 0.55), y, Math.round(w * 0.18), Math.round(h * 0.5), fc, fl, hex('ffd27a'));
-  }
-  p.blit(far, 0, H);
-  const near = new Pixmap(W, H);
-  const nc = hex('241c50');
-  const nl = hex('54459a');
-  for (const [x, y, w, h] of [[130, 238, 62, 70], [420, 246, 74, 56]] as const) {
-    isle(near, x, y, w, nc, nl);
-    observatory(near, x, y, Math.round(w * 0.34), h, nc, nl, hex('ffb45a'));
-    observatory(near, x - Math.round(w * 0.62), y, 9, Math.round(h * 0.46), nc, nl, hex('ffb45a'));
-    observatory(near, x + Math.round(w * 0.6), y, 11, Math.round(h * 0.6), nc, nl, hex('ffb45a'));
-  }
-  // A broken viaduct between them.
-  for (let i = 0; i < 7; i++) {
-    const x = 196 + i * 22;
-    if (i === 3) continue;
-    near.rect(x, 206, 22, 5, nc);
-    near.hline(x, x + 21, 206, nl);
-    near.rect(x, 211, 4, 30 - Math.abs(i - 3) * 3, nc);
-    for (let k = 0; k < 7; k++) near.rect(x + 4 + k, 211 + k, 1, 1, nc);
-  }
-  p.blit(near, 0, H * 2);
+  // 1 and 2: observatories on drifting rock, and a broken bridge between the nearer ones (carved, T-170).
+  p.blit(starCity(false), 0, H);
+  p.blit(starCity(true), 0, H * 2);
 
   // 3: the sea of cloud.
   for (let layer = 0; layer < 3; layer++) {
@@ -360,80 +312,13 @@ export function paintStarSky(): Pixmap {
     p.set(x, H * 4 + y, withAlpha(c, 190));
     if (rand() < 0.3) halo(p, x, H * 4 + Math.min(H - 12, Math.max(12, y)), 11, c, 70);
   }
-  const shard = (x: number, y: number, h: number, lean: number, dir: number, rose: boolean) => {
-    const r = (rose ? ['3a1a4a', '7a3470', 'd9629f', 'ffc0e0'] : ['0e2848', '1f5179', '3fa7d0', 'c0f6ff']).map((c) => hex(c, 235));
-    for (let j = 0; j < h; j++) {
-      const half = Math.max(0.6, h * 0.17 * (j < h * 0.75 ? 1 - (j / h) * 0.25 : ((h - j) / (h * 0.25)) * 0.8));
-      const cx = x + (lean * j) / h;
-      for (let i = Math.round(cx - half); i <= cx + half; i++) {
-        const u = (i - cx) / half;
-        p.set(((i % W) + W) % W, H * 5 + y - dir * j, r[u < -0.55 ? 2 : u < -0.1 ? 1 : u < 0.1 ? 2 : 0]!);
-      }
-      if (j > 3) p.set(((Math.round(cx - half) % W) + W) % W, H * 5 + y - dir * j, r[3]!);
-    }
-  };
-  for (let i = 0; i < 26; i++) {
-    const x = Math.floor((i + rand() * 0.7) * (W / 26));
-    for (let k = 0; k < 3; k++) shard(x + k * 7 - 7, H - 1, 22 + rand() * 62 * (k === 1 ? 1 : 0.6), (k - 1) * 14 + rand() * 6, 1, rand() < 0.28);
-    if (i % 2) for (let k = 0; k < 2; k++) shard(x + k * 8, 0, 16 + rand() * 40, (k - 0.5) * 14, -1, rand() < 0.2);
-  }
+  p.blit(starCrystals(), 0, H * 5);
 
   // 6: the archive's shelves, floor to floor.
-  const spine = ['3d2450', '2a2f5c', '54304a', '5a3a2c', '243a5a', '6b3f5a'].map((c) => hex(c));
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) p.put(x, H * 6 + y, mix(hex('130b1f'), hex('20122f'), bayer(x, y) < 0.5 ? 0.3 : 0.6));
-  for (let bay = 0; bay < 8; bay++) {
-    const x0 = bay * 80;
-    for (let y = 8; y < H - 22; y += 24) {
-      for (let x = x0 + 12; x < x0 + 74; ) {
-        const w = 2 + Math.floor(rand() * 3);
-        const h = 12 + Math.floor(rand() * 7);
-        if (rand() < 0.13) {
-          x += w + 3;
-          continue;
-        }
-        const c = spine[Math.floor(rand() * 6)]!;
-        p.rect(x, H * 6 + y + 20 - h, w, h, c);
-        p.vline(x, H * 6 + y + 20 - h, H * 6 + y + 19, mix(c, hex('a07ac0'), 0.35));
-        if (rand() < 0.4) p.hline(x, x + w - 1, H * 6 + y + 24 - h, BRASS[2]!);
-        x += w + 1;
-      }
-      p.rect(x0 + 10, H * 6 + y + 20, 66, 3, hex('3a2438'));
-      p.hline(x0 + 10, x0 + 75, H * 6 + y + 20, hex('6b4436'));
-    }
-    p.rect(x0, H * 6, 10, H, hex('2a1a34'));
-    p.vline(x0 + 1, H * 6, H * 7 - 1, hex('5a3c50'));
-    p.vline(x0 + 8, H * 6, H * 7 - 1, INK);
-    for (let y = 30; y < H; y += 96) {
-      halo(p, x0 + 5, H * 6 + y, 26, hex('ffb45a'), 120);
-      p.rect(x0 + 3, H * 6 + y - 3, 4, 6, BRASS[4]!);
-    }
-  }
+  p.blit(starShelves(), 0, H * 6);
 
   // 7: the dome's ribs and its great stopped dial. Open between the ribs, so the sky shows.
-  const dome = new Pixmap(W, H);
-  const [cx, cy] = [W / 2, 150];
-  for (const [r, c, w] of [[128, 1, 3], [124, 3, 1], [104, 1, 1], [78, 2, 2]] as const)
-    for (let i = 0; i < 2600; i++) {
-      const a = (i / 2600) * Math.PI * 2;
-      for (let k = 0; k < w; k++) dome.set(cx + Math.cos(a) * (r + k), cy + Math.sin(a) * (r + k), BRASS[c]!);
-    }
-  for (let i = 0; i < 60; i++) {
-    const a = (i / 60) * Math.PI * 2;
-    const r0 = i % 5 ? 119 : 109;
-    dome.line(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0, cx + Math.cos(a) * 124, cy + Math.sin(a) * 124, BRASS[i % 5 ? 2 : 4]!);
-  }
-  for (const a of [0.5, 2.1, 3.9, 5.2]) {
-    dome.disc(cx + Math.cos(a) * 104, cy + Math.sin(a) * 104, 6, hex('3b2a6b'));
-    dome.disc(cx + Math.cos(a) * 104 - 1, cy + Math.sin(a) * 104 - 1, 4, hex('9a68cf'));
-  }
-  for (let x = 0; x < W; x += 160)
-    for (let y = 0; y < H; y++) {
-      const bend = Math.round(Math.sin((y / H) * Math.PI * 0.5) * -18);
-      dome.rect(x + 22 + bend, y, 7, 1, hex('2b2544'));
-      dome.set(x + 22 + bend, y, hex('d6bca0'));
-      dome.set(x + 28 + bend, y, INK);
-      if (y % 24 < 3) dome.rect(x + 20 + bend, y, 11, 1, BRASS[2]!);
-    }
+  const dome = orrery(W, H);
   p.blit(dome, 0, H * 7);
   return p;
 }
