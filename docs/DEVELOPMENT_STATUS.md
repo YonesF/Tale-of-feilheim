@@ -3,14 +3,20 @@
 The live state of the project. Update it at the end of every session that changes something. The dated audit of the
 starting point is [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 
-**Last updated: 2026-12-22**
+**Last updated: 2026-12-23**
 
 ## Where we are
 
 | Item | State |
 | --- | --- |
 | Current phase | **Phase 1 (M1, Core foundation) in progress.** T-001, T-015, T-002–T-012, T-013, T-016, T-018, T-019, T-020, T-023–T-056, T-059, T-061, T-063, T-065, T-075, T-076, T-077, T-082 and T-083 done (TD-001/TD-006/TD-018/TD-019/TD-021/TD-022/TD-031/TD-036 paid, BUG-001, BUG-002, BUG-003 and BUG-005 fixed, D-014, D-034, D-035 and D-036 implemented), and all nine M1 acceptance criteria are met; M1's P2 clean-ups are done, and the two P3 tasks left (T-014, T-017) wait on the owner. The open-world direction is approved (D-043–D-045), and M2's first stage has begun: T-053, the vertical camera, T-054, the chunked tile world, T-055, digging and placing in the Old Well, T-056, Save v2, T-063, crafting v2, and T-059, the world painter, are done. The owner chose on 2026-12-12 to grow the Old Well into the Undercroft, about 512 × 192 tiles, with the world painter (D-051), built in T-059, and approved an item catalogue of tiers × families with icons painted by code (D-050), built as data and art in T-065 |
-| Last change | T-167 [The Vigil](features/T-167-the-vigil.md) (D-138): the main menu made anew, with the same components. `npm test` 1002/1002, smoke 16/16, type check and build. Not yet seen on a real phone. |
+| Last change | T-173 [The living, second pass](features/T-173-the-living-second-pass.md) (D-142): materials, the monsters that had kept their old art, in-between frames and every effect but the banes; numbers, timing, hit boxes and collision untouched. Unit tests 1025/1025, smoke 16/16, type check and build; the bosses' arts within budget at 4× CPU. Not yet seen in the installed game or on a phone. |
+| Before T-173 | T-172 [The living](features/T-172-the-living.md) (D-141): every character, foe, boss, townsperson and animal redrawn; numbers, timing, hit boxes and collision untouched. Unit tests 1023/1023, smoke 16/16, type check and build; the benchmark's scenes within budget at 4× CPU. Not yet seen in the installed game or on a phone. |
+| Before T-172 | T-171 [The carved world, second pass](features/T-170-carved-world.md#5-the-second-pass-t-171-d-140) (D-140): the weakest places drawn anew, with light, small life and a city or growth of its own for each vigil and land; gameplay, levels and collision untouched. Unit tests 1021/1021, smoke 16/16, type check and build; the benchmark's scenes within budget at 4× CPU. Not yet seen in the installed game or on a phone. |
+| Before T-171 | T-170 [The carved world](features/T-170-carved-world.md) (D-139): every environment repainted, with gameplay, levels and collision untouched. `npm test` 1016/1016, smoke 16/16, type check and build; every scene within the performance budgets at 4× CPU. Not yet seen in the installed game or on a phone. |
+| Before T-170 | T-169 [The Guardian's hands](features/T-167-the-vigil.md#his-hands-t-169): gauntlets in proportion to his helm, and no tower on his shoulder. `npm test` 1006/1006, smoke 16/16, type check and build. |
+| Before T-169 | T-168 [The main menu glides](features/T-167-the-vigil.md#motion-t-168): smooth clouds, sun, moon and pointer, and nothing floats on the Guardian's shoulders. `npm test` 1006/1006, smoke 16/16, type check and build. |
+| Before T-168 | T-167 [The Vigil](features/T-167-the-vigil.md) (D-138): the main menu made anew, with the same components. `npm test` 1002/1002, smoke 16/16, type check and build. Not yet seen on a real phone. |
 | Before T-167 | T-165 [The bosses' banes](features/T-165-boss-banes.md) (D-137): a new attack of its own for each of the 25 bosses, made from scratch with PixelFX. `npm test` 969/969, smoke 16/16, online smoke 12/12, build. `npm run measure` fails before and after it (its baseline is from 2026-12-17); with it the Guardian's measured fight changes too, since he has one more art. Not yet fought by a person; its sounds not yet listened to. |
 | Before T-165 | T-164 Releases move to a public repository of their own (D-136). The workflow change has not run on GitHub yet. |
 | Before T-164 | T-163 [The fall of a champion](features/T-146-colosseum.md): a death of its own for each of the 25, the braziers flare and the crowd roars. Sound not yet listened to. |
