@@ -1,5 +1,5 @@
 /** A foreground bough in the top right corner. Cache each season at native resolution. */
-import { SEASONS, type Env, type SeasonId } from './types.ts';
+import { SEASONS, type Env, type Frame, type SeasonId } from './types.ts';
 import { h01 } from './land-util.ts';
 
 const leaves = {
@@ -61,9 +61,17 @@ function paint(season: SeasonId): HTMLCanvasElement {
   return c;
 }
 
-export function drawBough(g: CanvasRenderingContext2D, env: Env, width: number): void {
+let shown = '';
+export function drawBough(f: Frame, env: Env): void {
+  if (f.tall) { f.planes.hide('bough'); shown = ''; return; }
+  // Painted again only when the season or the light has moved enough to see.
+  const key = [f.planes.version, ...SEASONS.map((id) => Math.round(env.weights[id] * (.78 + env.light * .22) * 100))].join();
+  if (key === shown) return;
+  shown = key;
+  const g = f.planes.open('bough', f.viewR - 148, f.viewT, f.viewR, f.viewT + 60, 0);
+  if (!g) return;
   g.save();
-  g.translate(width, 0);
+  g.translate(f.viewR, f.viewT);
   g.scale(-1, 1);
   for (const id of SEASONS) {
     if (!env.weights[id]) continue;
