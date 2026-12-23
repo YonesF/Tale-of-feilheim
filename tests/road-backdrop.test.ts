@@ -147,8 +147,12 @@ test('the citadel grows nearer along the Hollow Crown', () => {
 test('drawing: a few tiles per frame, an LRU of CACHE_MAX, then only drawImage', () => {
   let made = 0;
   let draws = 0;
+  let skies = 0;
   const fakeCtx = {
-    createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    createImageData: (w: number, h: number) => {
+      if (w === 384) skies++;
+      return { data: new Uint8ClampedArray(w * h * 4) };
+    },
     putImageData: () => {},
   };
   const g = globalThis as unknown as { document?: unknown };
@@ -170,14 +174,24 @@ test('drawing: a few tiles per frame, an LRU of CACHE_MAX, then only drawImage',
     const frame = (camX: number) => drawRoadBackdrop(ctx, { camX, groundY: 150, viewW: 384, viewH: 216, time: 1, biomeAt, tile: 16, reduced: true });
     frame(0);
     assert.ok(made <= 3, 'at most three tiles built in one frame');
-    for (let i = 0; i < 10; i++) frame(0);
+    // The neighbours come a slice to a frame, so it takes a second or two before all of them stand ready.
+    for (let i = 0; i < 120; i++) frame(0);
     const settled = made;
     draws = 0;
     frame(0);
     assert.equal(made, settled, 'a still camera builds nothing');
     assert.ok(draws >= 4 && draws <= 12, `draws ${draws}`);
+    // Walking into the next land, its sky stands ready before the first of it shows: none is painted whole on the border.
+    clearRoadBackdrop();
+    const border = STARTS[1][1];
+    const mid = (x: number) => (x + 192) / 16;
+    let x = (border - 45) * 16;
+    for (; biomeMix(mid(x), biomeAt).t === 0; x += 2.4) frame(x);
+    const ready = skies;
+    for (; mid(x) < border + 1; x += 2.4) frame(x);
+    assert.equal(skies, ready, 'the next sky was painted ahead');
     // A long walk keeps the cache bounded and keeps painting new ground.
-    for (let x = 0; x < 5000 * 16; x += 400) frame(x);
+    for (let far = 0; far < 5000 * 16; far += 400) frame(far);
     assert.ok(made > settled + 20);
   } finally {
     clearRoadBackdrop();
