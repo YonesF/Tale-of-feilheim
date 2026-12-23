@@ -9,12 +9,14 @@ import { chases, footfall, gaitOf, runFrame, tread } from './sprint.ts';
 import type { FoeRegistryEntry } from './registry.ts';
 import type { Light, World } from './types.ts';
 
+/** A cell on both sheets, and the row of it that lies on the ground's first row (scripts/art/dreads.ts). */
+const W=168,H=136,FEET=130;
 let sheet:HTMLImageElement, runs:HTMLImageElement;
 export function setDreadArt(image: HTMLImageElement, running: HTMLImageElement) { sheet=image; runs=running; }
 
 export class Dread extends RoadBoss {
   readonly kind:DreadKind;
-  protected readonly barHeight=83;
+  protected get barHeight() { return this.kind==='hart'?112:this.kind==='rime'?92:this.kind==='maw'?80:108; }
   /** How many arts have come one upon another. */
   private chained=0;
   private duration=0;
@@ -158,11 +160,11 @@ export class Dread extends RoadBoss {
       g.save();
       g.translate(0,-42);
       g.rotate(this.flight.pitch);
-      g.drawImage(runs,wingFrame(this.flight)*112,FLIGHT[this.flight.kind].row*88,112,88,-56,-42,112,88);
+      g.drawImage(runs,wingFrame(this.flight)*W,FLIGHT[this.flight.kind].row*H,W,H,-W/2,42-FEET,W,H);
       g.restore();
     }
-    else if(running) g.drawImage(runs,runFrame(gait,this.ran)*112,gait.row*88,112,88,-56,-84,112,88);
-    else g.drawImage(sheet,frame*112,d.row*88,112,88,-56,-84,112,88);
+    else if(running) g.drawImage(runs,runFrame(gait,this.ran)*W,gait.row*H,W,H,-W/2,-FEET,W,H);
+    else g.drawImage(sheet,frame*W,d.row*H,W,H,-W/2,-FEET,W,H);
     if(this.phase2&&!this.dead) {
       g.fillStyle=d.color;
       for(let j=0;j<9;j++) g.fillRect(Math.round(Math.sin(j*13+this.step)*26),-Math.floor((j*37+time*24)%62),1,3);
