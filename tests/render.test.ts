@@ -895,7 +895,7 @@ test('gating covers prompt, wound sting sources, defeat haze/Aldric eyes, flash 
   const rig = makeRig();
   rig.state.area = makeArea(['....', '####'], { id: 'kingdom', theme: 'kingdom', outdoor: true });
 
-  // Prompt: door uses y - 42, non-door uses y - h - 6; bob = round(sin(t * 5) * 1.5); touch picks prompt.0; uiBusy hides it.
+  // Prompt: door uses y - 42, non-door uses y - h - 6 but at least y - 38, over the wanderer's helm (T-172); bob = round(sin(t * 5) * 1.5); touch picks prompt.0; uiBusy hides it.
   const door = makeEnt({ kind: 'door', x: 100, y: 192, h: 30 });
   const sign = makeEnt({ kind: 'sign', x: 100, y: 192, h: 20 });
   rig.state.cam = { x: 10, y: 20 };
@@ -917,7 +917,7 @@ test('gating covers prompt, wound sting sources, defeat haze/Aldric eyes, flash 
   rig.clearLogs();
   rig.view.render(1);
   const signPrompt = rig.draws.find((d) => d.key === 'prompt.0');
-  assert.deepEqual(signPrompt?.args.slice(0, 2), [100 - 4 - 10, 192 - 20 - 6 - 9 + bob - 20]);
+  assert.deepEqual(signPrompt?.args.slice(0, 2), [100 - 4 - 10, 192 - 38 - 9 + bob - 20]);
 
   rig.state.uiBusy = true;
   rig.clearLogs();
@@ -1592,7 +1592,7 @@ test('prompt bob uses sin(t * 5) * 1.5 (rounds to 0 at t 0.6 where t * 4 would g
   rig.clearLogs();
   rig.view.render(1);
   const prompt = rig.draws.find((d) => d.key === 'prompt.1');
-  assert.deepEqual(prompt?.args.slice(0, 2), [100 - 4 - 10, 192 - 20 - 6 - 9 + 0 - 20]);
+  assert.deepEqual(prompt?.args.slice(0, 2), [100 - 4 - 10, 192 - 38 - 9 + 0 - 20]);
 });
 
 test('a gamepad used last shows its Y button where the keycap would be, also over touch (T-010)', () => {
@@ -1606,7 +1606,7 @@ test('a gamepad used last shows its Y button where the keycap would be, also ove
   rig.state.usingPad = true;
   rig.clearLogs();
   rig.view.render(1);
-  assert.ok(rig.events.includes(`ctx.drawImage(pad-prompt.png,${100 - 4 - 10},${192 - 20 - 6 - 9 + 0 - 20})`), 'the Y button at the keycap position');
+  assert.ok(rig.events.includes(`ctx.drawImage(pad-prompt.png,${100 - 4 - 10},${192 - 38 - 9 + 0 - 20})`), 'the Y button at the keycap position');
   assert.equal(rig.draws.some((d) => d.key.startsWith('prompt.')), false, 'no keycap from the atlas');
 
   rig.state.uiBusy = true;
@@ -1807,8 +1807,9 @@ test('drawEnt() pins each animated entity\'s rate, phase, frame count and offset
       'prop.portal.0@50,101×3',
     ],
     'npc': [
-      'npc.elder.0@50,100<×4', 'npc.elder.1@50,100<×13', 'npc.elder.0@50,100<×12', 'npc.elder.1@50,100<×13',
-      'npc.elder.0@50,100<×7',
+      'npc.elder.0@50,100<×2', 'npc.elder.1@50,100<×7', 'npc.elder.2@50,100<×6', 'npc.elder.3@50,100<×6',
+      'npc.elder.0@50,100<×6', 'npc.elder.1@50,100<×7', 'npc.elder.2@50,100<×6', 'npc.elder.3@50,100<×6',
+      'npc.elder.0@50,100<×3',
     ],
     'crow': [
       'prop.crow.0@50,100×13', 'prop.crow.1@50,100×12', 'prop.crow.0@50,100×13', 'prop.crow.1@50,100×11',
