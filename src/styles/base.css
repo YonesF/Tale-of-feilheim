@@ -633,187 +633,217 @@ button {
 }
 
 /* ── Title screen ─────────────────────────────────────────────────────── */
+/* Everything on the title is laid out in --dot, the scene's own pixel: src/title-scene/scene.ts sets it to a whole
+   number of device pixels and names the screen's shape in data-fit (wide, short, side, tall). The values here
+   stand in until then, and where scripts fail. The stones' sizes are those of scripts/art/title-menu.ts. */
 .title-screen {
+  --dot: max(1px, 100cqh / 360);
   position: fixed;
   inset: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: safe center;
-  overflow: auto;
+  align-items: flex-start;
+  justify-content: space-between;
+  overflow: hidden auto;
   isolation: isolate;
-  padding: 2cqh 45% 2cqh 0;
-  gap: clamp(12px, 5cqh, 60px);
+  padding: calc(4 * var(--dot)) 0 calc(24 * var(--dot)) calc(14 * var(--dot) + max(0px, (100cqw - 640 * var(--dot)) * .14));
   background: #070711;
-  text-align: center;
+  image-rendering: pixelated;
 }
-.title-screen[hidden], .title-menu [hidden] { display: none; }
+.title-screen[hidden], .title-menu .btn[hidden], .title-save[hidden] { display: none; }
 .title-scene {
   position: absolute;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  background: var(--art-title) 70% 50% / cover no-repeat;
-  image-rendering: pixelated;
-}
-.title-scene i {
-  position: absolute;
-  top: 85%;
-  left: 58%;
-  width: 3px;
-  height: 4px;
-  background: #ffd780;
-  box-shadow: 5cqw -10cqh #f95, 17cqw 4cqh #e54, 23cqw -9cqh #fe9,
-    -11cqw -3cqh #e64, 32cqw 6cqh #fa6, -15cqw -28cqh #c43, 9cqw -26cqh #f86;
-  animation: title-embers 8s steps(58) infinite;
-}
-.title-scene i:nth-child(2) { left: 51%; animation-delay: -3s; animation-duration: 11s; }
-.title-scene i:nth-child(3) { left: 69%; animation-delay: -5s; animation-duration: 7s; }
-@media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion='full']) .title-scene i { display: none; }
-}
-:root[data-motion='reduce'] .title-scene i { display: none; }
-@keyframes title-embers {
-  0%,100% { opacity: 0; }
-  35% { opacity: 1; }
-  65% { opacity: .5; }
-  to { transform: translate(-8cqw, -40cqh); }
+  background: var(--art-title) 74% 100% / cover no-repeat;
 }
 
 .title-name {
-  width: min(45cqw, 80cqh);
+  position: relative;
   flex: none;
+  width: calc(287 * var(--dot));
+  height: calc(94 * var(--dot));
   margin: 0;
-  color: #edc586;
-  filter: drop-shadow(0 5px 0 #06050c);
-  font: 400 clamp(19px, 4.5cqh, 54px)/1 var(--font-display);
+  background: var(--art-wordmark) 0 0 / 100% 100% no-repeat;
 }
-.title-name span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4%;
-  margin-bottom: 1.2cqh;
-  white-space: nowrap;
-  text-indent: .32em;
-  letter-spacing: .32em;
-  text-transform: uppercase;
-}
-.title-name span::before, .title-name span::after {
-  content: '';
-  width: 24%;
-  height: 10px;
-  background: linear-gradient(90deg, transparent, #eda659);
-  clip-path: polygon(0 40%, 90% 40%, 94% 0, 100% 50%, 94% 100%, 90% 60%, 0 60%);
-}
-.title-name span::after { transform: scaleX(-1); }
-.title-name strong {
-  display: block;
-  aspect-ratio: 183/44;
-  background: var(--art-wordmark) center / contain no-repeat;
+.title-name > * {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
   color: transparent;
-  image-rendering: pixelated;
+  font: 400 calc(18 * var(--dot))/1 var(--font-display);
 }
+/* The ember in the sword's pommel beats with the Guardian's. */
+.title-name::after {
+  content: '';
+  position: absolute;
+  left: calc(142.5 * var(--dot));
+  top: calc(7.5 * var(--dot));
+  width: calc(44 * var(--dot));
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: radial-gradient(#ffd98a88, #ff8a3440 32%, transparent 68%);
+  mix-blend-mode: screen;
+  animation: title-ember 3.4s linear infinite;
+}
+@keyframes title-ember {
+  0%, 60%, 100% { opacity: .5; }
+  12% { opacity: 1; }
+  22% { opacity: .65; }
+  34% { opacity: .88; }
+}
+
+/* The oathstone: a capital, one course per item, a plinth in the turf. */
 .title-menu {
-  display: grid;
+  --stone: calc(188 * var(--dot));
+  position: relative;
+  display: flex;
+  flex-direction: column;
   flex: none;
-  justify-items: center;
-  gap: clamp(4px, .9cqh, 11px);
-  width: min(40cqw, 50cqh, 524px);
+  width: var(--stone);
+  margin-left: calc(49 * var(--dot));
+}
+.title-menu::before, .title-menu::after {
+  content: '';
+  flex: none;
+  align-self: center;
+  width: calc(200 * var(--dot));
+  height: calc(15 * var(--dot));
+  background: var(--art-menu-cap) 0 0 / 100% 100% no-repeat;
+}
+.title-menu::after {
+  width: calc(208 * var(--dot));
+  height: calc(16 * var(--dot));
+  background-image: var(--art-menu-base);
 }
 .title-menu .btn {
-  --plate: var(--art-menu-iron);
-  width: 94%;
-  min-height: clamp(44px, 7.2cqh, 80px);
-  padding: 0 0 .12em;
-  font: 400 clamp(22px, 3.8cqh, 42px)/1 var(--font-display);
-  letter-spacing: .025em;
-  color: #f1dfc6;
-  text-shadow: 0 3px #100911;
-  background: var(--plate) center / 100% 100% no-repeat;
-  image-rendering: pixelated;
-  clip-path: none;
-  border: 0;
-  filter: drop-shadow(0 3px 0 #08060bb3);
-  transition: transform 100ms steps(2), filter 120ms;
-}
-.title-menu .btn:where(:focus, :hover) {
-  --plate: var(--art-menu-lit);
-  color: #fff1bc;
-  filter: drop-shadow(0 2px #140910) drop-shadow(0 0 7px #fa873d77);
-  transform: translateY(-2px);
-}
-.title-menu [data-start] {
-  --plate: var(--art-menu-play);
+  --row: 1;
+  --state: 0;
+  --y: calc(-32 * var(--dot) - (var(--row) - 1) * 24 * var(--dot));
+  position: relative;
+  display: block;
+  flex: none;
   width: 100%;
-  min-height: clamp(54px, 9cqh, 98px);
-  margin-bottom: .6cqh;
-  font-size: clamp(28px, 5cqh, 55px);
-  color: #fff4c6;
+  height: calc(24 * var(--dot));
+  min-height: 0;
+  padding: 0 0 0 calc(38 * var(--dot));
+  border: 0;
+  clip-path: none;
+  background: var(--art-menu-stones) calc(var(--state) * -188 * var(--dot)) var(--y) / calc(564 * var(--dot)) auto no-repeat;
+  color: #d8c4a8;
+  /* One pixel of Jersey 10 is one of the scene's. */
+  font: 400 calc(56 / 3 * var(--dot))/calc(23 * var(--dot)) var(--font-display);
+  letter-spacing: 0;
+  text-align: left;
+  white-space: nowrap;
+  text-shadow: 0 var(--dot) #07060c, 0 calc(2 * var(--dot)) #07060c;
+  filter: none;
+  transition: none;
 }
-.title-menu [data-start]:is(:hover,:focus) {
-  filter: brightness(1.13) drop-shadow(0 3px #230815) drop-shadow(0 0 10px #f5572666);
+.title-menu [data-title-online] { --row: 2; }
+.title-menu [data-title-settings] { --row: 3; }
+.title-menu [data-title-opening] { --row: 4; }
+.title-menu [data-title-credits] { --row: 5; }
+.title-menu [data-title-quit] { --row: 6; }
+.title-menu [data-start] {
+  --y: 0px;
+  height: calc(32 * var(--dot));
+  padding-left: calc(42 * var(--dot));
+  line-height: calc(31 * var(--dot));
+  color: #ffe7b0;
 }
-.title-menu .btn:active { transform: translateY(2px); filter: brightness(.94); }
-.title-menu .btn:focus { outline: none; }
-.title-menu .btn:focus::before,
-.title-menu .btn:focus::after {
-  content: "";
+.title-menu .btn:is(:hover, :focus) {
+  --state: 1;
+  color: #ffe08c;
+  text-shadow: 0 var(--dot) #3a0f12, 0 calc(2 * var(--dot)) #14060c, 0 0 calc(7 * var(--dot)) #ff7a2acc;
+}
+.title-menu [data-start]:is(:hover, :focus) { color: #fff6d2; }
+.title-menu .btn:active {
+  --state: 2;
+  padding-top: var(--dot);
+  color: #ffc46a;
+}
+.title-menu .btn:focus { outline: none; z-index: 1; }
+.title-menu .btn:focus::before {
+  content: '';
   position: absolute;
-  width: 10px;
-  height: 14px;
-  background: linear-gradient(#fff5c0 50%, #e79643 50%);
-  clip-path: polygon(0 0, 30% 0, 30% 15%, 60% 15%, 60% 30%, 80% 30%, 80% 43%, 100% 43%,
-    100% 57%, 80% 57%, 80% 70%, 60% 70%, 60% 85%, 30% 85%, 30% 100%, 0 100%);
+  top: 50%;
+  left: calc(-15 * var(--dot));
+  width: calc(17 * var(--dot));
+  height: calc(11 * var(--dot));
+  margin-top: calc(-5.5 * var(--dot));
+  background: var(--art-menu-mark) 0 0 / 100% 100% no-repeat;
   pointer-events: none;
+  animation: title-mark 1.2s steps(2, jump-none) infinite alternate;
 }
-.title-menu .btn:focus::before { left: -13px; }
-.title-menu .btn:focus::after { right: -13px; transform: scaleX(-1); }
-@media (prefers-reduced-motion: reduce) {
-  .title-menu .btn:is(:hover, :focus, :active) { transform: none; transition: none; }
-}
+@keyframes title-mark { to { transform: translateX(var(--dot)); } }
 .title-save {
-  font: 400 clamp(15px, 2.3cqh, 23px)/1.05 var(--font-body);
-  color: #edc586;
+  position: relative;
+  flex: none;
+  margin: 0;
+  padding: calc(3 * var(--dot)) calc(14 * var(--dot)) calc(4 * var(--dot));
+  background: var(--art-menu-line) 0 0 / 100% auto no-repeat;
+  color: #e6b878;
+  /* Pixel Operator, one of its pixels to one of the scene's. */
+  font: 400 calc(1000 / 71.25 * var(--dot))/calc(10 * var(--dot)) var(--font-body);
+  text-align: center;
   text-wrap: balance;
-  margin: 0 0 1cqh;
 }
-@container frame (max-aspect-ratio: 6/5) {
-  .title-screen { padding: 20cqh 0 1cqh; gap: 3cqh; }
-  .title-scene {
-    background: linear-gradient(transparent 15%, #070711d9 43%, #070711 65%),
-      var(--art-title) 84% 0 / auto 64% no-repeat;
-  }
-  .title-name { width: min(89cqw, 64cqh); }
-  .title-name span { font-size: min(7cqw, 4cqh); }
-  .title-menu { width: min(84cqw, 44cqh); }
+.title-save span { white-space: nowrap; }
+/* A notice in place of the journey's line can run to four lines: the stone then grows up under the logo's sword. */
+.title-screen:is(:not([data-fit]), [data-fit='wide']) .title-menu:has(.title-save:not([hidden])):not(:has(.title-save span)) { margin-top: calc(-17 * var(--dot)); }
+.title-save::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(4 * var(--dot));
+  background: var(--art-menu-line) 0 100% / 100% auto no-repeat;
 }
-@container frame (max-height: 580px) {
-  .title-screen { gap: 2cqh; padding-block: 1cqh; }
-  .title-name { width: min(45cqw, 74cqh); }
-  .title-menu { gap: 0; width: min(47cqw, 310px); }
-  .title-menu .btn { min-height: 40px; font-size: 22px; }
-  .title-menu [data-start] { min-height: 44px; font-size: 26px; }
-  .title-save { margin: 0; }
+
+.title-screen[data-fit='short'] { padding-bottom: calc(14 * var(--dot)); }
+.title-screen:is([data-fit='short'], [data-fit='side'], [data-fit='tall']) .title-name {
+  width: calc(183 * var(--dot));
+  height: calc(61 * var(--dot));
+  background-image: var(--art-wordmark-small);
 }
-@container frame (max-width: 520px) and (max-height: 580px) {
-  .title-screen { padding-inline: 0; background: #070711; }
-  .title-scene { opacity: .4; }
-  .title-name, .title-menu { width: min(86cqw, 295px); }
+.title-screen:is([data-fit='short'], [data-fit='side'], [data-fit='tall']) .title-name::after {
+  left: calc(91.5 * var(--dot));
+  top: calc(5.5 * var(--dot));
+  width: calc(32 * var(--dot));
 }
-@container frame (max-height: 390px) {
-  .title-name span { font-size: 16px; margin-bottom: 2px; }
-  .title-menu { width: min(85cqw, max(245px, 53cqw), 310px); }
-  .title-name { width: min(42cqw, 56cqh); }
+.title-screen[data-fit='short'] .title-menu { margin-left: calc(2 * var(--dot)); }
+.title-screen[data-fit='short'] .title-menu::before,
+.title-screen[data-fit='side'] .title-menu::before { margin-top: calc(-6 * var(--dot)); }
+/* A phone on its side: the logo stands beside the stone. */
+.title-screen[data-fit='side'] {
+  flex-direction: row-reverse;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: calc(14 * var(--dot));
+  padding: calc(4 * var(--dot)) 0 0 calc(16 * var(--dot));
 }
-@container frame (min-aspect-ratio: 2/1) {
-  .title-scene { background: linear-gradient(90deg, #070711 calc(100% - 204cqh), transparent calc(100% - 165cqh)),
-    var(--art-title) right center / auto 115% no-repeat; }
-  .title-screen { padding-right: 50%; }
+.title-screen[data-fit='side'] .title-name { align-self: flex-start; }
+.title-screen[data-fit='side'] .title-menu { margin-left: 0; margin-top: auto; }
+/* Tall screens: the logo in the sky, the Guardian under it, the stone at the foot. */
+.title-screen[data-fit='tall'] {
+  align-items: center;
+  padding: calc(8 * var(--dot)) 0 calc(3 * var(--dot));
 }
+.title-screen[data-fit='tall'] .title-menu { margin-left: 0; }
+/* No room beside the stone for the blade: the lit course alone marks focus. */
+.title-screen[data-fit='tall'] .title-menu .btn:focus::before { content: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) :is(.title-name::after, .title-menu .btn:focus::before) { animation: none; }
+}
+:root[data-motion='reduce'] :is(.title-name::after, .title-menu .btn:focus::before) { animation: none; }
 @media (forced-colors: active) {
-  .title-name strong { background: none; color: CanvasText; aspect-ratio: auto; }
+  .title-name { width: auto; height: auto; background: none; }
+  .title-name::after { content: none; }
+  .title-name > * { position: static; color: CanvasText; }
+  .title-menu .btn { background: ButtonFace; color: ButtonText; text-shadow: none; }
   .title-menu .btn:focus { outline: 2px solid Highlight; }
 }
 /* Settings, Credits and the New game question open over the title in the game's panel frame (game.css). It
