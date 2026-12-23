@@ -7,7 +7,8 @@
  */
 import { drawKeeper } from '../world/keeper-art.ts';
 import { hallDoor, makeHall } from '../world/champion-art.ts';
-import { drawRoom } from '../world/room-art.ts';
+import { drawRoom, drawShop } from '../world/room-art.ts';
+import { Firelight, flutter, footShadow } from '../world/firelight.ts';
 import { drawHaven } from '../world/haven-art.ts';
 import { isHaven } from '../world/havens.ts';
 import { drawSkillCast } from '../world/cast-art.ts';
@@ -30,12 +31,16 @@ import type { Skyworks } from './skyworks.ts';
 import type { Foe } from '../combat/foes.ts';
 import type { Light } from '../combat/types.ts';
 import { backdropTint, drawRoadBackdrop } from '../world/road-backdrop.ts';
+import { drawVerge } from '../world/verge-art.ts';
 import { drawFarCap, drawFarProp } from '../world/far-art.ts';
 import { drawDelve, drawDelveDoor, stain } from '../world/delve-art.ts';
 import { isDelve } from '../data/delves.ts';
 import { landOf } from '../data/waystones.ts';
 import { drawWaystone } from '../world/waystone-art.ts';
 import { drawFall } from '../world/falls.ts';
+import { plateLights, ambience, beams, drawAir, drawCryptDeep, drawCryptWall, drawHouseWall, drawPlate, drawRuinWall, drawWicks, hasWall, layMass, lays, sheen, wicks, type ScenerySheets } from '../world/scenery.ts';
+import { drawDrips, drawFalling, drawFloorMist, drawGrass, drawHung } from '../world/life.ts';
+import { sheetOf, sunFixture, drawFixture, drawForeground, picture, fixture, takeTurns } from '../world/fixtures.ts';
 import { drawEntrance } from '../world/entrances.ts';
 import { drawGifts } from '../world/gifts.ts';
 import { drawTomatoes, type Volley } from '../world/tomatoes.ts';
@@ -103,6 +108,8 @@ export interface Images {
   riteFx: HTMLImageElement;
   /** Hollow Crypt's expanded foe & PixelFX sheets (world/crypt-art.ts). */
   crypt?: CryptSheets;
+  /** The realms' ground, masonry and great walls (T-170). Left out in tests of the older tiles, which then draw. */
+  scenery?: ScenerySheets;
   /** Stjernheim's own sheets (world/star-art.ts). */
   stars?: StarSheets;
   sky: HTMLImageElement;
@@ -210,6 +217,8 @@ export interface WorldRendererHost {
 const SKY_TOP = '#0a0b11';
 /** Decor whose extra frames are an animation rather than variants. */
 const ANIMATED = new Set(['prop.mushroom', 'prop.runestone', 'prop.candles', 'prop.tablet']);
+/** Places with dark shapes nearest the eye along the foot of the view (T-170). */
+const FOREGROUND = new Set(['kingdom']);
 /** How much of the crypt's darkness lifts along the edges you can stand on. */
 const RIM = 0.55;
 /** Open land (T-072): rows under the ground's top that stay fully lit, then rows over which the sky's light fades. */
@@ -334,13 +343,17 @@ export class WorldRenderer {
     this.hurtVignette = null;
   }
 
+  private readonly firelight = new Firelight();
   private hall?: ReturnType<typeof makeHall>;
+  /** Which cut each prop of this area wears (T-170). */
+  private turns: WeakMap<object, number> = new WeakMap();
 
   /** Readies the tile caches for the area just entered: its chunks are painted as they near the view (T-054). */
   buildCaches(): void {
     const a = this.host.area;
     if (!a) return;
-    this.hall = a.id === 'champions' ? makeHall(this.grid.save.progress.flags) : undefined;
+    this.hall = a.id === 'champions' ? makeHall(this.grid.save.progress.flags, this.img.scenery) : undefined;
+    this.turns = this.img.scenery ? takeTurns(this.host.ents) : new WeakMap();
     this.chunkArea = a;
     this.pending = null;
     this.tileChunks.reset(a.cols, a.rows);
@@ -545,10 +558,16 @@ export class WorldRenderer {
       return;
     }
 
+    const scenery = isAu ? undefined : this.img.scenery;
+    // Vesperfen keeps its painted wharves and Aurelheim its bridges; the ground under them is laid here too.
+    const part = isAu ? '#PMB=' : a.id === 'vesper' ? '#' : undefined;
+    if (this.img.scenery) layMass(g, this.img.scenery.mass, a, c0, r0, c1, r1, part);
+    if (this.img.scenery && a.id === 'vesper') return;
     // A tuft reaches 7 px into the row above its tile, and a drip hangs in the row below: paint one row more each way.
     for (let r = Math.max(0, r0 - 1); r < Math.min(a.rows, r1 + 1); r++)
       for (let c = c0; c < c1; c++) {
         const ch = tiles[r][c];
+        if (scenery ? lays(ch) : this.img.scenery && part?.includes(ch)) continue;
         if (ch in DIG_TILE || ch === 'w' || ch === 'p') {
           // The dig site (T-055): a material tile, then an edge on each side open to air.
           const dig = this.img.dig;
@@ -596,7 +615,14 @@ export class WorldRenderer {
           } else if (ch === 'P') put(g, open ? `au.cobble-${v}` : `au.wall-${q}`, x, y);
           else if (ch === 'M') put(g, open ? `au.marble-${v}` : `au.wall-${q}`, x, y);
           else if (ch === 'B') put(g, `au.wall-${q}`, x, y);
-          else if (ch === 'R') put(g, 'au.bridge', x, y);
+          else if (ch === 'R' && this.img.scenery) {
+            // A bridge is one piece of work from bank to bank; a tile shows its own part of it.
+            let start = c, end = c;
+            while (at(start - 1, r) === 'R') start--;
+            while (at(end + 1, r) === 'R') end++;
+            const p = picture(`au.bridge.${end - start + 1}`);
+            if (p) g.drawImage(this.img.scenery.sun, p[0] + (c - start) * T, p[1], T, T, x, y, T, T); else put(g, 'au.bridge', x, y);
+          } else if (ch === 'R') put(g, 'au.bridge', x, y);
           else if (ch === '=') put(g, 'au.ledge', x, y);
         } else if (a.theme === 'kingdom') {
           if (ch === '#') {
@@ -643,7 +669,15 @@ export class WorldRenderer {
     if (isAu) {
       // Supports: every one-way ledge stands on slender ivory posts down to the ground below,
       // so pergolas, balconies and court platforms read as built, not as floating planks.
+      const carved = this.img.scenery && picture('au.post.0');
       const post = (x: number, y0: number, y1: number) => {
+        if (carved) {
+          const [sx, sy, w, h] = carved, sheet = this.img.scenery!.sun;
+          for (let y = y0 + 6; y < y1 - 5; y += 28) { const n = Math.min(28, y1 - 5 - y); g.drawImage(sheet, sx, sy + 6, w, n, x - w / 2, y, w, n); }
+          g.drawImage(sheet, sx, sy, w, 6, x - w / 2, y0, w, 6);
+          g.drawImage(sheet, sx, sy + h - 5, w, 5, x - w / 2, y1 - 5, w, 5);
+          return;
+        }
         g.fillStyle = '#C6BFA9';
         g.fillRect(x - 2, y0, 4, y1 - y0);
         g.fillStyle = '#F5F1E3';
@@ -683,6 +717,7 @@ export class WorldRenderer {
 
       // Depth shading: masonry and earth darken one step per row below the walkable surface,
       // so the foundations read as mass instead of one flat, endlessly repeating sheet.
+      if (this.img.scenery) return;
       g.save();
       g.globalCompositeOperation = 'source-atop';
       for (let c = c0; c < c1; c++) {
@@ -700,7 +735,7 @@ export class WorldRenderer {
       }
       g.restore();
     }
-    if (isDelve(a.id)) stain(g, a.id, c0 * T, r0 * T, (c1 - c0) * T, (r1 - r0) * T);
+    if (isDelve(a.id) && !scenery) stain(g, a.id, c0 * T, r0 * T, (c1 - c0) * T, (r1 - r0) * T);
   }
 
   /** Draws the chunks of a layer that meet the view, painting first any that are missing or stale (T-054). */
@@ -760,7 +795,7 @@ export class WorldRenderer {
           started = true;
         });
       ahead('fore', this.tileChunks);
-      if (a.theme === 'crypt' && !isVigil(a.id) && !isDelve(a.id) && a.id !== 'colosseum') ahead('back', this.backChunks);
+      if (a.theme === 'crypt' && !isVigil(a.id) && !isDelve(a.id) && a.id !== 'colosseum' && !this.img.scenery) ahead('back', this.backChunks);
     }
     this.tileChunks.keepOnly(camX - CHUNK_KEEP, camY - CHUNK_KEEP, w + 2 * CHUNK_KEEP, h + 2 * CHUNK_KEEP, T);
     this.backChunks.keepOnly(camX - CHUNK_KEEP, camY - CHUNK_KEEP, w + 2 * CHUNK_KEEP, h + 2 * CHUNK_KEEP, T);
@@ -832,6 +867,7 @@ export class WorldRenderer {
     if (withMid && area?.id === 'wilds' && area.biomes) {
       const T = this.tileSize;
       drawRoadBackdrop(ctx, { camX, groundY: this.groundScreenY(camY), viewW: w, viewH: this.r.h, time: this.host.time, biomeAt: this.roadBiomeAt, tile: T, reduced: this.host.reduced });
+      if (this.img.scenery) drawVerge(ctx, this.img.scenery.lands, { camX, groundY: this.groundScreenY(camY), viewW: w, viewH: this.r.h, time: this.host.time, tile: T, biomeAt: this.roadBiomeAt, reduced: this.host.reduced });
       const tint = backdropTint(this.roadBiomeAt((camX + w / 2) / T));
       if (tint) {
         ctx.fillStyle = tint;
@@ -860,6 +896,8 @@ export class WorldRenderer {
     const { ctx, w, h } = this.r;
     ctx.fillStyle = '#08090d';
     ctx.fillRect(0, 0, w, h);
+    const scenery = this.img.scenery;
+    if (scenery) drawCryptDeep(ctx, scenery.deep, w, camX, camY);
     const sky = area.sky;
     if (sky) {
       // The moon through the fallen vault.
@@ -876,12 +914,16 @@ export class WorldRenderer {
         ctx.restore();
       }
     }
-    this.drawChunks('back', camX, camY);
+    if (scenery) {
+      drawCryptWall(ctx, scenery.crypt, w, h, camX, camY);
+      drawWicks(ctx, w, camX, camY, this.host.reduced ? 0 : this.host.time);
+    } else this.drawChunks('back', camX, camY);
   }
 
   /** The dig site's far dark (T-055): packed earth behind the caves, with roots and stones slipping by slowly. */
   drawCaveBackdrop(camX: number, camY: number): void {
     const { ctx, w, h } = this.r;
+    if (this.img.scenery) { this.drawFarPlate('cave', camX, camY, 0.5); return; }
     ctx.fillStyle = '#0f0c0b';
     ctx.fillRect(0, 0, w, h);
     // Specks of stone and root at half the camera's speed, from a fixed hash, so they hold still between frames.
@@ -904,6 +946,7 @@ export class WorldRenderer {
     const { ctx, w, h } = this.r;
     ctx.fillStyle = '#0d0e14';
     ctx.fillRect(0, 0, w, h);
+    if (this.img.scenery && hasWall(area.id)) { drawHouseWall(ctx, this.img.scenery.walls, area.id, camX, camY); return; }
     const c0 = Math.max(0, Math.floor(camX / T));
     const c1 = Math.min(area.cols - 1, Math.ceil((camX + w) / T));
     for (let r = 0; r < 12; r++)
@@ -955,6 +998,14 @@ export class WorldRenderer {
     const r0 = Math.max(b, Math.floor(camY / T));
     const r1 = Math.min(d, Math.floor((camY + h) / T));
     if (c0 > c1 || r0 > r1) return;
+    if (this.img.scenery) {
+      // Its windows are open to the sky over the ground, and to nothing under it.
+      const ground = this.host.area?.horizon?.[Math.max(0, a - 1)] ?? b;
+      const y0 = Math.max(b, ground) * T;
+      if (y0 < (d + 1) * T) { ctx.fillStyle = '#08090f'; ctx.fillRect(c0 * T - camX, y0 - camY, (c1 - c0 + 1) * T, (d + 1) * T - y0); }
+      drawRuinWall(ctx, this.img.scenery.walls, a * T, b * T, (c + 1) * T, (d + 1) * T, w, h, camX, camY);
+      return;
+    }
     for (let col = c0; col <= c1; col++)
       for (let r = r0; r <= r1; r++) this.r.draw(`tile.crypt-wall-1-${(r & 1) * 2 + (col & 1)}`, col * T - camX, r * T - camY);
     ctx.fillStyle = 'rgba(8, 7, 14, 0.62)';
@@ -982,15 +1033,16 @@ export class WorldRenderer {
       return;
     }
     if (e.sprite?.startsWith('dig.')) {
-      this.drawDigSprite(e.sprite, x, y, e.y);
+      if (this.img.scenery && picture(`${e.sprite}.0`)) drawFixture(this.r.ctx, this.img.scenery.props, `${e.sprite}.0`, x, y + 1);
+      else this.drawDigSprite(e.sprite, x, y, e.y);
       return;
     }
     if (e.sprite?.startsWith('honour.')) {
-      if (e.id === 'hall-gate' && this.host.bout == null) hallDoor(this.r.ctx, x, y, this.host.reduced ? 0 : t);
+      if (e.id === 'hall-gate' && this.host.bout == null) hallDoor(this.r.ctx, x, y, this.host.reduced ? 0 : t, false, this.img.scenery?.props);
       return;
     }
     if (e.sprite?.startsWith('col.')) {
-      if (!this.gongHidden(e)) drawColosseumProp(this.r.ctx, e.sprite, x, y, this.host.reduced ? 0 : t);
+      if (!this.gongHidden(e)) drawColosseumProp(this.r.ctx, e.sprite, x, y, this.host.reduced ? 0 : t, this.img.scenery?.props);
       return;
     }
     const way = landOf(e.id);
@@ -999,7 +1051,14 @@ export class WorldRenderer {
       return;
     }
     if (e.sprite?.startsWith('delve.') && e.to && isDelve(e.to.area)) {
-      drawDelveDoor(this.r.ctx, e.sprite, e.to.area, x, y, this.host.reduced ? 0 : t);
+      drawDelveDoor(this.r.ctx, e.sprite, e.to.area, x, y, this.host.reduced ? 0 : t, this.img.scenery?.props);
+      return;
+    }
+    // The props as they are now carved (T-170); a thing without a new picture is drawn as before.
+    const carved = this.img.scenery && (this.host.area?.theme !== 'aurelheim' || e.sprite?.startsWith('au.')) ? e.sprite?.startsWith('au.') ? sunFixture(e.sprite, this.host.reduced ? 0 : t, e.phase) : fixture(e, this.host.reduced ? 0 : t, this.host.area?.id ?? '', this.host.area?.biomes?.[Math.floor(e.x / this.tileSize)], this.turns.get(e)) : null;
+    if (carved) {
+      if (e.kind === 'urn' && e.done) return;
+      drawFixture(this.r.ctx, sheetOf(this.img.scenery!, carved), carved, x, y + 1, Boolean(e.flip) && e.kind !== 'npc');
       return;
     }
     switch (e.kind) {
@@ -1023,7 +1082,12 @@ export class WorldRenderer {
         const frame = Math.floor(t * 7) % 4;
         const portalAppearT = this.host.portalAppearT;
         const alpha = Math.min(1, portalAppearT * 1.25);
-        this.r.drawFeet(`prop.portal.${frame}`, x, y + 1, false, alpha);
+        if (this.img.scenery) {
+          this.r.ctx.globalAlpha = alpha;
+          drawFixture(this.r.ctx, this.img.scenery.props, `way.${this.host.reduced ? 0 : Math.floor(t * 9) % 8}`, x, y + 1);
+          this.r.ctx.globalAlpha = 1;
+        } else this.r.drawFeet(`prop.portal.${frame}`, x, y + 1, false, alpha);
+        if (this.img.scenery) return;
         // Distorted golden-ivory dimensional light shimmer around the opening
         const ctx = this.r.ctx;
         ctx.save();
@@ -1040,7 +1104,8 @@ export class WorldRenderer {
         return;
       case 'npc':
       case 'crow': {
-        const frame = Math.floor(t * 1.6 + e.phase) % 2;
+        // People have four pictures of standing still (T-172), the crow two.
+        const frame = e.kind === 'npc' ? Math.floor(t * 3.2 + e.phase) % 4 : Math.floor(t * 1.6 + e.phase) % 2;
         const faceLeft = e.kind === 'npc' ? this.body.x + this.body.w / 2 < e.x : Boolean(e.flip);
         if (e.kind === 'npc' && this.host.area?.counter) {
           drawKeeper(this.r.ctx,this.host.area.counter,x,y,this.host.reduced?0:t,faceLeft);
@@ -1076,7 +1141,7 @@ export class WorldRenderer {
         if (!e.done) this.r.drawFeet('prop.urn.0', x, y + 1);
         return;
       case 'chain':
-        for (let k = 0; k < (e.len ?? 32); k += 16) this.r.draw('prop.chain.0', x - 3, y + k);
+        for (let k = 0; k < (e.len ?? 32); k += 16) if (this.img.scenery) drawFixture(this.r.ctx, this.img.scenery.props, 'link.0', x, y + k + 16); else this.r.draw('prop.chain.0', x - 3, y + k);
         return;
       case 'blade': {
         const [hx, hy, ang] = this.traps.bladeHead(e);
@@ -1088,12 +1153,16 @@ export class WorldRenderer {
           const cy = Math.round(y + Math.cos(ang) * k);
           ctx.fillStyle = (k / 3) % 2 ? '#3c3d4c' : '#6a6976';
           ctx.fillRect(cx - 1, cy - 1, 2, 2);
+          // Every other link lies flat, and catches the light (T-170).
+          if (this.img.scenery && !((k / 3) % 2)) { ctx.fillStyle = '#a9a7b4'; ctx.fillRect(cx - 1, cy - 1, 1, 1); ctx.fillStyle = '#23232f'; ctx.fillRect(cx + 1, cy, 1, 2); }
         }
         ctx.save();
         ctx.translate(Math.round(hx - camX), Math.round(hy - camY));
         ctx.rotate(-ang);
         const f = FRAMES['prop.blade.0'];
-        if (f) ctx.drawImage(this.img.atlas, f[0], f[1], f[2], f[3], -Math.floor(f[2] / 2), -12, f[2], f[3]);
+        const cut = this.img.scenery && picture('reaper.0');
+        if (cut) ctx.drawImage(this.img.scenery!.props, cut[0], cut[1], cut[2], cut[3], -Math.floor(cut[2] / 2), -12, cut[2], cut[3]);
+        else if (f) ctx.drawImage(this.img.atlas, f[0], f[1], f[2], f[3], -Math.floor(f[2] / 2), -12, f[2], f[3]);
         ctx.restore();
         return;
       }
@@ -1103,6 +1172,9 @@ export class WorldRenderer {
         if (e.sprite === 'au.fountain' || e.sprite === 'au.banner') {
           const speed = e.sprite === 'au.fountain' ? 6 : 2.6;
           key = frameKey(e, reduced ? 0 : Math.floor(t * speed + e.phase) % 3, this.hasFrame);
+        } else if (this.img.scenery && (e.sprite === 'au.cherry' || e.sprite === 'au.oak')) {
+          drawFixture(this.r.ctx, this.img.scenery.props, `sun.${e.sprite.slice(3)}.${!reduced && Math.sin(t * 1.4 + e.phase) > 0.35 ? 1 : 0}`, x, y + 1);
+          return;
         } else if (e.sprite === 'au.cherry' || e.sprite === 'au.oak' || e.sprite === 'au.wheat') {
           key = frameKey(e, reduced ? 0 : Math.sin(t * 1.4 + e.phase) > 0.35 ? 1 : 0, this.hasFrame);
         } else if (e.sprite && ANIMATED.has(e.sprite)) {
@@ -1138,7 +1210,8 @@ export class WorldRenderer {
     const { ctx, w, h } = this.r;
     const L = this.lighting;
     const p = this.body;
-    L.begin(w, h, area.dark ?? 0.8);
+    const night = this.img.scenery ? ambience(area, (camX + w / 2) / T) : null;
+    L.begin(w, h, (area.dark ?? 0.8) * (night?.keep ?? 1), night?.shade.join(', '));
     // Open land (T-072): the sky and the first rows under the ground's top stay lit; the caves below are dark.
     const top = area.horizon;
     if (top) {
@@ -1157,10 +1230,19 @@ export class WorldRenderer {
       }
     }
     L.light(px + p.w / 2 + this.pc.facing * 4 - camX, py + 10 - camY, 94 + flick * 30, 1);
+    if (area.id === 'crypt' && this.img.scenery) {
+      wicks(camX, w, (x, y, i) => { if (i % 3 === 0) L.light(x - camX, y - camY, 28, 0.5 + flick); });
+      beams(camX, w, (x, y, k) => { L.light(x - camX, y - camY, 60, k ? 0.6 : 0.4); L.light(x + 34 - camX, y + 66 - camY, 48, 0.32); });
+    }
+    // What shines in the far wall thins the dark round it, for as much of it as is left.
+    const plate = !this.img.scenery ? null : isDelve(area.id) ? area.id : area.id === 'well' ? 'cave' : null;
+    if (plate) plateLights(plate, w, h, camX, camY, (x, y, r, _tone, k) => L.light(x, y, r, k * 0.62), plate === 'cave' ? 0.5 : 0.6);
     const portalAppearT = this.host.portalAppearT;
+    // A carved torch reaches further, so it is let in from further off, the same on both sides.
+    const reach = this.img.scenery ? 120 : 90;
     for (const e of this.host.ents) {
-      if (e.x < camX - 90 || e.x > camX + w + 90 || this.gongHidden(e)) continue;
-      if (e.kind === 'torch') L.light(e.x - camX, e.y - 14 - camY, 68 + flick * 40, 0.95);
+      if (e.x < camX - reach || e.x > camX + w + reach || this.gongHidden(e)) continue;
+      if (e.kind === 'torch') L.light(e.x - camX, e.y - 14 - camY, (this.img.scenery ? 104 : 68) + flick * 40, 0.95);
       else if (e.kind === 'portal') L.light(e.x - camX, e.y - 24 - camY, 20 + 88 * portalAppearT + flick * 24, 1);
       else if (e.kind === 'shrine') L.light(e.x + 6 - camX, e.y - 24 - camY, e.lit ? 70 : 26, e.lit ? 1 : 0.5);
       else if (e.glow) L.light(e.x - camX, e.y - 6 - camY, e.glow[0], e.glow[1]);
@@ -1192,11 +1274,67 @@ export class WorldRenderer {
     void h;
   }
 
+  /** The far wall of a delve or a cave, with what shines in its painting breathing on it (T-171). */
+  private drawFarPlate(id: string, camX: number, camY: number, pace: number): void {
+    const { ctx, w, h } = this.r;
+    const t = this.host.reduced ? 0 : this.host.time;
+    drawPlate(ctx, this.img.scenery!.walls, id, w, h, camX, camY, pace);
+    this.firelight.begin(ctx);
+    plateLights(id, w, h, camX, camY, (x, y, r, tone, k, i) => this.firelight.fall(ctx, tone, x, y, r, k * 0.72 + (tone === 'fire' || tone === 'ember' ? flutter(t, i + 1) * 1.3 : t ? Math.sin(t * 1.1 + i * 2) * 0.09 : 0)), pace);
+    this.firelight.end(ctx);
+  }
+
+  /** What every flame, window and stone of power in the view does to the things it shines on (T-171). */
+  private castLight(area: AreaDef, camX: number, camY: number, px: number, py: number, t: number): void {
+    const { ctx, w } = this.r;
+    const T = this.tileSize;
+    const F = this.firelight;
+    F.begin(ctx);
+    // The lantern at his side.
+    if (area.theme !== 'interior' && !area.outdoor) F.fall(ctx, 'fire', px + this.body.w / 2 + this.pc.facing * 6 - camX, py + 14 - camY, 72, 0.42 + flutter(t, 1) * 0.5);
+    if (area.id === 'crypt') {
+      wicks(camX, w, (x, y, i) => { if (i % 3 === 0) F.fall(ctx, 'fire', x - camX, y - 4 - camY, 32, 0.5 + flutter(t, i)); });
+      beams(camX, w, (x, y, k) => {
+        F.fall(ctx, k ? 'ember' : 'moon', x - camX, y - camY, 72, k ? 0.5 : 0.62);
+        F.fall(ctx, k ? 'ember' : 'moon', x + 38 - camX, 12 * T - 6 - camY, 48, k ? 0.42 : 0.6);
+      });
+    }
+    for (const e of this.host.ents) {
+      if (e.x < camX - 110 || e.x > camX + w + 110 || this.gongHidden(e)) continue;
+      const x = e.x - camX;
+      const y = e.y - camY;
+      const f = flutter(t, e.phase);
+      if (e.kind === 'torch') F.fall(ctx, 'fire', x, y - 16, 104, 0.92 + f);
+      else if (e.kind === 'lamp') F.fall(ctx, 'fire', x, y - 50, 88, 0.8 + f);
+      else if (e.kind === 'bonfire') F.fall(ctx, 'fire', x, y - 18, 120, 0.95 + f);
+      else if (e.kind === 'portal') F.fall(ctx, 'gold', x, y - 24, 104, 0.8 * this.host.portalAppearT);
+      else if (e.kind === 'shrine') { if (e.lit) F.fall(ctx, 'fire', x, y - 26, 96, 0.85 + f); }
+      else if (e.kind === 'facade') { if (e.sprite === 'facade.forge') F.fall(ctx, 'ember', x, y - 16, 104, 0.85 + f); }
+      else if (e.sprite === 'prop.candles') F.fall(ctx, 'fire', x, y - 14, 44, 0.62 + f);
+      else if (e.sprite === 'prop.mushroom' || e.sprite === 'prop.runestone') F.fall(ctx, 'soul', x, y - 12, 40, 0.5 + f * 0.6);
+      else if (e.sprite === 'prop.window') F.fall(ctx, 'moon', x + 24, 12 * T - 4 - camY, 48, 0.5);
+      else if (e.kind === 'wisp' || e.kind === 'lectern') F.fall(ctx, 'soul', x, y - (e.kind === 'wisp' ? 6 : 20), 48, 0.5 + f);
+    }
+    F.end(ctx);
+  }
+
+  /** The soft dark at the feet of whoever stands or leaps, on the floor below them (T-171). */
+  private groundShadow(area: AreaDef, x: number, feet: number, half: number, camX: number, camY: number): void {
+    const T = this.tileSize;
+    const c = Math.floor(x / T);
+    const from = Math.floor((feet + 1) / T);
+    for (let r = from; r < Math.min(area.rows, from + 5); r++) {
+      if (!lays(area.tiles[r]?.[c] ?? '.')) continue;
+      footShadow(this.r.ctx, x - camX, r * T - camY, half, r * T - feet);
+      return;
+    }
+  }
+
   drawDynamicTiles(camX: number, camY: number): void {
     const area = this.host.area;
     if (!area) return;
     const reduced = this.host.reduced;
-    this.grid.drawDynamicTiles(this.r, area, camX, camY, this.host.time, reduced);
+    this.grid.drawDynamicTiles(this.r, area, camX, camY, this.host.time, reduced, this.img.scenery?.mass);
     this.traps.drawSlabs(this.r, camX, camY, reduced);
     this.bossArena.drawGates(this.r, area.arena, camX, camY);
   }
@@ -1237,26 +1375,32 @@ export class WorldRenderer {
 
     const scene = this.starScene(area);
     if (area.id === 'champions' && this.hall) this.hall(ctx,camX,camY,w,reduced?0:t);
-    else if (area.counter) drawRoom(ctx,area.counter,camX,camY,reduced?0:t,this.host.lamps??0);
-    else if (isHaven(area.id)) drawHaven(ctx,area.id,camX,camY,reduced?0:t,this.host.lamps??0);
+    else if (area.counter) { if (this.img.scenery) drawShop(ctx, this.img.scenery.shops, area.counter, this.firelight, camX, camY, reduced ? 0 : t, this.host.lamps ?? 0); else drawRoom(ctx,area.counter,camX,camY,reduced?0:t,this.host.lamps??0); }
+    else if (isHaven(area.id)) drawHaven(ctx,area.id,camX,camY,reduced?0:t,this.host.lamps??0,this.img.scenery?.props);
     else if (scene) drawStarSky(this.r, camX, camY, reduced ? 0 : t);
-    else if (area.id === 'vesper') drawFen(this.r, this.img.vesper, camX, camY, reduced ? 0 : t);
+    else if (area.id === 'vesper') drawFen(this.r, this.img.vesper, camX, camY, reduced ? 0 : t, this.img.scenery?.fen, this.firelight);
     else if (isAu) au!.drawBackdrop(this.r, au!.images, camX, camY, t, reduced);
     else if (area.outdoor) this.drawOutdoorBackdrop(camX, camY);
-    else if (area.id === 'colosseum') drawColosseum(this.r, camX, camY, reduced ? 0 : t, this.host.ring ?? 0, this.host.gallery, reduced ? null : this.host.volley);
-    else if (isVigil(area.id)) drawVigil(ctx,area.id,w,camX,camY,reduced?0:t);
-    else if (isDelve(area.id)) drawDelve(ctx, area.id, w, h, camX, camY, reduced ? 0 : t);
+    else if (area.id === 'colosseum') drawColosseum(this.r, camX, camY, reduced ? 0 : t, this.host.ring ?? 0, this.host.gallery, reduced ? null : this.host.volley, this.img.scenery?.walls);
+    else if (isVigil(area.id)) drawVigil(ctx,area.id,w,camX,camY,reduced?0:t,this.img.scenery);
+    else if (isDelve(area.id)) { if (this.img.scenery && hasWall(area.id)) this.drawFarPlate(area.id, camX, camY, 0.6); else drawDelve(ctx, area.id, w, h, camX, camY, reduced ? 0 : t); }
     else if (crypt) this.drawCryptBackdrop(camX, camY);
     else if (area.theme === 'cave') this.drawCaveBackdrop(camX, camY);
     else this.drawInteriorBackdrop(camX, camY);
 
+    const life = this.img.scenery;
+    const clock = reduced ? 0 : t;
+    if (life && !area.outdoor && !isAu) {
+      drawHung(ctx, life.life, area, camX, camY, w, h, clock);
+      if (area.id !== 'crypt') drawFloorMist(ctx, life.air, area, (ambience(area, (camX + w / 2) / this.tileSize)?.mist ?? 0) * 0.8, camX, camY, w, h, clock);
+    }
     const ents = this.host.ents;
     // Back entities (facades, shelves, windows, Aurelheim houses/trees/pillars…)
     for (const e of ents) if (e.back) this.drawEnt(e, camX, camY, t);
     if (scene) {
-      drawStarStone(this.r, area, camX, camY);
+      drawStarStone(this.r, area, camX, camY, this.img.scenery);
       drawStarWorks(this.r, scene, camX, camY);
-    } else if (!area.counter && area.id !== 'vesper' && area.id !== 'colosseum' && area.id !== 'champions') this.drawChunks('fore', camX, camY);
+    } else if (!area.counter && (area.id !== 'vesper' || this.img.scenery) && area.id !== 'colosseum' && area.id !== 'champions') this.drawChunks('fore', camX, camY);
     if (isAu) au!.drawDynamicTiles(this.r, area, camX, camY, t, reduced, this.host.auBarricades, this.host.auTimedGate, this.bossArena.gates);
     else if (!scene) this.drawDynamicTiles(camX, camY);
     for (const e of ents) if (!e.back) this.drawEnt(e, camX, camY, t);
@@ -1264,11 +1408,17 @@ export class WorldRenderer {
       const gate=ents.find(e=>e.kind==='door' && e.glow);
       if (gate && gate.x-camX < w+28) drawSeal(ctx,area.id,gate.x-camX,gate.y-camY,this.host.foes.filter(f=>!f.dead).length,reduced?0:t);
     }
+    if (life && (area.id === 'wilds' || area.id === 'kingdom')) drawGrass(ctx, life.life, area, camX, camY, w, h, clock, px + p.w / 2, py + p.h);
+    if (life && !area.outdoor && !isAu) drawDrips(ctx, area, camX, camY, w, h, clock);
     if (area.id === 'vesper') drawRushes(this.r.ctx,camX,camY,this.body.x,reduced?0:t);
     this.host.drawDig?.(camX, camY, t);
     if (isAu) au!.drawAmbientLife(this.r, camX, camY, t, reduced);
     this.loot.drawPickups(this.r, camX, camY, t);
 
+    if (this.img.scenery) {
+      for (const f of this.host.foes) if (!f.dead && f.x > camX - 60 && f.x < camX + w + 60) { const b = f.hurtbox(); if (b) this.groundShadow(area, f.x, f.y, Math.min(34, b.w * 0.6 + 2), camX, camY); }
+      if (!this.combat.dying) this.groundShadow(area, px + p.w / 2, py + p.h, 9, camX, camY);
+    }
     const audience = area.id === 'colosseum' && !reduced ? this.host.gallery : undefined;
     if (audience?.fall) drawFall(ctx, audience.fall, audience.age, camX, camY);
     for (const f of this.host.foes) {
@@ -1315,10 +1465,16 @@ export class WorldRenderer {
     if (scene) drawStarFront(this.r, scene, camX, camY);
 
     this.fx.draw(ctx, camX, camY, t);
+    if (life && (area.id === 'wilds' || area.id === 'kingdom')) drawFalling(ctx, area.id === 'wilds' ? area.biomes?.[Math.max(0, Math.min(area.cols - 1, Math.floor((camX + w / 2) / this.tileSize)))] ?? 'r' : 'k', camX, camY, w, h, clock);
 
     // Light
     const flick = Math.sin(t * 9) * 0.04 + Math.sin(t * 23) * 0.03;
     if (crypt || area.theme === 'cave' || area.horizon) this.drawDarkness(camX, camY, px, py, flick);
+    if (this.img.scenery && !isAu) {
+      this.castLight(area, camX, camY, px, py, reduced ? 0 : t);
+      drawAir(ctx, this.img.scenery.air, area, ents, w, h, camX, camY, reduced ? 0 : t);
+      if (!area.outdoor) for (const e of ents) if (e.kind === 'torch' && e.x > camX - 40 && e.x < camX + w + 40) sheen(ctx, area, e.x, e.y, camX, camY, 1 + flick * 3);
+    }
     if (!isAu) this.r.glow('glow.lantern', px + p.w / 2 + this.pc.facing * 7 - camX, py + 16 - camY, 0.55 + flick);
     this.skills?.glows(this.r, camX, camY);
     const portalAppearT = this.host.portalAppearT;
@@ -1326,8 +1482,8 @@ export class WorldRenderer {
       if (e.x < camX - 80 || e.x > camX + w + 80) continue;
       if (e.kind === 'bonfire') this.r.glow('glow.fire', e.x - camX, e.y - 14 - camY, 0.85 + flick * 2);
       else if (e.kind === 'torch') this.r.glow('glow.torch', e.x - camX, e.y - 14 - camY, 0.7 + flick);
-      else if (e.kind === 'lamp') this.r.glow('glow.torch', e.x - camX, e.y - 40 - camY, 0.6 + flick);
-      else if (e.kind === 'portal') this.r.glow('glow.portal', e.x - camX, e.y - 24 - camY, (0.68 + Math.sin(t * 3.5) * 0.14) * portalAppearT);
+      else if (e.kind === 'lamp') this.r.glow('glow.torch', e.x - camX, e.y - (this.img.scenery ? 50 : 40) - camY, 0.6 + flick);
+      else if (e.kind === 'portal') this.r.glow('glow.portal', e.x - camX, e.y - 24 - camY, (this.img.scenery ? 0.34 + Math.sin(t * 2.4) * 0.07 : 0.68 + Math.sin(t * 3.5) * 0.14) * portalAppearT);
       else if (e.kind === 'wisp' || e.kind === 'lectern') this.r.glow('glow.mystic', e.x - camX, e.y - (e.kind === 'wisp' ? 6 : 20) - camY, 0.55 + Math.sin(t * 2 + e.phase) * 0.12);
       else if (e.kind === 'milestone' && e.read) this.r.glow('glow.mystic', e.x - camX, e.y - 10 - camY, 0.35);
       else if (e.kind === 'facade' && e.sprite === 'facade.forge') this.r.glow('glow.fire', e.x - camX, e.y - 16 - camY, 0.4 + flick);
@@ -1344,13 +1500,17 @@ export class WorldRenderer {
       ctx.globalAlpha = 0.6;
       for (let x = -off; x < w; x += fog.width) ctx.drawImage(fog, Math.round(x), fy);
       ctx.globalAlpha = 1;
+      // Nearest the eye, well under the ground's edge: grass and old stones in shadow (T-170). Not where the ground is dug.
+      if (this.img.scenery && FOREGROUND.has(area.id)) drawForeground(ctx, this.img.scenery.props, w, camX, Math.max(h - 34, this.groundScreenY(camY) + 6));
     }
 
     // Prompt over the nearest interactable
     const near = this.host.near;
     if (near && !this.host.uiBusy) {
       const bob = Math.round(Math.sin(t * 5) * 1.5);
-      const top = near.kind === 'door' ? near.y - 42 : area.counter ? near.y - 47 : near.y - near.h - 6;
+      const over = near.kind === 'door' ? near.y - 42 : area.counter ? near.y - 47 : near.y - near.h - 6;
+      // Clear of the wanderer's helm, who stands on the same ground (T-172). What hangs or floats is above it already.
+      const top = near.kind === 'crow' || near.kind === 'wisp' || near.kind === 'portrait' ? over : Math.min(over, near.y - 38);
       if (this.host.usingPad) ctx.drawImage(this.img.padPrompt, Math.round(near.x - 4 - camX), Math.round(top - 9 + bob - camY));
       else this.r.draw(this.host.isTouch ? 'prompt.0' : 'prompt.1', near.x - 4 - camX, top - 9 + bob - camY);
     }
