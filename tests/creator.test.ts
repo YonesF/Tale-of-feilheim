@@ -135,12 +135,13 @@ test('altarPixels: the wanderer stands on the plinth, with only glow behind and 
     assert.match(c, /^#[0-9a-f]{6}$/);
     assert.notEqual(c, '#000000', `black at ${x},${y}`);
   }
-  assert.equal(HERO_AT.x * 2 + 20, ALTAR.w, 'the wanderer is not centred');
-  assert.equal(HERO_AT.y + 24, PLINTH_TOP + 1, 'the wanderer\'s feet are not on the top step');
-  for (let x = HERO_AT.x + 2; x < HERO_AT.x + 18; x++) assert.ok(at.has(`${x},${PLINTH_TOP}`), `no step under ${x}`);
+  // HERO_AT is the point between the feet (T-172), so a wider frame leaves the wanderer where they stand.
+  assert.equal(HERO_AT.x * 2, ALTAR.w, 'the wanderer is not centred');
+  assert.equal(HERO_AT.y, PLINTH_TOP, 'the wanderer\'s feet are not on the top step');
+  for (let x = HERO_AT.x - 8; x < HERO_AT.x + 8; x++) assert.ok(at.has(`${x},${PLINTH_TOP}`), `no step under ${x}`);
   const glow = new Set(['#141117', '#1c1418', '#261819', '#2a1b1a']);
-  for (let y = HERO_AT.y; y < PLINTH_TOP; y++) {
-    for (let x = HERO_AT.x; x < HERO_AT.x + 20; x++) {
+  for (let y = HERO_AT.y - 28; y < PLINTH_TOP; y++) {
+    for (let x = HERO_AT.x - 10; x < HERO_AT.x + 10; x++) {
       const c = at.get(`${x},${y}`);
       assert.ok(c === undefined || glow.has(c), `${c} behind the wanderer at ${x},${y}`);
     }
