@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026-12-23 · The living, second pass (T-173, D-142)
+
+- The monsters that still had their old art are [drawn anew](features/T-173-the-living-second-pass.md): the Colosseum's vermin, the Drowned Bride, the Gallows King, the Choir of Glass, the Marrow Queen, the Devoured God, and the wretches of the delves with their wardens.
+- Metal, leather, cloth, bone, chitin and gems each take the light in their own way. Iron rusts in its hollows, and the great swords carry runes.
+- Everything the bosses throw or call out of the ground is a drawn thing now, over a hundred of them, and spells, swings, beams and blows share one hand.
+- Every blow is warned of by the same mark: four corners and a floor that fills.
+- Foes lift, gather, swing and rise again instead of jumping from pose to pose.
+- Attacks, reach, timing, health and controls are the same as before.
+
+## 2026-12-23 · The living (T-172, D-141)
+
+- Everyone in the game is [drawn anew](features/T-172-the-living.md), by hand and to the same light as the world: the wanderer with every helm, head of hair, cape and suit of armour, the foes of all realms, the champions, King Aldric, Sorenna, Maera, the wardens, the shopkeepers and passers-by, and the small animals.
+- They breathe, shift their weight and swing their cloaks. Each foe can be told from its outline alone, and a blade is as long as it looks.
+- Hair looks like hair, the key prompt stands clear of your horns, and a knight's words no longer cover his face.
+- Attacks, timing, health and controls are the same as before.
+
+## 2026-12-23 · The carved world, second pass (T-171, D-140)
+
+- The weakest places are [drawn anew](features/T-170-carved-world.md#5-the-second-pass-t-171-d-140): Vesperfen, Aurelheim, all sixteen shops, the far wall of every delve, Stjernheim's towers and the Colosseum.
+- Each land of the East Road has trees, rocks and growth of its own, and each vigil looks out on its own city.
+- Torches, windows and crystals light the walls around them, and everyone has a shadow at their feet. Chains sway, grass bends as you walk through it, water drips, mist lies on the floors and leaves fall. With reduced motion all of that holds still.
+- Levels, foes, items and controls are the same as before.
+
+## 2026-12-23 · The carved world (T-170, D-139)
+
+- Every place in the game has [new scenery](features/T-170-carved-world.md), carved in stone, wood and bone and lit by one light: the ground and walls of all realms, the Hollow Crypt's long wall, the nine delves, the vigils, the towns, the Colosseum and the Hall of Champions, with statues, tombs, shrines, banners, trees, lamps and doors to match.
+- Each place has a dark, a dust and a mist of its own, light falls through its windows, and wet floors shine under the torches. Ruins of abbeys, bridges and seated kings stand in the East Road's distance.
+- Nothing else has changed: the same levels, foes, items and controls, and it runs as smoothly as before.
+- The right hand of the [Guardian](features/T-167-the-vigil.md#his-hands-t-169) in the main menu has all its fingers and sits right on the hilt.
+
+## 2026-12-23 · The Guardian's hands (T-169)
+
+- The Guardian of the [main menu](features/T-167-the-vigil.md#his-hands-t-169) has new hands, large enough for him: plated gauntlets with jointed fingers and bronze knuckles, lit by his ember, on a larger sword. The little tower on his shoulder is gone.
+
+## 2026-12-23 · A smoother main menu (T-168)
+
+- The clouds, the sun, the moon and the land now glide in the [main menu](features/T-167-the-vigil.md#motion-t-168), also while you move the mouse, instead of moving in small jumps. A short freeze about 50 seconds in is gone.
+- The trees and the ladder that floated on the Guardian's shoulders are removed.
+
 ## 2026-12-23 · The Vigil: a new main menu (T-167, D-138)
 
 - The [main menu](features/T-167-the-vigil.md) is made anew. The Forgotten Guardian kneels over the valley, large as a mountain, with a town at the point of his sword and the ember beating in his chest. The sun and the moon stand behind his helm, and his eyes follow you.
