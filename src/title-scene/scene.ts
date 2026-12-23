@@ -1,10 +1,10 @@
 /**
- * The living title scene (T-110, T-167): mounts a canvas behind the title's menu and draws the world through a slow
+ * The living title scene (T-110, T-167): mounts a stack of canvases (planes.ts) behind the title's menu and draws the world through a slow
  * cycle of days and seasons. Sky, sun, moon, stars, clouds and aurora come from sky.ts; the land, the Guardian and
  * the wanderer from land.ts; falling snow, rain, leaves and the like from weather.ts; the time and weather from
  * clock.ts.
  *
- * One pixel grid for everything: the canvas is small (about 640 × 360 native pixels) and shown enlarged by a whole
+ * One pixel size for everything: the canvases are small (about 640 × 360 native pixels) and shown enlarged by a whole
  * number of device pixels, and the menu and the logo are laid out in the same pixel (`--dot` in base.css).
  *
  * It draws only while the title is shown and the page visible. With reduced motion (also when it is switched on or
@@ -19,6 +19,7 @@ import { drawBough } from './bough.ts';
 import { drawWeather } from './weather.ts';
 import type { Env, Frame } from './types.ts';
 import { fitFor, stageFor, type Fit, type Stage } from './fit.ts';
+import { Planes } from './planes.ts';
 import './scene.css';
 
 /**
@@ -45,18 +46,15 @@ export function mountTitleScene(title: HTMLElement): () => void {
   try {
     return mount(title);
   } catch (e) {
-    title.querySelector('.ts-canvas')?.remove();
     console.warn('Title scene: could not start; the plain backdrop shows instead.', e);
     return () => {};
   }
 }
 
 function mount(title: HTMLElement): () => void {
-  const canvas = document.createElement('canvas');
-  canvas.className = 'ts-canvas';
-  canvas.setAttribute('aria-hidden', 'true');
   const abort = new AbortController();
   const { signal } = abort;
+  let planes: Planes | null = null;
   let raf = 0;
   let dead = false;
   let watch: MutationObserver | null = null;
@@ -74,9 +72,9 @@ function mount(title: HTMLElement): () => void {
     unSettings();
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
-    canvas.remove();
+    planes?.remove();
   };
-  /** Any failure while drawing: stop, take the canvas away (the older backdrop shows) and say so once. */
+  /** Any failure while drawing: stop, take the canvases away (the older backdrop shows) and say so once. */
   const broke = (e: unknown) => {
     if (dead) return;
     console.warn('Title scene: stopped after an error; the plain backdrop shows instead.', e);
@@ -84,10 +82,9 @@ function mount(title: HTMLElement): () => void {
   };
 
   try {
-    (title.querySelector('.title-scene') ?? title).append(canvas);
+    const host = title.querySelector('.title-scene') ?? title;
+    const stack = planes = new Planes(host);
     const menu = title.querySelector<HTMLElement>('[data-title-menu]')!;
-    const ctx = canvas.getContext('2d', { alpha: false });
-    if (!ctx) throw new Error('no 2D context');
     // ?titleTime and ?titleSpeed are for development only.
     const dev = Boolean(import.meta.env.DEV);
     const start = dev ? startTime(location.search) : 0;
@@ -95,7 +92,8 @@ function mount(title: HTMLElement): () => void {
     let last = 0;
     let settle = 0;
     let wasReduced: boolean | null = null;
-    let px = 0, py = 0, tx = 0, ty = 0;
+    // The pointer (tx, ty), and the lean that follows it in two steps, so it sets off and settles softly.
+    let px = 0, py = 0, qx = 0, qy = 0, tx = 0, ty = 0;
     let fixedT: number | null = null;
     let patch: Partial<Env> | null = null;
 
@@ -118,12 +116,10 @@ function mount(title: HTMLElement): () => void {
       const css = u / (zoom || 1);
       title.style.setProperty('--dot', `${css}px`);
       title.dataset.fit = fit.shape;
-      if (canvas.width !== vw || canvas.height !== vh) { canvas.width = vw; canvas.height = vh; }
-      canvas.style.width = `${vw * css}px`;
-      canvas.style.height = `${vh * css}px`;
-      box = canvas.getBoundingClientRect();
+      box = host.getBoundingClientRect();
       const m = menu.getBoundingClientRect(), l = title.querySelector('.title-name')!.getBoundingClientRect();
       stage = stageFor(fit, (m.right - box.left) / u, (m.top - box.top) / u, (l.bottom - box.top) / u);
+      stack.layout({ vw, vh, n, css, gx: stage.gx, oy: stage.oy });
       aim();
     };
 
@@ -142,14 +138,9 @@ function mount(title: HTMLElement): () => void {
       const t = fixedT ?? sceneTime(now, reduced, start, speed);
       const env: Env = patch ? { ...envAt(t), ...patch } : envAt(t);
       const { vw, vh } = fit, { gx, oy, tip, turf, heroX, hearthX } = stage!;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.imageSmoothingEnabled = false;
-      ctx.fillStyle = '#070711';
-      ctx.fillRect(0, 0, vw, vh);
-      ctx.setTransform(1, 0, 0, 1, gx, oy);
       lit.k = still ? litTo : lit.k + (litTo - lit.k) * (1 - Math.exp(-dt * 12));
       const frame: Frame = {
-        ctx, viewL: -gx, viewR: vw - gx, viewT: -oy, viewB: vh - oy,
+        planes: stack, air: stack.open('air', undefined, undefined, undefined, undefined, 0)!, snap: (v) => Math.round(v * fit.n) / fit.n, viewL: -gx, viewR: vw - gx, viewT: -oy, viewB: vh - oy,
         cliffX: tip - gx, cliffY: turf - oy, heroX, hearthX, tall: fit.shape === 'tall',
         lit: { x: lit.x - gx, y: lit.y - oy, k: lit.k },
         px, py, dt, now, reduced, still,
@@ -160,8 +151,7 @@ function mount(title: HTMLElement): () => void {
       drawLand(frame, env);
       const t2 = FRAMES ? performance.now() : 0;
       drawWeather(frame, env);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      if (fit.shape !== 'tall') drawBough(ctx, env, vw);
+      drawBough(frame, env);
       if (FRAMES && FRAMES.length < 600) {
         const t3 = performance.now();
         FRAMES.push([Math.round(t0), +(t1 - t0).toFixed(1), +(t2 - t1).toFixed(1), +(t3 - t2).toFixed(1)]);
@@ -176,9 +166,15 @@ function mount(title: HTMLElement): () => void {
         const dt = last ? Math.min(0.1, now - last) : 0;
         last = now;
         // The pointer leans the layers a little; eased so it glides.
-        const k = 1 - Math.exp(-dt * 3);
-        px += (tx - px) * k;
-        py += (ty - py) * k;
+        const k = 1 - Math.exp(-dt * 7);
+        qx += (tx - qx) * k;
+        qy += (ty - qy) * k;
+        const dx = (qx - px) * k, dy = (qy - py) * k;
+        px += dx;
+        py += dy;
+        // The layers come to rest on whole device pixels: eased there as the lean slows to nothing.
+        const speed = dt ? Math.hypot(dx, dy) / dt : 0;
+        stack.loose += (Math.min(1, speed / 0.06) - stack.loose) * (1 - Math.exp(-dt * 6));
         const reduced = reducedMotion();
         // Motion switched on or off: a new still frame needs its settling frames again.
         if (reduced !== wasReduced) { settle = 0; wasReduced = reduced; }
@@ -208,7 +204,7 @@ function mount(title: HTMLElement): () => void {
     unSettings = onSettingsChange(wake);
     if (typeof matchMedia === 'function') matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', wake, { signal });
     // The title is shown and hidden by toggling [hidden]: start and stop with it.
-    watch = new MutationObserver(wake);
+    watch = new MutationObserver(() => { if (title.hidden) stack.release(); wake(); });
     watch.observe(title, { attributes: true, attributeFilter: ['hidden'] });
     // The logo and the menu change size as fonts load and as items show or hide.
     if (typeof ResizeObserver === 'function') {
