@@ -6,6 +6,10 @@ import type { FoeRegistryEntry } from './registry.ts';
 import { overlap, type Box, type Light, type World } from './types.ts';
 
 let sheet: HTMLImageElement;
+/** The painter's cells (`scripts/art/keepers.ts`): width, height and the row the feet stand on. Its strikes lie below. */
+const CELL_W = 80, CELL_H = 72, CELL_FEET = 65;
+/** How high over the feet each keeper's bar hangs: clear of chimney, reef and crown. */
+const BAR: Record<KeeperKind, number> = {sexton:46, mourner:53, augur:45, herald:52};
 export function setKeeperSheet(image: HTMLImageElement) { sheet = image; }
 
 interface Stroke extends Box { delay: number; row: number }
@@ -46,6 +50,7 @@ export class Keeper extends Foe {
   private released = 0;
   private spent = false;
   private stride = 0;
+  private walking = false;
   constructor(kind: KeeperKind, x: number, y: number, rng: Rng) {
     super(x, y, rng, KEEPERS[kind].hp, 'watch');
     this.kind = kind;
@@ -65,6 +70,7 @@ export class Keeper extends Foe {
   }
   update(dt: number, w: World) {
     this.t += dt;
+    this.walking = false;
     this.flash = Math.max(0,this.flash-dt);
     if (this.dead) { if (this.t > .36) this.gone = true; return; }
     if (!w.playerActive) { this.set('watch'); this.strokes = []; return; }
@@ -79,6 +85,7 @@ export class Keeper extends Foe {
           !w.solidAt(this.x + this.facing * 9,this.y-4)) {
         this.x += this.facing * (32 + spec.row*5) * dt;
         this.stride += dt;
+        this.walking = true;
       }
       if (this.t < CAST.turn || Math.abs(dx) > spec.range) return;
       this.strokes = pattern(this.kind, this.x, this.y, px, this.facing, this.alternate);
@@ -127,30 +134,30 @@ export class Keeper extends Foe {
     if (!sheet) return;
     const g = r.ctx, spec = KEEPERS[this.kind];
     const x = Math.round(this.x-camX), y = Math.round(this.y-camY);
-    const frame = this.state === 'tell' ? 4 + Math.min(3,Math.floor(this.t/spec.tell*4))
-      : this.state === 'cast' ? 8 : this.state === 'recover' || this.dead ? 9
-      : Math.floor((time*4 + this.phase + this.stride*4)%4);
+    const frame = this.state === 'tell' ? 8 + Math.min(3,Math.floor(this.t/spec.tell*4))
+      : this.state === 'cast' ? 12 : this.state === 'recover' || this.dead ? 13
+      : this.walking ? 4 + Math.floor(this.stride*7)%4 : Math.floor(time*4 + this.phase)%4;
     g.save();
     g.translate(x,y);
     g.scale(this.facing,1);
     if (this.dead) { g.globalAlpha = Math.max(0,1-this.t/.36); g.translate(0,Math.round(this.t*18)); }
     if (this.flash > 0) g.globalAlpha *= .6;
-    g.drawImage(sheet,frame*48,spec.row*48,48,48,-24,-44,48,48);
+    g.drawImage(sheet,frame*CELL_W,spec.row*CELL_H,CELL_W,CELL_H,-CELL_W/2,1-CELL_FEET,CELL_W,CELL_H);
     g.restore();
     if (this.hp < this.maxHp && !this.dead) {
-      g.fillStyle='#18131e'; g.fillRect(x-11,y-43,22,4);
-      g.fillStyle='#e3a462'; g.fillRect(x-10,y-42,Math.ceil(20*this.hp/this.maxHp),2);
+      g.fillStyle='#18131e'; g.fillRect(x-11,y-BAR[this.kind],22,4);
+      g.fillStyle='#e3a462'; g.fillRect(x-10,y-BAR[this.kind]+1,Math.ceil(20*this.hp/this.maxHp),2);
     }
     if (this.last && !this.dead) {
       g.fillStyle='#ffd47a';
-      for (const d of [-1,0,1]) g.fillRect(x+d*4-1,y-49+Math.abs(d),2,3);
+      for (const d of [-1,0,1]) g.fillRect(x+d*4-1,y-BAR[this.kind]-6+Math.abs(d),2,3);
     }
     if (this.stunT > 0) return;
     for (const s of this.strokes) {
       const at = this.t - (this.state === 'tell' ? spec.tell : 0) - s.delay;
       if (at < -spec.tell || at >= CAST.active+CAST.fade) continue;
       const col = at < 0 ? Math.floor((1 + at/spec.tell)*8) : 8 + Math.floor(at/(CAST.active+CAST.fade)*10);
-      g.drawImage(sheet,col*64,192+s.row*80,64,80,Math.round(s.x+s.w/2-camX)-32,y-72,64,80);
+      g.drawImage(sheet,col*64,CELL_H*4+s.row*80,64,80,Math.round(s.x+s.w/2-camX)-32,y-72,64,80);
     }
   }
 }
