@@ -1,5 +1,5 @@
 import { BOONS, describe, rites } from '../data/set-boons.ts';
-import { drawLookFrame, recolouredSheet } from './look.ts';
+import { drawLook, recolouredSheet } from './look.ts';
 import { VIGILS } from '../data/vigils.ts';
 import { SUITS, suitLayers, suitPieces, armorName, bonus, GEMS, piece, PIECES, price, RARITIES, slotName, SLOTS, type Armor, type Piece, type Slot } from '../data/armor.ts';
 import { heroClass, type ClassId, type HeroLook } from '../data/looks.ts';
@@ -64,7 +64,7 @@ export function setGallery(a: Armor, cls: ClassId): string {
       const power = boon.power && rites[boon.power];
       const wearing = parts.filter(p => a.equipped[p.slot] === p.id).length;
       return `<section style="--gem:${GEMS[s.tier]}">
-        <canvas width="24" height="26" aria-label="${s.name} preview" data-suit="${s.key}"></canvas>
+        <canvas width="36" height="39" aria-label="${s.name} preview" data-suit="${s.key}"></canvas>
         <div><b>${s.name}</b><small>${RARITIES[s.tier]} · ${count}/4 owned</small>
         ${road && count < 4 ? '<small>' + road.name + ' · Keepers & high chests</small>' : ''}
         <div class="g-set-parts">${parts.map(p => `<span title="${slotName(p.slot)} · ${a.owned.includes(p.id) ? 'Owned' : 'Missing'}" class="${a.owned.includes(p.id) ? '' : 'missing'}">${icon(p)}</span>`).join('')}</div>
@@ -81,7 +81,7 @@ export function paintSets(root: HTMLElement, sheet: HTMLImageElement, hero: Hero
     const suit = SUITS.find(s => s.key === canvas.dataset.suit);
     const ctx = canvas.getContext('2d');
     if (!suit || !ctx) continue;
-    drawLookFrame(ctx, layers, {...hero, cls:suit.affinity, cape:'none'}, 'hero.idle.0',
-      2, 1, 20, 24, {owned:[], equipped:suitLayers(suit)});
+    drawLook(ctx, layers, {...hero, cls:suit.affinity, cape:'none', dye:undefined}, 'hero.idle.0',
+      19, 37, {owned:[], equipped:suitLayers(suit)});
   }
 }
