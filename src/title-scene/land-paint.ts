@@ -1,585 +1,451 @@
 /**
- * The title land (T-110): painters. Every layer of the land is painted here once, as material maps (land-sheet.ts):
- * far snowy peaks, a darker ridge, forested hills, the castle on its crag with its bridge, the valley wood, the cliff
- * where the wanderer stands, and dark trees at the edges. Pure and deterministic: no DOM, no Math.random.
+ * The title land's painter (T-167): everything around the Guardian. A far range, wooded ridges, what grew and was
+ * built on his shoulders, the town at the foot of his sword, the cliff where the wanderer stands and the dark firs
+ * at the edge. Each is painted once as a material map (land-sheet.ts) and coloured by land-light.ts. Pure: no DOM.
+ *
+ * World layers count x from the statue's axis. The cliff counts from its tip and the edge from the screen's right
+ * side, since the scene places those two by the layout (see `frameFor` in scene.ts).
  */
-import { LEFT, W } from './types.ts';
 import { M, blob, finish, line, makeSheet, matAt, poly, put, rect, type Sheet } from './land-sheet.ts';
-import { clamp, fbm, fbmP, h01, hash, noise1, smoothstep, vnoise, vnoiseP } from './land-util.ts';
+import { clamp, fbm, fbmP, h01, noise1, smoothstep, vnoise } from './land-util.ts';
 
-/** The painted world spans a little past the view on both sides, for parallax. */
-export const X0 = LEFT - 12;
-export const X1 = W + 12;
-export const WID = X1 - X0;
+/** The world's west and east ends, native px from the statue's axis. */
+export const X0 = -900, X1 = 440;
+/** One tile of mist, native px. */
+export const WID = 1024;
+/** The ember in the Guardian's breast, world px. */
+export const EMBER = { x: -10, y: 170 };
+/** The sword's foot, in the middle of the town. */
+const SQUARE = { x: -20, y: 322 };
 
-export interface Spot { x: number; y: number; w: number; h: number; v: number }
-export interface Mist { name: string; y0: number; h: number; depth: number; dens: Uint8Array; speed: number; alpha: number }
-
+/** A lit window: its middle, size, own random byte, and the layer it hangs on. */
+export interface Lamp { x: number; y: number; w: number; h: number; v: number; on: 'perch' | 'vale' }
+export interface Mist { y0: number; h: number; dens: Uint8Array; depth: number; speed: number; alpha: number; after: string }
 export interface LandArt {
-  /** Back to front; mists go between them by `after`. */
   sheets: Sheet[];
-  mists: (Mist & { after: string })[];
-  windows: Spot[];
-  gate: Spot;
+  mists: Mist[];
+  windows: Lamp[];
   chimneys: { x: number; y: number }[];
-  banners: { x: number; y: number; len: number }[];
-  falls: { x: number; y0: number; y1: number }[];
-  /** Footing for the player portrait, on the cliff layer. */
-  heroAt: { x: number; y: number };
+  /** The river's water, as runs of pixels to glitter on (world px). */
+  water: { x: number; y: number; w: number }[];
+  /** The cliff's top, by px from its west end, in the cliff's own coordinates. */
+  cliffTop: Int16Array;
+}
+/** The cliff's own span: its tip lies at x = 0, the turf about y = 0. */
+export const CLIFF = { x0: -760, x1: 26, y0: -92, y1: 330 };
+
+type N2 = [number, number];
+const up = (): N2 => [0, -0.9];
+
+// ── Trees ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A small fir: tiers that step in and out, needles catching light on one side of each. */
+function pine(s: Sheet, x: number, y: number, h: number, z: number, seed: number, mat: number = M.PINE): void {
+  const tiers = Math.max(3, Math.round(h / 4.2)), vr = ((h01(x, y, seed) * 4) | 0) << 6;
+  const wide = h * (0.23 + 0.08 * h01(x, seed, 2));
+  if (h > 7) rect(s, x, y - 2, 1, 3, M.WOOD, z, () => [0, 0], () => -0.3);
+  for (let r = 0; r < h - 1; r++) {
+    const t = r / (h - 1), k = (t * tiers) % 1;
+    const half = Math.max(0.4, wide * (t * 0.82 + 0.1) * (0.55 + 0.5 * k)) + (h01(x + r, y, seed) - 0.5) * 0.9;
+    for (let u = -Math.ceil(half); u <= half; u++) {
+      const e = u / (half + 0.5);
+      put(s, x + u, y - h + r, mat, z, e * 0.85, -0.25 - (1 - k) * 0.45 + 0.35 * Math.abs(e), (k - 0.55) * -0.45 + (h01(x + u, y - h + r, seed + 1) - 0.5) * 0.4, vr);
+    }
+  }
 }
 
-
-// ---------------------------------------------------------------- trees
-
-/**
- * A fir: overlapping skirts of boughs, each drooping toward its tips, ragged at the ends, lit as a cone. The tops of
- * the skirts face up (snow lies there); their undersides fall into shadow.
- */
-export function pine(s: Sheet, cx: number, baseY: number, h: number, half: number, z: number, seed: number, mat: number = M.PINE): void {
-  const top = baseY - h;
-  const v = (hash(seed, 1) & 3) << 6;
-  // Trunk.
-  for (let y = Math.floor(baseY - h * 0.3); y < baseY; y++) {
-    put(s, cx, y, M.WOOD, z, -0.3, 0, -0.15, v);
-    if (h > 60) put(s, cx + 1, y, M.WOOD, z, 0.5, 0, -0.1, v);
+/** A great spruce close by: a ragged dark heart, and boughs that sink, sweep up at the tip and hang with needles. */
+function fir(s: Sheet, x: number, y: number, h: number, z: number, seed: number): void {
+  const spread = (r: number) => 2 + (r / h) ** 0.8 * h * 0.27;
+  for (let r = 0; r < h; r++) {
+    const half = spread(r) * (0.2 + 0.3 * vnoise(r * 0.16, seed, 7)) + 0.4;
+    for (let u = -Math.ceil(half); u <= half; u++)
+      if (h01(x + u, r, seed) < 0.9 - 0.3 * Math.abs(u / half)) put(s, x + u, y - h + r, r % 9 && Math.abs(u) < 1 + r / h ? M.WOOD : M.PINE, z, (u / half) * 0.4, 0.3, -0.42 + (h01(x + u, r, seed + 1) - 0.5) * 0.12, 0);
   }
-  const crownH = h * 0.88;
-  const tiers = Math.max(2, Math.round(crownH / (4.2 + h * 0.035)));
-  // The tip.
-  for (let y = Math.floor(top); y < top + 3; y++) put(s, cx, y, mat, z, 0, -0.6, 0.05, v);
-  for (let i = 0; i < tiers; i++) {
-    const t1 = (i + 1) / tiers;
-    const j0 = i ? (h01(i, 3, seed) - 0.5) * 0.5 : 0, j1 = i < tiers - 1 ? (h01(i + 1, 3, seed) - 0.5) * 0.5 : 0;
-    const yt = top + 1 + ((i + j0) / tiers) * crownH * 0.92;
-    const yb = top + ((i + 1 + j1) / tiers) * crownH + 1;
-    const hwBase = half * (0.16 + 0.84 * Math.pow(t1, 0.85));
-    const big = h > 70;
-    const kl = (0.78 + h01(i, 1, seed) * 0.42) * (big && h01(i, 4, seed) < 0.18 ? 0.6 : 1);
-    const kr = (0.78 + h01(i, 2, seed) * 0.42) * (big && h01(i, 5, seed) < 0.18 ? 0.6 : 1);
-    const nb = 1 + Math.floor(hwBase / 6), sc = Math.min(3, hwBase * 0.22), ph = h01(i, 6, seed) * 3;
-    const droop = 0.6 + hwBase * 0.35;
-    const lean = (noise1(i * 0.7, seed) - 0.5) * Math.min(2, h * 0.03);
-    const xl = Math.floor(cx + lean - hwBase * kl - 1), xr = Math.ceil(cx + lean + hwBase * kr + 1);
-    for (let x = xl; x <= xr; x++) {
-      const dx = x + 0.5 - (cx + lean + 0.5);
-      const hw = dx < 0 ? hwBase * kl : hwBase * kr;
-      const u = Math.abs(dx) / Math.max(0.6, hw);
-      // Ragged bough ends.
-      const rag = (h01(x, i, seed + 7) - 0.5) * 0.35 + (vnoise(x * 0.5, i * 3.1, seed + 8) - 0.5) * 0.3;
-      if (u > 1 + rag) continue;
-      const colTop = yt + u * (yb - yt) * 0.85;
-      const colBot = yb + Math.pow(u, 1.6) * droop - Math.abs(Math.sin(u * Math.PI * nb + ph)) * sc * u + (h01(x, i, seed + 9) < 0.25 ? 1 : 0);
-      for (let y = Math.floor(colTop); y < colBot; y++) {
-        const fy = (y - colTop) / Math.max(1, colBot - colTop);
-        const under = fy > 0.7 ? -0.32 : fy > 0.5 ? -0.12 : 0;
-        const needle = (h01(x, y, seed + 5) - 0.5) * 0.16 + ((x + y * 2) % 5 === 0 ? -0.1 : 0);
-        put(s, x, y, mat, z, clamp(dx / Math.max(1, hw), -1, 1) * 0.9, -0.7 + fy * 1.1, under + needle - (Math.abs(dx) < 1 ? 0.1 : 0), v);
+  for (let r = 4, n = 0; r < h - 6; r += 3.4 + (r / h) * 4.6, n++) {
+    for (let k = 0; k < 3; k++) {
+      // Two boughs to the sides, and now and then one towards us, foreshortened.
+      const side = k === 2 ? (h01(n, 1, seed) - 0.5) * 0.7 : k ? 1 : -1, q = h01(n, k + 2, seed);
+      if (q < 0.13) continue;
+      const L = spread(r) * (0.52 + 0.62 * q) * (k === 2 ? 0.7 : 1), sag = 0.34 + 0.3 * h01(n, k + 5, seed);
+      const y0 = y - h + r + (h01(n, k + 8, seed) - 0.5) * 5, vr = ((h01(n, k + 9, seed) * 4) | 0) << 6;
+      for (let u = 0; u < L; u += 0.8) {
+        const t = u / L, bx = x + side * u, by = y0 + L * sag * (Math.sin(t * 2.25) * 0.95 - t * 0.12);
+        const hang = (1.4 + (1 - t) * 5 * Math.min(1, L / 24)) * (0.35 + 0.95 * h01(Math.round(bx * 0.7), n, seed + k));
+        put(s, bx, by, M.PINE, z + 2 + k * 0.4, side * 0.4, -0.75, 0.2 + (h01(bx, by, seed + 5) - 0.5) * 0.3, vr);
+        if (h01(bx, n, seed + 6) < 0.32) put(s, bx, by - 1, M.PINE, z + 2, side * 0.3, -0.85, 0.24, vr);
+        for (let v = 1; v < hang; v++) put(s, bx + side * v * 0.3, by + v, M.PINE, z + 1.5, side * (0.2 + 0.5 * t), 0.1 + v * 0.05, -0.04 - v * 0.075 + (h01(bx, by + v, seed + 4) - 0.5) * 0.22, vr);
       }
     }
   }
 }
 
-/** A broadleaf tree: a forked trunk, twigs, and clumps of leaves that change with the season. */
-export function broadleaf(s: Sheet, cx: number, baseY: number, h: number, z: number, seed: number, spread = 1): void {
-  const crownY = baseY - h * 0.66;
-  const cr = h * 0.3 * spread;
-  // Trunk, slightly tapering.
-  for (let y = Math.floor(baseY - h * 0.5); y < baseY; y++) {
-    const t = (baseY - y) / (h * 0.5);
-    const tw = Math.max(1, Math.round(2.4 - t * 1.2 + (y > baseY - 3 ? 1 : 0)));
-    const lean = Math.round((noise1(y * 0.1, seed) - 0.5) * 2);
-    for (let x = cx - tw + lean; x <= cx + tw - 1 + lean; x++) put(s, x, y, M.WOOD, z, (x - cx - lean + 0.5) / tw, 0, (h01(x, y, seed) - 0.5) * 0.25);
+/** A broadleaf crown over its bare branches: leaves that turn and fall with the seasons. */
+function broadleaf(s: Sheet, x: number, y: number, r: number, z: number, seed: number): void {
+  const h = r * 1.5;
+  for (let i = 0; i < 7; i++) {
+    const a = -1.57 + (i - 3) * 0.33, l = r * (1.1 + 0.6 * h01(i, seed, 1));
+    line(s, x, y - h * 0.45, x + Math.cos(a) * l, y - h * 0.45 + Math.sin(a) * l, M.BRANCH, z, 0.3, -0.2, -0.1);
   }
-  // Branches: a few limbs, each forking twice.
-  const limb = (x: number, y: number, ang: number, len: number, depth: number, k: number): void => {
-    const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
-    line(s, x, y, x2, y2, M.BRANCH, z, Math.cos(ang) * 0.5, -0.3, 0);
-    if (depth > 0)
-      for (let j = 0; j < 2; j++) {
-        const a = ang + (j ? 0.5 : -0.5) + (h01(k, j, seed) - 0.5) * 0.6;
-        limb(x2, y2, a, len * 0.62, depth - 1, k * 3 + j + 1);
-      }
+  rect(s, x - Math.max(0.5, r * 0.1), y - h * 0.6, Math.max(1, r * 0.2), h * 0.62, M.WOOD, z, (px) => [(px - x) / r, 0], () => -0.15);
+  const n = 6 + Math.round(r * 0.8);
+  for (let i = 0; i < n; i++) {
+    const a = h01(i, seed, 2) * 6.28, d = Math.sqrt(h01(i, seed, 3)) * r * 0.75;
+    const bx = x + Math.cos(a) * d, by = y - h - Math.sin(a) * d * 0.62, br = r * (0.3 + 0.2 * h01(i, seed, 4));
+    const vr = (((h01(i >> 1, seed, 5) * 4) | 0) << 6) | ((h01(i, seed, 6) * 64) | 0);
+    blob(s, bx, by, br * 1.15, br * 0.9, M.LEAF, z + 1 + (by - y + h + r) * 0.05, vr, 0.75, seed + i,
+      (px, py) => (h01(px, py, seed) - 0.5) * 0.55 - clamp((py - (y - h)) / r) * 0.22);
+  }
+}
+
+// ── The far range and the ridges ────────────────────────────────────────────────────────────────────────────────
+
+/** A mountain face: spurs running down from the ridge, so light and shade fall in slabs. */
+function face(x: number, y: number, top: number, seed: number, k: number): N2 {
+  const run = (y - top) * 0.55;
+  const f = (px: number, py: number) => {
+    const w = (vnoise(px * 0.02 * k, py * 0.02 * k, seed) - 0.5) * 34;
+    const a = Math.abs(vnoise((px + w + run * 0.7) * 0.045 * k, py * 0.016 * k, seed + 1) - 0.5) * 2;
+    const b = Math.abs(vnoise((px + w - run * 0.5) * 0.11 * k, py * 0.05 * k, seed + 2) - 0.5) * 2;
+    return (1 - a) * 15 + (1 - b) * 5 + fbm(px * 0.2, py * 0.2, seed + 3, 2) * 1.6;
   };
-  const forkY = baseY - h * 0.46;
-  for (let i = 0; i < 5; i++) {
-    const ang = -Math.PI / 2 + (i - 2) * 0.42 + (h01(i, 9, seed) - 0.5) * 0.3;
-    limb(cx, forkY, ang, h * 0.2, 2, i + 1);
-  }
-  // Leaf clumps.
-  const blobs = 7 + (hash(seed, 2) % 4);
-  for (let i = 0; i < blobs; i++) {
-    const a = (i / blobs) * Math.PI * 2 + h01(i, 1, seed) * 0.8;
-    const d = (0.35 + h01(i, 2, seed) * 0.55) * cr;
-    const bx = cx + Math.cos(a) * d * 1.15, by = crownY + Math.sin(a) * d * 0.75 - (i === 0 ? cr * 0.3 : 0);
-    const r = cr * (0.42 + h01(i, 3, seed) * 0.25);
-    const vr = ((hash(i, seed, 4) & 3) << 6) | ((hash(i, seed, 5) & 63));
-    blob(s, bx, by, r * 1.1, r * 0.85, M.LEAF, z + 1, vr, 0.5, seed + i, (x, y) => (vnoise(x * 0.5, y * 0.5, seed) - 0.5) * 0.5);
-  }
-  blob(s, cx, crownY - cr * 0.1, cr * 0.75, cr * 0.6, M.LEAF, z + 1, ((hash(seed, 7) & 3) << 6) | 20, 0.4, seed + 99, (x, y) => (vnoise(x * 0.5, y * 0.5, seed) - 0.5) * 0.5);
+  const o = f(x, y);
+  return [clamp((o - f(x + 1, y)) * 1.25, -0.95, 0.95), clamp((o - f(x, y + 1)) * 1.1 - 0.12, -0.95, 0.95)];
 }
 
-// ---------------------------------------------------------------- mountains
-
-interface Peak { x: number; y: number; hw: number }
-
-/** A mountain range: cones with ridged noise, so faces break into spurs and gullies. */
-function range(s: Sheet, peaks: readonly Peak[], mat: number, z: number, seed: number, rough: number, fringe = 0): void {
-  const top = (x: number): number => {
-    let y = Infinity;
-    for (const p of peaks) y = Math.min(y, p.y + Math.pow(Math.abs(x - p.x) / p.hw, 1.15) * p.hw * 0.62);
-    return y + (fbm(x * 0.03, 0.5, seed) - 0.5) * rough * 2 + (h01(x, 0, seed) - 0.5) * 1.2;
-  };
-  const surf = (x: number, y: number): number => {
-    let best = Infinity, sx = 0;
-    for (const p of peaks) {
-      const v = p.y + Math.pow(Math.abs(x - p.x) / p.hw, 1.15) * p.hw * 0.62;
-      if (v < best) { best = v; sx = x - p.x; }
-    }
-    const ridged = 1 - Math.abs(fbm(x * 0.045, y * 0.03, seed + 2) * 2 - 1);
-    return -Math.abs(sx) * 0.8 + ridged * 26 + fbm(x * 0.12, y * 0.12, seed + 4) * 6;
-  };
-  // The surface, sampled once on a grid one pixel wider than the sheet, for its gradient.
-  const gw = s.w + 2, gh = s.h + 2;
-  const grid = new Float32Array(gw * gh);
-  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) grid[j * gw + i] = surf(s.x0 - 1 + i, s.y0 - 1 + j);
-  const at = (x: number, y: number) => grid[(y - s.y0 + 1) * gw + (x - s.x0 + 1)];
-  for (let x = s.x0; x < s.x0 + s.w; x++) {
-    const ty = Math.round(top(x));
-    for (let y = Math.max(s.y0, ty); y < s.y0 + s.h; y++) {
-      const gx = at(x + 1, y) - at(x - 1, y);
-      const gy = at(x, y + 1) - at(x, y - 1);
-      const nx = clamp(-gx * 0.45, -1, 1);
-      const ny = clamp(-0.35 + gy * 0.15, -1, 0.6);
-      const streak = (vnoise(x * 0.25 + y * 0.18, y * 0.05, seed + 6) - 0.5) * 0.35;
-      put(s, x, y, mat, z, nx, ny, streak + (h01(x, y, seed + 8) - 0.5) * 0.12);
-    }
-    if (fringe && h01(x, 1, seed + 11) < fringe) {
-      const ph = 1 + Math.floor(h01(x, 2, seed + 11) * 3);
-      for (let k = 1; k <= ph; k++) put(s, x, ty - k, M.PINE, z, 0, -0.3, -0.2);
+function paintRange(): Sheet {
+  const s = makeSheet('range', X0, 84, X1 - X0, 226, 0.05, { snowBase: 0.62, rim: 0.7, flat: 0.34 });
+  const peak = (x: number, c: number, w: number, h: number) => h * Math.max(0, 1 - Math.abs((x - c) / w) ** 0.86);
+  const top = (x: number) => 262 - Math.max(
+    peak(x, -250, 190, 128), peak(x, -128, 120, 88), peak(x, 214, 150, 122), peak(x, 372, 170, 92),
+    peak(x, -430, 180, 98), peak(x, -640, 210, 134), peak(x, -830, 170, 104), 26)
+    - (noise1(x * 0.05, 11) - 0.5) * 20 - (noise1(x * 0.17, 12) - 0.5) * 8 - (h01(x, 1, 13) - 0.5) * 2.2;
+  for (let x = X0; x < X1; x++) {
+    const t = Math.round(top(x));
+    for (let y = t; y < 310; y++) {
+      const [nx, ny] = face(x, y, t, 41, 1);
+      put(s, x, y, M.FAR, 10, nx, ny, (vnoise(x * 0.3, y * 0.3, 44) - 0.5) * 0.22, ((vnoise(x * 0.03, y * 0.03, 45) * 4) | 0) << 6);
     }
   }
+  finish(s, (_, y) => 0.42 + 0.5 * smoothstep(150, 285, y), (x, y) => clamp((y - 214) / -160, -0.4, 0.55) + (vnoise(x * 0.05, y * 0.05, 46) - 0.5) * 0.3, 47);
+  return s;
 }
 
-// ---------------------------------------------------------------- the castle
-
-const brick = (bx: number, by: number, seed: number) => (x: number, y: number): number => {
-  const row = y - by;
-  const course = Math.floor(row / 4);
-  let t = 0;
-  if (((row % 4) + 4) % 4 === 3 && h01(x >> 1, course, seed + 1) < 0.7) t -= 0.07;
-  else if ((((x - bx) + (course & 1) * 4) % 8 + 8) % 8 === 0 && h01(course, x, seed + 2) < 0.6) t -= 0.06;
-  t += (vnoise(x * 0.18, y * 0.12, seed) - 0.5) * 0.22;
-  // Rain streaks down the walls.
-  if (vnoise(x * 0.9, y * 0.04, seed + 3) > 0.74) t -= 0.1;
-  return t;
-};
-
-/** A gothic window: a pointed slit, recorded for its glow. */
-function gwin(s: Sheet, x: number, y: number, w: number, h: number, z: number, wins: Spot[], seed: number): void {
-  const v = hash(x, y, seed) & 255;
-  for (let yy = 0; yy < h; yy++)
-    for (let xx = 0; xx < w; xx++) {
-      if (w >= 2 && yy === 0 && (xx === 0 || xx === w - 1) && w <= 3) continue;
-      if (w >= 3 && yy === 0 && xx !== Math.floor(w / 2)) continue;
-      put(s, x + xx, y + yy, M.WINDOW, z, 0, 0, (yy / h) * 0.3 - 0.1, v);
+function paintWoods(): Sheet {
+  const s = makeSheet('woods', X0, 196, X1 - X0, 176, 0.13, { rim: 0.8, flat: 0.2 });
+  // Four wooded ridges, each nearer, lower and with bigger trees.
+  for (let k = 0; k < 4; k++) {
+    const top = (x: number) => 246 + k * 21 - (noise1(x * 0.011 + k * 9, 60 + k) - 0.5) * (54 - k * 9) - (noise1(x * 0.05, 65 + k) - 0.5) * 9
+      + 16 * Math.exp(-((x / 150) ** 2));
+    for (let x = X0; x < X1; x++) {
+      const t = Math.round(top(x));
+      for (let y = t; y < 372; y++) put(s, x, y, M.PINE, 10 + k * 20, (vnoise(x * 0.07, y * 0.07, 66) - 0.5) * 1.2, -0.35, -0.2 + (h01(x, y, 67) - 0.5) * 0.3, ((h01(x >> 2, y >> 2, 68) * 4) | 0) << 6);
     }
-  // Sill.
-  for (let xx = -1; xx <= w; xx++) put(s, x + xx, y + h, M.STONE, z, 0, -0.8, 0.1);
-  wins.push({ x: x + w / 2, y: y + h / 2, w, h, v });
+    for (let i = 0; i < (X1 - X0) * (0.62 - k * 0.07); i++) {
+      const x = X0 + h01(i, k, 70) * (X1 - X0), d = h01(i, k, 71) ** 1.6 * 26;
+      pine(s, Math.round(x), Math.round(top(x) + d + 2), 5 + k * 2.6 + h01(i, k, 72) * (5 + k * 2), 11 + k * 20 + d * 0.6, 73 + k);
+    }
+  }
+  finish(s, (_, y) => clamp(0.68 - (y - 230) * 0.0036 + 0.12 * smoothstep(300, 350, y), 0.3, 0.75), () => 0, 74);
+  return s;
 }
 
-/** A round tower: a stone cylinder, a ring of corbels, and a pointed roof or battlements. */
-function tower(s: Sheet, cx: number, baseY: number, topY: number, r: number, z: number, roofH: number, wins: Spot[], seed: number, opts: { cren?: boolean; winRows?: number } = {}): { tipX: number; tipY: number } {
-  const body = brick(cx, topY, seed);
-  for (let y = topY; y < baseY; y++)
-    for (let x = Math.round(cx - r); x < Math.round(cx + r); x++) {
-      const nx = (x + 0.5 - cx) / r;
-      put(s, x, y, M.STONE, z, nx, 0.05, body(x, y) - (y > baseY - 4 ? 0.1 : 0) - (Math.abs(nx) > 0.85 ? 0.08 : 0));
+// ── What has settled on the Guardian ────────────────────────────────────────────────────────────────────────────
+
+function paintPerch(lamps: Lamp[]): Sheet {
+  const s = makeSheet('perch', -150, 66, 300, 120, 0.3, { flat: 0.04 });
+  // A little wood on the shoulder over the town.
+  const ground = (x: number) => 133 + ((x + 90) / 46) ** 2 * 15;
+  for (let i = 0; i < 17; i++) {
+    const x = Math.round(-126 + i * 4.3 + h01(i, 1, 80) * 3);
+    if (Math.abs(x + 92) < 6) continue;
+    pine(s, x, Math.round(ground(x)) + 1, 8 + h01(i, 2, 80) * 13, 60 + (h01(i, 3, 80) * 20 | 0), 81);
+  }
+  // A watch-house on the other, with its lamp and a ladder down the plates.
+  const x = 106, y = 131;
+  rect(s, x - 6, y - 21, 13, 23, M.STONE, 90, (px) => [(px - x) / 8, 0], (px, py) => (((py + 40) % 4 === 0) || ((px + ((py >> 2) & 1) * 3) % 6 === 0) ? -0.28 : 0) + (h01(px, py, 82) - 0.5) * 0.25, 64);
+  rect(s, x - 8, y - 24, 17, 3, M.STONE, 91, up, () => -0.02, 0);
+  for (let i = -8; i <= 8; i += 4) rect(s, x + i, y - 27, 2, 3, M.STONE, 91, up, () => 0.05);
+  poly(s, [x - 6, y - 26, x + 7, y - 26, x + 0.5, y - 42], M.ROOF, 92, (px) => [(px - x) / 7, -0.4], (_px, py) => (py % 3 === 0 ? -0.25 : 0.05));
+  line(s, x, y - 47, x, y - 42, M.BRONZE, 92, 0, 0, 0.3);
+  const lamp = (lx: number, ly: number, w: number, h: number) => { rect(s, lx, ly, w, h, M.WINDOW, 93, () => [0, 0], () => 0.4, 0); lamps.push({ x: lx + w / 2, y: ly + h / 2, w, h, v: 7, on: 'perch' }); };
+  lamp(x - 1, y - 18, 3, 5);
+  lamp(x - 4, y - 8, 2, 3);
+  for (let i = 0; i < 40; i++) { const ly = y + i, lx = x + 9 + i * 0.52; put(s, lx, ly, M.WOOD, 90, -0.4, 0, 0.1); put(s, lx + 4, ly, M.WOOD, 90, 0.4, 0, -0.2); if (i % 3 === 0) line(s, lx, ly, lx + 4, ly, M.WOOD, 89, 0, -0.5, 0.1); }
+  pine(s, x - 17, y + 3, 11, 80, 83);
+  pine(s, x - 23, y + 7, 8, 81, 83);
+  finish(s, () => 0.1, () => 0, 84);
+  return s;
+}
+
+// ── The town ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+interface Town { s: Sheet; lamps: Lamp[]; chimneys: { x: number; y: number }[] }
+
+function house(t: Town, x: number, y: number, w: number, h: number, z: number, seed: number): void {
+  const { s, lamps } = t, r = (k: number) => h01(x, y + k, seed);
+  const gable = r(1) < 0.45, rh = Math.round((gable ? w * 0.62 : w * 0.42) + r(2) * 3), wood = r(3) < 0.6;
+  const vr = ((r(4) * 4) | 0) << 6;
+  rect(s, x, y - h, w, h + 2, wood ? M.PLASTER : M.STONE, z, (px) => [((px - x) / w - 0.5) * 0.7, 0.05], (px, py) => {
+    // Timber framing, or courses of stone; darker under the eaves.
+    const u = px - x, v = py - (y - h);
+    const eave = v < 2 ? -0.32 : 0;
+    if (!wood) return eave + ((v % 3 === 2 || (u + ((v / 3) | 0) * 2) % 5 === 0) ? -0.2 : 0) + (h01(px, py, seed) - 0.5) * 0.18;
+    return eave + (h01(px, py, seed) - 0.5) * 0.14;
+  }, vr);
+  if (wood) {
+    const beam = (a: number, b: number, c: number, d: number) => line(s, a, b, c, d, M.WOOD, z, 0, 0, -0.12);
+    beam(x, y - h, x, y); beam(x + w - 1, y - h, x + w - 1, y); beam(x, y - (h >> 1), x + w - 1, y - (h >> 1));
+    if (w > 9) { beam(x + (w >> 1), y - h, x + (w >> 1), y); beam(x + 1, y - 1, x + (w >> 1) - 1, y - (h >> 1)); }
+  }
+  // The roof: a gable to the front, or its long side with rows of shingles.
+  const top = y - h;
+  if (gable) {
+    const mid = x + (w - 1) / 2;
+    poly(s, [x, top + 0.5, x + w, top + 0.5, mid + 0.5, top - rh], wood ? M.PLASTER : M.STONE, z, () => [0, 0], (px, py) => (h01(px, py, seed) - 0.5) * 0.15 - 0.05, vr);
+    for (let i = 0; i <= rh + 2; i++) {
+      const f = i / rh, a = mid - f * (w / 2) , b = mid + f * (w / 2);
+      for (let k = -1; k < 2; k++) { put(s, a + k - 1, top - rh + i, M.ROOF, z + 1, -0.75, -0.55, k * -0.1 + (i % 2) * 0.1, vr); put(s, b - k + 1, top - rh + i, M.ROOF, z + 1, 0.75, -0.55, k * -0.1 - (i % 2) * 0.1, vr); }
     }
-  // Corbelled ring.
-  for (let x = Math.round(cx - r - 1); x < Math.round(cx + r + 1); x++) {
-    put(s, x, topY, M.STONE, z + 1, (x + 0.5 - cx) / (r + 1), -0.5, 0.05);
-    put(s, x, topY + 1, M.STONE, z + 1, (x + 0.5 - cx) / (r + 1), 0.5, -0.25 + (((x - cx) & 1) ? -0.2 : 0));
-  }
-  if (opts.cren) {
-    for (let x = Math.round(cx - r - 1); x < Math.round(cx + r + 1); x++)
-      if ((((x - Math.round(cx - r - 1)) % 3) + 3) % 3 !== 2) { put(s, x, topY - 1, M.STONE, z + 1, (x - cx) / r, -0.3, 0); put(s, x, topY - 2, M.STONE, z + 1, (x - cx) / r, -0.6, 0.05); }
-  }
-  let tip = { tipX: cx, tipY: topY };
-  if (roofH > 0) {
-    const rr = r + 1.5;
-    for (let y = Math.floor(topY - roofH); y < topY; y++) {
-      const t = (y - (topY - roofH)) / roofH;
-      // Gothic flare: a little concave, wider at the eaves.
-      const hw = rr * Math.pow(t, 1.35);
-      for (let x = Math.round(cx - hw); x < Math.round(cx + hw); x++) {
-        const nx = (x + 0.5 - cx) / Math.max(1, hw);
-        const shingle = ((y & 1) === 0 && ((x + (y >> 1)) & 1) === 0) ? -0.12 : 0;
-        put(s, x, y, M.ROOF, z + 2, nx * 0.9, -0.45, shingle + (h01(x, y, seed + 3) - 0.5) * 0.1);
+  } else {
+    for (let i = 0; i < rh; i++) {
+      const inset = Math.max(0, 2.5 - i * 0.6);
+      for (let u = -2 + inset; u < w + 2 - inset; u++) {
+        const px = Math.round(x + u), py = top - rh + i + 1;
+        put(s, px, py, M.ROOF, z + 1, (u / w - 0.5) * 0.4, -0.72, (i % 3 === 2 ? -0.26 : 0.08) + ((px + ((i / 3) | 0) * 2) % 4 === 0 ? -0.14 : 0) + (h01(px, py, seed) - 0.5) * 0.22, vr);
       }
     }
-    // Finial.
-    const ty = Math.floor(topY - roofH);
-    put(s, cx - 0.5, ty - 1, M.GOLD, z + 2, 0, -0.5, 0.2);
-    put(s, cx - 0.5, ty - 2, M.GOLD, z + 2, 0, -0.5, 0.2);
-    tip = { tipX: Math.floor(cx - 0.5), tipY: ty - 2 };
-    // Dormer on taller roofs.
-    if (roofH > 22) {
-      const dy = Math.floor(topY - roofH * 0.38);
-      gwin(s, Math.round(cx) - 1, dy, 1, 2, z + 3, wins, seed + 7);
-      put(s, Math.round(cx) - 1, dy - 1, M.ROOF, z + 3, 0, -0.8, 0.2);
-    }
   }
-  // Windows down the shaft.
-  const rows = opts.winRows ?? Math.max(1, Math.floor((baseY - topY - 6) / 10));
-  for (let i = 0; i < rows; i++) {
-    const wy = topY + 5 + i * 10;
-    if (wy + 4 > baseY - 2) break;
-    const wx = Math.round(cx - 0.5 + (h01(i, seed, 1) - 0.5) * r * 0.6);
-    gwin(s, wx, wy, r > 4 ? 2 : 1, r > 4 ? 4 : 3, z + 1, wins, seed + i);
+  if (r(5) < 0.62) {
+    const cx = x + 2 + ((r(6) * (w - 5)) | 0), cy = top - rh - 1;
+    rect(s, cx, cy - 2, 3, Math.round(rh * 0.7) + 2, M.STONE, z + 2, (px) => [(px - cx - 1) * 0.6, 0], (_, py) => (py % 2 ? -0.1 : 0.05), 128);
+    if (r(7) < 0.6) t.chimneys.push({ x: cx + 1, y: cy - 3 });
   }
-  return tip;
+  const lamp = (lx: number, ly: number, lw: number, lh: number, k: number) => {
+    const v = (h01(lx, ly, seed + k) * 256) | 0;
+    rect(s, lx - 1, ly - 1, lw + 2, lh + 2, M.WOOD, z + 1, () => [0, 0], () => -0.25);
+    rect(s, lx, ly, lw, lh, M.WINDOW, z + 2, () => [0, 0], (_, py) => 0.55 - (py - ly) * 0.14, v & 0xff);
+    lamps.push({ x: lx + lw / 2, y: ly + lh / 2, w: lw, h: lh, v, on: 'vale' });
+  };
+  const floors = h > 12 ? 2 : 1;
+  for (let f = 0; f < floors; f++)
+    for (let u = 2 + (r(8) * 2 | 0); u < w - 3; u += 5) if (h01(x + u, f, seed) < 0.72) lamp(x + u, top + 3 + f * 7, 2, 3, u);
+  if (gable && w > 11) lamp(x + (w >> 1) - 1, top - (rh * 0.36 | 0), 2, 3, 77);
+  rect(s, x + (w >> 1) - 1, y - 4, 3, 5, M.WOOD, z + 1, () => [0, 0], () => -0.3);
 }
 
-/** A wall with battlements on top. */
-function wall(s: Sheet, x: number, y: number, w: number, h: number, z: number, seed: number, nx = 0): void {
-  const b = brick(x, y, seed);
-  rect(s, x, y, w, h, M.STONE, z, () => [nx, 0.05], (xx, yy) => b(xx, yy) + (yy < y + 2 ? 0.08 : 0));
-  for (let xx = x; xx < x + w; xx++) {
-    if ((xx - x) % 4 < 2) { put(s, xx, y - 1, M.STONE, z, nx, -0.4, 0.05); put(s, xx, y - 2, M.STONE, z, nx, -0.7, 0.1); }
-    put(s, xx, y + 1, M.STONE, z, nx, 0.4, -0.22);
+/** A round tower with a tall roof: the chapel's spire, the wall's corners. */
+function tower(t: Town, x: number, y: number, w: number, h: number, roof: number, z: number, seed: number): void {
+  const { s } = t, half = w / 2;
+  rect(s, x - half, y - h, w, h + 3, M.STONE, z, (px) => [((px + 0.5 - x) / half) * 0.9, 0], (px, py) =>
+    ((py % 4 === 0 || (px + ((py >> 2) & 1) * 3) % 6 === 0) ? -0.2 : 0) + (h01(px, py, seed) - 0.5) * 0.2, 64);
+  rect(s, x - half - 1, y - h - 1, w + 2, 2, M.STONE, z + 1, up, () => 0.08, 0);
+  for (let i = 0; i <= roof; i++) {
+    const hw = (half + 1.5) * (1 - i / roof) ** 0.9;
+    for (let px = Math.round(x - hw); px <= Math.round(x + hw) - 1 || px === Math.round(x - hw); px++) put(s, px, y - h - 1 - i, M.ROOF, z + 1, clamp((px + 0.5 - x) / (hw + 0.6), -0.95, 0.95), -0.35, (i % 3 === 0 ? -0.24 : 0.04) + (h01(px, i, seed) - 0.5) * 0.16, 64);
+  }
+  line(s, x, y - h - roof - 4, x, y - h - roof, M.BRONZE, z + 1, 0, 0, 0.35);
+  for (let ly = y - h + 4, k = 0; ly < y - 5; ly += 9, k++) {
+    rect(s, x - 1, ly, 2, 4, M.WINDOW, z + 2, () => [0, 0], () => 0.45, (h01(x, ly, seed) * 200) | 0);
+    t.lamps.push({ x, y: ly + 2, w: 2, h: 4, v: (h01(x, ly, seed) * 200) | 0, on: 'vale' });
   }
 }
 
-/** A steep roof over a hall: a gable seen from the side (a trapezoid), shingled. */
-function hallRoof(s: Sheet, x: number, y: number, w: number, h: number, z: number, seed: number): void {
-  const pts = [x - 1, y + h, x + 3, y, x + w - 3, y, x + w + 1, y + h];
-  poly(s, pts, M.ROOF, z, (xx, yy) => {
-    const t = (yy - y) / h;
-    const nx = xx < x + 3 + t * -4 + 1 ? -0.7 : xx > x + w - 4 ? 0.7 : 0;
-    return [nx, -0.55];
-  }, (xx, yy) => (((yy - y) % 3 === 2) ? -0.15 : 0) + (h01(xx, yy, seed) - 0.5) * 0.14 + ((xx * 7 + (yy - y) * 3) % 11 === 0 ? -0.12 : 0));
-  for (let xx = x + 3; xx < x + w - 3; xx++) put(s, xx, y - 1, M.ROOF, z, 0, -1, 0.2);
+const valeTop = (x: number): number => 308 - 17 * Math.exp(-(((x - SQUARE.x) / 105) ** 2)) + (noise1(x * 0.02, 90) - 0.5) * 16 + 7 * smoothstep(120, 330, Math.abs(x));
+
+function paintVale(lamps: Lamp[], chimneys: { x: number; y: number }[], water: LandArt['water']): Sheet {
+  const s = makeSheet('vale', X0, 222, X1 - X0, 178, 0.45, { flat: 0.06, rim: 0.55 });
+  const t: Town = { s, lamps, chimneys };
+  for (let x = X0; x < X1; x++) {
+    const top = Math.round(valeTop(x));
+    for (let y = top; y < 400; y++) {
+      const g = vnoise(x * 0.05, y * 0.12, 91);
+      put(s, x, y, g > 0.62 ? M.DIRT : M.GRASS, 8, (vnoise(x * 0.08, y * 0.08, 92) - 0.5) * 1.1, -0.62, (h01(x, y, 93) - 0.5) * 0.28 - (y - top) * 0.004, ((vnoise(x * 0.06, y * 0.12, 94) * 4) | 0) << 6);
+    }
+  }
+  // The river: out of the ridges, round the town, away to the west.
+  for (let y = 314; y < 400; y++) {
+    const d = y - 314, cx = -152 - d * 0.9 + 26 * Math.sin(d * 0.06), half = 3 + d * 0.3;
+    for (let x = Math.round(cx - half - 2); x <= cx + half + 2; x++) {
+      const bank = Math.abs(x - cx) > half;
+      put(s, x, y, bank ? M.DIRT : M.WATER, 9, 0, bank ? -0.3 : -0.6, bank ? -0.28 : (vnoise(x * 0.12, y * 0.9, 95) - 0.5) * 0.7, 0);
+    }
+    if (y % 2 === 0) water.push({ x: Math.round(cx - half), y, w: Math.round(half * 2) });
+  }
+  // The road winds down from the square.
+  for (let y = 324; y < 400; y++) {
+    const cx = SQUARE.x + 14 + 38 * Math.sin((y - 324) * 0.045), half = 2.5 + (y - 324) * 0.07;
+    for (let x = Math.round(cx - half); x < cx + half; x++) put(s, x, y, M.DIRT, 9, 0, -0.75, 0.16 + (h01(x, y, 96) - 0.5) * 0.34, 64);
+  }
+  // Houses climb in rows, back to front, round the square where the blade goes in.
+  const rows: [number, number, number, number][] = [[299, -112, 92, 9], [307, -128, 112, 10], [316, -122, 116, 11], [327, -114, 122, 13], [340, -92, 118, 14]];
+  tower(t, -62, 302, 9, 34, 25, 20, 200);
+  tower(t, 54, 304, 8, 24, 15, 20, 201);
+  rows.forEach(([y, a, b, w0], row) => {
+    for (let x = a, i = 0; x < b; i++) {
+      const w = Math.round(w0 + h01(i, row, 97) * 6), h = Math.round(7 + row * 1.3 + h01(i, row, 98) * 7);
+      const gap = Math.abs(x + w / 2 - SQUARE.x) < (row > 1 ? 21 : 17) || h01(i, row, 99) < 0.1;
+      const hy = y + Math.round((h01(i, row, 100) - 0.5) * 4 + ((x - SQUARE.x) / 105) ** 2 * 7);
+      if (!gap) house(t, Math.round(x), hy, w, h, 24 + row * 14 + (i & 3), 210 + row);
+      x += w + (h01(i, row, 101) < 0.3 ? 4 : -1);
+    }
+  });
+  // The gates at each end, and a wall between the trees.
+  tower(t, -136, 330, 11, 25, 14, 92, 202);
+  tower(t, 134, 332, 11, 25, 14, 92, 203);
+  // Rubble heaped where the sword was driven in.
+  for (let i = 0; i < 34; i++) {
+    const a = h01(i, 1, 102) * Math.PI, d = 11 + h01(i, 2, 102) * 17;
+    blob(s, SQUARE.x + Math.cos(a) * d, SQUARE.y + 1 + Math.sin(a) * 4, 2 + h01(i, 3, 102) * 4, 1.6 + h01(i, 4, 102) * 3.2, M.STONE, 60 + i * 0.3, (i & 3) << 6, 0.5, 103 + i, (px, py) => (h01(px, py, 104) - 0.5) * 0.25);
+  }
+  // Woods either side, firs and broadleaves together, thinning towards the houses.
+  for (let i = 0; i < 620; i++) {
+    const x = X0 + h01(i, 1, 105) * (X1 - X0), y = valeTop(x) + 1 + h01(i, 2, 105) ** 1.3 * 62;
+    const near = Math.abs(x - 2) < 142 + h01(i, 3, 105) * 22;
+    const river = -152 - (y - 314) * 0.9 + 26 * Math.sin((y - 314) * 0.06);
+    if ((near && y < 356) || (y > 312 && Math.abs(x - river) < 9 + (y - 314) * 0.32)) continue;
+    const z = 20 + (y - 290) * 1.35, big = 0.75 + (y - 290) * 0.011;
+    if (h01(i, 4, 105) < 0.56) pine(s, Math.round(x), Math.round(y), (12 + h01(i, 5, 105) * 15) * big, z, 106 + (i % 7));
+    else broadleaf(s, Math.round(x), Math.round(y), (4.4 + h01(i, 5, 105) * 4) * big, z, 120 + i);
+  }
+  finish(s, (x, y) => clamp(0.34 - (y - 290) * 0.0046 + 0.16 * smoothstep(140, 420, Math.abs(x)), 0.04, 0.5), () => 0, 107);
+  return s;
 }
 
-/** Faceted rock: Voronoi cells, each its own plane, biased to face outward from `cx`. */
-function crag(s: Sheet, pts: readonly number[], cx: number, mat: number, z: number, seed: number, cell = 7, tall = 0.8): void {
-  poly(s, pts, mat, z, (x, y) => {
-    const gx = Math.floor(x / cell), gy = Math.floor(y / (cell * tall));
-    let best = 1e9, bi = 0, bj = 0;
-    for (let j = -1; j <= 1; j++)
-      for (let i = -1; i <= 1; i++) {
-        const px = (gx + i + h01(gx + i, gy + j, seed)) * cell;
-        const py = (gy + j + h01(gx + i, gy + j, seed + 1)) * cell * tall;
-        const d = (px - x) ** 2 + (py - y) ** 2;
-        if (d < best) { best = d; bi = gx + i; bj = gy + j; }
-      }
-    const out = clamp((x - cx) / 40, -1, 1);
-    const nx = clamp(out * 0.6 + (h01(bi, bj, seed + 2) - 0.5) * 1.3, -1, 1);
-    const ny = clamp(-0.1 + (h01(bi, bj, seed + 3) - 0.5) * 1.1, -0.9, 0.7);
-    return [nx, ny];
-  }, (x, y) => (fbm(x * 0.15, y * 0.15, seed + 5) - 0.5) * 0.45 + (h01(x, y, seed + 6) - 0.5) * 0.1 - (vnoise(x * 0.6, y * 0.08, seed + 7) > 0.78 ? 0.35 : 0));
+// ── The wanderer's cliff ────────────────────────────────────────────────────────────────────────────────────────
+
+const cliffTopAt = (x: number): number => Math.round((noise1(x * 0.035, 130) - 0.5) * 7 + (noise1(x * 0.14, 131) - 0.5) * 2.4 + 2.5 * smoothstep(-30, 0, x));
+
+/** The rock's facets: the nearest of a jittered grid of seeds, longer than wide, each leaning its own way. */
+function facet(x: number, y: number, cw: number, ch: number, seed: number): { n: N2; d: number; id: number } {
+  const wx = x + (vnoise(x * 0.09, y * 0.09, seed) - 0.5) * 7, wy = y + (vnoise(x * 0.09, y * 0.09, seed + 1) - 0.5) * 7;
+  const gx = Math.floor(wx / cw), gy = Math.floor(wy / ch);
+  let a = 1e9, b = 1e9, id = 0, n: N2 = [0, 0];
+  for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) {
+    const cx = gx + i, cy = gy + j;
+    const dx = (wx - (cx + h01(cx, cy, seed + 2)) * cw) / cw, dy = (wy - (cy + h01(cx, cy, seed + 3)) * ch) / ch;
+    const d = Math.abs(dx) * 0.8 + Math.abs(dy) * 0.8 + Math.hypot(dx, dy) * 0.4;
+    if (d < a) { b = a; a = d; id = (h01(cx, cy, seed + 4) * 256) | 0; n = [(h01(cx, cy, seed + 5) - 0.5) * 1.7, (h01(cx, cy, seed + 6) - 0.62) * 1.5]; }
+    else if (d < b) b = d;
+  }
+  return { n, d: b - a, id };
 }
 
-function paintCastle(s: Sheet, art: LandArt): void {
-  const wins = art.windows;
-  const Z = 20;
-  // The crag the castle stands on: sheer faces broken into tall facets, its top ragged over the walls' feet.
-  const cragPts: number[] = [];
-  for (let x = 324; x <= 468; x += 2) {
-    const nearGate = x < 346 ? 4 : 0;
-    cragPts.push(x, 153 + nearGate + Math.round((noise1(x * 0.08, 44) - 0.5) * 10 + (h01(x, 1, 45) - 0.5) * 2));
-  }
-  const right: [number, number][] = [[472, 170], [469, 184], [476, 200], [474, 214], [482, 232], [488, 252], [496, 272]];
-  const left: [number, number][] = [[294, 272], [300, 250], [298, 236], [306, 222], [304, 206], [312, 192], [314, 178], [320, 168]];
-  for (const [x, y] of right) cragPts.push(x + (h01(x, y, 3) - 0.5) * 3, y);
-  for (const [x, y] of left) cragPts.push(x + (h01(x, y, 3) - 0.5) * 3, y);
-  crag(s, cragPts, 392, M.CLIFF, Z + 12, 41, 7, 2.2);
-  // A rock outcrop where the bridge lands on the near side.
-  crag(s, [232, 168, 236, 156, 252, 152, 258, 160, 262, 180, 258, 210, 250, 240, 236, 272, 222, 272, 226, 220, 230, 190], 245, M.CLIFF, Z, 43, 6);
-  // Moss in the crag's ledges.
-  for (let x = 292; x < 495; x++)
-    for (let y = 156; y < 272; y++) {
-      if (matAt(s, x, y) !== M.CLIFF) continue;
-      if (matAt(s, x, y - 1) === 0 || (vnoise(x * 0.2, y * 0.35, 77) > 0.72 && h01(x, y, 78) > 0.3)) put(s, x, y, M.MOSS, Z, 0, -0.6, (h01(x, y, 79) - 0.5) * 0.3, hash(x, y) & 0xc0);
+function paintCliff(cliffTop: Int16Array): Sheet {
+  const { x0, x1, y0, y1 } = CLIFF;
+  const s = makeSheet('cliff', x0, y0, x1 - x0, y1 - y0, 0.85, { hazeTo: 'dark', rim: 0.6 });
+  // The brow juts out and the face falls away under it.
+  const reach = (y: number) => (y < 9 ? 12 + y * 0.9 : 20 - (y - 9) * 0.62 - 9 * smoothstep(20, 60, y)) + (noise1(y * 0.16, 132) - 0.5) * 11 + (h01(y >> 1, 3, 133) - 0.5) * 3;
+  for (let x = x0; x < x1; x++) {
+    const top = cliffTopAt(Math.min(0, x));
+    cliffTop[x - x0] = top;
+    for (let y = top; y < y1; y++) {
+      if (x > reach(y - top)) continue;
+      const v = y - top, big = facet(x, y, 19, 24, 134), fine = facet(x, y, 7, 8, 144);
+      let tex = (h01(x, y, 154) - 0.5) * 0.12 - (big.d < 0.05 ? 0.42 : big.d < 0.1 ? -0.12 : 0) - (fine.d < 0.06 ? 0.16 : 0) - clamp(v / 260) * 0.25;
+      // Beds in the rock.
+      if (Math.abs(((v + 5 * vnoise(x * 0.03, 1, 155)) % 27) - 13) < 0.8) tex -= 0.2;
+      const nx = clamp(big.n[0] * 0.72 + fine.n[0] * 0.34, -0.95, 0.95), ny = clamp(big.n[1] * 0.72 + fine.n[1] * 0.34, -0.95, 0.95);
+      const soil = v < 7 + 4 * vnoise(x * 0.12, 4, 156);
+      const moss = !soil && vnoise(x * 0.06, y * 0.09, 157) > 0.66 && ny < 0.1;
+      put(s, x, y, soil ? M.DIRT : moss ? M.MOSS : M.CLIFF, 20, soil ? 0 : nx, soil ? -0.1 : ny, soil ? (h01(x, y, 158) - 0.6) * 0.5 : tex, (big.id & 3) << 6);
     }
-
-  // The bridge: a long deck on tall arched piers.
-  const deckY = 149;
-  const bx0 = 242, bx1 = 334;
-  for (let x = bx0; x < bx1; x++) {
-    for (let y = deckY; y < deckY + 4; y++) put(s, x, y, M.STONE, Z + 2, 0, y === deckY ? -0.7 : 0.1, brick(bx0, deckY, 5)(x, y) + (y === deckY + 3 ? -0.2 : 0));
-    // Parapet with gaps.
-    if ((x - bx0) % 5 !== 4) put(s, x, deckY - 1, M.STONE, Z + 2, 0, -0.6, 0.1);
-    if ((x - bx0) % 5 === 1 || (x - bx0) % 5 === 2) put(s, x, deckY - 2, M.STONE, Z + 2, 0, -0.8, 0.15);
-  }
-  const piers = [262, 282, 302, 322];
-  for (const px of piers) {
-    const pw = 5;
-    for (let y = deckY + 4; y < 272; y++) {
-      const widen = y > 200 ? Math.floor((y - 200) / 18) : 0;
-      for (let x = px - widen; x < px + pw + widen; x++) put(s, x, y, M.STONE, Z + 1, (x - px - pw / 2) / (pw / 2 + widen) * 0.8, 0.05, brick(px, deckY, 6)(x, y) - 0.05);
-    }
-    // Cutwater ledge.
-    for (let x = px - 1; x <= px + pw; x++) put(s, x, deckY + 4, M.STONE, Z + 1, 0, -0.6, 0.1);
-  }
-  // Arches between piers: spandrel walls with round openings.
-  const spans = [bx0, ...piers, bx1];
-  for (let i = 0; i + 1 < spans.length; i++) {
-    const a = spans[i] + (i === 0 ? 0 : 5), b = spans[i + 1];
-    const mid = (a + b) / 2, half = (b - a) / 2;
-    for (let x = a; x < b; x++) {
-      const dx = (x + 0.5 - mid) / half;
-      const archTop = deckY + 5 + Math.round((1 - Math.sqrt(Math.max(0, 1 - dx * dx))) * half * 0.9);
-      for (let y = deckY + 4; y < archTop; y++) put(s, x, y, M.STONE, Z + 1, 0, 0.1, brick(a, deckY, 8)(x, y) - 0.05);
-      // Voussoirs: the arch ring a shade darker underneath.
-      put(s, x, archTop - 1, M.STONE, Z + 1, 0, 0.8, -0.3);
+    // Turf, with blades standing up and hanging over.
+    if (x < 14) {
+      const deep = 2 + ((h01(x, 1, 159) * 4) | 0);
+      for (let v = 0; v < deep; v++) put(s, x, top + v, M.GRASS, 24, (h01(x, v, 160) - 0.5) * 0.7, -0.75, 0.05 - v * 0.09 + (h01(x, v, 161) - 0.5) * 0.24, ((vnoise(x * 0.09, 2, 162) * 4) | 0) << 6);
+      const tuft = smoothstep(0.55, 0.8, vnoise(x * 0.13, 3, 163));
+      const tall = 1.4 + h01(x, 2, 159) * (0.8 + 7 * tuft);
+      const lean = (h01(x, 3, 159) - 0.35) * 0.7;
+      for (let v = 1; v < tall; v++) put(s, x + v * lean, top - v, M.GRASS, 25, lean, -0.3, 0.02 + v * 0.03, ((h01(x, 5, 159) * 4) | 0) << 6);
     }
   }
-  // Lanterns along the bridge.
-  for (const lx of [252, 272, 292, 312]) {
-    put(s, lx, deckY - 3, M.WOOD, Z + 3, 0, 0, 0);
-    put(s, lx, deckY - 4, M.WOOD, Z + 3, 0, 0, 0);
-    put(s, lx, deckY - 5, M.WINDOW, Z + 3, 0, 0, 0.3, 10);
-    wins.push({ x: lx + 0.5, y: deckY - 4.5, w: 1, h: 1, v: 10 });
+  // Roots feeling their way down out of the turf.
+  for (let i = 0; i < 46; i++) {
+    let x = x0 + 20 + h01(i, 1, 164) * (x1 - x0 - 30), y = cliffTopAt(x) + 4;
+    const l = 8 + h01(i, 2, 164) * 34;
+    for (let k = 0; k < l; k++) { x += (vnoise(k * 0.3, i, 165) - 0.5) * 1.7; y += 0.9; if (matAt(s, x, y)) { put(s, x, y, M.WOOD, 26, -0.4, -0.2, -0.05); if (k < l * 0.4) put(s, x + 1, y, M.WOOD, 26, 0.5, 0, -0.35); } }
   }
-  // The bridge's near gate tower on its outcrop.
-  tower(s, 245, 158, 128, 5.5, Z + 3, 16, wins, 101, { winRows: 2 });
-  wall(s, 238, 140, 4, 18, Z + 2, 9);
-
-  // Curtain wall around the crag top.
-  wall(s, 330, 138, 128, 24, Z + 3, 11);
-  // Buttresses.
-  for (const x of [344, 362, 418, 436, 450]) {
-    poly(s, [x, 162, x, 146, x + 1, 143, x + 3, 146, x + 3, 162], M.STONE, Z + 4, (xx) => [xx === x ? -0.6 : 0.4, -0.1], brick(x, 140, 12));
-  }
-  // Gatehouse and its burning gate, facing the bridge.
-  wall(s, 326, 124, 16, 38, Z + 5, 13, -0.15);
-  tower(s, 327, 160, 120, 3.2, Z + 6, 13, wins, 103, { winRows: 1 });
-  tower(s, 341, 160, 118, 3.2, Z + 6, 14, wins, 104, { winRows: 1 });
-  for (let y = 145; y < 160; y++)
-    for (let x = 330; x < 338; x++) {
-      const dx = (x + 0.5 - 334) / 4;
-      if (y < 149 && 145 + (1 - Math.sqrt(Math.max(0, 1 - dx * dx))) * 4 > y) continue;
-      put(s, x, y, M.GATE, Z + 6, 0, 0, (y - 145) / 15 * 0.5 - Math.abs(dx) * 0.3, 0);
-    }
-  for (let x = 329; x < 339; x++) put(s, x, 144, M.STONE, Z + 6, 0, -0.4, 0.15);
-  art.gate = { x: 334, y: 153, w: 8, h: 14, v: 0 };
-
-  // Great hall: tall windows under a steep roof, chimneys.
-  wall(s, 348, 112, 30, 30, Z + 4, 14);
-  for (let i = 0; i < 4; i++) gwin(s, 351 + i * 7, 119, 2, 7, Z + 5, wins, 200 + i);
-  for (let i = 0; i < 4; i++) gwin(s, 351 + i * 7, 131, 2, 4, Z + 5, wins, 210 + i);
-  hallRoof(s, 347, 92, 32, 20, Z + 5, 15);
-  rect(s, 354, 86, 3, 10, M.STONE, Z + 6, (x) => [(x - 355) * 0.6, 0], brick(354, 86, 16));
-  rect(s, 372, 89, 2, 8, M.STONE, Z + 6, (x) => [(x - 372.5) * 0.8, 0], brick(372, 89, 17));
-  art.chimneys.push({ x: 355.5, y: 85 }, { x: 373, y: 88 });
-
-  // Left round tower over the hall.
-  const tl = tower(s, 366, 112, 84, 5, Z + 6, 26, wins, 105);
-  art.banners.push({ x: tl.tipX, y: tl.tipY, len: 7 });
-
-  // The keep: tall and square, corner turrets, a needle spire.
-  const kx = 384, kw = 28;
-  wall(s, kx, 66, kw, 76, Z + 7, 18);
-  for (const [r, wy, wh] of [[0, 74, 8], [1, 92, 6], [2, 108, 5], [3, 124, 4]] as const)
-    for (let c = 0; c < 3; c++) {
-      if (r > 0 && h01(r, c, 31) < 0.3) continue;
-      // Twin lancets in the upper hall, single ones below.
-      if (r < 2) { gwin(s, kx + 4 + c * 8, wy, 1, wh, Z + 8, wins, 300 + r * 3 + c); gwin(s, kx + 6 + c * 8, wy, 1, wh, Z + 8, wins, 330 + r * 3 + c); }
-      else gwin(s, kx + 5 + c * 8, wy, 2, wh, Z + 8, wins, 300 + r * 3 + c);
-    }
-  // Rose window.
-  for (let y = -3; y <= 3; y++)
-    for (let x = -3; x <= 3; x++) {
-      const d = Math.hypot(x, y);
-      if (d < 3.3) put(s, kx + 14 + x, 60 + y, d < 1.2 || (Math.abs(x) === Math.abs(y) && d < 3) || x === 0 || y === 0 ? M.WINDOW : M.STONE, Z + 9, 0, 0, d < 1.2 ? 0.4 : 0, 77);
-    }
-  wins.push({ x: kx + 14.5, y: 60.5, w: 6, h: 6, v: 77 });
-  wall(s, kx + 4, 50, kw - 8, 16, Z + 8, 19);
-  // The needle spire.
-  const sx = kx + kw / 2;
-  for (let y = 4; y < 51; y++) {
-    const t = (y - 4) / 47;
-    const hw = 1 + Math.pow(t, 1.6) * 10;
-    for (let x = Math.round(sx - hw); x < Math.round(sx + hw); x++) {
-      const nx = (x + 0.5 - sx) / hw;
-      const band = (y % 9 === 0) ? 0.18 : 0;
-      put(s, x, y, M.ROOF, Z + 9, nx * 0.9, -0.4, band + ((x + y) % 4 === 0 ? -0.1 : 0) + (h01(x, y, 19) - 0.5) * 0.1);
-    }
-  }
-  for (let y = 0; y < 4; y++) put(s, sx - 0.5, y, M.GOLD, Z + 9, 0, -0.5, 0.25);
-  put(s, sx - 1.5, 2, M.GOLD, Z + 9, 0, 0, 0.2);
-  put(s, sx + 0.5, 2, M.GOLD, Z + 9, 0, 0, 0.2);
-  art.banners.push({ x: Math.floor(sx - 0.5), y: 0, len: 10 });
-  // Corner turrets of the keep.
-  for (const [tx, top] of [[kx + 1, 48], [kx + kw - 1, 46]] as const) {
-    const tp = tower(s, tx, 70, top, 3.4, Z + 10, 20, wins, 400 + tx, { winRows: 1 });
-    void tp;
-  }
-  // Pinnacles on the keep's shoulders.
-  for (const px of [kx + 6, kx + kw - 7]) {
-    for (let y = 40; y < 50; y++) {
-      const hw = (y - 40) / 10 * 1.6;
-      for (let x = Math.round(px - hw); x <= Math.round(px + hw); x++) put(s, x, y, M.ROOF, Z + 9, (x - px) / 2, -0.5, 0);
-    }
-  }
-
-  // Right wing: a big round tower and a smaller one.
-  const t2 = tower(s, 425, 140, 74, 7, Z + 6, 34, wins, 106);
-  art.banners.push({ x: t2.tipX, y: t2.tipY, len: 8 });
-  tower(s, 444, 142, 98, 4.5, Z + 5, 22, wins, 107);
-  tower(s, 455, 150, 116, 3, Z + 4, 14, wins, 108, { winRows: 1 });
-  // A hall linking keep and wing.
-  wall(s, 411, 104, 10, 38, Z + 5, 20);
-  hallRoof(s, 410, 92, 12, 12, Z + 5, 21);
-  gwin(s, 414, 112, 2, 5, Z + 6, wins, 500);
-  gwin(s, 414, 124, 2, 4, Z + 6, wins, 501);
-  rect(s, 433, 96, 2, 8, M.STONE, Z + 4, (x) => [(x - 433.5) * 0.8, 0], brick(433, 96, 22));
-  art.chimneys.push({ x: 434, y: 95 });
-  // A slim tower behind the hall at the left, for a deeper skyline.
-  tower(s, 356, 112, 96, 2.6, Z + 2, 16, wins, 109, { winRows: 1 });
-  tower(s, 398, 66, 66, 0, Z + 6, 0, wins, 0, { winRows: 0 });
-
-  // A waterfall from a spring in the crag.
-  for (let y = 164; y < 238; y++) {
-    const x = 349 + Math.round((y - 164) * 0.04);
-    for (let k = 0; k < 2 + (y > 200 ? 1 : 0); k++) put(s, x + k, y, M.WATER, Z + 13, k === 0 ? -0.4 : 0.4, 0, (h01(x, y, 61) - 0.5) * 0.4, 0);
-  }
-  art.falls.push({ x: 349.5, y0: 164, y1: 238 });
+  // Boulders bedded in the turf.
+  const stone = (x: number, r: number, seed: number) => blob(s, x, cliffTopAt(x) - r * 0.35, r * 1.35, r, M.CLIFF, 30, 64, 0.35, seed, (px, py) => { const f = facet(px, py, 6, 5, seed); return (f.d < 0.09 ? -0.3 : 0) + (h01(px, py, seed) - 0.5) * 0.2 + f.n[0] * 0.14; });
+  stone(-121, 5, 170); stone(-114, 3, 171); stone(3, 4, 172); stone(-352, 9, 173); stone(-338, 5, 174); stone(-560, 8, 175);
+  // The Order's dead: swords set in the turf, and one that has kept its ribbon.
+  const sword = (x: number, h: number, lean: number) => {
+    const y = cliffTopAt(x) + 1;
+    for (let v = 0; v < h; v++) { put(s, x + v * lean, y - v, M.STEEL, 31, -0.6, -0.1, 0.1 - (v % 7 === 0 ? 0.3 : 0)); put(s, x + 1 + v * lean, y - v, M.STEEL, 31, 0.6, 0, -0.18); }
+    const gx = x + h * lean, gy = y - h;
+    for (let u = -4; u <= 5; u++) put(s, gx + u, gy - u * lean * 0.4, M.BRONZE, 32, u * 0.1, -0.5, u === -4 || u === 5 ? 0.3 : 0);
+    for (let v = 1; v < 5; v++) put(s, gx + v * lean + 0.5, gy - v, M.LEATHER, 32, 0, 0, 0);
+    put(s, gx + 5 * lean, gy - 5, M.BRONZE, 32, -0.3, -0.6, 0.3); put(s, gx + 5 * lean + 1, gy - 5, M.BRONZE, 32, 0.4, -0.3, 0);
+  };
+  sword(-22, 19, 0.12); sword(-11, 15, -0.09); sword(1, 17, 0.2);
+  // A windswept thorn at the far side.
+  broadleaf(s, -366, cliffTopAt(-366) + 2, 21, 27, 180);
+  broadleaf(s, -540, cliffTopAt(-540) + 2, 25, 27, 181);
+  pine(s, -402, cliffTopAt(-402) + 1, 52, 26, 182); pine(s, -424, cliffTopAt(-424) + 1, 38, 25, 183);
+  pine(s, -600, cliffTopAt(-600) + 1, 64, 26, 184); pine(s, -628, cliffTopAt(-628) + 1, 46, 25, 185); pine(s, -690, cliffTopAt(-690) + 1, 58, 25, 186);
+  finish(s, (_, y) => clamp(0.05 + 0.62 * smoothstep(26, 210, y), 0, 0.68), () => 0, 187);
+  // On the face snow holds only on the best ledges; the turf above takes it all.
+  for (let y = 0, i = 0; y < s.h; y++) for (let x = 0; x < s.w; x++, i++) if (y + y0 > cliffTop[x]! + 9) s.sk[i] = Math.min(255, s.sk[i]! + 88);
+  return s;
 }
 
-// ---------------------------------------------------------------- mist
+/** Dark firs that close the picture on the right, and bracken along the foot. Counted from the right edge. */
+function paintEdge(): Sheet {
+  const s = makeSheet('edge', -150, 60, 190, 340, 1, { hazeTo: 'dark', rim: 0.7 });
+  fir(s, 16, 396, 236, 10, 192);
+  fir(s, -10, 398, 284, 20, 190);
+  fir(s, -50, 402, 176, 30, 191);
+  for (let x = -150; x < 40; x++) {
+    const t = 366 - 26 * smoothstep(-130, -10, x) - noise1(x * 0.12, 193) * 9;
+    for (let y = Math.round(t); y < 400; y++) put(s, x, y, M.PINE, 60, (h01(x, y, 194) - 0.5), -0.4, -0.3 + (h01(x, y, 195) - 0.5) * 0.4, 0);
+    const b = h01(x, 1, 196) ** 2 * 16;
+    for (let v = 0; v < b; v++) put(s, x + v * (h01(x, 2, 196) - 0.5), t - v, M.GRASS, 61, 0.2, -0.2, -0.15, 0);
+  }
+  finish(s, (_, y) => clamp(0.3 + 0.3 * smoothstep(250, 380, y)), () => 0.05, 197);
+  return s;
+}
 
-function mist(name: string, y0: number, h: number, depth: number, peak: number, seed: number, speed: number, alpha: number): Mist {
+// ── Mist ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+function mist(y0: number, h: number, depth: number, speed: number, alpha: number, after: string, seed: number, low: number): Mist {
   const dens = new Uint8Array(WID * h);
   for (let y = 0; y < h; y++) {
-    const ty = y / h;
-    const prof = Math.pow(Math.sin(Math.min(1, ty / peak) * Math.PI * 0.5), 1.4) * (ty > peak ? 1 - smoothstep(peak, 1, ty) * 0.15 : 1);
+    const v = y / h, env = smoothstep(0, 0.45, v) * (1 - smoothstep(0.72, 1, v) * (1 - low));
     for (let x = 0; x < WID; x++) {
-      // Tileable across WID: 8 and 33 lattice cells over the width.
-      const d = fbmP((x * 8) / WID, y * 0.05, 8, seed, 4) * 0.7 + vnoiseP((x * 33) / WID, y * 0.12, 33, seed + 3) * 0.3;
-      const v = clamp((d - 0.32) * 2.2) * prof;
-      dens[y * WID + x] = Math.round(v * 255);
+      const n = fbmP(x / 128, y * 0.034, WID / 128, seed, 4);
+      dens[y * WID + x] = Math.round(clamp((n - 0.3) * 2 * env) * 255);
     }
   }
-  return { name, y0, h, depth, dens, speed, alpha };
+  return { y0, h, dens, depth, speed, alpha, after };
 }
 
-// ---------------------------------------------------------------- the whole land
+/** The ember's light on a painted layer: falling off with distance, on what faces it. */
+function emberLight(s: Sheet, ox: number, oy: number, reach: number, k: number, front: number): void {
+  for (let y = 0, i = 0; y < s.h; y++) for (let x = 0; x < s.w; x++, i++) {
+    if (!s.mat[i] || s.mat[i] === M.WINDOW) continue;
+    const dx = EMBER.x - (s.x0 + x + ox), dy = EMBER.y - (s.y0 + y + oy), D = Math.hypot(dx, dy, front);
+    const nx = (s.nrm[i]! >> 7) / 63.5 - 1, ny = (s.nrm[i]! & 127) / 63.5 - 1, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+    const f = clamp((nx * dx + ny * dy + nz * front * 0.35) / D + 0.12);
+    s.emb[i] = Math.round(clamp((f * k) / (1 + (D / reach) ** 2) + s.tex[i]! * 0.0012) * 255);
+  }
+}
 
-/** Haze from far layers' base (valley mist rising) and the foreground's darkening toward the left and the bottom. */
-const hazeAir = (base: number, top: number, bottom: number, more: number) => (_x: number, y: number) => clamp(base + smoothstep(top, bottom, y) * more);
-
+/** Paints every layer but the Guardian himself, whose map is baked (guardian.ts); the scene slots him in after the woods. */
 export function paintLand(): LandArt {
-  const art: LandArt = { sheets: [], mists: [], windows: [], gate: { x: 0, y: 0, w: 0, h: 0, v: 0 }, chimneys: [], banners: [], falls: [], heroAt: { x: 0, y: 0 } };
-
-  // Far peaks: snow all year up high.
-  const peaks = makeSheet('peaks', X0, 50, WID, 150, 0.04, { snowBase: 0.3, rim: 0.4, flat: 0.55 });
-  range(peaks, [
-    { x: -150, y: 96, hw: 60 }, { x: -70, y: 84, hw: 70 }, { x: 20, y: 100, hw: 55 }, { x: 96, y: 74, hw: 75 },
-    { x: 170, y: 88, hw: 55 }, { x: 236, y: 104, hw: 50 }, { x: 300, y: 124, hw: 50 }, { x: 380, y: 138, hw: 55 },
-    { x: 470, y: 116, hw: 50 },
-  ], M.FAR, 1, 101, 3);
-  finish(peaks, hazeAir(0.3, 110, 195, 0.45), (_x, y) => (1 - smoothstep(80, 135, y)) * 0.55, 11);
-  art.sheets.push(peaks);
-
-  // A nearer ridge, darker, a fringe of firs on its crest.
-  const ridge = makeSheet('ridge', X0, 95, WID, 120, 0.1, { rim: 0.6, flat: 0.35 });
-  range(ridge, [
-    { x: -140, y: 128, hw: 50 }, { x: -60, y: 118, hw: 60 }, { x: 30, y: 136, hw: 50 }, { x: 110, y: 122, hw: 55 },
-    { x: 190, y: 134, hw: 45 }, { x: 262, y: 142, hw: 50 }, { x: 350, y: 150, hw: 60 }, { x: 440, y: 140, hw: 50 },
-  ], M.ROCK, 1, 202, 4, 0.35);
-  finish(ridge, hazeAir(0.14, 135, 210, 0.55), (_x, y) => (1 - smoothstep(118, 142, y)) * 0.2, 12);
-  art.sheets.push(ridge);
-  art.mists.push({ ...mist('mistFar', 150, 60, 0.12, 0.65, 301, 1.2, 0.75), after: 'ridge' });
-
-  // Forested hills in the valley.
-  const hills = makeSheet('hills', X0, 140, WID, 95, 0.2, { rim: 0.5, flat: 0.2 });
-  for (let x = X0; x < X1; x++) {
-    const ty = Math.round(178 + (noise1(x * 0.018, 5) - 0.5) * 28 + (noise1(x * 0.06, 6) - 0.5) * 6 - smoothstep(120, 300, x) * 4);
-    for (let y = ty; y < 235; y++) put(hills, x, y, M.MOSS, 1, (noise1(x * 0.05, 7) - 0.5) * 1.2, -0.4, (h01(x, y, 8) - 0.5) * 0.2, hash(x, 1) & 0xc0);
-    if (h01(x, 3, 9) < 0.5) pine(hills, x, ty + 3 + Math.floor(h01(x, 4, 9) * 4), 5 + Math.floor(h01(x, 5, 9) * 6), 1.6 + h01(x, 6, 9), 2 + (x & 1), x * 7 + 1);
-  }
-  finish(hills, hazeAir(0.08, 172, 230, 0.6), () => 0, 13);
-  art.sheets.push(hills);
-
-  // The castle on its crag, and its bridge.
-  const castle = makeSheet('castle', 222, 0, X1 - 222, 272, 0.3, { rim: 1 });
-  paintCastle(castle, art);
-  finish(castle, (_x, y) => clamp(smoothstep(185, 262, y) * 0.8), (_x, y) => (y > 150 ? 0.05 : 0), 14);
-  art.sheets.push(castle);
-  art.mists.push({ ...mist('mistMid', 172, 76, 0.36, 0.55, 302, 2.2, 0.85), after: 'castle' });
-
-  // The valley wood: tall firs and broadleaf trees, under the bridge and the crag.
-  const wood = makeSheet('wood', X0, 150, WID, 122, 0.5, { rim: 0.55 });
-  for (let x = X0; x < X1; x++) {
-    const gy = Math.round(238 + (noise1(x * 0.02, 21) - 0.5) * 14);
-    for (let y = gy; y < 272; y++) put(wood, x, y, M.MOSS, 1, (noise1(x * 0.1, 22) - 0.5), -0.5, (h01(x, y, 23) - 0.5) * 0.25, hash(x, 2) & 0xc0);
-  }
-  for (let i = 0; i < 70; i++) {
-    const x = X0 + 6 + h01(i, 1, 24) * (WID - 12);
-    const gy = Math.round(238 + (noise1(x * 0.02, 21) - 0.5) * 14) + 2;
-    const bigger = x > 150 && x < 330 ? 1.3 : 1;
-    const h = (16 + h01(i, 2, 24) * 22) * bigger;
-    if (h01(i, 3, 24) < 0.28 && x > 60) broadleaf(wood, Math.round(x), gy, h * 0.85, 10 + (i % 5) * 2, 600 + i, 1.1);
-    else pine(wood, Math.round(x), gy, h, h * 0.2, 10 + (i % 5) * 2, 700 + i);
-  }
-  finish(wood, (_x, y) => clamp(0.15 + smoothstep(200, 265, y) * 0.5), () => 0, 15);
-  art.sheets.push(wood);
-  art.mists.push({ ...mist('mistLow', 214, 58, 0.6, 0.6, 303, 3.4, 0.7), after: 'wood' });
-
-  // The cliff, its grass, two young firs and a broadleaf, and the knight.
-  const cliff = makeSheet('cliff', X0, 130, WID, 142, 0.82, { hazeTo: 'dark', rim: 1 });
-  const top = (x: number): number => 207 + Math.round((noise1(x * 0.04, 31) - 0.5) * 6 + (h01(x, 0, 32) < 0.15 ? -1 : 0) - smoothstep(0, -150, x) * 6);
-  const brink = 318;
-  const pts: number[] = [];
-  for (let x = X0; x <= brink; x += 3) pts.push(x, top(x) + 1);
-  pts.push(brink + 4, 211, brink + 8, 218, brink + 6, 226, brink + 12, 236, brink + 10, 248, brink + 18, 262, brink + 22, 274, X0, 274);
-  crag(cliff, pts, 200, M.CLIFF, 10, 51, 9);
-  for (let x = X0; x <= brink + 3; x++) {
-    const ty = top(x);
-    if (x > brink) { if (matAt(cliff, x, ty + 2) !== M.CLIFF) continue; }
-    // Turf: a few pixels of grass and soil over the rock.
-    const depth = 2 + Math.floor(h01(x, 1, 33) * 3);
-    for (let y = ty; y < ty + depth + 2; y++) put(cliff, x, y, y < ty + depth ? M.GRASS : M.DIRT, 12, 0, y === ty ? -0.9 : -0.3, (h01(x, y, 34) - 0.5) * 0.3, hash(x, 3) & 0xc0);
-    // Tufts.
-    if (h01(x, 2, 35) < 0.45) {
-      const th = 1 + Math.floor(h01(x, 3, 35) * (x > 230 && x < 320 ? 4 : 3));
-      const lean = h01(x, 4, 35) < 0.5 ? 0 : (h01(x, 5, 35) < 0.5 ? -1 : 1);
-      for (let k = 1; k <= th; k++) put(cliff, x + (k === th ? lean : 0), ty - k, M.GRASS, 13, lean * 0.6, -0.6, 0.1 * k, hash(x, 3) & 0xc0);
-    }
-  }
-  // Rocks on the brink.
-  blob(cliff, 314, 206, 5, 3.5, M.CLIFF, 14, 0, 0.6, 36);
-  blob(cliff, 248, 207, 3, 2, M.CLIFF, 14, 0, 0.6, 37);
-  blob(cliff, 150, 206, 6, 3, M.CLIFF, 14, 0, 0.6, 38);
-  // Two young firs and a broadleaf behind the knight.
-  pine(cliff, 214, top(214) + 2, 40, 7, 16, 801);
-  pine(cliff, 238, top(238) + 2, 28, 5.5, 17, 802);
-  broadleaf(cliff, 194, top(194) + 2, 40, 15, 803, 1.15);
-  const kx = 286, gy = top(286);
-  art.heroAt = { x: kx, y: gy };
-  finish(cliff, (x, y) => clamp(0.4 + smoothstep(210, 262, y) * 0.55 + smoothstep(170, -120, x) * 0.35 - (Math.abs(x - 288) < 24 && y < gy + 1 ? 0.45 : 0)), () => 0, 16);
-  art.sheets.push(cliff);
-
-  // The edges: tall dark firs framing the view, grass in the corner.
-  const edgeL = makeSheet('edge', X0, 0, WID, 272, 1, { hazeTo: 'dark', rim: 0.8 });
-  pine(edgeL, 472, 272, 250, 26, 10, 901);
-  pine(edgeL, 488, 272, 210, 22, 9, 902);
-  pine(edgeL, 455, 272, 120, 14, 11, 903);
-  pine(edgeL, -150, 272, 240, 28, 10, 904);
-  pine(edgeL, -110, 272, 170, 20, 11, 905);
-  pine(edgeL, 18, 272, 96, 13, 12, 906);
-  for (let x = X0; x < X1; x++) {
-    const gy2 = 262 + Math.round((noise1(x * 0.03, 41) - 0.5) * 8);
-    for (let y = gy2; y < 272; y++) put(edgeL, x, y, M.GRASS, 8, 0, y === gy2 ? -0.9 : 0, -0.3, hash(x, 4) & 0xc0);
-    if (h01(x, 1, 42) < 0.5) {
-      const th = 1 + Math.floor(h01(x, 2, 42) * 5);
-      for (let k = 1; k <= th; k++) put(edgeL, x + (k > 3 ? 1 : 0), gy2 - k, M.GRASS, 8, 0.3, -0.6, 0, hash(x, 4) & 0xc0);
-    }
-  }
-  finish(edgeL, (x, y) => clamp(0.68 + smoothstep(240, 272, y) * 0.3 + smoothstep(200, -100, x) * 0.15), () => 0, 17);
-  art.sheets.push(edgeL);
-  return art;
+  const windows: Lamp[] = [], chimneys: LandArt['chimneys'] = [], water: LandArt['water'] = [];
+  const cliffTop = new Int16Array(CLIFF.x1 - CLIFF.x0);
+  const perch = paintPerch(windows), vale = paintVale(windows, chimneys, water), cliff = paintCliff(cliffTop);
+  emberLight(perch, 0, 0, 70, 1.1, 40);
+  emberLight(vale, 0, 0, 110, 1.25, 70);
+  // The cliff as it lies on a wide screen, across the valley from the light.
+  emberLight(cliff, -95, 316, 130, 1.1, 60);
+  return {
+    sheets: [paintRange(), paintWoods(), perch, vale, cliff, paintEdge()],
+    mists: [
+      mist(196, 92, 0.09, 2.2, 0.75, 'range', 301, 1), mist(236, 92, 0.2, 3.6, 0.85, 'woods', 302, 1),
+      mist(262, 70, 0.36, 5, 0.72, 'perch', 303, 0.6), mist(318, 60, 0.6, 7.5, 0.4, 'vale', 304, 1),
+    ],
+    windows, chimneys, water, cliffTop,
+  };
 }
