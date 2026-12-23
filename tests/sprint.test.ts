@@ -151,7 +151,7 @@ test('a stride: the foot goes back with the ground, comes forward lifted, and th
 
 test('every running sheet holds eight pictures a row, and a row for everyone in it', () => {
   for (const [file, w, h, kinds, wings] of [
-    ['dreads-run', 112, 88, ['hart', 'maw'], ['rime', 'seraph']],
+    ['dreads-run', 168, 136, ['hart', 'maw'], ['rime', 'seraph']],
     ['horrors-run', 208, 184, ['gallows', 'marrow'], []],
     ['vermin-run', 224, 172, ['cricket', 'spider'], ['cricket', 'fly']],
     ['wretches-run', 144, 124, ['ghoul-warden', 'flayer-warden', 'stalker-warden'], []],
