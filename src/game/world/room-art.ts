@@ -1,6 +1,8 @@
 /** Gate-town interiors, T-114. Paint masonry and furniture once, light moving details separately. */
 import type { Counter } from './havens.ts';
 import { finework } from './haven-art.ts';
+import { SCENERY } from '../../generated/scenery.ts';
+import { flutter, type Firelight, type Tone } from './firelight.ts';
 
 interface Flame { x:number; y:number; size:number; color:string }
 function furnish(room:Counter, count:number) {
@@ -389,4 +391,64 @@ export function drawRoom(g:CanvasRenderingContext2D,room:Counter,cx:number,cy:nu
     g.fillRect(160+Math.round(100*((i*.61+t*.029)%1))-cx,151-Math.round((i*23+t*6)%70)-cy,1,1);
   }
   g.globalAlpha=1;
+}
+
+// ── The carved rooms (T-171, scripts/art/scenery/shops.ts) ──
+type Lit = readonly [number, number, number];
+const FORGE: Readonly<Record<Counter['home'], Tone>> = { hartgate: 'ember', lastbell: 'drowned', meridian: 'soul', vigil: 'gold' };
+const EMBERS: Readonly<Record<Counter['home'], string>> = { hartgate: '#ffb04a', lastbell: '#8cf4cc', meridian: '#d8b0ff', vigil: '#ffe08a' };
+const FLAME = ['#c8501e', '#f39436', '#ffe9a0'];
+/** A candle's flame on its wick at (x, y): five pixels tall at most, a pale heart in an orange skin, leaning as it likes. */
+function wick(g: CanvasRenderingContext2D, x: number, y: number, t: number): void {
+  const tall = 4 + (t ? Math.round(Math.sin(t * 8.3 + x * 1.7) * 0.6 + Math.sin(t * 13 + x) * 0.5) : 0);
+  const lean = t ? Math.round(Math.sin(t * 2.9 + x) * 0.8) : 0;
+  g.fillStyle = FLAME[0];
+  g.fillRect(x + lean, y - tall, 1, 1);
+  g.fillStyle = FLAME[1];
+  g.fillRect(x, y - tall + 1, 1, tall);
+  g.fillRect(x - 1, y - 2, 3, 2);
+  g.fillStyle = FLAME[2];
+  g.fillRect(x, y - 2, 1, 2);
+}
+/** A room behind one of the town's doors: the carved picture, then everything in it that burns, drifts or is counted. */
+export function drawShop(g: CanvasRenderingContext2D, sheet: HTMLImageElement, room: Counter, F: Firelight, cx: number, cy: number, t: number, count: number): void {
+  const id = `${room.home}.${room.service}` as keyof typeof SCENERY.shops.at;
+  const [sx, sy] = SCENERY.shops.at[id];
+  const flames = SCENERY.shops.flames[id] as readonly Lit[];
+  g.fillStyle = '#08070c';
+  g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+  g.drawImage(sheet, sx, sy, 416, 240, -cx, -cy, 416, 240);
+  // One lamp on the rail for every contract kept.
+  const total = room.home === 'vigil' ? 9 : 3;
+  const lamps = room.service === 'guild' ? Math.min(total, count) : 0;
+  const lampX = (i: number) => 332 + (i - (total - 1) / 2) * 9;
+  for (let i = 0; i < lamps; i++) {
+    g.fillStyle = '#f08a34';
+    g.fillRect(lampX(i) - 1 - cx, 72 - cy, 3, 6);
+    g.fillStyle = '#ffe49a';
+    g.fillRect(lampX(i) - cx, 73 - cy, 1, 4);
+  }
+  for (const [x, y, kind] of flames) if (kind === 0) wick(g, x - cx, y - cy + 1, t);
+  F.begin(g);
+  for (let i = 0; i < lamps; i++) F.fall(g, 'fire', lampX(i) - cx, 75 - cy, 32, 0.5 + flutter(t, i));
+  flames.forEach(([x, y, kind], i) => {
+    if (kind === 2) { F.fall(g, FORGE[room.home], x - cx, y - 14 - cy, 104, 0.72 + flutter(t, 3) * 2.2); F.fall(g, FORGE[room.home], x - 60 - cx, 194 - cy, 88, 0.42 + flutter(t, 5) * 2); }
+    else F.fall(g, 'fire', x - cx, y - 2 - cy, kind === 1 ? 48 : 24, (kind === 1 ? 0.46 : 0.42) + flutter(t, i + x) * 1.2);
+  });
+  F.end(g);
+  if (!t) return;
+  // Sparks go up from the forge; dust turns over in the light from the window.
+  const forge = flames.find((f) => f[2] === 2);
+  if (forge) for (let i = 0; i < 9; i++) {
+    const u = (t * (0.34 + (i % 4) * 0.07) + i * 0.37) % 1;
+    g.globalAlpha = (1 - u) * 0.9;
+    g.fillStyle = EMBERS[room.home];
+    g.fillRect(Math.round(forge[0] - 22 + ((i * 17) % 45) + Math.sin(t * 2 + i) * 4 * u - cx), Math.round(forge[1] - 4 - u * 46 - cy), 1, u < 0.3 ? 2 : 1);
+  }
+  g.fillStyle = EMBERS[room.home];
+  for (let i = 0; i < 14; i++) {
+    g.globalAlpha = 0.2 + 0.18 * Math.sin(i * 2 + t * 1.3);
+    g.fillRect(168 + Math.round(84 * ((i * 0.61 + t * 0.013 * (1 + (i % 3) * 0.4)) % 1)) - cx, 172 - Math.round((i * 23 + t * 3) % 84) - cy, 1, 1);
+  }
+  g.globalAlpha = 1;
 }
