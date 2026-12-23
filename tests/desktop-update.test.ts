@@ -1,12 +1,12 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const { selectGame, digest } = createRequire(import.meta.url)('../desktop/update.cjs');
+const { selectGame, digest, authenticate } = createRequire(import.meta.url)('../desktop/update.cjs');
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 
 function setup(t: TestContext) {
@@ -45,6 +45,26 @@ test('invalid key, unsafe paths, corrupt or incomplete downloads never become pl
     assert.equal(await selectGame({ ...opts, get }), opts.bundled);
   }
   assert.equal(await selectGame({ ...opts, online: false }), opts.bundled);
+});
+
+// Installed games judge an update by the list they were shipped with, so a new file type would strand them (T-167).
+test('every file the game ships is of a type installed launchers accept', () => {
+  const names = new Set<string>();
+  for (const dir of ['public/art', 'public/licenses']) for (const f of readdirSync(dir)) names.add(f);
+  for (const f of readdirSync('src', { recursive: true, encoding: 'utf8' })) {
+    if (!/\.(ts|css)$/.test(f)) continue;
+    for (const m of readFileSync(join('src', f), 'utf8').matchAll(/(?:new URL\(|url\()['"]?(\.[^'"()$]+\.\w+)['"]?\s*(?:, import\.meta\.url)?\)/g)) names.add(m[1]!.split('/').at(-1)!);
+  }
+  // Browsers without WebM use the MP4; the desktop build leaves it out (vite.desktop.config.ts).
+  names.delete('opening.mp4');
+  names.delete('land-worker.ts');
+  assert.ok(names.has('guardian.txt') && names.size > 30, [...names].join(' '));
+  const files = [...names, 'index.html'].map((name) => ['bundle/' + name, 1, digest('x')]).concat([['index.html', 1, digest('x')]]);
+  for (const file of files) {
+    const body = JSON.stringify({ format: 1, version: '1.0.0', files: [file, ...(file[0] === 'index.html' ? [] : [['index.html', 1, digest('x')]])] });
+    const raw = Buffer.from(JSON.stringify({ body, signature: sign(null, Buffer.from(body), privateKey).toString('base64') }));
+    assert.doesNotThrow(() => authenticate(raw, publicKey), String(file[0]));
+  }
 });
 
 test('damaged cache falls back to the previous version and repairs on reconnect', async t => {
