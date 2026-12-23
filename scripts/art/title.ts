@@ -23,7 +23,7 @@ export function paintTitle(): Pixmap {
     p.put(x, y, c);
   }
   const env = envAt(0), L = lightAt(env);
-  const land = withGuardian(paintLand(), guardianSheet(inflateSync(readFileSync(new URL('../../src/title-scene/guardian.bin', import.meta.url)))));
+  const land = withGuardian(paintLand(), guardianSheet(inflateSync(Buffer.from(readFileSync(new URL('../../src/title-scene/guardian.txt', import.meta.url), 'utf8'), 'base64'))));
   for (const s of land.sheets) {
     const buf = new Uint32Array(s.w * s.h);
     recolor(s, buildPalette(s, L), buf);
