@@ -617,20 +617,23 @@ export class PlayerController {
     if (name === 'attack' && this.skill) this.anim.frame = skillPose(this.skill);
     else if (name === 'attack') {
       const w = PlayerController.swingTimes(this.atk!);
-      this.anim.frame = this.atk!.t < w.start ? 0 : this.atk!.t < w.end + 0.03 ? 1 : 2;
+      const t = this.atk!.t;
+      // The follow-through settles back towards guard over its second half.
+      this.anim.frame = t < w.start ? 0 : t < w.end + 0.03 ? 1 : t < (w.end + 0.03 + w.done) / 2 ? 2 : 3;
     }
     else if (name === 'dash') this.anim.frame = this.dash ? Math.floor(this.dash.t * 20) % 2 : this.bashCharging ? 0 : Math.floor(this.skill!.t * 20) % 2;
-    else if (name === 'death') this.anim.frame = deathT < 0.25 ? 0 : deathT < 0.5 ? 1 : 2;
+    else if (name === 'death') this.anim.frame = Math.min(4, Math.floor(deathT / 0.14));
     else if (name === 'hurt') this.anim.frame = 0;
     else {
-      const rate = name === 'walk' ? 0.09 : name === 'sit' ? 0.8 : 0.42;
-      const count = name === 'walk' ? 6 : name === 'idle' ? 4 : name === 'sit' ? 2 : 1;
+      // Eight strides to the run's 0.54 s, six breaths to the 1.68 s of standing: the old cycles, drawn finer (T-172).
+      const rate = name === 'walk' ? 0.0675 : name === 'sit' ? 0.8 : name === 'idle' ? 0.28 : 0.11;
+      const count = name === 'walk' ? 8 : name === 'idle' ? 6 : 2;
       if (this.anim.t > rate) {
         this.anim.t -= rate;
         this.anim.frame = (this.anim.frame + 1) % count;
       }
     }
-    if (name === 'walk' && prevFrame !== this.anim.frame && (this.anim.frame === 1 || this.anim.frame === 4)) this.host.sfx('step');
+    if (name === 'walk' && prevFrame !== this.anim.frame && (this.anim.frame === 1 || this.anim.frame === 5)) this.host.sfx('step');
   }
 
   /** Draws afterimages, the wanderer (blinking while untouchable, hurt tint) and the slash crescent. */
