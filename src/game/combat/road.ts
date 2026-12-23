@@ -1,6 +1,6 @@
 /**
  * The East Road's bestiary (T-099, D-077; the Wildlands): six foes and three rare bosses. Stats live in data/road.ts, the art in
- * world/road-art.ts (painted in code, no atlas frames).
+ * world/road-art.ts (their own sheet, no atlas frames).
  *
  * As foes.ts asks of every foe: each attack passes through a readable wind-up (a pose, a sound, a glow) before it
  * can hurt, and leaves a window to strike back after. The bosses fight in the open (no arena, no gates): their own bar
@@ -14,6 +14,7 @@ import { Foe } from './foes.ts';
 import type { FoeRegistryEntry, FoeSpawnContext } from './registry.ts';
 import { overlap, type Box, type Light, type World } from './types.ts';
 import { drawAshMound, drawBoneFall, drawBossBar, drawBreath, drawEmber, drawGraveLight, drawRoadSprite } from '../world/road-art.ts';
+import { eased, shaken, struck, warned } from './keys.ts';
 
 const BONE = ['#e7dfce', '#bdb39f', '#8f8676'] as const;
 const DUST = ['#50515f', '#3c3d4c', '#6a6976'] as const;
@@ -245,18 +246,18 @@ export class Hound extends RoadFoe {
   draw(r: Renderer, camX: number, camY: number, time: number): void {
     switch (this.state) {
       case 'crouch':
-        return this.paint(r, camX, camY, 'windup', 0);
+        return this.paint(r, camX, camY, warned(this.t, HOUND.pounce.crouch, 'windup'), 0);
       case 'pounce':
-        return this.paint(r, camX, camY, 'attack', 0);
+        return this.paint(r, camX, camY, struck(this.t, 'attack'), 0);
       case 'recover':
-        return this.paint(r, camX, camY, 'recover', 0);
+        return this.paint(r, camX, camY, eased(this.t, HOUND.pounce.recover, 'recover'), 0);
       case 'hurt':
-        return this.paint(r, camX, camY, 'hurt', 0);
+        return this.paint(r, camX, camY, shaken(this.t, HOUND.hit.hurt), 0);
       case 'dying':
         return this.paint(r, camX, camY, 'death', this.deathFrame(0.4, 2), this.fade(HOUND.hit.dying));
       default:
-        if (Math.abs(this.b.vx) > 1) this.paint(r, camX, camY, 'move', Math.floor(this.stride / 5) % 4);
-        else this.paint(r, camX, camY, 'idle', Math.floor(time * 2 + this.phase) % 2);
+        if (Math.abs(this.b.vx) > 1) this.paint(r, camX, camY, 'move', Math.floor(this.stride / 2.5) % 8);
+        else this.paint(r, camX, camY, 'idle', Math.floor(time * 4 + this.phase) % 4);
     }
   }
 
@@ -387,13 +388,13 @@ export class Wight extends RoadFoe {
   draw(r: Renderer, camX: number, camY: number, time: number): void {
     switch (this.state) {
       case 'windup':
-        return this.paint(r, camX, camY, 'windup', 0);
+        return this.paint(r, camX, camY, warned(this.t, WIGHT.lunge.windup, 'windup'), 0);
       case 'lunge':
-        return this.paint(r, camX, camY, 'attack', 0);
+        return this.paint(r, camX, camY, struck(this.t, 'attack'), 0);
       case 'recover':
-        return this.paint(r, camX, camY, 'recover', 0);
+        return this.paint(r, camX, camY, eased(this.t, WIGHT.lunge.recover, 'recover'), 0);
       case 'hurt':
-        return this.paint(r, camX, camY, 'hurt', 0);
+        return this.paint(r, camX, camY, shaken(this.t, WIGHT.hit.hurt), 0);
       case 'dying':
         return this.paint(r, camX, camY, 'death', this.deathFrame(0.6, 3), this.fade(WIGHT.hit.dying));
       default:
@@ -555,18 +556,19 @@ export class Beetle extends RoadFoe {
   draw(r: Renderer, camX: number, camY: number, time: number): void {
     switch (this.state) {
       case 'curl':
+        if (this.t < 0.16) return this.paint(r, camX, camY, 'lift', this.t < 0.08 ? 0 : 1);
         return this.paint(r, camX, camY, 'windup', 0, 1, this.t > BEETLE.roll.curl * 0.5 ? -(Math.floor(this.t * 20) % 2) : 0);
       case 'roll':
         return this.paint(r, camX, camY, 'attack', Math.floor(this.spin) % 4);
       case 'dazed':
-        return this.paint(r, camX, camY, 'dazed', Math.floor(time * 8) % 2);
+        return this.paint(r, camX, camY, 'dazed', Math.floor(time * 12) % 4);
       case 'hurt':
         return this.paint(r, camX, camY, 'hurt', 0);
       case 'dying':
         return this.paint(r, camX, camY, 'death', this.deathFrame(0.5, 3), this.fade(BEETLE.hit.dying));
       default:
-        if (Math.abs(this.b.vx) > 1) this.paint(r, camX, camY, 'move', Math.floor(this.stride / 3) % 4);
-        else this.paint(r, camX, camY, 'idle', 0);
+        if (Math.abs(this.b.vx) > 1) this.paint(r, camX, camY, 'move', Math.floor(this.stride / 1.5) % 8);
+        else this.paint(r, camX, camY, 'idle', Math.floor(time * 3 + this.phase) % 4);
     }
   }
 
@@ -676,7 +678,7 @@ export class Thornling extends RoadFoe {
       case 'dying':
         return this.paint(r, camX, camY, 'death', this.deathFrame(0.6, 3), this.fade(THORN.hit.dying));
       default:
-        this.paint(r, camX, camY, 'idle', Math.floor(time * 3 + this.phase) % 2);
+        this.paint(r, camX, camY, 'idle', Math.floor(time * 5 + this.phase) % 4);
     }
   }
 
@@ -868,13 +870,13 @@ export class Imp extends RoadFoe {
     if (c) drawEmber(r.ctx, Math.round(c.x - camX), Math.round(c.y - camY), c.vx, c.vy, c.t);
     switch (this.state) {
       case 'glow':
-        return this.paint(r, camX, camY, 'windup', Math.floor(this.t * 10) % 2);
+        return this.paint(r, camX, camY, 'windup', Math.floor(this.t * 12) % 4);
       case 'throw':
-        return this.paint(r, camX, camY, this.t < IMP.throw.release ? 'attack' : 'move', Math.floor(this.flap) % 4);
+        return this.paint(r, camX, camY, this.t < IMP.throw.release ? 'attack' : 'move', Math.floor(this.flap * 2) % 8);
       case 'dying':
         return this.paint(r, camX, camY, 'death', this.t < 0.15 ? 0 : this.vy === 0 ? 2 : 1, this.fade(IMP.death.dying));
       default:
-        this.paint(r, camX, camY, 'move', Math.floor(this.flap) % 4);
+        this.paint(r, camX, camY, 'move', Math.floor(this.flap * 2) % 8);
     }
   }
 
@@ -1038,18 +1040,18 @@ export class RustKnight extends RoadFoe {
   draw(r: Renderer, camX: number, camY: number, time: number): void {
     switch (this.state) {
       case 'windup':
-        return this.paint(r, camX, camY, 'windup', 0, 1, this.t > RUSTKNIGHT.slam.windup * 0.6 ? -(Math.floor(this.t * 24) % 2) : 0);
+        return this.paint(r, camX, camY, warned(this.t, RUSTKNIGHT.slam.windup, 'windup'), 0, 1, this.t > RUSTKNIGHT.slam.windup * 0.6 ? -(Math.floor(this.t * 24) % 2) : 0);
       case 'slam':
-        return this.paint(r, camX, camY, 'attack', 0);
+        return this.paint(r, camX, camY, struck(this.t, 'attack'), 0);
       case 'recover':
-        return this.paint(r, camX, camY, 'recover', 0);
+        return this.paint(r, camX, camY, eased(this.t, RUSTKNIGHT.slam.recover, 'recover'), 0);
       case 'hurt':
-        return this.paint(r, camX, camY, 'hurt', 0);
+        return this.paint(r, camX, camY, shaken(this.t, RUSTKNIGHT.hit.hurt), 0);
       case 'dying':
         return this.paint(r, camX, camY, 'death', this.deathFrame(0.6, 3), this.fade(RUSTKNIGHT.hit.dying));
       default:
-        if (Math.abs(this.b.vx) > 1) this.paint(r, camX, camY, 'move', Math.floor(this.stride / 5) % 4);
-        else this.paint(r, camX, camY, 'idle', Math.floor(time * 1.5 + this.phase) % 2);
+        if (Math.abs(this.b.vx) > 1) this.paint(r, camX, camY, 'move', Math.floor(this.stride / 2.5) % 8);
+        else this.paint(r, camX, camY, 'idle', Math.floor(time * 3 + this.phase) % 4);
     }
   }
 
@@ -1143,7 +1145,7 @@ export class MoorKing extends RoadBoss {
   override get brawls(): boolean {
     return true;
   }
-  protected readonly barHeight = 96;
+  protected readonly barHeight = 100;
   private home: number;
   private base: number;
   private vx = 0;
@@ -1327,16 +1329,16 @@ export class MoorKing extends RoadBoss {
         this.paint(r, camX, camY, 'idle', 0, 0.85);
         break;
       case 'cleaveW':
-        this.paint(r, camX, camY, 'windup', 0);
+        this.paint(r, camX, camY, warned(this.t, MOORKING.cleave.windup * (this.phase2 ? 0.85 : 1), 'windup'), 0);
         break;
       case 'cleave':
-        this.paint(r, camX, camY, 'attack', 0);
+        this.paint(r, camX, camY, struck(this.t, 'attack'), 0);
         break;
       case 'dashW':
-        this.paint(r, camX, camY, 'dashwind', 0);
+        this.paint(r, camX, camY, warned(this.t, MOORKING.dash.windup, 'dashwind', 'dashlift', 'dashcoil'), 0);
         break;
       case 'dash':
-        this.paint(r, camX, camY, 'dash', 0);
+        this.paint(r, camX, camY, struck(this.t, 'dash', 'dashswing'), 0);
         break;
       case 'raise':
       case 'graves':
@@ -1344,10 +1346,10 @@ export class MoorKing extends RoadBoss {
         break;
       case 'roar':
       case 'roar2':
-        this.paint(r, camX, camY, 'roar', 0);
+        this.paint(r, camX, camY, this.t < 0.14 ? 'gather' : 'roar', 0);
         break;
       case 'recover':
-        this.paint(r, camX, camY, 'recover', 0);
+        this.paint(r, camX, camY, eased(this.t, MOORKING.cleave.recover, 'recover'), 0);
         break;
       case 'dying':
         this.paint(r, camX, camY, 'death', this.deathFrame(1, 3), this.fade(MOORKING.hit.dying, 0.8));
@@ -1379,7 +1381,7 @@ export class Colossus extends RoadBoss {
   override get brawls(): boolean {
     return true;
   }
-  protected readonly barHeight = 84;
+  protected readonly barHeight = 92;
   private b: Body;
   private stride = 0;
   private bones: Array<{ x: number; y: number; t: number }> = [];
@@ -1578,13 +1580,15 @@ export class Colossus extends RoadBoss {
         this.paint(r, camX, camY, 'idle', 0);
         break;
       case 'rear':
-        this.paint(r, camX, camY, 'windup', 0);
+        this.paint(r, camX, camY, warned(this.t, COLOSSUS.stomp.windup * (this.phase2 ? 0.85 : 1), 'windup'), 0);
         break;
       case 'stomp':
-        this.paint(r, camX, camY, 'attack', 0);
+        this.paint(r, camX, camY, struck(this.t, 'attack'), 0);
         break;
       case 'chargeW':
-        this.paint(r, camX, camY, 'chargewind', 0);
+        // It rakes the road, three times over, and is still for a moment before it comes.
+        if (this.t < COLOSSUS.charge.windup - 0.14) this.paint(r, camX, camY, 'paw', Math.floor(this.t * 14) % 4);
+        else this.paint(r, camX, camY, 'chargewind', 0);
         break;
       case 'charge':
         this.paint(r, camX, camY, 'run', Math.floor(this.stride / COLOSSUS.move.frame) % 8);
@@ -1596,14 +1600,14 @@ export class Colossus extends RoadBoss {
         this.paint(r, camX, camY, 'roar', Math.floor(time * 8) % 2);
         break;
       case 'recover':
-        this.paint(r, camX, camY, 'recover', 0);
+        this.paint(r, camX, camY, eased(this.t, COLOSSUS.stomp.recover, 'recover'), 0);
         break;
       case 'dying':
         this.paint(r, camX, camY, 'death', this.deathFrame(1.1, 3), this.fade(COLOSSUS.hit.dying, 0.8));
         break;
       default:
         if (Math.abs(this.b.vx) > 1) this.paint(r, camX, camY, 'run', Math.floor(this.stride / COLOSSUS.move.frame) % 8);
-        else this.paint(r, camX, camY, 'idle', Math.floor(time * 2) % 2);
+        else this.paint(r, camX, camY, 'idle', Math.floor(time * 4) % 4);
     }
     this.x -= shudder;
     this.bar(r, camX, camY);
@@ -1848,9 +1852,10 @@ export class CinderWyrm extends RoadBoss {
         break;
       }
       case 'breathW':
-        this.paint(r, camX, camY, 'windup', 0, 1, 0);
+        this.paint(r, camX, camY, warned(this.t, WYRM.breath.windup, 'windup'), 0);
         break;
       case 'breath': {
+        // Its head is down from the first frame: the fire comes out of its jaws, not out of the air below them.
         this.paint(r, camX, camY, 'attack', 0);
         const br = WYRM.breath;
         drawBreath(g, Math.round(sx + this.facing * 30), Math.round(sy - 26), this.facing, Math.round(br.reach * Math.min(1, this.t * 6)), time);
@@ -1878,7 +1883,7 @@ export class CinderWyrm extends RoadBoss {
         this.paint(r, camX, camY, 'death', this.deathFrame(1, 3), this.fade(WYRM.hit.dying, 0.8));
         break;
       default:
-        this.paint(r, camX, camY, 'idle', Math.floor(time * 3 + this.phase) % 3);
+        this.paint(r, camX, camY, 'idle', Math.floor(time * 4 + this.phase) % 4);
     }
     this.bar(r, camX, camY);
   }
