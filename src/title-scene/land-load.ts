@@ -4,19 +4,20 @@
  */
 import { paintLand, type LandArt } from './land-paint.ts';
 import { finish } from './land-sheet.ts';
-import { smoothstep } from './land-util.ts';
+import { fbm, smoothstep } from './land-util.ts';
 import { unpackGuardian } from './guardian.ts';
 import type { Sheet } from './land-sheet.ts';
 
 /** The Guardian's sheet from the unpacked file: his edges and snow worked out, the valley's haze about his skirts. */
 export function guardianSheet(raw: Uint8Array): Sheet {
   const s = unpackGuardian(raw);
-  finish(s, (_, y) => 0.05 + 0.42 * smoothstep(222, 330, y), () => 0, 200);
+  // In drifts: haze that thickened by height alone would lie across his arms in straight lines.
+  finish(s, (x, y) => 0.05 + 0.42 * smoothstep(222, 330, y + (fbm(x * 0.021, y * 0.05, 201) - 0.5) * 64), () => 0, 200);
   return s;
 }
 
 export function withGuardian(art: LandArt, guardian: Sheet): LandArt {
-  const i = art.sheets.findIndex((s) => s.name === 'perch');
+  const i = art.sheets.findIndex((s) => s.name === 'vale');
   art.sheets.splice(i, 0, guardian);
   return art;
 }
