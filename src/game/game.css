@@ -3184,8 +3184,8 @@ body:has(.g-panel:not([hidden]) .g-inv) .toasts { left: max(12px, env(safe-area-
   box-shadow: inset 0 0 0 2px var(--gold);
 }
 .g-gong-pic {
-  width: 96px;
-  height: 96px;
+  width: 108px;
+  height: 108px;
   image-rendering: pixelated;
 }
 .g-gong-name {
@@ -3206,8 +3206,8 @@ body:has(.g-panel:not([hidden]) .g-inv) .toasts { left: max(12px, env(safe-area-
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .g-gong-pic {
-    width: 48px;
-    height: 48px;
+    width: 72px;
+    height: 72px;
   }
 }
 
