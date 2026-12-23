@@ -9,7 +9,7 @@
 import { store } from '../../scripts/storage.ts';
 import { CAPES, type CapeOption, type HeroLook } from '../data/looks.ts';
 import type { Armor } from '../data/armor.ts';
-import { drawLookFrame, recolouredSheet } from './look.ts';
+import { drawLook, recolouredSheet } from './look.ts';
 import { esc } from './widgets.ts';
 
 export const CAPES_KEY = 'capes';
@@ -116,5 +116,5 @@ export function drawWardrobePreview(canvas: HTMLCanvasElement, sheet: HTMLImageE
   if (!g) return;
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, canvas.width, canvas.height);
-  drawLookFrame(g, recolouredSheet(sheet, look), look, 'hero.idle.0', (canvas.width - 20) / 2, (canvas.height - 24) / 2, 20, 24, armor);
+  drawLook(g, recolouredSheet(sheet, look), look, 'hero.idle.0', Math.round(canvas.width / 2) + 1, Math.round((canvas.height + 33) / 2), armor);
 }
