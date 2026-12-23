@@ -4,6 +4,10 @@ Status: `[IMPLEMENTED]` 2026-12-15 · Decision: [D-088](../DECISION_LOG.md#d-088
 Owner's request, 2026-12-15: a better, smoother main menu with better art, where the seasons slowly change, with
 night, sunrise, winter, snow and northern lights, for a "WOW" from players.
 
+> Since [T-167](T-167-the-vigil.md) (2026-12-23) the scene shows the Forgotten Guardian in place of the castle, on a
+> native-pixel canvas, and the menu is a carved stone. The clock, seasons, weather, light rig and wanderer described
+> here are still in use; the castle, its patrol, the menu's shade and the bronze plates are gone.
+
 ## What it is
 
 - **A painted world behind the menu** (`src/title-scene/`): a many-spired castle on its crag, a bridge and waterfall,
