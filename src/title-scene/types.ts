@@ -1,12 +1,14 @@
 /**
- * The living title scene (T-110): shared types. The scene is painted in code in native pixels, a 480 × 270 view of
- * a world that runs from x = LEFT to x = W (wide screens see more to the left), and drawn to a canvas at the
- * screen's resolution, so slow motion stays smooth while the pixels stay crisp.
+ * The living title scene (T-110, T-167): shared types. The scene is drawn in native pixels onto a small canvas (about
+ * 640 × 360) that the page shows enlarged by a whole number of device pixels, so every pixel is the same size and
+ * sharp. World x counts from the Guardian's axis, from LEFT to W; y = H is the foot of a 360 px tall view.
  */
-export const W = 480;
-export const H = 270;
+export const W = 440;
+export const H = 360;
 /** The world's left edge in native pixels: wide windows show more of the land west of the view. */
-export const LEFT = -160;
+export const LEFT = -900;
+/** The Guardian's helm, which the sun and the moon come to stand behind. */
+export const HELM = { x: -6, y: 84 };
 
 export const SEASONS = ['autumn', 'winter', 'spring', 'summer'] as const;
 export type SeasonId = (typeof SEASONS)[number];
@@ -42,15 +44,22 @@ export interface Env {
   cloud: number;
 }
 
-/** How a frame is drawn: the context is already transformed so 1 unit = 1 native pixel. */
+/** How a frame is drawn: the context is moved (by whole pixels) so its units are world pixels. */
 export interface Frame {
   ctx: CanvasRenderingContext2D;
-  /** Native-to-canvas scale (device pixels per native pixel), for 1-device-pixel details. */
-  s: number;
-  /** The native x range on screen (LEFT ≤ viewL < viewR ≤ W) and the y range (0..viewB). */
+  /** The world's x and y range on screen. */
   viewL: number;
   viewR: number;
+  viewT: number;
   viewB: number;
+  /** Where the cliff's tip and turf lie, and the wanderer on it (world px); whether the screen is tall. */
+  cliffX: number;
+  cliffY: number;
+  heroX: number;
+  hearthX: number;
+  tall: boolean;
+  /** The menu's focused or pointed-at item, as the light it throws: its place (world px) and strength 0..1. */
+  lit: { x: number; y: number; k: number };
   /** Pointer parallax, -1..1, eased: layers shift by depth × px (a few native pixels at most). */
   px: number;
   py: number;
