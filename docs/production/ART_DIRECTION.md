@@ -6,8 +6,9 @@ UI styling: [UI_UX_GUIDELINES.md](UI_UX_GUIDELINES.md). Files and licences: [ASS
 ## Style `[IMPLEMENTED]`
 
 - **Pixel art painted by code.** Every sprite, tile and backdrop comes from TypeScript painters in `scripts/art/`:
-  hand-placed pixel grids for characters (`sprites.ts`, where each character in a string is one pixel) and procedural
-  painters for terrain, skies and props. The same code always produces the same PNG bytes.
+  sculpted figures for characters ([T-172](../features/T-172-the-living.md): limbs, plates and cloth lit from the upper
+  left, with faces stamped by hand), hand-placed pixel grids for small things (`sprites.ts`, where each character in a
+  string is one pixel) and procedural painters for terrain, skies and props. The same code always produces the same PNG bytes.
 - **Low resolution, integer scaled.** The logical view is about 216 px tall and at most 560 px wide; the canvas is
   scaled by whole numbers only (R-V1). `[LIMITATION]` A fixed Resolution in Settings (D-061) adds a fractional
   nearest-neighbour scale on top when the window is not a whole multiple of it; Auto keeps whole numbers (accepted by the owner, Q-019, 2026-12-14).
@@ -17,6 +18,10 @@ UI styling: [UI_UX_GUIDELINES.md](UI_UX_GUIDELINES.md). Files and licences: [ASS
 - **Vesperfen.** [T-085](../features/T-085-vesperfen.md) uses violet haze, cool jade stone rims, oxidised
   bronze and warm votives. The build painter fixes the scenery to the map. The runtime painter animates
   the water, cloth, hand bells and attack cues in whole pixels.
+- **The carved world.** [T-170](../features/T-170-carved-world.md), D-139: ground, walls, buildings and props are
+  carved as relief and lit from the upper left, so stone everywhere shares one light and one pixel. Each place has its
+  own stone, its own night colour and its own landmarks; ornament gathers at doors, tops and landmarks and leaves the
+  ground between them calm.
 - **Shared palette rules.** The dark, moonlit Feilheim and its crypt, against sunlit Aurelheim. Both
   use the same proportions, outline logic and animation rhythm, so they read as one game.
 
@@ -67,20 +72,24 @@ New realms add a palette of their own, but keep these meanings.
 | Thing | Size |
 | --- | --- |
 | Tile | 16×16 px; a view is at most 15 tiles tall, and areas may be taller (T-053) |
-| Hero | 20×24 px frame; 10×22 px collision body |
+| Hero | 40×36 px frame, the figure about 28 px to the top of the helm; 10×22 px collision body |
 | Bonfire | 32×36 px |
 | Items and icons | Inventory items 16×16; journey landmarks 24×24 |
 | Scene layers | 960×270 px parallax strips (sky, far, far lights, mid, fog; Aurelheim: sky, far, mid, palace) |
-| Atlases | Shelf-packed, 512 px wide (main 512×507, Aurelheim 512×519) |
+| Atlases | Shelf-packed, 512 px wide (main 512×1200, Aurelheim 512×1341) |
 
 Enemies are sized by role: crows smaller than the hero, skeletons and knights about hero height, the Guardian and
 King Aldric much taller. A new enemy fits this scale.
 
 ## Animation `[IMPLEMENTED]`
 
-- **The hero has 23 frames:** idle 4, walk 6, jump 1, fall 1, attack 3, dash 2, hurt 1, death 3, sit 2.
-- **Few frames, strong poses.** Wind-ups hold a readable key pose, because the telegraph is the animation (R-C1).
-- **Effects carry the motion:**
+- **The hero has 32 frames** (T-172): idle 6, walk 8, jump 2, fall 2, attack 4, dash 2, hurt 1, death 5, sit 2. More
+  frames share the old time, so no animation lasts longer than it did.
+- **Weight first:** the body goes down on contact and up on passing; cloth, hair and tails follow a step behind.
+- **Few frames, strong poses.** Wind-ups hold a readable key pose, because the telegraph is the animation (R-C1). Short
+  drawings lead into it and out of it (T-173, `src/game/combat/keys.ts`); they share the state's time.
+- **Effects carry the motion**, all with [one brush](../features/T-173-the-living-second-pass.md#5-effects) in flat steps,
+  never a soft circle:
   - the slash is a 3-frame crescent;
   - the dash leaves violet afterimages;
   - hits flash white (`#F6F1E6`) with sparks;
@@ -89,17 +98,23 @@ King Aldric much taller. A new enemy fits this scale.
 
 ## Light and atmosphere `[IMPLEMENTED]`
 
-- **Crypt:** a dithered darkness overlay (`engine/light.ts`) with point lights (torches, lantern, pickups, foes) and a
-  faint lit lip on every ledge, so the way stays readable (`RIM = 0.55`).
+- **Crypt and delves:** a darkness overlay (`engine/light.ts`) with point lights (torches, lantern, pickups, foes),
+  fourteen close bands of light, and a faint lit lip on every ledge, so the way stays readable (`RIM = 0.55`). The
+  dark is never plain black: `ambience()` in `world/scenery.ts` gives each place its own (blue under the moon, red by
+  the cinders), with its own dust, embers and mist, and fades from one stretch of the crypt to the next.
+- **Light falls on things:** shafts through the windows, warm sheen on wet floors under a flame, contact shadows under
+  ceilings and beside walls. Glow stays small round its flame; the carving must be seen through it.
 - **Feilheim:** a moonlit sky, drifting ground fog, a vignette and lamps.
 - **Aurelheim:** bright air with no fog, cherry blossoms and ambient life, a soft sunlit vignette.
 
 ## Rules for new art
 
 1. Use the realm's palette. A new colour goes into the palette file with a comment, never inline.
-2. Match the hero's scale and outline treatment.
+2. Match the hero's scale and outline treatment. A new character is a `Figure` (`scripts/lib/figure.ts`) on the shared
+   rig, at one art pixel to a world pixel, and follows the [seven rules of T-172](../features/T-172-the-living.md#3-rules-that-came-of-it).
 3. Make silhouettes readable first. An attack's wind-up pose must read in silhouette alone.
-4. Hit boxes follow the drawn art (R-C3), and tests measure them from the atlas.
+4. Hit boxes follow the drawn art (R-C3), and tests measure them from the atlas. A warning is `dangerBox()` or
+   `dangerRing()` (`src/game/world/warning.ts`), and a material is one of the kinds in [T-173](../features/T-173-the-living-second-pass.md#2-materials).
 5. One realm, one look: tiles, backdrop and ambient life change together.
 6. Canvas text uses the game's fonts. The "Wake up." echo uses the pixel font, Pixel Operator, at 14px: with its
    114% size-adjust that is its 16px design size, the size it draws sharpest at (`ECHO_FONT` in
@@ -111,6 +126,22 @@ King Aldric much taller. A new enemy fits this scale.
 8. A parallax layer that repeats as the camera scrolls is painted on a canvas that wraps, so nothing is cut where one
    copy meets the next (`Wrap` in `scripts/art/aurelheim-scenes.ts`, T-050).
 
+## Scenery `[IMPLEMENTED]` (T-170)
+
+1. New stone, wood, cloth or bone is relief in a `Carving`, lit by `lit()`. Do not paint light by hand beside it.
+2. A material is a ramp of 7 or 8 colours from `scenery/ramps.ts` or the place's own painter, hue shifted from cold
+   shadow to warm light. Noise only shades within a ramp (`rough`), never adds a colour.
+3. A thing that stands in many places has several cuts; a natural ground has three paintings and none lies beside
+   itself (`tests/scenery.test.ts`).
+4. Far things lose contrast before they lose detail: what the player can stand on is always the strongest edge.
+5. Scenery never changes what is solid. The picture follows the tile, not the other way round.
+6. No two places share a wall, a skyline or a growth in other colours: a new place gets architecture and a landmark of
+   its own (T-171).
+7. Light on things comes from a source one can see, in its colour (`Firelight`). It is laid in flat steps over the
+   finished picture and only ever adds.
+8. What moves in still scenery moves a pixel or two, slowly, each out of step with its neighbour, and stands still with
+   reduced motion. Nothing hangs where a thing of the game stands under it.
+
 ## Pipeline `[IMPLEMENTED]`
 
 1. Edit or add a painter in `scripts/art/`, for example an entry in the sprite sheets of `adventure.ts` or
@@ -120,7 +151,7 @@ King Aldric much taller. A new enemy fits this scale.
 4. Review with `node scripts/preview-art.ts`, which writes enlarged sheets.
 
 The wanderer's look (D-036, T-044) is painted as layers in `scripts/art/hero-look.ts`: a cape, a body and a helm per
-class, a bare head, faces and hair, each across all 23 hero frames, in `public/art/hero-look.png`. Hair and skin are
+class, a bare head, faces and hair, each across all 32 hero frames, in `public/art/hero-look.png`. Hair and skin are
 painted with the first ramp of `HAIR_COLOURS` and `SKIN_TONES` and recoloured in the game, so a new colour is a new
 ramp, not new art. A new hair style, face, cape or class is a new layer; the build checks that the default layers
 still rebuild the atlas's hero exactly.
@@ -153,8 +184,8 @@ Light comes from the light pass (the ring and the pillar), and no ability bursts
 Aurelheim's characters, effects and props (T-049, D-040) are painted with `scripts/art/aurelheim-paint.ts`: short
 ramps lit from the upper right (`dome` for helms, pauldrons and heads, `cyl` for plate, robes and stone, `limb` for
 arms and legs), shades that band cleanly and dither only in a narrow seam (`tone`), and `selout()` for the outline.
-Armour is steel, ivory and gold; cloth is sky blue; blades are two-tone with a lit edge and a gold guard. Every frame
-kept T-016's size, name and pose, so the atlas layout and every hitbox are unchanged. Crimson is the corruption's
+Armour is steel, ivory and gold; cloth is sky blue; blades are two-tone with a lit edge and a gold guard. Since T-172
+the Order and King Aldric are sculpted figures (`aurelheim-court.ts`) lit from the upper left, with the same names, colours and hitboxes. Crimson is the corruption's
 alone: the knights' visor glints, Aldric's eyes, jewel and Phase II magic, and the king's clues among the props.
 `tests/aurelheim-art.test.ts` checks these rules.
 
