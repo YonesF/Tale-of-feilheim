@@ -500,13 +500,13 @@ test('baked crypt-fx.png and crypt-foes.png decode cleanly and contain non-empty
   }
 
   const foesPng = decodePNG(readFileSync(new URL('../public/art/crypt-foes.png', import.meta.url)));
-  assert.equal(foesPng.w, 52 * 10, 'crypt-foes.png width = 10 frames × 52 px');
-  assert.equal(foesPng.h, 44 * 3, 'crypt-foes.png height = 3 foes × 44 px');
+  assert.equal(foesPng.w, 88 * 22, 'crypt-foes.png width = 22 frames × 88 px');
+  assert.equal(foesPng.h, 64 * 3, 'crypt-foes.png height = 3 foes × 64 px');
   for (let row = 0; row < 3; row++) {
-    for (let col = 0; col < 10; col++) {
+    for (let col = 0; col < 22; col++) {
       let lit = 0;
-      for (let y = row * 44; y < (row + 1) * 44; y++) {
-        for (let x = col * 52; x < (col + 1) * 52; x++) {
+      for (let y = row * 64; y < (row + 1) * 64; y++) {
+        for (let x = col * 88; x < (col + 1) * 88; x++) {
           if (foesPng.data[(y * foesPng.w + x) * 4 + 3]! > 0) lit++;
         }
       }
