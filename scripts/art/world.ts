@@ -2,8 +2,10 @@
  * Tiles and props for Adventure Mode. Mostly procedural (bricks, planks,
  * shelves) with ASCII for the small iconic pieces.
  */
-import { Pixmap, bayer, rng, type Color } from '../lib/pixmap.ts';
+import { Pixmap, bayer, hex, rng, type Color } from '../lib/pixmap.ts';
 import { P } from './palette.ts';
+import { perchedCrow } from './bestiary.ts';
+import { wispFrames } from './small-life.ts';
 
 export const TILE = 16;
 
@@ -480,25 +482,6 @@ const SCROLL = [
   '.oooooooo.',
 ];
 
-const CROW = [
-  [
-    '...ooo....',
-    '..oo2oo...',
-    '.oeooooo..',
-    '..o12221o.',
-    '...o1111oo',
-    '....o..o..',
-  ],
-  [
-    '...ooo....',
-    '..oo2oo...',
-    '.oeooooo..',
-    '..o1222oo.',
-    '...o111o.o',
-    '....o..o..',
-  ],
-];
-
 export function props(): Record<string, Pixmap[]> {
   const one = (rows: string[], pal: Record<string, Color> = PROP_PAL) => {
     const img = new Pixmap(rows[0].length, rows.length);
@@ -527,7 +510,8 @@ export function props(): Record<string, Pixmap[]> {
   out.trophy = [one(TROPHY)];
   out.medal = [one(MEDAL)];
   out.scroll = [one(SCROLL)];
-  out.crow = CROW.map((rows) => one(rows));
+  // The crow that talks is of the same kind as those that bite, with a kinder eye.
+  out.crow = perchedCrow(hex('#ffc25a'));
 
   // Gothic window with moonlight.
   const win = new Pixmap(18, 32);
@@ -679,18 +663,7 @@ export function props(): Record<string, Pixmap[]> {
   out.lamppost = [post];
 
   // Floating memory wisp
-  out.wisp = [0, 1, 2].map((f) => {
-    const img = new Pixmap(11, 11);
-    const rad = [3.6, 4.2, 3.9][f];
-    for (let y = 0; y < 11; y++)
-      for (let x = 0; x < 11; x++) {
-        const d = Math.hypot(x - 5, y - 5);
-        if (d < rad * 0.45) img.put(x, y, P.par4);
-        else if (d < rad * 0.8) img.put(x, y, P.mys5);
-        else if (d < rad && bayer(x + f, y) < 0.6) img.put(x, y, P.mys4);
-      }
-    return img;
-  });
+  out.wisp = wispFrames();
 
   // Candle cluster
   out.candles = [0, 1].map((f) => {
