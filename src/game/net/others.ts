@@ -47,7 +47,7 @@ export function drawOther(r: Renderer, img: Images & { heroLook?: HTMLImageEleme
   }
   const g = r.ctx;
   const x = Math.round(body.x + body.w / 2 - camX);
-  const y = Math.round(body.y - camY - 9);
+  const y = Math.round(body.y - camY - 18); // over the helm's horns (T-172)
   g.save();
   g.font = '10px "Jersey 10", monospace';
   g.textAlign = 'center';
