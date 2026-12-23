@@ -98,7 +98,12 @@ function refreshMenu(): void {
   const journey = state.kind !== 'none' || startedThisVisit;
   startButton.textContent = journey ? 'Continue' : 'New game';
   newGameButton.hidden = !journey;
-  saveLine.textContent = state.summary;
+  // Each part keeps to one line: where the words need two, they break between parts.
+  saveLine.replaceChildren(...state.summary.split(' · ').flatMap((part, i) => {
+    const span = document.createElement('span');
+    span.textContent = part;
+    return i ? [' · ', span] : [span];
+  }));
   saveLine.hidden = !state.summary;
 }
 
