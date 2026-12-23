@@ -1,6 +1,7 @@
 /** Native pixels. One static strip for the current street, then smoke, sparks and beacons. */
 import { streetLife } from './street-life.ts';
-import { HAVENS, px, sites, type Haven } from './havens.ts';
+import { drawFixture } from './fixtures.ts';
+import { HAVENS, px, services, sites, type Haven } from './havens.ts';
 
 const palettes = [
   ['#19152d','#743a53','#ff9853','#3c2541','#222034','#572239','#ad3a35','#ffe2ac','#f89549'],
@@ -9,9 +10,9 @@ const palettes = [
   ['#2a152d','#9f4b4b','#ffc260','#582e44','#291d31','#713035','#bf5140','#fff5b7','#ffcf63'],
 ];
 const ink='#0e0c1b', shadow='#1c1729', stone='#484057', edge='#716076', gold='#c18044', light='#ffda82', oak='#663833';
-let cache:{id:Haven;litCount:number;sheet:HTMLCanvasElement}|undefined;
+let cache:{id:Haven;litCount:number;sheet:HTMLCanvasElement;fronts?:HTMLImageElement}|undefined;
 
-function street(id:Haven,litCount:number) {
+function street(id:Haven,litCount:number,fronts?:HTMLImageElement) {
   const canvas=document.createElement('canvas');
   canvas.width=864;canvas.height=240;
   const g=canvas.getContext('2d')!;
@@ -58,6 +59,29 @@ function street(id:Haven,litCount:number) {
     for(let j=0;j<5;j++)line(x+rand(14),192,x+rand(16),182-rand(8),j%2?tile:ink);
   }
   const [hall,smith,shop,library]=sites.map(px);
+  if(fronts){
+    // The carved fronts (T-170), each on the spot its old outline stood on, and their light on the air about them.
+    const x0=[px(2),px(51)];
+    for(const x of x0){halo(x,158,40,gem);rect(x-15,143,31,49,near);halo(x,160,30,gem);}
+    halo(library,114,58,gem);
+    for(const x of x0)drawFixture(g,fronts,`town.${id}.arch`,x,193);
+    [hall,smith,shop,library].forEach((x,i)=>drawFixture(g,fronts,`town.${id}.${services[i]}`,x,193));
+    for(const x of x0){const d=x===x0[0]?-1:1;for(const s of [-1,1])line(x+4*d,163,x-3*d,163+s*6,shine,2);}
+    const slots=n===3?9:3;
+    for(let i=0;i<slots;i++){
+      const x=hall+(i-(slots-1)/2)*(n===3?8:20);
+      if(i<litCount)lamp(x,130);
+      else{rect(x-2,128,5,8,ink);rect(x-1,129,3,6,stone);rect(x,130,1,4,shadow);}
+    }
+    // Light lies thinly on the stone it comes out of, or the carving would drown in it.
+    g.globalAlpha=.5;
+    for(const d of [-1,1]){halo(hall+d*33,174,22,lit);halo(library+d*25,172,20,lit);halo(shop+d*30,156,24,'#ff9a40');}
+    g.globalAlpha=.16;halo(library,114,34,gem);
+    g.globalAlpha=.7;halo(smith+29,172,46,'#ff6616');
+    for(let i=0;i<3;i++)halo(smith+19+i*15,72+((i+n)%3)*16,15,'#ff6022');
+    g.globalAlpha=1;
+    return canvas;
+  }
   // Lodge. Each outline is built around its relic.
   wall(hall-48,114,96,78);
   for(const d of [-1,1]){
@@ -205,8 +229,8 @@ function street(id:Haven,litCount:number) {
   return canvas;
 }
 
-export function drawHaven(g:CanvasRenderingContext2D,id:Haven,cx:number,cy:number,time:number,litCount:number){
-  if(cache?.id!==id || cache.litCount!==litCount)cache={id,litCount,sheet:street(id,litCount)};
+export function drawHaven(g:CanvasRenderingContext2D,id:Haven,cx:number,cy:number,time:number,litCount:number,fronts?:HTMLImageElement){
+  if(cache?.id!==id || cache.litCount!==litCount || cache.fronts!==fronts)cache={id,litCount,fronts,sheet:street(id,litCount,fronts)};
   g.fillStyle=palettes[HAVENS.indexOf(id)][0];g.fillRect(0,0,g.canvas.width,g.canvas.height);
   g.drawImage(cache.sheet,-cx,-cy);
   const n=HAVENS.indexOf(id);
@@ -214,9 +238,14 @@ export function drawHaven(g:CanvasRenderingContext2D,id:Haven,cx:number,cy:numbe
     const u=(i*.37+time*.52)%1;
     const x=px(22)+19+i%3*15+Math.sin(i+u*5)*4+u*12;
     const y=72+((i%3+n)%3)*16-u*51;
-    g.globalAlpha=(1-u)*.4;g.fillStyle=u<.25?'#ffab42':'#968196';
-    const size=2+Math.floor(u*8);
-    g.fillRect(Math.round(x)-cx,Math.round(y)-cy,size,size);
+    // Smoke in round puffs, lit from the fire below it and the moon to its left; a spark in every third (T-171).
+    const r=1+Math.floor(u*5), X=Math.round(x)-cx, Y=Math.round(y)-cy;
+    g.globalAlpha=(1-u)*(u<.2?.42:.3);g.fillStyle=u<.2?'#c98a5c':'#8d7f95';
+    g.fillRect(X-r,Y-r+1,r*2+1,Math.max(1,r*2-1));
+    g.fillRect(X-r+1,Y-r,Math.max(1,r*2-1),r*2+1);
+    g.fillStyle='#c4b6c4';g.globalAlpha*=.6;
+    g.fillRect(X-r+1,Y-r,r,1);g.fillRect(X-r,Y-r+1,1,r);
+    if(i%3===0&&u<.6){g.globalAlpha=1-u*1.5;g.fillStyle='#ffab42';g.fillRect(X+(i%5)-2,Y-3,1,1);}
   }
   g.fillStyle=palettes[n][7];
   for(let i=0;i<110;i++){
