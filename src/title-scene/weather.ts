@@ -5,6 +5,7 @@
  *
  * Every particle's place is a pure function of time and a seeded hash (fixed pools, nothing allocated per frame);
  * only the wind's drift is carried from frame to frame, so a change of wind never makes the flakes jump.
+ * All of it is drawn in the plane in front, on device pixels, so it glides (planes.ts).
  * With reduced motion nothing moves: a still frame may show a few resting flakes.
  */
 import type { Env, Frame } from './types.ts';
@@ -17,9 +18,9 @@ const fract = (v: number): number => v - Math.floor(v);
 const wrap = (v: number, lo: number, span: number): number => lo + (((v - lo) % span) + span) % span;
 
 export function drawWeather(f: Frame, env: Env): void {
-  const ctx = f.ctx;
+  const ctx = f.air;
   windAcc += env.wind * f.dt * 24;
-  const snapX = Math.round, snapY = Math.round;
+  const snapX = f.snap, snapY = f.snap;
   const night = 1 - smoothstep(0, 0.3, env.light);
   const now = f.now;
 
@@ -109,7 +110,7 @@ function rain(ctx: CanvasRenderingContext2D, f: Frame, env: Env, now: number): v
       const y = f.viewT - 10 + fract(hash(i, 213) + (now * v) / ht) * ht;
       const x = wrap(L + hash(i, 214) * span + windAcc * 3 + y * slant, L, span);
       // Each drop is a few whole pixels in a leaning column.
-      for (let k = 0; k < len; k += 3) ctx.fillRect(Math.round(x - slant * k), Math.round(y - k), 1, 3);
+      for (let k = 0; k < len; k += 3) ctx.fillRect(f.snap(x - slant * k), f.snap(y - k), 1, 3);
     }
   }
 }
