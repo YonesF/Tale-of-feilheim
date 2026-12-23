@@ -9,15 +9,15 @@
  * Every value is continuous in t, so the scene can fade anything it draws from them. Variation from year to year
  * comes from seeded value noise over the day count, never from Math.random.
  */
-import { SEASONS, type Env, type SeasonId } from './types.ts';
+import { HELM, SEASONS, type Env, type SeasonId } from './types.ts';
 
 /** Seconds in one scene day. */
 export const DAY = 160;
-/** The time of day at t = 0: autumn, the sun a hand above the hills. */
-export const START_DAY = 0.715;
+/** The time of day at t = 0: autumn, a low sun standing behind the Guardian's helm. */
+export const START_DAY = 0.706;
 /** The time of day around which a new season sets in (it blends over the following BLEND of a day). */
 const CHANGE = 0.925;
-/** How much of a day a season change takes (0.25 day = 40 s). */
+/** How much of a day a season change takes (0.25 day: about half a minute). */
 const BLEND = 0.25;
 /**
  * The world repeats after this many days: a whole number of years (4 days each), of the moon's 9.3-day phase cycle
@@ -27,8 +27,22 @@ const BLEND = 0.25;
 export const YEAR_DAYS = 1860;
 /** Scene seconds in one whole period (see YEAR_DAYS). */
 export const PERIOD = YEAR_DAYS * DAY;
-/** The ground line the sun and the moon rise from and set behind, native px. */
-const HORIZON = 200;
+/**
+ * The day runs slower around dawn and dusk and quicker through noon and midnight, so the golden hours linger. Whole
+ * days stay whole, so the world still repeats after PERIOD.
+ */
+const LINGER = 0.6, SLOWEST = 0.715;
+const warp = (d: number): number => d - (LINGER * Math.sin(4 * Math.PI * (d - SLOWEST))) / (4 * Math.PI);
+/** The even count of days at which the slowed count reads `d` (the inverse of warp). */
+function unwarp(d: number): number {
+  let lo = d - 0.2, hi = d + 0.2;
+  for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (warp(m) < d) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+/** The even count at t = 0, where the slowed day reads START_DAY. */
+const START_RAW = unwarp(START_DAY);
+/** The scene time at which day n (0 is the opening day) comes to the given time of day. */
+export const timeAt = (n: number, day: number): number => (unwarp(n + day) - START_RAW) * DAY;
 
 // ── Small pure helpers, shared by sky.ts and weather.ts ────────────────────────────────────────────────────────
 
@@ -106,7 +120,7 @@ const dn = (D: number, scale: number, seed: number): number => noise(D * scale, 
 
 export function envAt(time: number): Env {
   const t = wrapTime(time);
-  const D = t / DAY + START_DAY;
+  const D = warp(t / DAY + START_RAW);
   const day = mod(D, 1);
   // u counts days from the first change (autumn → winter); y' is the place in the year, 0 = the first winter's start.
   const u = D - CHANGE;
@@ -120,23 +134,29 @@ export function envAt(time: number): Env {
   const yp = mod(u + 0.5, 4) - 0.5;
   const year = Math.floor((u + 0.5) / 4);
 
-  // Sun: rises behind the middle hills at day 0.25, high at noon, sets behind the castle at 0.75.
+  // Sun: up in the west of the picture at day 0.25, over the top at noon, then down to stand behind the Guardian's
+  // helm for the golden hour, and on down behind him.
   const th = 2 * Math.PI * (day - 0.25);
   const sunAlt = Math.sin(th);
-  const sun = { x: 300 - 110 * Math.cos(th), y: HORIZON - 172 * sunAlt, alt: sunAlt };
-  // Moon: up from dusk to dawn, high over the castle around midnight, its phase drifting over the weeks.
+  const sun = {
+    x: HELM.x + 6 - 330 * (1 - smoothstep(0.24, 0.69, day)) + 44 * smoothstep(0.72, 0.86, day),
+    y: 262 - (262 - HELM.y) * smoothstep(-0.2, 0.22, sunAlt) - 190 * smoothstep(0.22, 0.95, sunAlt),
+    alt: sunAlt,
+  };
+  // Moon: up behind him from dusk to dawn, standing round his helm through the middle of the night, its phase
+  // drifting over the weeks.
   const ph = moonAngle(day);
   const moonAlt = Math.sin(ph);
   const moon = {
-    x: 350 - 120 * Math.cos(ph),
-    y: HORIZON - 140 * moonAlt,
+    x: HELM.x + 8 - 74 * Math.cos(ph),
+    y: 268 - (268 - HELM.y) * smoothstep(-0.1, 0.62, moonAlt) - 12 * moonAlt,
     alt: moonAlt,
     phase: 0.5 + 0.2 * Math.sin((2 * Math.PI * (D - START_DAY)) / 9.3),
   };
 
   // Long golden hours: the glow is wide around the sun touching the hills.
   const light = smoothstep(-0.28, 0.42, sunAlt);
-  const warmth = Math.exp(-(((sunAlt - 0.06) / 0.24) ** 2));
+  const warmth = Math.exp(-(((sunAlt - 0.08) / 0.26) ** 2));
   const night = 1 - smoothstep(0, 0.3, light);
   // The small hours and the morning, when winter snow likes to fall: peaks a little after midnight.
   const smallHours = 0.35 + 0.65 * smoothstep(0.15, 0.8, 0.5 + 0.5 * Math.cos(2 * Math.PI * (day - 0.12)));
