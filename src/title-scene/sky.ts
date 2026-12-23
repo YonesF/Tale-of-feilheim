@@ -7,10 +7,11 @@
  * Everything static is painted once into small offscreen canvases (created lazily on the first draw, so Node can
  * import this file): the cloud sprites, the moon, the milky band, the aurora strip. That one-off painting runs in
  * slices of at most ONE_OFF_MS a frame (all at once for a still frame), and each piece fades in when it is whole.
- * Each frame only refills the 4 px wide dither strip when the sky's colours have moved, recolours the cloud atlas
- * when its tones have, and blits; the glows' gradients are kept and remade only when their colour or strength moves.
+ * Each frame only refills the 4 px wide dither strip when the sky's colours have moved, and blits; the sun, the moon and the clouds lie in planes of their own (planes.ts), which are slid
+ * by fractions of a pixel and painted again only when their light has changed; the glows' gradients are kept and remade only when their colour or strength moves.
  */
 import { LEFT, SEASONS, W, type Env, type Frame, type SeasonId } from './types.ts';
+import { MARGIN, type PlaneName } from './planes.ts';
 import { PERIOD, clamp01, hash, smoothstep } from './clock.ts';
 
 /** The sky spans the whole world's width, in native pixels. */
@@ -159,7 +160,6 @@ const fbm = (x: number, y: number, seed: number): number =>
 
 interface State {
   strip: HTMLCanvasElement; stripCtx: CanvasRenderingContext2D; stripImg: ImageData;
-  tmp: HTMLCanvasElement; tmpCtx: CanvasRenderingContext2D;
   band: Band;
   aurora: HTMLCanvasElement[];
   sun: HTMLCanvasElement;
@@ -169,6 +169,8 @@ interface State {
   moon: HTMLCanvasElement | null;
   /** Frames drawn so far: the first leaves the one-off painting for later ones (the moon, then the band, then clouds). */
   n: number;
+  /** What the sun's and the moon's planes were last painted with. */
+  sunKey: string; moonKey: string; moonShown: HTMLCanvasElement | null;
   /** The colours the strip was last painted with (and its flash), and the pattern made from it. */
   stripCols: Float32Array; stripFlash: number; stripTop: number; pattern: CanvasPattern | null;
 }
@@ -177,10 +179,9 @@ let st: State | null = null;
 function state(): State {
   if (st) return st;
   const [strip, stripCtx] = canvas(4, STRIP_H);
-  const [tmp, tmpCtx] = canvas(SUN_R * 2 + 4, SUN_R * 2 + 4);
   st = {
-    strip, stripCtx, stripImg: stripCtx.createImageData(4, STRIP_H), tmp, tmpCtx,
-    band: newBand(), aurora: [paintAuroraStrip(AURORA_GREEN), paintAuroraStrip(AURORA_ROSE)], sun: paintSun(), clouds: newClouds(), moons: new Map(), moon: null, n: 0,
+    strip, stripCtx, stripImg: stripCtx.createImageData(4, STRIP_H),
+    band: newBand(), aurora: [paintAuroraStrip(AURORA_GREEN), paintAuroraStrip(AURORA_ROSE)], sun: paintSun(), clouds: newClouds(), moons: new Map(), moon: null, n: 0, sunKey: '', moonKey: '', moonShown: null,
     stripCols: new Float32Array(15).fill(-1), stripFlash: -1, stripTop: NaN, pattern: null,
   };
   return st;
@@ -576,8 +577,8 @@ function tintClouds(a: CloudAtlas, cols: Float32Array): void {
   w.globalCompositeOperation = 'source-over';
 }
 
-/** The clouds in the sky: sprite, layer (0 far .. 2 near), height, start x, speed (px/s), and the cover they need. */
-interface CloudInst { sp: number; layer: number; y: number; x0: number; v: number; thr: number }
+/** The clouds in the sky: sprite, layer (0 far .. 2 near), height, start x, and the cover they need. */
+interface CloudInst { sp: number; layer: number; y: number; x0: number; thr: number }
 const CLOUDS: CloudInst[] = [];
 /** A cloud speed nudged (by far less than a pixel a minute) so a whole number of laps fits the clock's period. */
 const whole = (v: number): number => (Math.max(1, Math.round((v * PERIOD) / (SW + 300))) * (SW + 300)) / PERIOD;
@@ -591,13 +592,21 @@ const whole = (v: number): number => (Math.max(1, Math.round((v * PERIOD) / (SW 
       sp, layer,
       y: yBand[0]! + hash(i, 101) * (yBand[1]! - yBand[0]!),
       x0: hash(i, 102) * (SW + 300),
-      v: whole((layer === 0 ? 0.45 : layer === 1 ? 0.9 : 1.5) * (0.8 + 0.4 * hash(i, 103))),
       thr: 0.04 + 0.86 * ((i * 0.618034) % 1),
     });
   });
-  // Near clouds draw last.
-  CLOUDS.sort((a, b) => a.layer - b.layer);
 }
+/**
+ * The three layers of cloud, far to near. Each drifts as one, at `v` native px/s, in a plane of its own (planes.ts):
+ * painted at the drift `at`, then only slid, and painted again now and then as the light and the cover change.
+ */
+const CLOUD_LAYERS = [
+  { v: whole(0.9), depth: 0.6, alpha: 0.72, at: 0, due: 0, version: -1 },
+  { v: whole(1.7), depth: 1.2, alpha: 0.88, at: 0, due: 0, version: -1 },
+  { v: whole(2.8), depth: 2.2, alpha: 0.97, at: 0, due: 0, version: -1 },
+];
+/** How far a layer may slide before it is painted again (native px), and after how many frames it is anyway. */
+const CLOUD_RUN = 24, CLOUD_EVERY = 12;
 
 // ── Helpers ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -640,8 +649,26 @@ interface Kept { r: number; g: number; b: number; a: number; grad: CanvasGradien
 const kept = (): Kept => ({ r: -1, g: -1, b: -1, a: -1, grad: null });
 /** The god-rays' kept gradients, one a ray. */
 const RAYS: Kept[] = Array.from({ length: 9 }, kept);
-/** The moon's ice halo's kept gradient. */
-const HALO = kept();
+/**
+ * The moon's ice halo: a pale ring, warm at its outer edge. A sprite, for the first use of a ring-shaped gradient
+ * stalls the graphics card for a fifth of a second.
+ */
+let halo: HTMLCanvasElement | null = null;
+function paintHalo(): HTMLCanvasElement {
+  const R = MOON_R * 2.7, D = Math.ceil(R * 1.1) * 2;
+  const [c, x] = canvas(D, D);
+  const img = x.createImageData(D, D);
+  for (let py = 0; py < D; py++) for (let px = 0; px < D; px++) {
+    const v = (Math.hypot(px + 0.5 - D / 2, py + 0.5 - D / 2) / R - 0.78) / 0.3;
+    if (v <= 0 || v >= 1) continue;
+    const a = v < 0.55 ? (v / 0.55) * 0.16 : v < 0.7 ? 0.16 - ((v - 0.55) / 0.15) * 0.08 : ((1 - v) / 0.3) * 0.08;
+    const warm = smoothstep(0.5, 0.7, v), i = (py * D + px) * 4;
+    img.data[i] = 205 + 50 * warm; img.data[i + 1] = 222 + 4 * warm; img.data[i + 2] = 255 - 55 * warm;
+    img.data[i + 3] = Math.round(a * 32 + bayer(px, py)) * 8;
+  }
+  x.putImageData(img, 0, 0);
+  return c;
+}
 /** One kept gradient per radial() call site. */
 const RADIAL: Kept[] = Array.from({ length: 8 }, kept);
 
@@ -689,7 +716,7 @@ function lightning(env: Env, now: number, reduced: boolean): number {
 
 export function drawSky(f: Frame, env: Env): void {
   const s = state();
-  const ctx = f.ctx;
+  const ctx = f.planes.open('sky', undefined, undefined, undefined, undefined, 0)!;
   const now = f.reduced ? 0 : f.now;
   // The one-off painting (the moon, the band, the clouds) may take this long a frame; a still frame finishes it.
   const until = f.still ? Infinity : performance.now() + ONE_OFF_MS;
@@ -820,60 +847,49 @@ export function drawSky(f: Frame, env: Env): void {
   // 4. The sun.
   if (sunVis > 0.01) {
     const hot = mix3(GLOW_DAY, [255, 196, 112], clamp01(env.warmth * 1.1));
-    const tc = s.tmpCtx;
-    const D = SUN_R * 2 + 2;
-    tc.globalCompositeOperation = 'source-over';
-    tc.clearRect(0, 0, s.tmp.width, s.tmp.height);
-    tc.drawImage(s.sun, 0, 0);
-    tc.globalCompositeOperation = 'multiply';
-    tc.fillStyle = rgb(hot[0], hot[1], hot[2]);
-    tc.fillRect(0, 0, D, D);
-    tc.globalCompositeOperation = 'destination-in';
-    tc.drawImage(s.sun, 0, 0);
-    tc.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = sunVis * (1 - 0.6 * smoothstep(0.6, 1, env.cloud));
-    ctx.drawImage(s.tmp, 0, 0, D, D, snapX(env.sun.x - D / 2), snapY(env.sun.y - D / 2), D, D);
-    ctx.globalAlpha = 1;
-  }
+    const D = SUN_R * 2 + 2, tint = rgb(hot[0], hot[1], hot[2]), key = tint + f.planes.version;
+    if (s.sunKey !== key) {
+      s.sunKey = key;
+      const g = f.planes.open('sun', 0, 0, D, D, Infinity)!;
+      g.drawImage(s.sun, 0, 0);
+      g.globalCompositeOperation = 'multiply';
+      g.fillStyle = tint;
+      g.fillRect(0, 0, D, D);
+      g.globalCompositeOperation = 'destination-in';
+      g.drawImage(s.sun, 0, 0);
+    }
+    f.planes.move('sun', env.sun.x - D / 2, env.sun.y - D / 2);
+    f.planes.show('sun', sunVis * (1 - 0.6 * smoothstep(0.6, 1, env.cloud)));
+  } else f.planes.hide('sun');
 
   // 5. The moon: big, cratered, its phase drifting; pale by day, gold-orange low in the dusk, silver at night.
   const spr = moonVis > 0.01 && s.n > 0 ? moonSprite(s, env.moon.phase, until) : null;
   if (spr) {
-    const tc = s.tmpCtx;
-    tc.globalCompositeOperation = 'source-over';
-    tc.clearRect(0, 0, s.tmp.width, s.tmp.height);
-    tc.drawImage(spr, 0, 0);
-    tc.globalCompositeOperation = 'source-atop';
-    tc.fillStyle = rgba(moonGlow[0], moonGlow[1], moonGlow[2], 0.1 + 0.42 * moonLow);
-    tc.fillRect(0, 0, MOON_D, MOON_D);
-    tc.globalCompositeOperation = 'source-over';
     const mx = env.moon.x + f.px * 0.6, my = env.moon.y + f.py * 0.4;
-    ctx.globalAlpha = moonVis * (1 - 0.62 * env.light);
-    ctx.drawImage(s.tmp, 0, 0, MOON_D, MOON_D, snapX(mx - MOON_D / 2), snapY(my - MOON_D / 2), MOON_D, MOON_D);
+    const tint = `rgba(${moonGlow.map(c255).join()},${(0.1 + 0.42 * moonLow).toFixed(2)})`, key = tint + f.planes.version;
+    if (s.moonKey !== key || s.moonShown !== spr) {
+      s.moonKey = key;
+      s.moonShown = spr;
+      const g = f.planes.open('moon', 0, 0, MOON_D, MOON_D, Infinity)!;
+      g.drawImage(spr, 0, 0);
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = tint;
+      g.fillRect(0, 0, MOON_D, MOON_D);
+    }
+    f.planes.move('moon', mx - MOON_D / 2, my - MOON_D / 2);
+    f.planes.show('moon', moonVis * (1 - 0.62 * env.light));
     // A faint ice halo around the moon on cold winter nights.
-    const halo = env.weights.winter * moonVis * (1 - env.light) * smoothstep(0.25, 0.6, env.cloud) * (1 - smoothstep(0.75, 0.95, env.cloud));
-    if (halo > 0.02) {
-      const R = MOON_R * 2.7;
-      if (!HALO.grad) {
-        const g = ctx.createRadialGradient(0, 0, R * 0.78, 0, 0, R * 1.08);
-        g.addColorStop(0, 'rgba(200,220,255,0)');
-        g.addColorStop(0.55, 'rgba(205,222,255,0.16)');
-        g.addColorStop(0.7, 'rgba(255,226,200,0.08)');
-        g.addColorStop(1, 'rgba(200,220,255,0)');
-        HALO.grad = g;
-      }
-      ctx.save();
-      ctx.translate(mx, my);
-      ctx.globalAlpha = halo;
-      ctx.fillStyle = HALO.grad;
-      ctx.fillRect(-R * 1.1, -R * 1.1, R * 2.2, R * 2.2);
-      ctx.restore();
+    const ice = env.weights.winter * moonVis * (1 - env.light) * smoothstep(0.25, 0.6, env.cloud) * (1 - smoothstep(0.75, 0.95, env.cloud));
+    if (ice > 0.01) {
+      halo ??= paintHalo();
+      ctx.globalAlpha = ice;
+      ctx.drawImage(halo, Math.round(mx - halo.width / 2), Math.round(my - halo.height / 2));
     }
     ctx.globalAlpha = 1;
-  }
+  } else f.planes.hide('moon');
 
   // 6. Clouds, lit from the sun's or the moon's side.
-  if (s.n > 2) drawClouds(ctx, s, env, f, snapX, snapY, until);
+  if (s.n > 2) drawClouds(s, env, f, until);
   // Time left over goes to the band by day, so it is whole before night.
   if (s.n > 1 && !night && b.row < BAND_H && performance.now() < until) paintBand(b, until);
   s.n++;
@@ -892,15 +908,14 @@ function shootingStar(ctx: CanvasRenderingContext2D, f: Frame, vis: number): voi
   const hx = x0 + vx * age, hy = y0 + vy * age;
   const len = 0.2 * Math.min(1, age * 4);
   const a = vis * Math.sin((Math.PI * age) / DUR);
-  const g = ctx.createLinearGradient(hx, hy, hx - vx * len, hy - vy * len);
-  g.addColorStop(0, `rgba(255,255,240,${a.toFixed(3)})`);
-  g.addColorStop(1, 'rgba(200,220,255,0)');
-  ctx.strokeStyle = g;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(hx, hy);
-  ctx.lineTo(hx - vx * len, hy - vy * len);
-  ctx.stroke();
+  // Its tail, a pixel at a time, fading.
+  ctx.fillStyle = '#e8f0ff';
+  const steps = Math.max(1, Math.round(Math.abs(vx) * len));
+  for (let i = 1; i <= steps; i++) {
+    const u = i / steps;
+    ctx.globalAlpha = a * (1 - u) * 0.9;
+    ctx.fillRect(Math.round(hx - vx * len * u), Math.round(hy - vy * len * u), 1, 1);
+  }
   ctx.globalAlpha = a;
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(Math.round(hx), Math.round(hy), 1, 1);
@@ -928,19 +943,35 @@ function drawAurora(ctx: CanvasRenderingContext2D, s: State, env: Env, now: numb
       const a = env.aurora * c.a * 1.5 * edge * calm * (0.3 + 0.7 * fold * fold) * rays;
       if (a < 0.015) continue;
       ctx.globalAlpha = Math.min(1, a);
-      ctx.drawImage(s.aurora[c.v]!, ((x >> 1) & 7), 0, 1, AUR_H, x, Math.round(yb - h), 2, Math.round(h));
+      // Its height is left between pixels, so the curtains wave instead of stepping.
+      ctx.drawImage(s.aurora[c.v]!, ((x >> 1) & 7), 0, 1, AUR_H, x, yb - h, 2, h);
     }
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
 }
 
-function drawClouds(ctx: CanvasRenderingContext2D, s: State, env: Env, f: Frame, snapX: (x: number) => number, snapY: (y: number) => number, until: number): void {
+function drawClouds(s: State, env: Env, f: Frame, until: number): void {
   const a = s.clouds;
   // The atlas is shaded in slices (all at once for a still frame), then fades in.
   if (!buildClouds(a, until)) return;
   if (a.readyAt < 0) a.readyAt = f.still ? -1e9 : f.now;
   const fade = clamp01((f.now - a.readyAt) / 1.5);
+  // A layer is painted again when it has slid far, and otherwise every few frames, a different one each time.
+  const due = CLOUD_LAYERS.map((l) => f.still || l.version !== f.planes.version || s.n >= l.due || Math.abs(env.t * l.v - l.at) > CLOUD_RUN);
+  if (due.includes(true)) paintClouds(s, env, f, due);
+  CLOUD_LAYERS.forEach((l, i) => {
+    const name = `cloud${i}` as PlaneName;
+    f.planes.move(name, env.t * l.v - l.at + f.px * l.depth, f.py * l.depth * 0.5);
+    f.planes.show(name, fade);
+  });
+}
+
+/** The lowest a cloud reaches, native px. */
+const CLOUD_Y1 = 262;
+
+function paintClouds(s: State, env: Env, f: Frame, due: readonly boolean[]): void {
+  const a = s.clouds;
   mixLook(cloudCols, CLOUD, env);
   weatherTint(cloudCols, env, null);
   // Moonlit rims under the aurora go a little green.
@@ -957,25 +988,28 @@ function drawClouds(ctx: CanvasRenderingContext2D, s: State, env: Env, f: Frame,
   const toMoon = (1 - smoothstep(-0.16, 0.06, env.sun.alt)) * smoothstep(-0.08, 0.08, env.moon.alt);
   const lightX = env.sun.x + (env.moon.x - env.sun.x) * toMoon;
   const span = SW + 300;
-  for (const c of CLOUDS) {
-    const vis = smoothstep(c.thr, c.thr + 0.16, env.cloud);
-    if (vis < 0.01) continue;
-    const base = a.sprites[c.sp * 2]!;
-    const depth = c.layer === 0 ? 0.6 : c.layer === 1 ? 1.2 : 2.2;
-    let x = LEFT - 150 + ((((c.x0 + env.t * c.v) % span) + span) % span) + f.px * depth;
-    const y = c.y + f.py * depth * 0.5;
-    if (x > f.viewR || x + base.w < f.viewL) continue;
-    const alpha = fade * vis * (c.layer === 0 ? 0.72 : c.layer === 1 ? 0.88 : 0.97);
-    const wR = smoothstep(-36, 36, lightX - (x + base.w / 2));
-    x = snapX(x);
-    const Y = snapY(y);
-    for (let side = 0; side < 2; side++) {
-      const w = side ? wR : 1 - wR;
-      if (w < 0.02) continue;
-      const sp = a.sprites[c.sp * 2 + side]!;
-      ctx.globalAlpha = alpha * (w > 0.98 ? 1 : w);
-      ctx.drawImage(a.tinted, sp.ax, sp.ay, sp.w, sp.h, x, Y, sp.w, sp.h);
+  CLOUD_LAYERS.forEach((l, layer) => {
+    if (!due[layer]) return;
+    l.at = Math.round(env.t * l.v);
+    l.due = s.n + CLOUD_EVERY + layer * 4 * Number(l.version !== f.planes.version);
+    l.version = f.planes.version;
+    const ctx = f.planes.open(`cloud${layer}` as PlaneName, -Infinity, -Infinity, Infinity, CLOUD_Y1, MARGIN + CLOUD_RUN);
+    if (!ctx) return;
+    for (const c of CLOUDS) {
+      if (c.layer !== layer) continue;
+      const vis = smoothstep(c.thr, c.thr + 0.16, env.cloud);
+      if (vis < 0.01) continue;
+      const base = a.sprites[c.sp * 2]!;
+      const x = Math.round(LEFT - 150 + ((((c.x0 + l.at) % span) + span) % span)), y = Math.round(c.y);
+      if (x > f.viewR + 40 || x + base.w < f.viewL - 40) continue;
+      const wR = smoothstep(-36, 36, lightX - (x + base.w / 2));
+      for (let side = 0; side < 2; side++) {
+        const w = side ? wR : 1 - wR;
+        if (w < 0.02) continue;
+        const sp = a.sprites[c.sp * 2 + side]!;
+        ctx.globalAlpha = vis * l.alpha * (w > 0.98 ? 1 : w);
+        ctx.drawImage(a.tinted, sp.ax, sp.ay, sp.w, sp.h, x, y, sp.w, sp.h);
+      }
     }
-  }
-  ctx.globalAlpha = 1;
+  });
 }
