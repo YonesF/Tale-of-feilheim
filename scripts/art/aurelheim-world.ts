@@ -8,6 +8,7 @@
  */
 import { Pixmap, bayer, rng, valueNoise, fbm, withAlpha, type Color } from '../lib/pixmap.ts';
 import { A } from './aurelheim-palette.ts';
+import { gardenLife } from './small-life.ts';
 import { CLOTH, GOLD, IVORY, LEATHER, ROOF, clamp, cyl, dome, selout, tone } from './aurelheim-paint.ts';
 
 const T = 16;
@@ -1042,35 +1043,8 @@ export function aurelheimProps(): Record<string, Pixmap[]> {
   out['au.cloud-1'] = [makeCloud(42, 16, [[11, 11, 7], [21, 8, 9], [31, 11, 7]])];
   out['au.cloud-2'] = [makeCloud(68, 22, [[15, 14, 10], [29, 10, 12], [44, 11, 11], [55, 14, 8]])];
 
-  // Distant flying birds (2 wing frames)
-  out['au.bird'] = [0, 1].map((f) => {
-    const img = new Pixmap(9, 5);
-    img.set(4, 2, A.ivory5);
-    if (f === 0) {
-      img.line(1, 0, 4, 2, A.ivory4);
-      img.line(7, 0, 4, 2, A.ivory4);
-    } else {
-      img.line(1, 3, 4, 2, A.ivory4);
-      img.line(7, 3, 4, 2, A.ivory4);
-    }
-    return img;
-  });
-
-  // Occasional sunlit butterflies (2 gentle flutter frames)
-  out['au.butterfly'] = [0, 1].map((f) => {
-    const img = new Pixmap(7, 6);
-    img.vline(3, 2, 4, A.wood1);
-    if (f === 0) {
-      img.rect(1, 1, 2, 3, A.gold5);
-      img.rect(4, 1, 2, 3, A.gold5);
-      img.set(1, 1, A.sun4);
-      img.set(5, 1, A.sun4);
-    } else {
-      img.rect(2, 2, 1, 2, A.blossom3);
-      img.rect(4, 2, 1, 2, A.blossom3);
-    }
-    return img;
-  });
+  // Birds over the valley and butterflies in the gardens, four pictures of a wingbeat each (T-172).
+  Object.assign(out, gardenLife());
 
   // Royal Chest (ivory & gold reliquary chest, 3 states: closed, opening, open)
   out['au.chest'] = [0, 1, 2].map((f) => {
