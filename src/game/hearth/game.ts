@@ -24,16 +24,18 @@ import { personOf } from './data/people.ts';
 import { roomKind } from './data/rooms.ts';
 import { chipColors, Hands } from './hands.ts';
 import { Wanderer } from './player.ts';
-import { add, count, take } from './rules/bag.ts';
-import { storesNear } from './rules/craft.ts';
+import { add, count, take, slotFor } from './rules/bag.ts';
+import { acquaint, storesNear } from './rules/craft.ts';
 import { dawn, growCrops, isTide, reap } from './rules/day.ts';
+import { asks, feed, grow, offerable, waits, wants } from './rules/fire.ts';
 import { Memory } from './rules/light.ts';
 import { readNets, run, type LineAir, type Net } from './rules/lines.ts';
 import { powers, readRooms } from './rules/rooms.ts';
 import { RANKS } from './data/ledger.ts';
-import { rankNo } from './rules/ledger.ts';
+import { rankNo, together } from './rules/ledger.ts';
 import { statsOf, type Stats } from './rules/self.ts';
 import { Water } from './rules/water.ts';
+import { open, unlock, type Part } from './rules/unfold.ts';
 import { WEATHER, type Weather } from './rules/weather.ts';
 import { folkOf, hour, isNight, roll, skyLight, tally, type Realm, type Room } from './state.ts';
 import { Soundscape } from './soundscape.ts';
@@ -45,6 +47,8 @@ import { Herd } from './herd.ts';
 import { Mech } from './mech.ts';
 import { Vaults } from './vaults.ts';
 import { Echoes } from './echoes.ts';
+import { Guide } from './guide.ts';
+import { Raising } from './raising.ts';
 import { answers, pulls } from './data/ribbons.ts';
 import { Town } from './town.ts';
 import { Wild } from './wild.ts';
@@ -57,9 +61,13 @@ import { Panels } from './ui/panels.ts';
 
 type MusicId = NonNullable<Parameters<typeof wantMusic>[0]>;
 export interface HearthOptions { readonly store: Store; readonly w: World; readonly s: Realm; readonly art: HearthArt; readonly heroSheet: HTMLImageElement; readonly look: HeroLook; readonly fresh: boolean; readonly onExit: (why?: string) => void; readonly onQuit?: () => void }
-export interface Drop { id: string; n: number; x: number; y: number; vx: number; vy: number; t: number; px: number; py: number }
+export interface Drop { id: string; n: number; x: number; y: number; vx: number; vy: number; t: number; px: number; py: number; /** Came loose close to the hand: it comes the whole way by itself, through rock if need be. */ mine?: boolean }
+/** So near, in px, a thing has to come loose to be the hand's own doing. */
+const COMES = 150;
+/** Something on its way from a hand into the fire. */
+export interface Flight { readonly id: string; t: number; readonly x: number; readonly y: number; readonly tx: number; readonly ty: number }
 /** What a cell holds that one may do something with, in a word or two. */
-const VERBS: Readonly<Record<string, string>> = { hearth: 'Tend the Hearth', waylight: 'Walk to another light', gate: 'Step through', 'well-winch': 'Go down the Well', counter: 'The stall', 'keepsake-table': 'Look at your keepsakes', 'lore-stone': 'Read', 'well-bell': 'Ring the bell', 'keeper-seal': 'Lay your hand on the seal', 'road-door': 'Leave the Hearthwild', 'satchel-lost': 'Take back what was yours', telescope: 'Look up', 'tall-clock': 'Read the clock', bathtub: 'Take a bath', assembler: 'Choose what it makes', compost: 'Look inside', beehive: 'Look inside', 'bell-bow': 'Load it' };
+const VERBS: Readonly<Record<string, string>> = { waylight: 'Walk to another light', gate: 'Step through', 'well-winch': 'Go down the Well', counter: 'The stall', 'keepsake-table': 'Look at your keepsakes', 'lore-stone': 'Read', 'well-bell': 'Ring the bell', 'keeper-seal': 'Lay your hand on the seal', 'road-door': 'Leave the Hearthwild', 'satchel-lost': 'Take back what was yours', telescope: 'Look up', 'tall-clock': 'Read the clock', bathtub: 'Take a bath', assembler: 'Choose what it makes', compost: 'Look inside', beehive: 'Look inside', 'bell-bow': 'Load it' };
 
 export class HearthGame {
   readonly w: World;
@@ -74,6 +82,8 @@ export class HearthGame {
   readonly herd: Herd;
   readonly vaults: Vaults;
   readonly echoes: Echoes;
+  readonly guide: Guide;
+  readonly raising: Raising;
   readonly mem: Memory;
   readonly water: Water;
   readonly ui: GameUI;
@@ -89,6 +99,10 @@ export class HearthGame {
   readonly opts: HearthOptions;
   readonly cam = { x: 0, y: 0, px: 0, py: 0 };
   readonly drops: Drop[] = [];
+  readonly flights: Flight[] = [];
+  /** The fire shakes its head: it wants something else. */
+  nudge = 0;
+  private kindling = 0;
   readonly numbers: { x: number; y: number; n: string; t: number; color: string }[] = [];
   q: Stats;
   power: Record<string, number> = {};
@@ -99,12 +113,14 @@ export class HearthGame {
   counterId = 0;
   shaken: { id: number; t: number } | null = null;
   t = 0;
+  private woke = -9;
   /** Inside the light, and how deep. */
   home = false;
   deep = -99;
   veil = 0;
   lost = false;
   sleeping = 0;
+  private napping = false;
   /** What E would do now. */
   focus: { t: Placed; verb: string } | null = null;
   private lostT = 0;
@@ -114,6 +130,7 @@ export class HearthGame {
   private ears: Soundscape | null = null;
   private earsT = 0;
   private pickT = 0;
+  private faults = 0;
   private cold = 0;
   private lamped = false;
   private netT = 0;
@@ -155,10 +172,12 @@ export class HearthGame {
     this.herd = new Herd(this);
     this.vaults = new Vaults(this);
     this.echoes = new Echoes(this);
+    this.guide = new Guide(this);
+    this.raising = new Raising(this);
     this.view = new View(this);
     this.panels = new Panels(this);
     this.hud = new HearthHud(this, signal);
-    this.loop = new Loop((dt) => this.update(dt), (a) => this.view.draw(a));
+    this.loop = new Loop((dt) => this.safely(() => this.update(dt)), (a) => this.safely(() => this.view.draw(a)));
     this.w.onCell = (c, r) => { this.cell(c, r); this.water.stir(c, r); };
     this.w.onThing = (t) => { if (objOf(t.k).cat !== 'wild') this.changed(); };
     const { me } = this.s;
@@ -175,7 +194,7 @@ export class HearthGame {
     this.panels.warm();
     this.loop.start();
     const { s } = this;
-    if (this.opts.fresh) this.ui.showTitle(s.name, 'The Hearthwild', 'Nobody has remembered this place in a long time');
+    if (this.opts.fresh) this.ui.showTitle(s.name, 'Nobody has remembered this place in a long time');
     else this.ui.showTitle(s.name, `Day ${s.day}`);
     wantAmbient(false);
     this.music();
@@ -209,12 +228,13 @@ export class HearthGame {
   private pack(list: Slot[]): boolean {
     const c0 = Math.floor(this.me.cx / 16);
     const r0 = Math.floor((this.me.foot - 1) / 16);
-    for (let d = 0; d < 24; d++) for (const c of d ? [c0 - d, c0 + d] : [c0]) for (const r of [r0, r0 - 1, r0 - 2, r0 + 1, r0 + 2]) if (this.w.inside(c, r) && !this.w.solid(c, r) && this.w.clear(c, r, 1, 1, objOf('satchel-lost').layer)) { this.w.put('satchel-lost', c, r, { bag: Array.from({ length: 45 }, (_, i) => list[i] ?? null) }); return true; }
+    for (let d = 0; d < 24; d++) for (const c of d ? [c0 - d, c0 + d] : [c0]) for (const r of [r0, r0 - 1, r0 - 2, r0 + 1, r0 + 2]) if (this.w.inside(c, r) && !this.w.solid(c, r) && this.w.clear(c, r, 1, 1, objOf('satchel-lost').layer)) { this.w.put('satchel-lost', c, r, { bag: Array.from({ length: 45 }, (_, i) => list[i] ?? null), d: { day: this.s.day } }); return true; }
     return false;
   }
   async save(last = false): Promise<boolean> {
     if (this.saving) { await this.saving; if (!last) return true; }
     const { s, me } = this;
+    this.raising.finish();
     s.me.x = Math.round(me.body.x);
     s.me.y = Math.round(me.body.y);
     s.weather = s.weather || 'clear';
@@ -236,6 +256,9 @@ export class HearthGame {
   get weather(): Weather { return WEATHER[this.s.weather] ?? WEATHER.clear!; }
   get busy(): boolean { return this.ui.busy || this.sleeping > 0 || this.lost; }
   sfx(n: Sfx): void { sfx(n); }
+  get folk(): number { return Object.values(this.s.folk).filter((f) => f.home).length; }
+  /** Whether a part of the game has shown itself yet. */
+  opened(p: Part): boolean { return open(this.s, p); }
   at(who: string): boolean { return !!this.s.folk[who]?.home; }
   placeOf(c: number, r: number): ReturnType<typeof placeAt> { const k = Math.max(0, Math.min(this.w.cols - 1, c)); return placeAt(this.w.land[k]!, this.w.top[k]!, r); }
   treeHere(c: number): string { const l = landN(this.w.land[Math.max(0, Math.min(this.w.cols - 1, c))]!); return l.trees.length ? l.trees[Math.floor(roll(this.s) * l.trees.length)]!.k : 'tree-oak'; }
@@ -248,7 +271,9 @@ export class HearthGame {
   chips(x: number, y: number, kind: string, n: number): void { const k = chipColors(kind); for (let i = 0; i < n; i++) this.fx.emit(x + (Math.random() - 0.5) * 10, y + (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 90, -30 - Math.random() * 70, 0.35 + Math.random() * 0.3, k[i % k.length]!, Math.random() < 0.4 ? 2 : 1, 4); }
   leaves(x: number, y: number, tree: string): void { const k = tree === 'tree-rust' ? ['#d0713a', '#a84a28'] : tree === 'tree-petal' ? ['#f2a8c4', '#ffd6e4'] : tree === 'tree-char' || tree === 'tree-rib' ? ['#5a5058', '#8a8088'] : tree === 'tree-glass' ? ['#9fe8ea', '#d8fbff'] : ['#7fae4a', '#4f7f3a']; for (let i = 0; i < 7; i++) this.fx.emit(x + (Math.random() - 0.5) * 34, y + (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 30, -10, 1 + Math.random(), k[i % 2]!, 2, 2); }
   hitAt(x: number, y: number, n: number, great: boolean): void { this.numbers.push({ x: x + (Math.random() - 0.5) * 8, y: y - 4, n: String(n), t: 0, color: great ? '#ffd45e' : '#fff3dd' }); if (this.numbers.length > 30) this.numbers.shift(); }
-  drop(id: string, n: number, x: number, y: number): void { if (n <= 0 || !ITEMS.has(id)) return; for (const d of this.drops) if (d.id === id && Math.abs(d.x - x) < 20 && Math.abs(d.y - y) < 20) { d.n += n; return; } this.drops.push({ id, n, x, y, vx: (Math.random() - 0.5) * 60, vy: -60 - Math.random() * 50, t: 0, px: x, py: y }); }
+  drop(id: string, n: number, x: number, y: number): void { if (n <= 0 || !ITEMS.has(id)) return; const mine = Math.hypot(this.me.cx - x, this.me.cy - y) < COMES; for (const d of this.drops) if (d.id === id && Math.abs(d.x - x) < 20 && Math.abs(d.y - y) < 20) { d.n += n; d.mine ||= mine; return; } this.drops.push({ id, n, x, y, vx: (Math.random() - 0.5) * 60, vy: -60 - Math.random() * 50, t: 0, px: x, py: y, mine }); }
+  /** Out of the fire, in an arc towards whoever feeds it. */
+  toss(id: string, n: number, x: number, y: number): void { const dx = this.me.cx - x; this.burst(x, y, 14, ['#ffe9a8', '#ffb45e'], 50, 40); this.drops.push({ id, n, x, y, vx: Math.sign(dx || 1) * Math.min(90, 24 + Math.abs(dx) * 1.1), vy: -190, t: -0.4, px: x, py: y }); }
   glint(n: number, x: number, y: number): void { this.s.glints += n; tally(this.s, 'glints', n); for (let i = 0; i < Math.min(8, n); i++) this.fx.emit(x, y, (Math.random() - 0.5) * 60, -60 - Math.random() * 40, 0.6, '#ffe28a', 1, 1); this.numbers.push({ x, y: y - 10, n: `+${n}`, t: 0, color: '#ffd45e' }); this.hud.coin(); }
   coins(x: number, y: number, n: number): void { this.sfx('pay'); for (let i = 0; i < Math.min(14, 3 + n / 6); i++) this.fx.emit(x + (Math.random() - 0.5) * 8, y, (Math.random() - 0.5) * 40, -50 - Math.random() * 40, 0.7, i % 2 ? '#ffd45e' : '#fff2b8', 2, 1); this.numbers.push({ x, y, n: `+${n}`, t: 0, color: '#ffd45e' }); this.hud.coin(); }
   note(icon: string, text: string): void { this.hud.note(icon, text); }
@@ -261,18 +286,22 @@ export class HearthGame {
       const key = `goal:${g.id}`;
       if (s.done.includes(key) || !g.done(s)) continue;
       s.done.push(key);
-      for (const [id, n] of g.gives) this.drop(id, n, this.me.cx, this.me.cy - 14);
-      this.hud.goalMet(g);
+      // What it is given for comes out of the fire, if that is near; then one sees who gives it.
+      const h = g.aim && this.home ? this.hearthAt() : null;
+      const near = h && Math.hypot(h.x - this.me.cx, h.y - this.me.cy) < 200;
+      for (const [id, n] of g.gives) { if (near) this.toss(id, n, h.x, h.y - 14); else this.drop(id, n, this.me.cx, this.me.cy - 14); }
+      this.hud.met(g);
       this.sfx('achievement');
+      this.guide.again();
     }
     for (const [at, id, n] of MILES) {
-      if (s.known.length < at || s.done.includes(`mile:${at}`)) continue;
+      if (s.known.length < at || s.hearth.level < 2 || s.done.includes(`mile:${at}`)) continue;
       s.done.push(`mile:${at}`);
       this.drop(id, n, this.me.cx, this.me.cy - 14);
       this.note(id, `${at} kinds of thing have been in your hands. Somebody has been keeping count, and leaves you this.`);
       this.sfx('achievement');
     }
-    this.hud.goal(GOALS.find((g) => !s.done.includes(`goal:${g.id}`)) ?? null);
+    this.guide.again();
   }
   bags(): Slot[][] { return [this.s.me.bag, ...this.stores().map((t) => t.bag!)]; }
   stores(): Placed[] { const c = Math.floor(this.me.cx / 16); const r = Math.floor(this.me.cy / 16); return storesNear(this.w, c, r, this.power.stores && this.home ? (t) => this.lit(t) : null); }
@@ -315,15 +344,27 @@ export class HearthGame {
   }
   private wakeUp(): void {
     this.lost = false;
-    this.s.me.hp = Math.max(1, Math.round(this.q.full * PLAYER.wake * 2) / 2);
+    // In the middle of a Tide the fire gives all it has, and holds off what stands around it for a breath.
+    const tide = !!this.wild.tide;
+    this.s.me.hp = tide ? this.q.full : Math.max(1, Math.round(this.q.full * PLAYER.wake * 2) / 2);
     this.s.me.ember = this.q.most;
     this.s.me.food = null;
+    this.me.air = PLAYER.breath;
     this.goHome(true);
+    if (tide) this.wild.flare(this.me.cx);
     this.me.safe = 3;
     this.count();
     this.first('lost');
     void this.save();
   }
+  /**
+   * While somebody is new here the fire fetches them back whenever they ask, out of any hole. From its fourth size on it
+   * gives phials for that, and there are waylights.
+   */
+  /** Whether the fire fetches one: not out of a fight, unless one is freezing. */
+  get fetches(): boolean { const freezing = this.s.me.ember < this.q.most * EMBER.low; return this.s.path === 1 && this.s.hearth.level < 4 && !!this.hearthThing() && (!this.home || this.under > 2) && !this.lost && !this.wild.tide && (freezing || !this.wild.foes.some((f) => !f.beast && f.st !== 'die' && Math.abs(f.x - this.me.cx) < 200 && Math.abs(f.foot - this.me.foot) < 120)); }
+  /** So many cells below the grass one stands. */
+  get under(): number { return Math.floor((this.me.foot - 1) / 16) - (this.w.top[Math.max(0, Math.min(this.w.cols - 1, Math.floor(this.me.cx / 16)))] ?? 0) + 1; }
   goHome(quiet = false): void {
     const h = this.hearthThing();
     const l = this.mem.lit[0];
@@ -353,13 +394,18 @@ export class HearthGame {
   // ── The place itself ───────────────────────────────────────────────────────
   private cell(c: number, r: number): void { this.view.stale(c, r); this.dirty = Math.max(this.dirty, 0.35); }
   changed(): void { this.dirty = this.dirty || 0.12; }
+  /** Something was set down or taken away a moment ago, and the house has not been looked over yet. */
+  get settling(): boolean { return this.dirty > 0; }
   changedGoods(): void { this.goodsDirty = true; }
   /** Something has just been set down. */
   placed(t: Placed): void {
     const { s } = this;
+    this.guide.did('put');
     if (t.k === 'hearth') { s.hearth.thing = t.id; this.read(); this.first('hearth'); this.feel.shake(0.4); const h = this.hearthAt()!; this.burst(h.x, h.y, 60, ['#ffe9a8', '#ffb45e', '#ff8a34'], 130, 60); this.sfx('flare'); this.ui.showTitle('The land remembers', 'as far as this light goes', undefined, undefined, 'triumph'); void this.save(); }
     if (t.k === 'waylight') { this.first('waylight'); this.read(); this.sfx('flare'); }
     if (t.k === 'till' || t.k === 'counter') this.first(t.k);
+    // Whoever puts up a counter means to sell.
+    if (t.k === 'counter' && s.path) s.stall.open = true;
   }
   /** Reads the homestead again: its light, rooms, lines and what stands in it. */
   read(all = false): void {
@@ -375,7 +421,7 @@ export class HearthGame {
     this.homeThings = [];
     this.guards = [];
     this.counterId = 0;
-    for (const t of w.things.values()) { const o = objOf(t.k); if (o.cat === 'wild') continue; if (this.lit(t)) this.homeThings.push(t); if (o.cat === 'watch') this.guards.push(t); if (t.k === 'counter') this.counterId = t.id; }
+    for (const t of w.things.values()) { const o = objOf(t.k); if (o.cat === 'wild') continue; if (this.lit(t)) this.homeThings.push(t); if (o.cat === 'watch') this.guards.push(t); if (t.k === 'counter' && (!this.counterId || this.lit(t))) this.counterId = t.id; }
     this.rooms = readRooms(w, (c, r) => this.mem.has(c, r));
     const was = this.power;
     this.power = powers(this.rooms);
@@ -409,6 +455,13 @@ export class HearthGame {
   }
 
   // ── Every step ─────────────────────────────────────────────────────────────
+  /** The loop asks for its next frame only once this one is over, so one mistake would stop the world for good. It costs that frame instead. */
+  private safely(what: () => void): void {
+    try { what(); } catch (err) {
+      if (this.faults++ < 20) console.error('The Hearthwild stumbled, and goes on', err);
+      this.input.endFrame();
+    }
+  }
   private update(dt0: number): void {
     const { input: k, ui, s } = this;
     ui.tick(dt0, reducedMotion());
@@ -441,6 +494,9 @@ export class HearthGame {
     this.herd.step(dt);
     this.vaults.step(dt);
     this.echoes.step(dt);
+    this.raising.step(dt);
+    this.guide.step(dt, held('left') || held('right'));
+    this.burnt(dt);
     this.loose(dt);
     this.fx.update(dt, this.t);
     for (const n of this.numbers) n.t += dt;
@@ -453,10 +509,10 @@ export class HearthGame {
   private keys(): void {
     const { input: k, hands } = this;
     if (k.wasPressed('back')) { if (hands.build) this.setBuild(null); else this.panels.pause(); return; }
-    if (k.wasPressed('bag')) { this.panels.bag(); return; }
-    if (k.wasPressed('map')) { this.panels.map(); return; }
+    if (k.wasPressed('bag')) { this.page('bag'); return; }
+    if (k.wasPressed('map')) { this.page('map'); return; }
     if (k.wasPressed('help')) { this.panels.help(); return; }
-    if (k.wasPressed('tree')) { if (hands.build) this.setBuild(null); else this.panels.build(); return; }
+    if (k.wasPressed('tree')) { if (hands.build) this.setBuild(null); else this.page('build'); return; }
     if (k.wasPressed('slotNext')) this.step1(1);
     if (k.wasPressed('slotPrev')) this.step1(-1);
     if (k.wasPressed('skill')) { hands.flip = !hands.flip; this.sfx('turn'); }
@@ -464,6 +520,8 @@ export class HearthGame {
     if (k.wasPressed('interact')) this.act();
     if (k.wasPressed('attack')) hands.strike();
   }
+  /** Opens a window somebody asked for. Whoever finds one early keeps it. */
+  page(p: 'bag' | 'make' | 'build' | 'map' | 'book'): void { unlock(this.s, p); if (p === 'make') this.panels.craft(null); else this.panels[p](); }
   /** The best mending thing in the bag, at a touch. */
   private quick(): void {
     const { bag } = this.s.me;
@@ -482,7 +540,9 @@ export class HearthGame {
     const { s, me: p, q } = this;
     const c = Math.floor(p.cx / 16);
     const r = Math.floor((p.foot - 4) / 16);
-    if (this.mem.lit.length) s.time += dt; else s.time = Math.min(DAY.long * 0.45, s.time + dt * 0.35);
+    // The first evening waits until there is a fire worth sitting at.
+    if (s.path && s.hearth.level < 2) s.time = Math.min(DAY.long * 0.3, s.time + dt * 0.5);
+    else if (this.mem.lit.length) s.time += dt; else s.time = Math.min(DAY.long * 0.45, s.time + dt * 0.35);
     if (s.time >= DAY.long) this.morning();
     this.mem.grow(dt);
     this.deep = this.mem.depth(c, r);
@@ -568,6 +628,7 @@ export class HearthGame {
     // What has been in the bag is known from then on.
     let learned = 0;
     for (const b of s.me.bag) if (b && !s.known.includes(b.id)) { s.known.push(b.id); learned++; const n = rarityOf(b.id); if (itemOf(b.id).keepsake) this.first('keepsake'); else if (n >= 3 && !s.tally[`made:${b.id}`]) this.note(b.id, `${itemOf(b.id).name}. ${n > 3 ? 'There is only one way to come by it.' : 'One does not see many of those.'}`); }
+    learned += acquaint(s, this.stores().map((t) => t.bag!));
     if (learned) this.panels.recipesStale = true;
     this.goals();
     this.view.sky.step(w.land[Math.max(0, Math.min(w.cols - 1, c))]!, 0);
@@ -622,11 +683,13 @@ export class HearthGame {
   }
   /** The night slept through: everything that would have happened, does. */
   sleep(bed: Placed): void {
+    // The same key pressed once more on waking must not sleep through the evening one rested for.
+    if (this.t < this.woke + 2.5) return;
     if (this.wild.tide) { this.hands.say('Not while they are at the door.'); return; }
-    if (isTide(this.s) && this.hour < 0.9) { this.hands.say('You cannot sleep. Something is coming tonight.'); return; }
-    if (this.hour < DAY.dusk) { this.hands.say('It is still light.'); return; }
+    if (isTide(this.s) && this.hour >= DAY.open && this.hour < 0.9) { this.hands.say('You cannot sleep. Something is coming tonight.'); return; }
     if (this.wild.foes.some((f) => !f.beast && f.awake && Math.hypot(f.x - this.me.cx, f.y - this.me.cy) < 260)) { this.hands.say('Something is too close.'); return; }
     this.sleeping = 0.001;
+    this.napping = this.hour < DAY.open;
     this.me.place((bed.c + 1) * 16, (bed.r + 1) * 16 - 14);
     this.sfx('bellChain');
   }
@@ -634,6 +697,19 @@ export class HearthGame {
     this.sleeping += dt;
     this.view.fade = Math.min(1, this.sleeping / 1.1);
     if (this.sleeping < 1.4) return;
+    if (this.napping) {
+      // By day one only rests, and wakes when the lamps are lit.
+      const till = DAY.open * DAY.long - this.s.time;
+      for (let k = 0; k < till; k += 6) this.work(6);
+      this.grow(till);
+      this.s.time += till;
+      this.s.me.hp = this.q.full;
+      this.count();
+      this.sleeping = 0;
+      this.woke = this.t;
+      this.view.fade = 1;
+      return;
+    }
     const left = DAY.long - this.s.time;
     this.town.overnight(left);
     for (let k = 0; k < left; k += 6) this.work(6);
@@ -677,13 +753,14 @@ export class HearthGame {
       const dy = p.cy - d.y;
       const far = Math.hypot(dx, dy);
       const fits = !this.lost && d.t > 0.28 && this.fits(d.id);
-      if (fits && far < PLAYER.pull + 16 && this.sleeping <= 0) {
-        d.vx = (dx / (far || 1)) * 190;
-        d.vy = (dy / (far || 1)) * 190;
+      if (fits && far < (d.mine ? COMES * 3 : PLAYER.pull + 16) && this.sleeping <= 0) {
+        const v = d.mine ? 190 + Math.min(260, d.t * 160) : 190;
+        d.vx = (dx / (far || 1)) * v;
+        d.vy = (dy / (far || 1)) * v;
         d.x += d.vx * dt;
         d.y += d.vy * dt;
         if (far < 12) {
-          const left = add(s.me.bag, d.id, d.n);
+          const left = add(s.me.bag, d.id, d.n, slotFor(d.id, PLAYER.hot));
           const got = d.n - left;
           if (got) { const fine = rarityOf(d.id) >= 3; if (fine || Math.abs(s.played - this.pickT) > 0.07) { this.sfx(fine ? 'chime' : 'select'); this.pickT = s.played; } if (fine) this.burst(d.x, d.y, 10, [RARE_LIGHT[rarityOf(d.id)]!, '#fff6dc'], 40, 34); this.hud.got(d.id, got); tally(s, `got:${d.id}`, got); }
           d.n = left;
@@ -698,14 +775,16 @@ export class HearthGame {
       const ny = d.y + d.vy * dt;
       if (this.w.solid(c, Math.floor(ny / 16)) || (d.vy > 0 && this.w.forFoe.cell(Math.max(0, Math.min(this.w.cols - 1, c)), Math.floor(ny / 16)) === 2 && Math.floor(d.y / 16) < Math.floor(ny / 16))) { if (d.vy > 0) d.y = Math.floor(ny / 16) * 16 - 0.5; d.vy = 0; d.vx *= 0.7; } else d.y = ny;
       if (this.w.wet(c, Math.floor(d.y / 16)) > 3) { d.vy *= 0.8; }
-      if (d.t > 420 && far > 700) this.drops.splice(i, 1);
+      // Of a keepsake there is only the one.
+      if (d.t > 420 && far > 700 && !itemOf(d.id).keepsake) this.drops.splice(i, 1);
     }
   }
-  private fits(id: string): boolean { const it = itemOf(id); return this.s.me.bag.some((b) => b === null || (b.id === id && b.n < it.stack)); }
+  fits(id: string): boolean { const it = itemOf(id); return this.s.me.bag.some((b) => b === null || (b.id === id && b.n < it.stack)); }
 
   // ── Doing things with things ───────────────────────────────────────────────
   verb(t: Placed): string | null {
     const o = objOf(t.k);
+    if (t.k === 'hearth') return this.fireVerb();
     if (t.d?.lock) return `Unlock with ${itemOf(String(t.d.lock)).name.toLowerCase()}`;
     if (t.k === 'waylight' && t.d?.out) return 'Light it again';
     if (t.k === 'camp-ring') return t.d?.lit ? null : 'Light a fire (3 wood)';
@@ -713,11 +792,11 @@ export class HearthGame {
     if (t.k === 'lever') return t.d?.ribbon ? 'Pull the lever' : 'Tie a ribbon to it';
     if (t.k === 'hatch') return t.d?.open ? 'Shut the trapdoor' : 'Open the trapdoor';
     if (t.k === 'ropeway') return this.mech.ropeOf(t).length ? 'Take hold of the rope' : null;
-    if (pulls(o) || (this.hands.item?.use === 'ribbon' && answers(o))) return 'Tie a ribbon to it';
+    if ((pulls(o) && (this.s.known.includes(o.id) || this.s.known.includes('ribbon-spool'))) || (this.hands.item?.use === 'ribbon' && answers(o))) return 'Tie a ribbon to it';
     if (VERBS[t.k]) return VERBS[t.k]!;
     if (t.k === 'crop') return Number(t.d?.g ?? 0) >= 1 ? 'Gather it in' : null;
     if (o.tags.includes('cache') && t.k !== 'urn') return t.d?.open ? null : 'Open it';
-    if (o.tags.includes('bed')) return 'Sleep';
+    if (o.tags.includes('bed')) return this.hour < DAY.open ? 'Rest until evening' : 'Sleep';
     if (o.shows) return 'Lay out goods';
     if (o.station) return `Work at the ${o.name.toLowerCase()}`;
     if (o.slots) return `Open the ${o.name.toLowerCase()}`;
@@ -740,6 +819,10 @@ export class HearthGame {
       const c = Math.floor(p.cx / 16);
       const r = Math.floor(p.cy / 16);
       const seen = new Set<Placed>();
+      // What the next step is about comes before whatever stands beside it, and the way out comes last.
+      const meant = this.guide.at && this.guide.at.id > 0 ? this.guide.at.id : -1;
+      const first = w.things.get(meant);
+      if (first && Math.hypot(this.guide.at!.x - p.cx, this.guide.at!.y - p.cy) < (hands.reach + 0.6) * 16) { const verb = this.verb(first); if (verb) { best = { t: first, verb }; d = -99; } }
       for (let y = r - 3; y <= r + 2; y++) for (let x = c - 3; x <= c + 3; x++) for (const layer of [1, 0] as const) {
         const t = w.thing(x, y, layer);
         if (!t || seen.has(t)) continue;
@@ -749,7 +832,7 @@ export class HearthGame {
         if (!verb) continue;
         const gx = Math.max(0, Math.abs(t.c * 16 + o.w * 8 - p.cx) - o.w * 8);
         const gy = Math.max(0, Math.abs(t.r * 16 + o.h * 8 - p.cy) - o.h * 8);
-        const k = Math.hypot(gx, gy) + (o.tags.includes('seat') ? 8 : 0) + (o.wild ? 5 : 0) + Math.abs(t.c * 16 + o.w * 8 - p.cx) * 0.1;
+        const k = Math.hypot(gx, gy) + (o.tags.includes('seat') ? 8 : 0) + (o.wild ? 5 : 0) + (o.tags.includes('exit') ? 14 : 0) + Math.abs(t.c * 16 + o.w * 8 - p.cx) * 0.1;
         if (k < d && gx < 14) { d = k; best = { t, verb }; }
       }
     }
@@ -768,6 +851,7 @@ export class HearthGame {
   touch(t: Placed): void {
     const { s, w } = this;
     const o = objOf(t.k);
+    if (t.id === this.guide.at?.id) this.guide.did('use');
     const d = (t.d ??= {});
     if (d.lock) {
       const key = String(d.lock);
@@ -788,7 +872,7 @@ export class HearthGame {
       case 'floor-plate': case 'dusk-eye': this.panels.ribbon(t); return;
       case 'hatch': this.mech.gate(t, !d.open); return;
       case 'ropeway': if (!this.mech.ride(t)) this.hands.say('No second post in sight. They reach sixty paces.'); return;
-      case 'hearth': this.panels.hearth(); return;
+      case 'hearth': this.tend(t); return;
       case 'waylight': if (d.out) { delete d.out; this.read(); this.sfx('flare'); return; } this.panels.ways(t); return;
       case 'gate': { const list = [...w.things.values()].filter((q) => q.k === 'gate'); if (list.length < 2) { this.hands.say('It has nothing to answer it yet. Build a second.'); return; } const q = list[(list.indexOf(t) + 1) % list.length]!; this.jump(q.c + 1, q.r + 3); return; }
       case 'well-winch': this.panels.well(); return;
@@ -805,7 +889,7 @@ export class HearthGame {
       }
       case 'keeper-seal': this.wild.wake(t); return;
       case 'road-door': this.panels.ask('The East Road', 'The door stands open. Your world is written down and waits for you.', 'Leave', () => void this.leave()); return;
-      case 'satchel-lost': { let n = 0; t.bag!.forEach((b, i) => { if (!b) return; const left = add(s.me.bag, b.id, b.n); n += b.n - left; t.bag![i] = left ? { id: b.id, n: left } : null; }); this.sfx('chest'); if (!t.bag!.some(Boolean)) { w.take(t); this.note('coin-purse', 'All of it, just as you left it.'); } else this.hands.say(n ? 'Your bag is full. The rest will wait.' : 'Your bag is full.'); return; }
+      case 'satchel-lost': { let n = 0; const dear = (b: Slot | null | undefined): number => (b && itemOf(b.id).keepsake ? 0 : 1); t.bag!.sort((a, b) => dear(a) - dear(b)); t.bag!.forEach((b, i) => { if (!b) return; const left = add(s.me.bag, b.id, b.n); n += b.n - left; t.bag![i] = left ? { id: b.id, n: left } : null; }); this.sfx('chest'); if (!t.bag!.some(Boolean)) { w.take(t); this.note('coin-purse', 'All of it, just as you left it.'); } else { t.d = { ...t.d, rest: 1 }; this.guide.again(); this.hands.say(n ? 'Your bag is full. The rest will wait.' : 'Your bag is full.'); } return; }
       case 'telescope': { const left = s.star.day - s.day; this.ui.say('Telescope', [left < 0 ? 'Nothing moves up there tonight.' : left === 0 ? `A star falls tonight, ${s.star.c * 16 > this.me.cx ? 'to the east' : 'to the west'}.` : `A star will fall in ${left} ${left === 1 ? 'night' : 'nights'}, ${s.star.c * 16 > this.me.cx ? 'to the east' : 'to the west'}.`], () => undefined); return; }
       case 'tall-clock': this.sfx('chime'); this.note('tall-clock', `It is ${this.hud.clock()}, and nobody can say otherwise.`); return;
       case 'bathtub': if (s.told.includes(`bath:${s.day}`)) { this.hands.say('The water has gone cold. Tomorrow.'); return; } s.told = s.told.filter((q) => !q.startsWith('bath:')); s.told.push(`bath:${s.day}`); this.heal(99); this.warm(1); this.sfx('undertow'); this.note('bathtub', 'An hour, or what felt like one.'); return;
@@ -826,11 +910,74 @@ export class HearthGame {
     if (o.tags.includes('seat')) { const p = this.me; p.place(t.c * 16 + o.w * 8 - 5, (t.r + o.h) * 16 - 22); p.sitting = true; return; }
     if (o.wild?.tool === 'hand') { this.hands.gather(t, 1); return; }
   }
+  // ── The fire ───────────────────────────────────────────────────────────────
+  private fireVerb(): string | null {
+    const { s } = this;
+    const list = offerable(s, this.bags());
+    if (list.length) return `Give ${list.map(([id, n]) => `${n} ${itemOf(id).name.toLowerCase()}`).join(' and ')}`;
+    if (!waits(s, this.folk)) return 'Let it grow';
+    const want = wants(s)[0];
+    return !this.opened('burn') && want ? null : 'Look into the fire';
+  }
+  /** Gives it what it asks for; when there is nothing to give, looks into it. */
+  tend(t: Placed): void {
+    const { s } = this;
+    if (this.kindling > 0) return;
+    const got = feed(s, this.bags());
+    if (got.length) {
+      const [tx, ty] = [t.c * 16 + 24, t.r * 16 + 30];
+      let k = 0;
+      for (const [id, n] of got) for (let i = 0; i < Math.min(9, n); i++) this.flights.push({ id, t: -0.075 * k++, x: this.me.cx, y: this.me.cy - 6, tx: tx + (Math.random() - 0.5) * 10, ty });
+      this.kindling = 0.075 * k + 0.5;
+      this.hud.held(false);
+      this.guide.again();
+      return;
+    }
+    if (!waits(s, this.folk)) { this.kindle(); return; }
+    if (this.opened('burn')) { this.panels.hearth(); return; }
+    this.nudge = 0.4;
+    this.sfx('deny');
+  }
+  /** What is still in the air, and what the fire does when it has it all. */
+  private burnt(dt: number): void {
+    this.nudge = Math.max(0, this.nudge - dt);
+    for (let i = this.flights.length - 1; i >= 0; i--) { const q = this.flights[i]!; q.t += dt; if (q.t < 0.5) continue; this.flights.splice(i, 1); this.sfx('kindle'); this.burst(q.tx, q.ty - 6, 9, ['#ffe9a8', '#ffb45e', '#ff8a34'], 50, 50); this.changed(); }
+    if (this.kindling <= 0 || (this.kindling -= dt) > 0) return;
+    this.sfx('flare');
+    this.feel.shake(0.12);
+    this.read();
+    this.goals();
+    if (!waits(this.s, this.folk)) this.kindle(); else void this.save();
+  }
+  /** A size larger. */
+  kindle(): void {
+    const { s } = this;
+    if (!grow(s, this.folk)) return;
+    const at = HEARTH[s.hearth.level - 1]!;
+    // The first Tide leaves time to get ready for it.
+    if (s.hearth.level === 3) s.tide.next = Math.max(s.tide.next, s.day + 3);
+    this.read();
+    const h = this.hearthAt();
+    if (h) for (let i = 0; i < 3; i++) this.burst(h.x, h.y - 8, 40, ['#ffe9a8', '#ffb45e', '#ff8a34', '#ffffff'], 90 + i * 60, 50);
+    this.sfx('levelup');
+    this.feel.shake(0.5);
+    this.hud.opened(s.hearth.level, at);
+    this.first(`level:${s.hearth.level}`);
+    this.goals();
+    this.hud.bar();
+    void this.save();
+  }
+  /** Something is on its way into the fire. */
+  get feeding(): boolean { return this.kindling > 0; }
+  /** Everything the fire is waiting for, for the picture over it. */
+  get hungry(): ReturnType<typeof wants> { return asks(this.s).length ? wants(this.s) : []; }
+
   /** An old chest, opened once. What it holds was settled when the world was. */
   private loot(t: Placed): void {
     const { s } = this;
     const d = t.d!;
     if (d.open) return;
+    together(s, this.w.things.values(), t);
     const tier = Math.max(0, Math.min(LOOT.length - 1, Number(d.tier ?? 0)));
     const table = LOOT[tier]!;
     // Its own dice, from where it stands: the same chest in the same seed holds the same things.
@@ -900,10 +1047,13 @@ export class HearthGame {
       h.pointer = this.toView(e);
       h.find(false, false);
       this.input.usingPad = false;
+      // A hand that is held down goes on, even where the pointer slides over the bar.
+      if (e.pointerType === 'mouse' && e.isTrusted) try { canvas.setPointerCapture(e.pointerId); } catch { /* it was let go of already */ }
       if (e.button === 0) {
-        // A finger on something one can use, uses it.
-        if (e.pointerType !== 'mouse') { const t = this.w.any(h.at.c, h.at.r); const it = h.item; if (t && !h.build && this.verb(t) && !(it?.tool && !objOf(t.k).slots && !objOf(t.k).station) && Math.hypot(h.at.x - this.me.cx, h.at.y - this.me.cy) < 100) { this.touch(t); return; } const who = this.town.near(h.at.x, h.at.y + 10, 16); if (who) { this.town.talk(who); return; } }
-        h.press = true;
+        // A click on somebody speaks to them; on anything else it is the hands' to find out what is meant.
+        const who = h.build ? null : this.town.near(h.at.x, h.at.y + 10, 16);
+        if (who && Math.hypot(who.x - this.me.cx, who.y - this.me.foot) < 110) { this.town.talk(who); return; }
+        h.press = h.poked = true;
       } else if (e.button === 2) {
         if (h.build) { if (h.build.drag) h.build.drag = null; else h.unbuild(h.at.c, h.at.r, true); return; }
         const t = this.w.any(h.at.c, h.at.r);
@@ -926,9 +1076,9 @@ export class HearthGame {
       if (this.input.uiCapture || e.repeat || e.ctrlKey || e.metaKey || this.ui.panelOpen) return;
       const slot = e.code === 'Digit0' ? 9 : hotbarIndex(e.code);
       if (slot >= 0) { e.preventDefault(); if (h.build) this.setBuild(null); this.select(slot); this.sfx('notch'); }
-      else if (e.code === 'KeyB') { e.preventDefault(); if (h.build) this.setBuild(null); else this.panels.build(); }
-      else if (e.code === 'KeyO') { e.preventDefault(); this.panels.craft(null); }
-      else if (e.code === 'KeyG') { e.preventDefault(); this.panels.book(); }
+      else if (e.code === 'KeyB') { e.preventDefault(); if (h.build) this.setBuild(null); else this.page('build'); }
+      else if (e.code === 'KeyT' || e.code === 'KeyO') { e.preventDefault(); this.page('make'); }
+      else if (e.code === 'KeyG') { e.preventDefault(); this.page('book'); }
       // The keys take the hand back from a pointer that lies still.
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) h.pointer = null;
     }, { signal });
