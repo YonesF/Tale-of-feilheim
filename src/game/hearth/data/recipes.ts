@@ -39,6 +39,9 @@ r('timber-axe', 1, 'hand', [['wood', 7]]);
 r('rubble', 1, 'hand', [['stone', 1]]);
 r('hearth', 1, 'hand', [['stone', 10], ['wood', 10]]);
 r('cookfire', 1, 'hand', [['stone', 6], ['wood', 6]]);
+// Whole buildings: a little dearer than their parts, and everything in one go.
+r('cottage', 1, 'workbench', [['wood', 24]]);
+r('market', 1, 'workbench', [['wood', 24]]);
 
 // ── Metal ───────────────────────────────────────────────────────────────────
 const smelt = (id: string, fuel: ReadonlyArray<readonly [string, number]>) => r(`${id}-bar`, 1, 'furnace', [[`${id}-raw`, 2], ...fuel]);
@@ -82,7 +85,7 @@ for (const id of MATERIAL_IDS) {
   r(`${id}-candle`, 2, build, [[u, 1], ['tallow', 1]]);
   r(`${id}-chandelier`, 1, build, [[u, 4], ['tallow', 4], ['chain', 1]]);
   if (id !== 'timber') {
-    r(`${id}-pick`, 1, forge, [[u, 8], [haft, h]]);
+    r(`${id}-pick`, 1, forge, [[u, id === 'copper' ? 5 : 8], [haft, h]]);
     r(`${id}-axe`, 1, forge, [[u, 7], [haft, h]]);
   }
   r(`${id}-sword`, 1, forge, [[u, 7], [haft, 1]]);
@@ -102,7 +105,7 @@ for (const id of MATERIAL_IDS) {
 // ── Stations ────────────────────────────────────────────────────────────────
 r('furnace', 1, 'workbench', [['stone', 14], ['wood', 4]]);
 r('kiln', 1, 'workbench', [['clay', 12], ['stone', 10]]);
-r('anvil', 1, 'workbench', [['copper-bar', 8], ['stone', 6]]);
+r('anvil', 1, 'workbench', [['copper-bar', 4], ['stone', 6]]);
 r('loom', 1, 'workbench', [['wood', 14], ['rope', 2]]);
 r('alembic', 1, 'workbench', [['copper-bar', 4], ['glass', 4], ['stone', 4]]);
 r('jeweller', 1, 'anvil', [['iron-bar', 6], ['stone', 8], ['crystal-dust', 4]]);
