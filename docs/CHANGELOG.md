@@ -1,5 +1,40 @@
 # Changelog
 
+## 2026-12-24 · The Hearthwild (T-176, D-145)
+
+- A new line in the main menu opens [the Hearthwild](features/T-176-the-hearthwild.md): worlds of your own, made from any word or number, as many as you like.
+- The land is forgotten and grey. Set down a Hearth, and what its light reaches comes back: colour, animals, crops, ore.
+- Dig, build, furnish and light a homestead. A closed room with the right things in it becomes a kitchen, a smithy, a shop, and helps the whole house.
+- At night the lost come to your stall for what you brought home. Give one back what was theirs, and they remember who they were, and may stay.
+- Eight lands above and six strata below, with foes, ores, ruins and a keeper of their own. When the Blank Tide comes, mind your doors.
+- The year turns: four seasons, a feast in each, and Tides with names. Small things happen on the way, and not all of them twice.
+- Levers, plates and ribbons work doors, lamps, hatches and lifts. Ropeways carry you. Animals can be won and kept.
+- Every thing says how rare it is, where it comes from and what it goes into. Keep a recipe in sight while you gather for it.
+- Set a finer chest, bed or table on a plainer one and they change places. A neighbour can fill your shelves at dusk.
+- The land has a sound of its own: wind, rain, fire, birds, crickets, water dripping far down.
+- Worlds are kept apart from your journey, with a copy from each dawn, and can be saved to a file.
+- The story, the Colosseum, the city and your journeys are as they were.
+
+## 2026-12-23 · The interface, second pass (T-175, D-144)
+
+- Every kind of control has [a shape of its own](features/T-175-the-reliquary-second-pass.md), with its own look when lit, pressed, chosen and dull: slats, tabs, channels, bolts, cards, rows, sockets, studs and fields.
+- All 530 item icons, and those of skills, relics, blessings, souls, medals, classes and trades, are redrawn, at the size they are shown at.
+- The Colosseum's cards carry the foes as they look today.
+- Capes can be seen on your back, and the five kinds look different.
+- Windows fade in and out, things settle where you put them, and what cannot be done shakes its head. Each press has one quiet sound of its own.
+- The bag, the creator and the relics fit phones and tablets properly.
+- Rules, controls, saves and numbers are the same as before.
+
+## 2026-12-23 · The interface, remade (T-174, D-143)
+
+- Every screen, menu, bar, button and message is [drawn anew](features/T-174-the-reliquary.md) in bronze, dark iron, stone and leather: the main menu's windows, the creator, the loading screen, the HUD, the champions' bars, the bag, the skill tree, the map, the shops, speech, notices, victory and death.
+- Titles and buttons have a typeface of the game's own.
+- Buttons, tabs, slots and switches show plainly when they are pointed at, in focus, pressed, chosen or off.
+- A champion's bar shows where the fight will turn. The bag says what a piece of armour would change, and the Cloakwright shows each cape on you.
+- The weakest item icons are redrawn, and dark metals can be told from an empty slot.
+- Windows and text grow with large screens, and fit small ones and phones better.
+- Rules, controls, saves and numbers are the same as before.
+
 ## 2026-12-23 · The living, second pass (T-173, D-142)
 
 - The monsters that still had their old art are [drawn anew](features/T-173-the-living-second-pass.md): the Colosseum's vermin, the Drowned Bride, the Gallows King, the Choir of Glass, the Marrow Queen, the Devoured God, and the wretches of the delves with their wardens.
