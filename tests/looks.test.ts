@@ -68,9 +68,9 @@ test('the save keeps a cleaned look, leaves it out until a character is made, an
   assert.deepEqual(migrate({ souls: 3, relics: ['emberheart'] }, '2026-12-11T00:00:00Z').character, { relics: ['emberheart'], souls: 3, bag: emptyBag(), tree: emptyTree() });
 });
 
-test('a look stacks its layers back to front: cape, body, helm or head, face and hair, then the raised blade', () => {
+test('a look stacks its layers back to front: body, cape, helm or head, face and hair, then the raised blade', () => {
   assert.deepEqual(lookLayers(DEFAULT_LOOK), ['body.blade', 'helm.blade', 'front']);
-  assert.deepEqual(lookLayers({ ...DEFAULT_LOOK, cls: 'bulwark', cape: 'mantle' }), ['cape.mantle', 'body.bulwark', 'helm.bulwark', 'front']);
+  assert.deepEqual(lookLayers({ ...DEFAULT_LOOK, cls: 'bulwark', cape: 'mantle' }), ['body.bulwark', 'cape.mantle', 'helm.bulwark', 'front']);
   assert.deepEqual(lookLayers({ ...bare, face: 'scar', hair: 'long' }), ['body.blade', 'head', 'face.scar', 'hair.long', 'front']);
   assert.deepEqual(lookLayers({ ...bare, face: 'plain', hair: 'shorn' }), ['body.blade', 'head', 'front']);
   // With the helm on, hair and face don't show.
