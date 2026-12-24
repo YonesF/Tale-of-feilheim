@@ -8,10 +8,14 @@ export function room(bag: readonly Slot[], id: string): number {
   const most = itemOf(id).stack;
   return bag.reduce((n, s) => n + (s === null ? most : s.id === id ? Math.max(0, most - s.n) : 0), 0);
 }
-/** Puts things in and gives back how many did not fit. Fills stacks before it opens new slots. */
-export function add(bag: Slot[], id: string, n: number): number {
+const HANDY = new Set(['tool', 'weapon', 'food', 'drink', 'draught', 'use', 'block', 'wall', 'object']);
+/** Where a thing that is picked up looks for a free slot first: what the hand can use in the bar, the rest behind it. */
+export const slotFor = (id: string, hot: number): number => (HANDY.has(itemOf(id).kind) ? 0 : hot);
+/** Puts things in and gives back how many did not fit. Fills stacks before it opens new slots, the first of them at `from`. */
+export function add(bag: Slot[], id: string, n: number, from = 0): number {
   const most = itemOf(id).stack;
-  for (let pass = 0; pass < 2 && n > 0; pass++) for (let i = 0; i < bag.length && n > 0; i++) {
+  for (let pass = 0; pass < 2 && n > 0; pass++) for (let k0 = 0; k0 < bag.length && n > 0; k0++) {
+    const i = (k0 + from) % bag.length;
     const s = bag[i]!;
     if (pass === 0 ? !s || s.id !== id || s.n >= most : s !== null) continue;
     const k = Math.min(n, most - (s?.n ?? 0));
