@@ -75,9 +75,15 @@ function fontNames(buf: Buffer): FontNames {
 
 const fonts = readdirSync(FONTS).filter((f) => f.endsWith('.woff2'));
 
+/** The project's own typeface (T-174): drawn in scripts/art/typeface.ts, so it has no licence of someone else's to ship. */
+const OWN = 'oathstone.woff2';
+
 test('every font names its licence in public/licenses/README.txt, and that licence text ships', () => {
-  assert.equal(fonts.length, 6);
-  for (const file of fonts) {
+  assert.equal(fonts.length, 7);
+  const own = fontNames(readFileSync(new URL(OWN, FONTS)));
+  assert.deepEqual([own.family, own.copyright], ['Oathstone', 'Made for Tale of Feiliheim']);
+  assert.ok(BLOCKS.some((b) => b.startsWith('Oathstone (') && b.includes(OWN) && b.includes('Made in this project')), 'README.txt says who made it');
+  for (const file of fonts.filter((f) => f !== OWN)) {
     const font = fontNames(readFileSync(new URL(file, FONTS)));
     const block = BLOCKS.find((b) => b.includes(file));
     assert.ok(block, `${file} is listed in README.txt`);
