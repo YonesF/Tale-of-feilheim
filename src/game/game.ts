@@ -17,7 +17,7 @@ import { counter, isRelic, tempered, trade } from './systems/havens.ts';
 import { FEN } from './data/vesper.ts';
 import { unlocked } from './world/vesper.ts';
 import { Singer, SINGERS } from './combat/vesper.ts';
-import { STAR_FLAGS } from './data/stjernheim.ts';
+import { SORENNA, STAR_FLAGS } from './data/stjernheim.ts';
 import { DOME } from './world/stjernheim.ts';
 import { Star, STAR_FOES } from './combat/stars.ts';
 import { SORENNA_FOE, type Sorenna } from './combat/sorenna.ts';
@@ -67,6 +67,7 @@ import { WorldRenderer, frameKey, type Images } from './systems/render.ts';
 import { galleryVoice, hushJeers, prepareGallery, sfx, wantAmbient, type Sfx } from '../scripts/sound.ts';
 import { desktop, isAway } from '../scripts/desktop.ts';
 import { getSettings, onSettingsChange, reducedMotion, shakeAllowed } from '../scripts/settings.ts';
+import { refuse, replay } from './systems/feel.ts';
 import { applySettingChange, renderControls, renderPause, renderSettings, type PauseView } from './systems/pause.ts';
 import { moveFocus, type WidgetChange } from './systems/widgets.ts';
 import { TreeEffects } from './systems/keywords.ts';
@@ -88,7 +89,7 @@ import { CAPES, HERO_CLASSES, CLASS_LEANS, DEFAULT_LOOK, type ClassId, type Clas
 import { paintHeroAtlas } from './systems/look.ts';
 import { wantMusic } from '../scripts/music/player.ts';
 import { trackFor } from '../scripts/music/score.ts';
-import { capeRows, drawWardrobePreview, loadOwnedCapes, pressCape, renderWardrobe, saveOwnedCapes } from './systems/wardrobe.ts';
+import { capeRows, drawWardrobePreview, loadOwnedCapes, paintCapes, pressCape, renderWardrobe, saveOwnedCapes } from './systems/wardrobe.ts';
 import type {
   AuBark,
   AuBarricade,
@@ -400,7 +401,7 @@ export class Game {
       flinchHud: () => { this.gladiator.hit(); this.hud.flinch(); },
       hideBossBar: () => this.hud.hideBoss(),
       // In a bout the Colosseum's own death screen says it (T-152).
-      showDeathTitle: (title, subtitle) => (this.fellInBout() ? this.fall() : this.ui.showTitle(title, subtitle)),
+      showDeathTitle: (title, subtitle) => (this.fellInBout() ? this.fall() : this.ui.showTitle(title, subtitle, undefined, undefined, 'fall')),
       playerActive: () => this.playerActive(),
       get returning() {
         return game.traps.returning;
@@ -515,8 +516,8 @@ export class Game {
       sfx: (name) => sfx(name),
       stoneBurst: (x, y, n, speed, kind, life) => this.burst(x, y, n, STONE, speed, kind, life),
       emitParticle: (x, y, vx, vy, life, color, size, kind) => this.fx.emit(x, y, vx, vy, life, color, size, kind),
-      showTitle: (title, subtitle) => this.ui.showTitle(title, subtitle),
-      showBoss: (name, frac) => this.hud.showBoss(name, frac),
+      showTitle: (title, subtitle, tone) => this.ui.showTitle(title, subtitle, undefined, undefined, tone),
+      showBoss: (name, frac, marks) => this.hud.showBoss(name, frac, 'guardian', false, marks),
       hideBoss: () => this.hud.hideBoss(),
       writeSave: () => this.writeSave(),
       unlockGuardian: () => unlock('guardian'),
@@ -582,7 +583,7 @@ export class Game {
       dashing: () => Boolean(this.pc.dash),
       write: () => this.writeSave(),
       say: (name, lines) => this.ui.say(name, this.spoken(lines), () => undefined),
-      title: (title, subtitle) => this.ui.showTitle(title, subtitle),
+      title: (title, subtitle, tone) => this.ui.showTitle(title, subtitle, undefined, undefined, tone),
       sfx: (name) => sfx(name),
       discover: (what) => this.grantXp({ kind: 'discovery', what }),
       drop: (x, y, souls, flask) => this.loot.drop(x, y, souls, flask),
@@ -1757,8 +1758,8 @@ export class Game {
     for (let i = 0; i < 26; i++) this.fx.emit(p.x + 5 + (Math.random() - 0.5) * 18, p.y + p.h - Math.random() * 24, 0, -24 - Math.random() * 34, 1.1, i % 2 ? '#f6b462' : '#fde3a0', 1, 0);
     if (last) {
       this.save.progress.flags[COL_FLAGS.won] = true;
-      this.ui.showTitle('The house is silent', 'Then every skull in it bows to you', undefined, award);
-    } else this.ui.showTitle(`${BOUTS[bout]!.name} falls`, `${souls} souls · Your wounds close`, undefined, award);
+      this.ui.showTitle('The house is silent', 'Then every skull in it bows to you', undefined, award, 'triumph');
+    } else this.ui.showTitle(`${BOUTS[bout]!.name} falls`, `${souls} souls · Your wounds close`, undefined, award, 'triumph');
     this.writeSave();
     this.saves.flush();
   }
@@ -2604,7 +2605,7 @@ export class Game {
               unlock('quartermaster');
               this.openCounter('hartgate','smith');
             } else if (e.panel) this.openContent(e.panel);
-          });
+          }, e.sprite?.startsWith('npc.') ? e.sprite + '.0' : undefined);
         } else if (e.panel) this.openContent(e.panel);
     }
   }
@@ -2657,7 +2658,7 @@ export class Game {
       const b = BLESSING_LIST[Math.floor(this.rng.next() * BLESSING_LIST.length)];
       this.blessing = b.id;
       if (b.id === 'ward') this.combat.ward = BLESSINGS.ward.wardHearts;
-      this.ui.showTitle(b.name, b.text);
+      this.ui.showTitle(b.name, b.text, undefined, undefined, undefined, b.id === 'ward' ? 'rite.embers' : b.id === 'wind' ? 'rite.wind' : 'rite.souls');
       this.later(() => sfx('relic'), 350);
     } else {
       if (this.blessing === 'ward') this.combat.ward = BLESSINGS.ward.wardHearts;
@@ -2974,6 +2975,7 @@ export class Game {
       this.panelKind = 'wardrobe';
     }
     this.previewCape(focus ?? this.heroLook.cape);
+    if (this.art.heroLook) paintCapes(this.ui.root, this.art.heroLook, this.heroLook);
   }
 
   /** Shows the wanderer wearing `cape` in the stall's preview. */
@@ -2987,8 +2989,8 @@ export class Game {
     const press = pressCape(id, this.ownedCapes, this.save.character.souls);
     if (press.kind === 'unknown') return;
     if (press.kind === 'poor') {
-      sfx('thud');
       this.openWardrobe(id, `The ${press.cape.name} costs ${press.cape.price} souls: ${press.short} more to find.`);
+      this.refused(`[data-cape="${CSS.escape(id)}"]`);
       return;
     }
     if (press.kind === 'buy') {
@@ -2997,8 +2999,8 @@ export class Game {
       // The souls of a shared world are not kept, so neither is what they bought (T-143).
       if (!this.together) saveOwnedCapes(this.ownedCapes);
       this.save.character.souls = press.souls;
-      sfx('soul');
     }
+    sfx(press.kind === 'buy' ? 'pay' : 'wear');
     this.applyOutfit({ ...this.heroLook, cape: press.cape.id });
     const note = press.kind === 'buy' ? `You bought the ${press.cape.name}. It is yours for every journey.`
       : press.cape.id === 'none' ? 'You go without a cape.' : `You wear the ${press.cape.name}.`;
@@ -3067,7 +3069,10 @@ export class Game {
       if (view.armorView) this.ui.root.querySelector('.g-pack-stats')?.scrollIntoView({block:'nearest'});
       return;
     }
-    if (this.trial) return this.openBag('In the Colosseum you fight in what you began with.');
+    if (this.trial) {
+      this.refused();
+      return this.openBag('In the Colosseum you fight in what you began with.');
+    }
     const v = view.armorView;
     const p = piece(gear.slice(5));
     if (!v || !p || p.slot !== v.slot) return;
@@ -3075,7 +3080,7 @@ export class Game {
     const c = this.save.character;
     if (!a.owned.includes(p.id)) {
       const cost = price(p);
-      if (cost === undefined || c.souls < cost) return;
+      if (cost === undefined || c.souls < cost) return this.refused(`[data-gear="${gear}"]`);
       if (v.confirm !== p.id) {
         v.confirm = p.id;
         this.openBag('Buy and equip for ' + cost + ' souls?');
@@ -3084,11 +3089,13 @@ export class Game {
       }
       c.souls -= cost;
       a.owned.push(p.id);
+      sfx('pay');
     }
     delete v.confirm;
     const remove = a.equipped[p.slot] === p.id;
     equip(a, p.slot, remove ? undefined : p.id);
     this.refreshArmor((remove ? 'Removed ' : 'Equipped ') + armorName(p));
+    this.settle(`[data-gear="slot-${p.slot}"]`);
   }
 
   private refreshArmor(note: string): void {
@@ -3096,7 +3103,7 @@ export class Game {
     this.modsCache = null;
     this.combat.hp = Math.min(this.combat.hp, this.maxHp);
     this.applyOutfit(this.heroLook);
-    sfx('select');
+    sfx('wear');
     this.openBag(note);
   }
 
@@ -3138,8 +3145,11 @@ export class Game {
       }
       this.writeSave();
       this.saves.flush();
-      sfx('select');
+      const no = note === 'Unavailable';
+      if (!no && !isRelic(id)) sfx(service === 'guild' ? 'chime' : 'pay');
       this.ui.replacePanel(counter(home,service,this.save,this.hand.bag,note,id));
+      if (no) this.refused(`[data-offer="${CSS.escape(id)}"]`);
+      else this.settle(`[data-offer="${CSS.escape(id)}"]`);
       return;
     }
     if (this.panelKind === 'tree') {
@@ -3159,7 +3169,11 @@ export class Game {
     if (this.panelKind === 'bag') {
       const v = this.bagView;
       if (t.closest('[data-bin]')) {
+        const idle = !v.picked && !v.discarded;
+        const burns = v.picked !== null && v.confirm === v.picked;
+        if (burns) sfx('ash');
         this.openBag(discardItem(this.hand.bag, v));
+        if (idle) this.refused('[data-bin]');
         return;
       }
       delete v.confirm;
@@ -3175,7 +3189,10 @@ export class Game {
         }
         if (gear.startsWith('wear-')) {
           // Like a single piece (armorPress): nothing is put on inside the Colosseum (BUG-013).
-          if (this.trial) return this.openBag('In the Colosseum you fight in what you began with.');
+          if (this.trial) {
+            this.refused();
+            return this.openBag('In the Colosseum you fight in what you began with.');
+          }
           const suit = SUITS.find(s => s.key === gear.slice(5) && s.affinity === v.sets);
           if (suit && wearSuit(this.armor, suit)) {
             this.refreshArmor('Equipped ' + suit.name);
@@ -3192,13 +3209,19 @@ export class Game {
         if (gear === 'helm') {
           if (this.armor.equipped.helmet) return this.armorPress('slot-helmet');
           this.applyOutfit({ ...this.heroLook, helm: !this.heroLook.helm });
+          sfx('wear');
           this.openBag(this.heroLook.helm ? 'Helm equipped.' : 'Helm hidden.');
         } else if (gear === 'cape') {
           const choices = CAPES.filter(c => c.id === 'none' || this.ownedCapes.has(c.id));
-          if (choices.length === 1) return this.openBag('Visit the Cloakwright to buy a cape.');
+          if (choices.length === 1) {
+            this.openBag('Visit the Cloakwright to buy a cape.');
+            return this.refused('[data-gear="cape"]');
+          }
           const next = choices[(choices.findIndex(c => c.id === this.heroLook.cape) + 1) % choices.length];
           this.applyOutfit({ ...this.heroLook, cape: next.id });
+          sfx('wear');
           this.openBag(next.name);
+          this.settle('[data-gear="cape"]');
         } else {
           delete v.armorView;
           delete v.sets;
@@ -3248,6 +3271,7 @@ export class Game {
             this.hand.bag.select(slot);
             sfx('select');
             this.openBag(`${ITEMS[id].name} is in slot ${slot + 1}.`);
+            this.settle(`[data-hslot="${slot}"]`);
           } else this.openBag();
         } else if (there) {
           // Clicking a held item picks it up to move it; an empty slot is simply chosen.
@@ -3265,12 +3289,19 @@ export class Game {
     if (craft?.dataset.craft && this.panelKind === 'bag') {
       const r = ALL_RECIPES.find((x) => x.id === craft.dataset.craft);
       if (!r) return;
-      if (r.at !== 'hand' && !this.stationsNear().has(r.at)) this.openBag(`Stand by ${r.at === 'anvil' ? 'an' : 'a'} ${r.at} to make that.`);
+      if (r.at !== 'hand' && !this.stationsNear().has(r.at)) {
+        this.openBag(`Stand by ${r.at === 'anvil' ? 'an' : 'a'} ${r.at} to make that.`);
+        this.refused('[data-craft]');
+      }
       else if (this.hand.bag.craft(r)) {
         if (this.bagView.picked && !this.hand.bag.count(this.bagView.picked)) this.bagView.picked = null;
         sfx('chime');
         this.openBag(`Made: ${ITEMS[r.makes].name}${r.count > 1 ? ` × ${r.count}` : ''}.`);
-      } else this.openBag('Not enough for that yet.');
+        this.settle(`[data-item="${CSS.escape(r.makes)}"], [data-hslot][data-id="${CSS.escape(r.makes)}"]`);
+      } else {
+        this.openBag('Not enough for that yet.');
+        this.refused('[data-craft]');
+      }
       return;
     }
     const cape = t.closest<HTMLElement>('[data-cape]');
@@ -3512,6 +3543,17 @@ export class Game {
   }
 
   /** The bag and crafting panel (T-055): what is carried, and what can be made from it. */
+  /** An answer of no in the open panel: its reason is written, a low knock, and what was pressed shakes its head (T-175). */
+  private refused(selector?: string): void {
+    refuse(selector ? this.ui.root.querySelector(selector) : null);
+  }
+
+  /** What was just put somewhere drops the last few pixels into place. */
+  private settle(selector: string): void {
+    const el = this.ui.root.querySelector(selector);
+    if (el) replay(el, 'is-settling');
+  }
+
   private openBag(note = ''): void {
     const near = this.stationsNear();
     const bag = this.hand.bag;
@@ -3535,6 +3577,7 @@ export class Game {
             this.hand.bag.select(slot);
             sfx('select');
             this.openBag(`${ITEMS[id].name} is in slot ${slot + 1}.`);
+            this.settle(`[data-hslot="${slot}"]`);
           }
         });
     };
@@ -3729,6 +3772,7 @@ export class Game {
                 ? TREE_TEXT.notPending
                 : '';
     this.openTree(why);
+    if (why) this.refused(`[data-node="${CSS.escape(id)}"]`);
   }
 
   /**
@@ -3744,7 +3788,10 @@ export class Game {
       this.writeSave();
       sfx('select');
       this.openTree(TREE_TEXT.slottedNote(NODE_TEXT[id].name, slot + 1));
-    } else this.openTree(r === 'not-held' ? TREE_TEXT.slotLearn : r === 'only' ? TREE_TEXT.slotOnly : TREE_TEXT.notAbility);
+    } else {
+      this.openTree(r === 'not-held' ? TREE_TEXT.slotLearn : r === 'only' ? TREE_TEXT.slotOnly : TREE_TEXT.notAbility);
+      this.refused(`[data-node="${CSS.escape(id)}"]`);
+    }
   }
 
   /**
@@ -3755,10 +3802,12 @@ export class Game {
     const c = this.save.character;
     const cls = this.heroLook.cls;
     const v = this.treeView;
-    if (this.near?.kind !== 'shrine') return this.openTree(TREE_TEXT.respecAway);
-    if (spentPoints(c.tree, cls) <= 0) return this.openTree(TREE_TEXT.respecNone);
     const price = respecPrice(c.tree);
-    if (c.souls < price) return this.openTree(TREE_TEXT.respecPoor(price));
+    const no = this.near?.kind !== 'shrine' ? TREE_TEXT.respecAway : spentPoints(c.tree, cls) <= 0 ? TREE_TEXT.respecNone : c.souls < price ? TREE_TEXT.respecPoor(price) : '';
+    if (no) {
+      this.openTree(no);
+      return this.refused('[data-respec]');
+    }
     if (!v.armed) {
       v.armed = true;
       sfx('select');
@@ -3866,7 +3915,7 @@ export class Game {
         this.ui.showTitle('Maera','Last Cantor of the Flood');
       }
       if (this.bossArena.arena === 'fight' && !this.combat.dying)
-        this.hud.showBoss(boss.second ? 'Maera · The Drowned Choir' : 'Maera · Last Cantor',boss.hp/boss.maxHp);
+        this.hud.showBoss(boss.second ? 'Maera · The Drowned Choir' : 'Maera · Last Cantor',boss.hp/boss.maxHp,'guardian',false,[FEN.toll]);
       return;
     }
     if (this.area.id === 'stjernheim') {
@@ -3880,7 +3929,7 @@ export class Game {
         this.ui.showTitle('Sorenna', 'Keeper of the Stopped Sky');
       }
       if (this.bossArena.arena === 'fight' && !this.combat.dying)
-        this.hud.showBoss(['Sorenna · Keeper of the Stopped Sky', 'Sorenna · The Second Noon', 'Sorenna · The Falling Dark'][boss.sky]!, boss.hp / boss.maxHp);
+        this.hud.showBoss(['Sorenna · Keeper of the Stopped Sky', 'Sorenna · The Second Noon', 'Sorenna · The Falling Dark'][boss.sky]!, boss.hp / boss.maxHp, 'guardian', false, SORENNA.turns);
       return;
     }
     // ── King Aldric — The Sunlit Court (Realm IV) ──
@@ -3912,7 +3961,7 @@ export class Game {
         );
       }
       if (this.bossArena.arena === 'fight' && !this.defeatSeq && !this.combat.dying) {
-        this.hud.showBoss('King Aldric · The Radiant Sovereign', king.hp / king.maxHp, king.bossPhase >= 2 ? 'aldric2' : 'aldric1');
+        this.hud.showBoss('King Aldric · The Radiant Sovereign', king.hp / king.maxHp, king.bossPhase >= 2 ? 'aldric2' : 'aldric1', false, king.marks);
       }
       return;
     }
@@ -4461,7 +4510,7 @@ export class Game {
         for (const gate of this.area.arena!.gates) this.bossArena.setGate(gate,false);
         this.hud.hideBoss();
         this.feel.slowmo(.72,.42);
-        this.ui.showTitle('The last bell falls silent','A way opens to the sky above');
+        this.ui.showTitle('The last bell falls silent','A way opens to the sky above', undefined, undefined, 'triumph');
         this.spawnPortal(true);
       }
       if (f.kind === 'sorenna' && !this.save.progress.flags[STAR_FLAGS.boss]) {
@@ -4474,7 +4523,7 @@ export class Game {
         for (const gate of this.area.arena!.gates) this.bossArena.setGate(gate, false);
         this.hud.hideBoss();
         this.feel.slowmo(0.8, 0.4);
-        this.ui.showTitle('The sky turns again', 'Beyond it, a golden memory: Aurelheim');
+        this.ui.showTitle('The sky turns again', 'Beyond it, a golden memory: Aurelheim', undefined, undefined, 'triumph');
         this.spawnPortal(true);
       }
       if (this.area.id === 'wilds' && f.isBoss) this.findArmorAt('boss');
