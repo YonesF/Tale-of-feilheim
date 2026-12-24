@@ -27,6 +27,11 @@ Pixel Operator (Regular, Bold), version 2018.10.04-1
   Files: pixel-operator-400.woff2, pixel-operator-700.woff2
   Source: Latin subsets of the 2018.10.04-1 release; who made the subsets is not recorded
 
+Oathstone (Regular)
+  Made in this project: every letter is drawn as pixels in scripts/art/typeface.ts and built by npm run art
+  Licence: the project's own LICENSE, as the rest of the game
+  Files: oathstone.woff2
+
 The opening film, "The Fall of the Golden Crown" (src/film/: opening.webm, opening.mp4, opening-poster.jpg)
   Made in this project (story, score, animation and sound effects) with the Lemo-Opuscar library
   (https://github.com/lemomo-ai/lemo-opuscar, MIT License; none of its code ships with the game). Works by others in it:
