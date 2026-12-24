@@ -14,6 +14,7 @@ export const RAMPS = {
   gold: ramp('3a1420 6a2a24 9c4a2a c8742f e8a344 fbcb6b ffe9a6 fffbe6'),
   crimson: ramp('1c0610 32091a 4d0f22 6e182a 932630 b83a36 da5a3e ff9156'),
   steel: ramp('1c1a2c 34324a 55546e 7c7c94 a5a5b6 c9c8d0 e8e6e4 ffffff'),
+  bone: ramp('1c1218 3a2a2e 66503f 93795a bda37c dcc9a2 f1e6c8 fffbea'),
   moss: ramp('0b120f 141f16 20301c 334624 4b602c 6a7c38 8f9a4c bcbf74'),
   ember: ramp('5a1012 8f1f14 c63c18 ee6620 ff9434 ffbf55 ffe28e fffbdc'),
 } as const;
