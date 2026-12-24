@@ -11,10 +11,14 @@ import { RECIPES, type Recipe } from '../data/recipes.ts';
 import { tileOf, wallOf } from '../data/tiles.ts';
 import { LORE } from '../gen/sites.ts';
 import { add, count, send, shift, stow, tidy } from '../rules/bag.ts';
-import { have, howLearned, known, make, nearlyKnown, raise, STATION_NAMES, stationsNear, times } from '../rules/craft.ts';
+import { have, howLearned, known, make, nearlyKnown, STATION_NAMES, stationsNear, times } from '../rules/craft.ts';
 import { LEAN_SAYS, offer, offering } from '../rules/day.ts';
+import { asks, nextFire, offerable, waits, wants } from '../rules/fire.ts';
+import { FEW, open as isOpen, unlock, type Part } from '../rules/unfold.ts';
+import { setDown, worth } from '../rules/worth.ts';
+import { KITS } from '../data/kits.ts';
 import { suitSays } from '../rules/self.ts';
-import { ask, guestCount, HANDS, packPrice, packOf, priceSpan, restock, settleShelf, quickPrice, shown, stallHours, wantsIt } from '../rules/trade.ts';
+import { dull, ask, guestCount, HANDS, packPrice, packOf, priceSpan, restock, settleShelf, quickPrice, stallHours, wantsIt } from '../rules/trade.ts';
 import { tally, WORN, type WornSlot } from '../state.ts';
 import type { Placed, Slot } from '../world.ts';
 import { hintLine, esc, menuList, sign, type WidgetChange } from '../../systems/widgets.ts';
@@ -30,16 +34,17 @@ import { icon, mini, rare, socket } from './icon.ts';
 import { card, KIND_NAMES } from './words.ts';
 import { MapPage } from './map.ts';
 import { bookPage, type BookTab } from './book.ts';
-import { exportWorld } from './worlds.ts';
 import { forFeast, keepFeast } from '../rules/feast.ts';
 import { answerSays, pulls, RIBBONS } from '../data/ribbons.ts';
 import { boardHtml, rankLine } from './board.ts';
 import { askFetch, fillNote, payWage } from '../rules/ledger.ts';
 
 type Page = 'ribbon' | 'bag' | 'craft' | 'build' | 'map' | 'book' | 'chest' | 'shelf' | 'stall' | 'trade' | 'hearth' | 'ways' | 'well' | 'table' | 'lore' | 'machine' | 'pause' | 'settings' | 'help' | 'ask' | 'keepsake' | 'name' | 'board';
-const MAIN: readonly (readonly [Page, string, string])[] = [['bag', 'Bag', 'I'], ['craft', 'Make', 'O'], ['build', 'Build', 'B'], ['map', 'Map', 'M'], ['book', 'Book', 'G']];
+const MAIN: readonly (readonly [Page, string, string])[] = [['bag', 'Bag', 'I'], ['craft', 'Make', 'T'], ['build', 'Build', 'B'], ['map', 'Map', 'M'], ['book', 'Book', 'G']];
+const PART: Readonly<Partial<Record<Page, Part>>> = { bag: 'bag', craft: 'make', build: 'build', map: 'map', book: 'book' };
 const WORN_NAMES: Readonly<Record<WornSlot, string>> = { weapon: 'Arm', offhand: 'Off hand', helm: 'Head', cuirass: 'Body', greaves: 'Legs', charm1: 'Trinket', charm2: 'Trinket', charm3: 'Trinket' };
 const GROUPS: readonly (readonly [string, string, string, (it: Item) => boolean])[] = [
+  ['you', 'For you', 'timber-pick', () => true],
   ['all', 'Everything', 'wood', () => true],
   ['tool', 'Tools', 'iron-pick', (it) => it.kind === 'tool'],
   ['arms', 'Arms', 'iron-sword', (it) => it.kind === 'weapon' || it.kind === 'ammo' || it.kind === 'offhand'],
@@ -52,7 +57,7 @@ const GROUPS: readonly (readonly [string, string, string, (it: Item) => boolean]
   ['wall', 'Walls', 'plaster-wall', (it) => it.kind === 'wall'],
   ['object', 'Furnishings', 'timber-table', (it) => it.kind === 'object'],
 ];
-const BUILD: readonly (readonly [string, string, string])[] = [['block', 'Blocks', 'stone-block'], ['walk', 'Walkways and ladders', 'plank'], ['roof', 'Roofs', 'thatch-roof'], ['wall', 'Back walls', 'plaster-wall'], ['station', 'Places to work', 'workbench'], ['store', 'Doors and stores', 'timber-chest'], ['comfort', 'Comforts', 'timber-chair'], ['light', 'Lights', 'timber-lantern'], ['garden', 'Garden', 'planter'], ['trade', 'The stall', 'counter'], ['machine', 'Machines', 'windwheel'], ['watch', 'Watch', 'bell-bow'], ['wonder', 'Wonders', 'waylight'], ['plans', 'Drawings', 'blank-plan']];
+const BUILD: readonly (readonly [string, string, string])[] = [['ready', 'Ready-made', 'cottage'], ['block', 'Blocks', 'stone-block'], ['walk', 'Walkways and ladders', 'plank'], ['roof', 'Roofs', 'thatch-roof'], ['wall', 'Back walls', 'plaster-wall'], ['station', 'Places to work', 'workbench'], ['store', 'Doors and stores', 'timber-chest'], ['comfort', 'Comforts', 'timber-chair'], ['light', 'Lights', 'timber-lantern'], ['garden', 'Garden', 'planter'], ['trade', 'The stall', 'counter'], ['machine', 'Machines', 'windwheel'], ['watch', 'Watch', 'bell-bow'], ['wonder', 'Wonders', 'waylight'], ['plans', 'Drawings', 'blank-plan']];
 const WANT_PIC: Readonly<Record<string, string>> = { warmth: 'root-stew', light: 'timber-lantern', arms: 'iron-sword', metal: 'iron-bar', gems: 'cut-ruby', curios: 'folded-map', draughts: 'mending-draught', cloth: 'linen', furniture: 'timber-chair', garden: 'emberwheat', fish: 'silver-dace', armour: 'iron-cuirass' };
 const pic = (id: string): string => (ITEMS.has(id) ? mini(id) : '<i class="hw-mini"></i>');
 export const buildGroup = (it: Item): string | null => {
@@ -72,13 +77,13 @@ export class Panels {
   private picked: { at: string } | null = null;
   private tip = '';
   private stationOnly: StationId | null = null;
-  private group = 'all';
+  private group = 'you';
   private search = '';
   private onlyNow = false;
   private choice = '';
   /** A thing looked at beside the recipes, because nobody here knows how to make it. */
   private look = '';
-  private buildTab = 'block';
+  private buildTab = 'ready';
   private bookTab: BookTab = 'aims';
   private thing: Placed | null = null;
   private walker: Walker | null = null;
@@ -105,10 +110,17 @@ export class Panels {
     this.picked = null;
     this.hand.hidden = true;
     g.input.uiCapture = true;
-    if (g.ui.panelOpen && this.body) { this.page = page; this.write(true); g.sfx('turn'); return; }
-    this.page = page;
-    this.tip = '';
-    g.ui.openPanel('<div class="hw-page"></div>', () => { this.closed(); }, (body) => { this.body = body; this.wire(body); this.write(true); });
+    // A window that cannot be written must not stay in the way.
+    try {
+      if (g.ui.panelOpen && this.body) { this.page = page; this.write(true); g.sfx('turn'); return; }
+      this.page = page;
+      this.tip = '';
+      g.ui.openPanel('<div class="hw-page"></div>', () => { this.closed(); }, (body) => { this.body = body; this.wire(body); this.write(true); });
+    } catch (err) {
+      console.error(`The page "${page}" could not be shown`, err);
+      g.ui.closePanel();
+      if (this.page) this.closed();
+    }
   }
   private closed(): void {
     const { g } = this;
@@ -161,7 +173,9 @@ export class Panels {
     if (to) to.focus({ preventScroll: true });
   }
   private head(kicker: string, title: string): string { return `<p class="kicker">${esc(kicker)}</p><h2 class="g-panel-title" id="g-panel-h">${esc(title)}</h2>`; }
-  private tabs(): string { return `<nav class="hw-tabs" aria-label="Pages">${MAIN.map(([id, name, key]) => `<button type="button" class="btn btn--sm${this.page === id ? ' btn--primary' : ''}" data-page="${id}" data-k="tab-${id}" aria-current="${this.page === id}"${this.page === id ? ' data-autofocus' : ''}>${name}<kbd class="hw-key">${key}</kbd></button>`).join('')}</nav>`; }
+  /** The pages that have shown themselves; the one that is open is always among them. */
+  private mains(): typeof MAIN { return MAIN.filter(([id]) => id === this.page || isOpen(this.g.s, PART[id]!)); }
+  private tabs(): string { const list = this.mains(); return list.length < 2 ? '' : `<nav class="hw-tabs" aria-label="Pages">${list.map(([id, name, key]) => `<button type="button" class="btn btn--sm${this.page === id ? ' btn--primary' : ''}" data-page="${id}" data-k="tab-${id}" aria-current="${this.page === id}"${this.page === id ? ' data-autofocus' : ''}>${name}<kbd class="hw-key">${key}</kbd></button>`).join('')}</nav>`; }
   private html(p: Page): string {
     switch (p) {
       case 'bag': return this.bagHtml();
@@ -197,12 +211,14 @@ export class Panels {
     const { g } = this;
     const { s, q } = g;
     const worn = (k: WornSlot) => socket(`worn:${k}`, s.me.worn[k] ? { id: s.me.worn[k]!, n: 1 } : null, { label: WORN_NAMES[k], ghost: WORN_NAMES[k], cls: this.picked?.at === `worn:${k}` ? 'is-picked' : '' });
-    const stats = [['Hearts', `${s.me.hp} of ${q.full}`], ['Ember', `${Math.round(s.me.ember)} of ${Math.round(q.most)}`], ['Guard', `${Math.round(q.guard * 100)}%`], ['Might', pctOf(q.might)], ['Digging', pctOf(q.dig)], ['Speed', pctOf(q.speed)], ['Luck', pctOf(q.luck)], ['Reach', `${(PLAYER.reach + q.reach).toFixed(1)}`]];
-    return `<div class="hw-page hw-page--bag">${this.tabs()}<h2 class="g-panel-title hw-vh" id="g-panel-h">Bag</h2>
+    // Only what is not as it would be without any of it.
+    const stats = ([['Guard', q.guard], ['Might', q.might], ['Digging', q.dig], ['Speed', q.speed], ['Luck', q.luck]] as const).filter(([, n]) => Math.round(n * 100)).map(([a, n]) => [a, a === 'Guard' ? `${Math.round(n * 100)}%` : pctOf(n)] as const);
+    const dressed = g.opened('wear');
+    return `<div class="hw-page hw-page--bag${dressed ? '' : ' is-plain'}">${this.tabs()}<h2 class="g-panel-title hw-vh" id="g-panel-h">Bag</h2>
       <div class="hw-cols">
-        <section class="hw-worn" aria-label="Worn"><div class="hw-wornset">${WORN.slice(0, 5).map(worn).join('')}</div><div class="hw-wornset">${WORN.slice(5).map(worn).join('')}</div>
-          <dl class="hw-stats">${stats.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${q.suit ? `<p class="hw-suit">${esc(suitSays(q.suit))}</p>` : ''}</section>
-        <section class="hw-mid">${this.bagGrid()}<div class="hw-row"><button type="button" class="btn btn--sm" data-do="tidy" data-k="tidy">Tidy</button><p class="hw-tipline">Click to pick up, click to put down. Right-click uses or wears a thing; Shift takes half.</p></div></section>
+        ${dressed ? `<section class="hw-worn" aria-label="Worn"><div class="hw-wornset">${WORN.slice(0, 5).map(worn).join('')}</div><div class="hw-wornset">${WORN.slice(5).map(worn).join('')}</div>
+          ${stats.length ? `<dl class="hw-stats">${stats.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>` : ''}${q.suit ? `<p class="hw-suit">${esc(suitSays(q.suit))}</p>` : ''}</section>` : ''}
+        <section class="hw-mid">${this.bagGrid()}<div class="hw-row"><button type="button" class="btn btn--sm" data-do="tidy" data-k="tidy">Sort</button></div></section>
         <aside class="hw-info" data-info>${this.infoOf(this.tip)}</aside>
       </div></div>`;
   }
@@ -213,8 +229,8 @@ export class Panels {
     if (!id || !ITEMS.has(id)) return '<p class="hw-empty">Lay your hand on a thing and it will tell you about itself.</p>';
     const it = itemOf(id);
     const acts: string[] = [];
-    if (this.page === 'bag' && count(this.g.s.me.bag, id)) { if (it.slot || it.arms || it.guard) acts.push(['wear', 'Wear'].join('|')); if (['food', 'drink', 'draught', 'use', 'plan'].includes(it.kind) || it.use) acts.push('use|Use'); if (it.keepsake) acts.push('read|Look closer'); acts.push('dropit|Leave behind'); }
-    return card(this.g, id, acts.length ? `<div class="hw-row">${acts.map((a) => { const [k, t] = a.split('|'); return `<button type="button" class="btn btn--sm" data-do="${k}" data-id="${id}" data-k="act-${k}">${t}</button>`; }).join('')}</div>` : '');
+    if (this.page === 'bag' && count(this.g.s.me.bag, id)) { if (it.slot || it.arms || it.guard) acts.push(['wear', 'Wear'].join('|')); if (['food', 'drink', 'draught', 'use', 'plan'].includes(it.kind) || it.use) acts.push('use|Use'); if (it.keepsake) acts.push('read|Look closer'); acts.push('dropit|Drop'); }
+    return card(this.g, id, acts.length ? `<div class="hw-row">${acts.map((a) => { const [k, t] = a.split('|'); return `<button type="button" class="btn btn--sm" data-do="${k}" data-id="${id}" data-k="act-${k}">${t}</button>`; }).join('')}</div>` : '', false, this.page === 'hearth');
   }
   private slotOf(at: string): { bag: Slot[]; i: number } | null {
     const [k, n] = at.split(':');
@@ -254,8 +270,8 @@ export class Panels {
   }
 
   // ── Making ─────────────────────────────────────────────────────────────────
-  craft(at: StationId | null): void { this.stationOnly = at; this.group = 'all'; this.search = ''; this.look = ''; this.open('craft'); }
-  private near(): Set<StationId> { const { g } = this; const c = Math.floor(g.me.cx / 16); const r = Math.floor(g.me.cy / 16); const set = stationsNear(g.w, c, r); if (this.g.home && g.power.stores) for (const t of g.homeThings) { const k = objOf(t.k).station; if (k) set.add(k); } return set; }
+  craft(at: StationId | null): void { this.stationOnly = at; this.group = 'you'; this.choice = ''; this.g.guide.again(); this.search = ''; this.look = ''; this.open('craft'); }
+  private near(): Set<StationId> { const { g } = this; const c = Math.floor(g.me.cx / 16); const r = Math.floor(g.me.cy / 16); const set = stationsNear(g.w, c, r); if (g.home) for (const t of g.homeThings) { const k = objOf(t.k).station; if (k) set.add(k); } return set; }
   private found(): Recipe[] {
     const { g } = this;
     const near = this.near();
@@ -266,11 +282,37 @@ export class Panels {
     const rank = (r: Recipe) => (known(g.s, r) ? (g.s.favourites.includes(r.out) || g.s.wish.includes(r.out) ? 0 : near.has(r.at) && times(bags, r) > 0 ? 1 : 2) : 3);
     return list.map((r) => [rank(r), r] as const).sort((a, b) => a[0] - b[0] || itemOf(a[1].out).tier - itemOf(b[1].out).tier || itemOf(a[1].out).name.localeCompare(itemOf(b[1].out).name)).map((x) => x[1]);
   }
+  /** The few that would change something today, or those of this one place. */
+  private worthy(): Recipe[] {
+    const { g } = this;
+    const near = this.near();
+    const step = g.guide.now?.step ?? null;
+    const list = worth(g.s, g.guide.eyes(), near, step);
+    if (!this.stationOnly) return list;
+    const here = list.filter((r) => r.at === this.stationOnly);
+    const bags = g.bags();
+    // One came to this place for something: what can be made here now fills the row.
+    for (const r of RECIPES) if (here.length < 6 && r.at === this.stationOnly && !here.includes(r) && !here.some((q) => q.out === r.out) && known(g.s, r) && times(bags, r) > 0) here.push(r);
+    return here;
+  }
   private key4(r: Recipe): string { return `${RECIPES.indexOf(r)}`; }
   private craftHtml(): string {
     const { g } = this;
     const near = this.near();
     const bags = g.bags();
+    if (this.group === 'you') {
+      const list = this.worthy();
+      const rest = RECIPES.filter((r) => known(g.s, r) && (!this.stationOnly || r.at === this.stationOnly)).length;
+      if (list.length) {
+        // What the next step asks for is already chosen.
+        const want = g.guide.now?.step;
+        if (!list.some((r) => this.key4(r) === this.choice)) this.choice = this.key4(list.find((r) => r.out === want?.id && want.do === 'make') ?? list.find((r) => near.has(r.at) && times(bags, r) > 0) ?? list[0]!);
+        const cards = list.map((r) => { const id = this.key4(r); const ok = near.has(r.at) && times(bags, r) > 0; return `<button type="button" class="hw-pick${ok ? ' is-ready' : ' is-short'}${this.choice === id ? ' is-chosen' : ''}${want?.do === 'make' && want.id === r.out ? ' is-next' : ''}" data-recipe="${id}" data-k="r-${id}"${this.choice === id ? ' data-autofocus' : ''}>${icon(r.out)}<span class="hw-pick-name">${esc(itemOf(r.out).name)}</span><span class="hw-pick-needs">${r.needs.map(([k, n]) => { const q = have(bags, k); return `<span class="${q >= n ? 'is-had' : 'is-lacking'}">${mini(k)}${n}</span>`; }).join('')}</span></button>`; }).join('');
+        return `<div class="hw-page hw-page--craft is-few">${this.tabs()}<h2 class="g-panel-title hw-vh" id="g-panel-h">Make</h2>
+          <div class="hw-cols"><section class="hw-mid"><div class="hw-list kit-scroll" data-scroll="recipes"><div class="hw-picks">${cards}</div></div>${rest > list.length ? `<div class="hw-row"><button type="button" class="btn btn--sm" data-group="all" data-k="g-all">${this.stationOnly ? 'Everything made here' : 'Everything you can make'}</button></div>` : ''}</section>
+          <aside class="hw-info">${this.recipeHtml(near, bags)}</aside></div></div>`;
+      }
+    }
     const list = this.found();
     if (!list.some((r) => this.key4(r) === this.choice)) this.choice = list.length ? this.key4(list[0]!) : '';
     const total = RECIPES.filter((r) => known(g.s, r)).length;
@@ -279,7 +321,7 @@ export class Panels {
         <nav class="hw-groups" aria-label="Kinds">${GROUPS.map(([id, name, p]) => `<button type="button" class="hw-group${this.group === id ? ' is-on' : ''}" data-group="${id}" data-k="g-${id}" aria-pressed="${this.group === id}">${pic(p)}<span>${name}</span></button>`).join('')}</nav>
         <section class="hw-mid"><div class="hw-row hw-find"><input class="hw-input" type="search" data-in="search" data-k="search" placeholder="Search by name or by what it needs" value="${esc(this.search)}" aria-label="Search">${this.stationOnly ? `<button type="button" class="btn btn--sm btn--primary" data-do="anystation" data-k="anystation">At ${esc(STATION_NAMES[this.stationOnly])} ${sign('close')}</button>` : ''}<button type="button" class="btn btn--sm${this.onlyNow ? ' btn--primary' : ''}" data-do="onlynow" data-k="onlynow" aria-pressed="${this.onlyNow}">Can make now</button></div>
           <div class="hw-list kit-scroll" data-scroll="recipes"><div class="hw-grid" data-pad-scroll>${list.slice(0, 400).map((r) => { const k = known(g.s, r); const can = k && near.has(r.at) && times(bags, r) > 0; const id = this.key4(r); return `<button type="button" class="g-islot hw-slot hw-recipe${can ? ' is-ready' : k ? ' is-short' : ' is-dark'}${k ? rare(r.out) : ''}${this.choice === id ? ' is-chosen' : ''}" data-recipe="${id}" data-k="r-${id}" aria-label="${esc(k ? itemOf(r.out).name : 'Not known yet')}${can ? '' : ', cannot be made here now'}">${icon(r.out)}${r.n > 1 && k ? `<b>${r.n}</b>` : ''}${g.s.favourites.includes(r.out) ? `<span class="hw-fav">${sign('star')}</span>` : ''}</button>`; }).join('') || '<p class="hw-empty">Nothing by that name that you know of.</p>'}</div></div>
-          <p class="hw-tipline">${total} of ${RECIPES.length} known. A recipe shows itself once you have held everything it asks for.</p></section>
+          <p class="hw-tipline">${total > FEW * 4 ? `${total} of ${RECIPES.length} known. ` : ''}Hold something new, and what it goes into shows itself here.</p></section>
         <aside class="hw-info">${this.recipeHtml(near, bags)}</aside>
       </div></div>`;
   }
@@ -291,11 +333,16 @@ export class Panels {
     if (!known(g.s, r)) return `<div class="hw-card"><span class="hw-card-pic is-dark">${icon(r.out, true)}</span><p class="hw-card-name">Not yet</p><p class="hw-card-note">${esc(howLearned(r) ?? 'You have held some of what it asks for, but not all.')}</p><ul class="hw-needs">${r.needs.map(([id, n]) => { const k = g.s.known.includes(id); return `<li>${k ? mini(id) : '<i class="hw-mini hw-mini--dark">?</i>'}<span>${k ? esc(itemOf(id).name) : 'Something you have never held'}</span><b>${n}</b></li>`; }).join('')}</ul></div>`;
     const most = times(bags, r);
     const here = near.has(r.at);
-    const row = `<ul class="hw-needs">${r.needs.map(([id, n]) => { const q = have(bags, id); return `<li class="${q >= n ? 'is-had' : 'is-lacking'}"><button type="button" class="hw-need" data-find="${id}" data-tip="${id}" data-k="need-${id}" title="Where does it come from?">${mini(id)}<span>${esc(itemOf(id).name)}</span></button><b>${q > 9999 ? '9999+' : q} / ${n}</b></li>`; }).join('')}</ul><p class="hw-at${here ? ' is-here' : ''}">${r.at === 'hand' ? 'Made with your own hands, wherever you stand' : `${here ? 'Made here, at ' : 'You need to stand by '}${esc(STATION_NAMES[r.at])}`}.</p>`;
+    const row = `<ul class="hw-needs">${r.needs.map(([id, n]) => { const q = have(bags, id); return `<li class="${q >= n ? 'is-had' : 'is-lacking'}"><button type="button" class="hw-need" data-find="${id}" data-tip="${id}" data-k="need-${id}" title="Where does it come from?">${mini(id)}<span>${esc(itemOf(id).name)}</span></button><b>${q > 9999 ? '9999+' : q} / ${n}</b></li>`; }).join('')}</ul>${here ? '' : `<p class="hw-at">${g.homeThings.some((t) => objOf(t.k).station === r.at) ? 'Go back to the fire to make this' : `Build ${esc(STATION_NAMES[r.at])} first`}.</p>`}`;
+    const all = RECIPES.filter((q) => known(g.s, q)).length > FEW;
+    // At first there is one button and it does what one came for.
+    const plain = g.s.path === 1 && g.s.hearth.level < 3;
+    // One thing that stands somewhere is made and put in the hand at once.
+    const set = setDown(r.out) && r.n === 1;
     const btn = (n: number, t: string) => `<button type="button" class="btn btn--sm${n === 1 ? ' btn--primary' : ''}" data-make="${n}" data-k="make-${t}"${here && most >= n && n > 0 ? '' : ' disabled'}>${t}</button>`;
-    return card(g, r.out, `${row}<div class="hw-row">${btn(1, 'Make')}${btn(5, 'Five')}${btn(Math.min(most, 50), 'All')}<button type="button" class="btn btn--sm btn--icon" data-do="fav" data-id="${r.out}" data-k="fav" aria-pressed="${g.s.favourites.includes(r.out)}" aria-label="Keep at the top" title="Keep at the top">${sign('star')}</button>${this.wishButton(r.out)}</div>`, true);
+    return card(g, r.out, `${row}<div class="hw-row">${set ? `<button type="button" class="btn btn--primary" data-do="buildit" data-k="make-Make"${here && most > 0 ? '' : ' disabled'}>Build it</button>${plain || !all || itemOf(r.out).kit ? '' : `<button type="button" class="btn btn--sm" data-make="1" data-k="make-one"${here && most > 0 ? '' : ' disabled'}>Make one</button>`}` : `${btn(1, 'Make')}${!all || most < 2 ? '' : btn(5, 'Five') + btn(Math.min(most, 50), 'All')}`}${plain || !all ? '' : `${this.group === 'you' ? '' : `<button type="button" class="btn btn--sm btn--icon" data-do="fav" data-id="${r.out}" data-k="fav" aria-pressed="${g.s.favourites.includes(r.out)}" aria-label="Keep at the top" title="Keep at the top">${sign('star')}</button>`}${this.wishButton(r.out)}`}</div>`, true);
   }
-  private wishButton(id: string): string { const on = this.g.s.wish.includes(id); return `<button type="button" class="btn btn--sm" data-do="wish" data-id="${id}" data-k="wish" aria-pressed="${on}" title="What it still needs stands at the edge of the glass while you gather">${on ? 'Let go of it' : 'Keep in sight'}</button>`; }
+  private wishButton(id: string): string { const on = this.g.s.wish.includes(id); return `<button type="button" class="btn btn--sm" data-do="wish" data-id="${id}" data-k="wish" aria-pressed="${on}" title="The spark will lead you to what it still needs">${on ? 'Let go of it' : 'Aim for this'}</button>`; }
   /** Turns to how a thing is made, or if nobody here knows, to where it is found. */
   private seek(id: string): void {
     const { g } = this;
@@ -309,14 +356,15 @@ export class Panels {
     if (this.page !== 'craft') { this.pick(null); this.page = 'craft'; g.sfx('turn'); this.write(true); } else { g.sfx('move'); this.write(); }
     this.body?.querySelector(`[data-recipe="${r}"]`)?.scrollIntoView({ block: 'center' });
   }
-  private doMake(n: number): void {
+  private doMake(n: number): boolean {
     const { g } = this;
     const r = RECIPES[Number(this.choice)];
-    if (!r) return;
+    if (!r) return false;
     let made = 0;
     let why = '';
     for (let i = 0; i < n; i++) { const q = make(g.s, r, g.bags(), this.near(), g.power); if (typeof q === 'string') { why = q; break; } made += q.n; }
-    if (!made) { g.sfx('deny'); g.hands.say(why); return; }
+    if (!made) { g.sfx('deny'); g.hands.say(why); return false; }
+    g.guide.did('make');
     g.sfx(r.at === 'anvil' || r.at === 'deepforge' || r.at === 'furnace' ? 'metal' : r.at === 'cookfire' ? 'fire' : r.at === 'alembic' ? 'undertow' : 'bolt');
     g.first(`made:${r.out}`);
     this.g.hud.got(r.out, made);
@@ -325,6 +373,20 @@ export class Panels {
     g.count();
     g.goals();
     this.write();
+    return true;
+  }
+  /** Makes one, takes it in the hand and shuts the window: the next click puts it down. */
+  private toHand(): void {
+    const { g } = this;
+    const { me } = g.s;
+    const id = RECIPES[Number(this.choice)]?.out;
+    if (!id || !this.doMake(1)) return;
+    const i = me.bag.findIndex((b) => b?.id === id);
+    if (i < 0) return;
+    if (i < PLAYER.hot) me.hot = i;
+    else { const free = me.bag.findIndex((b, k) => k < PLAYER.hot && !b); const to = free >= 0 ? free : me.hot; shift(me.bag, i, me.bag, to); me.hot = to; }
+    g.ui.closePanel();
+    g.hud.held();
   }
   /** How a thing to build with would be made out of what is at hand; at home every workshop of the house counts. */
   private maker(id: string): { r: Recipe; near: Set<StationId>; bags: Slot[][] } | null {
@@ -341,9 +403,9 @@ export class Panels {
   autoMake(id: string): boolean { const m = this.maker(id); return !!m && typeof make(this.g.s, m.r, m.bags, m.near, this.g.power) !== 'string'; }
 
   // ── Building ───────────────────────────────────────────────────────────────
-  build(): void { this.open('build'); }
+  build(): void { this.g.guide.again(); this.open('build'); }
   private canBuild(it: Item): boolean { const { g } = this; const bags = g.bags(); return have(bags, it.id) > 0 || RECIPES.some((r) => r.out === it.id && known(g.s, r)); }
-  private buildList(group: string): Item[] { return [...ITEMS.values()].filter((it) => buildGroup(it) === group && this.canBuild(it)); }
+  private buildList(group: string): Item[] { if (group === 'ready') return KITS.map((k) => itemOf(k.id)); return [...ITEMS.values()].filter((it) => buildGroup(it) === group && this.canBuild(it)); }
   sameKind(id: string | null): string[] { if (!id) return []; const k = buildGroup(itemOf(id)); const bags = this.g.bags(); return k ? this.buildList(k).filter((it) => have(bags, it.id) > 0 || it.id === id).map((it) => it.id) : []; }
   private buildHtml(): string {
     const { g } = this;
@@ -352,15 +414,31 @@ export class Panels {
     for (const t of g.homeThings) { const k = objOf(t.k).station; if (k && g.home) near.add(k); }
     const list = this.buildTab === 'plans' ? [] : this.buildList(this.buildTab);
     const can = (it: Item) => RECIPES.some((r) => r.out === it.id && known(g.s, r) && near.has(r.at) && times(bags, r) > 0);
+    // Kinds one knows nothing of yet are not spoken of; and at first only those a house is made of.
+    const early = g.s.path === 1 && g.s.hearth.level < 4 && !g.s.told.includes('more:build');
+    const tabs = BUILD.filter(([id]) => (early ? ['ready', 'block', 'wall', 'store'] : BUILD.map((q) => q[0])).includes(id) && (id === 'plans' || id === this.buildTab || this.buildList(id).length > 0));
     const cards = list.map((it) => { const n = have(bags, it.id); const ok = n > 0 || can(it); return `<button type="button" class="hw-build${ok ? '' : ' is-short'}" data-buildit="${it.id}" data-tip="${it.id}" data-k="b-${it.id}">${icon(it.id)}<span class="hw-build-name">${esc(it.name)}</span><b>${n || (ok ? 'make' : '0')}</b></button>`; }).join('');
     const plans = `<div class="hw-row"><button type="button" class="btn btn--sm btn--primary" data-do="newplan" data-k="newplan">Draw a new one</button><p class="hw-tipline">Drag a frame round something you built. The drawing can be set down again anywhere, as far as your stores reach.</p></div>${g.s.blueprints.map((p, i) => { const need = new Map<string, number>(); const put = (id: string | null) => { if (id) need.set(id, (need.get(id) ?? 0) + 1); }; p.tiles.forEach((n) => { if (n) put(tileOf(n).drop); }); p.walls.forEach((n) => { if (n) put(wallOf(n).drop); }); p.things.forEach((t) => put(t.k)); const lack = [...need].filter(([id, n]) => have(bags, id) < n); return `<div class="hw-plan"><input class="hw-input" data-in="plan:${i}" data-k="plan-${i}" value="${esc(p.name)}" maxlength="24" aria-label="Name of the drawing"><span>${p.w} × ${p.h}, ${[...need.values()].reduce((a, b) => a + b, 0)} pieces</span><span class="hw-plan-need">${lack.length ? `Still wanting ${lack.slice(0, 5).map(([id, n]) => `${mini(id)}${n - have(bags, id)}`).join(' ')}` : 'You have everything for it.'}</span><button type="button" class="btn btn--sm btn--primary" data-plan="${i}" data-k="pl-${i}">Set it down</button><button type="button" class="btn btn--sm btn--danger" data-planoff="${i}" data-k="po-${i}">Burn it</button></div>`; }).join('')}`;
-    return `<div class="hw-page hw-page--build">${this.tabs()}<h2 class="g-panel-title hw-vh" id="g-panel-h">Build</h2>
+    return `<div class="hw-page hw-page--build${early ? ' is-early' : ''}">${this.tabs()}<h2 class="g-panel-title hw-vh" id="g-panel-h">Build</h2>
       <div class="hw-cols">
-        <nav class="hw-groups" aria-label="Kinds">${BUILD.map(([id, name, p]) => `<button type="button" class="hw-group${this.buildTab === id ? ' is-on' : ''}" data-build="${id}" data-k="bt-${id}" aria-pressed="${this.buildTab === id}">${pic(p)}<span>${name}</span></button>`).join('')}</nav>
+        <nav class="hw-groups" aria-label="Kinds">${tabs.map(([id, name, p]) => `<button type="button" class="hw-group${this.buildTab === id ? ' is-on' : ''}" data-build="${id}" data-k="bt-${id}" aria-pressed="${this.buildTab === id}">${pic(p)}<span>${name}</span></button>`).join('')}${early ? `<button type="button" class="hw-group" data-do="morebuild" data-k="bt-more">${pic('timber-table')}<span>More</span></button>` : ''}</nav>
         <section class="hw-mid"><div class="hw-list kit-scroll" data-scroll="build">${this.buildTab === 'plans' ? plans : `<div class="hw-builds">${cards || '<p class="hw-empty">You know nothing of this kind yet. New things show themselves as you find what they are made of.</p>'}</div>`}</div>
-          <div class="hw-row"><button type="button" class="btn btn--sm" data-do="raze" data-k="raze">Take things down</button><p class="hw-tipline">In the light you build from every chest near you, and far beyond arm’s length. All of it comes back when you take it down.</p></div></section>
+          <div class="hw-row"><button type="button" class="btn btn--sm" data-do="raze" data-k="raze">Take things down</button><p class="hw-tipline">Whatever you take down, you get back.</p></div></section>
         <aside class="hw-info" data-info>${this.infoOf(this.tip && list.some((q) => q.id === this.tip) ? this.tip : list[0]?.id ?? '')}</aside>
       </div></div>`;
+  }
+
+  /** A ready-made house: the one in the bag, or a new one if there is wood for it. */
+  private kit(id: string): void {
+    const { g } = this;
+    const { me } = g.s;
+    if (!count(me.bag, id) && !this.autoMake(id)) { g.sfx('deny'); const r = RECIPES.find((q) => q.out === id)!; const lack = r.needs.filter(([k, n]) => have(g.bags(), k) < n).map(([k, n]) => `${n - have(g.bags(), k)} more ${itemOf(k).name.toLowerCase()}`); g.hands.say(lack.length ? `It needs ${lack.join(' and ')}.` : 'It is made at a workbench.'); return; }
+    const i = me.bag.findIndex((b) => b?.id === id);
+    if (i < 0) return;
+    if (i < PLAYER.hot) me.hot = i; else { const free = me.bag.findIndex((b, k) => k < PLAYER.hot && !b); const to = free >= 0 ? free : me.hot; shift(me.bag, i, me.bag, to); me.hot = to; }
+    g.ui.closePanel();
+    g.setBuild(null);
+    g.hud.held();
   }
 
   // ── Chests, shelves and the stall ──────────────────────────────────────────
@@ -370,7 +448,7 @@ export class Panels {
     const o = objOf(t.k);
     return `<div class="hw-page hw-page--chest">${this.head(o.tags.includes('lost') ? 'Yours' : 'Stores', o.name)}
       ${o.machine ? `<p class="hw-tipline hw-line">${esc(this.g.lineSays(t))}</p>` : ''}<div class="hw-cols"><section class="hw-mid"><div class="hw-grid hw-grid--ten hw-chest" role="group" aria-label="${esc(o.name)}">${t.bag!.map((b, i) => socket(`chest:${i}`, b, { cls: this.picked?.at === `chest:${i}` ? 'is-picked' : '' })).join('')}</div>
-        <div class="hw-row"><button type="button" class="btn btn--sm btn--primary" data-do="stow" data-k="stow" data-autofocus>Put away what matches</button><button type="button" class="btn btn--sm" data-do="takeall" data-k="takeall">Take all</button><button type="button" class="btn btn--sm" data-do="tidychest" data-k="tidychest">Tidy</button>${o.tags.includes('store') && !o.tags.includes('lost') ? `<button type="button" class="btn btn--sm" data-do="only" data-k="only" aria-pressed="${!!t.d?.only}">${t.d?.only ? `Only ${esc(itemOf(String(t.d.only)).name.toLowerCase())}` : 'Keep one kind only'}</button>` : ''}</div>
+        <div class="hw-row"><button type="button" class="btn btn--sm btn--primary" data-do="stow" data-k="stow" data-autofocus>Put away what matches</button><button type="button" class="btn btn--sm" data-do="takeall" data-k="takeall">Take all</button><button type="button" class="btn btn--sm" data-do="tidychest" data-k="tidychest">Sort</button>${o.tags.includes('store') && !o.tags.includes('lost') && (this.g.s.path === 0 || this.g.s.hearth.level >= 4) ? `<button type="button" class="btn btn--sm" data-do="only" data-k="only" aria-pressed="${!!t.d?.only}">${t.d?.only ? `Only ${esc(itemOf(String(t.d.only)).name.toLowerCase())}` : 'Keep one kind only'}</button>` : ''}</div>
         ${this.bagGrid()}</section><aside class="hw-info" data-info>${this.infoOf(this.tip)}</aside></div></div>`;
   }
   private chests(): Placed[] { const { g } = this; return [...g.w.things.values()].filter((t) => t.bag && g.lit(t) && objOf(t.k).tags.includes('store') && !objOf(t.k).tags.includes('lost')); }
@@ -382,7 +460,7 @@ export class Panels {
     const it = itemOf(b.id);
     const price = Number(t.d?.[`p${i}`] ?? it.worth);
     const want = g.s.stall.wants.some((w) => wantsIt(it, w));
-    const glut = !!g.s.stall.glut && wantsIt(it, g.s.stall.glut);
+    const glut = !!dull(g.s) && wantsIt(it, dull(g.s));
     const n = g.s.stall.hints[it.id] ?? 0;
     const step = Math.max(1, Math.round(it.worth * 0.06));
     if (it.keepsake) return `<li class="hw-price">${mini(b.id)}<span>${esc(it.name)}<em>Waits for whoever it belonged to</em></span></li>`;
@@ -394,7 +472,7 @@ export class Panels {
     const o = objOf(t.k);
     return `<div class="hw-page hw-page--shelf">${this.head('The night stall', o.name)}
       <div class="hw-cols"><section class="hw-mid"><div class="hw-grid hw-shelfgrid" role="group" aria-label="${esc(o.name)}">${t.bag!.map((b, i) => socket(`chest:${i}`, b, { cls: this.picked?.at === `chest:${i}` ? 'is-picked' : '' })).join('')}</div>
-        <ul class="hw-prices">${t.bag!.map((_, i) => this.priceRow(t, i)).join('') || ''}</ul>${this.bagGrid({ mark: (b) => (b && itemOf(b.id).worth ? '' : 'is-faint') })}</section>
+        <ul class="hw-prices" style="--rows:${t.bag!.length}">${t.bag!.map((_, i) => this.priceRow(t, i)).join('')}</ul>${this.bagGrid({ mark: (b) => (b && itemOf(b.id).worth && !itemOf(b.id).tool ? '' : 'is-faint') })}</section>
         <aside class="hw-info" data-info>${this.infoOf(this.tip)}</aside></div></div>`;
   }
   stall(): void { this.open('stall'); }
@@ -408,20 +486,24 @@ export class Panels {
     const gone = all.reduce((n, t) => n + t.bag!.filter((b, i) => !b && ITEMS.has(String(t.d?.[`w${i}`] ?? '')) && !itemOf(String(t.d![`w${i}`])).keepsake).length, 0);
     const hands = Object.values(s.folk).filter((f) => f.home).length;
     const wants = s.stall.wants.map((w) => WANTS.find((q) => q.id === w)!).filter(Boolean);
-    const glut = WANTS.find((q) => q.id === s.stall.glut);
+    const glut = WANTS.find((q) => q.id === dull(s));
     const ready = s.hearth.level >= 2;
+    // Before the first thing is sold there is only what one needs for that.
+    const early = s.path === 1 && !s.tally.sold;
     const log = new Map<string, [number, number]>();
     for (const [id, n] of s.stall.log) { const q = log.get(id) ?? [0, 0]; q[0]++; q[1] += n; log.set(id, q); }
+    if (early && !goods.length) return `<div class="hw-page hw-page--small">${this.head('By night, the lost come by', 'The stall')}<p class="hw-say">They come at dusk, and take what they like from the shelf.</p><p class="hw-say">${all.length ? 'It is empty. Stand at it to lay things out.' : 'There is no shelf in the light yet.'}</p></div>`;
     return `<div class="hw-page hw-page--stall">${this.head('By night, the lost come by', 'The stall')}
       <div class="hw-cols"><section class="hw-stallside">
-        <button type="button" class="btn ${s.stall.open ? 'btn--primary' : ''} hw-lamp" data-do="lamp" data-k="lamp" data-autofocus${ready ? '' : ' disabled'}>${s.stall.open ? 'The lamp is lit' : ready ? 'Light the lamp' : 'Needs a Hearth of level 2'}</button>
-        <p class="hw-tipline">${s.stall.open ? (stallHours(g.hour) ? 'They are coming.' : 'They will come at dusk, and go before first light. You need not be here, but at the counter you earn a tenth more.') : 'Nobody comes to a dark stall.'} About ${guestCount(s, g.power, 0)} tonight.</p>
-        ${rankLine(g)}<button type="button" class="btn btn--sm${s.notes.length ? ' btn--primary' : ''}" data-do="board" data-k="board">The board${s.notes.length ? `: ${s.notes.length} note${s.notes.length > 1 ? 's' : ''}` : ''}</button>
+        ${early && s.stall.open ? `<p class="hw-say">${stallHours(g.hour) ? 'They are coming.' : 'They come at dusk, and take what they like from the shelf.'}</p>` : `${s.stall.open ? '' : `<button type="button" class="btn btn--primary hw-lamp" data-do="lamp" data-k="lamp" data-autofocus${ready ? '' : ' disabled'}>${ready ? 'Open the stall' : 'Needs a Hearth of level 2'}</button>`}
+        <p class="hw-tipline">${s.stall.open ? (stallHours(g.hour) ? 'They are coming.' : 'They come at dusk. You need not be here, but at the counter you earn a tenth more.') : 'Nobody comes to a dark stall.'} About ${guestCount(s, g.power, 0)} tonight.</p>
+        ${rankLine(g)}<button type="button" class="btn btn--sm${s.notes.length ? ' btn--primary' : ''}" data-do="board" data-k="board">The board${s.notes.length ? `: ${s.notes.length} note${s.notes.length > 1 ? 's' : ''}` : ''}</button>`}
         ${wants.length ? `<h3 class="g-h">They are after</h3>` : ''}<ul class="hw-wants">${wants.map((w) => `<li>${pic(WANT_PIC[w.id] ?? '')}<span>${esc(w.says)}</span></li>`).join('')}</ul>
-        ${glut ? `<h3 class="g-h">They have had enough of</h3><ul class="hw-wants is-glut"><li>${pic(WANT_PIC[glut.id] ?? '')}<span>${esc(glut.says)}</span></li></ul>` : ''}
-        <h3 class="g-h">Lately sold</h3>${log.size ? `<ul class="hw-log">${[...log].slice(-9).map(([id, [n, sum]]) => `<li>${mini(id)}<span>${esc(itemOf(id).name)}${n > 1 ? ` × ${n}` : ''}</span><b>${sum}</b></li>`).join('')}</ul>` : '<p class="hw-tipline">Nothing yet.</p>'}
+        ${glut && !early ? `<h3 class="g-h">They have had enough of</h3><ul class="hw-wants is-glut"><li>${pic(WANT_PIC[glut.id] ?? '')}<span>${esc(glut.says)}</span></li></ul>` : ''}
+        ${early ? '' : log.size ? '<h3 class="g-h">Lately sold</h3>' : ''}${early ? '' : log.size ? `<ul class="hw-log">${[...log].slice(-9).map(([id, [n, sum]]) => `<li>${mini(id)}<span>${esc(itemOf(id).name)}${n > 1 ? ` × ${n}` : ''}</span><b>${sum}</b></li>`).join('')}</ul>` : ''}
+        ${s.stall.open && !early ? '<button type="button" class="btn btn--sm" data-do="lamp" data-k="lamp">Close the stall</button>' : ''}
         ${g.at('jory') ? '<button type="button" class="btn btn--sm" data-do="jory" data-k="jory">Jory’s pack</button>' : ''}</section>
-        <section class="hw-mid"><h3 class="g-h">On the shelves</h3><div class="hw-row"><button type="button" class="btn btn--sm" data-do="restock" data-k="restock"${all.length ? '' : ' disabled'}>Set out again what was sold</button>${hands >= HANDS ? `<button type="button" class="btn btn--sm${s.stall.keep ? ' btn--primary' : ''}" data-do="keepup" data-k="keepup" aria-pressed="${s.stall.keep}">${s.stall.keep ? 'Somebody does it every dusk' : 'Let somebody do it every dusk'}</button>` : ''}<p class="hw-tipline">${all.length ? `${all.reduce((n, t) => n + t.bag!.filter(Boolean).length, 0)} of ${all.reduce((n, t) => n + t.bag!.length, 0)} places are filled${gone ? `, and ${gone} stood full before` : ''}. A price holds for every shelf the thing stands on.` : 'Nothing to lay things on yet.'}</p></div><div class="hw-list kit-scroll" data-scroll="goods"><ul class="hw-prices">${goods.map((t) => t.bag!.map((_, i) => this.priceRow(t, i)).join('')).join('') || '<li class="hw-empty">The shelves are empty. Stand at a shelf to lay things on it.</li>'}</ul></div></section></div></div>`;
+        <section class="hw-mid"><h3 class="g-h">On the shelves</h3><div class="hw-row">${early ? '' : `<button type="button" class="btn btn--sm" data-do="restock" data-k="restock"${gone ? '' : ' disabled'}>Set out again what was sold</button>`}${hands >= HANDS ? `<button type="button" class="btn btn--sm${s.stall.keep ? ' btn--primary' : ''}" data-do="keepup" data-k="keepup" aria-pressed="${s.stall.keep}">${s.stall.keep ? 'Somebody does it every dusk' : 'Let somebody do it every dusk'}</button>` : ''}${all.length ? '' : '<p class="hw-tipline">Nothing to lay things on yet.</p>'}</div><div class="hw-list kit-scroll" data-scroll="goods"><ul class="hw-prices">${goods.map((t) => t.bag!.map((_, i) => this.priceRow(t, i)).join('')).join('') || '<li class="hw-empty">The shelves are empty. Stand at a shelf to lay things on it.</li>'}</ul></div></section></div></div>`;
   }
   trade(who: 'jory' | 'caravan'): void { this.trader = who; this.open('trade'); }
   private goodsOf(): [string, number][] { const { g } = this; if (this.trader === 'caravan') return g.town.goods(); const t = g.w.things.get(g.counterId) ?? null; const key = 'pack:jory'; let q = g.s.told.find((z) => z.startsWith(`${key}:${g.s.day}:`)); if (!q) { g.s.told = g.s.told.filter((z) => !z.startsWith(key)); q = `${key}:${g.s.day}:${JSON.stringify(t?.d?.pack ? JSON.parse(String(t.d.pack)) : packOf(g.s, g.s.bells.length))}`; g.s.told.push(q); } return JSON.parse(q.slice(`${key}:${g.s.day}:`.length)) as [string, number][]; }
@@ -437,26 +519,30 @@ export class Panels {
   }
 
   // ── The Hearth ─────────────────────────────────────────────────────────────
-  hearth(): void { this.open('hearth'); }
+  hearth(): void { this.open('hearth'); const first = wants(this.g.s)[0]?.id; if (first && this.page === 'hearth') { this.tip = first; this.write(); } }
   private hearthHtml(): string {
     const { g } = this;
     const { s } = g;
     const now = HEARTH[s.hearth.level - 1]!;
-    const next = HEARTH[s.hearth.level];
+    const next = nextFire(s);
     const bags = g.bags();
-    const folk = Object.values(s.folk).filter((f) => f.home).length;
-    const why = next ? raise(s, bags, folk, false) : null;
+    const why = waits(s, g.folk);
+    const open = wants(s).map((q) => q.id);
     const o = offering(s);
     const big = Math.max(20, o.sum);
     const f = forFeast(s, bags);
     const feast = f ? `<div class="hw-feast"><span class="hw-feast-lamps" aria-hidden="true">${Array.from({ length: 11 }, (_, i) => `<i style="--c:${f.season.feast.lamps[i % 3]};--n:${i}"></i>`).join('')}</span><b>${esc(f.season.feast.name)}</b><p>${esc(f.kept ? f.season.feast.done : f.season.feast.says)}</p>${f.kept ? '' : `<button type="button" class="btn btn--sm${f.have >= f.season.feast.asks ? ' btn--primary' : ''}" data-do="feast" data-k="feast"${f.have >= f.season.feast.asks ? '' : ' disabled'}>Lay out ${f.season.feast.asks} ${esc(f.season.feast.what)}</button><em>${Math.min(f.have, 999)} at hand</em>`}</div>` : '';
-    return `<div class="hw-page hw-page--hearth">${this.head(`Level ${s.hearth.level} of ${HEARTH.length} · ${now.reach} paces of light`, 'The Hearth')}<p class="hw-say">${esc(now.says)}</p>${feast}
-      <div class="hw-cols"><section class="hw-raise"><h3 class="g-h">${next ? 'To make it greater' : 'It cannot grow any further'}</h3>${next ? `<ul class="hw-needs">${next.needs.map(([id, n]) => { const q = have(bags, id); return `<li class="${q >= n ? 'is-had' : 'is-lacking'}">${mini(id)}<span>${esc(itemOf(id).name)}</span><b>${q} / ${n}</b></li>`; }).join('')}${next.folk ? `<li class="${folk >= next.folk ? 'is-had' : 'is-lacking'}"><i class="hw-mini hw-mini--folk"></i><span>Neighbours</span><b>${folk} / ${next.folk}</b></li>` : ''}</ul><p class="hw-tipline">Light for ${next.reach} paces. ${esc(next.opens)}</p><button type="button" class="btn btn--primary" data-do="raise" data-k="raise" data-autofocus${why ? ' disabled' : ''}>Raise the Hearth</button>` : ''}
-          <h3 class="g-h">Rooms</h3>${g.rooms.filter((q) => q.kind).length ? `<ul class="hw-roomlist">${roomLines(g)}</ul>` : '<p class="hw-tipline">No room yet that is anything in particular. The book tells what makes one.</p>'}</section>
-        <section class="hw-mid"><h3 class="g-h">Lay something in the fire</h3><p class="hw-tipline">What burns tonight decides what the land gives tomorrow. The strongest leaning wins.</p>
-          <ul class="hw-leans">${(['growth', 'vein', 'guest', 'wake', 'sky', 'hush'] as const).map((k) => { const v = s.hearth.fed[k] ?? 0; return `<li class="${o.lean === k ? 'is-on' : ''}" data-lean="${k}"><b>${LEAN_SAYS[k][0]}</b><span class="hw-trough"><span class="hw-fill" style="--p:${Math.min(1, v / big).toFixed(3)}"></span></span><em>${v}</em></li>`; }).join('')}</ul>
-          <p class="hw-say">${o.lean ? `${esc(LEAN_SAYS[o.lean][1])} <b>${'◆'.repeat(o.force)}</b>` : 'Not enough yet for the land to notice.'}</p>${s.hearth.gives ? `<p class="hw-tipline">Today the land gives: ${LEAN_SAYS[s.hearth.gives][0].toLowerCase()}.</p>` : ''}
-          ${this.bagGrid({ mark: (b) => (b && itemOf(b.id).burn > 0 && !itemOf(b.id).keepsake ? '' : 'is-faint') })}<p class="hw-tipline">Click to burn one, Shift for ten.</p></section>
+    const burn = g.opened('burn');
+    const fed = asks(s).map((q) => { const got = have(bags, q.id); const full = q.given >= q.want; return `<li class="${full ? 'is-had' : open.includes(q.id) ? '' : 'is-later'}"><button type="button" class="hw-feed" data-find="${q.id}" data-tip="${q.id}" data-k="need-${q.id}" title="Where does it come from?">${icon(q.id, true)}<b>${q.given}<i>/</i>${q.want}</b><span class="hw-trough"><span class="hw-fill" style="--p:${(q.given / q.want).toFixed(3)}"></span></span><span>${esc(itemOf(q.id).name)}${!full && got ? `<em>${got} at hand</em>` : ''}</span></button></li>`; }).join('');
+    const folk = next?.folk ? `<li class="${g.folk >= next.folk ? 'is-had' : ''}"><span class="hw-feed"><i class="hw-soulpic"></i><b>${g.folk}<i>/</i>${next.folk}</b><span class="hw-trough"><span class="hw-fill" style="--p:${Math.min(1, g.folk / next.folk).toFixed(3)}"></span></span><span>Neighbours</span></span></li>` : '';
+    const give = offerable(s, bags);
+    return `<div class="hw-page hw-page--hearth${burn ? '' : ' is-plain'}">${this.head(`Level ${s.hearth.level} of ${HEARTH.length}`, 'The Hearth')}<p class="hw-say">${esc(now.says)}</p>${feast}
+      <div class="hw-cols"><section class="hw-raise">${next ? `<h3 class="g-h">It would like</h3><ul class="hw-feeds">${fed}${folk}</ul><div class="hw-row"><button type="button" class="btn btn--primary" data-do="tend" data-k="tend" data-autofocus${give.length || !why ? '' : ' disabled'}>${why ? 'Give what you have' : 'Let it grow'}</button></div>
+          <h3 class="g-h">Then</h3><ul class="hw-news">${next.news.map(([id, t]) => `<li>${icon(id)}<span>${esc(t)}</span></li>`).join('')}</ul>` : '<h3 class="g-h">It cannot grow any further</h3>'}</section>
+        ${burn ? `<section class="hw-mid"><h3 class="g-h">Burn something for tomorrow</h3>
+          <ul class="hw-leans">${(['growth', 'vein', 'guest', 'wake', 'sky', 'hush'] as const).filter((k) => !s.path || (s.hearth.fed[k] ?? 0) > 0).map((k) => { const v = s.hearth.fed[k] ?? 0; return `<li class="${o.lean === k ? 'is-on' : ''}" data-lean="${k}"><b>${LEAN_SAYS[k][0]}</b><span class="hw-trough"><span class="hw-fill" style="--p:${Math.min(1, v / big).toFixed(3)}"></span></span><em>${v}</em></li>`; }).join('')}</ul>
+          <p class="hw-say">${o.lean ? `${esc(LEAN_SAYS[o.lean][1])} <b>${'◆'.repeat(o.force)}</b>` : 'What burns tonight decides what the land gives tomorrow.'}</p>${s.hearth.gives ? `<p class="hw-tipline">Today the land gives: ${LEAN_SAYS[s.hearth.gives][0].toLowerCase()}.</p>` : ''}
+          ${this.bagGrid({ mark: (b) => (b && itemOf(b.id).burn > 0 && !itemOf(b.id).keepsake ? '' : 'is-faint') })}</section>` : ''}
         <aside class="hw-info" data-info>${this.infoOf(this.tip)}</aside></div></div>`;
   }
   ways(t: Placed): void { this.thing = t; this.open('ways'); }
@@ -501,7 +587,7 @@ export class Panels {
     return `<div class="hw-page hw-page--small hw-page--keepsake">${this.head('One of the lost', f?.back ? p.name : 'It has seen something')}<div class="hw-keepline">${icon(id, true)}<div><p class="hw-card-name">${esc(itemOf(id).name)}</p><p>${esc(k.tells)}</p></div></div><p class="hw-say">${esc(p.says[Math.min(2, f?.back ?? 0) === 0 ? 0 : (f!.back as 1 | 2)]!)}</p>
       <div class="hw-choices"><button type="button" class="btn btn--primary" data-do="giveback" data-k="giveback" data-autofocus>Give it back<span>${(f?.back ?? 0) === 0 ? 'It will remember a little of who it was.' : (f?.back ?? 0) === 1 ? 'One more, and it may stay.' : 'The last of the three.'}</span></button><button type="button" class="btn" data-do="sellit" data-k="sellit">Sell it for ${g.town.keepsakePrice(id)}<span>It will pay whatever you ask. It will not remember.</span></button></div></div>`;
   }
-  private keepId(): string | null { const { g } = this; const who = this.walker?.who; if (!who) return null; for (const b of g.s.me.bag) if (b && itemOf(b.id).keepsake?.of === who) return b.id; return shown(g.w).find((q) => q.it.keepsake?.of === who)?.it.id ?? null; }
+  private keepId(): string | null { const who = this.walker?.who; return who ? this.g.town.theirs(who)[0] ?? null : null; }
 
   ribbon(t: Placed): void { this.thing = t; this.open('ribbon'); }
   private ribbonHtml(): string {
@@ -528,19 +614,23 @@ export class Panels {
   private pauseHtml(): string {
     const { s } = this.g;
     return `<div class="g-pause" data-pause-view="main" data-nav="menu">${this.head(`${s.name} · day ${s.day} · ${MODES[s.mode].name}`, 'Paused')}${menuList('Pause menu', 'data-menu', [
-      { id: 'resume', label: 'Resume', sign: 'sword' }, { id: 'book', label: 'Book', sign: 'star' }, { id: 'settings', label: 'Settings', sign: 'gear' }, { id: 'help', label: 'Controls', sign: 'cross' }, { id: 'export', label: 'Keep a copy in a file', sign: 'flag' },
-      { id: 'leave', label: 'Save and leave', sign: 'gate', grave: true }, ...(desktop ? [{ id: 'quit', label: 'Save and quit to desktop', sign: 'moon', grave: true } as const] : [])], 'resume')}<p class="g-faint">Seed ${esc(s.seedText)}. Saved each minute, at every dawn and when you leave.</p></div>`;
+      { id: 'resume', label: 'Resume', sign: 'sword' }, ...(this.g.fetches ? [{ id: 'fetch', label: 'Back to the fire', sign: 'star' } as const] : []), { id: 'settings', label: 'Settings', sign: 'gear' }, { id: 'help', label: 'Controls', sign: 'cross' },
+      { id: 'leave', label: 'Save and leave', sign: 'gate', grave: true }, ...(desktop ? [{ id: 'quit', label: 'Save and quit to desktop', sign: 'moon', grave: true } as const] : [])], 'resume')}<p class="g-faint">It saves by itself. Seed ${esc(s.seedText)}.</p></div>`;
   }
   help(): void { this.open('help'); }
   private helpHtml(): string {
     const row = (a: string, b: string) => `<li><span>${hintLine(a)}</span><b>${esc(b)}</b></li>`;
+    const { g } = this;
+    const pad = g.input.usingPad;
+    const touch = !pad && g.ui.isTouch;
+    const win = ([['bag', 'I', 'Bag'], ['make', 'T', 'Make things'], ['build', 'B', 'Build'], ['map', 'M', 'Map'], ['book', 'G', 'Book']] as const).filter(([p]) => g.opened(p));
     return `<div class="hw-page hw-page--help">${this.head(this.g.s.name, 'Controls')}<div class="hw-helps">
-      <section><h3 class="g-h">Going about</h3><ul>${row('A / D', 'Walk')}${row('Space', 'Jump; again in the water to swim up')}${row('W / S', 'Climb a ladder, drop through a walkway')}${row('Shift', 'Dash')}${row('E', 'Use whatever is nearest')}${row('1 / 2 / 3', 'What is in your hand; so does the wheel')}</ul></section>
-      <section><h3 class="g-h">With the mouse</h3><ul>${row('Left button', 'Dig, build, eat, throw or strike with what you hold')}${row('Right button', 'Use what you point at, or strike with your arm')}${row('Middle button', 'Take the same into your hand')}</ul><p class="hw-tipline">Without a mouse, F does what the left button does and J strikes. The hand finds the nearest sensible place in front of you; hold W or S to aim up or down.</p></section>
-      <section><h3 class="g-h">Books and windows</h3><ul>${row('I', 'Bag')}${row('O', 'Make things')}${row('B', 'Building book')}${row('M', 'Map')}${row('G', 'Aims, rooms, neighbours')}${row('Esc', 'Pause, or leave building')}</ul><p class="hw-tipline">Click what a recipe asks for to see where it comes from. Keep a recipe in sight, and what it still lacks stands at the edge of the glass while you gather.</p></section>
-      <section><h3 class="g-h">While building</h3><ul>${row('R', 'Turn it round')}${row('Q', 'Drag out a whole area')}${row('Right button', 'Take one down')}</ul><p class="hw-tipline">Set a finer piece on a plainer one of its kind and they change places. A chest keeps what is in it, a bed keeps its sleeper.</p></section>
-      <section><h3 class="g-h">On a pad</h3><ul>${row('LT', 'Use what you hold')}${row('X', 'Strike')}${row('Y', 'Use whatever is near')}${row('LB / RB', 'Change what you hold')}</ul><p class="hw-tipline">The right stick reaches further than your feet.</p></section>
-      <section><h3 class="g-h">On a touch screen</h3><p class="hw-tipline">Tap or hold on the land to use what is in your hand there. Tap a chest, a door or a neighbour to use it.</p></section></div><div class="hw-row"><button type="button" class="btn btn--sm" data-do="back" data-autofocus>Back</button></div></div>`;
+      ${pad || touch ? '' : `<section><h3 class="g-h">All you need</h3><ul>${row('A / D', 'Walk')}${row('Space', 'Jump')}${row('Left button', 'Chop, dig, build, eat and strike')}${row('E', 'Use whatever is nearest')}${row('1 / 2 / 3', 'Change what you hold, or turn the wheel')}</ul></section>
+      <section><h3 class="g-h">Also good to know</h3><ul>${row('Shift', 'Dash')}${row('W / S', 'Climb a ladder, drop through a walkway')}${row('Right button', 'Use what you point at, or strike')}${row('Middle button', 'Take the same into your hand')}</ul><p class="hw-tipline">Without a mouse, F does what the left button does and J strikes; hold W or S to aim up or down.</p></section>
+      <section><h3 class="g-h">Windows</h3><ul>${win.map(([, k, n]) => row(k, n)).join('')}${row('Esc', 'Pause')}</ul></section>`}
+      ${g.opened('build') && !pad && !touch ? `<section><h3 class="g-h">While building</h3><ul>${row('R', 'Turn it round')}${row('Q', 'Drag out a whole area')}${row('Right button', 'Take one down')}</ul><p class="hw-tipline">Set a finer piece on a plainer one of its kind and they change places. A chest keeps what is in it, a bed keeps its sleeper.</p></section>` : ''}
+      ${pad ? `<section><h3 class="g-h">On a pad</h3><ul>${row('A', 'Jump')}${row('LT', 'Use what you hold')}${row('X', 'Strike')}${row('Y', 'Use whatever is near')}${row('LB / RB', 'Change what you hold')}</ul><p class="hw-tipline">The right stick reaches further than your feet.</p></section>` : ''}
+      ${touch ? `<section><h3 class="g-h">On a touch screen</h3><p class="hw-tipline">Tap or hold on the land to use what is in your hand there. Tap a chest, a door or a neighbour to use it.</p></section>` : ''}</div><div class="hw-row"><button type="button" class="btn btn--sm" data-do="back" data-autofocus>Back</button></div></div>`;
   }
   map(): void { this.open('map'); }
   book(tab: BookTab = 'aims'): void { this.bookTab = tab; this.open('book'); }
@@ -628,14 +718,14 @@ export class Panels {
     let q: HTMLElement | null;
     if (performance.now() - this.swallow < 60) return;
     if ((q = on('menu'))) { this.menu(q.dataset.menu!); return; }
-    if ((q = on('page'))) { const p = q.dataset.page as Page; if (p === 'craft') this.stationOnly = null; this.page = p; this.pick(null); g.sfx('turn'); this.write(true); return; }
+    if ((q = on('page'))) { const p = q.dataset.page as Page; if (p === 'craft') { this.stationOnly = null; this.group = 'you'; } this.page = p; this.pick(null); g.sfx('turn'); this.write(true); return; }
     if ((q = on('group'))) { this.group = q.dataset.group!; g.sfx('move'); this.write(); return; }
     if ((q = on('build'))) { this.buildTab = q.dataset.build!; g.sfx('move'); this.write(); return; }
     if ((q = on('booktab'))) { this.bookTab = q.dataset.booktab as BookTab; g.sfx('move'); this.write(); return; }
     if ((q = on('recipe'))) { if (this.choice === q.dataset.recipe && e.detail > 1) this.doMake(1); else { this.choice = q.dataset.recipe!; this.look = ''; g.sfx('move'); this.write(); } return; }
     if ((q = on('find') ?? on('into'))) { this.seek((q.dataset.find ?? q.dataset.into)!); return; }
     if ((q = on('make'))) { this.doMake(Number(q.dataset.make)); return; }
-    if ((q = on('buildit'))) { const id = q.dataset.buildit!; g.ui.closePanel(); g.setBuild({ mode: 'place', item: id, field: g.hands.build?.field ?? false, drag: null, paste: null }); return; }
+    if ((q = on('buildit'))) { const id = q.dataset.buildit!; if (itemOf(id).kit) { this.kit(id); return; } g.ui.closePanel(); g.setBuild({ mode: 'place', item: id, field: g.hands.build?.field ?? false, drag: null, paste: null }); return; }
     if ((q = on('planoff'))) { s.blueprints.splice(Number(q.dataset.planoff), 1); g.sfx('fire'); this.write(); return; }
     if ((q = on('plan'))) { const p = s.blueprints[Number(q.dataset.plan)]!; g.ui.closePanel(); g.setBuild({ mode: 'paste', item: null, field: false, drag: null, paste: p }); return; }
     if ((q = on('price'))) { const [id, i, d] = q.dataset.price!.split(':').map(Number); const h = g.w.things.get(id!); const b = h?.bag?.[i!]; if (!h || !b) return; const it = itemOf(b.id); const [a, z] = priceSpan(it); const was = Number(h.d?.[`p${i}`] ?? it.worth); settleShelf(s, h); ask(s, g.w, it.id, Math.max(a, Math.min(z, was + d! * (e.shiftKey ? 4 : 1)))); g.sfx('notch'); this.write(); return; }
@@ -645,7 +735,8 @@ export class Panels {
     if ((q = on('land'))) { this.ride(q.dataset.land!); return; }
     if ((q = on('ribbon'))) { const t = this.thing!; const k = q.dataset.ribbon!; const now = t.d?.ribbon ? String(t.d.ribbon) : null; if (k === 'other') g.mech.tie(t, now, !t.d?.other); else if (k === 'none') g.mech.tie(t, null); else { g.mech.tie(t, k, !!t.d?.other); g.first('ribbon'); } g.sfx('notch'); g.changed(); this.write(); return; }
     if ((q = on('machine'))) { const r = RECIPES[Number(q.dataset.machine)]!; const m = this.thing!; (m.d ??= {}).makes = r.out; m.d.off = false; g.sfx('bolt'); g.changed(); this.write(); return; }
-    if ((q = on('at'))) { this.slot(q.dataset.at!, e.shiftKey); return; }
+    // At a chest or a shelf one click carries a heap across; what is dragged goes where it is let go.
+    if ((q = on('at'))) { if ((this.page === 'chest' || this.page === 'shelf') && !this.picked && !e.shiftKey) this.quick(q.dataset.at!); else this.slot(q.dataset.at!, e.shiftKey); return; }
     if ((q = on('do'))) this.act(q.dataset.do!, q.dataset.id ?? '');
   }
   private slot(at: string, all: boolean): void {
@@ -685,6 +776,10 @@ export class Panels {
       case 'fav': { const i = s.favourites.indexOf(id); if (i >= 0) s.favourites.splice(i, 1); else s.favourites.push(id); g.sfx('notch'); this.write(); return; }
       case 'onlynow': this.onlyNow = !this.onlyNow; g.sfx('notch'); this.write(); return;
       case 'anystation': this.stationOnly = null; g.sfx('notch'); this.write(); return;
+      case 'buildit': this.toHand(); return;
+      case 'morebuild': s.told.push('more:build'); g.sfx('move'); this.write(); return;
+      case 'way': s.guide = !s.guide; g.sfx('notch'); this.write(); return;
+      case 'tend': { const h = g.w.things.get(s.hearth.thing); g.ui.closePanel(); if (h) g.tend(h); return; }
       case 'raze': g.ui.closePanel(); g.setBuild({ mode: 'raze', item: null, field: false, drag: null, paste: null }); return;
       case 'newplan': g.ui.closePanel(); g.setBuild({ mode: 'copy', item: null, field: true, drag: null, paste: null }); return;
       case 'lamp': s.stall.open = !s.stall.open; g.sfx(s.stall.open ? 'kindle' : 'ash'); g.music(); this.write(); return;
@@ -719,23 +814,6 @@ export class Panels {
         this.after();
         return;
       }
-      case 'raise': {
-        const folk = Object.values(s.folk).filter((f) => f.home).length;
-        const no = raise(s, g.bags(), folk, true);
-        if (no) { g.sfx('deny'); return; }
-        g.ui.closePanel();
-        g.read();
-        const h = g.hearthAt()!;
-        g.sfx('levelup');
-        g.feel.shake(0.6);
-        for (let i = 0; i < 4; i++) g.burst(h.x, h.y - i * 10, 26, ['#ffe9a8', '#ffb45e', '#ff8a34', '#ffffff'], 90 + i * 40, 70);
-        const now = HEARTH[s.hearth.level - 1]!;
-        g.ui.showTitle(`A Hearth of ${s.hearth.level}`, now.opens, now.says, undefined, 'triumph');
-        g.first(`level:${s.hearth.level}`);
-        g.goals();
-        void g.save();
-        return;
-      }
       case 'giveback': { const k = this.keepId(); const w = this.walker!; g.ui.closePanel(); if (k) g.town.give(w, k); return; }
       case 'sellit': { const k = this.keepId(); const w = this.walker!; g.ui.closePanel(); if (k) g.town.sellTo(w, k); return; }
       case 'machineoff': (t!.d ??= {}).off = true; delete t!.d!.makes; g.sfx('notch'); this.write(); return;
@@ -746,13 +824,14 @@ export class Panels {
   private menu(id: string): void {
     const { g } = this;
     if (id === 'resume') g.ui.closePanel();
+    else if (id === 'fetch') { g.ui.closePanel(); g.goHome(); g.guide.fresh(); }
     else if (id === 'book') this.book();
-    else if (id === 'settings' || id === 'help') { this.page = id; g.sfx('select'); this.write(true); } else if (id === 'export') { void g.save().then(() => exportWorld(g.w, g.s)); g.ui.closePanel(); g.note('folded-map', 'A copy of this world is in your downloads.'); } else if (id === 'leave') { g.ui.closePanel(); void g.leave(); } else if (id === 'quit') { g.ui.closePanel(); void g.leave(true); }
+    else if (id === 'settings' || id === 'help') { this.page = id; g.sfx('select'); this.write(true); } else if (id === 'leave') { g.ui.closePanel(); void g.leave(); } else if (id === 'quit') { g.ui.closePanel(); void g.leave(true); }
   }
 
   // ── Keys and pad ───────────────────────────────────────────────────────────
   /** The key of an open page shuts it, that of another turns to it. */
-  private swap(to: Page): boolean { if (!MAIN.some((m) => m[0] === this.page) && this.page !== 'chest' && this.page !== 'shelf') return false; if (this.page === to || this.page === 'chest' || this.page === 'shelf') this.g.ui.closePanel(); else { if (to === 'craft') this.stationOnly = null; this.pick(null); this.page = to; this.write(true); this.g.sfx('turn'); } return true; }
+  private swap(to: Page): boolean { if (!MAIN.some((m) => m[0] === this.page) && this.page !== 'chest' && this.page !== 'shelf') return false; if (this.page === to || this.page === 'chest' || this.page === 'shelf') this.g.ui.closePanel(); else { unlock(this.g.s, PART[to]!); if (to === 'craft') { this.stationOnly = null; this.group = 'you'; } this.pick(null); this.page = to; this.write(true); this.g.sfx('turn'); } return true; }
   /** The keys that open and shut windows, whatever they are bound to. */
   meta(a: Action): void { if (a === 'back') this.back(); else if (a === 'bag') this.swap('bag'); else if (a === 'map') this.swap('map'); else if (a === 'tree') this.swap('build'); }
   /** True when the key was the page's own. */
@@ -760,7 +839,7 @@ export class Panels {
     const el = e.target as HTMLElement;
     const typing = el instanceof HTMLInputElement && el.type !== 'range';
     if (!typing && !e.ctrlKey && !e.metaKey) {
-      const to = ({ KeyO: 'craft', KeyB: 'build', KeyG: 'book' } as Record<string, Page>)[e.code];
+      const to = ({ KeyT: 'craft', KeyO: 'craft', KeyB: 'build', KeyG: 'book' } as Record<string, Page>)[e.code];
       if (to && !e.repeat) return this.swap(to);
       const n = e.code === 'Digit0' ? 9 : /^Digit[1-9]$/.test(e.code) ? Number(e.code.slice(5)) - 1 : -1;
       if (n >= 0 && this.page === 'bag') { const at = (document.querySelector('.hw-slot:hover') as HTMLElement | null)?.dataset.at ?? (document.activeElement as HTMLElement | null)?.dataset.at; if (at?.startsWith('bag:')) { this.move(at, `bag:${n}`); this.g.sfx('notch'); this.after(); return true; } }
@@ -776,7 +855,7 @@ export class Panels {
   private toward(x: number, y: number): void { const frame = this.body?.closest<HTMLElement>('.g-panel-frame'); if (frame) toward(frame, x, y, this.body); }
   padKey(f: PadFrame): boolean {
     if (this.page === 'pause' || this.page === 'settings') return false;
-    if ((f.pressed.has('lb') || f.pressed.has('rb')) && MAIN.some((m) => m[0] === this.page)) { const i = MAIN.findIndex((m) => m[0] === this.page); this.page = MAIN[(i + (f.pressed.has('rb') ? 1 : -1) + MAIN.length) % MAIN.length]![0]; this.write(true); this.g.sfx('turn'); return true; }
+    if ((f.pressed.has('lb') || f.pressed.has('rb')) && MAIN.some((m) => m[0] === this.page)) { const all = this.mains(); const i = all.findIndex((m) => m[0] === this.page); this.page = all[(i + (f.pressed.has('rb') ? 1 : -1) + all.length) % all.length]![0]; this.write(true); this.g.sfx('turn'); return true; }
     const now = document.activeElement as HTMLElement | null;
     if (f.pressed.has('y') || f.pressed.has('x')) { const at = now?.dataset?.at; if (at) this.quick(at); return true; }
     if (f.nav) { const [x, y] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[f.nav] as [number, number]; if (this.page === 'map' && now?.dataset?.k === 'map') this.mapPage?.nudge(x, y); else this.toward(x, y); return true; }
@@ -786,9 +865,3 @@ export class Panels {
   }
 }
 const pctOf = (n: number): string => `${n >= 0 ? '+' : '−'}${Math.abs(Math.round(n * 100))}%`;
-function roomLines(g: HearthGame): string {
-  const list = g.rooms.filter((q) => q.kind);
-  return list.map((q) => bookRoom(g, q.kind!, q.grade, q.comfort)).join('');
-}
-import { roomKind, roomSays, GRADE_NAMES } from '../data/rooms.ts';
-function bookRoom(g: HearthGame, kind: string, grade: number, comfort: number): string { void g; const k = roomKind(kind); return `<li><b>${esc(k.name)}</b><em>${GRADE_NAMES[grade]}, comfort ${comfort}</em><span>${esc(roomSays(k, grade))}</span></li>`; }
