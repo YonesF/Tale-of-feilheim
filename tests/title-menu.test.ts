@@ -18,7 +18,7 @@ test('each course has solid stone under its words and looks different idle, chos
   }
   const sheet = menuStones();
   assert.equal(sheet.w, STONE.w * 3);
-  assert.equal(sheet.h, STONE.main + STONE.item * 6);
+  assert.equal(sheet.h, STONE.main + STONE.item * 7);
   assert.ok(capital().w > STONE.w && plinth().w > capital().w && lineCourse().h === STONE.line);
 });
 
