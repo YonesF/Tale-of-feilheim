@@ -12,6 +12,7 @@ import { reducedMotion } from '../../scripts/settings.ts';
 import { sfx } from '../../scripts/sound.ts';
 import { drawLook, recolouredSheet } from './look.ts';
 import { ALTAR, HERO_AT, altarPixels, classSkill, creatorNote, renderCreator } from './creator-view.ts';
+import { voiceMenus } from './feel.ts';
 import { focusables, moveFocus, stepControl, wireWidgets, type WidgetChange } from './widgets.ts';
 
 export interface CreatorOptions {
@@ -141,6 +142,7 @@ export async function createCharacter(host: HTMLElement, opts: CreatorOptions): 
     applyAppearance(restore);
   }, { signal });
 
+  voiceMenus(root, signal);
   wireWidgets(root, signal, from => from === nameField ? null : root);
   root.addEventListener('g-change', (event) => {
     const { name, value } = (event as CustomEvent<WidgetChange>).detail;
@@ -152,7 +154,6 @@ export async function createCharacter(host: HTMLElement, opts: CreatorOptions): 
       look.helm = false;
     } else if (name === 'cape' && owned.has(String(value))) look.cape = String(value);
     else return;
-    sfx('select');
     refresh();
   }, { signal });
   root.querySelector('[data-creator-back]')!.addEventListener('click', () => finish(false), { signal });
