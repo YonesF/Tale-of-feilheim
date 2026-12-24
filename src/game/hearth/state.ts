@@ -7,6 +7,8 @@ import type { Lean } from './data/items.ts';
 import type { Slot } from './world.ts';
 
 export const SAVE_VERSION = 1;
+/** So many of the last things said are kept. */
+export const LATELY = 40;
 export type WornSlot = 'weapon' | 'offhand' | 'helm' | 'cuirass' | 'greaves' | 'charm1' | 'charm2' | 'charm3';
 export const WORN: readonly WornSlot[] = ['weapon', 'offhand', 'helm', 'cuirass', 'greaves', 'charm1', 'charm2', 'charm3'];
 export interface BoonLeft { readonly id: string; left: number }
@@ -45,7 +47,13 @@ export interface Realm {
   /** Every item ever held, and what plans have taught. */
   known: string[];
   plans: string[];
-  hearth: { thing: number; level: number; fed: Partial<Record<Lean, number>>; /** What the land remembers since the last dawn, and how strongly. */ gives: Lean | null; force: number; offered: number };
+  hearth: { thing: number; level: number; fed: Partial<Record<Lean, number>>; /** What the land remembers since the last dawn, and how strongly. */ gives: Lean | null; force: number; offered: number; /** What has been put in towards its next size. */ given: Record<string, number>; /** Its light never reaches less far than this: worlds from before it was fed bit by bit keep what they had. */ least: number };
+  /** 1 where the first hours open up one thing after another; 0 in worlds that began with everything open. */
+  path: 0 | 1;
+  /** Whether the spark shows the way. */
+  guide: boolean;
+  /** What has been said of late, for whoever looked away: the day, a picture, the words. */
+  lately: [number, string, string][];
   folk: Record<string, Folk>;
   stall: { open: boolean; wants: string[]; glut: string; sold: number; took: number; best: number; /** What went last night: [item, price]. */ log: [string, number][]; hints: Record<string, number>; /** What was last asked for a thing, whichever shelf it stood on. */ asks: Record<string, number>; /** Whether somebody fills the shelves again before dusk. */ keep: boolean; /** How well it is spoken of. */ name: number };
   notes: Note[];
@@ -84,17 +92,14 @@ export interface Realm {
 export interface Blueprint { name: string; w: number; h: number; tiles: number[]; walls: number[]; things: { k: string; x: number; y: number; flip: boolean }[] }
 
 export function freshRealm(id: string, name: string, seed: number, seedText: string, mode: Mode, now: number, gen: number): Realm {
+  // One thing, and one thing to do with it. The fire gives the rest when there is a use for it.
   const bag: Slot[] = Array.from({ length: PLAYER.bag }, () => null);
-  bag[0] = { id: 'timber-axe', n: 1 };
-  bag[1] = { id: 'timber-pick', n: 1 };
-  bag[2] = { id: 'hearth', n: 1 };
-  bag[3] = { id: 'timber-torch', n: 12 };
-  bag[4] = { id: 'bread', n: 3 };
+  bag[0] = { id: 'hearth', n: 1 };
   return {
     v: SAVE_VERSION, gen, id, name, seed, seedText, mode, made: now, saved: now, played: 0, day: 1, time: DAY.long * DAY.morning, roll: seed >>> 0,
     me: { x: 0, y: 0, hp: PLAYER.hearts, ember: EMBER.full, hearts: 0, bag, hot: 0, worn: { weapon: 'timber-sword', offhand: null, helm: null, cuirass: null, greaves: null, charm1: null, charm2: null, charm3: null }, food: null, drink: null, draughts: [], rest: 0, extra: 0 },
-    glints: 0, known: ['timber-axe', 'timber-pick', 'timber-sword', 'hearth', 'timber-torch', 'bread'], plans: [],
-    hearth: { thing: 0, level: 1, fed: {}, gives: null, force: 0, offered: 0 },
+    glints: 0, known: ['timber-sword', 'hearth'], plans: [],
+    hearth: { thing: 0, level: 1, fed: {}, gives: null, force: 0, offered: 0, given: {}, least: 0 }, path: 1, guide: true, lately: [],
     folk: {}, stall: { open: false, wants: [], glut: '', sold: 0, took: 0, best: 0, log: [], hints: {}, asks: {}, keep: false, name: 0 }, notes: [], fetch: [], paid: false, happened: {}, feast: 0, cheer: 0, ribbons: {}, herd: [], nights: [], guest: 0,
     tide: { next: 5, beaten: 0 }, star: { day: 0, c: 0 }, weather: 'clear', bells: [], keepers: [], done: [], sites: 0, pins: [], blueprints: [], favourites: [], wish: [], tally: {}, land: '', whole: false, told: [],
   };
