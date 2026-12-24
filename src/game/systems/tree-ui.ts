@@ -8,6 +8,7 @@ import { canLearn, canRefund, isOwnRoot, isSlottable, ownedIn, rankOf, slot2Skil
 import { skillHit, swingDamage, type Mods } from './mods.ts';
 import type { SaveTree } from './save.ts';
 import type { PromptDevice } from './prompts.ts';
+import { signIcon } from './signs.ts';
 
 const ATLAS_W = 512;
 
@@ -235,7 +236,7 @@ export function infoHtml(s: TreeScreen, id: string | null, view: TreeView): stri
 /** The head's chip for one slot: its skill's icon, the slot's number and the short name (slot 2 may be empty). */
 function slotChip(id: string | null, n: number): string {
   if (!id) return `<span class="g-tree-chip is-empty" title="Slot ${n}"><b>${n}</b> —</span>`;
-  return `<span class="g-tree-chip" title="Slot ${n}">${spr(`skill.${id}`, 2)}<b>${n}</b> ${esc(actionInfo(id as Parameters<typeof actionInfo>[0]).short)}</span>`;
+  return `<span class="g-tree-chip" title="Slot ${n}">${signIcon(`skill.${id}`, true)}<b>${n}</b> ${esc(actionInfo(id as Parameters<typeof actionInfo>[0]).short)}</span>`;
 }
 
 /** One class, one hand. Existing mixed builds keep their saved stats and slots. */
@@ -266,7 +267,7 @@ export function renderTree(s: TreeScreen, view: TreeView): string {
     ${ruleDivider(branch, 'bot')}
     <div class="g-tree-foot">
       <span class="g-tree-keys${view.note?' is-note':''}" data-tree-note role="status">${esc(view.note || hint)}</span>
-      ${s.atShrine ? `<span class="g-deck-souls">${spr('prop.soul.1',1)}${TREE_TEXT.souls(s.souls)}</span>` : ''}
+      ${s.atShrine ? `<span class="g-deck-souls">${signIcon('rite.soul', true)}${TREE_TEXT.souls(s.souls)}</span>` : ''}
       <button type="button" class="btn btn--sm${view.armed && canRespec?' btn--ember':''}" data-respec${canRespec?'':' aria-disabled="true"'}${view.armed && canRespec?' data-autofocus':''}>${esc(s.atShrine?respecLabel:TREE_TEXT.respecAway)}</button>
       <button type="button" class="btn btn--primary btn--sm" data-tree-close>${TREE_TEXT.close}</button>
     </div>
