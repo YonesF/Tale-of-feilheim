@@ -135,8 +135,8 @@ export function powers(rooms: readonly Room[]): Record<string, number> {
   return all;
 }
 export const natureSays = (id: string): string => MATERIALS[id as MaterialId].nature;
-/** A free bed in a closed room that somebody would like, for a person who asks. */
-export function bedFor(w: World, rooms: readonly Room[], folk: Readonly<Record<string, Folk>>, wants: string): number {
+/** A free bed in a closed room for a person who asks. The first is glad of any; whoever comes later would like something they are fond of beside it. */
+export function bedFor(w: World, rooms: readonly Room[], folk: Readonly<Record<string, Folk>>, wants: string, any = false): number {
   const taken = new Set(Object.values(folk).filter((f) => f.home).map((f) => f.bed));
   let plain = 0;
   for (const q of rooms) for (const id of q.things) {
@@ -146,5 +146,5 @@ export function bedFor(w: World, rooms: readonly Room[], folk: Readonly<Record<s
     if (fits) return id;
     plain ||= id;
   }
-  return 0;
+  return any || !taken.size ? plain : 0;
 }
