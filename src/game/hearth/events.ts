@@ -36,6 +36,7 @@ export class Events {
     const p = g.placeOf(Math.floor(g.me.cx / 16), Math.floor(g.me.foot / 16));
     const where = p.deep ? 'deep' : g.home ? 'home' : 'land';
     if (h.where !== where && !(h.where === 'land' && where === 'home')) return false;
+    if (!g.opened('happen') || (h.id === 'letter' && !g.opened('letters'))) return false;
     if (s.hearth.level < h.level || s.day - (s.happened[h.id] ?? -99) < h.rest) return false;
     if (h.weather && s.weather !== h.weather) return false;
     const q = g.hour;
