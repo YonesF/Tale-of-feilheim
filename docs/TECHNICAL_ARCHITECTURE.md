@@ -36,15 +36,19 @@ src/game/
 src/scripts/             settings.ts (SettingsV1), display.ts (resolution frame, fullscreen), sound.ts (volume buses), music/ (score.ts, instruments.ts, player.ts, songs/: the themes, T-089), achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
 src/lib/url.ts           base-URL helpers, PORTFOLIO_URL
-src/styles/              tokens.css, fonts.css (+ fonts/*.woff2), base.css, creator.css, opening.css (T-082)
+src/styles/              tokens.css, kit.css (the interface's parts, T-174), fonts.css (+ fonts/*.woff2), base.css, creator.css, opening.css (T-082)
 src/film/                the opening film (T-082): opening.webm (VP9 + Opus, 24,774,383 bytes), opening.mp4 (H.264 + AAC, 41,713,809 bytes), opening-poster.jpg (149,544 bytes), opening.en.vtt (1,570 bytes); hashed into dist/bundle/ (the captions into the script)
-src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas.ts, hero-look.ts, ui-icons.ts, item-icons.ts (T-065), scenery.ts (T-170), road-foes.ts (T-172), arms.ts (T-173)
+src/generated/           written by build-art: art.ts, atlas.ts, aurelheim-atlas.ts, hero-look.ts, ui-icons.ts, item-icons.ts (T-065), scenery.ts (T-170), road-foes.ts (T-172), arms.ts (T-173), kit.css + kit/*.png (T-174), signs.ts (T-175)
 scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, perf.ts, art/* (painters, palettes; art/icons/* the item icons, T-065; art/scenery/* the carved world, T-170), lib/* (figure: the sculptor of characters, T-172; heat: the brush of the effects, pack: cells onto a sheet, T-173; pixmap, PNG, CDP)
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
 public/licenses/         the fonts' licence texts and README.txt, copied into every build
 tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, aurelheim-art.test.ts, aurelheim-scenes.test.ts, balance.test.ts, barks.test.ts, catalogue.test.ts, combat.test.ts, creator.test.ts, edits.test.ts, foe-registry.test.ts, gamepad.test.ts, item-icons.test.ts, licenses.test.ts, looks.test.ts, oneway.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, title.test.ts, wardrobe.test.ts, skills.test.ts, traps.test.ts, balance-baseline.json
 ```
+
+Added by T-176: `src/game/hearth/` (the sandbox worlds, a game class of its own loaded on demand; its parts are listed in
+[its feature document](features/T-176-the-hearthwild.md#architecture)), `scripts/art/hearth/` (its painters, run at the end of `npm run art`),
+`src/generated/hearth.ts` and `public/art/hearth-*.png`. `src/scripts/sound.ts` gained `ambienceGraph()`, which only the sandbox's soundscape uses.
 
 Added by T-085 to T-111:
 
@@ -526,9 +530,9 @@ interface SaveV1 {                     // src/game/systems/save.ts
 - **Its second pass (T-173):** `scripts/art/arms.ts` and `hazards.ts` paint what the bosses throw and call up onto
   `public/art/arms.png`; `world/arts-art.ts` lays it, `world/beam.ts` draws every beam, `world/warning.ts` every warning,
   and `combat/keys.ts` chooses the drawings between two poses ([feature doc](features/T-173-the-living-second-pass.md)).
-- **The item icons (T-065):** `itemSheet(CATALOGUE)` (`scripts/art/icons/index.ts`) paints every catalogue item at
-  its index into `public/art/item-icons.png`, 32 columns of 16 × 16 cells, an indexed PNG. `ITEM_ICONS` holds its
-  URL, size, `cell`, `cols`, `count` and `catalogue`, a hash of the ids and templates it was painted for, which
+- **The item icons (T-065, T-175):** `itemSheet(CATALOGUE, size)` (`scripts/art/icons/index.ts`) paints every catalogue
+  item at its index into three sheets of 32 columns, at 24, 48 and 16 cells, each an indexed PNG. `ITEM_ICONS` holds their
+  URLs and sizes, `cell`, `cols`, `count` and `catalogue`, a hash of the ids and templates it was painted for, which
   `tests/item-icons.test.ts` checks against the catalogue.
 - The output is deterministic: the same code produces the same bytes.
 - Vite's `base: './'` keeps every URL relative, so `dist/` runs from any folder or host path.
