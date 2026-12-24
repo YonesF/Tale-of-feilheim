@@ -54,7 +54,7 @@ export function renderNewGame(state: TitleState): string {
   </div><div class="g-actions"><button type="button" class="btn btn--sm" data-title-back data-autofocus>Keep my journey</button><button type="button" class="btn btn--sm btn--primary" data-title-confirm>Start anew</button></div>`;
 }
 
-/** The fonts the game ships, all made by others (public/licenses/README.txt, ASSET_MANAGEMENT.md). */
+/** The fonts by others the game ships; Oathstone is its own and needs no credit (public/licenses/README.txt, ASSET_MANAGEMENT.md). */
 export const FONT_CREDITS = [
   { name: 'Jersey 10', by: 'The Soft Type Project Authors', licence: 'SIL Open Font License 1.1' },
   { name: 'Alegreya Sans', by: 'The Alegreya Sans Project Authors', licence: 'SIL Open Font License 1.1' },
