@@ -1,20 +1,22 @@
 /* The roll of the Ossuary */
 .gl-gong, .gl-book { font: 500 16px/1.2 var(--font-pixel); color: #eee0c7; --ink:#ebc27f; }
 .gl-gong, .gl-book header {
-  display:flex; align-items:center; gap:16px; padding:12px 16px;
-  border:1px solid #876240; box-shadow:inset 0 0 0 3px #100f16,inset 0 0 0 4px #48332c;
-  background:linear-gradient(110deg,#40212a,#191621 48%,#251b23);
+  display:flex; align-items:center; gap:calc(8*var(--kc)); padding:calc(5*var(--kc)) calc(8*var(--kc));
+  border:0 solid transparent; border-image:var(--kit-well) 8 fill / calc(8*var(--kc)) / 0 stretch; image-rendering:pixelated;
+  background:linear-gradient(100deg,#5a1f2c66,transparent 60%);
 }
-.gl-gong { width:100%; text-align:left; margin-top:14px; cursor:pointer; }
+.gl-gong { width:100%; text-align:left; margin-top:calc(5*var(--kc)); cursor:pointer; }
+.gl-gong { border-image:var(--kit-row-idle) 8 22 fill / calc(8*var(--kc)) calc(22*var(--kc)) / 0 stretch; }
+.gl-gong:hover { border-image-source:var(--kit-row-lit); }
+.gl-gong:active { border-image-source:var(--kit-row-on); }
 .gl-gong span:last-child, .gl-worn { margin-left:auto; text-align:right; color:#ffcf7e; }
 .gl-gong b, .gl-worn strong { display:block; color:var(--ink); }
-.gl-crest { width:54px; flex:none; filter:drop-shadow(0 3px #100c11); }
-.gl-gong:hover, .gl-gong:focus-visible { outline:2px solid #ffcb83; }
+.gl-crest { width:calc(36*var(--kc)); height:calc(36*var(--kc)); margin-block:calc(-2*var(--kc)); flex:none; background:center / 100% 100% no-repeat; image-rendering:pixelated; }
+.gl-gong:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
 .gl-book { display:grid; gap:10px; min-width:0; }
-.gl-book header { padding-right:50px; }
-.gl-book h2 { font:400 27px/1.1 var(--font-display); color:#ffe3ac; margin:2px 0; }
+.gl-book h2 { font:400 calc(12*var(--kc))/1.1 var(--font-display); color:#ffe3ac; margin:2px 0; }
 .gl-book small { display:block; font:400 14px/1.2 var(--font-pixel); color:#c9bfc1; }
-.gl-worn strong { font:400 21px/1.15 var(--font-display); }
+.gl-worn strong { font:400 calc(8*var(--kc))/1.15 var(--font-display); }
 .gl-track { display:flex; gap:2px; margin:6px 0; }
 .gl-track i { height:6px; background:#443540; flex:1; }
 .gl-track i:nth-child(5n) { margin-right:3px; }
@@ -24,37 +26,34 @@
 .gl-2 { --ink:#82c7ff; }
 .gl-3 { --ink:#d1a0ff; }
 .gl-4 { --ink:#ffc25b; }
-.gl-book nav { display:grid; grid-template-columns:repeat(6,1fr); gap:5px; }
-.gl-book nav button, .gl-row {
-  font:inherit; color:var(--ink); padding:7px 4px; background:#191822;
-  border:1px solid #3c3541; box-shadow:inset 0 -2px #090910;
-}
+.gl-book nav { display:grid; grid-template-columns:repeat(6,1fr); gap:var(--kc); }
+.gl-book nav button, .gl-row { font:inherit; color:var(--ink); image-rendering:pixelated; border:0 solid transparent; background:none; }
 .gl-book button { cursor:pointer; }
-.gl-book nav button { border-top:2px solid var(--ink); }
-.gl-book nav button[aria-pressed=true], .gl-row[aria-pressed=true] {
-  border-color:var(--ink); background:linear-gradient(115deg,color-mix(in srgb,var(--ink) 20%,#15121b),#19141c);
-  box-shadow:inset 0 0 0 2px #100d15;
-}
+.gl-book nav button { padding:calc(5*var(--kc)) 2px calc(4*var(--kc)); font:400 var(--fs-btn)/1 var(--font-display); text-shadow:0 var(--dot-t) #07060b; border-image:var(--kit-tab) 9 10 4 fill / calc(9*var(--kc)) calc(10*var(--kc)) calc(4*var(--kc)) / 0 stretch; }
+.gl-book nav button small { margin-top:var(--kc); }
+.gl-book nav button:is(:hover,:focus-visible) { border-image-source:var(--kit-tab-lit); }
+.gl-book nav button[aria-pressed=true] { border-image-source:var(--kit-tab-on); }
+.gl-row { border-image:var(--kit-row-off) 8 22 fill / calc(8*var(--kc)) calc(22*var(--kc)) / 0 stretch; }
+button.gl-row { border-image-source:var(--kit-row-idle); }
+button.gl-row[aria-pressed=true] { border-image-source:var(--kit-row-on); }
+button.gl-row:hover { border-image-source:var(--kit-row-lit); }
 .gl-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; align-content:start;
-  overflow:auto; padding:3px 6px 3px 3px; height:clamp(176px,calc(100cqh - 312px),452px); scrollbar-color:#78553d #100f16; }
+  overflow:auto; padding:3px 6px 3px 3px; height:clamp(176px,calc(100cqh / var(--inz, 1) - 200*var(--kc)),calc(226*var(--kc))); scrollbar-color:#c57c3e #100f16; }
 .gl-list p { grid-column:1/-1; text-align:center; margin-top:36px; }
 .gl-row { display:flex; text-align:left; align-items:center; gap:12px; min-height:68px; padding:9px 12px; }
-.gl-row strong { display:block; font-size:17px; margin-bottom:3px; }
+.gl-row strong { display:block; font:400 var(--fs-btn)/1.15 var(--font-display); margin-bottom:3px; }
 .gl-row b { margin-left:auto; font-size:14px; }
-.gl-row svg { width:24px; flex:none; filter:drop-shadow(0 0 4px #f8903466); }
-div.gl-row svg { color:#aa8151; filter:none; }
-.gl-row i { width:10px; height:10px; transform:rotate(45deg); flex:none; border:1px solid var(--ink); }
-button.gl-row i { background:var(--ink); box-shadow:inset 0 0 0 2px #211b24,0 0 9px var(--ink); }
-div.gl-row { background:#12121a; }
-div.gl-row i, div.gl-row b { opacity:.76; }
-.gl-row:focus-visible, .gl-book button:is(:hover,:focus-visible) { outline:2px solid var(--ink); outline-offset:-1px; background-color:#312737; }
+.gl-row .g-sign { flex:none; zoom:var(--kz); margin-block:-6px; }
+/* Not won yet: its likeness is a shape in the dark. */
+div.gl-row .g-sign { filter:grayscale(1) brightness(.62); }
+div.gl-row b { opacity:.76; }
+.gl-row:focus-visible, .gl-book nav button:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
 .gl-book footer { display:flex; align-items:center; gap:16px; font-size:14px; color:#c7bcb0; }
 @container frame (max-width:720px) {
   .gl-list { grid-template-columns:1fr; }
   .gl-book nav { grid-template-columns:repeat(3,1fr); }
   .gl-book header, .gl-gong { flex-wrap:wrap; gap:6px; padding:10px; }
-  .gl-book header { padding-right:36px; }
-  .gl-crest { width:36px; }
+  .gl-crest { width:48px; height:48px; }
   .gl-worn { text-align:left; margin:0; }
   .gl-book h2 { font-size:21px; }
 }
