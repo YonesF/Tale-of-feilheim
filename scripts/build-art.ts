@@ -18,6 +18,8 @@ import { P } from './art/palette.ts';
 import { paintWordmark } from './art/wordmark.ts';
 import { capital, lineCourse, marker, menuStones, plinth } from './art/title-menu.ts';
 import { paintTitle } from './art/title.ts';
+import { oathstone } from './art/typeface.ts';
+import { kitPieces } from './art/ui-kit.ts';
 import { paintVesper } from './art/vesper.ts';
 import { paintStarProps, paintStarSky, paintStarTiles } from './art/stjernheim.ts';
 import { paintSorenna } from './art/sorenna.ts';
@@ -42,7 +44,7 @@ import { paintAurelheimSky, paintAurelheimFar, paintAurelheimMid, paintAurelheim
 import { portalFrames, aurelheimTiles, aurelheimProps } from './art/aurelheim-world.ts';
 import { swordsmanFrames, sentinelFrames, archerFrames, championFrames, aldricFrames, aurelheimFx } from './art/aurelheim-actors.ts';
 import { itemIcon, type RampName } from './art/items.ts';
-import { UI_ICONS, maskToPath, frameImage, faviconImage } from './art/icons.ts';
+import { KIT_SIGNS, UI_ICONS, maskToPath, frameImage, faviconImage } from './art/icons.ts';
 import { heroFrames, heroLookSheet, LOOK_CELL } from './art/hero-look.ts';
 import { HERO_H, HERO_W } from './art/wanderer.ts';
 import { paintCapeStall, STALL_H, STALL_W } from './art/cloakwright.ts';
@@ -52,6 +54,7 @@ import { pointGem, shrine, skillFrame, treeSigils } from './art/skill-tree.ts';
 import { inventoryWood, inventoryRim, inventoryMarks } from './art/inventory.ts';
 import { chapel } from './art/creator.ts';
 import { armorIcons } from './art/armor.ts';
+import { buildHearth } from './art/hearth/build.ts';
 import { compassArt } from './art/compass.ts';
 import { hudSkies } from './art/hud-scenes.ts';
 import { realmCrest, realmFrame, realmHearts } from './art/realm-hud.ts';
@@ -60,6 +63,8 @@ import { CASTS } from '../src/game/data/casts.ts';
 import { treeFxSprites } from './art/tree-fx.ts';
 import { abilityFxSprites } from './art/ability-fx.ts';
 import { digSheet } from './art/dig.ts';
+import { WORLD } from './art/icons/core.ts';
+import { SIGN_COLS, SIGN_KEYS, paintSign, signSheet } from './art/icons/signs.ts';
 import { itemSheet, SHEET_COLS } from './art/icons/index.ts';
 import { BEAM, MIST } from './art/scenery/air.ts';
 import type { Mural } from './art/scenery/crypt.ts';
@@ -202,7 +207,7 @@ for (const [who, anims] of Object.entries(bestiary))
   for (const [anim, frames] of Object.entries(anims)) if (anim !== 'run') frames.forEach((f, i) => add(`${who}.${anim}.${i}`, f));
 for (const [name, img] of Object.entries({ ...cryptTiles(), ...works() })) add(`tile.${name}`, img);
 for (const [name, frames] of Object.entries(adventureProps())) frames.forEach((f, i) => add(`prop.${name}.${i}`, f));
-const relicArt = relicIcons();
+const relicArt = Object.fromEntries(Object.keys(relicIcons()).map((id) => [id, paintSign(`relic.${id}`, WORLD)]));
 for (const [id, img] of Object.entries(relicArt)) if (!Object.hasOwn(SEAL_RELICS,id)) add(`relic.${id}`, img);
 add('glow.soul', glow(12, P.mys4));
 add('glow.ember', glow(18, P.fire4));
@@ -319,10 +324,16 @@ const heroLookMeta = saveSeparate('hero-look.png', heroLook.img);
 // ── Digging and building (T-055): a sheet of its own, so no atlas frame moves ──
 const dig = digSheet();
 const digMeta = saveSeparate('dig.png', dig.img);
-// ── Item icons (T-065, D-050): every catalogue item at its index, 32 to a row; a sheet of its own ──
-const itemIcons = itemSheet(CATALOGUE);
-const itemIconsMeta = saveSeparate('item-icons.png', itemIcons);
+// ── Item icons (T-065, T-175): every catalogue item at its index, 32 to a row: for slots, for looking at closely, and
+// for lying about in the world ──
+const itemIconsMeta = saveSeparate('item-icons.png', itemSheet(CATALOGUE));
+const itemIconsLarge = saveSeparate('item-icons-large.png', itemSheet(CATALOGUE, 2));
+const itemIconsWorld = saveSeparate('item-icons-world.png', itemSheet(CATALOGUE, WORLD));
 const catalogueHash = createHash('sha1').update(CATALOGUE.map((it) => `${it.id}:${it.icon.t}`).join(',')).digest('hex').slice(0, 8);
+
+// What the interface shows that is not an item (T-175): abilities, relics, blessings and the emblems of empty sockets.
+const signsMeta = saveSeparate('signs.png', signSheet());
+const signsSmall = saveSeparate('signs-small.png', signSheet(WORLD));
 
 // ── The realms' scenery (T-170): the ground and masonry of every place, and the walls behind the rooms ──
 const painted = await painting;
@@ -404,12 +415,25 @@ writeFileSync(
   `${banner}export const art = ${JSON.stringify(urls, null, 2)} as const;\n\n` +
     `export const iconIndex: Record<string, number> = ${JSON.stringify(iconIndex)};\n`,
 );
+// The interface's kit (T-174): small pieces the stylesheet names by variable. The build folds them into the CSS, so a
+// button's lit plate is there the moment the pointer is.
+const pieces = Object.entries(kitPieces());
+mkdirSync(join(GEN, 'kit'), { recursive: true });
+for (const [name, img] of pieces) writeFileSync(join(GEN, 'kit', `${name}.png`), encodePNG(img));
+writeFileSync(
+  join(GEN, 'kit.css'),
+  `/* Generated by scripts/build-art.ts — do not edit by hand. */\n:root {\n${pieces.map(([name]) => `  --kit-${name}: url('./kit/${name}.png');`).join('\n')}\n}\n`,
+);
+writeFileSync(join(ROOT, 'src', 'styles', 'fonts', 'oathstone.woff2'), oathstone());
 const symbols = Object.entries(UI_ICONS)
   .map(([name, rows]) => `<symbol id="px-${name}" viewBox="0 0 16 16"><path d="${maskToPath(rows)}"/></symbol>`)
+  .concat(Object.entries(KIT_SIGNS).map(([name, rows]) => `<symbol id="ks-${name}" viewBox="0 0 11 11"><path d="${maskToPath(rows)}"/></symbol>`))
   .join('');
 writeFileSync(
   join(GEN, 'ui-icons.ts'),
   `${banner}export const uiIconSprite = ${JSON.stringify(symbols)};\n\nexport type UiIcon = ${Object.keys(UI_ICONS)
+    .map((k) => JSON.stringify(k))
+    .join(' | ')};\nexport type KitSign = ${Object.keys(KIT_SIGNS)
     .map((k) => JSON.stringify(k))
     .join(' | ')};\n`,
 );
@@ -444,7 +468,11 @@ writeFileSync(
 writeFileSync(join(GEN, 'scenery.ts'), `${banner}export const SCENERY = ${JSON.stringify(scenery)} as const;\n`);
 writeFileSync(
   join(GEN, 'item-icons.ts'),
-  `${banner}/** The item icon sheet (T-065): cell i is CATALOGUE[i]; \`catalogue\` is a hash of the ids it was painted for. */\nexport const ITEM_ICONS = ${JSON.stringify({ ...itemIconsMeta, cell: 16, cols: SHEET_COLS, count: CATALOGUE.length, catalogue: catalogueHash })} as const;\n`,
+  `${banner}/** The item icon sheets (T-065, T-175): cell i is CATALOGUE[i]; \`catalogue\` is a hash of the ids it was painted for. */\nexport const ITEM_ICONS = ${JSON.stringify({ ...itemIconsMeta, cell: 24, cols: SHEET_COLS, count: CATALOGUE.length, catalogue: catalogueHash, large: { ...itemIconsLarge, cell: 48 }, world: { ...itemIconsWorld, cell: 16 } })} as const;\n`,
+);
+writeFileSync(
+  join(GEN, 'signs.ts'),
+  `${banner}/** The interface's own icons (T-175): a sign's cell is its place in \`keys\`, on the sheet for slots and on the small one. */\nexport const SIGNS = ${JSON.stringify({ ...signsMeta, cell: 24, cols: SIGN_COLS, small: { ...signsSmall, cell: 16 }, keys: SIGN_KEYS })} as const;\n`,
 );
 writeFileSync(
   join(GEN, 'aurelheim-atlas.ts'),
@@ -457,3 +485,5 @@ writeFileSync(
 );
 
 console.log(`art: ${Object.keys(urls).length} images, ${(bytes / 1024).toFixed(1)} KiB, atlas ${ATLAS_W}x${atlas.h}, aurelheim ${AU_ATLAS_W}x${auAtlas.h}, ${Date.now() - t0} ms`);
+// The sandbox's sheets are its own and load with it (T-176).
+console.log(`hearth: ${buildHearth(basePrefix).length} sheets, ${Date.now() - t0} ms`);
