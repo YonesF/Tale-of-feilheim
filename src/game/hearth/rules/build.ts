@@ -6,6 +6,9 @@ import { CELLS, T_AIR, T_EDGE, T_FARM, T_LINE, WALL_KIND, tileOf, wallOf } from 
 import { MATERIALS } from '../data/materials.ts';
 import type { Placed, World } from '../world.ts';
 
+/** Stones are in the way, a portcullis is. */
+export const inTheWay = (name: string): string => `${name} ${/[^si]s$/.test(name) && !/ (of|that) /.test(name) ? 'are' : 'is'} in the way.`;
+
 export interface Where { readonly me: { x: number; y: number; w: number; h: number } | null; readonly lit: (c: number, r: number) => boolean }
 export const holds = (w: World, c: number, r: number): boolean => CELLS[w.get(c, r)] !== Cell.Air || tops(w, c, r);
 /** A table or a crate carries what is put on it. */
@@ -25,7 +28,7 @@ export function tileFits(w: World, n: number, c: number, r: number, at: Where): 
   if (n === T_LINE && was === T_LINE) return 'It is there already.';
   if (t.cell === Cell.Solid) {
     const o = w.thing(c, r, 1);
-    if (o) return `${objOf(o.k).name} is in the way.`;
+    if (o) return inTheWay(objOf(o.k).name);
     const b = at.me;
     if (b && c * 16 < b.x + b.w && c * 16 + 16 > b.x && r * 16 < b.y + b.h && r * 16 + 16 > b.y) return 'You are standing there.';
   }
@@ -49,7 +52,7 @@ export function thingFits(w: World, o: Obj, c: number, r: number, except?: Place
     if (w.get(c + x, r + y) !== T_AIR && o.tags.includes('door')) return 'There is no room for it.';
   }
   if (!w.clear(c, r, o.w, o.h, o.layer, except)) {
-    for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) { const t = w.thing(c + x, r + y, o.layer); if (t && t !== except) return `${objOf(t.k).name} is in the way.`; }
+    for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) { const t = w.thing(c + x, r + y, o.layer); if (t && t !== except) return inTheWay(objOf(t.k).name); }
   }
   if (o.id === 'hearth' && [...w.things.values()].some((t) => t.k === 'hearth' && t !== except)) return 'There is only one Hearth.';
   if (o.id === 'counter' && [...w.things.values()].some((t) => t.k === 'counter' && t !== except)) return 'One counter is enough.';
