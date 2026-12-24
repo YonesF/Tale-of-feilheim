@@ -15,6 +15,8 @@ import { ATLAS_URL, FRAMES } from '../../generated/atlas.ts';
 import { ALL_RELICS } from '../data/relics.ts';
 import type { ActionId } from '../data/abilities.ts';
 import { TREE_TEXT } from '../../content/strings.ts';
+import { replay } from './feel.ts';
+import { signEl, signIcon, signStyle } from './signs.ts';
 
 const ATLAS_W = 512;
 
@@ -74,9 +76,6 @@ export interface SkillChipState {
   left: number;
 }
 
-/** The 12 px skill icons at 3x, in a slot as tall as the hotbar beside it. */
-const SKILL_SCALE = 3;
-
 /** A slot's chip (T-048; two from T-077): the skill's icon, a veil that drains with the cooldown, and its key. */
 class SkillChip {
   readonly el: HTMLElement;
@@ -89,7 +88,7 @@ class SkillChip {
     this.el.className = 'g-skill';
     this.el.dataset.slot = String(slot);
     this.el.setAttribute('role', 'img');
-    this.icon = sprite('skill.rising-arc', SKILL_SCALE, 'g-skill-icon');
+    this.icon = signEl('skill.rising-arc', false, 'g-skill-icon');
     this.cd = document.createElement('i');
     this.cd.className = 'g-skill-cd';
     this.keyEl = document.createElement('b');
@@ -112,7 +111,7 @@ class SkillChip {
     const ready = sk.left <= 0;
     if (this.el.dataset.skill !== sk.id) {
       this.el.dataset.skill = sk.id;
-      paint(this.icon, `skill.${sk.id}`, SKILL_SCALE);
+      this.icon.style.cssText = signStyle(`skill.${sk.id}`);
     }
     this.el.classList.toggle('is-ready', ready);
     this.cd.style.height = `${Math.ceil(sk.left * 20) * 5}%`;
@@ -135,12 +134,14 @@ export class Hud {
   private souls: HTMLElement;
   private soulCount: HTMLElement;
   private relics: HTMLElement;
+  private soulsHad = -1;
   private skill: SkillChip;
   private skill2: SkillChip;
   private boss: HTMLElement;
   private bossName: HTMLElement;
   private bossFill: HTMLElement;
   private bossChip: HTMLElement;
+  private bossMarks: HTMLElement;
   private favour: HTMLElement;
   private favourText: HTMLElement;
   private favourBar: HTMLElement;
@@ -166,7 +167,7 @@ export class Hud {
     this.souls = document.createElement('span');
     this.souls.className = 'g-souls';
     this.soulCount = document.createElement('b');
-    this.souls.append(sprite('prop.soul.1', 2), this.soulCount);
+    this.souls.append(signEl('rite.soul', true), this.soulCount);
     this.relics = document.createElement('span');
     this.relics.className = 'g-relics';
     this.skill = new SkillChip(1);
@@ -201,22 +202,16 @@ export class Hud {
     this.boss = document.createElement('div');
     this.boss.className = 'g-boss';
     this.boss.hidden = true;
-    this.boss.innerHTML = '<p class="g-boss-name"></p><div class="g-boss-bar"><i class="g-boss-chip"></i><i class="g-boss-fill"></i></div>';
+    this.boss.innerHTML = '<p class="g-boss-name"></p><div class="g-boss-bar"><div class="g-boss-well"><i class="g-boss-chip"></i><i class="g-boss-fill"></i><span class="g-boss-marks" aria-hidden="true"></span></div></div>';
     this.bossName = this.boss.querySelector('.g-boss-name')!;
     this.bossChip = this.boss.querySelector('.g-boss-chip')!;
     this.bossFill = this.boss.querySelector('.g-boss-fill')!;
+    this.bossMarks = this.boss.querySelector('.g-boss-marks')!;
     this.favour = document.createElement('div');
     this.favour.className = 'g-favour';
     this.favour.hidden = true;
     this.favour.innerHTML = `
-      <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-        <path fill="#c47c38" d="M1 1h2v2h3V2h1V0h2v2h1v1h3V1h2v5H1z"/>
-        <path fill="#ffdb79" d="M2 4h12v1H2zM7 1h2v2H7z"/>
-        <path fill="#d64635" d="M7 3h2v3H7z"/>
-        <path fill="#ae7651" d="M2 6h12v7h-3v3H5v-3H2z"/>
-        <path fill="#ffe5ad" d="M3 6h10v6h-3v3H6v-3H3z"/>
-        <path fill="#2b1923" d="M4 8h3v3H4zM9 8h3v3H9zM7 11h2v2H7zM7 14h2v2H7z"/>
-      </svg>
+      ${signIcon('rite.favour', true)}
       <span>Favour</span><div role="meter" aria-label="Crowd favour"><i></i></div><b></b>`;
     this.favourBar = this.favour.querySelector('[role=meter]')!;
     this.favourText = this.favour.querySelector('b')!;
@@ -252,7 +247,14 @@ export class Hud {
     });
     this.hearts.setAttribute('aria-label', `Health ${s.hp} of ${s.maxHp}${s.ward ? `, plus ${s.ward} warding heart` : ''}`);
     this.hearts.setAttribute('role', 'img');
+    if (s.souls !== this.soulsHad && this.soulsHad >= 0) {
+      const gain = s.souls > this.soulsHad;
+      this.souls.classList.remove(gain ? 'is-spent' : 'is-gain');
+      replay(this.souls, gain ? 'is-gain' : 'is-spent');
+    }
+    this.soulsHad = s.souls;
     this.soulCount.textContent = String(s.souls);
+    this.hearts.classList.toggle('is-low', s.hp <= 1 && s.maxHp > 1);
     this.souls.setAttribute('aria-label', `${s.souls} souls`);
     this.souls.setAttribute('role', 'img');
     this.souls.hidden = s.souls <= 0;
@@ -261,7 +263,7 @@ export class Hud {
       this.relics.dataset.have = s.relics.join(',');
       this.relics.replaceChildren(
         ...s.relics.map((id) => {
-          const el = sprite(`relic.${id}`, 2, 'g-relic');
+          const el = signEl(`relic.${id}`, true, 'g-relic');
           el.title = RELIC_NAMES[id] ?? id;
           return el;
         }),
@@ -298,11 +300,7 @@ export class Hud {
    * reads "Level N · a skill point" for 2.5 s. Reduced motion keeps the line and drops the flash and blink (CSS).
    */
   levelUp(level: number, gained = 1, noteMs = 2500, hint = ''): void {
-    for (const el of [this.xp, this.xpPip]) {
-      el.classList.remove('is-up');
-      void el.offsetWidth;
-      el.classList.add('is-up');
-    }
+    for (const el of [this.xp, this.xpPip]) replay(el, 'is-up');
     // The first level ever says where the point is spent (T-076): "Skill point! Press P".
     this.xpNote.textContent = hint || `Level ${level} · ${gained === 1 ? 'a skill point' : `${gained} skill points`}`;
     this.xpNote.hidden = false;
@@ -315,18 +313,31 @@ export class Hud {
 
   /** Shakes the hearts when the player is hurt. */
   flinch(): void {
-    this.hearts.classList.remove('is-hurt');
-    void this.hearts.offsetWidth;
-    this.hearts.classList.add('is-hurt');
+    replay(this.hearts, 'is-hurt');
   }
 
-  showBoss(name: string, frac: number, style: 'guardian' | 'aldric1' | 'aldric2' = 'guardian', high = false): void {
+  /** `marks`: the shares of its health at which it changes, notched into the bar (T-174). */
+  showBoss(name: string, frac: number, style: 'guardian' | 'aldric1' | 'aldric2' = 'guardian', high = false, marks: readonly number[] = []): void {
     this.boss.classList.toggle('is-high', high);
-    if (this.boss.hidden) {
-      this.boss.hidden = false;
-      this.bossName.textContent = name;
-    } else if (this.bossName.textContent !== name) {
-      this.bossName.textContent = name;
+    if (this.boss.hidden) this.boss.hidden = false;
+    if (this.bossName.textContent !== name) {
+      // "King Aldric · The Radiant Sovereign": the name large, what they are called after it.
+      const [who, ...rest] = name.split(' · ');
+      this.bossName.textContent = who!;
+      if (rest.length) {
+        const title = document.createElement('span');
+        title.textContent = ` · ${rest.join(' · ')}`;
+        this.bossName.append(title);
+      }
+    }
+    const notches = marks.join();
+    if (this.bossMarks.dataset.at !== notches) {
+      this.bossMarks.dataset.at = notches;
+      this.bossMarks.replaceChildren(...marks.map((m) => {
+        const el = document.createElement('i');
+        el.style.left = `${m * 100}%`;
+        return el;
+      }));
     }
     this.boss.classList.toggle('is-aldric', style === 'aldric1' || style === 'aldric2');
     this.boss.classList.toggle('is-crimson', style === 'aldric2');
