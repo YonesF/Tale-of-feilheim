@@ -5,6 +5,9 @@ Decision: [D-145](../DECISION_LOG.md). Code: `src/game/hearth/`. Art: `scripts/a
 This is the **persistent development document** of the sandbox expansion: what it is, how it is built, what it must never
 touch, how far it has come and what is left. Update it in the same change as the code.
 
+> How a newcomer is led into all this, and when each part appears, is in [T-177](T-177-the-first-hour.md) (2026-12-24).
+> Where the two differ, T-177 is newer.
+
 ## In one sentence
 
 > **By day you dig up what a forgotten land has lost; by night the lost come to your firelight to buy it back, and whoever
@@ -91,16 +94,16 @@ world somebody lives in. The seed and `GEN_VERSION` are kept for the record and 
 | What | How many |
 | --- | --- |
 | World | 1,600 × 420 tiles, 8 lands above, 6 strata below, saved whole |
-| Items | 803: 310 with pictures drawn for the sandbox, 493 borrowing the pictures of the game's catalogue |
+| Items | 805: 312 with pictures drawn for the sandbox, 493 borrowing the pictures of the game's catalogue |
 | Rarity | 342 plain, 196 good, 142 fine, 68 rare, 55 storied; derived from worth and source, never typed by hand |
-| Recipes | 597, at 11 stations and by hand |
+| Recipes | 599, at 11 stations and by hand |
 | Things to build with | 366 items: 63 blocks, 22 walls, 281 that stand as an object |
 | Kinds of object | 330, those of the wild, its trees and ruins among them |
 | Rooms | 19 kinds, each with a power |
 | Neighbours | 12, each with a trade, a gift and three keepsakes (36 in all) |
 | Creatures | 16 foes, 6 wild animals, 4 kinds to keep, 6 keepers |
 | The year | 4 seasons of 7 days, each with a feast; 6 named Tides; 14 happenings; 5 kinds of locked room; 12 echoes of Sunniva |
-| Aims | 33, from the first tree to naming the land |
+| Aims | 19 on one line, from the first fire to naming the land, and 18 worth trying (33 in a list before T-177) |
 | Pictures | 12 sheets, 1.2 MB; loaded only when a world is opened |
 
 A test walks the recipe graph from an empty bag: every item can be reached, no recipe needs what cannot be found, and no
