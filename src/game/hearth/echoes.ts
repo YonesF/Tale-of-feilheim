@@ -18,6 +18,8 @@ export class Echoes {
     if ((this.wait -= dt) > 0) return;
     this.wait = 0.7;
     const k = this.seen;
+    // Nobody speaks out of the past to somebody who has only just lit a fire.
+    if (!g.opened('letters')) return;
     if (k >= ECHOES.length || g.busy || g.lost || g.wild.tide || g.wild.keeper || !g.me.body.grounded) return;
     const c = Math.floor(g.me.cx / 16);
     const r = Math.floor(g.me.foot / 16);
