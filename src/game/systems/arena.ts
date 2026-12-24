@@ -19,6 +19,9 @@ import type { Sfx } from '../../scripts/sound.ts';
 
 export type ArenaPhase = 'idle' | 'intro' | 'fight' | 'won';
 
+/** The share of its health at which the Guardian changes, notched into its bar. */
+const PHASES = [1 / GUARDIAN.phase2HpDivisor];
+
 export interface GateState {
   closed: boolean;
   k: number;
@@ -45,8 +48,8 @@ export interface ArenaHost {
   /** Portcullis landing burst (Game supplies STONE and applies reduced-motion count halving). */
   stoneBurst(x: number, y: number, n: number, speed: number, kind: 1, life: number): void;
   emitParticle(x: number, y: number, vx: number, vy: number, life: number, color: string, size: number, kind: 0): void;
-  showTitle(title: string, subtitle: string): void;
-  showBoss(name: string, frac: number): void;
+  showTitle(title: string, subtitle: string, tone?: 'triumph'): void;
+  showBoss(name: string, frac: number, marks?: readonly number[]): void;
   hideBoss(): void;
   writeSave(): void;
   unlockGuardian(): void;
@@ -175,7 +178,7 @@ export class BossArena {
       this.host.showTitle('The Forgotten Guardian', 'Last of the Ember Order');
     }
     if (this.arena === 'fight' && !this.combat.dying) {
-      this.host.showBoss('The Forgotten Guardian', boss.hp / boss.maxHp);
+      this.host.showBoss('The Forgotten Guardian', boss.hp / boss.maxHp, PHASES);
     }
   }
 
@@ -230,7 +233,7 @@ export class BossArena {
     this.host.unlockGuardian();
     this.host.bossWon?.();
     this.feel.slowmo(0.9, 0.35);
-    this.host.showTitle('Rest now, Guardian', 'The gate is open');
+    this.host.showTitle('Rest now, Guardian', 'The gate is open', 'triumph');
     if (a) {
       this.setGate(a.gates[0], false);
       this.setGate(a.gates[1], false);
