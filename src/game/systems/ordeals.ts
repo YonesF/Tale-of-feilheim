@@ -18,7 +18,7 @@ export interface OrdealHost {
   spawn(kind: string, x: number, y: number): Foe | null;
   /** Takes the ordeal's living foes out of the world. */
   dismiss(foes: readonly Foe[]): void;
-  title(title: string, subtitle: string): void;
+  title(title: string, subtitle: string, tone?: 'triumph'): void;
   bar(name: string, frac: number): void;
   hideBar(): void;
   pay(x: number, y: number, souls: number): void;
@@ -103,7 +103,7 @@ export class Ordeals {
     this.host.flags()[flag] = true;
     this.host.sfx('relic');
     this.host.pay(run.stone.x, run.stone.y - 20, souls);
-    this.host.title('The ordeal is won', `${souls} souls`);
+    this.host.title('The ordeal is won', `${souls} souls`, 'triumph');
     if (first) this.host.won();
   }
 
