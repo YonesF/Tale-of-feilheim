@@ -21,9 +21,9 @@ export const art = {
     "h": 61
   },
   "menu-stones": {
-    "url": "./art/menu-stones.png?v=7dcd346d",
+    "url": "./art/menu-stones.png?v=f906c525",
     "w": 564,
-    "h": 176
+    "h": 200
   },
   "menu-line": {
     "url": "./art/menu-line.png?v=30ab5dc4",
@@ -216,9 +216,9 @@ export const art = {
     "h": 351
   },
   "armor": {
-    "url": "./art/armor.png?v=c97ecd84",
-    "w": 1536,
-    "h": 16
+    "url": "./art/armor.png?v=8e484ecc",
+    "w": 2304,
+    "h": 24
   },
   "realm-frame": {
     "url": "./art/realm-frame.png?v=00ce60ec",
@@ -236,7 +236,7 @@ export const art = {
     "h": 9
   },
   "atlas": {
-    "url": "./art/atlas.png?v=9d9d1520",
+    "url": "./art/atlas.png?v=77d52155",
     "w": 512,
     "h": 1338
   },
