@@ -24,6 +24,8 @@ export const LOOT: readonly LootTable[] = Object.freeze([
 /** Doors and the key each one wants, by stratum (index as LOOT). */
 export const LOCKS: readonly (string | null)[] = Object.freeze([null, 'cellar-key', 'wellgrate-key', 'spire-key', 'wardens-key', 'key-of-the-gate', null]);
 export const URN: readonly LootRow[] = Object.freeze([w('timber-torch', 1, 3, 4), w('bone', 1, 3, 3), w('coal', 1, 3, 3), w('timber-arrows', 4, 10, 2), w('memory-splinter', 1, 1, 0.25), w('seed-flax', 1, 2, 2)]);
+/** What the barrels and crates of the old houses still hold: plain things, and always something. */
+export const KEGS: readonly LootRow[] = Object.freeze([w('wood', 6, 14, 5), w('timber-torch', 3, 7, 5), w('bread', 1, 2, 4), w('coal', 3, 7, 4), w('rope', 1, 3, 3), w('flax', 3, 6, 3), w('timber-arrows', 6, 15, 2), w('copper-raw', 3, 6, 2), w('linen', 1, 2, 1.5), w('seed-roundroot', 2, 4, 2), w('seed-emberwheat', 2, 5, 2), w('mending-draught', 1, 1, 1.5)]);
 /** Gem pockets give one of these, the deeper the finer. */
 export const GEMS: readonly LootRow[] = Object.freeze([w('rough-amethyst', 1, 1, 5), w('rough-topaz', 1, 1, 5), w('rough-sapphire', 1, 1, 4), w('rough-emerald', 1, 1, 3.5), w('rough-ruby', 1, 1, 3.5), w('rough-moonpearl', 1, 1, 2), w('rough-diamond', 1, 1, 1.6)]);
 /** The first chest of every stratum's sealed rooms also holds one of these, so that no plan and no key depends on luck. */
