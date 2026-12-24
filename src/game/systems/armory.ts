@@ -10,7 +10,7 @@ export interface ArmorView {
 }
 
 function icon(p: Piece): string {
-  return `<i class="g-armor-icon" style="background-position:-${32*PIECES.indexOf(p)}px 0" aria-hidden="true"></i>`;
+  return `<i class="g-armor-icon" style="background-position:-${48*PIECES.indexOf(p)}px 0" aria-hidden="true"></i>`;
 }
 
 export function armorSlots(a: Armor, selected?: Slot): string {
@@ -22,8 +22,10 @@ export function armorSlots(a: Armor, selected?: Slot): string {
   }).join('')}</div>`;
 }
 
-function stats(p: Piece, cls: ClassId): string {
-  const b = bonus(p,cls);
+/** What a piece gives; with `worn`, what changes if it takes that piece's place. */
+function stats(p: Piece, cls: ClassId, worn?: Piece): string {
+  const b = {...bonus(p,cls)};
+  if (worn) { const w = bonus(worn,cls); b.hearts -= w.hearts; b.speed -= w.speed; b.haste -= w.haste; b.blade -= w.blade; }
   const signed = (n: number, stat: string) => !n ? '' : `<span class="${n<0?'cost':'gain'}">${n>0?'+':''}${n}${stat}</span>`;
   return [signed(b.hearts,' max HP'), signed(b.speed,'% run'), signed(b.haste,'% haste'), signed(b.blade,' blade')].filter(Boolean).join(' · ');
 }
@@ -43,7 +45,7 @@ export function armory(a: Armor, cls: ClassId, souls: number, view: ArmorView): 
       return `<button type="button" data-gear="item-${p.id}" style="--gem:${GEMS[p.suit.tier]}"
         ${!owned && (!cost || cost>souls) ? 'disabled' : ''} aria-pressed="${worn}">
         ${icon(p)}<span><b>${p.suit.name}</b><small>${RARITIES[p.suit.tier]} · ${affinity}${cls===p.suit.affinity?' ★':''}</small></span>
-        <strong>${action}</strong><span class="g-armor-effects">${stats(p,cls)}</span></button>`;
+        <strong>${action}</strong><span class="g-armor-effects">${stats(p,cls)}</span>${equipped && !worn ? `<span class="g-armor-versus">If worn instead: ${stats(p,cls,piece(equipped)) || 'no change'}</span>` : ''}</button>`;
     }).join('')}</div>
     <small class="g-armor-help">★ includes 1% skill haste. Rest to fill extra hearts. Loot comes from bosses and chests.</small>`;
 }
