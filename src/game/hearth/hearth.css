@@ -51,12 +51,6 @@
 .hw-purse { font: 400 var(--fs-btn) / 1 var(--font-display); color: #ffe3a6; display: flex; align-items: center; }
 .hw-purse.is-new { animation: hw-pop 240ms steps(3); }
 @keyframes hw-pop { 0% { translate: 0 calc(-3 * var(--kc)); color: #fff; } }
-.hw-goal { margin-top: calc(2 * var(--kc)); padding: calc(5 * var(--kc)) calc(8 * var(--kc)) calc(6 * var(--kc)); border: 0 solid transparent; border-image: var(--kit-plaque) 7 18 7 fill / calc(5 * var(--kc)) calc(13 * var(--kc)) / 0 stretch; opacity: 0.9; max-width: 100%; text-align: left; justify-self: stretch; }
-.hw-goal-part { color: #d9974f; font-size: 0.92em; }
-.hw-goal-name { font: 400 var(--fs-btn) / 1.05 var(--font-display); color: #ffe3a6; text-wrap: balance; }
-.hw-goal-says { display: none; margin-top: calc(2 * var(--kc)); font-weight: 400; color: #e0d2ba; text-shadow: none; line-height: 1.3; }
-.hw-goal.is-new .hw-goal-says { display: block; }
-.hw-goal.is-new { animation: hw-in 320ms ease-out; opacity: 1; }
 @keyframes hw-in { from { opacity: 0; translate: calc(8 * var(--kc)) 0; } }
 /* Recipes one gathers for: a slip under the aim, each with what it still lacks. */
 .hw-wishes { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(2 * var(--kc)); justify-items: stretch; justify-self: stretch; }
@@ -96,6 +90,7 @@
 .hw-hot .hw-i { zoom: var(--kz); filter: drop-shadow(0 2px 0 #0b0609); }
 .hw-hot b { position: absolute; right: calc(3 * var(--kc)); bottom: calc(3 * var(--kc)); }
 .hw-hotslot.is-cooling .hw-i { opacity: 0.35; }
+.hw-hot .hw-hotslot.is-wanted { border-image-source: var(--kit-slot-lit); animation: hw-call 0.9s steps(6) infinite; }
 .hw-naming { height: calc(12 * var(--kc)); font: 400 var(--fs-btn) / 1 var(--font-display); color: #ffe3a6; opacity: 0; }
 .hw-naming.is-on { animation: hw-name 1.6s ease both; }
 @keyframes hw-name { 0% { opacity: 0; } 10%, 70% { opacity: 1; } 100% { opacity: 0; } }
@@ -108,6 +103,112 @@
 .hw-building .hw-i { zoom: calc(var(--kz) * 0.75); }
 .hw-root .g-hint { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 44 * var(--kc)); }
 .hw-root:has(.is-building) .g-hint { display: none; }
+
+/* ── Little by little (T-177) ──────────────────────────────────────────── */
+/* What has no use yet is not there; the names in data-open come from rules/unfold.ts. */
+.hw-hud:not([data-open~='bag']) [data-hw='bag'], .hw-hud:not([data-open~='make']) [data-hw='make'], .hw-hud:not([data-open~='build']) [data-hw='build'], .hw-hud:not([data-open~='dial']) .hw-time, .hw-hud:not([data-open~='ember']) .hw-ember, .hw-hud:not([data-open~='purse']) .hw-purse { display: none; }
+.hw-dock .hw-open { position: relative; }
+.hw-dock .hw-open kbd { position: absolute; right: calc(1 * var(--kc)); bottom: calc(1 * var(--kc)); font: 700 calc(6 * var(--kc)) / 1 var(--font-pixel); color: #ffe3a6; text-shadow: var(--ink); }
+.has-touch .hw-dock kbd, [data-pad] .hw-dock kbd { display: none; }
+.hw-dock .hw-open:is(.is-fresh), .hw-dock[data-want='make'] [data-hw='make'], .hw-dock[data-want='bag'] [data-hw='bag'] { animation: hw-call 0.9s steps(6) infinite; }
+@keyframes hw-call { 50% { translate: 0 calc(-3 * var(--kc)); filter: brightness(1.5) drop-shadow(0 0 calc(3 * var(--kc)) #ffb45e); } }
+/* The one thing to do next. */
+.hw-now { position: absolute; left: 50%; top: calc(max(8px, env(safe-area-inset-top)) + 2 * var(--kc)); translate: -50% 0; display: grid; grid-template-columns: auto auto; align-items: center; column-gap: calc(5 * var(--kc)); max-width: min(calc(230 * var(--kc)), 56cqw); min-height: calc(30 * var(--kc)); padding: calc(3 * var(--kc)) calc(14 * var(--kc)) calc(4 * var(--kc)) calc(8 * var(--kc)); border: 0 solid transparent; border-image: var(--kit-plaque) 7 18 7 fill / calc(5 * var(--kc)) calc(13 * var(--kc)) / 0 stretch; background: none; image-rendering: pixelated; color: #ffe9bd; font: 400 calc(12 * var(--kc)) / 1.05 var(--font-display); text-shadow: var(--ink); text-align: left; cursor: pointer; pointer-events: auto; }
+/* One way in is enough: the keys are in the pause menu, and the map comes when there is something on it. */
+.hw-root [data-g='help'], .hw-root:has(.hw-hud:not([data-open~='map'])) [data-g='map'] { display: none; }
+/* A name on the sky is read in a breath, and the hands are waiting. */
+.hw-root .g-title.is-on.is-on { animation-duration: 2.6s; }
+.hw-now[hidden], .hw-hud:has(.hw-boss:not([hidden])) .hw-now, .hw-root:has(.is-building) .hw-now, .hw-root:has(.g-title.is-on) .hw-now { display: none; }
+.hw-now .hw-i { zoom: var(--kz); grid-row: 1 / 3; filter: drop-shadow(0 2px 0 #0b0609); }
+.hw-now-text { display: flex; align-items: baseline; gap: calc(6 * var(--kc)); }
+.hw-now-text b { font: 700 var(--fs-hud) / 1 var(--font-pixel); color: #ffc36a; white-space: nowrap; }
+.hw-now-text b i { font-style: normal; opacity: 0.6; }
+.hw-now-text:only-of-type { grid-row: 1 / 3; }
+.hw-now-bar { height: calc(4 * var(--kc)); background: #120b10; box-shadow: 0 0 0 var(--kc) #3a2a22; }
+.hw-now-bar i { display: block; height: 100%; background: linear-gradient(#ffe29a 0 25%, #ff9a3c 25% 75%, #c8481e 75%); transition: width 240ms steps(6); }
+.hw-now.is-new { animation: hw-drop 360ms steps(7); }
+@keyframes hw-drop { from { translate: -50% calc(-34 * var(--kc)); } 70% { translate: -50% calc(2 * var(--kc)); } }
+.hw-now.is-met { animation: hw-won 620ms steps(8); }
+@keyframes hw-won { 0% { filter: none; } 30% { filter: brightness(2.1) saturate(0.7); scale: 1.06; } 100% { filter: none; } }
+/* Stuck for a while: the fire offers to fetch whoever it is. */
+.hw-fetch { position: absolute; left: 50%; top: calc(max(8px, env(safe-area-inset-top)) + 38 * var(--kc)); translate: -50% 0; display: flex; align-items: center; gap: calc(4 * var(--kc)); min-height: calc(24 * var(--kc)); padding: calc(2 * var(--kc)) calc(10 * var(--kc)) calc(3 * var(--kc)) calc(6 * var(--kc)); border: 0; font: 700 var(--fs-hud) / 1 var(--font-pixel); color: #2a1a16; background: #f3e2bd; box-shadow: 0 0 0 var(--kc) #3a2a22, 0 calc(2 * var(--kc)) 0 var(--kc) #1a1012; cursor: pointer; pointer-events: auto; animation: hw-drop 360ms steps(7); }
+.hw-fetch .hw-i { zoom: calc(var(--kz) * 0.75); }
+.hw-fetch:is(:hover, :focus-visible) { background: #fff3d6; }
+.hw-fetch[hidden], .hw-root:has(.g-title.is-on) .hw-fetch, .hw-root:has(.is-building) .hw-fetch { display: none; }
+/* The fire has grown. */
+.hw-grown { position: absolute; left: 50%; top: calc(max(8px, env(safe-area-inset-top)) + 38 * var(--kc)); translate: -50% 0; display: grid; justify-items: center; gap: calc(4 * var(--kc)); width: max-content; max-width: 92cqw; padding: calc(9 * var(--kc)) calc(20 * var(--kc)) calc(10 * var(--kc)); border: 0 solid transparent; border-image: var(--kit-plaque) 7 18 7 fill / calc(7 * var(--kc)) calc(18 * var(--kc)) / 0 stretch; image-rendering: pixelated; pointer-events: auto; cursor: pointer; animation: hw-rise 420ms steps(8); }
+.hw-grown[hidden] { display: none; }
+.hw-grown.is-leaving { opacity: 0; transition: opacity 300ms; }
+@keyframes hw-rise { from { opacity: 0; translate: -50% calc(10 * var(--kc)); } }
+.hw-grown-head { margin: 0; font: 400 calc(18 * var(--kc)) / 1 var(--font-display); color: #ffd98a; }
+.hw-grown-says { margin: 0; color: #dccfb8; font: 400 var(--fs-key) / 1.2 var(--font-pixel); }
+.hw-grown ul { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: calc(6 * var(--kc)); margin: calc(2 * var(--kc)) 0 0; padding: 0; }
+.hw-grown li { display: grid; justify-items: center; align-content: start; gap: calc(3 * var(--kc)); width: calc(82 * var(--kc)); text-align: center; font: 400 var(--fs-key) / 1.15 var(--font-pixel); color: #ffe9bd; animation: hw-rise2 360ms calc(300ms + var(--i) * 240ms) steps(6) both; }
+@keyframes hw-rise2 { from { opacity: 0; translate: 0 calc(8 * var(--kc)); } }
+.hw-grown .hw-i { zoom: calc(var(--kz) * 0.5); filter: drop-shadow(0 3px 0 #0b0609); }
+/* A few things worth making, each with its name and what it takes. */
+.hw-page--craft.is-few .hw-cols, .hw-page--bag.is-plain .hw-cols { grid-template-columns: minmax(0, 1fr) minmax(calc(124 * var(--kc)), calc(170 * var(--kc))); }
+.hw-page--hearth .hw-cols { grid-template-columns: calc(150 * var(--kc)) calc(270 * var(--kc)) minmax(0, 1fr); }
+.hw-page--hearth.is-plain .hw-cols { grid-template-columns: minmax(0, 1fr) minmax(calc(124 * var(--kc)), calc(170 * var(--kc))); }
+.hw-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(148 * var(--kc)), 1fr)); gap: calc(4 * var(--kc)); padding: calc(3 * var(--kc)) calc(1 * var(--kc)); }
+.hw-page:is(.is-few, .is-early) .hw-list { height: auto; max-height: min(calc(196 * var(--kc)), 55cqh); }
+.hw-page--build.is-early .hw-builds { min-height: calc(110 * var(--kc)); align-content: start; }
+.hw-pick { display: grid; grid-template-columns: auto 1fr; grid-template-rows: 1fr 1fr; align-items: center; gap: 0 calc(6 * var(--kc)); min-height: calc(38 * var(--kc)); padding: calc(4 * var(--kc)) calc(10 * var(--kc)); text-align: left; border: 0 solid transparent; border-image: var(--kit-row-idle) 8 22 fill / calc(8 * var(--kc)) calc(22 * var(--kc)) / 0 stretch; background: none; image-rendering: pixelated; color: #dccfb8; cursor: pointer; }
+.hw-pick:is(:hover, :focus-visible, .is-chosen) { border-image-source: var(--kit-row-lit); outline: none; }
+.hw-pick .hw-i { grid-row: 1 / 3; }
+.hw-pick.is-short .hw-i { opacity: 0.6; }
+.hw-pick-name { align-self: end; font: 400 var(--fs-btn) / 1.05 var(--font-display); color: #ffe3a6; }
+.hw-pick-needs { align-self: start; display: flex; flex-wrap: wrap; gap: 0 calc(5 * var(--kc)); font: 700 var(--fs-key) / 1 var(--font-pixel); }
+.hw-pick-needs > span { display: inline-flex; align-items: center; }
+.hw-pick .hw-mini { zoom: calc(var(--kz) * 0.8); }
+.hw-pick .is-had { color: #b8d88a; }
+.hw-pick .is-lacking { color: #ff9a8a; }
+.hw-pick.is-next::after { content: ''; position: absolute; }
+.hw-pick.is-next .hw-pick-name::after { content: ''; display: inline-block; width: calc(5 * var(--kc)); height: calc(5 * var(--kc)); margin-left: calc(5 * var(--kc)); rotate: 45deg; background: #ffb45e; animation: hw-low 0.9s steps(2) infinite; }
+/* What the fire would like, and what comes of it. */
+.hw-feeds { display: flex; flex-wrap: wrap; gap: calc(5 * var(--kc)); list-style: none; margin: 0; padding: 0; }
+.hw-feeds li { flex: 1 1 calc(66 * var(--kc)); }
+.hw-feed { display: grid; justify-items: center; align-content: start; gap: calc(3 * var(--kc)); width: 100%; padding: calc(5 * var(--kc)) calc(3 * var(--kc)); border: 0 solid transparent; border-image: var(--kit-slot-idle) 7 fill / calc(7 * var(--kc)) / 0 stretch; background: none; image-rendering: pixelated; color: #dccfb8; font: 400 var(--fs-key) / 1.15 var(--font-pixel); text-align: center; }
+button.hw-feed { cursor: pointer; }
+button.hw-feed:is(:hover, :focus-visible) { border-image-source: var(--kit-slot-lit); outline: none; }
+.hw-page .hw-feed .hw-i { zoom: calc(var(--kz) * 0.5); }
+.hw-feed b { font: 700 var(--fs-hud) / 1 var(--font-pixel); color: #ffc36a; }
+.hw-feed b i { font-style: normal; opacity: 0.6; }
+/* Beside the burning there is less room: each on a line of its own. */
+.hw-page--hearth:not(.is-plain) .hw-feeds li { flex-basis: 100%; }
+.hw-page--hearth:not(.is-plain) .hw-feed { grid-template-columns: calc(30 * var(--kc)) minmax(0, 1fr) auto; align-items: center; justify-items: start; text-align: left; padding: calc(3 * var(--kc)) calc(6 * var(--kc)); }
+.hw-page--hearth:not(.is-plain) .hw-feed > .hw-soulpic { zoom: 0.6; }
+.hw-page--hearth:not(.is-plain) .hw-feed > b { grid-area: 1 / 3; }
+.hw-page--hearth:not(.is-plain) .hw-feed > .hw-trough { display: none; }
+.hw-page--hearth:not(.is-plain) .hw-feed > .hw-trough + span { grid-area: 1 / 2; }
+.hw-feed em { display: block; font-style: normal; color: #b8d88a; }
+.hw-feed .hw-trough { width: calc(52 * var(--kc)); }
+.hw-feeds .is-had b { color: #b8d88a; }
+.hw-feeds .is-later { opacity: 0.55; }
+.hw-soulpic { width: calc(36 * var(--kc)); height: calc(36 * var(--kc)); background: var(--hw-soul) 0 0 / 100% 100%; }
+.hw-news { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(2 * var(--kc)); }
+.hw-news li { display: flex; align-items: center; gap: calc(5 * var(--kc)); color: #dccfb8; }
+/* The Book's first page. */
+.hw-chapter { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: calc(9 * var(--kc)); padding: calc(6 * var(--kc)) calc(10 * var(--kc)); background: linear-gradient(90deg, #3a241acc, #1d131800); border-left: calc(2 * var(--kc)) solid #ff9a3c; }
+.hw-page .hw-chapter .hw-i { zoom: calc(var(--kz) * 0.5); }
+.hw-chapter h3 { margin: 0; font: 400 calc(16 * var(--kc)) / 1 var(--font-display); color: #ffe3a6; }
+.hw-chapter .kicker { margin: 0; }
+.hw-chapter-step { display: flex; align-items: center; gap: calc(4 * var(--kc)); }
+.hw-chapter-step b { color: #ffc36a; }
+.hw-way { display: flex; flex-wrap: wrap; gap: calc(3 * var(--kc)); list-style: none; margin: calc(6 * var(--kc)) 0; padding: 0; }
+.hw-way li { padding: calc(1 * var(--kc)); background: #120c12; box-shadow: inset 0 0 0 var(--kc) #3a2c26; }
+.hw-way .is-met { opacity: 0.6; }
+.hw-way .is-now { box-shadow: inset 0 0 0 var(--kc) #ffb45e; background: #3a2418; }
+.hw-lately { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(1 * var(--kc)); }
+.hw-lately li { display: flex; align-items: center; gap: calc(4 * var(--kc)); }
+.hw-lately span { flex: 1; }
+.hw-lately em { font-style: normal; color: #a89c8c; white-space: nowrap; }
+.hw-bookbody > .hw-part { margin-top: calc(6 * var(--kc)); }
+/* A new land, without a form. */
+.hw-begin { display: flex; align-items: center; justify-content: center; gap: calc(8 * var(--kc)); }
+.hw-begin .hw-mini { zoom: calc(var(--kz) * 2); }
+.hw-begin-name { margin: 0; font: 400 calc(24 * var(--kc)) / 1 var(--font-display); color: #ffe3a6; text-shadow: 0 calc(2 * var(--kc)) 0 #0008; }
+.hw-go { font-size: calc(14 * var(--kc)); min-width: calc(110 * var(--kc)); }
 
 /* ── Windows ──────────────────────────────────────────────────────────── */
 .hw-root .g-panel-frame:has(.hw-page) { width: min(calc(590 * var(--kc)), 100%); }
@@ -163,6 +264,12 @@
 .hw-stats--wide { grid-template-columns: repeat(auto-fit, minmax(calc(110 * var(--kc)), 1fr)); }
 .hw-page .hw-suit { color: #ffcf85; }
 .hw-info { min-width: 0; }
+/* What the card says must not move the window under the hand that points at things. */
+@container (min-width: 760px) {
+  .hw-page:is(.hw-page--shelf, .hw-page--chest) .hw-cols { min-height: calc(178 * var(--kc)); }
+  .hw-page:is(.hw-page--shelf, .hw-page--chest) .hw-info { align-self: stretch; height: 0; min-height: 100%; overflow-y: auto; }
+  .hw-page--shelf .hw-prices { min-height: calc(var(--rows, 0) * 21 * var(--kc)); }
+}
 .hw-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: calc(3 * var(--kc)) calc(6 * var(--kc)); align-items: center; }
 .hw-card > :not(.hw-card-pic, .hw-card-head) { grid-column: 1 / -1; }
 .hw-card-pic { display: grid; place-items: center; width: calc(58 * var(--kc)); height: calc(58 * var(--kc)); border: calc(3 * var(--kc)) solid transparent; border-image: var(--kit-well) 8 / calc(8 * var(--kc)) / 0 stretch; background: radial-gradient(circle, #4a2a1e, #120c12 68%) padding-box; }
@@ -327,6 +434,7 @@
 .hw-worlds-head { text-align: center; display: grid; justify-items: center; gap: calc(2 * var(--kc)); text-shadow: 0 2px #07060c, 0 0 14px #07060c; }
 .hw-worlds-title { font: 400 calc(40 * var(--kc)) / 0.95 var(--font-display); color: #ffe3a6; text-shadow: 0 calc(1.5 * var(--kc)) #6e2f1a, 0 calc(3 * var(--kc)) #0b0710, 0 0 40px #ff8a3444; }
 .hw-worlds-say { max-width: 46ch; text-wrap: balance; }
+.hw-worlds .hw-worlds-say { font-size: calc(10 * var(--kc)); color: #fff2d8; }
 .hw-warn { max-width: 62ch; padding: calc(3 * var(--kc)) calc(8 * var(--kc)); background: #0a0812e0; border-left: var(--kc) solid #c5382f; color: #ffd9c8; }
 .hw-worldlist, .hw-new { width: min(calc(290 * var(--kc)), 100%); max-height: 50cqh; margin: 0; padding: calc(8 * var(--kc)); display: grid; gap: calc(5 * var(--kc)); align-content: start; list-style: none; overflow: auto; border: 0 solid transparent; border-image: var(--kit-slim) 16 / calc(16 * var(--kc)) / 0 round; background: linear-gradient(#0a0810d8, #0a0810d8) padding-box; padding: calc(12 * var(--kc)); }
 .hw-new { max-height: none; }
@@ -387,6 +495,8 @@
 /* ── Smaller windows ──────────────────────────────────────────────────── */
 @container frame (max-width: 1000px) {
   .hw-page--board .hw-mid { order: -1; }
+  .hw-page--craft.is-few .hw-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); }
+  .hw-now { max-width: 60cqw; }
   .hw-cols, .hw-page:is(.hw-page--bag, .hw-page--chest, .hw-page--shelf, .hw-page--trade, .hw-page--stall, .hw-page--hearth, .hw-page--board) .hw-cols { grid-template-columns: minmax(0, 1fr); }
   .hw-page:is(.hw-page--craft, .hw-page--build) .hw-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); }
   .hw-page:is(.hw-page--craft, .hw-page--build) .hw-groups { grid-column: 1 / -1; }
@@ -399,6 +509,9 @@
 @container frame (max-width: 640px) {
   .hw-page { --islot: min(calc(26 * var(--kc)), calc((100cqw - 84px) / 6 - 2px)); }
   .hw-grid--ten { grid-template-columns: repeat(6, var(--islot)); }
+  .hw-now { left: auto; right: 10px; translate: none; top: calc(max(10px, env(safe-area-inset-top)) + 30 * var(--kc)); max-width: 62cqw; }
+  .hw-now.is-new { animation: none; }
+  .hw-page--craft.is-few .hw-cols { grid-template-columns: minmax(0, 1fr); }
   .hw-page--bag .hw-worn { order: 2; justify-content: center; }
   .hw-worn .hw-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hw-page:is(.hw-page--craft, .hw-page--build) .hw-cols { grid-template-columns: minmax(0, 1fr); }
@@ -407,10 +520,7 @@
   .hw-subtabs .hw-group span { display: inline; }
   .hw-list { height: 34cqh; }
   .hw-hot { flex-wrap: wrap; justify-content: center; width: calc(5 * 27 * var(--kc)); }
-  .hw-goal { max-width: 44cqw; padding: calc(4 * var(--kc)) calc(7 * var(--kc)); }
-  .hw-goal-part { display: none; }
-  .hw-root:has(.g-title:not([hidden])) :is(.hw-goal, .hw-wishes) { visibility: hidden; }
-  .hw-goal:not(.is-new) .hw-goal-name { font-size: var(--fs-key); }
+  .hw-root:has(.g-title.is-on) :is(.hw-now, .hw-wishes) { visibility: hidden; }
   .hw-wish:nth-child(n + 2), .hw-wish p span { display: none; }
   .hw-side { width: auto; }
   .hw-roombook li { grid-template-columns: 1fr; }
@@ -422,13 +532,26 @@
 .has-touch .hw-foot { width: auto; max-width: none; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 176px); }
 .has-touch.hw-root .g-hint { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 176px + 64 * var(--kc)); }
 .has-touch .hw-why { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 176px + 90 * var(--kc)); }
+@container frame (orientation: portrait) {
+  .has-touch .hw-dock .hw-open { position: absolute; bottom: calc(100% + 6 * var(--kc)); left: 0; }
+  .has-touch .hw-dock .hw-hot ~ .hw-open { left: auto; right: 0; }
+  .has-touch .hw-dock .hw-hot + .hw-open { right: calc(30 * var(--kc)); }
+  .has-touch .hw-now { left: 10px; right: auto; translate: none; width: max-content; max-width: 70cqw; }
+  .has-touch .hw-fetch { top: calc(max(10px, env(safe-area-inset-top)) + 68 * var(--kc)); }
+}
 @container frame (orientation: landscape) {
   .has-touch .hw-foot { bottom: max(6px, env(safe-area-inset-bottom)); left: 50%; }
   .has-touch .hw-hot .hw-hotslot { width: calc(22 * var(--kc)); height: calc(22 * var(--kc)); }
   .has-touch .hw-dock .hw-open { position: absolute; bottom: calc(26 * var(--kc)); left: 0; }
   .has-touch .hw-dock .hw-hot ~ .hw-open { left: auto; right: 0; }
+  .has-touch .hw-dock .hw-hot + .hw-open { right: calc(30 * var(--kc)); }
   .has-touch.hw-root .g-hint { bottom: calc(max(6px, env(safe-area-inset-bottom)) + 44 * var(--kc)); }
   .has-touch .hw-why { bottom: calc(max(6px, env(safe-area-inset-bottom)) + 68 * var(--kc)); }
+}
+/* A small phone on its side: the bar in two rows, or the thumbs would lie on it. */
+@container frame (orientation: landscape) and (max-width: 780px) {
+  .has-touch .hw-hot { flex-wrap: wrap; justify-content: center; width: calc(5 * 24 * var(--kc)); }
+  .has-touch .hw-dock .hw-open { bottom: calc(100% + 4 * var(--kc)); }
 }
 /* Ribbons: six colours to tie by, each with what already wears it. */
 .hw-ribbons { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(78 * var(--kc)), 1fr)); gap: calc(4 * var(--kc)); }
