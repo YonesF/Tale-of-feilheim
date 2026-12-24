@@ -19,10 +19,10 @@ export const CELL = { w: 176, h: 196, body: 128, over: 12, cap: 28 } as const;
 const B = CELL.body;
 const OVER = CELL.over;
 
-type Top = (c: Carving, x0: number, x1: number, y: number, rand: () => number, open: { l: boolean; r: boolean }) => void;
+export type Top = (c: Carving, x0: number, x1: number, y: number, rand: () => number, open: { l: boolean; r: boolean }) => void;
 /** `other`: the second painting, which keeps all that touches its rim and strews the rest anew. */
-type Body = ((c: Carving, rand: () => number, other?: () => number) => void) & { wild?: boolean };
-interface Mass {
+export type Body = ((c: Carving, rand: () => number, other?: () => number) => void) & { wild?: boolean };
+export interface Mass {
   id: string;
   body: Body;
   top: Top;
@@ -61,7 +61,7 @@ export const SOIL = {
 const wild = (f: Body): Body => Object.assign(f, { wild: true });
 
 /** Packed earth: beds of it, stones and old roots lying in them. */
-function earth(r: Ramp, o: { stones?: number; stone?: Ramp; roots?: number; beds?: number; bones?: number; lumps?: number } = {}) {
+export function earth(r: Ramp, o: { stones?: number; stone?: Ramp; roots?: number; beds?: number; bones?: number; lumps?: number } = {}) {
   const { stones = 20, stone = r, roots = 3, beds = 4, bones = 0, lumps = 1 } = o;
   return wild((c, rand, other) => {
     const lift = Array.from({ length: beds }, () => (rand() - 0.5) * 0.09);
@@ -119,7 +119,7 @@ function earth(r: Ramp, o: { stones?: number; stone?: Ramp; roots?: number; beds
 }
 
 /** Living rock: planes meeting at hard edges, cracked where they part. */
-function crag(r: Ramp, o: { size?: number; glow?: Ramp; heat?: number; tilt?: number } = {}) {
+export function crag(r: Ramp, o: { size?: number; glow?: Ramp; heat?: number; tilt?: number } = {}) {
   const { size = 24, glow, heat = 0, tilt = 1 } = o;
   return wild((c, rand, other) => {
     const n = Math.round((B * B) / (size * size));
@@ -141,7 +141,7 @@ function crag(r: Ramp, o: { size?: number; glow?: Ramp; heat?: number; tilt?: nu
   });
 }
 
-const masonry = (r: Ramp, seed: number, o: { high?: readonly [number, number]; long?: readonly [number, number]; worn?: number; uneven?: number; moss?: number } = {}) => (c: Carving): void => {
+export const masonry = (r: Ramp, seed: number, o: { high?: readonly [number, number]; long?: readonly [number, number]; worn?: number; uneven?: number; moss?: number } = {}) => (c: Carving): void => {
   ashlar(c, r, 0, 0, B, B, { wrap: true, seed, high: o.high ?? [12, 17], long: o.long ?? [18, 34], worn: o.worn ?? 0.4, uneven: o.uneven ?? 1, joint: 1.7 });
   if (o.moss) for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) { const k = c.rough(x + 500, y, 15, 3) + c.rough(x, y + 300, 4, 1) * 0.3; if (k > 0.5 - o.moss) c.put(x, y, MOSS, c.at(x, y) + 0.6, -0.12 + (k - 0.5 + o.moss) * 0.6); }
 };
@@ -149,7 +149,7 @@ const masonry = (r: Ramp, seed: number, o: { high?: readonly [number, number]; l
 // ── What lies on top ──────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Grass that hangs over the lip in a fringe, and stands up from it in tufts. */
-const grass = (r: Ramp, o: { tall?: number; thick?: number; bloom?: Ramp; blooms?: number; fringe?: number; lean?: number } = {}): Top => (c, x0, x1, y, rand, open) => {
+export const grass = (r: Ramp, o: { tall?: number; thick?: number; bloom?: Ramp; blooms?: number; fringe?: number; lean?: number } = {}): Top => (c, x0, x1, y, rand, open) => {
   const { tall = 7, thick = 1.1, bloom, blooms = 0, fringe = 5, lean = 0.4 } = o;
   for (let x = x0; x < x1; x++) {
     const edge = Math.min(open.l ? x - x0 : 9, open.r ? x1 - 1 - x : 9);
@@ -171,7 +171,7 @@ const grass = (r: Ramp, o: { tall?: number; thick?: number; bloom?: Ramp; blooms
 };
 
 /** Snow in a smooth drift with a blue belly, ice at the lip. */
-const snow = (r: Ramp): Top => (c, x0, x1, y, rand, open) => {
+export const snow = (r: Ramp): Top => (c, x0, x1, y, rand, open) => {
   for (let x = x0; x < x1; x++) {
     const edge = Math.min(open.l ? x - x0 : 99, open.r ? x1 - 1 - x : 99);
     const up = 3 + c.rough(x, 5, 30, 2) * 5 - Math.max(0, 4 - edge) * 0.9;
@@ -182,7 +182,7 @@ const snow = (r: Ramp): Top => (c, x0, x1, y, rand, open) => {
 };
 
 /** Rime: a skin of frost over what lies there, and icicles from it. */
-const rime = (r: Ramp, much = 1): Top => (c, x0, x1, y, rand) => {
+export const rime = (r: Ramp, much = 1): Top => (c, x0, x1, y, rand) => {
   for (let x = x0; x < x1; x++) {
     const d = 1 + Math.max(0, c.rough(x, 40, 10, 2) + 0.24) * 3.4 * much;
     for (let j = -1; j < d; j++) c.put(x, y + j, r, 5 - j * 0.4, 0.32 - j * 0.1);
@@ -191,7 +191,7 @@ const rime = (r: Ramp, much = 1): Top => (c, x0, x1, y, rand) => {
 };
 
 /** Flagstones laid along the top, worn by feet, under a carved course. */
-const flags = (r: Ramp, o: { inlay?: Ramp; pattern?: 'diamond' | 'line' | 'key' | 'none'; worn?: number; dust?: Ramp; ember?: boolean; moss?: number; t?: number } = {}): Top => (c, x0, x1, y, rand, open) => {
+export const flags = (r: Ramp, o: { inlay?: Ramp; pattern?: 'diamond' | 'line' | 'key' | 'none'; worn?: number; dust?: Ramp; ember?: boolean; moss?: number; t?: number } = {}): Top => (c, x0, x1, y, rand, open) => {
   const { inlay, pattern = 'none', worn = 0.4, dust, ember = false, moss = 0, t = 0.1 } = o;
   for (let x = x0; x < x1; ) {
     const w = Math.min(x1 - x, 11 + Math.floor(rand() * 13));
@@ -229,7 +229,7 @@ const flags = (r: Ramp, o: { inlay?: Ramp; pattern?: 'diamond' | 'line' | 'key' 
 };
 
 /** Rock broken off short, its dust in the hollows. */
-const broken = (r: Ramp, o: { bones?: number; glow?: Ramp; spikes?: number; dust?: Ramp } = {}): Top => (c, x0, x1, y, rand, open) => {
+export const broken = (r: Ramp, o: { bones?: number; glow?: Ramp; spikes?: number; dust?: Ramp } = {}): Top => (c, x0, x1, y, rand, open) => {
   const { bones = 0, glow, spikes = 0, dust } = o;
   for (let x = x0; x < x1; ) {
     const w = 5 + Math.floor(rand() * 12);
@@ -249,7 +249,7 @@ const broken = (r: Ramp, o: { bones?: number; glow?: Ramp; spikes?: number; dust
 };
 
 /** Briars arching out of the ground and back into it. */
-const briar = (r: Ramp, ground: Top, much = 1): Top => (c, x0, x1, y, rand, open) => {
+export const briar = (r: Ramp, ground: Top, much = 1): Top => (c, x0, x1, y, rand, open) => {
   ground(c, x0, x1, y, rand, open);
   for (let k = 0; k < ((x1 - x0) / 20) * much; k++) {
     const a = x0 + rand() * (x1 - x0);
@@ -267,10 +267,10 @@ const briar = (r: Ramp, ground: Top, much = 1): Top => (c, x0, x1, y, rand, open
   }
 };
 
-const over = (...tops: Top[]): Top => (c, x0, x1, y, rand, open) => { for (const t of tops) t(c, x0, x1, y, rand, open); };
+export const over = (...tops: Top[]): Top => (c, x0, x1, y, rand, open) => { for (const t of tops) t(c, x0, x1, y, rand, open); };
 
 /** Small things scattered on the lip: leaves, petals, shards, cinders. */
-const litter = (r: Ramp, n: number, o: { size?: number; t?: number; rise?: number } = {}): Top => (c, x0, x1, y, rand) => {
+export const litter = (r: Ramp, n: number, o: { size?: number; t?: number; rise?: number } = {}): Top => (c, x0, x1, y, rand) => {
   const { size = 1, t = 0.2, rise = 1 } = o;
   for (let k = 0; k < ((x1 - x0) / 32) * n; k++) {
     const x = x0 + rand() * (x1 - x0 - 2);
@@ -282,7 +282,7 @@ const litter = (r: Ramp, n: number, o: { size?: number; t?: number; rise?: numbe
   }
 };
 
-const crystals = (r: Ramp, n: number): Top => (c, x0, x1, y, rand) => {
+export const crystals = (r: Ramp, n: number): Top => (c, x0, x1, y, rand) => {
   for (let k = 0; k < ((x1 - x0) / 32) * n; k++) {
     const x = x0 + 4 + rand() * (x1 - x0 - 8);
     for (let q = 0; q < 3; q++) {
