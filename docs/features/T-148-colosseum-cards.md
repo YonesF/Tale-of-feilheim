@@ -31,8 +31,8 @@ points of damage, and the limit of 3 damage a hit on bosses does not hold in the
 ## The look (T-149)
 
 Black playing cards with a worn gold edge, after a picture the owner chose. Each carries one of the game's own
-creatures, drawn by the game itself (`scripts/art/card-cast.png`) and gathered into fewer, stronger colours by the
-bake; King Aldric and the Restless are court figures with two heads. The index and its pip stand in two corners, the
+creatures as the game draws it today: `scripts/film-cast.ts` films them into `scripts/art/card-cast.png` (T-175), and the
+bake lifts their darks off the black card. King Aldric is a court figure with two heads. The index and its pip stand in two corners, the
 effect and the creature's name below, and what is said of it under the table. The back is the king's eye.
 
 ## How the player's own things are kept safe
