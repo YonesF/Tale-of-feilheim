@@ -62,6 +62,8 @@ export class KingAldric extends Foe implements Climber {
   private lastAttacks: string[] = [];
   private wardHits = 0;
   private elapsedFight = 0;
+  /** Where on his bar the second half begins. */
+  readonly marks = [ALDRIC.phase2Hp / ALDRIC_MAX_HP];
   private phase2Triggered = false;
   private finalTriggered = false;
   private phase2Elapsed = 0;
