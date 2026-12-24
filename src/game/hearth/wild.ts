@@ -125,7 +125,9 @@ export class Wild {
     const hostile = this.foes.filter((f) => !f.beast && !f.keeper).length;
     if (this.t <= 0 && !g.lost) {
       const night = g.night;
-      const most = this.keeper ? 0 : place.deep ? 5 + Math.floor(place.danger / 3) : night ? 6 : 2 + Math.floor(place.danger / 3);
+      // Nobody comes out of the dark for a first small fire, and only a few for the second.
+      const calm = s.path === 1 && !place.deep ? [0, 0, night ? 2 : 1][s.hearth.level] : undefined;
+      const most = this.keeper ? 0 : calm !== undefined ? calm : place.deep ? 5 + Math.floor(place.danger / 3) : night ? 6 : 2 + Math.floor(place.danger / 3);
       this.t = (place.deep ? 5.5 : night ? 4 : 9) * (0.6 + Math.random() * 0.8) / (s.mode === 'grim' ? 1.3 : 1);
       if (hostile < most && !g.home && g.veil <= 0) this.rise(place.deep ? place.n : night && Math.random() < 0.5 ? 0 : place.n, 1.2);
       // An offering of the dead: they come up inside the light, too.
@@ -341,6 +343,16 @@ export class Wild {
       }
       g.music();
       g.save();
+    }
+  }
+  /** The fire throws back what stands around it. In the first Tide of a new world it burns it away, or whoever has no weapon yet would fall and fall. */
+  flare(x: number): void {
+    const { g } = this;
+    const first = !!g.s.path && !g.s.tide.beaten;
+    for (const f of this.foes) {
+      if (f.beast || f.keeper || f.st === 'die' || Math.abs(f.x - x) > (first ? 420 : 150)) continue;
+      if (first) { f.gone = true; if (this.tide) this.tide.left--; g.burst(f.x, f.y - 8, 14, ['#ffe9a8', '#ffb45e'], 60, 50); }
+      else { f.stun = 2.4; f.body.vx = Math.sign(f.x - x || 1) * 190; f.body.vy = -80; }
     }
   }
   private wave(n: number, from: 1 | -1): void {
