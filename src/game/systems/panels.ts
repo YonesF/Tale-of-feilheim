@@ -5,7 +5,7 @@
  */
 import { profile, projects, journey, skillTree, arsenal, projectsUsingSkill, projectsUsingItem } from '../../content/index.ts';
 import type { Project } from '../../content/index.ts';
-import { art, iconIndex } from '../../generated/art.ts';
+import { signIcon } from './signs.ts';
 import { PORTFOLIO_URL } from '../../lib/url.ts';
 import type { PanelRequest } from '../world/types.ts';
 
@@ -20,8 +20,6 @@ const ext = (href: string, label: string, iconName: string, primary = false) =>
 // Opens that section of the portfolio website in a new tab; the game keeps running here.
 const toPortfolio = (hash: string, label: string) =>
   `<a class="btn btn--sm btn--ghost" href="${esc(PORTFOLIO_URL + hash)}" target="_blank" rel="noopener noreferrer">${esc(label)} ${icon('arrow')}<span class="sr-only"> (opens in a new tab)</span></a>`;
-const itemIcon = (key: string, size = 3) =>
-  `<span class="g-item-icon" style="--i:${iconIndex[key] ?? 0};--s:${size}px;--items:${art.items.w / 16}" aria-hidden="true"></span>`;
 
 function head(kicker: string, title: string, id: string): string {
   return `<p class="kicker">${esc(kicker)}</p><h2 class="g-panel-title" id="${id}">${esc(title)}</h2>`;
@@ -60,7 +58,7 @@ function deed(id: string): string {
 function skills(branchId: string): string {
   const b = skillTree.find((x) => x.id === branchId);
   if (!b) return '';
-  return `<div class="g-branch-head">${itemIcon(`branch:${b.id}`, 4)}<div>${head(`Tome of ${b.lore}`, b.name, 'g-panel-h')}</div></div>
+  return `<div class="g-branch-head">${signIcon(`tome.${b.id}`, false, 'is-large')}<div>${head(`Tome of ${b.lore}`, b.name, 'g-panel-h')}</div></div>
   <ul class="g-skills" role="list">
     ${b.skills
       .map((s) => {
@@ -142,7 +140,7 @@ function arsenalPanel(): string {
       ${arsenal
         .map(
           (a, i) =>
-            `<li><button type="button" class="g-slot" data-item="${a.id}" aria-pressed="${i === 0}">${itemIcon(`item:${a.id}`, 3)}<span>${esc(a.name)}</span></button></li>`,
+            `<li><button type="button" class="g-slot" data-item="${a.id}" aria-pressed="${i === 0}">${signIcon(`trade.${a.id}`)}<span>${esc(a.name)}</span></button></li>`,
         )
         .join('')}
     </ul>
@@ -155,7 +153,7 @@ export function itemDetail(id: string): string {
   const a = arsenal.find((x) => x.id === id);
   if (!a) return '';
   const used = projectsUsingItem(a.match);
-  return `<div class="g-inspect-head">${itemIcon(`item:${a.id}`, 5)}<div><p class="kicker">${esc(a.kind)}</p><h3>${esc(a.name)}</h3></div></div>
+  return `<div class="g-inspect-head">${signIcon(`trade.${a.id}`, false, 'is-large')}<div><p class="kicker">${esc(a.kind)}</p><h3>${esc(a.name)}</h3></div></div>
   <p>${esc(a.description)}</p>
   ${used.length ? `<p class="g-used">Used in: ${used.map((p) => `<button type="button" class="link-btn" data-quest="${p.id}">${esc(short(p))}</button>`).join(', ')}</p>` : ''}`;
 }
