@@ -6,10 +6,11 @@
 import { itemOf, type Item } from '../data/items.ts';
 import { objOf } from '../data/objects.ts';
 import { ARMS } from '../data/balance.ts';
+import { BUBBLES } from '../player.ts';
 import { TILES, WALL_KIND } from '../data/tiles.ts';
 import { anchor, dragCells } from '../rules/build.ts';
 import { smoking } from '../rules/smoke.ts';
-import { skyLight } from '../state.ts';
+import { skyLight, type Blueprint } from '../state.ts';
 import { RARE_LIGHT, rarityOf } from '../rules/origins.ts';
 import { ribbonInk } from '../data/ribbons.ts';
 import type { HearthGame } from '../game.ts';
@@ -19,6 +20,8 @@ import { seasonOf, type SeasonId } from '../data/year.ts';
 import { canvas, drawAt, drawItem, inkOf, SHEETS, type HearthArt, type Ink } from './art.ts';
 import { Ground } from './ground.ts';
 import { drawArc } from './hero.ts';
+import { drawLesson, drawPointer, drawSpark, drawWants, type Hold } from './spark.ts';
+import { primaryKey } from '../../engine/keybinds.ts';
 import { drawHigh, drawNear, drawShine, windowsIn, type Air, type Window } from './life.ts';
 import { Light, TONES, type Lamp } from './light.ts';
 import { dressing } from './season.ts';
@@ -45,6 +48,7 @@ export class View {
   readonly light: Light;
   /** 1 the eyes are shut. */
   fade = 1;
+  private still = false;
   private fg = canvas(8, 8);
   private f: Ink = inkOf(this.fg);
   private mask = canvas(8, 8);
@@ -96,6 +100,7 @@ export class View {
     const vw = r.w;
     const vh = r.h;
     const still = document.documentElement.classList.contains('reduced-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.still = still;
     const shake = g.feel.offset(g.t);
     const lerp = (a: number, b: number) => a + (b - a) * alpha;
     const camX = Math.round(lerp(g.cam.px, g.cam.x) + shake[0]);
@@ -190,6 +195,8 @@ export class View {
     this.wanderer(f, px - camX, foot - camY, t, still);
     this.water(f, camX, camY, vw, vh, t, still, !all);
     if (!all) { f.save(); f.clip(lit!); this.water(f, camX, camY, vw, vh, t, still, false, true); f.restore(); }
+    // The water lies over whoever is in it, and yet one has to see where one is.
+    if (p.wet > 0.2) g.hero.frame(f, `hero.${p.anim.name}.${p.anim.frame}`, px - camX, foot - camY, p.facing < 0, 0.6);
     if (weather.fall && !under) drawFall(f, vw, vh, camX, camY, t, weather, !all && !g.home, open);
 
     // The dark.
@@ -231,6 +238,8 @@ export class View {
     g.fx.draw(o, camX, camY, t);
     this.hand(o, camX, camY, t, px, foot);
     this.over(o, camX, camY, t, lerp);
+    this.breath(o, px - camX, foot - 46 - camY);
+    this.lead(o, camX, camY, t, px, foot);
     this.ground.ahead(camX, camY, vw, vh, !all);
     const k = this.fade;
     if (k > 0) { o.fillStyle = `rgba(6,3,8,${k * k * (3 - 2 * k)})`; o.fillRect(0, 0, vw, vh); }
@@ -558,16 +567,7 @@ export class View {
     const y = r * 16 - camY;
     if (h.build && h.build.mode !== 'place') {
       const b = h.build;
-      if (b.mode === 'paste' && b.paste) {
-        const a = h.corner(b.paste, c, r);
-        o.globalAlpha = 0.6;
-        b.paste.walls.forEach((n, i) => { if (n) { o.fillStyle = '#5a4a58'; o.fillRect((a.c + (i % b.paste!.w)) * 16 - camX, (a.r + Math.floor(i / b.paste!.w)) * 16 - camY, 16, 16); } });
-        b.paste.tiles.forEach((n, i) => { const d = n ? TILES[n]?.drop : null; if (d) drawItem(o, g.art, d, (a.c + (i % b.paste!.w)) * 16 - camX, (a.r + Math.floor(i / b.paste!.w)) * 16 - camY); });
-        for (const q of b.paste.things) drawThing(o, g.art, { id: 1, k: q.k, c: a.c + q.x, r: a.r + q.y, flip: q.flip }, camX, camY, 0, false, true);
-        o.globalAlpha = 1;
-        this.box(o, a.c * 16 - camX, a.r * 16 - camY, b.paste.w * 16, b.paste.h * 16, near ? '#a9e6ff' : '#e0645a');
-        return;
-      }
+      if (b.mode === 'paste' && b.paste) { this.plan(o, b.paste, h.corner(b.paste, c, r), camX, camY, 0.6, near ? '#a9e6ff' : '#e0645a'); return; }
       const from = b.drag ?? { c, r };
       const x0 = Math.min(from.c, c) * 16 - camX;
       const y0 = Math.min(from.r, r) * 16 - camY;
@@ -579,6 +579,14 @@ export class View {
       return;
     }
     if (!it) { if (h.at.by && near && (w.any(c, r) || h.build)) this.box(o, x, y, 16, 16, 'rgba(255,243,221,.5)'); return; }
+    if (it.kit) {
+      if (g.raising.busy) return;
+      const plan = g.raising.plan(it.kit);
+      const a = g.raising.corner(plan, c, r);
+      const no = g.raising.no(plan, a.c, a.r);
+      this.plan(o, plan, a, camX, camY, no ? 0.32 : 0.62 + 0.12 * Math.sin(t * 4), no ? '#ff7a68' : '#b8f0a0');
+      return;
+    }
     if (it.tile !== undefined || it.wall !== undefined || it.object) {
       // A hand that has rested a while holds nothing out.
       if (h.at.by && !h.build && g.t - h.moved > 3.5) return;
@@ -605,6 +613,65 @@ export class View {
     if (it.tool || it.grows) { const n = w.get(c, r); const th = w.any(c, r); if (n || th || it.tool?.does || it.grows) this.box(o, x, y, 16, 16, near ? 'rgba(255,243,221,.75)' : 'rgba(224,100,90,.5)'); }
     if (it.arms && h.at.by && ARMS[it.arms.kind]?.shoots) { const a = Math.atan2(h.at.y - (foot - 14), h.at.x - px); o.fillStyle = 'rgba(255,243,221,.5)'; for (let i = 2; i < 7; i++) o.fillRect(Math.round(px - camX + Math.cos(a) * i * 9), Math.round(foot - 14 - camY + Math.sin(a) * i * 9), 1, 1); }
   }
+  /** Something drawn on paper, laid over the land where it would stand. */
+  private plan(o: Ink, p: Blueprint, a: { c: number; r: number }, camX: number, camY: number, k: number, color: string): void {
+    const { g } = this;
+    o.globalAlpha = k;
+    p.walls.forEach((n, i) => { if (n) { o.fillStyle = '#5a4a58'; o.fillRect((a.c + (i % p.w)) * 16 - camX, (a.r + Math.floor(i / p.w)) * 16 - camY, 16, 16); } });
+    p.tiles.forEach((n, i) => { const d = n ? TILES[n]?.drop : null; if (d) drawItem(o, g.art, d, (a.c + (i % p.w)) * 16 - camX, (a.r + Math.floor(i / p.w)) * 16 - camY); });
+    for (const q of p.things) drawThing(o, g.art, { id: 1, k: q.k, c: a.c + q.x, r: a.r + q.y, flip: q.flip }, camX, camY, 0, false, true);
+    o.globalAlpha = 1;
+    this.box(o, a.c * 16 - camX, a.r * 16 - camY, p.w * 16, p.h * 16, color);
+  }
+  /** What the hands press, as it is bound just now. */
+  private hold(): Hold {
+    const { g } = this;
+    const kind = g.input.usingPad ? 'pad' : document.documentElement.classList.contains('has-touch') || g.ui.root.classList.contains('has-touch') ? 'touch' : 'keys';
+    const short = (s: string) => ({ '←': '←', '→': '→', Space: 'SPACE' } as Record<string, string>)[s] ?? s.toUpperCase().replace(/[^A-Z0-9←→↑↓]/g, '').slice(0, 6);
+    if (kind === 'touch') return { kind, left: '←', right: '→', jump: '', use: '', make: '' };
+    return kind === 'pad' ? { kind, left: '', right: '', jump: 'A', use: 'Y', make: 'LT' } : { kind, left: short(primaryKey('left') ?? 'A'), right: short(primaryKey('right') ?? 'D'), jump: short(primaryKey('jump') ?? 'Space'), use: short(primaryKey('interact') ?? 'E'), make: 'T' };
+  }
+  /** The spark, what it shows, what the fire would like, and what is on its way into it. */
+  private lead(o: Ink, camX: number, camY: number, t: number, px: number, foot: number): void {
+    const { g } = this;
+    const { guide: q } = g;
+    const W = g.r.w;
+    const H = g.r.h;
+    const { still } = this;
+    for (const f of g.flights) { if (f.t < 0) continue; const k = f.t / 0.5; const e = k * k * (3 - 2 * k); const x = f.x + (f.tx - f.x) * e; const y = f.y + (f.ty - f.y) * e - Math.sin(k * Math.PI) * 34; drawItem(o, g.art, f.id, Math.round(x - camX) - 8, Math.round(y - camY) - 8); }
+    const { signs } = g.hands;
+    signs.length = 0;
+    if (g.busy) return;
+    const h = g.hearthAt();
+    const want = g.hungry;
+    const telling = g.hud.telling;
+    if (h && want.length && !telling && Math.hypot(h.x - g.me.cx, h.y - g.me.cy) < 104 && !g.wild.tide && !g.wild.keeper) { const hy = g.w.things.get(g.s.hearth.thing)!.r * 16 - camY - 8; const y = Math.max(34, hy); drawWants(o, g.art, want, h.x - camX, y, t, g.nudge); signs.push({ x: h.x - camX - want.length * 11 - 2, y: y - 30, w: want.length * 22 + 4, h: 34, tx: h.x, ty: h.y, id: g.s.hearth.thing }); }
+    const s = q.spark;
+    if (s.on > 0) {
+      const x = s.x - camX;
+      const y = s.y - camY;
+      const [dx, dy] = [x - W / 2, y - H / 2];
+      const k = Math.min((W / 2 - 24) / Math.max(1, Math.abs(dx)), (H / 2 - 50) / Math.max(1, Math.abs(dy)));
+      const own = q.at && q.now?.step.things?.includes('hearth') && want.length > 0;
+      if (k < 1) drawPointer(o, g.art, q.now?.step.id ?? 'hearth', W / 2 + dx * k, H / 2 + dy * k, Math.atan2(dy, dx), still ? 0 : t);
+      else if (!own) { drawSpark(o, x, y, t, s.on, still); if (q.at && q.at.id >= 0) signs.push({ x: x - 9, y: y - 10, w: 18, h: 20, tx: q.at.x, ty: q.at.y, id: q.at.id }); }
+    }
+    const l = q.lesson;
+    if (!l || telling) return;
+    const keys = this.hold();
+    if (l === 'walk' || l === 'jump' || l === 'make') drawLesson(o, l, keys, px - camX, foot - 40 - camY, t);
+    else if (l === 'click' && g.hands.item && !q.at) { const p = this.ghost(); if (p) drawLesson(o, l, keys, p.x - camX, p.y - camY, t); }
+    else if (q.at) { drawLesson(o, l, keys, q.at.x - camX, q.at.top - camY - 14, t); if (q.at.id >= 0) signs.push({ x: q.at.x - camX - 12, y: q.at.top - camY - 46, w: 24, h: 28, tx: q.at.x, ty: q.at.y, id: q.at.id }); }
+  }
+  /** The top of what the hand is holding out. */
+  private ghost(): { x: number; y: number } | null {
+    const { g } = this;
+    const { c, r } = g.hands.at;
+    const it = g.hands.item;
+    if (it?.kit) { const p = g.raising.plan(it.kit); const a = g.raising.corner(p, c, r); return { x: (a.c + p.w / 2) * 16, y: a.r * 16 }; }
+    if (it?.object) { const d = objOf(it.object); const a = anchor(d, c, r); return { x: a.c * 16 + d.w * 8, y: a.r * 16 }; }
+    return it ? { x: c * 16 + 8, y: r * 16 } : null;
+  }
   /** Four corners round something. */
   private box(o: Ink, x: number, y: number, w: number, h: number, color: string): void {
     const n = Math.min(5, w >> 2, h >> 2);
@@ -612,6 +679,20 @@ export class View {
       o.fillStyle = c;
       const X = x - d; const Y = y - d; const W = w + d * 2; const H = h + d * 2;
       for (const [a, b, i, j] of [[X, Y, n, 1], [X, Y, 1, n], [X + W - n, Y, n, 1], [X + W - 1, Y, 1, n], [X, Y + H - 1, n, 1], [X, Y + H - n, 1, n], [X + W - n, Y + H - 1, n, 1], [X + W - 1, Y + H - n, 1, n]] as const) o.fillRect(a, b, i, j);
+    }
+  }
+  /** The breath one has left under water. The last one is red. */
+  private breath(o: Ink, x: number, y: number): void {
+    const n = this.g.me.bubbles;
+    if (n === null || this.g.lost) return;
+    for (let i = 0; i < BUBBLES; i++) {
+      const X = Math.round(x) - BUBBLES * 4 + i * 8;
+      const Y = Math.round(y);
+      const full = i < n;
+      o.fillStyle = '#0c1a28'; o.fillRect(X + 1, Y, 5, 7); o.fillRect(X, Y + 1, 7, 5);
+      if (!full) continue;
+      o.fillStyle = n === 1 ? '#ff7a5a' : '#8ecbf0'; o.fillRect(X + 2, Y + 1, 3, 5); o.fillRect(X + 1, Y + 2, 5, 3);
+      o.fillStyle = n === 1 ? '#ffd2b8' : '#eafaff'; o.fillRect(X + 2, Y + 2, 2, 1); o.fillRect(X + 2, Y + 3, 1, 1);
     }
   }
   /** Bars, bubbles and numbers. */
@@ -642,7 +723,7 @@ export class View {
     }
     // Something is happening, and not where one is looking.
     const s = g.events.sight;
-    if (s && !g.busy) {
+    if (s && !g.busy && g.guide.spark.on <= 0) {
       const W = g.r.w; const H = g.r.h;
       const [dx, dy] = [s.x - camX - W / 2, s.y - camY - H / 2];
       const k = Math.min((W / 2 - 22) / Math.max(1, Math.abs(dx)), (H / 2 - 46) / Math.max(1, Math.abs(dy)));
