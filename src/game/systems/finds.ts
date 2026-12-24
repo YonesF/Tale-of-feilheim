@@ -2,7 +2,7 @@ import { armorName, GEMS, RARITIES, PIECES, type Piece } from '../data/armor.ts'
 import { ALL_RELICS } from '../data/relics.ts';
 import { ITEMS, type ItemId } from './craft.ts';
 import { iconStyle, plural } from './bag-ui.ts';
-import { sprite } from './hud.ts';
+import { signEl } from './signs.ts';
 
 /** A short, non-interactive history. Its lifetime follows gameplay, including pause. */
 export class Finds {
@@ -15,21 +15,21 @@ export class Finds {
   }
   item(id:ItemId) {
     const icon=document.createElement('i');
-    icon.style.cssText=iconStyle(id,2);
+    icon.style.cssText=iconStyle(id);
     this.add('item.'+id,ITEMS[id].name,icon,'#ffe0a1');
   }
   armor(p:Piece) {
     const icon=document.createElement('i');
     icon.className='g-armor-icon';
-    icon.style.backgroundPosition=-32*PIECES.indexOf(p)+'px 0';
+    icon.style.backgroundPosition=-48*PIECES.indexOf(p)+'px 0';
     this.add('armor.'+p.id,armorName(p),icon,GEMS[p.suit.tier], RARITIES[p.suit.tier]);
   }
   relic(id:string) {
     const def=ALL_RELICS[id as keyof typeof ALL_RELICS];
-    if(def) this.add(id,def.name,sprite('relic.'+id,2),'#ffce71');
+    if(def) this.add(id,def.name,signEl('relic.'+id),'#ffce71');
   }
-  soul(n=1) { this.add('soul','Soul',sprite('prop.soul.0',2),'#e1c4ff',undefined,n); }
-  flask() { this.add('flask','Ember Flask',sprite('prop.flask.0',2),'#ff9a70'); }
+  soul(n=1) { this.add('soul','Soul',signEl('rite.soul'),'#e1c4ff',undefined,n); }
+  flask() { this.add('flask','Ember Flask',signEl('rite.flask'),'#ff9a70'); }
   private add(key:string,name:string,icon:HTMLElement,color:string,rarity?:string,n=1) {
     let row=this.rows.get(key);
     if(!row) {
