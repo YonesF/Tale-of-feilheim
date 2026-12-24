@@ -3,7 +3,7 @@
  * build reads this file in its place. The buildings become services (D-045); until then only the tomes, the milestones,
  * the two chests and the bonfire open a panel, and everything else in the town speaks (src/desktop/town.ts).
  */
-import { art, iconIndex } from '../generated/art.ts';
+import { signIcon } from '../game/systems/signs.ts';
 import { esc } from '../game/systems/widgets.ts';
 import type { PanelRequest } from '../game/world/types.ts';
 import { journeySorted } from './journey.ts';
@@ -14,13 +14,10 @@ export { renderHelp } from '../game/systems/help.ts';
 const head = (kicker: string, title: string) =>
   `<p class="kicker">${esc(kicker)}</p><h2 class="g-panel-title" id="g-panel-h">${esc(title)}</h2>`;
 
-const itemIcon = (key: string, size: number) =>
-  `<span class="g-item-icon" style="--i:${iconIndex[key] ?? 0};--s:${size}px;--items:${art.items.w / 16}" aria-hidden="true"></span>`;
-
 function tome(id: string): string {
   const t = skillTree.find((x) => x.id === id);
   if (!t) return nothing();
-  return `<div class="g-branch-head">${itemIcon(`branch:${t.id}`, 4)}<div>${head('The Ancient Library', t.name)}</div></div><p>${esc(t.text)}</p>`;
+  return `<div class="g-branch-head">${signIcon(`tome.${t.id}`, false, 'is-large')}<div>${head('The Ancient Library', t.name)}</div></div><p>${esc(t.text)}</p>`;
 }
 
 function milestone(id: string): string {
