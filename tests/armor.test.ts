@@ -12,10 +12,10 @@ test('four class kits, twenty-four suits, a unique id, an icon and a pose layer 
   assert.equal(SUITS.length, 24);
   assert.equal(new Set(PIECES.map(p => p.id)).size, 96);
   const icons = armorIcons();
-  assert.equal(icons.w, 16 * PIECES.length);
+  assert.deepEqual([icons.w, icons.h], [24 * PIECES.length, 24]);
   PIECES.forEach((p, i) => {
     assert.ok(HERO_LOOK.layers.includes(('armor.' + p.id) as never));
-    assert.ok(Array.from({length:16},(_,x)=>icons.get(i*16+x,7)).some(Boolean),p.id);
+    assert.ok(Array.from({length:24},(_,x)=>icons.get(i*24+x,11)).some(Boolean),p.id);
     assert.equal(price(p) === undefined, p.suit.tier >= 2);
   });
   for (const cls of HERO_CLASSES) {
