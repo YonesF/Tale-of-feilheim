@@ -28,7 +28,7 @@ export const ROOMS: readonly RoomKind[] = still([
   k('atelier', 'Atelier', [['jeweller', 1], ['fine', 2]], 'gems', [0.12, 0.25, 0.4], '{%} of stones cut come out as two.'),
   k('engine', 'Engine room', [['engine', 3]], 'turn', [0.15, 0.3, 0.5], 'Everything that turns makes {%} more turns.'),
   k('glasshouse', 'Glasshouse', [['soil', 3]], 'garden', [0.35, 0.7, 1.2], 'Its planters grow {%} faster, whatever the weather.'),
-  k('storehouse', 'Storehouse', [['store', 5]], 'stores', [1, 1, 1], 'You can craft from every chest in the light, wherever you stand in it.'),
+  k('storehouse', 'Storehouse', [['store', 5]], 'stores', [1, 1, 1], 'What lies in any chest in the light is at hand, wherever you stand in it.'),
   k('hall', 'Hall', [['table', 2], ['seat', 4], ['light', 2]], 'guests', [2, 4, 6], '{n} more guests come each night.'),
   k('bath', 'Bathhouse', [['bath', 2]], 'rest', [1, 2, 3], 'After sleep you have {n} hearts more until dusk.'),
   k('memorial', 'Room of memory', [['memory', 1], ['light', 2], ['dead', 1]], 'splinters', [1, 2, 3], '{n} memory splinters gather here every dawn.'),
