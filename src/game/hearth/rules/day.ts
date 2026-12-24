@@ -16,6 +16,7 @@ import { add, count, take } from './bag.ts';
 import type { Memory } from './light.ts';
 import { cropDays } from './lines.ts';
 import { forecast, packOf, type Powers } from './trade.ts';
+import { open } from './unfold.ts';
 import { weatherOf } from './weather.ts';
 
 export interface DawnNote { readonly icon: string; readonly text: string }
@@ -252,6 +253,8 @@ export function dawn(q: DawnWorld): DawnNote[] {
   s.told = s.told.filter((x) => !x.startsWith('came:'));
   if (at('jory')) { const c = [...w.things.values()].find((t) => t.k === 'counter'); if (c) c.d = { ...c.d, pack: JSON.stringify(packOf(s, s.bells.length)) }; }
   if (s.day > s.star.day) { const often = Math.max(1, power.sky ?? 1); s.star = { day: s.day + (s.hearth.gives === 'sky' ? 0 : Math.max(1, Math.round(rollInt(s, 3, 6) / often))), c: rollInt(s, 40, w.cols - 41) }; }
+  // A small fire is not worth its notice.
+  if (!open(s, 'tide')) s.tide.next = Math.max(s.tide.next, s.day + 2);
   if (s.day > s.tide.next) s.tide.next = s.day + rollInt(s, TIDE.every[0]!, TIDE.every[1]!) - (s.mode === 'grim' ? 1 : 0);
   return notes;
 }
@@ -260,6 +263,7 @@ export const tideWaves = (s: Realm): number => (s.whole ? TIDE.long.waves : TIDE
 /** How many come in a wave; `weak` is what the watch and the stones take off it. */
 export function tideSize(s: Realm, wave: number, weak: number): number {
   const base = Math.min(s.whole ? TIDE.long.most : TIDE.most, (TIDE.base + s.day * TIDE.perDay) * (s.whole ? TIDE.long.more : 1));
-  return Math.max(2, Math.round(base * MODES[s.mode].tide * weak * (0.7 + Math.min(wave, 3) * 0.2)));
+  const lesson = s.path === 1 && !s.tide.beaten && s.day < 14 ? TIDE.lesson : 1;
+  return Math.max(2, Math.round(base * lesson * MODES[s.mode].tide * weak * (0.7 + Math.min(wave, 3) * 0.2)));
 }
 export const isTide = (s: Realm): boolean => !s.whole ? s.day === s.tide.next && s.day >= TIDE.first : s.day === s.tide.next;
