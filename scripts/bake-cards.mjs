@@ -1,6 +1,6 @@
 // The Colosseum's cards (T-149): black playing cards with a worn gold edge, the game's own creatures for court figures,
 // and an index in two corners. Twenty-four fronts and a back.
-// The cast (art/card-cast.png, 210 × 200 each, six to a row) was drawn by the game itself, standing each foe alone.
+// The cast (art/card-cast.png, 260 × 230 each, six to a row) is filmed from the game by film-cast.ts, each foe alone.
 // Run: node scripts/bake-cards.mjs [outdir]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Pixmap, hex, mix } from './lib/pixmap.ts';
@@ -19,53 +19,40 @@ const SUIT = {
 };
 for (const s of Object.values(SUIT)) { s.pip = s.pip.map((c) => hex(c)); s.back = hex(s.back); }
 
-/** The cast's cell, what of it hangs in the frame, how large, whether it is a court figure with two heads, the index, the pip. */
+/** The cast's cell, the corner of what hangs in the frame, whether it is a court figure with two heads, the index, the pip. */
 const CARD = {
-  whetted: [0, 68, 97, 1, 0, '+1', 'sword'], first: [1, 92, 112, 1, 0, '+2', 'dagger'], axe: [2, 77, 98, 1, 0, '+2', 'axe'],
-  witch: [3, 77, 102, 1, 0, '+2', 'spark'], thirst: [4, 76, 104, 1, 0, '+1', 'drop'], nails: [5, 103, 112, 1, 0, '+1', 'flame'],
-  heart: [6, 78, 84, 1, 0, '+1', 'heart'], moth: [7, 89, 136, 2, 0, '+1', 'shield'], scar: [8, 102, 106, 1, 0, '+1', 'bone'],
-  grave: [9, 90, 160, 2, 1, '+1', 'tomb'], rosary: [10, 90, 36, 1, 0, '+2', 'heart'], ribs: [11, 96, 106, 1, 0, '+1', 'heart'],
-  crow: [12, 92, 22, 1, 0, '+7', 'boot'], shade: [13, 76, 112, 1, 0, '+1', 'dash'], hour: [14, 76, 112, 1, 0, '+1', 'hour'],
-  mist: [15, 80, 112, 1, 0, '+1', 'mist'], wing: [16, 114, 84, 1, 0, '+1', 'wing'], rat: [17, 118, 92, 1, 0, '+4', 'bolt'],
-  tithe: [18, 89, 137, 2, 1, '+40', 'coin'], finger: [19, 74, 44, 1, 0, '+1', 'star'], dice: [20, 106, 58, 1, 0, '+2', 'sword'],
-  twins: [21, 36, 72, 1, 0, '+1', 'heart'], crown: [22, 90, 46, 1, 0, '+1', 'crown'], bet: [23, 77, 36, 1, 0, '+2', 'cards'],
+  whetted: [0, 107, 112, 0, '+1', 'sword'], first: [1, 100, 138, 0, '+2', 'dagger'], axe: [2, 78, 133, 0, '+2', 'axe'],
+  witch: [3, 102, 99, 0, '+2', 'spark'], thirst: [4, 102, 128, 0, '+1', 'drop'], nails: [5, 100, 130, 0, '+1', 'flame'],
+  heart: [6, 97, 88, 0, '+1', 'heart'], moth: [7, 101, 123, 0, '+1', 'shield'], scar: [8, 62, 110, 0, '+1', 'bone'],
+  grave: [9, 100, 133, 0, '+1', 'tomb'], rosary: [10, 80, 52, 0, '+2', 'heart'], ribs: [11, 98, 90, 0, '+1', 'heart'],
+  crow: [12, 62, 42, 0, '+7', 'boot'], shade: [13, 104, 108, 0, '+1', 'dash'], hour: [14, 96, 132, 0, '+1', 'hour'],
+  mist: [15, 99, 120, 0, '+1', 'mist'], wing: [16, 74, 110, 0, '+1', 'wing'], rat: [17, 60, 130, 0, '+4', 'bolt'],
+  tithe: [18, 104, 80, 1, '+40', 'coin'], finger: [19, 99, 84, 0, '+1', 'star'], dice: [20, 98, 74, 0, '+2', 'sword'],
+  twins: [21, 138, 105, 0, '+1', 'heart'], crown: [22, 82, 84, 0, '+1', 'crown'], bet: [23, 98, 62, 0, '+2', 'cards'],
 };
 
 const cast = decodePNG(readFileSync(new URL('./art/card-cast.png', import.meta.url)));
-/** A creature in fewer, stronger colours: its dither gathered into patches, its darks lifted off the black card. */
+const CELL = { w: 260, h: 230, cols: 6 };
+/** A creature as it stands in the game, its darks lifted off the black card; its outline stays the card's own black. */
 function figure(cell, x0, y0, w, h) {
-  const ox = (cell % 6) * 210 + x0, oy = floor(cell / 6) * 200 + y0, raw = new Int32Array(w * h).fill(-1);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const X = ox + x, Y = oy + y;
-    if (x0 + x < 0 || x0 + x > 209 || y0 + y < 0 || y0 + y > 199) continue;
-    const i = (Y * cast.w + X) * 4; if (cast.data[i + 3] < 200) continue;
+  const ox = (cell % CELL.cols) * CELL.w + x0, oy = floor(cell / CELL.cols) * CELL.h + y0;
+  return (x, y) => {
+    if (x < 0 || y < 0 || x >= w || y >= h || x0 + x >= CELL.w || y0 + y >= CELL.h) return 0;
+    const i = ((oy + y) * cast.w + ox + x) * 4; if (cast.data[i + 3] < 200) return 0;
     const c = [0, 1, 2].map((k) => cast.data[i + k] / 255), l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
-    // The outline stays the card's own black.
-    if (l < 0.045) { raw[y * w + x] = 0; continue; }
-    const lift = (l + 0.13 * (1 - l) + 0.4 * l * (1 - l) ** 2) / l;
-    const q = c.map((v) => { const s = l + (v - l) * 1.22; return min(7, max(0, round(min(1, max(0, s * lift)) * 7))); });
-    raw[y * w + x] = 1 + q[0] * 64 + q[1] * 8 + q[2];
-  }
-  const out = raw.slice();
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const me = raw[y * w + x]; if (me <= 0) continue;
-    const n = new Map(); let same = 0;
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const v = raw[Y * w + X]; if (v === me) same++; if (v > 0) n.set(v, (n.get(v) ?? 0) + 1); }
-    // Lone specks join their neighbours; eyes, teeth and flames, which are brighter than all about them, stay.
-    const lum = (v) => { const k = v - 1; return 0.3 * (k >> 6) + 0.59 * ((k >> 3) & 7) + 0.11 * (k & 7); };
-    const [top, count] = [...n].sort((a, b) => b[1] - a[1])[0];
-    if (same <= 2 && count >= 2 && lum(me) - lum(top) < 2.2) out[y * w + x] = top;
-  }
-  return (x, y) => { const v = out[y * w + x]; if (v === undefined || v < 0) return 0; if (!v) return INK; const k = v - 1, f = (n) => round((n / 7) * 255); return ((f(k >> 6) << 24) | (f((k >> 3) & 7) << 16) | (f(k & 7) << 8) | 255) >>> 0; };
+    if (l < 0.045) return INK;
+    const lift = (l + 0.05 * (1 - l) + 0.3 * l * (1 - l) ** 2) / l, [r, g, b] = c.map((v) => round(255 * min(1, max(0, (l + (v - l) * 1.12) * lift))));
+    return ((r << 24) | (g << 16) | (b << 8) | 255) >>> 0;
+  };
 }
 
 function front(id) {
-  const [cell, x0, y0, scale, court, text, pip] = CARD[id], U = SUIT[BOONS[id].suit], p = blank();
+  const [cell, x0, y0, court, text, pip] = CARD[id], U = SUIT[BOONS[id].suit], p = blank();
   // Lozenges on the ground behind the figure.
   for (let y = 0; y < F.h; y++) for (let x = 0; x < F.w; x++) { const d = abs(((x + 1) % 12) - 6) + abs(((y + 3) % 16) - 8) * 0.75; if (d < 4.4) p.put(F.x + x, F.y + y, d < 2 ? mix(U.back, U.pip[3], 0.16) : U.back); }
-  const h = court ? floor(F.h / 2) : F.h, at = figure(cell, x0, y0, floor(F.w / scale), floor(h / scale));
+  const h = court ? floor(F.h / 2) : F.h, at = figure(cell, x0, y0, F.w, h);
   for (let y = 0; y < h; y++) for (let x = 0; x < F.w; x++) {
-    const c = at(floor(x / scale), floor(y / scale)); if (!c) continue;
+    const c = at(x, y); if (!c) continue;
     p.put(F.x + x, F.y + y, c);
     // A court figure stands on his own other half.
     if (court) p.put(F.x + F.w - 1 - x, F.y + F.h - 1 - y, c);
