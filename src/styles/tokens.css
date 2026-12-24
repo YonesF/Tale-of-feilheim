@@ -55,7 +55,9 @@
   --line: #2b2c38;
 
   /* Type */
-  --font-display: 'Jersey 10', 'Pixel Operator', ui-monospace, monospace;
+  /* Oathstone is the game's own face (T-174, scripts/art/typeface.ts): 16 cells to the em, so 16, 32, 48 and 64 px are
+     whole pixels. Jersey 10 stands in for a letter it lacks. */
+  --font-display: 'Oathstone', 'Jersey 10', 'Pixel Operator', ui-monospace, monospace;
   --font-pixel: 'Pixel Operator', ui-monospace, 'Cascadia Mono', monospace;
   /* Reading text is pixel type too (T-070, D-055): the genre's look, every word on screen drawn on the pixel grid. */
   --font-body: 'Pixel Operator', ui-monospace, 'Cascadia Mono', monospace;
@@ -67,6 +69,17 @@
   --fs-meta: 0.9375rem; /* 15px: dates, handles, notes, captions */
   --ls-label: 0.08em; /* tracking for uppercase pixel labels */
   --fs-h2: clamp(2.75rem, 1.9rem + 2.4cqw, 4rem); /* section titles, 44–64px */
+
+  --fs-btn: 1rem;
+  --fs-key: 0.875rem;
+  --fs-hud: 1.5rem;
+  --fs-hud-s: 0.8125rem;
+
+  /* One cell of the interface's kit (kit.css), and one of the display face at the size of a label. */
+  --kc: 2px;
+  --dot-t: 1px;
+  /* The kit's step as a plain number, for sprites drawn at two pixels a cell. */
+  --kz: 1;
 
   /* One art pixel in CSS pixels. Everything pixel-art scales by it. */
   --px: 2px;
@@ -80,6 +93,8 @@
   --px-diamond-9: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M4 0h1v1H4zM3 1h3v1H3zM2 2h5v1H2zM1 3h7v1H1zM0 4h9v1H0zM1 5h7v1H1zM2 6h5v1H2zM3 7h3v1H3zM4 8h1v1H4z'/%3E%3C/svg%3E");
   --px-chevron-r: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 7' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v7H0zM1 1h1v5H1zM2 2h1v3H2zM3 3h1v1H3z'/%3E%3C/svg%3E");
   --px-chevron-l: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 7' shape-rendering='crispEdges'%3E%3Cpath d='M3 0h1v7H3zM2 1h1v5H2zM1 2h1v3H1zM0 3h1v1H0z'/%3E%3C/svg%3E");
+
+  --px-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath d='M4 0h1v1H4zM4 1h1v1H4zM4 2h1v1H4zM3 3h3v1H3zM1 4h7v1H1zM3 5h3v1H3zM4 6h1v1H4zM4 7h1v1H4zM4 8h1v1H4z'/%3E%3C/svg%3E");
 
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --z-header: 50;
@@ -113,4 +128,45 @@
     --px: 4px;
     --max: 1480px;
   }
+}
+/* The kit grows a whole pixel a cell at a time, and the type with it, once the frame is large both ways (T-174). */
+@container frame (min-width: 1700px) and (min-height: 900px) {
+  :where(.game-frame > *) {
+    --step: 1.5;
+    --kc: 3px;
+    --kz: 1.5;
+    --dot-t: 1.5px;
+    --fs-btn: 1.5rem;
+    --fs-key: 1.125rem;
+    --fs-hud: 2rem;
+    --fs-hud-s: 1.125rem;
+  }
+}
+@container frame (min-width: 2400px) and (min-height: 1300px) {
+  :where(.game-frame > *) {
+    --step: 2;
+    --kc: 4px;
+    --kz: 2;
+    --dot-t: 2px;
+    --fs-btn: 2rem;
+    --fs-key: 1.5rem;
+    --fs-hud: 3rem;
+    --fs-hud-s: 1.5rem;
+  }
+}
+/* A window of words grows as one piece on those frames, text and all: it is laid out at the first step's sizes and
+   zoomed. A cq length inside is zoomed too, so a share of the frame there is divided by --inz. */
+:is(.g-panel, .title-panel) > .g-panel-frame:not(:has(.g-inv, .wm)),
+.creator-frame,
+.g-minimap,
+.wm > :is(.wm-side, .wm-foot, .wm-zoom) {
+  zoom: var(--step, 1);
+  --inz: var(--step, 1);
+  --kc: 2px;
+  --kz: 1;
+  --dot-t: 1px;
+  --fs-btn: 1rem;
+  --fs-key: 0.875rem;
+  --fs-hud: 1.5rem;
+  --fs-hud-s: 0.8125rem;
 }
