@@ -13,11 +13,11 @@ type Frame = readonly [number, number, number, number];
 
 /** The sheet's layers this look stacks, back to front. */
 export function lookLayers(look: HeroLook, armor?: Armor): string[] {
-  const out: string[] = [];
-  if (look.cape !== 'none') out.push(`cape.${look.cape}`);
-  out.push(`body.${look.cls}`);
+  const out: string[] = [`body.${look.cls}`];
   const worn = armor?.equipped;
   for (const id of [worn?.leggings, worn?.boots, worn?.chestplate]) if (id) out.push('armor.' + id);
+  // Over the coat and the back of the armour, under the head (T-175): behind them it could not be seen.
+  if (look.cape !== 'none') out.push(`cape.${look.cape}`);
   if (worn?.helmet) out.push('armor.' + worn.helmet);
   else if (look.helm) out.push(`helm.${look.cls}`);
   else {
