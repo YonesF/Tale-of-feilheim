@@ -4,7 +4,7 @@ import { objOf } from '../data/objects.ts';
 import { COLLECT, CREDIT, EXTRAS, FETCH, HANDS, NOTES, PROCESSION, RANKS, WAGE, type Rank } from '../data/ledger.ts';
 import { RECIPES } from '../data/recipes.ts';
 import { roll, rollInt, tally, type Note, type Realm } from '../state.ts';
-import type { Slot } from '../world.ts';
+import type { Placed, Slot } from '../world.ts';
 import { take } from './bag.ts';
 import { have, known } from './craft.ts';
 
@@ -88,6 +88,20 @@ export function askFetch(s: Realm, id: string, n: number): string | null {
 }
 export const wageOf = (s: Realm): number => { const n = Object.values(s.folk).filter((f) => f.home).length; return n ? WAGE.base + n * (WAGE.each + (s.hearth.level - 1) * WAGE.perLevel) : 0; };
 export function payWage(s: Realm): boolean { const p = wageOf(s); if (!p || s.paid || s.glints < p) return false; s.glints -= p; s.paid = true; tally(s, 'wages'); return true; }
+/** The second keepsake of somebody whose first has been found: it is always the next to turn up. Two make a neighbour. */
+export function secondOf(s: Realm): string | null {
+  const by = new Map<string, string[]>();
+  for (const q of KEEPSAKES) if (s.known.includes(q[0])) by.set(q[2], [...(by.get(q[2]) ?? []), q[0]]);
+  for (const [who, had] of by) if (had.length === 1) return KEEPSAKES.find((q) => q[2] === who && q[0] !== had[0])![0];
+  return null;
+}
+/** An old chest is about to be opened: if it holds a stranger’s keepsake, it changes places with the one that belongs with the last. */
+export function together(s: Realm, things: Iterable<Placed>, t: Placed): void {
+  const keep = t.d?.keep;
+  const id = secondOf(s);
+  if (!keep || !id || keep === id || itemOf(String(keep)).keepsake!.of === itemOf(id).keepsake!.of) return;
+  for (const q of things) if (q.d?.keep === id && !q.d.open) { q.d.keep = keep; t.d!.keep = id; return; }
+}
 /**
  * Which keepsake the earth gives up next. Whoever already has one of theirs above ground is a little likelier to get the
  * next: two memories make a neighbour, and nobody should have to dig up eleven strangers first.
@@ -96,7 +110,9 @@ export function nextKeepsake(s: Realm): string | null {
   const left = KEEPSAKES.filter((q) => !s.known.includes(q[0]));
   if (!left.length) return null;
   const had = (who: string) => KEEPSAKES.filter((q) => q[2] === who && s.known.includes(q[0])).length;
-  const list = left.map((q) => ({ id: q[0], w: had(q[2]) === 1 ? 4 : had(q[2]) === 2 ? 1.6 : 1 }));
+  const second = secondOf(s);
+  if (second) return second;
+  const list = left.map((q) => ({ id: q[0], w: had(q[2]) === 2 ? 1.6 : 1 }));
   let q = roll(s) * list.reduce((a, b) => a + b.w, 0);
   return (list.find((b) => (q -= b.w) <= 0) ?? list[0]!).id;
 }
