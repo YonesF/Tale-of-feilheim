@@ -5,13 +5,20 @@ import { touchButtons } from '../../scripts/desktop.ts';
 import { sfx } from '../../scripts/sound.ts';
 import type { Input } from '../engine/core.ts';
 import { PAD, type PadFrame } from '../engine/gamepad.ts';
+import { voiceMenus } from './feel.ts';
 import { wireKeyEditor } from './key-editor.ts';
-import { focusables, moveFocus, stepControl, stepTabs, wireWidgets } from './widgets.ts';
+import { sprite } from './hud.ts';
+import { signIcon, type SignKey } from './signs.ts';
+import { focusables, hintLine, moveFocus, stepControl, stepTabs, wireWidgets, sign } from './widgets.ts';
 
-const icon = (name: string) => `<svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#px-${name}"></use></svg>`;
+/** What a title card says beyond its words. */
+export type TitleTone = 'fall' | 'triumph';
 
 /** The most road the compass strip shows at once (tile columns). */
 const MM_SPAN = 2600;
+
+/** ms a closed panel takes to fade: as in game.css. */
+export const PANEL_OUT = 130;
 
 export class GameUI {
   readonly root: HTMLElement;
@@ -71,9 +78,9 @@ export class GameUI {
           <span class="g-mm-label"></span>
         </div>
         <div class="g-buttons">
-          <button type="button" class="btn btn--sm btn--icon" data-g="map" aria-label="Map and fast travel (M)" title="Map (M)">${icon('map')}</button>
-          <button type="button" class="btn btn--sm btn--icon" data-g="help" aria-label="Controls (H)" title="Controls (H)"><span aria-hidden="true" class="g-q">?</span></button>
-          <button type="button" class="btn btn--sm btn--primary" data-g="menu" aria-label="Pause menu (Esc)" title="Menu (Esc)">${icon('pause')}<span class="g-menu-label">Menu</span></button>
+          <button type="button" class="btn btn--sm btn--icon" data-g="map" aria-label="Map and fast travel (M)" title="Map (M)">${sign('map')}</button>
+          <button type="button" class="btn btn--sm btn--icon" data-g="help" aria-label="Controls (H)" title="Controls (H)">${sign('ask')}</button>
+          <button type="button" class="btn btn--sm btn--icon btn--primary" data-g="menu" aria-label="Pause menu (Esc)" title="Menu (Esc)">${sign('rest')}</button>
         </div>
       </header>
       <div class="g-fallen" role="alert" hidden>
@@ -87,17 +94,18 @@ export class GameUI {
       <button type="button" class="btn btn--primary g-ready" data-g="ready" hidden>Ready</button>
       <div class="g-notice" data-g-notice role="status" aria-live="polite" hidden>
         <span class="g-notice-text"></span>
-        <button type="button" class="btn btn--sm btn--icon g-notice-close" data-g="notice-close" aria-label="Dismiss notice">${icon('close')}</button>
+        <button type="button" class="btn btn--sm btn--icon g-notice-close" data-g="notice-close" aria-label="Dismiss notice">${sign('close')}</button>
       </div>
       <section class="g-dialogue frame" hidden aria-live="polite">
         <p class="g-speaker"></p>
+        <span class="g-face" aria-hidden="true" hidden></span>
         <p class="g-line"></p>
         <span class="g-next" aria-hidden="true">▼</span>
       </section>
       <div class="g-panel" hidden>
         <div class="g-panel-frame frame frame--gold" role="dialog" aria-modal="true" aria-labelledby="g-panel-h">
-          <button type="button" class="btn btn--icon btn--sm g-panel-close" data-g="close" aria-label="Close panel (Esc)">${icon('close')}</button>
-          <div class="g-panel-body" tabindex="0"></div>
+          <button type="button" class="btn btn--icon btn--sm g-panel-close" data-g="close" aria-label="Close panel (Esc)">${sign('close')}</button>
+          <div class="g-panel-body kit-scroll" tabindex="0"></div>
           <div class="g-panel-foot" hidden></div>
         </div>
       </div>
@@ -162,6 +170,7 @@ export class GameUI {
 
     // Menu controls (widgets.ts). The arrows walk the controls only in menu views (data-nav="menu");
     // in text panels they keep scrolling. The close button and the scroll area are left to Tab.
+    voiceMenus(this.panel, signal);
     wireKeyEditor(this.panel, signal);
     wireWidgets(
       this.panel,
@@ -195,8 +204,11 @@ export class GameUI {
     this.areaName.parentElement!.style.setProperty('--scene-row', String(hudSceneRow(name)));
   }
 
-  showTitle(title: string, subtitle: string, kicker?: string, accolade?: string): void {
-    this.title.innerHTML = '';
+  /** `tone`: a fall in crimson under the skull, a triumph in gold under the crest (T-174). */
+  showTitle(title: string, subtitle: string, kicker?: string, accolade?: string, tone?: TitleTone, sign?: SignKey): void {
+    this.title.innerHTML = sign ? signIcon(sign) : '';
+    this.title.classList.toggle('is-fall', tone === 'fall');
+    this.title.classList.toggle('is-triumph', tone === 'triumph');
     this.title.classList.toggle('is-realm', Boolean(kicker));
     if (kicker || accolade) {
       const k = document.createElement('p');
@@ -270,7 +282,7 @@ export class GameUI {
     const t = text ?? '';
     if (t === this.hintText) return;
     this.hintText = t;
-    this.hint.textContent = t;
+    this.hint.innerHTML = hintLine(t);
     this.hint.classList.toggle('is-on', Boolean(t));
     this.actBtn.classList.toggle('is-ready', Boolean(t));
   }
@@ -388,11 +400,15 @@ export class GameUI {
     return Boolean(this.dialogueState) || !this.panel.hidden;
   }
 
-  say(speaker: string, lines: string[], done: () => void): void {
+  /** `face`: the atlas frame of whoever speaks, shown from the chest up. */
+  say(speaker: string, lines: string[], done: () => void, face?: string): void {
     // A fading title card would sit right behind the box; let the words have the stage.
     this.title.classList.remove('is-on');
     this.dialogue.hidden = false;
     this.speaker.textContent = speaker;
+    const niche = this.dialogue.querySelector<HTMLElement>('.g-face')!;
+    niche.hidden = !face;
+    niche.replaceChildren(...(face ? [sprite(face, 4)] : []));
     this.dialogueState = { lines, index: 0, shown: 0, timer: 0, done };
     this.line.textContent = '';
     this.setHint(null);
@@ -453,7 +469,9 @@ export class GameUI {
     for (const b of this.touch.querySelectorAll('.g-tbtn.is-down')) {
       b.dispatchEvent(new PointerEvent('pointercancel'));
     }
+    window.clearTimeout(this.sweep);
     this.fillPanel(html);
+    this.panel.inert = false;
     this.panel.hidden = false;
     this.panelClose = onClose;
     wire?.(this.panelBody);
@@ -496,12 +514,19 @@ export class GameUI {
   /** While true the open panel asks for an answer and cannot be closed (the Colosseum's cards, T-148). */
   locked = false;
 
+  /** What the closed panel held, cleared once it has faded (T-175). */
+  private sweep = 0;
+
   closePanel(): void {
     if (this.panel.hidden || this.locked) return;
+    // Closed at once for hands and readers; the picture alone takes a few frames to go (game.css).
     this.panel.hidden = true;
-    this.panelBody.innerHTML = '';
-    this.panelFoot.innerHTML = '';
-    this.panelFoot.hidden = true;
+    this.panel.inert = true;
+    this.sweep = window.setTimeout(() => {
+      this.panelBody.innerHTML = '';
+      this.panelFoot.innerHTML = '';
+      this.panelFoot.hidden = true;
+    }, PANEL_OUT);
     const cb = this.panelClose;
     this.panelClose = null;
     sfx('close');
