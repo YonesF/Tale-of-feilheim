@@ -42,7 +42,7 @@ export interface SkyHost {
   /** Marks the save as changed. */
   write(): void;
   say(name: string, lines: string[]): void;
-  title(title: string, subtitle: string): void;
+  title(title: string, subtitle: string, tone?: 'triumph'): void;
   sfx(name: Sfx): void;
   discover(what: 'shard' | 'lens' | 'trial'): void;
   drop(x: number, y: number, souls: number, flask: number): void;
@@ -190,7 +190,7 @@ export class Skyworks {
       this.host.write();
       this.blooms.push({ x: e.x, y: e.y - 44, t: 0 });
       this.host.sfx('relic');
-      this.host.title(due.name, `A constellation completed: ${due.shards} of ${SHARDS.length} shards`);
+      this.host.title(due.name, `A constellation completed: ${due.shards} of ${SHARDS.length} shards`, 'triumph');
       // One drop holds only so many souls, twice as many asked for under a blessing: pay in parts that both fit.
       const part = DROPS.maxSoulsPerDrop / 2;
       for (let left: number = due.souls; left > 0; left -= part) this.host.drop(e.x, e.y - 40, Math.min(part, left), left === due.souls ? 1 : 0);
@@ -302,7 +302,7 @@ export class Skyworks {
       this.host.armor(false);
       this.host.write();
     }
-    this.host.title(`${trial.name} · won`, `${Math.round(run.t)} seconds`);
+    this.host.title(`${trial.name} · won`, `${Math.round(run.t)} seconds`, 'triumph');
   }
 
   private openWalls(trial: Trial): void {
