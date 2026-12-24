@@ -1,22 +1,12 @@
 /**
- * The item icons' painter (T-065, D-050): every item in the catalogue is a 16 × 16 icon painted from a template mask
- * and the ramps of its materials. Conventions (ART_DIRECTION.md): light from the upper right; each part edged in the
- * darkest shade of its own ramp (`selout`), never a black ink line; no anti-aliasing on the outer edge; no dithering
- * at this size; a 1 px clear margin all round, which the outline fills.
+ * The item icons' materials (T-065, D-050; sculpted since T-175, D-144). Every item in the catalogue names a template
+ * and the ramps of its materials; the template lays its shapes down with the sculptor (`sculpt.ts`), which lights
+ * them. What is here: the ramps, what kind of stuff each ramp is, and what a template is given.
  *
- * A mask is 16 rows of 16 characters:
- *   .        clear
- *   0–4      the primary ramp, step 0 (its darkest, for lines inside the shape) to 4 (the highlight)
- *   a–e      the secondary ramp, steps 0–4
- *   A–E      the accent ramp, steps 0–4
- *   *        a white-hot glint (#fffdf4), one or two pixels at most
- * Steps 1–3 carry the form; 4 is for the lit edge only. Rows 0 and 15 and columns 0 and 15 must stay clear.
- *
- * A template has up to three masks, one per grade: basic (tiers 1–4), fine (5–8) and ornate (9–12). A higher grade
- * keeps the silhouette and adds one or two details (a gem, a guard, a rim), so a tier reads as the same object, better.
- * Pure and deterministic: no randomness, no `mix()` at paint time, so the sheet stays one indexed palette.
+ * Every colour of an icon is a step of a ramp, so a sheet stays one indexed palette. Pure and deterministic.
  */
-import { CLEAR, Pixmap, hex, type Color } from '../../lib/pixmap.ts';
+import { Pixmap, hex, mix, type Color } from '../../lib/pixmap.ts';
+import { Icon, type Kind, type M } from './sculpt.ts';
 
 /** Five steps, darkest (the outline) to the highlight, hue-shifted: shadows cooler, lights warmer. */
 export type Ramp5 = readonly [Color, Color, Color, Color, Color];
@@ -34,8 +24,8 @@ export const RAMPS = {
   ember: r5('#2c0f0b', '#6b2010', '#b0461a', '#e8893a', '#ffd27a'),
   gilded: r5('#3b2410', '#7a5318', '#b98a2c', '#e4c15a', '#fff1a8'),
   crimson: r5('#2a0610', '#6a1024', '#a51f32', '#e0475c', '#ff9aa6'),
-  basalt: r5('#1b1b21', '#24232b', '#3a3843', '#57535f', '#7b7684'),
-  obsidian: r5('#160e24', '#1d1430', '#352453', '#5b3f86', '#9a7fd0'),
+  basalt: r5('#141318', '#2c2a35', '#474453', '#6e697c', '#a39db4'),
+  obsidian: r5('#140b22', '#2a1b47', '#4a3176', '#7a55b4', '#c0a2f4'),
   gatesteel: r5('#16222a', '#2b4552', '#3f6e7c', '#66a3ad', '#b2e6e6'),
   // Support ramps.
   leather: r5('#2a1b14', '#4d3122', '#74503a', '#9c7350', '#c49c70'),
@@ -62,101 +52,56 @@ export const RAMP_IDS = Object.keys(RAMPS) as RampId[];
 /** The glint: the one colour outside the ramps. */
 export const GLINT: Color = hex('#fffdf4');
 
-export type Mask = readonly string[];
 
-/** The ramps an icon is painted with: primary (the material), and optionally a secondary and an accent. */
-export interface Slots {
-  p: RampId;
-  s?: RampId;
-  a?: RampId;
+/** Seven steps of each ramp, 0 for outlines and deep cuts to 6 for the lit edge, eased between the five it is made of. */
+export const STEPS: Readonly<Record<RampId, readonly Color[]>> = Object.fromEntries(
+  RAMP_IDS.map((id) => [id, Array.from({ length: 7 }, (_, i) => {
+    const t = (i * 4) / 6, k = Math.min(3, Math.floor(t));
+    return mix(RAMPS[id][k], RAMPS[id][k + 1], t - k);
+  })]),
+) as unknown as Record<RampId, readonly Color[]>;
+
+/** What each ramp is made of, unless a template says otherwise: a red ramp is cloth on a banner and clay in a lump. */
+const KIND: Record<RampId, Kind> = {
+  timber: 'wood', stone: 'stone', bone: 'bone', copper: 'metal', iron: 'metal', silver: 'metal', ember: 'ember', gilded: 'metal',
+  crimson: 'crystal', basalt: 'stone', obsidian: 'obsidian', gatesteel: 'metal', leather: 'leather', soil: 'earth',
+  parchment: 'paper', fire: 'fire', glass: 'glass', soul: 'soul', red: 'cloth', blue: 'cloth', green: 'cloth', violet: 'cloth',
+  white: 'cloth', ruby: 'gem', sapphire: 'gem', emerald: 'gem', amethyst: 'gem', topaz: 'gem', diamond: 'gem',
+};
+export const of = (r: RampId, kind: Kind = KIND[r]): M => ({ r, kind });
+
+/** What a template knows of the item it paints. */
+export interface Item {
+  readonly id: string;
+  /** Its material's place among the twelve tiers, 1 to 12; 0 for things outside them. */
+  readonly tier: number;
+  /** 0 basic, 1 fine, 2 ornate. */
+  readonly g: number;
+  /** The primary material, and the secondary and accent, or the template's own. */
+  readonly p: M;
+  readonly s: M;
+  readonly a: M;
 }
-
-/** A template: one silhouette in up to three grades (basic, fine, ornate), and the ramps it falls back on. */
 export interface Template {
-  /** Masks for grade 0, 1 and 2; a missing grade uses the highest one given. */
-  readonly masks: readonly [Mask, Mask?, Mask?];
-  /** The secondary and accent ramps used when an item names none (for example a timber handle). */
+  readonly paint: (k: Icon, o: Item) => void;
   readonly s?: RampId;
   readonly a?: RampId;
 }
 
-export const ICON = 16;
+/** How many pixels one of the 24 units is: 2 for the large picture, 1 for a slot, ⅔ for what lies about in the world. */
+export type Size = 1 | 2 | typeof WORLD;
+export const WORLD = 2 / 3;
 
-/** Checks a mask's shape and characters; throws naming the problem, so a bad template fails the build. */
-export function checkMask(name: string, mask: Mask): void {
-  if (mask.length !== ICON) throw new Error(`${name}: ${mask.length} rows, not ${ICON}`);
-  mask.forEach((row, y) => {
-    if (row.length !== ICON) throw new Error(`${name}: row ${y} is ${row.length} wide, not ${ICON}`);
-    if (!/^[.0-4a-eA-E*]+$/.test(row)) throw new Error(`${name}: row ${y} has a character outside . 0-4 a-e A-E *`);
-    if ((y === 0 || y === ICON - 1) && row !== '.'.repeat(ICON)) throw new Error(`${name}: row ${y} must stay clear (the outline's margin)`);
-    if (row[0] !== '.' || row[ICON - 1] !== '.') throw new Error(`${name}: row ${y} touches the side margin`);
-  });
-  if (!mask.some((row) => /[^.]/.test(row))) throw new Error(`${name}: empty`);
+/** One item's picture, 24 × 24 unless another size is asked for. */
+export function paintIcon(t: Template, o: { id: string; tier: number; g: number; p: RampId; s?: RampId; a?: RampId }, S: Size = 1): Pixmap {
+  const k = new Icon(S);
+  t.paint(k, { id: o.id, tier: o.tier, g: o.g, p: of(o.p), s: of(o.s ?? t.s ?? 'timber'), a: of(o.a ?? t.a ?? 'topaz') });
+  return k.finish();
 }
 
-/** Which ramp and step a colour belongs to (for the outline). */
-const RAMP_OF = new Map<Color, Ramp5>();
-for (const id of RAMP_IDS) for (const c of RAMPS[id]) if (!RAMP_OF.has(c)) RAMP_OF.set(c, RAMPS[id]);
-
-/** Relative luminance (0–255 scale), to pick the darker outline where two parts meet. */
-const luma = (c: Color) => 0.2126 * ((c >>> 24) & 255) + 0.7152 * ((c >>> 16) & 255) + 0.0722 * ((c >>> 8) & 255);
-
-/**
- * The coloured outline: every clear pixel 4-adjacent to the icon is filled with the darkest step of a neighbour's
- * ramp, the darkest such where parts meet (ART_DIRECTION: the darker outline wins). The glint takes its
- * neighbours' outline and is never an edge itself.
- */
-export function selout(img: Pixmap): void {
-  const add: Array<[number, number, Color]> = [];
-  for (let y = 0; y < img.h; y++)
-    for (let x = 0; x < img.w; x++) {
-      if (img.get(x, y) !== CLEAR) continue;
-      let best: Color | null = null;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-        const n = img.get(x + dx, y + dy);
-        if (n === CLEAR) continue;
-        const ramp = RAMP_OF.get(n);
-        if (!ramp) continue;
-        const edge = ramp[0];
-        if (best === null || luma(edge) < luma(best)) best = edge;
-      }
-      if (best !== null) add.push([x, y, best]);
-    }
-  for (const [x, y, c] of add) img.put(x, y, c);
-}
-
-/** Paints one mask with the given ramps, then its outline. */
-export function paintMask(mask: Mask, slots: Required<Pick<Slots, 'p'>> & Slots): Pixmap {
-  const img = new Pixmap(ICON, ICON);
-  const ramp = (id: RampId | undefined, what: string): Ramp5 => {
-    if (!id) throw new Error(`the mask uses a ${what} ramp but none was given`);
-    return RAMPS[id];
-  };
-  for (let y = 0; y < ICON; y++)
-    for (let x = 0; x < ICON; x++) {
-      const ch = mask[y][x];
-      if (ch === '.') continue;
-      let c: Color;
-      if (ch === '*') c = GLINT;
-      else if (ch >= '0' && ch <= '4') c = ramp(slots.p, 'primary')[ch.charCodeAt(0) - 48];
-      else if (ch >= 'a' && ch <= 'e') c = ramp(slots.s, 'secondary')[ch.charCodeAt(0) - 97];
-      else c = ramp(slots.a, 'accent')[ch.charCodeAt(0) - 65];
-      img.put(x, y, c);
-    }
-  selout(img);
-  return img;
-}
-
-/** The icon of a template at a grade (0 basic, 1 fine, 2 ornate) with an item's ramps. */
-export function iconOf(t: Template, slots: Slots, grade: number): Pixmap {
-  const masks = t.masks.filter((m): m is Mask => Boolean(m));
-  const mask = masks[Math.max(0, Math.min(masks.length - 1, grade))];
-  return paintMask(mask, { p: slots.p, s: slots.s ?? t.s, a: slots.a ?? t.a });
-}
-
-/** Every colour an icon may contain (the ramps and the glint), for the sheet's palette check. */
+/** Every colour an icon may contain (the ramps' steps and the glint), for the sheet's palette check. */
 export function iconColours(): Set<Color> {
   const all = new Set<Color>([GLINT]);
-  for (const id of RAMP_IDS) for (const c of RAMPS[id]) all.add(c);
+  for (const id of RAMP_IDS) for (const c of STEPS[id]) all.add(c);
   return all;
 }
