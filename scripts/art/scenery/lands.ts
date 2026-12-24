@@ -36,7 +36,7 @@ const BARK: Readonly<Record<string, Ramp>> = {
 const LAVA = ramp('2a0a06 5a1808 8f2c0a c44c10 ee7a1e ffab40 ffd880 fff6d0');
 
 /** Forking limbs until the twigs give out; `tip` is told where each ends, `along` of every piece on the way. */
-function bare(c: Carving, bark: Ramp, x0: number, b: number, r: Rand, o: { len: number; R: number; a?: number; spread?: number; deep?: number; fall?: number; tip?: (x: number, y: number, a: number) => void; along?: (x: number, y: number, R: number, deep: number) => void }): void {
+export function bare(c: Carving, bark: Ramp, x0: number, b: number, r: Rand, o: { len: number; R: number; a?: number; spread?: number; deep?: number; fall?: number; tip?: (x: number, y: number, a: number) => void; along?: (x: number, y: number, R: number, deep: number) => void }): void {
   const { spread = 0.8, deep: last = 5, fall = 0 } = o;
   const grow = (x: number, y: number, a: number, len: number, R: number, deep: number) => {
     const bend = (r() - 0.5) * 0.9, n = Math.max(3, Math.round(len / 4));
@@ -56,15 +56,15 @@ function bare(c: Carving, bark: Ramp, x0: number, b: number, r: Rand, o: { len: 
   for (let y = b - 50; y < b; y++) for (let x = x0 - 20; x < x0 + 20; x++) if (Math.sin((x + Math.sin(y / 7) * 2) * 2.4) > 0.55) c.nudge(x, y, -0.7, -0.05);
 }
 /** Cracks that hold a light: they wander up from the foot. */
-function cracks(c: Carving, r: Rand, x: number, b: number, tall: number, hot: Ramp, n = 3): void {
+export function cracks(c: Carving, r: Rand, x: number, b: number, tall: number, hot: Ramp, n = 3): void {
   for (let k = 0; k < n; k++) { let X = x + (k - (n - 1) / 2) * 3, y = b - 3; for (let j = 0; j < tall * (0.6 + r() * 0.4); j++) { if (c.at(Math.round(X), Math.round(y)) > 0) { c.put(X, y, hot, 5, 0.42 - (j / tall) * 0.3); if (j % 3 === 0 && c.at(Math.round(X) + 1, Math.round(y)) > 0) c.put(X + 1, y, hot, 5, 0.1); } y -= 1; X += r() < 0.36 ? (r() < 0.5 ? -1 : 1) : 0; } }
 }
-const shard = (c: Carving, r: Ramp, x: number, y: number, a: number, len: number, w: number, z: number, t = 0): void => {
+export const shard = (c: Carving, r: Ramp, x: number, y: number, a: number, len: number, w: number, z: number, t = 0): void => {
   for (let i = 0; i <= len; i += 0.5) { const q = i < len * 0.3 ? 0.55 + (i / len) * 1.5 : (1 - i / len) / 0.7; for (let v = -w * q; v <= w * q; v += 0.5) c.over(x + Math.cos(a) * i - Math.sin(a) * v, y + Math.sin(a) * i + Math.cos(a) * v, r, z + 1 - Math.abs(v) * 0.2, t + (v < -0.2 * w ? 0.26 : v > 0.35 * w ? -0.16 : 0.04)); }
 };
 
 type Tree = (c: Carving, cx: number, b: number, r: Rand, k: number) => void;
-const crown = (cx: number, y: number, w: number, h: number, n: number, R: number, r: Rand): Array<[number, number, number, number]> => Array.from({ length: n }, (_v, i): [number, number, number, number] => { const a = i * 2.4, q = Math.sqrt((i + 0.5) / n); return [cx + Math.cos(a) * q * w, y + Math.sin(a) * q * h, R * (0.8 + r() * 0.4), Math.sin(a) * 3]; }).sort((p, q) => p[1] - q[1]);
+export const crown = (cx: number, y: number, w: number, h: number, n: number, R: number, r: Rand): Array<[number, number, number, number]> => Array.from({ length: n }, (_v, i): [number, number, number, number] => { const a = i * 2.4, q = Math.sqrt((i + 0.5) / n); return [cx + Math.cos(a) * q * w, y + Math.sin(a) * q * h, R * (0.8 + r() * 0.4), Math.sin(a) * 3]; }).sort((p, q) => p[1] - q[1]);
 const TREES: Readonly<Record<string, Tree>> = {
   // The Reach: maples that have not finished falling.
   r: (c, cx, b, r, k) => { const cr = crown(cx + 4, b - 84, 38, 20 + k * 4, 13, 13, r); trunk(c, BARK.r, cx, b, b - 48, 5, 5, cr.filter((_q, i) => i % 2 === 0).map(([x, y]) => [x, y + 4] as const), r, 0); foliage(c, LEAVES.red, cr, 9, r, { t: 0.02 }); for (let q = 0; q < 26; q++) c.put(cx + (r() - 0.5) * 70, b - r() * 3, LEAVES.red, 6, r() * 0.2); },
