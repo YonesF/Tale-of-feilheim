@@ -1,4 +1,5 @@
 /** Achievements shared by both modes: persistence, toasts and the list dialog. */
+import { signIcon } from '../game/systems/signs.ts';
 import { achievements, type AchievementId } from '../content/achievements.ts';
 import { store } from './storage.ts';
 import { sfx } from './sound.ts';
@@ -37,7 +38,7 @@ export function toast(label: string, text: string): void {
   if (!host) return;
   const el = document.createElement('div');
   el.className = 'toast frame frame--gold';
-  el.innerHTML = `<svg class="px-icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#px-trophy"></use></svg><b></b><span></span>`;
+  el.innerHTML = `${signIcon('medal.crown')}<b></b><span></span>`;
   el.querySelector('b')!.textContent = label;
   el.querySelector('span')!.textContent = text;
   host.append(el);
