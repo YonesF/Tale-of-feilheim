@@ -1045,7 +1045,7 @@ async function run(): Promise<void> {
           return a?.dataset?.pause || a?.dataset?.tab || a?.dataset?.setting || a?.dataset?.travel || a?.getAttribute?.('aria-label') || a?.tagName || 'none';
         })()`);
       // The focused control shows the ring the keyboard gives it: a button's pixel border turns --focus with no
-      // plain outline (a ghost button gets an outline), and anything else gets an outline.
+      // plain outline (a ghost button gets an outline), a slider's row gets the four corners, and anything else an outline.
       const ring = () =>
         cdp.evaluate<boolean>(`(() => {
           const a = document.activeElement;
@@ -1053,6 +1053,12 @@ async function run(): Promise<void> {
           const s = getComputedStyle(a);
           const focus = getComputedStyle(document.documentElement).getPropertyValue('--focus').trim();
           if (a.matches('.btn:not(.btn--ghost)')) return s.getPropertyValue('--btn-outline').trim() === focus && s.outlineStyle === 'none';
+          // A slider's mark is the kit's four corners round its whole row (T-174).
+          const row = a.closest('.g-slider');
+          if (row) {
+            const mark = getComputedStyle(row, '::after');
+            return mark.content !== 'none' && mark.borderImageSource !== 'none' && mark.visibility === 'visible' && Number(mark.opacity) === 1;
+          }
           return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0;
         })()`);
       const click = async (selector: string) => {
