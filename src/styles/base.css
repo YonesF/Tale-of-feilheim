@@ -1,7 +1,5 @@
-/* The parts of the portfolio's global.css that the game uses, copied unchanged:
- * base reset, pixel icons, kicker labels, buttons, tags, 9-slice frames, toasts
- * and link buttons. The game's own styles live in src/game/game.css.
- * Below them: the stage the game mounts into and the title screen. */
+/* The page's base: reset, icons, tags and link buttons, the game's frame, the stage the game mounts into and the title
+ * screen. Buttons, windows and the rest of the kit are in kit.css; the game's own styles in src/game/game.css. */
 
 /* ── Base ─────────────────────────────────────────────────────────────── */
 *,
@@ -34,13 +32,8 @@ body {
     font-size: 1.125rem;
   }
 }
-/* Large displays (2200+ CSS px, e.g. a 27" QHD screen at 100%): type and the
-   rem-based layout grow by an eighth, so body copy reads at about 20px. */
-@media (min-width: 2200px) {
-  html {
-    font-size: 112.5%;
-  }
-}
+/* Large displays: a rem stays 16px, so the pixel fonts keep to their grid; the kit's step and the windows' zoom
+   (tokens.css, T-174) make the type larger there. */
 img,
 video,
 svg {
@@ -119,294 +112,6 @@ button {
   flex: none;
 }
 
-.kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font: 600 var(--fs-label) / 1.2 var(--font-pixel);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--gold);
-}
-.kicker::before,
-.kicker::after {
-  content: '';
-  flex: none;
-  width: 7px;
-  height: 7px;
-  background: var(--blood-bright);
-  -webkit-mask: var(--px-diamond) center / 100% 100% no-repeat;
-  mask: var(--px-diamond) center / 100% 100% no-repeat;
-}
-/* Smallest phones: long chapter names wrap, and a trailing diamond would be
-   stranded at the far edge, so the label keeps only its leading one. */
-@container frame (max-width: 374px) {
-  .kicker {
-    letter-spacing: 0.06em;
-    text-wrap: balance;
-  }
-  .kicker::after {
-    display: none;
-  }
-}
-
-.btn {
-  --u: 3px;
-  --btn-bg: var(--stone-3);
-  --btn-top: var(--stone-4);
-  --btn-hi: var(--stone-6);
-  --btn-lip: var(--stone-1);
-  --btn-outline: var(--gold-dim);
-  --btn-fg: var(--parchment);
-  --btn-text-shadow: 0 2px 0 rgba(8, 9, 13, 0.55);
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 50px;
-  padding: 10px 22px calc(10px + var(--u) * 2);
-  margin: 0;
-  border: 0;
-  background-color: var(--btn-bg);
-  background-repeat: no-repeat;
-  background-image:
-    /* 1–4. Single-pixel diagonal stair-step corner outlines */
-    linear-gradient(var(--btn-outline), var(--btn-outline)),
-    linear-gradient(var(--btn-outline), var(--btn-outline)),
-    linear-gradient(var(--btn-outline), var(--btn-outline)),
-    linear-gradient(var(--btn-outline), var(--btn-outline)),
-    /* 5–8. Straight outer pixel borders (top, bottom, left, right) */
-    linear-gradient(var(--btn-outline), var(--btn-outline)),
-    linear-gradient(var(--btn-outline), var(--btn-outline)),
-    linear-gradient(var(--btn-outline), var(--btn-outline)),
-    linear-gradient(var(--btn-outline), var(--btn-outline)),
-    /* 9–10. Left-side vertical specular sheen streak + pixel dot */
-    linear-gradient(var(--btn-hi), var(--btn-hi)),
-    linear-gradient(var(--btn-hi), var(--btn-hi)),
-    /* 11. Lower-right tiny glint pixel on the 3D bevel lip */
-    linear-gradient(var(--btn-hi), var(--btn-hi)),
-    /* 12. Horizontal bright catchlight bar above the 3D bottom lip */
-    linear-gradient(var(--btn-hi), var(--btn-hi)),
-    /* 13. Thick 2-unit 3D bottom front bevel / shadow lip */
-    linear-gradient(var(--btn-lip), var(--btn-lip)),
-    /* 14. Subtle top inner highlight rim */
-    linear-gradient(var(--btn-top), var(--btn-top));
-  background-position:
-    left var(--u) top var(--u),
-    right var(--u) top var(--u),
-    left var(--u) bottom var(--u),
-    right var(--u) bottom var(--u),
-    left 0 top 0,
-    left 0 bottom 0,
-    left 0 top 0,
-    right 0 top 0,
-    left calc(var(--u) * 2) top calc(var(--u) * 3),
-    left calc(var(--u) * 2) top calc(var(--u) * 8),
-    right calc(var(--u) * 4) bottom calc(var(--u) * 2),
-    left calc(var(--u) * 2) bottom calc(var(--u) * 3),
-    left var(--u) bottom var(--u),
-    left calc(var(--u) * 2) top var(--u);
-  background-size:
-    var(--u) var(--u),
-    var(--u) var(--u),
-    var(--u) var(--u),
-    var(--u) var(--u),
-    100% var(--u),
-    100% var(--u),
-    var(--u) 100%,
-    var(--u) 100%,
-    var(--u) calc(var(--u) * 4),
-    var(--u) var(--u),
-    calc(var(--u) * 2) var(--u),
-    calc(100% - var(--u) * 4) var(--u),
-    calc(100% - var(--u) * 2) calc(var(--u) * 2),
-    calc(100% - var(--u) * 4) var(--u);
-  clip-path: polygon(
-    calc(var(--u) * 2) 0,
-    calc(100% - var(--u) * 2) 0,
-    calc(100% - var(--u) * 2) var(--u),
-    calc(100% - var(--u)) var(--u),
-    calc(100% - var(--u)) calc(var(--u) * 2),
-    100% calc(var(--u) * 2),
-    100% calc(100% - var(--u) * 2),
-    calc(100% - var(--u)) calc(100% - var(--u) * 2),
-    calc(100% - var(--u)) calc(100% - var(--u)),
-    calc(100% - var(--u) * 2) calc(100% - var(--u)),
-    calc(100% - var(--u) * 2) 100%,
-    calc(var(--u) * 2) 100%,
-    calc(var(--u) * 2) calc(100% - var(--u)),
-    var(--u) calc(100% - var(--u)),
-    var(--u) calc(100% - var(--u) * 2),
-    0 calc(100% - var(--u) * 2),
-    0 calc(var(--u) * 2),
-    var(--u) calc(var(--u) * 2),
-    var(--u) var(--u),
-    calc(var(--u) * 2) var(--u)
-  );
-  color: var(--btn-fg);
-  font: 600 1rem/1.1 var(--font-pixel);
-  letter-spacing: 0.04em;
-  text-decoration: none;
-  text-shadow: var(--btn-text-shadow);
-  white-space: nowrap;
-  box-shadow: none;
-  transition:
-    transform 80ms ease,
-    background-color 140ms ease,
-    color 140ms ease,
-    filter 160ms ease;
-  -webkit-tap-highlight-color: transparent;
-  user-select: none;
-}
-.btn .px-icon {
-  width: 18px;
-  height: 18px;
-}
-.btn:hover {
-  --btn-bg: var(--stone-4);
-  --btn-top: var(--stone-5);
-  --btn-hi: var(--ash);
-  --btn-lip: var(--stone-2);
-  --btn-outline: var(--gold);
-}
-.btn:active {
-  transform: translateY(var(--u));
-  padding-top: calc(10px + var(--u));
-  padding-bottom: calc(10px + var(--u));
-  background-position:
-    left var(--u) top var(--u),
-    right var(--u) top var(--u),
-    left var(--u) bottom var(--u),
-    right var(--u) bottom var(--u),
-    left 0 top 0,
-    left 0 bottom 0,
-    left 0 top 0,
-    right 0 top 0,
-    left calc(var(--u) * 2) top calc(var(--u) * 3),
-    left calc(var(--u) * 2) top calc(var(--u) * 8),
-    right calc(var(--u) * 4) bottom var(--u),
-    left calc(var(--u) * 2) bottom calc(var(--u) * 2),
-    left var(--u) bottom var(--u),
-    left calc(var(--u) * 2) top var(--u);
-  background-size:
-    var(--u) var(--u),
-    var(--u) var(--u),
-    var(--u) var(--u),
-    var(--u) var(--u),
-    100% var(--u),
-    100% var(--u),
-    var(--u) 100%,
-    var(--u) 100%,
-    var(--u) calc(var(--u) * 3),
-    var(--u) var(--u),
-    calc(var(--u) * 2) var(--u),
-    calc(100% - var(--u) * 4) var(--u),
-    calc(100% - var(--u) * 2) var(--u),
-    calc(100% - var(--u) * 4) var(--u);
-}
-.btn:focus-visible,
-:where([data-pad]) .btn:focus {
-  --btn-outline: var(--focus);
-  outline: none;
-  filter: drop-shadow(0 0 0 2px var(--focus));
-}
-.btn--primary {
-  --btn-bg: var(--gold);
-  --btn-top: #d8bb84;
-  --btn-hi: #f5e2b5;
-  --btn-lip: #8e6e3c;
-  --btn-outline: #2b2113;
-  --btn-fg: var(--abyss);
-  --btn-text-shadow: 0 2px 0 rgba(255, 244, 214, 0.45);
-}
-.btn--primary:hover {
-  --btn-bg: var(--gold-bright);
-  --btn-top: #f0daa8;
-  --btn-hi: #fff4d4;
-  --btn-lip: var(--gold-dim);
-  --btn-outline: #3c2e19;
-  filter: drop-shadow(0 0 18px rgba(232, 139, 66, 0.35));
-}
-.btn--ember {
-  --btn-bg: #2a1710;
-  --btn-top: #3e2216;
-  --btn-hi: #b55726;
-  --btn-lip: #160b07;
-  --btn-outline: var(--ember-deep);
-  --btn-fg: var(--ember-bright);
-  --btn-text-shadow: 0 2px 0 rgba(8, 9, 13, 0.7);
-}
-.btn--ember:hover {
-  --btn-bg: #3a1e12;
-  --btn-top: #522a18;
-  --btn-hi: var(--ember);
-  --btn-lip: #1f0f09;
-  --btn-outline: var(--ember);
-  filter: drop-shadow(0 0 18px rgba(232, 139, 66, 0.3));
-}
-.btn--ghost {
-  --btn-bg: transparent;
-  --btn-outline: transparent;
-  background-image: none;
-  clip-path: none;
-  box-shadow: none;
-  color: var(--gold);
-  padding: 8px 10px;
-  min-height: 40px;
-  text-shadow: none;
-}
-.btn--ghost:hover {
-  --btn-bg: rgba(197, 164, 109, 0.08);
-  color: var(--gold-bright);
-  filter: none;
-}
-.btn--ghost:active {
-  transform: translateY(1px);
-  padding: 8px 10px;
-  background-image: none;
-}
-.btn--ghost:focus-visible,
-:where([data-pad]) .btn--ghost:focus {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
-  filter: none;
-}
-.btn--sm {
-  --u: 2px;
-  min-height: 42px;
-  padding: 8px 15px calc(8px + var(--u) * 2);
-  font-size: 0.9rem;
-}
-.btn--sm:active {
-  padding-top: calc(8px + var(--u));
-  padding-bottom: calc(8px + var(--u));
-}
-.btn--icon {
-  --u: 2px;
-  width: 44px;
-  min-height: 44px;
-  padding: 0 0 calc(var(--u) * 2);
-}
-.btn--icon:active {
-  padding: var(--u) 0 var(--u);
-}
-.btn--icon.btn--ghost {
-  padding: 0;
-}
-.btn--icon.btn--ghost:active {
-  padding: 0;
-}
-.btn--icon .px-icon {
-  width: 20px;
-  height: 20px;
-}
-@container frame (max-width: 639px) {
-  .btn {
-    --u: 2px;
-  }
-}
-
 /* Tags as small carved runes */
 .tags {
   display: flex;
@@ -436,73 +141,6 @@ button {
   mask: var(--px-diamond) center / 100% 100% no-repeat;
 }
 
-/* ── Frames (9-slice pixel borders) ───────────────────────────────────── */
-.frame {
-  border-style: solid;
-  border-width: calc(var(--px) * 8);
-  border-image: var(--art-frame-stone) 8 fill / calc(var(--px) * 8) / 0 stretch;
-  image-rendering: pixelated;
-}
-.frame--gold {
-  border-image-source: var(--art-frame-gold);
-}
-.frame--ember {
-  border-image-source: var(--art-frame-ember);
-}
-.frame > * {
-  image-rendering: auto;
-}
-
-/* ── Toasts ───────────────────────────────────────────────────────────── */
-.toasts {
-  position: fixed;
-  right: max(12px, env(safe-area-inset-right));
-  bottom: max(12px, env(safe-area-inset-bottom));
-  z-index: var(--z-toast);
-  display: grid;
-  gap: 10px;
-  pointer-events: none;
-  width: min(340px, calc(100% - 24px));
-}
-.toast {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 12px;
-  align-items: center;
-  padding: 6px 10px;
-  animation: toast-in 320ms var(--ease-out) both;
-}
-.toast.is-leaving {
-  animation: toast-out 260ms ease-in both;
-}
-.toast .px-icon {
-  grid-row: span 2;
-  width: 28px;
-  height: 28px;
-  color: var(--gold);
-}
-.toast b {
-  font: 600 var(--fs-label) / 1 var(--font-pixel);
-  letter-spacing: var(--ls-label);
-  text-transform: uppercase;
-  color: var(--gold);
-}
-.toast span {
-  font: 600 1rem/1.2 var(--font-pixel);
-}
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-}
-@keyframes toast-out {
-  to {
-    opacity: 0;
-    transform: translateX(24px);
-  }
-}
-
 /* A quiet text action: secondary links beside a button. */
 .link-btn {
   display: inline;
@@ -527,7 +165,7 @@ button {
 @keyframes modal-in {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(6px);
   }
 }
 
@@ -563,8 +201,6 @@ button {
   contain: layout;
 }
 :root[data-resolution] {
-  /* The 2200 px type step reads the window; a fixed frame is at most 1920 px wide at 100 % zoom. */
-  font-size: 100%;
   /* The bars. On html, not body: body is 0 px tall (the frame is fixed) and html's own background fills the page. */
   background: #000;
 }
@@ -608,9 +244,23 @@ button {
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 18px;
-  font: 400 1rem var(--font-pixel);
-  color: var(--text-muted);
+  font: 400 calc(12 * var(--kc)) / 1.2 var(--font-display);
+  color: #ffe0a4;
+  text-shadow: 0 var(--dot-t) #6e2f1a, 0 calc(2 * var(--dot-t)) #0b0710;
+  background: radial-gradient(ellipse 46% 52% at 50% 46%, #7a321a66, #2a121a4d 48%, transparent), var(--kit-ground) 50% 50% / calc(96 * var(--kc)), #050609;
+  image-rendering: pixelated;
+}
+/* A brazier in the dark: the fire over a rule of bronze, the words under it. */
+.adv-loading p {
+  display: grid;
+  justify-items: center;
+  gap: calc(6 * var(--kc));
+}
+.adv-loading p::before {
+  content: '';
+  width: min(calc(241 * var(--kc)), 90cqw);
+  height: calc(9 * var(--kc));
+  background: var(--kit-rule) center / calc(241 * var(--kc)) 100% no-repeat;
 }
 .adv-loading[hidden] {
   display: none;
@@ -730,23 +380,25 @@ button {
   min-height: 0;
   padding: 0 0 0 calc(38 * var(--dot));
   border: 0;
-  clip-path: none;
+  border-image: none;
   background: var(--art-menu-stones) calc(var(--state) * -188 * var(--dot)) var(--y) / calc(564 * var(--dot)) auto no-repeat;
   color: #d8c4a8;
-  /* One pixel of Jersey 10 is one of the scene's. */
-  font: 400 calc(56 / 3 * var(--dot))/calc(23 * var(--dot)) var(--font-display);
+  /* One pixel of Oathstone is one of the scene's. */
+  font: 400 calc(16 * var(--dot))/calc(23 * var(--dot)) var(--font-display);
   letter-spacing: 0;
   text-align: left;
   white-space: nowrap;
   text-shadow: 0 var(--dot) #07060c, 0 calc(2 * var(--dot)) #07060c;
-  filter: none;
   transition: none;
 }
-.title-menu [data-title-online] { --row: 2; }
+/* These stones are the scene's own: the kit's lit plate and hooks stay away. */
+.title-menu .btn::before, .title-menu .btn::after { content: none; }
+.title-menu [data-title-online] { --row: 2; word-spacing: calc(-1 * var(--dot)); }
 .title-menu [data-title-settings] { --row: 3; }
 .title-menu [data-title-opening] { --row: 4; }
 .title-menu [data-title-credits] { --row: 5; }
 .title-menu [data-title-quit] { --row: 6; }
+.title-menu [data-title-hearth] { --row: 7; }
 .title-menu [data-start] {
   --y: 0px;
   height: calc(32 * var(--dot));
@@ -787,7 +439,7 @@ button {
   background: var(--art-menu-line) 0 0 / 100% auto no-repeat;
   color: #e6b878;
   /* Pixel Operator, one of its pixels to one of the scene's. */
-  font: 400 calc(1000 / 71.25 * var(--dot))/calc(10 * var(--dot)) var(--font-body);
+  font: 400 calc(1000 / 71.25 * var(--dot))/calc(12 * var(--dot)) var(--font-body);
   text-align: center;
   text-wrap: balance;
 }
@@ -853,10 +505,13 @@ button {
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 12px;
+  padding: calc(10 * var(--kc)) 12px calc(5 * var(--kc));
   text-align: left;
-  background: rgba(5, 6, 9, 0.7);
+  background: radial-gradient(90% 90% at 50% 45%, #0503099e, #050309e0);
+  transition: opacity 130ms ease-out;
 }
+.title-panel.is-leaving { opacity: 0; pointer-events: none; }
+@starting-style { .title-panel { opacity: 0; } }
 .title-credits {
   display: grid;
   gap: 4px;
@@ -864,10 +519,8 @@ button {
 }
 .title-credits dt {
   margin-top: 10px;
-  font: 600 var(--fs-label) / 1.2 var(--font-pixel);
-  letter-spacing: var(--ls-label);
-  text-transform: uppercase;
-  color: var(--gold);
+  font: 400 var(--fs-btn) / 1.2 var(--font-display);
+  color: #ffcf85;
 }
 .title-credits dd {
   margin: 0;
@@ -879,10 +532,21 @@ button {
 /* The credits panel is wider than the other title panels and its parts sit a little closer, so each credit keeps
    to one line and the list, the opening film's included (T-082), fits without scrolling at 1280 × 720 and up. */
 .g-panel-frame:has(> .g-panel-body > .g-pause[data-title-view='credits']) {
-  width: min(900px, 100%);
+  width: min(1060px, 100%);
 }
 .g-pause[data-title-view='credits'] {
   gap: 8px;
+}
+@container frame (min-width: 900px) {
+  .title-credits {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 28px;
+    align-items: baseline;
+  }
+  .title-credits dt { grid-column: 1; margin-top: 0; }
+  .title-credits dd { grid-column: 2; }
+  .title-credits dt:not(:first-child),
+  .title-credits dt:not(:first-child) + dd { margin-top: 14px; }
 }
 .g-panel-body .title-credits + p a,
 .title-panel a {
