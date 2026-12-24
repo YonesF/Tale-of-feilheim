@@ -2,6 +2,7 @@
 
 Single source of truth for the interface: layout, typography, components, input prompts, menus and accessibility.
 Visual rules for the world: [ART_DIRECTION.md](ART_DIRECTION.md).
+How every part is drawn since T-174: [the interface, remade](../features/T-174-the-reliquary.md).
 
 ## Today `[IMPLEMENTED]`
 
@@ -15,7 +16,7 @@ The title screen's menu, in `index.html`, `src/main.ts` and `src/game/systems/ti
 | New game | Always (it leads when there is no journey) | Opens the creator. Over a journey it asks first; Begin backs the old journey up, then starts anew |
 | Settings | Always | The pause menu's Settings (volumes, screen shake, reduced motion), under the game's name |
 | Watch the opening | Always | Plays the opening film over the title (T-082), then returns to the menu with focus on this item. It does not start a game, and it counts the film as seen |
-| Credits | Always | The game's maker, the fonts and their licences, the opening film's works by others (T-082), and a link to `licenses/`. Its panel is wider than the others (900 px), so the list fits without scrolling at 1280 × 720 and up |
+| Credits | Always | The game's maker, the fonts and their licences, the opening film's works by others (T-082), and a link to `licenses/`. Its panel is wider than the others (1,060 px), so the list fits without scrolling at 1280 × 720 and up |
 
 The leading item is `[data-start]` and has focus. Settings, Credits and the New game question open in the game's
 panel frame over the title, with the menu inert behind them; Esc, gamepad `B` and Back close them and return focus.
@@ -171,8 +172,8 @@ the chosen look is kept for this visit. Feature criteria and checks: [T-045](../
 
 | Use | Font | Token |
 | --- | --- | --- |
-| Display, titles | Jersey 10 (pixel) | `--font-display` |
-| Labels, buttons, HUD | Pixel Operator (pixel; 400 and 700) | `--font-pixel` |
+| Display, titles, buttons | Oathstone, this project's own pixel face since T-174 (D-143): 16, 24, 32, 48 or 64 px | `--font-display` |
+| Labels, HUD | Pixel Operator (pixel; 400 and 700) | `--font-pixel` |
 | Reading text (dialogue, panels) | Pixel Operator too, since T-070 (D-055); Alegreya Sans still ships for the credits but is unused | `--font-body` |
 
 The sizes are tokens in `src/styles/tokens.css` (`--fs-label` 14 px, `--fs-meta` 15 px, `--fs-h2` clamped 44–64 px,
@@ -185,8 +186,8 @@ focused course lights up, and a bronze blade beside it marks focus. The logo is 
 
 ### Components
 
-- **Frames:** `frame`, `frame--gold`, and the stone and gold frame images (`public/art/frame-stone.png`,
-  `frame-gold.png`).
+- **Frames, slots, bars, tabs, keys:** the kit in `src/styles/kit.css` (T-174), one nine-slice each. A new screen takes
+  its parts from there and never draws a box of its own in CSS. `--kc` is the size of one cell.
 - **Panel footer (D-033):** `GameUI.openPanel()` moves a panel's last top-level action row
   (`:scope > .g-actions:last-child`) out of `.g-panel-body` into `.g-panel-foot`, keeping it visible outside the scroll
   area (`grid-template-rows: minmax(0, 1fr) auto`). Nested `.g-actions` rows (such as inside a quest's `<details>`) and
@@ -198,8 +199,14 @@ focused course lights up, and a bronze blade beside it marks focus. The logo is 
 - **Pause menu (`src/game/systems/pause.ts`):** three views — main list (`Resume`, `Settings`, `Controls`, `Return to
   title`), `Settings` (`Sound` and `Display` tabs), and `Controls` — rendered inside `GameUI`'s panel via
   `replacePanel()`.
-- **Buttons:** `btn`, with the modifiers `btn--sm`, `btn--icon`, `btn--primary`, `btn--ghost` and `btn--ember`.
-- **Icons:** the UI icon sprite (`src/generated/ui-icons.ts`, injected by `src/main.ts`).
+- **Buttons** ([their states](../features/T-174-the-reliquary.md#4-states)): `btn`, with the modifiers `btn--sm`, `btn--icon`, `btn--primary`, `btn--ghost` and `btn--ember`.
+- **A shape for each role** ([the table](../features/T-175-the-reliquary-second-pass.md#1-a-shape-for-each-role), T-175):
+  pick the part by what the control does. Two controls that do different things do not share a plate.
+- **Icons:** items through `itemIcon` sheets, everything else through `signIcon()` (`src/game/systems/signs.ts`, T-175). The
+  one-colour sprite (`src/generated/ui-icons.ts`, injected by `src/main.ts`) is for small marks inside buttons.
+- **Sound and motion** ([timings and ranks](../features/T-175-the-reliquary-second-pass.md#4-motion)): `voiceMenus()` gives a menu
+  its sounds. For what a press led to, call `sfx()` once; for what cannot be done, `refuse(element)`. Nothing may wait
+  for an animation.
 
 ### Behaviour
 
@@ -250,8 +257,8 @@ focused course lights up, and a bronze blade beside it marks focus. The logo is 
 
 1. **Diegetic first.** Prompts and hints come from inside the world wherever possible (R-W3). The HUD stays small:
    hearts, souls, relics or equipment, and the boss bar.
-2. **One visual language.** Stone panels, gold frames, parchment text, pixel labels and pixel reading text (D-055). No
-   generic web-style controls.
+2. **One visual language.** Dark stone and leather in bronze frames, parchment text, pixel labels and pixel reading text
+   (D-055, D-143). No generic web-style controls.
 3. **Controller-first, mouse-friendly.**
    - Every screen works with a gamepad alone: focus rings and shoulder buttons for tabs are met (T-010, D-035); a grid
      component waits for M2's inventory (TD-010).
