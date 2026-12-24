@@ -1,4 +1,6 @@
 import { allowedKey, changedKey, KEY_ROWS, keyLabel, keyNames, keyOwner, resetKeys, rows, setKey, slots } from '../engine/keybinds.ts';
+import { sfx } from '../../scripts/sound.ts';
+import { refuse } from './feel.ts';
 
 const hint = 'Select a key, then press its replacement. Esc cancels.';
 const title = (i: number) => {
@@ -49,10 +51,12 @@ export function wireKeyEditor(root: HTMLElement, signal: AbortSignal) {
       if (button.hasAttribute('data-listening')) {
         resetKeys();
         finish(button, 'Default keyboard controls restored.');
+        sfx('bolt');
       } else {
         button.dataset.listening = '';
         button.textContent = 'Confirm reset';
         status(button, 'Reset all keyboard controls? Select again to confirm.');
+        sfx('select');
       }
     } else if (button.hasAttribute('data-listening')) finish(button, hint);
     else {
@@ -60,6 +64,7 @@ export function wireKeyEditor(root: HTMLElement, signal: AbortSignal) {
       button.dataset.listening = '';
       button.querySelector('span')!.textContent = '…';
       status(button, title(Number(button.dataset.bind)) + ' · Press a key or Esc to cancel.');
+      sfx('select');
     }
   }, { signal });
   root.addEventListener('focusout', e => {
@@ -77,13 +82,16 @@ export function wireKeyEditor(root: HTMLElement, signal: AbortSignal) {
     if (e.key === 'Escape') return finish(button, hint);
     if (!allowedKey(e.code) || e.altKey || e.metaKey || e.ctrlKey) {
       pending = '';
+      refuse(button);
       return status(button, 'Choose a single gameplay key. Esc cancels.');
     }
     const i = Number(button.dataset.bind);
     if (!setKey(i, e.code, pending === e.code)) {
       pending = e.code;
+      refuse(button);
       return status(button, keyLabel(e.code) + ' belongs to ' + title(keyOwner(e.code)) + '. Press again to swap with ' + label(i) + '.');
     }
     finish(button, title(i) + ' · ' + label(i) + ' assigned.');
+    sfx('bolt');
   }, { capture: true, signal });
 }
