@@ -7,6 +7,7 @@
  */
 import { CATALOGUE } from '../../data/catalogue.ts';
 import { MATERIALS, MATERIAL_IDS, type MaterialId } from './materials.ts';
+import { KITS } from './kits.ts';
 import { OBJECTS } from './objects.ts';
 import { TILES, WALLS } from './tiles.ts';
 
@@ -55,6 +56,8 @@ export interface Item {
   readonly tile?: number;
   readonly wall?: number;
   readonly object?: string;
+  /** A whole building (data/kits.ts). */
+  readonly kit?: string;
   readonly mat?: MaterialId;
   readonly tool?: { readonly pick?: number; readonly axe?: number; readonly speed: number; readonly does?: 'hoe' | 'can' | 'bucket' | 'rod' | 'mallet' };
   readonly arms?: { readonly kind: Arms; readonly might: number; readonly gift?: string };
@@ -457,6 +460,8 @@ for (const d of OBJECTS.values()) {
   const special: Record<string, string> = { workbench: 'timber-station', furnace: 'stone-station', anvil: 'iron-station', deepforge: 'basalt-station' };
   put(id, d.name, 'object', special[id] ? catOf(special[id]) : pictured ? catOf(id) : own(id), d.kind?.startsWith('night-') ? 140 : id === 'cabinet-of-days' ? 900 : 0, d.note, { object: id, stack: 99, ...(d.mat ? { mat: d.mat, tier: MATERIALS[d.mat].tier } : {}), tags: ['build', ...d.tags] });
 }
+
+for (const k of KITS) put(k.id, k.name, 'object', own(k.id), 0, k.note, { kit: k.id, stack: 9, tags: ['build', 'kit'] });
 
 /** Things that must be single, whatever the lists say. */
 for (const id of ['hearth']) table.get(id)!.stack = 1;
