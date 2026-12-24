@@ -3,10 +3,11 @@ import test from 'node:test';
 import { SIZE, STRATA } from '../src/game/hearth/data/lands.ts';
 import { seedOf } from '../src/game/hearth/gen/noise.ts';
 import { check, makeNow } from '../src/game/hearth/gen/land.ts';
-import { objOf } from '../src/game/hearth/data/objects.ts';
+import { ITEMS } from '../src/game/hearth/data/items.ts';
+import { objOf, OBJECTS } from '../src/game/hearth/data/objects.ts';
 import { tileOf } from '../src/game/hearth/data/tiles.ts';
 import { stands } from '../src/game/hearth/rules/build.ts';
-import type { World } from '../src/game/hearth/world.ts';
+import { World } from '../src/game/hearth/world.ts';
 
 const print = (w: World) => { let h = 0; for (const a of [w.tile, w.wall, w.water]) for (let i = 0; i < a.length; i++) h = Math.imul(h ^ a[i]!, 0x01000193) >>> 0; for (const t of w.things.values()) for (const ch of `${t.k},${t.c},${t.r},${JSON.stringify(t.d ?? 0)}`) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0; return h; };
 
@@ -58,4 +59,15 @@ test('words and numbers make seeds, the same ones each time', () => {
   assert.equal(seedOf(' home '), seedOf('home'));
   assert.notEqual(seedOf('home'), seedOf('Home'));
   assert.equal(seedOf('99999999999') >>> 0, seedOf('99999999999'));
+});
+test('whatever has room inside has it from the start, and the old barrels are never empty', () => {
+  const w = makeNow(31);
+  const list = [...w.things.values()].filter((t) => objOf(t.k).slots);
+  for (const t of list) assert.equal(t.bag?.length, objOf(t.k).slots, `${t.k} at ${t.c},${t.r}`);
+  const kegs = list.filter((t) => t.k === 'barrel' || t.k === 'crate');
+  assert.ok(kegs.length > 10, `${kegs.length} barrels and crates`);
+  for (const t of kegs) { const got = t.bag!.filter((b) => b !== null); assert.ok(got.length >= 1); for (const b of got) assert.ok(ITEMS.has(b.id) && b.n > 0, b.id); }
+  // The same seed fills them with the same things.
+  assert.deepEqual([...makeNow(31).things.values()].filter((t) => t.k === 'barrel').map((t) => t.bag), kegs.filter((t) => t.k === 'barrel').map((t) => t.bag));
+  for (const o of OBJECTS.values()) if (o.slots) { const q = new World(40, 40); assert.equal(q.put(o.id, 5, 5).bag?.length, o.slots, o.id); }
 });
