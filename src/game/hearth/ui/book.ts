@@ -1,5 +1,5 @@
 /** The book of days (T-176): what one might do next, what makes a room, who lives here, and everything ever held. */
-import { GOALS, MILES } from '../data/goals.ts';
+import { MAIN, MILES, TRY } from '../data/goals.ts';
 import { ITEMS } from '../data/items.ts';
 import { LANDS, STRATA } from '../data/lands.ts';
 import { MATERIALS, MATERIAL_IDS } from '../data/materials.ts';
@@ -9,7 +9,7 @@ import { HAPPENINGS } from '../data/happenings.ts';
 import { KIN } from '../data/herd.ts';
 import { NIGHTS } from '../data/nights.ts';
 import { dayOfSeason, FEAST_DAY, SEASON_DAYS, SEASONS, seasonOf } from '../data/year.ts';
-import { GRADE_NAMES, GRADES, ROOMS, roomSays } from '../data/rooms.ts';
+import { GRADE_NAMES, GRADES, roomKind, ROOMS, roomSays } from '../data/rooms.ts';
 import { TAG_NAMES } from '../rules/rooms.ts';
 import { objOf, OBJECTS } from '../data/objects.ts';
 import { esc, sign } from '../../systems/widgets.ts';
@@ -18,23 +18,32 @@ import { icon as picture, mini } from './icon.ts';
 import { KIND_NAMES } from './words.ts';
 
 export type BookTab = 'aims' | 'year' | 'rooms' | 'folk' | 'lands' | 'things';
-const TABS: readonly (readonly [BookTab, string])[] = [['aims', 'Aims'], ['year', 'The year'], ['rooms', 'Rooms'], ['folk', 'Neighbours'], ['lands', 'Lands'], ['things', 'Everything held']];
+const TABS: readonly (readonly [BookTab, string])[] = [['aims', 'What to do'], ['year', 'The year'], ['rooms', 'Rooms'], ['folk', 'Neighbours'], ['lands', 'Lands'], ['things', 'Everything held']];
 export function bookPage(g: HearthGame, tab: BookTab): string {
   const body = { aims, year, rooms, folk, lands, things }[tab](g);
-  return `<h2 class="g-panel-title hw-vh" id="g-panel-h">Book of days</h2><nav class="hw-subtabs">${TABS.map(([id, name]) => `<button type="button" class="hw-group${tab === id ? ' is-on' : ''}" data-booktab="${id}" data-k="book-${id}" aria-pressed="${tab === id}"><span>${name}</span></button>`).join('')}</nav><div class="hw-list kit-scroll hw-bookbody" data-scroll="book-${tab}">${body}</div>`;
+  const tabs = TABS.filter(([id]) => id === tab || early(g, id));
+  return `<h2 class="g-panel-title hw-vh" id="g-panel-h">Book of days</h2>${tabs.length < 2 ? '' : `<nav class="hw-subtabs">${tabs.map(([id, name]) => `<button type="button" class="hw-group${tab === id ? ' is-on' : ''}" data-booktab="${id}" data-k="book-${id}" aria-pressed="${tab === id}"><span>${name}</span></button>`).join('')}</nav>`}<div class="hw-list kit-scroll hw-bookbody" data-scroll="book-${tab}">${body}</div>`;
 }
+/** Which chapters there are yet. */
+const early = (g: HearthGame, tab: BookTab): boolean => tab === 'aims' || !g.s.path || g.s.hearth.level >= 4 || (tab === 'folk' ? Object.values(g.s.folk).some((f) => f.met) : tab === 'rooms' ? g.rooms.some((q) => q.kind) : tab === 'year' && g.s.day >= 4);
+const gift = (list: readonly (readonly [string, number])[]): string => (list.length ? `<span class="hw-gives">${list.map(([id, n]) => `<span title="${esc(ITEMS.get(id)!.name)}">${mini(id)}${n > 1 ? n : ''}</span>`).join('')}</span>` : '');
+/** The way so far, the one thing it is at now, and the shape of what is still to come. */
 function aims(g: HearthGame): string {
   const { s } = g;
-  const parts = [...new Set(GOALS.map((q) => q.part))];
-  let shown = true;
-  return parts.map((p) => {
-    const list = GOALS.filter((q) => q.part === p);
-    const met = list.filter((q) => s.done.includes(`goal:${q.id}`)).length;
-    const html = shown ? `<section class="hw-part"><h3 class="g-h">${esc(p)}<em>${met} of ${list.length}</em></h3><ol class="hw-aims">${list.map((q) => { const ok = s.done.includes(`goal:${q.id}`); return `<li class="${ok ? 'is-met' : ''}">${ok ? sign('tick') : '<i class="hw-box"></i>'}<div><b>${esc(q.title)}</b><p>${esc(q.says)}</p></div>${q.gives.length ? `<span class="hw-gives">${q.gives.map(([id, n]) => `<span title="${esc(ITEMS.get(id)!.name)}">${mini(id)}${n > 1 ? n : ''}</span>`).join('')}</span>` : ''}</li>`; }).join('')}</ol></section>` : '';
-    // The next part is shown once half of this one is done.
-    shown = shown && met * 2 >= list.length;
-    return html;
-  }).join('');
+  const ok = (id: string) => s.done.includes(`goal:${id}`);
+  const at = MAIN.findIndex((q) => !ok(q.id));
+  const now = at < 0 ? null : MAIN[at]!;
+  const step = g.guide.now?.step;
+  // What is done stays as a row of pictures; what comes is dark, but one can see its outline.
+  const way = `<ol class="hw-way">${MAIN.slice(0, at < 0 ? MAIN.length : at + 4).map((q, i) => `<li class="${ok(q.id) ? 'is-met' : i === at ? 'is-now' : 'is-dark'}" title="${esc(ok(q.id) || i === at ? q.title : 'Not yet')}">${mini(q.icon)}</li>`).join('')}</ol>`;
+  const head = now ? `<section class="hw-chapter">${picture(now.icon, true)}<div><p class="kicker">${esc(now.part)}</p><h3>${esc(now.title)}</h3><p>${esc(now.says)}</p>${step ? `<p class="hw-chapter-step">${mini(step.id)}<b>${esc(step.text)}${step.want && step.want > 1 ? ` ${Math.min(step.have ?? 0, step.want)}/${step.want}` : ''}</b></p>` : ''}</div>${gift(now.gives)}</section>` : '<p class="hw-say">There is nothing left that anybody would ask of you. Stay as long as you like.</p>';
+  const list = TRY.filter((q) => !s.path || q.from <= s.hearth.level || ok(q.id));
+  const row = (q: (typeof TRY)[number]) => `<li class="${ok(q.id) ? 'is-met' : ''}">${ok(q.id) ? sign('tick') : mini(q.icon)}<div><b>${esc(q.title)}</b><p>${esc(q.says)}</p></div>${gift(q.gives)}</li>`;
+  // A few at a time; what is done makes room for the next.
+  const next = list.filter((q) => !ok(q.id)).slice(0, s.path && s.hearth.level < 5 ? 3 : TRY.length);
+  const tries = list.length ? `<section class="hw-part"><h3 class="g-h">Things to try</h3><ol class="hw-aims">${[...next, ...list.filter((q) => ok(q.id))].map(row).join('')}</ol></section>` : '';
+  const lately = s.lately.length ? `<section class="hw-part"><h3 class="g-h">Lately</h3><ul class="hw-lately">${[...s.lately].reverse().slice(0, 14).map(([day, id, text]) => `<li>${ITEMS.has(id) ? mini(id) : '<i class="hw-mini"></i>'}<span>${esc(text)}</span><em>day ${day}</em></li>`).join('')}</ul></section>` : '';
+  return `${head}${way}${tries}${lately}<div class="hw-row"><button type="button" class="btn btn--sm${s.guide ? ' btn--primary' : ''}" data-do="way" data-k="way" aria-pressed="${s.guide}">The spark shows the way: ${s.guide ? 'on' : 'off'}</button></div>`;
 }
 const FOND = ['It has not made up its mind about you.', 'It comes when it is called.', 'It sleeps where it can see you.', 'It would follow you down the Well.'] as const;
 /** The feasts, the nights with a name, what has happened on the road, whoever sleeps in the coop, and the one before. */
@@ -57,7 +66,8 @@ function rooms(g: HearthGame): string {
   const mine = new Map<string, { grade: number; comfort: number; n: number }>();
   for (const q of g.rooms) if (q.kind) { const k = mine.get(q.kind); if (!k || k.grade < q.grade) mine.set(q.kind, { grade: q.grade, comfort: q.comfort, n: (k?.n ?? 0) + 1 }); else k.n++; }
   const say = (id: string) => TAG_NAMES[id] ?? (OBJECTS.has(id) ? objOf(id).name.toLowerCase() : id);
-  return `<p class="hw-say">Sixteen open cells or more, a back wall behind all of them, a floor, a door and a light. What stands in it decides what it is. Comfort makes it good at ${GRADES[1]} and fine at ${GRADES[2]}; a third chair counts for nothing.</p><ul class="hw-roombook">${ROOMS.map((r) => { const m = mine.get(r.id); return `<li class="${m ? 'is-met' : ''}"><div><b>${esc(r.name)}</b>${m ? `<em>${GRADE_NAMES[m.grade]}, comfort ${m.comfort}</em>` : ''}<p>${r.needs.map(([t, n]) => `${n > 1 ? `${n} × ` : ''}${esc(say(t))}`).join(' · ')}</p></div><span>${esc(roomSays(r, m?.grade ?? 0))}</span></li>`; }).join('')}</ul>
+  const mineNow = g.rooms.filter((q) => q.kind).map((q) => `<li><b>${esc(roomKind(q.kind!).name)}</b><em>${GRADE_NAMES[q.grade]}, comfort ${q.comfort}</em><span>${esc(roomSays(roomKind(q.kind!), q.grade))}</span></li>`).join('');
+  return `${mineNow ? `<h3 class="g-h">Yours</h3><ul class="hw-roomlist">${mineNow}</ul>` : ''}<p class="hw-say">Sixteen open cells or more, a back wall behind all of them, a floor, a door and a light. What stands in it decides what it is. Comfort makes it good at ${GRADES[1]} and fine at ${GRADES[2]}; a third chair counts for nothing.</p><ul class="hw-roombook">${ROOMS.map((r) => { const m = mine.get(r.id); return `<li class="${m ? 'is-met' : ''}"><div><b>${esc(r.name)}</b>${m ? `<em>${GRADE_NAMES[m.grade]}, comfort ${m.comfort}</em>` : ''}<p>${r.needs.map(([t, n]) => `${n > 1 ? `${n} × ` : ''}${esc(say(t))}`).join(' · ')}</p></div><span>${esc(roomSays(r, m?.grade ?? 0))}</span></li>`; }).join('')}</ul>
     <h3 class="g-h">Furnished in one material alone</h3><p class="hw-tipline">Four things or more, and none of another material.</p><ul class="hw-roombook">${MATERIAL_IDS.map((id) => `<li class="${g.power[`nature:${id}`] ? 'is-met' : ''}"><div><b>${MATERIALS[id].name}</b></div><span>${esc(MATERIALS[id].nature)}</span></li>`).join('')}</ul>`;
 }
 function folk(g: HearthGame): string {
