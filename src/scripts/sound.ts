@@ -22,6 +22,16 @@ export type Sfx =
   | 'cheer'
   | 'blip'
   | 'select'
+  // The menus' own voices (T-175): a step to the next control, a tab turned, a switch thrown, a notch of a slider, a
+  // refusal, souls paid, armour buckled on, a thing burnt.
+  | 'move'
+  | 'turn'
+  | 'bolt'
+  | 'notch'
+  | 'deny'
+  | 'pay'
+  | 'wear'
+  | 'ash'
   | 'open'
   | 'close'
   | 'achievement'
@@ -138,6 +148,12 @@ export function audioGraph(): { ctx: AudioContext; output: AudioNode } | null {
 }
 
 let lastAudibleMaster = 100;
+
+/** The channel of ambience, for a place with more to say than wind (T-176). Null while muted: nothing is made for silence. */
+export function ambienceGraph(): { ctx: AudioContext; output: AudioNode } | null {
+  const c = soundEnabled() ? ensure() : null;
+  return c && buses ? { ctx: c, output: buses.ambience } : null;
+}
 
 /** Off sets master to 0; on brings back the last audible master level (kept for TD-014's toggles). */
 export function setSound(on: boolean): void {
@@ -266,8 +282,25 @@ export function galleryVoice(voice: Voice, volume: number, pan: number): void {
   source.start();
 }
 
+/**
+ * How much an interface sound tells (T-175). A press may redraw its panel, move the focus and buy something at once: the
+ * most telling sound of the moment speaks and the lesser ones, and its own echo, keep quiet.
+ */
+const TELLS: Partial<Record<Sfx, number>> = { move: 0, select: 1, close: 1, open: 2, turn: 2, bolt: 2, notch: 2, deny: 3, pay: 3, wear: 3, ash: 3, learn: 3, chime: 3, relic: 3, shrine: 3 };
+const MOMENT = 90;
+let said: { name: Sfx; at: number } | null = null;
+function unsaid(name: Sfx): boolean {
+  const tells = TELLS[name];
+  if (tells === undefined) return true;
+  const now = performance.now();
+  if (said && now - said.at < MOMENT && (said.name === name || (tells < 3 && TELLS[said.name]! >= tells))) return false;
+  said = { name, at: now };
+  return true;
+}
+
 export function sfx(name: Sfx): void {
-  if (!soundEnabled() || !ensure()) return;
+  // A step of the focus never wakes the sound by itself: a page may set the focus before anyone has touched it.
+  if (!soundEnabled() || (name === 'move' && ctx?.state !== 'running') || !unsaid(name) || !ensure()) return;
   if (ctx?.state === 'suspended') void ctx.resume();
   switch (name) {
     case 'blip':
@@ -276,6 +309,42 @@ export function sfx(name: Sfx): void {
     case 'select':
       tone(520, 0.08, 'triangle', 0.08);
       tone(780, 0.06, 'triangle', 0.05, 0.04);
+      break;
+    case 'move':
+      tone(1180, 0.03, 'triangle', 0.012);
+      noise(0.018, 0.01, 'bandpass', 3200);
+      break;
+    case 'turn':
+      noise(0.09, 0.035, 'bandpass', 1500, 0, 3400);
+      tone(440, 0.06, 'triangle', 0.025, 0.02);
+      break;
+    case 'bolt':
+      noise(0.03, 0.05, 'bandpass', 2400);
+      tone(210, 0.05, 'triangle', 0.06, 0.045, 170);
+      noise(0.02, 0.045, 'highpass', 3000, 0.05);
+      break;
+    case 'notch':
+      tone(900, 0.022, 'triangle', 0.03);
+      break;
+    case 'deny':
+      tone(175, 0.09, 'triangle', 0.075, 0, 140);
+      tone(131, 0.14, 'triangle', 0.065, 0.07, 108);
+      noise(0.05, 0.04, 'lowpass', 420);
+      break;
+    case 'pay':
+      tone(1318, 0.1, 'triangle', 0.035);
+      tone(1760, 0.18, 'triangle', 0.03, 0.06);
+      noise(0.05, 0.022, 'highpass', 5200);
+      noise(0.04, 0.018, 'highpass', 6000, 0.06);
+      break;
+    case 'wear':
+      noise(0.05, 0.06, 'bandpass', 1100);
+      tone(392, 0.07, 'triangle', 0.05, 0.01);
+      tone(587, 0.13, 'triangle', 0.035, 0.06);
+      noise(0.025, 0.045, 'highpass', 2600, 0.07);
+      break;
+    case 'ash':
+      noise(0.26, 0.06, 'lowpass', 1500, 0, 260);
       break;
     case 'open':
       [392, 523, 659].forEach((f, i) => tone(f, 0.12, 'triangle', 0.07, i * 0.06));
