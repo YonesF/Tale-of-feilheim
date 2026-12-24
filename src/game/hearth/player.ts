@@ -6,10 +6,13 @@ import { DASH, FLOW, PHYS, PLAYER_MOVEMENT } from '../data/player.ts';
 import { Cell, moveBody, type Body, type TileMap } from '../engine/physics.ts';
 import { PLAYER } from './data/balance.ts';
 import { ROPE } from './data/ribbons.ts';
+import { tileOf } from './data/tiles.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 import type { World } from './world.ts';
 
 export interface Keys { readonly left: boolean; readonly right: boolean; readonly up: boolean; readonly down: boolean; readonly jump: boolean; readonly jumped: boolean; readonly dashed: boolean }
+/** So many are a full breath. */
+export const BUBBLES = 5;
 export interface Legs { readonly speed: number; readonly leap: number; readonly fall: number; readonly breath: number; readonly dash: number }
 export interface Swing { t: number; readonly time: number; readonly how: 'arms' | 'thrust' | 'tool' | 'aim'; readonly dir: 1 | -1; readonly item: string; readonly angle: number; struck: boolean; readonly hit: Set<number> }
 export interface BodyHost { sfx(name: Sfx): void; dust(x: number, y: number, n: number): void; splash(x: number, y: number): void; hurt(hearts: number, why: string): void }
@@ -58,6 +61,21 @@ export class Wanderer {
   get cy(): number { return this.body.y + 11; }
   get foot(): number { return this.body.y + this.body.h; }
   place(x: number, y: number): void { const b = this.body; b.x = this.px = x; b.y = this.py = y; b.vx = b.vy = 0; b.grounded = false; this.topY = y; this.climb = null; this.dash = null; this.swing = null; this.line = this.glide = this.deck = null; this.ghosts.length = 0; }
+  /**
+   * The side of a wall one can push off from in the air, or 0. Whoever digs a hole gets out of it again by jumping, and
+   * finds that out without being told. The walls of a vault are too smooth for it.
+   */
+  private wallAt(move: number): number {
+    const b = this.body;
+    for (const d of [move || this.facing, -(move || this.facing)]) {
+      const c = Math.floor((d > 0 ? b.x + b.w + 3 : b.x - 3) / 16);
+      for (const y of [b.y + b.h - 4, b.y + b.h / 2]) { const r = Math.floor(y / 16); if (this.world.solid(c, r) && tileOf(this.world.get(c, r)).need < 99 && !this.world.any(c, r)) return d; }
+    }
+    return 0;
+  }
+  private kickT = 0;
+  /** How long somebody has been pressing down on a walkway. */
+  private downT = 0;
   shove(vx: number, vy: number, stun: number): void { this.body.vx = vx; this.body.vy = vy; this.body.grounded = false; this.stun = stun; this.climb = null; this.dash = null; this.topY = this.body.y; }
   private ladderAt(): boolean { const c = Math.floor(this.cx / 16); return this.world.ladder(c, Math.floor((this.foot - 3) / 16)) || this.world.ladder(c, Math.floor((this.body.y + 6) / 16)); }
 
@@ -69,6 +87,7 @@ export class Wanderer {
     this.stun = Math.max(0, this.stun - dt);
     this.dashCd = Math.max(0, this.dashCd - dt);
     this.through = Math.max(0, this.through - dt);
+    this.kickT = Math.max(0, this.kickT - dt);
     this.buffer = k.jumped ? PHYS.buffer : Math.max(0, this.buffer - dt);
     this.coyote = b.grounded ? PHYS.coyote : Math.max(0, this.coyote - dt);
     for (const g of this.ghosts) g.life -= dt;
@@ -100,6 +119,9 @@ export class Wanderer {
       this.animate(dt);
       return;
     }
+    // Down goes down: through a walkway too, without another key.
+    this.downT = k.down && b.grounded && !still && this.stun <= 0 && !this.swing && this.onPlank() ? this.downT + dt : 0;
+    if (this.downT > 0.14) { this.downT = 0; this.through = 0.2; b.y += 2; b.grounded = false; }
     if (k.dashed && !still && this.stun <= 0 && this.dashCd <= 0 && (b.grounded || this.airDash) && this.wet < 0.6) {
       this.dash = { t: 0, dir: move || this.facing };
       this.facing = this.dash.dir as 1 | -1;
@@ -132,6 +154,7 @@ export class Wanderer {
       if (this.buffer > 0 && !still && this.stun <= 0) {
         if (k.down && b.grounded && this.onPlank()) { this.through = 0.2; this.buffer = 0; b.y += 2; b.grounded = false; }
         else if (this.coyote > 0) { b.vy = -PHYS.jump * q.leap; b.grounded = false; this.coyote = this.buffer = 0; this.host.sfx('jump'); this.host.dust(this.cx, this.foot, 3); }
+        else if (!swim && !b.grounded && this.kickT <= 0 && this.wallAt(move)) { const side = this.wallAt(move); b.vy = -PHYS.jump * PLAYER.kick * q.leap; b.vx = -side * 70; this.kickT = 0.16; this.buffer = 0; this.topY = b.y; this.host.sfx('jump'); this.host.dust(this.cx + side * 7, this.foot - 6, 4); }
         else if (swim) { b.vy = -PHYS.jump * (this.wet > 0.85 ? 0.42 : 0.86); this.buffer = 0; this.host.sfx('step'); }
       }
       if (swim) {
@@ -174,6 +197,8 @@ export class Wanderer {
       if (this.air <= 0 && (this.drownT -= dt) <= 0) { this.drownT = PLAYER.drown; this.host.hurt(1, 'drown'); }
     } else { this.air = Math.min(PLAYER.breath, this.air + dt * 6); this.drownT = 0; }
   }
+  /** Breath left, in bubbles over the head; null as long as there is nothing to worry about. */
+  get bubbles(): number | null { return this.air > PLAYER.breath - 0.4 ? null : Math.max(0, Math.ceil((this.air / PLAYER.breath) * BUBBLES)); }
   /** Along the rope, until its end or until one lets go. */
   private hang(dt: number, k: Keys): void {
     const q = this.glide!;
