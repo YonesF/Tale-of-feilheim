@@ -6,6 +6,9 @@ export const DAY = still({
   long: 720,
   morning: 0.06,
   dusk: 0.6,
+  /** The lost are on the road, from here until they go home. */
+  open: 0.655,
+  home: 0.92,
   night: 0.68,
   /** The lost go home; first light. */
   late: 0.96,
@@ -46,23 +49,30 @@ export const PLAYER = still({
   swim: 0.62,
   /** The hearts one wakes with after being lost. */
   wake: 0.6,
-  pull: 30,
+  pull: 46,
+  /** A push off a wall, as a share of a jump. */
+  kick: 0.9,
   bare: 0.55,
 });
 export const DIG = still({ hit: 0.24, weak: 0.15, regrow: 0.35 });
-/** The Hearth, by level: how far its light goes, what the next step takes, how many neighbours, and what it opens. */
-export interface HearthLevel { readonly reach: number; readonly needs: ReadonlyArray<readonly [string, number]>; readonly folk: number; readonly says: string; readonly opens: string }
+/**
+ * The Hearth, by level: how far its light goes, what it wants before it grows to that level, how many neighbours, and what
+ * it opens. It is fed bit by bit, and its light grows with every bit (`HEARTH_GROWS`), so the first one starts small.
+ */
+export interface HearthLevel { readonly reach: number; readonly needs: ReadonlyArray<readonly [string, number]>; readonly folk: number; readonly says: string; readonly opens: string; /** What begins with it: a picture and a few words each. */ readonly news: ReadonlyArray<readonly [string, string]> }
 export const HEARTH = still<HearthLevel[]>([
-  { reach: 24, needs: [], folk: 0, says: 'One ember in a ring of stones.', opens: 'The land remembers grass.' },
-  { reach: 32, needs: [['wood', 30], ['stone', 40]], folk: 0, says: 'A proper hearth, with a mantel.', opens: 'The stall may be opened. Two more guests each night.' },
-  { reach: 42, needs: [['copper-bar', 12], ['clay', 12]], folk: 1, says: 'A chimney. Smoke, seen from the next hill.', opens: 'Animals come back. Waylights reach further.' },
-  { reach: 53, needs: [['iron-bar', 14], ['glass', 8]], folk: 2, says: 'Four lamps, one for each quarter.', opens: 'The caravan finds you. A second offering each day.' },
-  { reach: 66, needs: [['silver-bar', 14], ['memory-splinter', 4]], folk: 4, says: 'It burns with two colours now.', opens: 'Neighbours work faster. The glaive of the moon.' },
-  { reach: 80, needs: [['ember-bar', 16], ['cut-ruby', 2]], folk: 6, says: 'You can hear it breathe.', opens: 'The ground gives back twice the ore.' },
-  { reach: 96, needs: [['gilded-bar', 16], ['crimson-raw', 8]], folk: 7, says: 'It throws the shadows of people who are not there yet.', opens: 'Star iron can be worked into arms.' },
-  { reach: 116, needs: [['gatesteel-bar', 14], ['obsidian-raw', 8]], folk: 9, says: 'Nothing casts a shadow near it.', opens: 'The greatblade of the Gate. The Quiet hears you.' },
-  { reach: 150, needs: [['nameless-mask', 1], ['star-bar', 4]], folk: 10, says: 'It has a name. So does everything it can see.', opens: 'The land is whole.' },
+  { reach: 9, needs: [], folk: 0, says: 'One ember in a ring of stones.', opens: 'The land remembers grass.', news: [] },
+  { reach: 32, needs: [['wood', 12], ['stone', 10]], folk: 0, says: 'A proper hearth, with a mantel.', opens: 'You can make things now, and build.', news: [['workbench', 'Make things'], ['cottage', 'Build a house'], ['timber-torch', 'Night will come']] },
+  { reach: 42, needs: [['copper-bar', 4], ['clay', 6]], folk: 0, says: 'A chimney. Smoke, seen from the next hill.', opens: 'The lost can see it from the road. Animals come back.', news: [['market', 'Sell to the lost by night'], ['coop', 'Animals come back'], ['soul-shard', 'Something dark has seen you']] },
+  { reach: 53, needs: [['iron-bar', 6], ['glass', 6]], folk: 1, says: 'Four lamps, one for each quarter.', opens: 'The caravan finds you. A second offering each day.', news: [['coin-purse', 'A caravan, every fourth day'], ['windwheel', 'Machines turn in the light']] },
+  { reach: 66, needs: [['silver-bar', 12], ['memory-splinter', 4]], folk: 3, says: 'It burns with two colours now.', opens: 'Neighbours work faster. The glaive of the moon.', news: [['timber-bed', 'Neighbours work faster'], ['silver-bar', 'New arms at the anvil']] },
+  { reach: 80, needs: [['ember-bar', 14], ['cut-ruby', 2]], folk: 5, says: 'You can hear it breathe.', opens: 'The ground gives back twice the ore.', news: [['copper-raw', 'Twice the ore grows back']] },
+  { reach: 96, needs: [['gilded-bar', 14], ['crimson-raw', 8]], folk: 7, says: 'It throws the shadows of people who are not there yet.', opens: 'Star iron can be worked into arms.', news: [['star-bar', 'Star iron takes a shape']] },
+  { reach: 116, needs: [['gatesteel-bar', 14], ['obsidian-raw', 8]], folk: 9, says: 'Nothing casts a shadow near it.', opens: 'The greatblade of the Gate. The Quiet hears you.', news: [['gatesteel-bar', 'The greatblade of the Gate'], ['nameless-mask', 'The Quiet hears you']] },
+  { reach: 150, needs: [['nameless-mask', 1], ['star-bar', 4]], folk: 10, says: 'It has a name. So does everything it can see.', opens: 'The land is whole.', news: [] },
 ]);
+/** Of the way to its next size, how much the light goes while the Hearth is being fed. The rest comes when it grows. */
+export const HEARTH_GROWS = 0.55;
 export const WAY = still({ reach: 17, more: 5, moreAt: 3 });
 /** Kindling an offering must hold to work, and what every further step takes. */
 export const OFFER = still({ least: 20, step: 45, most: 5 });
@@ -79,13 +89,16 @@ export const STALL = still({
   dear: 1.42,
   want: 1.45,
   glut: 0.7,
+  /** Sales before anything is out of favour in a new world. */
+  learnt: 8,
   /** You at the counter: a tenth more. */
   served: 0.1,
   /** What unattended counters take. */
   alone: 1,
   sellDirect: 0.5,
 });
-export const TIDE = still({ first: 5, every: [5, 7], waves: 3, base: 4, perDay: 0.32, most: 22, dim: 0.7, thief: 0.08, long: { waves: 4, more: 1.1, most: 24, tough: 1.25, pay: 2 } });
+/** `lesson`: how much of the first Tide comes in a new world, where nobody has seen one yet. */
+export const TIDE = still({ first: 5, lesson: 0.5, every: [5, 7], waves: 3, base: 4, perDay: 0.32, most: 22, dim: 0.7, thief: 0.08, long: { waves: 4, more: 1.1, most: 24, tough: 1.25, pay: 2 } });
 export const CROPS_AT = still({ stages: 4, dry: 0.65, wet: 1, compost: 1.25 });
 export const PEOPLE_AT = still({ needComfort: 3, gift: 3 });
 export const MODES = still({
