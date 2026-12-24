@@ -67,7 +67,20 @@ export class Town {
   counter(): Placed | null { const { g } = this; if (!g.counterId) return null; const t = g.w.things.get(g.counterId); return t && g.mem.has(t.c, t.r) ? t : null; }
   get open(): boolean { return this.g.s.stall.open && this.g.s.hearth.level >= 2 && !!this.counter(); }
   /** Keepsakes of others that are here: on the shelves or in the bag. */
-  private mine(): string[] { const { g } = this; const list = shown(g.w).map((q) => q.it.id); for (const b of g.s.me.bag) if (b) list.push(b.id); return [...new Set(list)].filter((id) => itemOf(id).keepsake); }
+  private mine(): string[] { const { g } = this; const list = shown(g.w).map((q) => q.it.id); for (const b of [g.s.me.bag, ...this.stores().map((t) => t.bag!)]) for (const q of b) if (q) list.push(q.id); return [...new Set(list)].filter((id) => itemOf(id).keepsake); }
+  /** The chests of the house: what lies in them is at hand here too. */
+  private stores(): Placed[] { return this.g.homeThings.filter((t) => { const { tags } = objOf(t.k); return !!t.bag && tags.includes('store') && !tags.includes('lost'); }); }
+  theirs(who: string): string[] { return this.mine().filter((id) => itemOf(id).keepsake!.of === who); }
+  /** Of whoever has not moved in: whether somebody may still come for theirs tonight, and how much the one who is nearest to it has back or would get. */
+  get hopes(): { readonly due: boolean; readonly kept: number } {
+    const { s } = this.g;
+    const away = (who: string) => !s.folk[who]?.home && (s.folk[who]?.back ?? 0) < 3;
+    const mine = this.mine().map((id) => itemOf(id).keepsake!.of);
+    const owners = [...new Set(mine)].filter(away);
+    const all = [...new Set([...owners, ...Object.keys(s.folk).filter(away)])];
+    const here = (who: string) => this.walkers.some((q) => q.who === who && q.kind === 'guest' && q.doing !== 'leave');
+    return { due: owners.some((who) => here(who) || !s.told.includes(`came:${who}:${s.day}`)), kept: Math.max(0, ...all.map((who) => (s.folk[who]?.back ?? 0) + mine.filter((q) => q === who).length)) };
+  }
   /** The row of a floor to stand on near a point, or null. */
   private floor(x: number, row: number, up = 3, down = 6): number | null {
     const { w } = this.g;
@@ -129,7 +142,7 @@ export class Town {
     const { g } = this;
     const { s } = g;
     const now = this.open && stallHours(g.hour) && !g.wild.tide;
-    if (!now) { if (!stallHours(g.hour)) { this.came = Number(s.told.find((q) => q.startsWith(`guests:${s.day}:`))?.split(':')[2] ?? 0); } for (const q of this.walkers) if (q.kind === 'guest' && q.doing !== 'leave') this.away(q); return; }
+    if (!now) { this.wait = Math.min(this.wait, 2); if (!stallHours(g.hour)) { this.came = Number(s.told.find((q) => q.startsWith(`guests:${s.day}:`))?.split(':')[2] ?? 0); } for (const q of this.walkers) if (q.kind === 'guest' && q.doing !== 'leave') this.away(q); return; }
     this.wait -= dt;
     if (this.wait > 0) return;
     this.setOut();
@@ -161,9 +174,11 @@ export class Town {
     const { g } = this;
     const { s } = g;
     const goods = shown(g.w);
-    q.choice = choose(s, q.buyer!, goods, g.power);
+    // Whose own thing is in the house has no eye for the shelves, unless it stands there.
+    const own = !!q.who && this.mine().some((id) => itemOf(id).keepsake!.of === q.who);
+    q.choice = own && !goods.some((k) => k.it.keepsake?.of === q.who) ? null : choose(s, q.buyer!, goods, g.power);
     if (q.choice) { const t = q.choice.at.shelf; q.doing = 'go'; q.to = (t.c + objOf(t.k).w / 2) * 16 + (roll(s) - 0.5) * 10; q.toRow = t.r + objOf(t.k).h - 1; return; }
-    if (q.who && this.mine().some((id) => itemOf(id).keepsake!.of === q.who)) { const c = this.counter()!; q.doing = 'go'; q.choice = null; q.to = c.c * 16 + 58; q.toRow = c.r + 1; return; }
+    if (own) { const c = this.counter()!; q.doing = 'go'; q.choice = null; q.to = c.c * 16 + 58; q.toRow = c.r + 1; return; }
     this.away(q);
   }
   private away(q: Walker): void { const c = this.counter(); q.doing = 'leave'; q.to = q.x + (c && q.x < c.c * 16 ? -1 : 1) * 170; q.choice = undefined; }
@@ -312,7 +327,8 @@ export class Town {
   }
 
   // ── Speaking ───────────────────────────────────────────────────────────────
-  near(x: number, y: number, reach = 26): Walker | null { return this.walkers.filter((q) => q.fade > 0.5 && q.doing !== 'leave' && (q.kind !== 'guest' || q.doing === 'wait' || q.doing === 'look') && (q.kind !== 'passer' || !!q.verb) && Math.abs(q.x - x) < reach && Math.abs(q.y - y) < 30).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0] ?? null; }
+  /** Whom one would speak to from here. The one the plaque speaks of is meant from further off, before the shelf at one's elbow. */
+  near(x: number, y: number, reach = 26): Walker | null { const far = reach === 26 && this.g.guide.now?.step.key === 'give' ? 60 : reach; return this.walkers.filter((q) => q.fade > 0.5 && q.doing !== 'leave' && (q.kind !== 'guest' || q.doing === 'wait' || q.doing === 'look') && (q.kind !== 'passer' || !!q.verb) && Math.abs(q.x - x) < (q.doing === 'wait' ? far : reach) && Math.abs(q.y - y) < 30).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0] ?? null; }
   /** What someone has to say; true when there is more to it than words. */
   talk(q: Walker): void {
     const { g } = this;
@@ -346,10 +362,12 @@ export class Town {
     g.sfx('soul');
     g.burst(q.x, q.y - 16, 40, ['#ffe9a8', '#ffb45e', '#a9e6ff', '#ffffff'], 50, 40);
     const lines = [p.says[back as 1 | 2 | 3]!];
-    if (back === 1) lines.push('It holds the thing a while, and goes. It is a little less grey.');
-    if (back === 2) lines.push(`It would stay, if there were a room: a door, a bed, a light, and ${p.likes.charAt(0).toLowerCase()}${p.likes.slice(1)}.`);
+    // Who sees that there is more of theirs here does not go away for a day first.
+    const more = back < 3 ? this.theirs(q.who!)[0] : undefined;
+    if (back === 1) lines.push(more ? 'It is a little less grey. It has seen something else.' : 'It holds the thing a while, and goes. It is a little less grey.');
+    if (back === 2) lines.push(g.folk ? `It would stay, if there were a room: a bed, and ${p.likes.charAt(0).toLowerCase()}${p.likes.slice(1)}.` : 'It would stay, if there were a bed for it.');
     if (back === 3) { lines.push(p.best); for (const [k, n] of p.gift) g.drop(k, n, q.x, q.y - 20); s.hearth.fed = { ...s.hearth.fed }; }
-    g.ui.say(back === 3 ? p.name : 'One of the lost', lines, () => { this.away(q); if (back === 3) { g.ui.showTitle(p.name, 'remembers', undefined, undefined, 'triumph'); g.sfx('levelup'); } g.first(`back:${back}`); g.save(); });
+    g.ui.say(back === 3 ? p.name : 'One of the lost', lines, () => { if (more) { q.choice = null; q.doing = 'wait'; q.bubble = { icon: more, mood: 'hush', t: 999 }; } else this.away(q); if (back === 3) { g.ui.showTitle(p.name, 'remembers', undefined, undefined, 'triumph'); g.sfx('levelup'); } g.first(`back:${back}`); g.save(); });
   }
   /** Or is sold, for more than anybody else would pay. */
   sellTo(q: Walker, id: string): void {
@@ -368,5 +386,5 @@ export class Town {
     s.known = s.known.filter((k) => k !== id);
   }
   keepsakePrice(id: string): number { const { s } = this.g; return Math.round(itemOf(id).worth * (2 + s.hearth.level * 0.6)); }
-  private lift(id: string): void { const { g } = this; if (take(g.s.me.bag, id, 1)) { g.count(); return; } for (const t of g.w.things.values()) if (t.bag && objOf(t.k).shows && take(t.bag, id, 1)) { g.changedGoods(); return; } }
+  private lift(id: string): void { const { g } = this; if (take(g.s.me.bag, id, 1)) { g.count(); return; } for (const t of this.stores()) if (take(t.bag!, id, 1)) return; for (const t of g.w.things.values()) if (t.bag && objOf(t.k).shows && take(t.bag, id, 1)) { g.changedGoods(); return; } }
 }
