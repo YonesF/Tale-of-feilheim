@@ -14,8 +14,28 @@
  * A change is announced with a bubbling 'g-change' event: detail = { name, value }.
  */
 
+import type { KitSign } from '../../generated/ui-icons.ts';
+
 export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** A sign of the interface's kit (T-174), painted beside or in place of a word. */
+export const sign = (name: KitSign, cls = ''): string => `<svg class="ks${cls && ` ${cls}`}" viewBox="0 0 11 11" aria-hidden="true"><use href="#ks-${name}"></use></svg>`;
+
+/** What a cap may say: a letter or a sign, the pad's and the mouse's names, and the keyboard's longer keys. */
+const KEY_NAME = /^(?:\S{1,3}|\d–\d|Space|Enter|Shift|Ctrl|Control|Tab|Home|End|Insert|Delete|Backspace|Caps ?Lock|(?:Page|Num|Left|Right|Numpad) \S+|D-pad|Stick down|View|Menu|Jump|Strike|Dash|Skill|Act|Tap)$/;
+/** The name of a control with each key on a cap ("A / D or ← / →"). What is not a key stays plain, and the words are the same. */
+export function keycaps(text: string): string {
+  return text.split(/( \/ |, or |, | or | with | and | \+ | · |(?<=^\S|\s\S) (?=\S(?:\s|$)))/)
+    .map((part, i) => (i % 2 ? esc(part) : KEY_NAME.test(part) ? `<kbd class="kit-key">${esc(part)}</kbd>` : esc(part))).join('');
+}
+/** The hint bar's line, "KEY — Action · Name" once or more: caps, what they do, and whom it is about. */
+export function hintLine(text: string): string {
+  return text.split(' · ').map((part) => {
+    const at = part.indexOf(' — ');
+    return at < 0 ? `<span class="g-hint-name">${esc(part)}</span>` : `<span class="g-hint-do">${keycaps(part.slice(0, at))}<i> — </i><b>${esc(part.slice(at + 3))}</b></span>`;
+  }).join('<i> · </i>');
+}
 
 export interface WidgetChange {
   name: string;
@@ -49,12 +69,16 @@ function emit(el: HTMLElement, name: string, value: WidgetChange['value']): void
 export interface MenuItem {
   id: string;
   label: string;
+  /** The sign on its plate. */
+  sign: KitSign;
+  /** It ends or undoes something: its plate is the dark one. */
+  grave?: boolean;
 }
 
 /** A vertical list of buttons. Each button carries `${attr}="${id}"`; `focus` gets data-autofocus. */
 export function menuList(label: string, attr: string, items: MenuItem[], focus?: string): string {
   return `<ul class="g-menu" aria-label="${esc(label)}">${items
-    .map((it) => `<li><button type="button" class="btn g-menu-item" ${attr}="${esc(it.id)}"${it.id === focus ? ' data-autofocus' : ''}>${esc(it.label)}</button></li>`)
+    .map((it) => `<li><button type="button" class="btn g-menu-item${it.grave ? ' btn--danger' : ''}" ${attr}="${esc(it.id)}"${it.id === focus ? ' data-autofocus' : ''}>${sign(it.sign, 'g-menu-sign')}<span>${esc(it.label)}</span></button></li>`)
     .join('')}</ul>`;
 }
 
@@ -96,13 +120,13 @@ export function choice(o: { name: string; label: string; value: string; options:
 }
 
 // ── Tabs ────────────────────────────────────────────────────────────────
-export function tabs(o: { name: string; label: string; selected: string; tabs: Array<{ id: string; label: string; html: string }> }): string {
+export function tabs(o: { name: string; label: string; selected: string; tabs: Array<{ id: string; label: string; html: string; sign?: KitSign }> }): string {
   const id = (t: string, kind: string) => `g-w-${o.name}-${kind}-${t}`;
   return `<div class="g-tabs" data-tabs="${esc(o.name)}">
     <div class="g-tablist" role="tablist" aria-label="${esc(o.label)}">${o.tabs
       .map((t) => {
         const on = t.id === o.selected;
-        return `<button type="button" class="btn btn--sm g-tab" role="tab" id="${id(t.id, 'tab')}" aria-controls="${id(t.id, 'panel')}" aria-selected="${on}" tabindex="${on ? 0 : -1}" data-tab="${esc(t.id)}"${on ? ' data-autofocus' : ''}>${esc(t.label)}</button>`;
+        return `<button type="button" class="btn btn--sm g-tab" role="tab" id="${id(t.id, 'tab')}" aria-controls="${id(t.id, 'panel')}" aria-selected="${on}" tabindex="${on ? 0 : -1}" data-tab="${esc(t.id)}"${on ? ' data-autofocus' : ''}>${t.sign ? sign(t.sign) : ''}${esc(t.label)}</button>`;
       })
       .join('')}</div>
     ${o.tabs
