@@ -6,8 +6,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ALTAR, CLASS_ICONS, HERO_AT, PLINTH_TOP, altarPixels, creatorNote, pxSvg, renderCreator,
+  ALTAR, HERO_AT, PLINTH_TOP, altarPixels, creatorNote, pxSvg, renderCreator,
 } from '../src/game/systems/creator-view.ts';
+import { signStyle } from '../src/game/systems/signs.ts';
 import {
   CAPES, DEFAULT_LOOK, FACES, HAIR_COLOURS, HAIR_STYLES, HERO_CLASSES, SKIN_TONES, heroClass, type HeroLook,
 } from '../src/game/data/looks.ts';
@@ -110,19 +111,24 @@ test('renderCreator: trimmed and unboxed: one short note, none of the old lines,
   assert.equal((HTML.match(/class="cr-rule"/g) ?? []).length, 2, 'two carved rules');
 });
 
-test('pxSvg: class glyphs are whole-pixel rects with crisp edges, one shape per class', () => {
-  const svgs = Object.values(CLASS_ICONS).map((rows) => pxSvg(rows));
-  assert.equal(new Set(svgs).size, HERO_CLASSES.length);
-  for (const [id, rows] of Object.entries(CLASS_ICONS)) {
-    assert.ok(rows.length === 11 && rows.every((r) => r.length === 9), `${id} is not 9 × 11`);
-    const svg = pxSvg(rows);
-    assert.match(svg, /shape-rendering="crispEdges"/);
-    assert.match(svg, /aria-hidden="true"/);
-    const filled = rows.join('').replace(/[^#+]/g, '').length;
-    const rects = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="1"\/>/g)];
-    assert.equal(rects.reduce((n, r) => n + Number(r[3]), 0), filled, `${id} rects do not cover its pixels`);
-    assert.ok(HTML.includes(svg), `${id} glyph missing from its tile`);
-  }
+test('every class tile carries its own emblem from the sheet of signs (T-175)', () => {
+  const styles = HERO_CLASSES.map((c) => signStyle(`class.${c.id}`));
+  assert.ok(styles.every(Boolean), 'an emblem is missing from the sheet');
+  assert.equal(new Set(styles).size, HERO_CLASSES.length, 'two classes share an emblem');
+  const tiles = group('cls');
+  HERO_CLASSES.forEach((c, i) => {
+    assert.ok(tiles[i].inner.includes(`aria-hidden="true" style='${styles[i]}'`), `${c.id} emblem missing from its tile`);
+    assert.ok(tiles[i].inner.includes(c.name), `${c.id} is not named on its tile`);
+  });
+});
+
+test('pxSvg: whole-pixel rects with crisp edges that cover the glyph', () => {
+  const rows = ['.###.', '#+++#', '#.+.#', '#####'];
+  const svg = pxSvg(rows);
+  assert.match(svg, /shape-rendering="crispEdges"/);
+  assert.match(svg, /aria-hidden="true"/);
+  const rects = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="1"\/>/g)];
+  assert.equal(rects.reduce((n, r) => n + Number(r[3]), 0), rows.join('').replace(/[^#+]/g, '').length);
   assert.throws(() => pxSvg(['##', '#']), /ragged/);
 });
 
