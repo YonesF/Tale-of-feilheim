@@ -1,4 +1,10 @@
-/* The game's three typefaces (same files and settings as the portfolio), bundled from ./fonts. */
+/* The game's typefaces, bundled from ./fonts. Oathstone is its own (scripts/art/typeface.ts writes the file). */
+@font-face {
+  font-family: 'Oathstone';
+  src: url('./fonts/oathstone.woff2') format('woff2');
+  font-display: block;
+  font-weight: 400;
+}
 @font-face {
   font-family: 'Jersey 10';
   src: url('./fonts/jersey-10-400.woff2') format('woff2');
