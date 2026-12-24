@@ -103,7 +103,7 @@ export function renderWardrobe(rows: readonly CapeRow[], purse: number, focus?: 
     <ul class="g-wardrobe-list" aria-labelledby="g-wardrobe-h">${rows
       .map((r) => `<li><button type="button" class="btn g-wardrobe-cape" data-cape="${esc(r.cape.id)}" data-state="${r.state}"${
         r.state === 'poor' ? ' aria-disabled="true"' : ''}${r.state === 'worn' ? ' aria-current="true"' : ''}${
-        r.cape.id === focusId ? ' data-autofocus' : ''}><span class="g-wardrobe-name">${esc(r.cape.name)}</span><span class="g-wardrobe-act">${
+        r.cape.id === focusId ? ' data-autofocus' : ''}><canvas width="44" height="40" data-cape-pic="${esc(r.cape.id)}" aria-hidden="true"></canvas><span class="g-wardrobe-name">${esc(r.cape.name)}</span><span class="g-wardrobe-act">${
         esc(capeAction(r))}</span></button></li>`)
       .join('')}</ul>
     <p class="g-faint g-wardrobe-note" data-wardrobe-note role="status">${esc(note)}</p>
@@ -117,4 +117,13 @@ export function drawWardrobePreview(canvas: HTMLCanvasElement, sheet: HTMLImageE
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, canvas.width, canvas.height);
   drawLook(g, recolouredSheet(sheet, look), look, 'hero.idle.0', Math.round(canvas.width / 2) + 1, Math.round((canvas.height + 33) / 2), armor);
+}
+
+/** Hangs every cape of the stall on the wanderer who is looking at them: mid-stride and out of armour, so the cloth shows. */
+export function paintCapes(root: HTMLElement, sheet: HTMLImageElement, look: HeroLook): void {
+  const layers = recolouredSheet(sheet, look);
+  for (const canvas of root.querySelectorAll<HTMLCanvasElement>('[data-cape-pic]')) {
+    const g = canvas.getContext('2d');
+    if (g) drawLook(g, layers, { ...look, cape: canvas.dataset.capePic as HeroLook['cape'] }, 'hero.walk.2', 24, 38);
+  }
 }
