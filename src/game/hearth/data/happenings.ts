@@ -33,7 +33,7 @@ export const HAPPENINGS = still<Happening[]>([
 ]);
 export const HAPPEN = still({
   /** Seconds before the first, and between two, and how long one waits to be found. */
-  first: 95, wait: [70, 150], lasts: 170,
+  first: 200, wait: [240, 420], lasts: 170,
   cart: [['plank', 6], ['rope', 1]] as ReadonlyArray<readonly [string, number]>,
   eclipse: 62, grows: 0.3,
   crows: ['silver-spoon', 'crest-brooch', 'button-tin', 'cut-amethyst', 'rough-sapphire', 'silver-raw', 'gear'],
