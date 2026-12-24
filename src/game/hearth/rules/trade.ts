@@ -23,11 +23,13 @@ export function forecast(s: Realm): void {
   const rest = ids.filter((q) => !picks.includes(q));
   s.stall.glut = rest[Math.floor(roll(s) * rest.length)]!;
 }
+/** What nobody cares for today. In a new world there is no such thing until a few sales are made: a first evening without one tells nobody why. */
+export const dull = (s: Realm): string => (s.path === 1 && (s.tally.sold ?? 0) < STALL.learnt ? '' : s.stall.glut);
 /** What a guest tonight would call a thing's right price. */
 export function fairPrice(s: Realm, it: Item, power: Powers, fine = 0): number {
   let by = 1 + (power.price ?? 0) + fine + (power['nature:gilded'] ? 0.1 : 0) + (power.tongue ?? 0);
   if (s.stall.wants.some((w) => wantsIt(it, w))) by *= STALL.want;
-  else if (s.stall.glut && wantsIt(it, s.stall.glut)) by *= STALL.glut;
+  else if (dull(s) && wantsIt(it, dull(s))) by *= STALL.glut;
   if (it.kind === 'curio' && power.curios) by *= 1 + power.curios;
   if (folkOf(s, 'corvin').home) by *= 1.1;
   // The same thing night after night grows dull: a twentieth less for each sold lately, to a floor.
@@ -98,7 +100,8 @@ export function newGuest(s: Realm, mine: readonly string[], here: ReadonlySet<st
   const rich = HEARTH[s.hearth.level - 1]!.reach / 24;
   const purse = Math.round((34 + s.day * 3) * rich ** 2.1 * (0.5 + roll(s) * 1.6) * rankOf(s).purse);
   const want = roll(s) < 0.6 ? s.stall.wants[rollInt(s, 0, s.stall.wants.length - 1)] ?? 'warmth' : WANTS[rollInt(s, 0, WANTS.length - 1)]!.id;
-  if (owners.length && roll(s) < 0.8) { const who = owners[Math.floor(roll(s) * owners.length)]!; s.told.push(`came:${who}:${s.day}`); return { who, purse, want, left: 1, seen: [] }; }
+  // Until somebody lives here nothing matters more than the first to come home, and it is the first through the door.
+  if (owners.length && (roll(s) < 0.8 || !Object.values(s.folk).some((f) => f.home))) { const who = owners[Math.floor(roll(s) * owners.length)]!; s.told.push(`came:${who}:${s.day}`); return { who, purse, want, left: 1, seen: [] }; }
   if (isCollector(s)) return { who: null, purse: Math.round(purse * COLLECT.purse), want: 'curios', left: 2, seen: [], keen: true };
   return { who: null, purse, want, left: roll(s) < 0.3 ? 2 : 1, seen: [] };
 }
@@ -167,4 +170,4 @@ export function packOf(s: Realm, deep: number): [string, number][] {
   }
   return out;
 }
-export const stallHours = (h: number): boolean => h >= DAY.night - 0.02 && h < DAY.late - 0.04;
+export const stallHours = (h: number): boolean => h >= DAY.open && h < DAY.home;
