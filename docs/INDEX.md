@@ -64,6 +64,8 @@ during each milestone, and what to look up only when needed. Every session also 
 | [The living](features/T-172-the-living.md) | How every character, foe, boss, townsperson and animal is drawn, and the rules for a new one |
 | [The interface, remade](features/T-174-the-reliquary.md) | The kit every screen is built from, the typeface, the states of a button, and how windows grow on large screens |
 | [The Hearthwild](features/T-176-the-hearthwild.md) | The sandbox worlds: the idea, the loop, how the code is laid out, what they must never touch, the numbers, what is checked and what is only planned |
+| [The first hour of the Hearthwild](features/T-177-the-first-hour.md) | How a newcomer is led without a tutorial: one aim at a time, what appears when, and where each part lives in the code |
+| [The Hearthwild, looked at again](features/T-178-the-hearthwild-looked-at-again.md) | What a second, stricter look at the sandbox found beyond level 3, what was simplified and mended, how far a simulated newcomer gets, and honest scores |
 | [The interface, second pass](features/T-175-the-reliquary-second-pass.md) | A shape for each role, the icon sculptor and its sheets, the timings of motion, the rule for sounds, and how the Colosseum's cards are made |
 | [The living, second pass](features/T-173-the-living-second-pass.md) | Materials, in-between frames, the shared brush of the effects, the one warning mark, and what the bosses throw |
 | [The Ossuary Colosseum](features/T-146-colosseum.md) | The arena, bouts, ladder, five vermin, crowd favour, Hall of Champions, gladiator ranks and titles |
