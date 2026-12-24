@@ -1,5 +1,7 @@
 import type { Save } from './save.ts';
 import { ITEMS, type Bag } from './craft.ts';
+import { signIcon } from './signs.ts';
+import { iconStyle } from './bag-ui.ts';
 import { districts, HAVENS, services, type Haven, type Service } from '../world/havens.ts';
 import { unlocked } from '../world/vesper.ts';
 import { contracts, stock, tools, lamps, works, workFlag, workText } from '../data/havens.ts';
@@ -69,6 +71,11 @@ export function trade(h:Haven,service:Service,id:string,s:Save,bag:Bag):string {
   o.apply();
   return o.name+' · '+(o.label==='Accept'?'Accepted':o.label==='Claim'?'Reward collected':service==='smith'&&o.label.startsWith('Forge')?'Forged':isRelic(o.id)?'The relic is yours':'Added to bag');
 }
+/** What a row sells, in a socket at its head: the thing itself, or the sign of the deed or the work. */
+function ware(id:string,service:Service,h:Haven):string {
+  const art=isRelic(id)?signIcon('relic.'+id):ITEMS[id]?`<i class="g-slot-icon" style='${iconStyle(id)}'></i>`:signIcon(service==='guild'?'deed.'+id:'work.'+h+'.'+id);
+  return `<span class="g-ware" aria-hidden="true">${art}</span>`;
+}
 export function counter(h:Haven,service:Service,s:Save,bag:Bag,note='',focus=''):string {
   const d=districts[h],i=services.indexOf(service);
   const intro=[ 'Every contract lights a lodge lantern. All lodges pay for past deeds.',
@@ -80,10 +87,10 @@ export function counter(h:Haven,service:Service,s:Save,bag:Bag,note='',focus='')
     <h2 class="g-panel-title">${d.signs[i]}</h2>
     <p>${intro}${service==='guild'?' · '+lamps(h,s.progress.flags)+'/'+(h==='vigil'?9:3)+' lit':''}</p>
     ${service==='market'&&!Object.keys(SEAL_RELICS).some(id=>relicsFor(h,s.progress.flags).includes(id as keyof typeof SEAL_RELICS))?'<p>Break every seal on this town’s road and one more relic comes up for sale.</p>':''}
-    <div class="g-purse" role="status">${s.character.souls} souls &nbsp; ${note}</div>
+    <div class="g-purse" role="status">${signIcon('rite.soul',true)}${s.character.souls} souls &nbsp; ${note}</div>
     ${rows.map(o=>`<button class="btn" data-offer="${o.id}" ${focus===o.id?'data-autofocus':''}
       aria-disabled="${!!o.disabled||o.cost>s.character.souls}">
-      <span>${o.name}<small>${o.detail}</small></span><strong>${o.label}</strong></button>`).join('')}
+      ${ware(o.id,service,h)}<span>${o.name}<small>${o.detail}</small></span><strong>${o.label}</strong></button>`).join('')}
     ${service==='archive'?`<blockquote>${d.hint}</blockquote><button class="btn" data-atlas>Open world map</button>`:''}
     ${service==='guild'||service==='smith'?`<button class="btn btn--sm" data-records>Old records</button>`:''}
     </div>`;
