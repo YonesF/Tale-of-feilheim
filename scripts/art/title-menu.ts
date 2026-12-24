@@ -13,7 +13,7 @@ export type StoneState = 'idle' | 'lit' | 'down';
 
 const noise = valueNoise(911), h01 = (x: number, y: number, s: number): number => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 
-/** Small signs, seven by nine, one for each course: a star, a sword, two flames, a gear, an eye, a book, a gate. */
+/** Small signs, seven by nine, one for each course: a star, a sword, two flames, a gear, an eye, a book, a gate, and a fire in its bowl (T-176). */
 const RUNES = [
   ['...#...', '...#...', '..###..', '.##.##.', '###.###', '.##.##.', '..###..', '...#...', '...#...'],
   ['...#...', '...#...', '...#...', '...#...', '...#...', '.#####.', '...#...', '...#...', '..###..'],
@@ -22,6 +22,7 @@ const RUNES = [
   ['.......', '..###..', '.#...#.', '#..#..#', '#.###.#', '#..#..#', '.#...#.', '..###..', '.......'],
   ['.......', '##...##', '#.#.#.#', '#..#..#', '#..#..#', '#..#..#', '##.#.##', '..###..', '.......'],
   ['..###..', '.#...#.', '#.....#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '#..#..#', '##.#.##'],
+  ['...#...', '..##...', '..###..', '.##.##.', '.#..##.', '..###..', '#.....#', '.#####.', '..###..'],
 ];
 
 /** Two seams that wander across a course: distance-like value, near 0 on a crack. */
@@ -199,12 +200,12 @@ export function marker(): Pixmap {
   return p;
 }
 
-/** All courses on one sheet: a row each for the first course and six plain ones, a column for each state. */
+/** All courses on one sheet: a row each for the first course and seven plain ones, a column for each state. */
 export function menuStones(): Pixmap {
-  const states: StoneState[] = ['idle', 'lit', 'down'], out = new Pixmap(STONE.w * 3, STONE.main + STONE.item * 6);
+  const states: StoneState[] = ['idle', 'lit', 'down'], out = new Pixmap(STONE.w * 3, STONE.main + STONE.item * 7);
   states.forEach((s, c) => {
     out.blit(course('main', s, 0), c * STONE.w, 0);
-    for (let k = 0; k < 6; k++) out.blit(course('item', s, k + 1), c * STONE.w, STONE.main + k * STONE.item);
+    for (let k = 0; k < 7; k++) out.blit(course('item', s, k + 1), c * STONE.w, STONE.main + k * STONE.item);
   });
   return out;
 }
