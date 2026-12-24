@@ -1,0 +1,33 @@
+/** What chests hold, by where they lie (T-176): 0 the surface, then the six strata. Rolled once, from the world's seed. */
+export interface LootRow { readonly id: string; readonly n: readonly [number, number]; readonly w: number }
+const w = (id: string, least: number, most: number, weight: number): LootRow => Object.freeze({ id, n: Object.freeze([least, most] as const), w: weight });
+export interface LootTable { readonly picks: readonly [number, number]; readonly common: readonly LootRow[]; readonly fine: readonly LootRow[]; readonly fineChance: number; readonly curio: number; readonly glints: readonly [number, number] }
+const t = (picks: readonly [number, number], glints: readonly [number, number], curio: number, fineChance: number, common: readonly LootRow[], fine: readonly LootRow[]): LootTable =>
+  Object.freeze({ picks, glints, curio, fineChance, common: Object.freeze(common), fine: Object.freeze(fine) });
+
+export const LOOT: readonly LootTable[] = Object.freeze([
+  t([3, 4], [6, 18], 0.4, 0.2, [w('timber-torch', 4, 10, 5), w('bread', 1, 3, 4), w('rope', 2, 5, 4), w('seed-emberwheat', 2, 5, 3), w('seed-honeyberry', 1, 3, 2), w('seed-roundroot', 2, 5, 3), w('mending-draught', 1, 2, 3), w('copper-raw', 4, 9, 3), w('coal', 4, 9, 3), w('linen', 1, 2, 2), w('timber-arrows', 10, 25, 2), w('flash-phial', 1, 1, 1.5), w('seed-sunsquash', 1, 3, 1.5)],
+    [w('ossuary-fang', 1, 1, 3), w('gravediggers-crook', 1, 1, 3), w('standing-stone-sickle', 1, 1, 3), w('crowbone-charm', 1, 1, 4), w('crowcall-wand', 1, 1, 2), w('barrow-moor-chart', 1, 1, 4), w('weavers-pattern', 1, 1, 4)]),
+  t([3, 5], [12, 30], 0.35, 0.24, [w('copper-raw', 6, 14, 4), w('coal', 6, 14, 4), w('timber-torch', 6, 14, 4), w('mending-draught', 1, 2, 4), w('stone-arrows', 15, 30, 2), w('rope', 3, 6, 3), w('delvers-draught', 1, 2, 2), w('seed-fogleaf', 2, 4, 3), w('cave-silk', 2, 6, 3), w('copper-bar', 2, 5, 3), w('flash-phial', 1, 2, 2)],
+    [w('ossuary-pendant', 1, 1, 3), w('penitents-flail', 1, 1, 3), w('diggers-band', 1, 1, 3), w('crowcall-wand', 1, 1, 2), w('undercroft-chart', 1, 1, 3), w('brewers-notes', 1, 1, 4), w('cellar-key', 1, 1, 2), w('miners-charm', 1, 1, 2)]),
+  t([3, 5], [22, 55], 0.35, 0.26, [w('iron-raw', 6, 14, 4), w('iron-bar', 2, 6, 3), w('copper-arrows', 15, 30, 2), w('mending-draught', 1, 3, 4), w('stillwater-draught', 1, 2, 3), w('rough-sapphire', 1, 2, 2), w('rough-emerald', 1, 2, 2), w('salt', 6, 14, 3), w('seed-sorrowgrape', 1, 3, 3), w('flash-phial', 1, 2, 2), w('chain', 2, 5, 2)],
+    [w('barrow-kings-blade', 1, 1, 2), w('ossuary-ledger', 1, 1, 2), w('tidewater-amulet', 1, 1, 3), w('jewellers-folio', 1, 1, 4), w('wellgrate-key', 1, 1, 3), w('undercroft-latchbow', 1, 1, 2), w('bellclapper', 1, 1, 2), w('founders-plans', 1, 1, 3), w('pilgrims-charm', 1, 1, 3)]),
+  t([3, 5], [40, 90], 0.35, 0.28, [w('silver-raw', 5, 12, 4), w('silver-bar', 2, 5, 3), w('iron-arrows', 15, 30, 2), w('memory-splinter', 1, 2, 2), w('sunwater-draught', 1, 2, 3), w('veinsight-tonic', 1, 2, 3), w('rough-amethyst', 1, 2, 2), w('rough-topaz', 1, 2, 2), w('rough-moonpearl', 1, 1, 1.5), w('seed-glowgourd', 1, 2, 3), w('seed-rememberance', 1, 2, 2), w('deep-mending-draught', 1, 1, 2)],
+    [w('courtiers-needle', 1, 1, 2), w('vigil-knife', 1, 1, 2), w('silent-bell-crescent', 1, 1, 2), w('kingsguard-poleaxe', 1, 1, 2), w('lamplighters-ring', 1, 1, 3), w('spire-key', 1, 1, 3), w('rite-of-kindling', 1, 1, 4), w('buried-kingdom-chart', 1, 1, 3), w('eye-of-the-radiant', 1, 1, 1)]),
+  t([3, 5], [70, 150], 0.3, 0.3, [w('ember-raw', 5, 12, 4), w('gilded-raw', 3, 8, 3), w('silver-arrows', 15, 30, 2), w('emberdust', 4, 9, 4), w('tonic-of-embers', 1, 2, 3), w('ironhide-draught', 1, 2, 3), w('rough-ruby', 1, 2, 2), w('rough-diamond', 1, 1, 1.5), w('dawn-plume', 1, 1, 1.5), w('deep-mending-draught', 1, 2, 3), w('ember-core', 1, 1, 1)],
+    [w('guardians-knell', 1, 1, 2), w('corridor-reaper', 1, 1, 2), w('cairn-breaker', 1, 1, 2), w('royal-arbalest', 1, 1, 2), w('hearthfire-ring', 1, 1, 2), w('wardens-key', 1, 1, 3), w('spark-charm', 1, 1, 2), w('heartglass', 1, 1, 2)]),
+  t([4, 5], [110, 240], 0.3, 0.34, [w('gatesteel-raw', 4, 9, 4), w('gilded-bar', 2, 5, 3), w('ember-arrows', 20, 40, 2), w('gear', 3, 8, 3), w('spring', 2, 4, 3), w('soulward-draught', 1, 2, 3), w('memory-splinter', 1, 3, 3), w('rough-diamond', 1, 2, 2), w('deep-mending-draught', 1, 3, 3), w('crimson-raw', 2, 5, 2)],
+    [w('sentinels-sting', 1, 1, 2), w('brothers-unremembered', 1, 1, 2), w('emberheart', 1, 1, 0), w('litany-of-the-gate', 1, 1, 2), w('harvest-of-ash', 1, 1, 2), w('sanctuary-watch', 1, 1, 2), w('key-of-the-gate', 1, 1, 3), w('heartglass', 1, 1, 3), w('deepwatch-amulet', 1, 1, 2)].filter((q) => q.w > 0)),
+  t([4, 6], [200, 420], 0.3, 0.4, [w('obsidian-raw', 3, 8, 4), w('crimson-raw', 3, 7, 3), w('gatesteel-bar', 2, 4, 3), w('star-raw', 2, 4, 2), w('memory-splinter', 2, 4, 3), w('wildblood-draught', 1, 2, 3), w('soulward-draught', 1, 3, 3), w('deep-mending-draught', 2, 4, 3), w('gilded-arrows', 25, 45, 2)],
+    [w('pendulum-pair', 1, 1, 2), w('radiance-splinter', 1, 1, 2), w('remembering-orb', 1, 1, 2), w('shuttered-heart', 1, 1, 2), w('false-sun-signet', 1, 1, 2), w('last-flame-amulet', 1, 1, 2), w('gloom-charm', 1, 1, 2), w('heartglass', 1, 1, 3)]),
+]);
+/** Doors and the key each one wants, by stratum (index as LOOT). */
+export const LOCKS: readonly (string | null)[] = Object.freeze([null, 'cellar-key', 'wellgrate-key', 'spire-key', 'wardens-key', 'key-of-the-gate', null]);
+export const URN: readonly LootRow[] = Object.freeze([w('timber-torch', 1, 3, 4), w('bone', 1, 3, 3), w('coal', 1, 3, 3), w('timber-arrows', 4, 10, 2), w('memory-splinter', 1, 1, 0.25), w('seed-flax', 1, 2, 2)]);
+/** Gem pockets give one of these, the deeper the finer. */
+export const GEMS: readonly LootRow[] = Object.freeze([w('rough-amethyst', 1, 1, 5), w('rough-topaz', 1, 1, 5), w('rough-sapphire', 1, 1, 4), w('rough-emerald', 1, 1, 3.5), w('rough-ruby', 1, 1, 3.5), w('rough-moonpearl', 1, 1, 2), w('rough-diamond', 1, 1, 1.6)]);
+/** The first chest of every stratum's sealed rooms also holds one of these, so that no plan and no key depends on luck. */
+export const SURE: readonly (readonly string[])[] = Object.freeze([
+  ['weavers-pattern', 'cellar-key', 'barrow-moor-chart'], ['brewers-notes', 'cellar-key', 'wellgrate-key', 'undercroft-chart'], ['jewellers-folio', 'founders-plans', 'spire-key', 'wellgrate-key'],
+  ['rite-of-kindling', 'wardens-key', 'spire-key', 'buried-kingdom-chart'], ['wardens-key', 'key-of-the-gate', 'heartglass'], ['key-of-the-gate', 'heartglass', 'heartglass'], ['heartglass', 'false-sun-signet'],
+].map((q) => Object.freeze(q)));
