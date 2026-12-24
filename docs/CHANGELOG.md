@@ -1,5 +1,43 @@
 # Changelog
 
+## 2026-12-24 · The Hearthwild, looked at again (T-178, D-147)
+
+- The flame leads down the Well now, ladder by ladder. Before, it stopped over the mouth.
+- S goes down through a walkway, as the controls page always said.
+- What the pointer is over is what is meant: click a tree by its crown, or the flame itself.
+- The second old chest you open belongs with the first, so the first neighbour is never a matter of luck. Whoever comes for one keepsake waits for the second.
+- A bed by day lets you rest until evening. The first of the lost come as soon as the stall opens.
+- After a fall, the flame leads back to what you dropped.
+- The first Tide of a new world brings half as many. Whoever falls in a Tide wakes whole, and the fire throws back what stands around it.
+- "Fetch wood from the chest": the plaque no longer asks you to make what cannot be made because its parts lie in a far chest. With a full bag it asks you to make room.
+- The first evening at the stall always finds buyers, and the owner of a keepsake goes straight to the counter instead of shopping.
+- With a full bag the plaque asks for room before it sends one to a chest, and a keepsake left on the ground never vanishes.
+- What lies in a chest at hand can be made into things at once, even if one has never held it.
+- The flame prefers dry ore to ore under water.
+- Bubbles over the head show how much breath is left under water, and the hero can be seen there.
+- With the ember nearly gone the plaque sends one back to the fire, with the button that fetches one home under it.
+- Houses find a place on dug-up ground and level more of it; where none fits near by, the flame leads to the nearest free place.
+- The flame no longer points at ore under a sealed ruin or a closed chest. Digging under an urn or an open chest works.
+- What the house asks for can only be set down in the light, where it counts. A market stand built across its edge no longer leaves you without a counter for good.
+- Pressing the key twice after a rest no longer puts you to sleep for the night.
+- Fewer buttons and words: a Hearth without scrolling, a Book of one page, a pause menu of four entries, a stall that says one thing until something is sold.
+- Everything that stands in the light is at hand when making. Anvil, copper pick and the Hearth's fourth size cost less.
+- Windows no longer move under the hand.
+- Nothing was taken out of the game and no save was changed. The story, the Colosseum and the city are as they were.
+
+## 2026-12-24 · The first hour of the Hearthwild (T-177, D-146)
+
+- Opening a barrel or a crate no longer freezes the game. They hold something now, too.
+- [One thing at a time](features/T-177-the-first-hour.md): a plaque says in two or three words what to do, and a small flame flies ahead to the place.
+- The key to press is drawn where it is needed, and goes away once you know it. No tutorial, no pages to read.
+- The Hearth shows what it would like in pictures above the fire, and its light moves outward with every handful.
+- A small house and a market stand can be built with one click. They are made of ordinary blocks, so change them as you like.
+- Bag, workshop, map, book, purse, letters and Tides appear one after another, each when it first has a use.
+- "For you" shows a handful of things worth making. The right tool comes to hand by itself.
+- The first days are calm. No more digging into your own house by accident, and no hole you cannot climb out of.
+- What you dig or fell comes to you by itself. Stuck in a hole? The fire offers to fetch you.
+- Worlds from before keep their land and everything they had open. The story, the Colosseum and the city are as they were.
+
 ## 2026-12-24 · The Hearthwild (T-176, D-145)
 
 - A new line in the main menu opens [the Hearthwild](features/T-176-the-hearthwild.md): worlds of your own, made from any word or number, as many as you like.
