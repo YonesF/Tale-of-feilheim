@@ -125,6 +125,10 @@ King Aldric much taller. A new enemy fits this scale.
    that repeats in a visible grid. Aurelheim's sky, mountains, soil, road and walls follow this (T-043).
 8. A parallax layer that repeats as the camera scrolls is painted on a canvas that wraps, so nothing is cut where one
    copy meets the next (`Wrap` in `scripts/art/aurelheim-scenes.ts`, T-050).
+9. The interface is made of [its kit](../features/T-174-the-reliquary.md#2-the-kit), lit from the same side as the stonework.
+10. An icon is a drawing in `scripts/art/icons/` (T-175), lit from the upper left and cut at 16, 24 or 48 cells. Show it at
+    its own size or a whole multiple. Its rank shows in the work, never in a glow or a coloured ground, and it must read
+    in a socket at 24 cells before anything is added to it.
 
 ## Scenery `[IMPLEMENTED]` (T-170)
 
@@ -197,32 +201,25 @@ bell towers), so it never reads as a second palace beside the close-up one. The 
 view from the first screen. `tests/aurelheim-scenes.test.ts` checks the sizes, the summits, the seam, the snow line,
 the landmark, the sun and the palette.
 
-### Item icons `[IMPLEMENTED]` (T-065, D-050)
+### Icons `[IMPLEMENTED]` (T-065, D-050; remade in T-175, D-144)
 
-Every item in the catalogue has a 16 × 16 icon, painted in code by `scripts/art/icons/core.ts` from a template mask
-and the ramps of its materials. The light direction and the outline are Claude's calls in D-050, for the owner to
-confirm.
+Every item in the catalogue, and every skill, relic, blessing, currency, class, medal and trade, is sculpted in code with
+`scripts/art/icons/sculpt.ts`. The first icons (T-065) were masks of 16 × 16 characters lit from the right; none are left.
 
-- **Light from the upper right**, as Aurelheim's ramps are lit.
-- **A selective outline (`selout()`):** every clear pixel beside the icon takes the darkest step of its neighbour's
-  ramp; where two parts meet, the darker one wins. No black ink line, no anti-aliasing on the outer edge and no
-  dithering at this size.
-- **A 1 px clear margin** all round the mask, which the outline fills.
-- **Masks:** 16 rows of 16 characters: `0`–`4` the primary ramp (step 0 the darkest, for lines inside the shape, to
-  4, kept for the lit edge), `a`–`e` the secondary, `A`–`E` the accent, `*` a white-hot glint (`#fffdf4`, one or two
-  pixels at most), `.` clear.
-- **Three grades by tier:** basic (tiers 1–4), fine (5–8) and ornate (9–12). A higher grade keeps the silhouette and
-  adds one or two details (a gem, a guard, a rim), so a tier reads as the same object, better.
-- **Ramps (`RAMPS`):** five steps each, shadows cooler and lights warmer. One per material tier, in tier order
-  (timber, stone, bone, copper, iron, silver, ember, gilded, crimson, basalt, obsidian, gatesteel), and 17 support
-  ramps for parts (leather, soil, parchment, fire, glass, soul, red, blue, green, violet, white, ruby, sapphire,
-  emerald, amethyst, topaz, diamond). An icon uses only these colours and the glint, so the sheet stays one indexed
-  palette of at most 256 colours.
-- **A part in the item's own material** takes a darker ramp so it does not blur into it: leather for timber,
-  otherwise basalt.
-- **Templates:** 85, grouped in `scripts/art/icons/{gear,wear,build,home,rare,misc}.ts`. Review them with
-  `node scripts/art/icons/preview.ts <out-dir> [group ... | items]`, which writes contact sheets at 4× on a dark and a
-  light ground.
+- **A square of 24 units**, x to the right and y down. Solids go into it (`poly`, `blob`, `tube`, `ball`, `lathe`, `blade`,
+  `gem` and others), each in a material: `of('iron', 'metal')`. No shape has a colour until `finish()` lights them all.
+- **Light from the upper left**, like the scenery and the kit. Metal takes it in hard bands, wood along its grain, stone in
+  chips, crystal in facets. `glint` is for the one point that catches it, `flame` and soul fire give their own.
+- **Three sizes of one drawing:** 24 × 24 in a slot, 48 × 48 with the finer work it has room for, and 16 × 16 in the world.
+  Never scale an icon by a fraction.
+- **The outermost pixel stays clear** all round; the dark outline fills it, and nothing else does.
+- **Ramps (`RAMPS` in `core.ts`):** one for each material tier (timber to gatesteel) and one for each supporting stuff. An
+  icon has only these colours and the glint, so each item sheet stays one indexed palette of at most 256 colours.
+- **Three grades by tier:** basic, fine and ornate. A higher grade is better made: a guard, an inlay, runes, a stone. It
+  never glows and never has a ground of its own.
+- **No two alike:** two items that would look the same differ in outline, not in hue alone.
+- **Templates** are grouped in `scripts/art/icons/{gear,wear,build,home,rare,misc}.ts`, signs in `signs.ts` and `crafts.ts`.
+  Look at them with `node scripts/art/icons/preview.ts <out.png> [scale] [1|2] [columns] [names]`.
 
 `tests/item-icons.test.ts` checks the colours, the palette size, that each icon fills its cell, that painting is
 deterministic and that the generated sheet matches the catalogue.
