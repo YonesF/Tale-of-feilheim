@@ -1,6 +1,6 @@
 import { setGallery, armorSlots, armory, type ArmorView } from './armory.ts';
 import { armorBonus, type Armor } from '../data/armor.ts';
-import { FRAMES } from '../../generated/atlas.ts';
+import { signIcon } from './signs.ts';
 import { CAPES, heroClass, type HeroLook } from '../data/looks.ts';
 import { ALL_RELICS } from '../data/relics.ts';
 import { actionInfo, type ActionId } from '../data/abilities.ts';
@@ -23,14 +23,9 @@ export interface BagHero {
   hand: string;
 }
 
-export function mark(index: number): string {
-  return `<i aria-hidden="true" class="g-pack-mark" style="background-position:-${index * 24}px 0"></i>`;
-}
-
-function sprite(id: string): string {
-  const [x,y,w,h] = FRAMES[id];
-  return `<i class="g-spr" aria-hidden="true" style="width:${w*2}px;height:${h*2}px;background-size:1024px auto;background-position:-${x*2}px -${y*2}px"></i>`;
-}
+export type Emblem = 'helm' | 'cape' | 'hand' | 'relic' | 'star' | 'tree' | 'bin' | 'undo';
+/** The bronze emblem that lies in a socket with nothing in it, or names what a socket does. */
+export const mark = (emblem: Emblem, small = false): string => signIcon(`mark.${emblem}`, small, 'g-pack-mark');
 
 function socket(icon: string, title: string, text: string, action?: string): string {
   const info = `class="g-pack-socket" aria-label="${esc(title)}" title="${esc(title)}" data-info="${esc(title)}|${esc(text)}"`;
@@ -39,7 +34,7 @@ function socket(icon: string, title: string, text: string, action?: string): str
 }
 
 function meter(title: string, value: string, frac: number): string {
-  return `<div class="g-pack-meter"><i style="width:${100*Math.max(0,Math.min(1,frac))}%"></i><span>${title}</span><b>${value}</b></div>`;
+  return `<div class="g-pack-meter"><span>${title}</span><b>${value}</b><em aria-hidden="true"><i style="width:${100*Math.max(0,Math.min(1,frac))}%"></i></em></div>`;
 }
 
 /** All values are the same live modifiers the character uses in play. */
@@ -49,9 +44,9 @@ export function heroPanels(hero: BagHero, skillPage: boolean, heldIcon: string, 
   const cls = heroClass(look.cls);
   const gear = hero.forged ?? (hero.armor && armorBonus(hero.armor,look.cls));
   const relics = Object.entries(ALL_RELICS).map(([id,relic]) => hero.relics.includes(id)
-    ? socket(sprite('relic.' + id), relic.name, relic.text)
-    : socket(mark(3), 'Relic slot', 'Sold for souls at the markets of the gate towns.')).join('');
-  const skillIcons = skills.map(id => socket(id ? sprite('skill.' + id) : mark(4),
+    ? socket(signIcon('relic.' + id, true), relic.name, relic.text)
+    : socket(mark('relic', true), 'Relic slot', 'Sold for souls at the markets of the gate towns.')).join('');
+  const skillIcons = skills.map(id => socket(id ? signIcon('skill.' + id) : mark('star'),
     id ? actionInfo(id).name : 'Empty skill slot', 'Choose your equipped skills in the skill tree.', 'tree')).join('');
   const line = (key: string, val: string | number) => `<div class="g-pack-line"><span>${esc(key)}</span><b>${val}</b></div>`;
   const stats = `${meter('Health', hero.hp + ' / ' + mods.maxHearts, hero.hp / mods.maxHearts)}
@@ -67,11 +62,11 @@ export function heroPanels(hero: BagHero, skillPage: boolean, heldIcon: string, 
   return `<section class="g-inv-side g-pack-hero" aria-label="Equipment">
     <h3 class="g-inv-title"><b>${esc(look.name || 'Wanderer')}</b><span>${cls.name} · Lv ${xp.level}</span></h3>
     <div class="g-pack-portrait" data-helm="${look.helm}" data-cape="${look.cape !== 'none'}">
-      <div>${hero.armor?.equipped.helmet ? socket(mark(0), 'Armor helmet', 'Choose or remove your helmet below.', 'helm') : socket(mark(0), look.helm ? 'Hide helm' : 'Show helm', 'Toggle your class helm without changing your stats.', 'helm')}
-      ${socket(mark(1),cape,'Cycle through capes you own. Buy more at the Cloakwright.', 'cape')}
-      ${socket(heldIcon || mark(2), hero.hand,'Select a hotbar slot to change the item in your hand.')}</div>
+      <div>${hero.armor?.equipped.helmet ? socket(mark('helm'), 'Armor helmet', 'Choose or remove your helmet below.', 'helm') : socket(mark('helm'), look.helm ? 'Hide helm' : 'Show helm', 'Toggle your class helm without changing your stats.', 'helm')}
+      ${socket(mark('cape'),cape,'Cycle through capes you own. Buy more at the Cloakwright.', 'cape')}
+      ${socket(heldIcon || mark('hand'), hero.hand,'Select a hotbar slot to change the item in your hand.')}</div>
       <canvas data-bag-hero width="40" height="39" aria-label="Equipped ${cls.name}"></canvas>
-      <div>${skillIcons}${socket(mark(5),'Skill tree','Learn abilities and choose your two active skills.', 'tree')}</div>
+      <div>${skillIcons}${socket(mark('tree'),'Skill tree','Learn abilities and choose your two active skills.', 'tree')}</div>
     </div>
     ${hero.armor ? armorSlots(hero.armor, view?.slot) : ''}
     <div class="g-pack-relics"><span>Relics</span>${relics}</div>
