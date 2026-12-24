@@ -6,7 +6,9 @@
  */
 import './styles/fonts.css';
 import './styles/tokens.css';
+import './generated/kit.css';
 import './styles/base.css';
+import './styles/kit.css';
 import { art } from './generated/art.ts';
 import { uiIconSprite } from './generated/ui-icons.ts';
 import { unlock } from './scripts/achievements.ts';
@@ -23,6 +25,7 @@ import { createCharacter } from './game/systems/creator.ts';
 import { playOpening, type OpeningResult } from './game/systems/opening.ts';
 import { loadOpening, saveOpening, shouldPlayOpening } from './game/systems/opening-state.ts';
 import { loadOwnedCapes } from './game/systems/wardrobe.ts';
+import { voiceMenus } from './game/systems/feel.ts';
 import { wireKeyEditor } from './game/systems/key-editor.ts';
 import { applySettingChange, renderSettings } from './game/systems/pause.ts';
 import { createLocalStorageSaveStore, parseSave, startOver } from './game/systems/save.ts';
@@ -99,10 +102,11 @@ function refreshMenu(): void {
   startButton.textContent = journey ? 'Continue' : 'New game';
   newGameButton.hidden = !journey;
   // Each part keeps to one line: where the words need two, they break between parts.
-  saveLine.replaceChildren(...state.summary.split(' · ').flatMap((part, i) => {
+  saveLine.replaceChildren(...state.summary.split(' · ').flatMap((part, i, parts) => {
     const span = document.createElement('span');
-    span.textContent = part;
-    return i ? [' · ', span] : [span];
+    // The dot stays with the part before it, so no line begins with one.
+    span.textContent = i < parts.length - 1 ? `${part} ·` : part;
+    return i ? [' ', span] : [span];
   }));
   saveLine.hidden = !state.summary;
 }
@@ -283,13 +287,15 @@ let panelFrom: HTMLElement | null = null;
 function openPanel(html: string, from: HTMLElement): void {
   injectGameStyles();
   closePanel(false);
+  // One still fading makes room: two of the same question must never stand in the page together.
+  title.querySelectorAll('.title-panel.is-leaving').forEach((p) => p.remove());
   const abort = new AbortController();
   const { signal } = abort;
   const el = document.createElement('div');
   el.className = 'title-panel';
   el.dataset.titlePanel = '';
   el.innerHTML = `<div class="g-panel-frame frame frame--gold" role="dialog" aria-modal="true" aria-labelledby="g-panel-h">
-    <div class="g-panel-body">${html}</div><div class="g-panel-foot" hidden></div></div>`;
+    <div class="g-panel-body kit-scroll">${html}</div><div class="g-panel-foot" hidden></div></div>`;
   // The last action row stays visible below the scrolling body, as in the game's panels (D-033).
   const actions = el.querySelector<HTMLElement>('.g-panel-body > .g-actions:last-child');
   const foot = el.querySelector<HTMLElement>('.g-panel-foot')!;
@@ -325,7 +331,12 @@ function closePanel(withSound = true): void {
   panelForOnline = false;
   panelAbort?.abort();
   panelAbort = null;
-  panel.remove();
+  // Closed at once for hands and readers; its picture fades in a few frames (T-175).
+  const old = panel;
+  delete old.dataset.titlePanel;
+  old.inert = true;
+  old.classList.add('is-leaving');
+  window.setTimeout(() => old.remove(), withSound ? 130 : 0);
   panel = null;
   menu.inert = false;
   if (withSound) sfx('close');
@@ -464,6 +475,31 @@ async function playOnline(room: Room, raw: string): Promise<void> {
   }
 }
 
+// The Hearthwild (T-176, D-145): the sandbox, loaded only when it is chosen. It reads the wanderer's look and nothing else
+// of the journey, and keeps its worlds in a database of its own.
+menu.querySelector('[data-title-hearth]')!.addEventListener('click', () => {
+  viaPad();
+  void playHearth();
+});
+
+async function playHearth(): Promise<void> {
+  if (stop || loading) return;
+  loading = true;
+  showStage();
+  sfx('open');
+  try {
+    const { openHearth } = await import('./game/hearth/index.ts');
+    const parsed = parseSave(createLocalStorageSaveStore().load());
+    const look = parsed.save.character.look ?? sessionLook ?? DEFAULT_LOOK;
+    stop = await openHearth(stage, { look, onExit: () => quit(), ...(desktop ? { onQuit: () => desktop?.quit() } : {}) });
+    spinner.hidden = true;
+  } catch (err) {
+    loadFailed(err);
+  } finally {
+    loading = false;
+  }
+}
+
 // The desktop game is left from its own menu (T-130); in a browser the tab is simply closed.
 if (desktop) {
   const leave = document.createElement('button');
@@ -474,6 +510,7 @@ if (desktop) {
   leave.addEventListener('click', () => desktop?.quit());
   menu.append(leave);
 }
+voiceMenus(title);
 // The keyboard walks the menu with the arrows, and Esc closes a panel.
 title.addEventListener('keydown', (e) => {
   document.documentElement.removeAttribute('data-pad');
