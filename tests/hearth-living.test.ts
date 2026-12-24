@@ -130,7 +130,7 @@ test('a trapdoor holds everybody up until it is opened', () => {
 });
 test('rooms that want to be understood: all there, all solvable, and none can be dug into', () => {
   const how = new Set<string>();
-  for (const seed of [3, 7]) {
+  for (const seed of [3, 7, 11]) {
     const w = land(seed);
     const rooms = new Map<string, Placed[]>();
     for (const t of w.things.values()) if (t.d?.z !== undefined) rooms.set(String(t.d.z), [...(rooms.get(String(t.d.z)) ?? []), t]);
