@@ -9,7 +9,8 @@ import { objOf } from './data/objects.ts';
 import { CELLS, SOILS, T_AIR, T_BURIED, T_EDGE, T_FARM, T_LINE, tileOf, WALL_KIND, wallOf } from './data/tiles.ts';
 import { nextKeepsake } from './rules/ledger.ts';
 import { count } from './rules/bag.ts';
-import { anchor, dragCells, falling, thingFits, tileFits, wallFits, trade, twin } from './rules/build.ts';
+import { bestTool } from './rules/tools.ts';
+import { anchor, dragCells, falling, holds, thingFits, tileFits, wallFits, trade, twin } from './rules/build.ts';
 import { reap } from './rules/day.ts';
 import { mightOf } from './rules/self.ts';
 import { roll, rollInt, tally, type Blueprint } from './state.ts';
@@ -28,6 +29,10 @@ export const GIFT_SAYS: Readonly<Record<string, string>> = Object.freeze({
 export const gemBy = (r: number): string => { let q = r * GEMS.reduce((a, b) => a + b.w, 0); return GEMS.find((g) => (q -= g.w) <= 0)?.id ?? GEMS[0]!.id; };
 const DIGS: Readonly<Record<string, readonly string[]>> = { soil: ['#7a5638', '#4c3426', '#a07a52'], stone: ['#8d8894', '#5a5662', '#b4aebb'], wood: ['#a5713f', '#6d4627', '#d0a066'], metal: ['#b8bcc6', '#6a6e7a', '#fff2c8'], glass: ['#bfe8ee', '#7fb6c4', '#ffffff'] };
 
+/** So long is a press still a click. */
+const HOLD = 0.55;
+/** How many cells to either side a whole building may go. */
+const KIT_REACH = 11;
 export class Hands {
   /** The pointer in the view, when there is one. */
   pointer: { x: number; y: number } | null = null;
@@ -49,6 +54,10 @@ export class Hands {
   shield = 0;
   combo = 0;
   why: { text: string; t: number } | null = null;
+  /** A click so short that no step saw it. */
+  poked = false;
+  /** A thing that is used when the button is let go again, and not taken down. */
+  private tap: { t: Placed; for: number } | null = null;
   private digT = 0;
   private fresh = true;
   private readonly g: HearthGame;
@@ -66,14 +75,21 @@ export class Hands {
     const p = g.me;
     const now = this.pointer ? `${Math.round(this.pointer.x)},${Math.round(this.pointer.y)},${g.s.me.hot},${this.press}` : '';
     if (now !== this.was) { this.was = now; this.moved = g.t; }
-    if (this.pointer) { const x = this.pointer.x + g.cam.x; const y = this.pointer.y + g.cam.y; this.at = { x, y, c: Math.floor(x / 16), r: Math.floor(y / 16), by: true }; return; }
     const it = this.item;
+    if (this.pointer) {
+      const x = this.pointer.x + g.cam.x;
+      const y = this.pointer.y + g.cam.y;
+      this.at = { x, y, c: Math.floor(x / 16), r: Math.floor(y / 16), by: true };
+      if (it && !this.build?.drag) this.ease(it);
+      if (!this.build) this.mean(it);
+      return;
+    }
     const c0 = Math.floor(p.cx / 16);
     const foot = Math.floor((p.foot - 1) / 16);
     const f = p.facing;
     const set = (c: number, r: number) => { this.at = { c, r, x: c * 16 + 8, y: r * 16 + 8, by: false }; };
-    const digs = !!it?.tool && !it.tool.does;
-    const things = !!it && !it.grows && (it.tile !== undefined || it.object !== undefined || it.wall !== undefined);
+    const things = !!it && !it.grows && (it.tile !== undefined || it.object !== undefined || it.wall !== undefined || it.kit !== undefined);
+    const digs = !!it && !things && !it.grows && !it.arms && !it.tool?.does && !this.spends(it);
     if (digs || !it) {
       // The first thing in the way, from the feet up; or straight down, or overhead.
       const cells: [number, number][] = down ? [[c0, foot + 1], [c0 + f, foot + 1], [c0, foot + 2]] : up ? [[c0, foot - 2], [c0 + f, foot - 2], [c0, foot - 3]] : [[c0 + f, foot], [c0 + f, foot - 1], [c0 + f * 2, foot], [c0 + f * 2, foot - 1], [c0 + f, foot + 1]];
@@ -93,10 +109,63 @@ export class Hands {
     if (it.tool?.does) { set(c0 + f * (down ? 1 : 2), foot + 1); return; }
     set(c0 + f * 5, up ? foot - 5 : foot - 1);
   }
+  /** A thing that stands on the ground is held out over the ground, and never further off than the arm goes. */
+  private ease(it: Item): void {
+    const { g, at } = this;
+    const { w } = g;
+    const o = it.object ? objOf(it.object) : null;
+    if (!it.kit && o?.on !== 'floor') return;
+    const most = it.kit ? KIT_REACH : Math.floor(this.reach);
+    const c0 = Math.floor(g.me.cx / 16);
+    if (!w.any(at.c, at.r)) at.c = Math.max(c0 - most, Math.min(c0 + most, at.c));
+    if (it.kit) return;
+    const c1 = at.c;
+    const r1 = at.r;
+    const ground = (c: number): number => { let r = r1; for (let k = 0; k < 7 && w.solid(c, r); k++) r--; for (let k = 0; k < 12 && !holds(w, c, r + 1); k++) r++; return r; };
+    at.r = ground(c1);
+    // If something stands there already, right beside it will do as well.
+    if (!this.build && this.no(it, at.c, at.r)) for (const d of [1, -1, 2, -2, 3, -3, 4, -4]) { const r = ground(c1 + d); if (this.near(c1 + d, r) && !this.no(it, c1 + d, r)) { at.c = c1 + d; at.r = r; break; } }
+  }
+  /**
+   * What somebody means who points nearly at a thing: at the leaves of a tree, right beside a stone, or at the little
+   * picture that hangs over it. Where the hand could set down what it holds, it means just that place.
+   */
+  private mean(it: Item | null): void {
+    const { g, at } = this;
+    const { w } = g;
+    if (it?.tool?.does || it?.grows || it?.kit) return;
+    const p = this.pointer!;
+    const sign = this.signs.find((q) => p.x >= q.x && p.x < q.x + q.w && p.y >= q.y && p.y < q.y + q.h);
+    const row = Math.floor(g.me.cy / 16);
+    const aim = (t: Placed): void => { const o = objOf(t.k); at.c = Math.max(t.c, Math.min(t.c + o.w - 1, at.c)); at.r = Math.max(t.r, Math.min(t.r + o.h - 1, o.wild?.tree ? row : at.r)); };
+    if (sign) { const t = w.things.get(sign.id); at.x = sign.tx; at.y = sign.ty; at.c = Math.floor(at.x / 16); at.r = Math.floor(at.y / 16); if (t) aim(t); return; }
+    const under = w.any(at.c, at.r);
+    if (under) { if (objOf(under.k).wild?.tree) aim(under); return; }
+    if (CELLS[w.get(at.c, at.r)] === 1 || (it && this.sets(it) && this.near() && !this.no(it, at.c, at.r))) return;
+    let best: Placed | null = null;
+    let far = 1e9;
+    for (const t of w.near(at.c, at.r, 6)) {
+      const o = objOf(t.k);
+      if (!o.wild || o.tags.includes('cache')) continue;
+      const [x, y] = [t.c * 16, t.r * 16];
+      // The crown of a tree is much wider than the stem it stands on.
+      const [l, u, d] = o.wild.tree ? [30, 30, 0] : [9, 9, 4];
+      if (at.x < x - l || at.x > x + o.w * 16 + l || at.y < y - u || at.y > y + o.h * 16 + d) continue;
+      const k = Math.hypot(at.x - x - o.w * 8, (at.y - y - o.h * 8) / 2);
+      if (k < far) { far = k; best = t; }
+    }
+    if (best) aim(best);
+  }
+  /** Little pictures on the glass that stand for something in the world: the view hangs them up, the hand may point at them. */
+  readonly signs: { x: number; y: number; w: number; h: number; tx: number; ty: number; id: number }[] = [];
   near(c = this.at.c, r = this.at.r): boolean { const p = this.g.me; return Math.hypot(c * 16 + 8 - p.cx, r * 16 + 8 - p.cy) <= this.reach * 16 + 8; }
   /** Why an item cannot be put there, or null. */
   no(it: Item, c: number, r: number): string | null {
     const { g } = this;
+    if (it.kit) { const plan = g.raising.plan(it.kit); const a = g.raising.corner(plan, c, r); return g.raising.no(plan, a.c, a.r); }
+    if (it.object && objOf(it.object).station && !g.mem.has(c, r)) return 'It only works in the light.';
+    // What the house is asking for would not count out there.
+    if (it.object && it.object !== 'hearth' && g.s.path && g.guide.now?.step.do === 'put' && g.guide.now.step.id === it.id && !g.mem.has(c, r)) return 'Put it nearer to the fire.';
     if (it.tile !== undefined) {
       const was = g.w.get(c, r);
       // Over something built of the same kind: it changes places with it.
@@ -119,26 +188,97 @@ export class Hands {
     if (this.why && (this.why.t -= dt) <= 0) this.why = null;
     for (const [i, q] of this.cracks) if ((q.t -= dt) <= 0) this.cracks.delete(i);
     this.find(up, down);
+    if (this.item?.tool && !this.item.tool.does) this.lastTool = g.s.me.hot;
     this.fish(dt);
-    if (!this.press) { this.fresh = true; return; }
+    const on = this.press || this.poked;
+    this.poked = false;
+    if (this.tap) {
+      this.tap.for += dt;
+      const { t } = this.tap;
+      if (!this.press) { this.tap = null; this.fresh = true; if (g.w.things.has(t.id)) g.touch(t); return; }
+      if (this.tap.for < HOLD || !this.item?.tool || this.item.tool.does) return;
+      this.tap = null;
+    }
+    if (!on) { this.fresh = true; return; }
     if (g.me.stun > 0 || g.busy) return;
     // A press that comes a moment too soon waits its turn, and is not lost.
     if (this.fresh && this.cool > 0) return;
     this.main();
-    this.fresh = false;
+    this.fresh = !this.press;
   }
   /** The main button, held. */
+  /** What somebody has built: things, blocks, and the walls behind. */
+  private built(c: number, r: number): boolean { const { w } = this.g; const n = w.get(c, r); const t = CELLS[n] === 1 ? null : w.any(c, r); return t ? !objOf(t.k).wild : n !== T_AIR ? !tileOf(n).wild : WALL_KIND[w.back(c, r)]! >= 2; }
+  private onBuilt = false;
   private main(): void {
+    // A hand that is digging does not go on into a house because the pointer slid over it.
+    if (this.fresh) this.onBuilt = this.built(this.at.c, this.at.r); else if (this.item?.tool && !this.item.tool.does && !this.build) { const mine = this.built(this.at.c, this.at.r); if (mine && !this.onBuilt) return; this.onBuilt = mine; }
     const { g } = this;
     const p = g.me;
     if (this.at.by && Math.abs(this.at.x - p.cx) > 6 && !p.swing) p.facing = this.at.x < p.cx ? -1 : 1;
     if (this.build) { this.buildAt(); return; }
     const it = this.item;
-    if (!it || it.arms) { if (!it && this.fresh && this.pluck()) return; this.strike(); return; }
-    if (it.tool) { if (it.tool.does) { if (this.fresh || it.tool.does === 'hoe' || it.tool.does === 'can') this.work(it); } else this.dig(it); return; }
-    if (it.grows) { this.sow(it); return; }
-    if (it.tile !== undefined || it.wall !== undefined || it.object !== undefined) { if (this.fresh || it.object === undefined) this.put(it); return; }
+    const danger = this.foeNear();
+    const { c, r } = this.at;
+    const t = g.w.any(c, r);
+    // A click on something with a use, uses it; held down with a tool in the hand, it is taken up again.
+    if (this.fresh && t && !danger && !it?.kit && !(it && this.sets(it) && !this.no(it, c, r))) {
+      const verb = g.verb(t);
+      if (verb && (this.at.by ? Math.hypot(this.at.x - p.cx, this.at.y - p.cy) < 110 : this.near())) { this.tap = { t, for: 0 }; return; }
+      if (verb && this.at.by) { this.say('Walk closer.'); return; }
+    }
+    if (it?.tool?.does) { if (this.fresh || it.tool.does === 'hoe' || it.tool.does === 'can') this.work(it); return; }
+    if (it?.grows) { this.sow(it); return; }
+    // On something wild, a full hand takes; in an empty place, it sets down.
+    if (this.fresh) this.takes = !!it && this.sets(it) && this.wants(c, r) && (!it.object || !!t) && !!this.no(it, c, r);
+    if (this.takes) { if (!this.built(c, r) && this.wants(c, r)) { const tool = this.toolFor(c, r); if (tool) this.dig(tool); } return; }
+    if (it && this.sets(it) && danger && this.fresh && this.foeAt()) { this.strike(); return; }
+    if (it && this.sets(it)) { if (this.fresh || (it.object === undefined && !it.kit)) this.put(it); return; }
+    if (danger || (it?.arms && !this.wants(c, r))) { this.strike(); return; }
+    // Nobody eats because they pointed at a wall.
+    const hard = this.near(c, r) && CELLS[g.w.get(c, r)] === 1;
+    if (it && this.spends(it) && !hard && !(t && objOf(t.k).wild)) { if (this.fresh) this.spend(it); return; }
+    const tool = this.toolFor(c, r);
+    if (tool) { this.dig(tool); return; }
+    if (hard) { if (this.fresh) this.say('Take a pick in your hand for what somebody built.'); return; }
+    if (!it || it.arms) { if (this.fresh && this.pluck()) return; this.strike(); return; }
     if (this.fresh) this.spend(it);
+  }
+  private takes = false;
+  /** Something that means harm, right under the pointer. */
+  private foeAt(): boolean { const { at } = this; return this.g.wild.foes.some((f) => !f.beast && f.st !== 'die' && Math.abs(f.x - at.x) < f.body.w / 2 + 12 && Math.abs(f.y - f.body.h / 2 - at.y) < f.body.h / 2 + 12); }
+  private sets(it: Item): boolean { return it.tile !== undefined || it.wall !== undefined || it.object !== undefined || it.kit !== undefined; }
+  private spends(it: Item): boolean { return ['food', 'drink', 'draught', 'use', 'plan', 'keepsake'].includes(it.kind) || !!it.use || !!it.heals; }
+  /** Something that means harm, close enough and on the side one looks to. */
+  private foeNear(): boolean {
+    const { g } = this;
+    const { cx, cy, facing } = g.me;
+    const far = 26 + (this.arm?.arms ? ARMS[this.arm.arms.kind]!.reach : 16);
+    return g.wild.foes.some((f) => !f.beast && f.st !== 'die' && Math.abs(f.y - f.body.h / 2 - cy) < 34 && ((f.x - cx) * facing > -14) && Math.abs(f.x - cx) < far + f.body.w / 2);
+  }
+  /** Whether there is something wild at a cell that a tool would work on, near enough to reach. */
+  private wants(c: number, r: number): boolean { const { w } = this.g; const t = w.any(c, r); return this.near(c, r) && (t ? !!objOf(t.k).wild && !objOf(t.k).tags.includes('cache') : (tileOf(w.get(c, r)).wild ?? false) && tileOf(w.get(c, r)).need < 99); }
+  /**
+   * The tool for what lies there: the one in the hand if it will do, or else the best in the bag. Nobody has to change
+   * tools between a tree and a stone. What somebody built is only taken down by a tool held for it.
+   */
+  private toolFor(c: number, r: number): Item | null {
+    const { w, s } = this.g;
+    const held = this.item?.tool && !this.item.tool.does ? this.item : null;
+    const n = w.get(c, r);
+    const t = CELLS[n] === 1 ? null : w.any(c, r);
+    const wild = t ? objOf(t.k).wild : null;
+    if (t && !wild) return held;
+    if (!t && !(n !== T_AIR && tileOf(n).wild)) return held;
+    if (wild?.tool === 'hand') return held ?? bestTool(s.me.bag, 'pick', 0) ?? bestTool(s.me.bag, 'axe', 0);
+    const kind = wild ? (wild.tool as 'axe' | 'pick') : 'pick';
+    const need = wild ? wild.need : tileOf(n).need;
+    if ((held?.tool![kind] ?? -1) >= need) return held;
+    const best = bestTool(s.me.bag, kind, need) ?? bestTool(s.me.bag, kind, 0);
+    if (best) return best;
+    if (!t && tileOf(n).sound === 'soil') return held ?? bestTool(s.me.bag, 'axe', 0);
+    if (this.fresh && this.near(c, r)) this.say(kind === 'axe' ? 'You need an axe for this.' : 'You need a pick for this.');
+    return held;
   }
 
   // ── Digging ────────────────────────────────────────────────────────────────
@@ -160,26 +300,27 @@ export class Hands {
     const speed = tool.speed * (1 + g.q.dig);
     this.digT = DIG.hit;
     g.me.swing = this.swingOf('tool', it.id, DIG.hit * 1.05);
-    if (!this.near()) return;
     const n = w.get(c, r);
     const t = w.any(c, r);
+    if (!this.near()) { if (this.fresh && (t ? objOf(t.k).wild : CELLS[n] === 1)) this.say('Walk closer.'); return; }
     const chop = tool.axe !== undefined;
     // What stands there comes before the ground behind it.
     if (t && !(CELLS[n] === 1)) {
       const o = objOf(t.k);
-      if (o.tags.includes('cache') && t.k !== 'urn') { this.say('Open it. It has waited long enough.'); this.digT = 0.5; return; }
+      if (o.tags.includes('cache') && t.k !== 'urn' && !t.d?.open) { this.say('Open it. It has waited long enough.'); this.digT = 0.5; return; }
       if (o.tags.some((q) => q === 'bell' || q === 'seal' || q === 'exit' || q === 'lore' || q === 'lost')) return;
       if (t.d?.lock) { this.say('Locked. It wants its key.'); this.digT = 0.5; return; }
       if (t.d?.z !== undefined) { this.say('It belongs to the wall, and the wall is not finished with it.'); this.digT = 0.5; return; }
       const wild = o.wild;
       if (wild && wild.tool !== 'hand') {
         const power = wild.tool === 'axe' ? tool.axe : tool.pick;
-        if (power === undefined) { this.say(wild.tool === 'axe' ? 'This wants an axe.' : 'This wants a pick.'); this.digT = 0.4; return; }
-        if (power < wild.need) { this.say('Your tool does not bite here.'); this.digT = 0.4; return; }
+        if (power === undefined) { this.digT = 0.4; return; }
+        if (power < wild.need) { this.say('You need a better pick for this.'); this.digT = 0.4; return; }
       }
       if (t.bag?.some(Boolean)) { this.say('Empty it first.'); this.digT = 0.5; return; }
-      if (t.k === 'hearth') { this.say('Not while it burns. Take it up from the building book.'); this.digT = 0.6; return; }
-      const hp = wild ? wild.hp : 0.4;
+      if (t.k === 'hearth') { this.digT = 0.6; return; }
+      // What has a use is not taken up by a hand that only rested on it.
+      const hp = wild ? wild.hp : g.verb(t) ? 1 : 0.4;
       g.sfx(o.mat === 'timber' || wild?.tool === 'axe' ? 'swing' : 'hit');
       g.chips(t.c * 16 + o.w * 8, r * 16 + 8, wild?.tool === 'axe' || !wild ? 'wood' : 'stone', 3);
       if (this.crack(c, r, hp, (wild?.tool === 'axe' && !chop ? 0.3 : speed) * DIG.hit, t)) { if (wild) this.gather(t, 1); else this.raze(t); }
@@ -193,8 +334,9 @@ export class Hands {
     const tile = tileOf(n);
     if (tile.need >= 99) { this.say(n === T_EDGE ? 'The land ends here.' : 'This wall will not be broken. There is a door.'); this.digT = 0.5; return; }
     const power = tool.pick ?? (tile.sound === 'wood' || tile.sound === 'soil' ? 1 : 0);
-    if (power < tile.need) { g.sfx('clang'); g.chips(c * 16 + 8, r * 16 + 8, 'metal', 2); this.say(`${tile.name} wants a better pick.`); this.digT = 0.5; return; }
-    const above = this.held(c, r);
+    if (power < tile.need) { g.sfx('clang'); g.chips(c * 16 + 8, r * 16 + 8, 'metal', 2); this.say('You need a better pick for this.'); this.digT = 0.5; return; }
+    // The ground does not go from under a bench because somebody dug beside it.
+    const above = this.above(c, r);
     if (above) { this.say(above); this.digT = 0.5; return; }
     g.sfx(tile.sound === 'soil' ? 'step' : tile.sound === 'metal' ? 'metal' : tile.sound === 'wood' ? 'swing' : 'hit');
     g.chips(c * 16 + 8, r * 16 + 8, tile.sound, 2);
@@ -202,10 +344,16 @@ export class Hands {
     if (this.crack(c, r, tile.hp, speed * by * DIG.hit)) this.breakTile(c, r, it);
   }
   /** Something on this ground that must not fall. */
+  /** What stands on a cell and keeps it from being dug, in the words the hand says it with. The spark asks the same, or it would point at it. */
+  above(c: number, r: number): string | null { return this.held(c, r) ?? (tileOf(this.g.w.get(c, r)).wild ? this.stood(c, r) : null); }
   private held(c: number, r: number): string | null {
     const { w } = this.g;
-    for (const layer of [0, 1] as const) { const t = w.thing(c, r - 1, layer); if (!t || t.r + objOf(t.k).h !== r) continue; if (t.k === 'hearth') return 'The Hearth stands on this.'; if (t.bag?.some(Boolean)) return `${objOf(t.k).name} stands on this, and is not empty.`; if (objOf(t.k).tags.some((q) => q === 'bell' || q === 'seal' || q === 'exit' || q === 'cache')) return 'Something stands on this.'; }
+    for (const layer of [0, 1] as const) { const t = w.thing(c, r - 1, layer); if (!t || t.r + objOf(t.k).h !== r) continue; if (t.k === 'hearth') return 'The Hearth stands on this.'; if (t.bag?.some(Boolean)) return `${objOf(t.k).name} stands on this, and is not empty.`; if (objOf(t.k).tags.some((q) => q === 'bell' || q === 'seal' || q === 'exit' || (q === 'cache' && t.k !== 'urn' && !t.d?.open))) return 'Something stands on this.'; }
     return null;
+  }
+  private stood(c: number, r: number): string | null {
+    const t = this.g.w.any(c, r - 1);
+    return t && !objOf(t.k).wild && objOf(t.k).on === 'floor' && t.r + objOf(t.k).h === r ? `${objOf(t.k).name} stands on this.` : null;
   }
   private crack(c: number, r: number, most: number, by: number, t?: Placed): boolean {
     const i = t ? -t.id : r * this.g.w.cols + c;
@@ -240,6 +388,7 @@ export class Hands {
     }
     if (id) g.drop(id, k, x, y);
     tally(s, 'dug');
+    if (by) g.guide.did('take');
     g.first('dig');
     this.settle(c, r);
   }
@@ -279,6 +428,7 @@ export class Hands {
     }
     w.take(t);
     this.cracks.delete(-t.id);
+    if (!g.raising.busy) g.guide.did('take');
     if (t.k === 'urn') { let q = roll(s) * URN.reduce((a, b) => a + b.w, 0); const row = URN.find((u) => (q -= u.w) <= 0) ?? URN[0]!; g.drop(row.id, rollInt(s, row.n[0], row.n[1]), x, y); g.glint(rollInt(s, 1, 4) * (1 + Number(t.d?.tier ?? 0)), x, y); g.sfx('break'); g.chips(x, y, 'stone', 9); tally(s, 'urns'); return; }
     for (const [id, a, b, p] of o.wild?.drops ?? []) if (roll(s) < p + g.q.luck * 0.3) g.drop(id === 'gem' ? gemBy(roll(s)) : id, rollInt(s, a, b) * by, x + (roll(s) - 0.5) * o.w * 12, y - (o.wild?.tree ? roll(s) * 50 : 0));
     if (o.wild?.tree) { g.sfx('crumble'); g.feel.shake(0.12); for (let i = 0; i < 5; i++) g.leaves(x + (roll(s) - 0.5) * 40, t.r * 16 + 10 + i * 6, t.k); tally(s, 'felled'); g.first('fell'); } else { g.sfx('step'); tally(s, 'plucked'); }
@@ -288,16 +438,20 @@ export class Hands {
   // ── Setting down ───────────────────────────────────────────────────────────
   /** One of the thing in the hand, or from the stores while building. */
   /** Takes one of a thing out of the bag; while building also out of the stores, or makes it from what lies there. */
-  private pay(id: string): boolean { const { g } = this; if (this.build && this.owned(id) < 1) g.panels.autoMake(id); for (const b of this.build ? g.bags() : [g.s.me.bag]) { const i = b === g.s.me.bag && !this.build && b[g.s.me.hot]?.id === id ? g.s.me.hot : b.findIndex((q) => q?.id === id); if (i < 0) continue; const q = b[i]!; if (--q.n <= 0) b[i] = null; return true; } return false; }
+  private pay(id: string): boolean { const { g } = this; if (this.build && this.owned(id) < 1) g.panels.autoMake(id); for (const b of this.build ? g.bags() : [g.s.me.bag]) { const i = b === g.s.me.bag && !this.build && b[g.s.me.hot]?.id === id ? g.s.me.hot : b.findIndex((q) => q?.id === id); if (i < 0) continue; const q = b[i]!; if (--q.n <= 0) { b[i] = null; if (b === g.s.me.bag && i === g.s.me.hot && !this.build) this.toTool(); } return true; } return false; }
+  /** The last of something is gone: the hand takes up a tool again, not whatever comes to lie there next. */
+  private toTool(): void { const { me } = this.g.s; const is = (i: number) => { const b = me.bag[i]; return !!b && !!itemOf(b.id).tool && !itemOf(b.id).tool!.does; }; if (is(this.lastTool)) { me.hot = this.lastTool; return; } for (let i = 0; i < PLAYER.hot; i++) if (is(i)) { me.hot = i; return; } }
+  private lastTool = 0;
   owned(id: string): number { const { g } = this; return (this.build ? g.bags() : [g.s.me.bag]).reduce((n, b) => n + count(b, id), 0); }
   put(it: Item, c = this.at.c, r = this.at.r, quiet = false): boolean {
     const { g } = this;
     const { w } = g;
     if (!quiet && this.cool > 0) return false;
-    if (!quiet && !this.near(c, r)) { if (this.fresh) this.say('Too far away.'); return false; }
+    if (!quiet && !it.kit && !this.near(c, r)) { if (this.fresh) this.say('Walk closer.'); return false; }
     const no = this.no(it, c, r);
     if (no) { if (this.fresh && !quiet) this.say(no); return false; }
     if (!this.pay(it.id)) { if (!quiet) this.say(`No ${it.name.toLowerCase()} left.`); return false; }
+    if (it.kit) { const a = g.raising.corner(g.raising.plan(it.kit), c, r); g.raising.start(it.kit, a.c, a.r); this.cool = 0.4; return true; }
     if (it.tile !== undefined) {
       const was = w.get(c, r);
       w.set(c, r, it.tile);
@@ -586,7 +740,7 @@ export class Hands {
   /** Takes down one built thing, whatever is in front first. */
   unbuild(c: number, r: number, loud: boolean): boolean {
     const { g } = this;
-    if (!this.near(c, r)) { if (loud) this.say('Too far away.'); return false; }
+    if (!this.near(c, r)) { if (loud) this.say('Walk closer.'); return false; }
     const t = g.w.any(c, r);
     if (t && objOf(t.k).cat !== 'wild' && t.k !== 'road-door') { if (t.bag?.some(Boolean)) { if (loud) this.say('Empty it first.'); return false; } if (t.d?.lock || t.d?.z !== undefined) return false; this.raze(t); return true; }
     const n = g.w.get(c, r);
