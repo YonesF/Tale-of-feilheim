@@ -122,6 +122,17 @@ export interface ClothLook extends Look {
 
 const FLAT = 9;
 
+let scale = 1;
+/** Whatever is sculpted inside comes out this much larger and finer: a card's portrait of a foe that is small in the world. */
+export function larger<T>(by: number, sculpt: () => T): T {
+  scale = by;
+  try {
+    return sculpt();
+  } finally {
+    scale = 1;
+  }
+}
+
 export class Figure {
   readonly w: number;
   readonly h: number;
@@ -140,8 +151,15 @@ export class Figure {
   dy = 0;
   /** Bias added to every part from here on: −1 for limbs on the far side. */
   shade = 0;
+  /**
+   * Pixels to a unit: over 1 the same drawing comes out larger and finer, as an icon needs it (T-175). The sums that
+   * place a point keep their order, so at 1 not a pixel moves.
+   */
+  readonly zoom: number;
 
-  constructor(w: number, h: number, ox: number, oy: number) {
+  constructor(w: number, h: number, ox: number, oy: number, zoom?: number) {
+    if (zoom === undefined && scale !== 1) [w, h, ox, oy] = [Math.ceil(w * scale), Math.ceil(h * scale), Math.round(ox * scale), Math.round(oy * scale)];
+    this.zoom = zoom ?? scale;
     this.w = w;
     this.h = h;
     this.ox = ox;
@@ -198,9 +216,10 @@ export class Figure {
     const id = this.id();
     const P = spline(pts, smooth, 0.4);
     const best = new Map<number, [number, number, number, number, number]>();
-    for (const [x0, y0, r] of P) {
-      const x = x0 + this.ox + this.dx,
-        y = y0 + this.oy + this.dy;
+    for (const [x0, y0, r0] of P) {
+      const x = x0 * this.zoom + this.ox + this.dx * this.zoom,
+        y = y0 * this.zoom + this.oy + this.dy * this.zoom,
+        r = r0 * this.zoom;
       for (let py = Math.floor(y - r - 1); py <= y + r + 1; py++)
         for (let px = Math.floor(x - r - 1); px <= x + r + 1; px++) {
           const ex = px + 0.5 - x,
@@ -217,17 +236,20 @@ export class Figure {
 
   /** An ellipsoid. `keep` cuts it. */
   ball(cx: number, cy: number, rx: number, ry: number, m: Mat, { rot = 0, bias = 0, keep }: { rot?: number; bias?: number; keep?: (x: number, y: number) => boolean } = {}): void {
-    const id = this.id();
+    const id = this.id(),
+      z = this.zoom;
+    rx *= z;
+    ry *= z;
     const R = Math.max(rx, ry) + 1,
       c = Math.cos(rot),
       s = Math.sin(rot);
-    const X = cx + this.ox + this.dx,
-      Y = cy + this.oy + this.dy;
+    const X = cx * z + this.ox + this.dx * z,
+      Y = cy * z + this.oy + this.dy * z;
     for (let py = Math.floor(Y - R); py <= Y + R; py++)
       for (let px = Math.floor(X - R); px <= X + R; px++) {
         const ex = px + 0.5 - X,
           ey = py + 0.5 - Y;
-        if (keep && !keep(cx + ex, cy + ey)) continue;
+        if (keep && !keep(cx + ex / z, cy + ey / z)) continue;
         const a = (ex * c + ey * s) / rx,
           b = (-ex * s + ey * c) / ry;
         if (a * a + b * b > 1) continue;
@@ -238,7 +260,8 @@ export class Figure {
   /** A shaped plate: any polygon, curving away towards its edges. */
   poly(pts: readonly Pt[], m: Mat, { round = 2, n = [0, 0], bias = 0 }: PolyLook = {}): void {
     const id = this.id();
-    const P = pts.map(([x, y]) => [x + this.ox + this.dx, y + this.oy + this.dy]);
+    round *= this.zoom;
+    const P = pts.map(([x, y]) => [x * this.zoom + this.ox + this.dx * this.zoom, y * this.zoom + this.oy + this.dy * this.zoom]);
     const xs = P.map((p) => p[0]),
       ys = P.map((p) => p[1]);
     for (let py = Math.floor(Math.min(...ys)); py <= Math.max(...ys); py++)
@@ -283,11 +306,11 @@ export class Figure {
       const v = j / N,
         a = on(A, v),
         b = on(B, v);
-      const M = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 3));
+      const M = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 3 * this.zoom));
       for (let i = 0; i <= M; i++) {
         const u = i / M;
-        const px = Math.floor(lerp(a[0], b[0], u) + this.ox + this.dx),
-          py = Math.floor(lerp(a[1], b[1], u) + this.oy + this.dy);
+        const px = Math.floor(lerp(a[0], b[0], u) * this.zoom + this.ox + this.dx * this.zoom),
+          py = Math.floor(lerp(a[1], b[1], u) * this.zoom + this.oy + this.dy * this.zoom);
         const k = (py + 64) * 4096 + px + 64;
         if (!seen.has(k) || v > seen.get(k)![3]) seen.set(k, [px, py, u, v]);
       }
@@ -305,9 +328,17 @@ export class Figure {
 
   /** One pixel of a material's fixed step. */
   dot(x: number, y: number, m: Mat, tone: number): void {
-    const px = Math.floor(x + this.ox + this.dx),
-      py = Math.floor(y + this.oy + this.dy);
-    this.lay(px, py, m, this.id(), FLAT, tone + 0.01, 0);
+    const id = this.id();
+    this.cell(x, y, (px, py) => this.lay(px, py, m, id, FLAT, tone + 0.01, 0));
+  }
+
+  /** The pixels one unit covers. */
+  private cell(x: number, y: number, f: (px: number, py: number) => void): void {
+    const z = this.zoom,
+      X = Math.floor(x * z + this.ox + this.dx * z),
+      Y = Math.floor(y * z + this.oy + this.dy * z),
+      n = Math.ceil(z);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) f(X + i, Y + j);
   }
 
   /** A one-pixel line in a fixed step: straps, chains, hafts. */
@@ -326,9 +357,9 @@ export class Figure {
     const done = new Set<number>();
     for (let i = 0; i < pts.length - 1; i++) {
       const [a, b] = [pts[i], pts[i + 1]];
-      const n = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]))));
+      const n = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) * this.zoom));
       for (let k = 0; k <= n; k++) {
-        const j = this.at(Math.floor(lerp(a[0], b[0], k / n) + this.ox + this.dx), Math.floor(lerp(a[1], b[1], k / n) + this.oy + this.dy));
+        const j = this.at(Math.floor(lerp(a[0], b[0], k / n) * this.zoom + this.ox + this.dx * this.zoom), Math.floor(lerp(a[1], b[1], k / n) * this.zoom + this.oy + this.dy * this.zoom));
         if (j >= 0 && this.mats[j] && !done.has(j)) {
           this.tone[j] += by;
           done.add(j);
@@ -353,18 +384,20 @@ export class Figure {
 
   /** A fixed colour, whatever the light: eyes, runes, embers. `over` paints only where the figure already is. */
   spot(x: number, y: number, c: Color, over = false): void {
-    const i = this.at(Math.floor(x + this.ox + this.dx), Math.floor(y + this.oy + this.dy));
-    if (i < 0 || (over && !this.mats[i])) return;
-    if (!this.mats[i]) {
-      this.mats[i] = LIT;
-      this.part[i] = this.id();
-    }
-    this.ink[i] = c;
+    this.cell(x, y, (px, py) => {
+      const i = this.at(px, py);
+      if (i < 0 || (over && !this.mats[i])) return;
+      if (!this.mats[i]) {
+        this.mats[i] = LIT;
+        this.part[i] = this.id();
+      }
+      this.ink[i] = c;
+    });
   }
 
   /** Soft light on what is round (x, y), in stepped rings. */
   glow(x: number, y: number, r: number, c: Color, k = 0.5): void {
-    this.glows.push([x + this.ox + this.dx, y + this.oy + this.dy, r, c, k]);
+    this.glows.push([x * this.zoom + this.ox + this.dx * this.zoom, y * this.zoom + this.oy + this.dy * this.zoom, r * this.zoom, c, k]);
   }
 
   /** Hand-set pixels: each character is a colour, or a material and a step of its ramp. '.' leaves what is there. */
@@ -386,7 +419,7 @@ export class Figure {
   }
 
   has(x: number, y: number): boolean {
-    const i = this.at(Math.floor(x + this.ox + this.dx), Math.floor(y + this.oy + this.dy));
+    const i = this.at(Math.floor(x * this.zoom + this.ox + this.dx * this.zoom), Math.floor(y * this.zoom + this.oy + this.dy * this.zoom));
     return i >= 0 && !!this.mats[i];
   }
 
