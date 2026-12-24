@@ -9,6 +9,7 @@ import {
 } from '../data/looks.ts';
 import { CLASS_SKILL, SKILLS } from '../data/skills.ts';
 import { esc } from './widgets.ts';
+import { signIcon } from './signs.ts';
 
 /**
  * A pixel icon from rows of text: '#' is the outline tone, '+' the fill tone (`.px-fill`), anything else is empty.
@@ -28,61 +29,6 @@ export function pxSvg(rows: readonly string[], cls = 'px-icon'): string {
   });
   return `<svg class="${cls}" viewBox="0 0 ${w} ${rows.length}" width="${w}" height="${rows.length}" shape-rendering="crispEdges" aria-hidden="true" focusable="false">${line}${fill ? `<g class="px-fill">${fill}</g>` : ''}</svg>`;
 }
-
-export const CLASS_ICONS: Readonly<Record<ClassId, readonly string[]>> = {
-  blade: [
-    '....#....',
-    '...#+#...',
-    '...#+#...',
-    '...#+#...',
-    '...#+#...',
-    '...#+#...',
-    '.#######.',
-    '....#....',
-    '....#....',
-    '...###...',
-    '....#....',
-  ],
-  wind: [
-    '....###..',
-    '.......#.',
-    '#......#.',
-    '.######..',
-    '.........',
-    '########.',
-    '........#',
-    '.....#..#',
-    '......##.',
-    '.........',
-    '.........',
-  ],
-  ember: [
-    '....#....',
-    '....##...',
-    '...###...',
-    '..####.#.',
-    '..#####..',
-    '.###+###.',
-    '.##+++##.',
-    '##+++++##',
-    '##++#++##',
-    '.##+++##.',
-    '..#####..',
-  ],
-  bulwark: [
-    '#########',
-    '#+++#+++#',
-    '#+++#+++#',
-    '#+++#+++#',
-    '#########',
-    '#+++#+++#',
-    '.#++#++#.',
-    '.#++#++#.',
-    '..#+#+#..',
-    '...###...',
-    '....#....',
-  ],
-};
 
 const LOCK = pxSvg([
   '..###..',
@@ -257,7 +203,7 @@ export function renderCreator(look: HeroLook, owned: ReadonlySet<string>): strin
             </figcaption>
           </figure>
           <div class="creator-class-list" role="radiogroup" aria-labelledby="creator-class-label" aria-describedby="creator-class-about" data-setting="cls">
-            ${HERO_CLASSES.map((c) => radio(c, c.id === look.cls, 'creator-class', `${pxSvg(CLASS_ICONS[c.id])}<span>${esc(c.name)}</span>`)).join('')}
+            ${HERO_CLASSES.map((c) => radio(c, c.id === look.cls, 'creator-class', `${signIcon(`class.${c.id}`)}<span>${esc(c.name)}</span>`)).join('')}
           </div>
           <div class="cr-identity">
             <label for="cr-name">Name</label>
