@@ -9,10 +9,10 @@
   padding: 6px;
 }
 .g-panel-frame.g-panel-frame--map:has(.wm) {
-  width: min(100%, 1760px);
+  width: min(100%, calc(1760px * var(--step, 1)));
   height: calc(100cqh - 12px);
   max-height: none;
-  /* The map fills the frame, so it fades in where it stands: the panels' modal-in would start it 12px low, off
+  /* The map fills the frame, so it fades in where it stands: the panels' modal-in would start it 6px low, off
      the bottom of the screen. */
   animation-name: wm-in;
 }
@@ -30,6 +30,9 @@
   display: none;
 }
 
+/* The parchment reaches the upper rail: the crest makes room for the map's name. */
+.g-panel-frame--map:has(.wm)::before { content: none; }
+
 /* ── The screen's grid ────────────────────────────────────────────────── */
 .wm {
   --ink: #2a1a0e;
@@ -37,8 +40,8 @@
   --paper: #e3d1a6;
   --paper-hi: #f2e5c4;
   --halo: #ecdcb4;
-  --mk: 26px;
-  --side: clamp(220px, 24cqw, 320px);
+  --mk: calc(26px * var(--step, 1));
+  --side: calc(clamp(220px, 24cqw, 320px) * var(--step, 1));
   --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
   height: 100%;
   display: grid;
@@ -58,43 +61,31 @@
   --mk: 32px;
 }
 
-/* The title cartouche: an inked plaque, clear of the close button. */
+/* The title, clear of the close button. */
 .wm-head {
   grid-area: head;
   display: flex;
   justify-content: center;
-  padding: 2px 48px 2px;
+  padding: 0 48px;
 }
 .wm-cartouche {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 3px 20px 4px;
-  background: var(--paper);
-  color: var(--ink);
-  border: 2px solid var(--ink);
-  box-shadow:
-    0 0 0 2px var(--paper),
-    0 0 0 4px var(--gold-deep),
-    0 3px 0 4px rgba(0, 0, 0, 0.35);
+  display: grid;
+  justify-items: center;
 }
-.wm-cartouche::before,
 .wm-cartouche::after {
   content: '';
-  flex: none;
-  width: 9px;
-  height: 9px;
-  background: var(--blood);
-  -webkit-mask: var(--px-diamond-9) center / 100% 100% no-repeat;
-  mask: var(--px-diamond-9) center / 100% 100% no-repeat;
+  width: calc(241 * var(--kc));
+  max-width: 80cqw;
+  height: calc(9 * var(--kc));
+  background: var(--kit-rule) center / calc(241 * var(--kc)) 100% no-repeat;
+  image-rendering: pixelated;
 }
 .wm-title {
   margin: 0;
   padding: 0;
-  font: 400 34px/1 var(--font-display);
-  letter-spacing: 0.06em;
-  color: var(--ink);
+  font: 400 calc(16 * var(--kc))/1 var(--font-display);
+  color: #ffe2a0;
+  text-shadow: 0 var(--dot-t) #8f4a26, 0 calc(2 * var(--dot-t)) #0b0710, 0 calc(4 * var(--dot-t)) #0b0710;
   white-space: nowrap;
 }
 
@@ -156,7 +147,7 @@
   inset: 0;
   display: none;
   place-items: center;
-  font: 400 16px/1 var(--font-pixel);
+  font: 400 calc(16px * var(--step, 1))/1 var(--font-pixel);
   letter-spacing: 0.12em;
   color: var(--ink-soft);
   pointer-events: none;
@@ -210,13 +201,13 @@
 }
 .wm-label {
   transform: translate(-50%, calc(-50% + var(--ly, 0px))) rotate(var(--tilt, 0deg));
-  font: 400 16px/1 var(--font-pixel);
+  font: 400 calc(16px * var(--step, 1))/1 var(--font-pixel);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 .wm-label--realm {
-  font: 400 34px/1 var(--font-display);
-  letter-spacing: 0.24em;
+  font: 400 calc(32px * var(--step, 1))/1 var(--font-display);
+  letter-spacing: 0.2em;
   color: #3d1a0e;
 }
 .wm-label--sea {
@@ -231,12 +222,12 @@
   letter-spacing: 0.08em;
 }
 .wm-label--fog {
-  font-size: 14px;
+  font-size: calc(14px * var(--step, 1));
   letter-spacing: 0.32em;
   color: #6e5a3e;
 }
 .wm-label--inset {
-  font-size: 14px;
+  font-size: calc(14px * var(--step, 1));
   letter-spacing: 0.16em;
   color: var(--ink-soft);
 }
@@ -268,7 +259,7 @@
 
 /* The names of the places beside their markers, where they fit (screen.ts picks the side). */
 .wm-name {
-  font: 400 var(--fs-label) / 1 var(--font-pixel);
+  font: 400 calc(14px * var(--step, 1)) / 1 var(--font-pixel);
   letter-spacing: 0.02em;
   visibility: hidden;
   transform: translate(calc(var(--mk) / 2 + 3px), -50%);
@@ -384,7 +375,7 @@
   top: -11px;
   min-width: 18px;
   padding: 1px 3px 2px;
-  font: 400 14px/1 var(--font-pixel);
+  font: 400 calc(14px * var(--step, 1))/1 var(--font-pixel);
   color: var(--ink);
   background: var(--paper-hi);
   border: 2px solid var(--ink);
@@ -419,7 +410,7 @@
   margin: 0;
   padding: 2px 6px 3px;
   transform: translate(-50%, calc(-100% - var(--mk) / 2 - 2px));
-  font: 400 14px/1 var(--font-pixel);
+  font: 400 calc(14px * var(--step, 1))/1 var(--font-pixel);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink);
@@ -456,10 +447,10 @@
 }
 .wm-friend b {
   position: absolute;
-  top: calc(var(--mk) / 2 + var(--row) * 21px);
+  top: calc(var(--mk) / 2 + var(--row) * 21px * var(--step, 1));
   transform: translateX(-50%);
   padding: 1px 6px 2px;
-  font: 400 14px/1 var(--font-pixel);
+  font: 400 calc(14px * var(--step, 1))/1 var(--font-pixel);
   white-space: nowrap;
   color: #17101a;
   background: var(--who);
@@ -498,12 +489,14 @@
   z-index: 8;
   display: grid;
   gap: 2px;
-  padding: 4px 8px 5px;
+  padding: 0 4px 1px;
   transform: translate(-50%, calc(-100% - var(--mk) / 2 - 10px));
-  font: 400 14px/1.15 var(--font-pixel);
+  font: 400 calc(14px * var(--step, 1))/1.15 var(--font-pixel);
   color: var(--parchment);
-  background: var(--ink);
-  border: 2px solid var(--gold-dim);
+  border: 8px solid transparent;
+  border-image: var(--kit-slim) 16 / 32px / 0 stretch;
+  background: var(--kit-ground) 0 0 / 192px padding-box;
+  image-rendering: pixelated;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -533,16 +526,16 @@
   margin: 12px;
 }
 .wm-zbtn {
-  width: 30px;
-  height: 30px;
+  width: calc(18 * var(--kc));
+  height: calc(18 * var(--kc));
   margin: 0;
   padding: 0;
   display: grid;
   place-items: center;
-  color: var(--paper-hi);
-  background: var(--ink);
-  border: 2px solid var(--paper-hi);
-  box-shadow: 0 0 0 2px var(--ink);
+  color: #ffdf9e;
+  border: 0;
+  background: var(--kit-sign-iron-idle) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
   cursor: pointer;
 }
 .wm--touch .wm-zbtn {
@@ -555,8 +548,8 @@
   fill: currentColor;
 }
 .wm-zbtn:hover {
-  color: var(--gold-bright);
-  border-color: var(--gold-bright);
+  color: #fff3cf;
+  background-image: var(--kit-sign-iron-lit);
 }
 .wm-zbtn[aria-disabled='true'] {
   opacity: 0.45;
@@ -587,10 +580,11 @@
   display: grid;
   gap: 6px;
   align-content: start;
-  padding: 10px 12px 12px;
-  background: var(--stone-1);
-  border: 2px solid var(--gold-deep);
-  box-shadow: inset 0 0 0 2px var(--stone-0);
+  padding: calc(1 * var(--kc)) calc(3 * var(--kc)) calc(3 * var(--kc));
+  border: calc(5 * var(--kc)) solid transparent;
+  border-image: var(--kit-slim) 16 / calc(16 * var(--kc)) / 0 round;
+  background: radial-gradient(120% 90% at 50% 0, #c9803824, transparent 70%) padding-box;
+  image-rendering: pixelated;
 }
 .wm-card-kicker {
   display: flex;
@@ -618,8 +612,9 @@
 }
 .wm-card-name {
   margin: 0;
-  font: 400 30px/0.95 var(--font-display);
-  color: var(--gold-bright);
+  font: 400 calc(12 * var(--kc))/1.05 var(--font-display);
+  color: #ffe2a0;
+  text-shadow: 0 var(--dot-t) #0b0710;
 }
 .wm-card-status {
   font: 400 var(--fs-label) / 1.2 var(--font-pixel);
@@ -665,8 +660,8 @@
   padding: 2px 6px 2px 3px;
   font: 400 14px/1.2 var(--font-pixel);
   color: var(--parchment);
-  background: var(--stone-3);
-  border: 1px solid var(--stone-5);
+  background: #1b1524;
+  border: 1px solid #7e4427;
   cursor: pointer;
 }
 /* Icons only when there are many: the name stays for screen readers. */
@@ -708,9 +703,11 @@
   flex: none;
   display: grid;
   gap: 4px;
-  padding: 8px 10px 10px;
-  background: var(--stone-1);
-  border-left: 4px solid var(--ember);
+  padding: calc(5 * var(--kc)) calc(7 * var(--kc)) calc(6 * var(--kc));
+  border: 0 solid transparent;
+  border-image: var(--kit-well) 8 fill / calc(8 * var(--kc)) / 0 stretch;
+  box-shadow: inset calc(2 * var(--kc)) 0 var(--ember);
+  image-rendering: pixelated;
 }
 .wm-goal-h {
   font: 400 var(--fs-label) / 1.2 var(--font-pixel);
@@ -736,7 +733,7 @@
   display: grid;
   gap: 6px;
   padding: 8px 2px 0;
-  border-top: 1px solid var(--stone-4);
+  border-top: var(--kc) solid #6e3f28;
 }
 .wm-legend-list {
   margin: 0;
