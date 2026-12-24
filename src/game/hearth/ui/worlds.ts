@@ -1,7 +1,7 @@
 /** The list of worlds (T-176): made here, opened, put aside in a file, taken back from one, and let go of. */
 import { MODES, type Mode } from '../data/balance.ts';
 import { nameFrom } from '../gen/sites.ts';
-import { pack, toPack, unpack } from '../save.ts';
+import { toPack, unpack } from '../save.ts';
 import type { Realm } from '../state.ts';
 import type { Card, Store } from '../store.ts';
 import type { World } from '../world.ts';
@@ -27,7 +27,6 @@ export interface WorldsOptions {
 const rnd = (n: number): number => Math.floor(Math.random() * n);
 const when = (t: number): string => { const m = (Date.now() - t) / 60000; return m < 2 ? 'just now' : m < 60 ? `${Math.round(m)} minutes ago` : m < 1440 ? `${Math.round(m / 60)} hours ago` : m < 2880 ? 'yesterday' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }); };
 /** Puts a copy of a world in a file of the player's. */
-export function exportWorld(w: World, s: Realm): void { give(pack(w, s), s.name, s.day); }
 function give(bytes: Uint8Array, name: string, day: number): void {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/octet-stream' }));
   const a = document.createElement('a');
@@ -48,6 +47,8 @@ export class Worlds {
   private says = '';
   private draft = { name: nameFrom(rnd(20), rnd(16)), seed: '', mode: 'steady' as Mode };
   private broken = '';
+  /** Name, seed and how hard: for whoever wants to choose. */
+  private more = false;
   constructor(stage: HTMLElement, o: WorldsOptions) {
     this.o = o;
     this.says = o.say ?? '';
@@ -103,10 +104,10 @@ export class Worlds {
   }
   private newHtml(): string {
     const { draft: d } = this;
-    return `<div class="hw-new"><label class="hw-field"><span>What was it called?</span><span class="hw-row"><input class="hw-input" data-in="name" data-k="name" data-autofocus maxlength="28" value="${esc(d.name)}"><button type="button" class="btn btn--sm btn--icon" data-dice="name" data-k="dn" aria-label="Another name">${sign('star')}</button></span></label>
+    const choose = this.more ? `<div class="hw-new"><label class="hw-field"><span>What was it called?</span><span class="hw-row"><input class="hw-input" data-in="name" data-k="name" data-autofocus maxlength="28" value="${esc(d.name)}"><button type="button" class="btn btn--sm btn--icon" data-dice="name" data-k="dn" aria-label="Another name">${sign('star')}</button></span></label>
       <label class="hw-field"><span>Seed <em>any word or number; the same one always gives the same land</em></span><span class="hw-row"><input class="hw-input" data-in="seed" data-k="seed" maxlength="32" placeholder="Leave it to chance" value="${esc(d.seed)}"><button type="button" class="btn btn--sm btn--icon" data-dice="seed" data-k="ds" aria-label="A seed by chance">${sign('star')}</button></span></label>
-      <div class="hw-modes" role="radiogroup" aria-label="How hard">${(Object.keys(MODES) as Mode[]).map((m) => `<button type="button" class="hw-mode${d.mode === m ? ' is-on' : ''}" role="radio" aria-checked="${d.mode === m}" data-mode="${m}" data-k="mode-${m}"><b>${MODES[m].name}</b><span>${esc(MODES[m].says)}</span></button>`).join('')}</div></div>
-      <div class="hw-row hw-worlds-foot"><button type="button" class="btn btn--primary" data-make data-k="make">Remember it</button>${this.cards.length ? '' : '<label class="btn hw-file">From a file<input type="file" accept=".hearthwild" data-k="file"></label>'}<button type="button" class="btn" data-up data-k="up">Back</button></div>`;
+      <div class="hw-modes" role="radiogroup" aria-label="How hard">${(Object.keys(MODES) as Mode[]).map((m) => `<button type="button" class="hw-mode${d.mode === m ? ' is-on' : ''}" role="radio" aria-checked="${d.mode === m}" data-mode="${m}" data-k="mode-${m}"><b>${MODES[m].name}</b><span>${esc(MODES[m].says)}</span></button>`).join('')}</div></div>` : `<div class="hw-begin">${mini('hearth')}<p class="hw-begin-name">${esc(d.name)}</p><button type="button" class="btn btn--sm btn--icon" data-dice="name" data-k="dn" aria-label="Another name" title="Another name">${sign('star')}</button></div>`;
+    return `${choose}<div class="hw-row hw-worlds-foot"><button type="button" class="btn btn--primary hw-go" data-make data-k="make"${this.more ? '' : ' data-autofocus'}>Begin</button><button type="button" class="btn" data-more data-k="more" aria-expanded="${this.more}">${this.more ? 'Fewer options' : 'Options'}</button>${this.cards.length || !this.more ? '' : '<label class="btn hw-file">From a file<input type="file" accept=".hearthwild" data-k="file"></label>'}<button type="button" class="btn" data-up data-k="up">Back</button></div>`;
   }
   private make(): void { if (this.view !== 'new') return; const seedText = this.draft.seed.trim() || String(rnd(4294967295)); sfx('kindle'); this.o.make({ name: this.draft.name.trim() || nameFrom(rnd(20), rnd(16)), seedText, mode: this.draft.mode }); }
   private async click(e: MouseEvent): Promise<void> {
@@ -114,6 +115,7 @@ export class Worlds {
     const on = (k: string) => t.closest<HTMLElement>(`[data-${k}]`);
     let q: HTMLElement | null;
     if ((q = on('open'))) { await this.enter(q.dataset.open!, 'now'); return; }
+    if (on('more')) { this.more = !this.more; sfx('notch'); this.write(); return; }
     if (on('new')) { this.view = 'new'; this.says = ''; sfx('select'); this.write(true); return; }
     if (on('make')) { this.make(); return; }
     if (on('back')) { sfx('close'); this.o.back(); return; }
