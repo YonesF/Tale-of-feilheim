@@ -38,13 +38,13 @@ export function renderPause(focus: string = 'resume', name?: string, online = ''
     'Pause menu',
     'data-pause',
     [
-      { id: 'resume', label: 'Resume' },
+      { id: 'resume', label: 'Resume', sign: 'sword' },
       // The skill tree (T-076), also P and LS: the way in for touch players.
-      { id: 'skills', label: 'Skills' },
-      { id: 'settings', label: 'Settings' },
-      { id: 'controls', label: 'Controls' },
-      { id: 'title', label: 'Return to title' },
-      ...(desktop ? [{ id: 'quit', label: 'Quit to desktop' }] : []),
+      { id: 'skills', label: 'Skills', sign: 'star' },
+      { id: 'settings', label: 'Settings', sign: 'gear' },
+      { id: 'controls', label: 'Controls', sign: 'cross' },
+      { id: 'title', label: 'Return to title', sign: 'gate', grave: true },
+      ...(desktop ? [{ id: 'quit', label: 'Quit to desktop', sign: 'moon', grave: true } as const] : []),
     ],
     focus,
   )}${online || '<p class="g-faint">Progress is saved as you play.</p>'}</div>`;
@@ -107,9 +107,9 @@ export function renderSettings(
     label: 'Settings',
     selected: tab,
     tabs: [
-      { id: 'sound', label: 'Sound', html: `<div class="g-fields">${sound}<p class="g-faint">Master at 0 turns all sound off.</p></div>` },
-      { id: 'display', label: 'Display', html: `<div class="g-fields g-fields--pairs">${display}</div>` },
-      { id: 'controls', label: 'Controls', html: renderKeyEditor() },
+      { id: 'sound', label: 'Sound', sign: 'horn', html: `<div class="g-fields">${sound}<p class="g-faint">Master at 0 turns all sound off.</p></div>` },
+      { id: 'display', label: 'Display', sign: 'eye', html: `<div class="g-fields g-fields--pairs">${display}</div>` },
+      { id: 'controls', label: 'Controls', sign: 'cross', html: renderKeyEditor() },
     ],
   })}</div>${back}`;
 }
