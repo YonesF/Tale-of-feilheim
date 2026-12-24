@@ -8,7 +8,7 @@
 import { Cell } from '../../engine/physics.ts';
 import { KEEPSAKES } from '../data/items.ts';
 import { LANDS, SIZE, STRATA, landN, stratumAt, type Growth, type Stratum } from '../data/lands.ts';
-import { LOCKS } from '../data/loot.ts';
+import { KEGS, LOCKS } from '../data/loot.ts';
 import { objOf } from '../data/objects.ts';
 import { CELLS, SOILS, T_AIR, T_BURIED, T_EARTH, T_EDGE, T_VAULT, hasTile, tileId, tileOf, wallId } from '../data/tiles.ts';
 import { holds, stands, thingFits } from '../rules/build.ts';
@@ -17,7 +17,7 @@ import { dice, mix, unit, vfbm, vnoise, type Dice } from './noise.ts';
 import { ARENA, LANDING, LORE, SITES, nameFrom, type SitePlan } from './sites.ts';
 
 /** Raise it whenever the same seed would give another land. Worlds already made keep the land they have. */
-export const GEN_VERSION = 2;
+export const GEN_VERSION = 3;
 export interface Step { readonly says: string; readonly share: number }
 const AIR = T_AIR;
 
@@ -59,7 +59,22 @@ function* build(seed: number, cols: number, rows: number): Generator<Step, World
   growth(w, seed);
   settle(w, seed);
   upright(w);
+  kegs(w, seed);
   return w;
+}
+
+/** Two or three plain things in every barrel and crate the years have left standing. */
+function kegs(w: World, seed: number): void {
+  for (const t of w.things.values()) {
+    if (t.k !== 'barrel' && t.k !== 'crate') continue;
+    const d = dice(seed, `keg:${t.c}:${t.r}`);
+    const n = d.int(2, 3);
+    for (let i = 0; i < n; i++) {
+      let q = d.next() * KEGS.reduce((a, b) => a + b.w, 0);
+      const row = KEGS.find((k) => (q -= k.w) <= 0) ?? KEGS[0]!;
+      if (!t.bag!.some((b) => b?.id === row.id)) t.bag![t.bag!.findIndex((b) => !b)] = { id: row.id, n: d.int(row.n[0], row.n[1]) };
+    }
+  }
 }
 
 /** What the years have cut away from a ruin does not hang in the air: whatever no longer hangs together with the ground is gone. */
@@ -425,7 +440,7 @@ function sites(w: World, seed: number, taken: Site[]): void {
         for (let x = 0; x < wide; x++) { low = Math.max(low, w.top[c + x]!); high = Math.min(high, w.top[c + x]!); }
         const foot = SITES.includes(p) && p.kind === 'chapel' ? 4 : p.kind === 'wreck' ? 3 : 1;
         const at = Math.round((low + high) / 2) - p.rows.length + foot;
-        if (low - high > 5 || Math.abs(c + wide / 2 - w.spawn.c) < 30 || !free(c, at, wide, p.rows.length, 6)) continue;
+        if (low - high > 5 || Math.abs(c + wide / 2 - w.spawn.c) < ((p.puzzle || p.locked) && q < 70 ? 110 : 46) + wide / 2 || !free(c, at, wide, p.rows.length, 6)) continue;
         ground(w, c, wide, Math.round((low + high) / 2));
         const site = stamp(w, seed, p, c, at, land.made, 0, d, d.chance(0.5));
         taken.push(site);
@@ -634,7 +649,7 @@ function pools(w: World, seed: number): void {
     for (let k = 0, tries = 0; k < land.ponds && tries < 80; tries++) {
       const wide = d.int(7, 17);
       const c = d.int(from + 6, Math.max(from + 7, to - wide - 6));
-      if (Math.abs(c + wide / 2 - w.spawn.c) < 24 || w.sites.some((s) => c < s.c + s.w + 4 && c + wide + 4 > s.c && s.r < w.top[c]! + 8 && s.r + s.h > w.top[c]! - 4)) continue;
+      if (Math.abs(c + wide / 2 - w.spawn.c) < 40 || w.sites.some((s) => c < s.c + s.w + 4 && c + wide + 4 > s.c && s.r < w.top[c]! + 8 && s.r + s.h > w.top[c]! - 4)) continue;
       const rim = Math.max(...Array.from({ length: wide + 2 }, (_, i) => w.top[c - 1 + i]!));
       if (rim - Math.min(...Array.from({ length: wide + 2 }, (_, i) => w.top[c - 1 + i]!)) > 3) continue;
       const depth = 2 + Math.floor(wide / 5);
@@ -741,7 +756,40 @@ function settle(w: World, seed: number): void {
   for (const t of [...w.things.values()]) { const o = objOf(t.k); if (t.c + o.w > c - 6 && t.c < c + 7 && t.r > row - 14 && t.r < row + 2) w.take(t); }
   w.put('road-door', c - 6, row - 4);
   w.spawn = { c, r: row - 1 };
-  void mix(seed, 0, 0, 0);
+  // And for the one after it a first seam of copper and a bed of clay, not deep, and not under each other.
+  const side = mix(seed, 1, 0, 9) & 1 ? 1 : -1;
+  const bed = (id: string, x: number, deep: number, wide: number, high: number): void => {
+    const n = tileId(id);
+    const top = w.top[c + x]!;
+    for (let j = -high; j <= high; j++) for (let i = -wide; i <= wide; i++) {
+      if ((i / (wide + 0.4)) ** 2 + (j / (high + 0.4)) ** 2 > 1) continue;
+      const [a, b] = [c + x + i, top + deep + j];
+      if (b > w.top[a]! + 1 && w.get(a, b) !== AIR && tileOf(w.get(a, b)).wild && !w.any(a, b)) w.tile[b * w.cols + a] = n;
+    }
+  };
+  bed('ore-copper', side * 24, 8, 2, 2);
+  bed('ore-copper', side * -31, 10, 2, 1);
+  bed('clay', side * -19, 4, 3, 1);
+  // The first fire wants wood and stone: both are within sight of it, on ground one can walk to.
+  const near = (ok: (t: Placed) => boolean): number => [...w.things.values()].filter((t) => Math.abs(t.c - c) < 40 && Math.abs(t.r - row) < 14 && ok(t)).length;
+  const sow = (k: string, x: number): boolean => {
+    const o = objOf(k);
+    const at = c + x;
+    const top = w.top[at]!;
+    for (let i = 0; i < o.w; i++) if (w.top[at + i] !== top || !w.soil(at + i, top) || w.wet(at + i, top - 1)) return false;
+    for (let y = 1; y <= o.h; y++) for (let i = 0; i < o.w; i++) if (w.get(at + i, top - y) !== AIR) return false;
+    const there = new Set<Placed>();
+    for (let y = 1; y <= o.h; y++) for (let i = 0; i < o.w; i++) { const t = w.any(at + i, top - y); if (t) there.add(t); }
+    // Grass and flowers make way; trees and what people left do not.
+    if ([...there].some((t) => objOf(t.k).cat !== 'wild' || objOf(t.k).wild?.tree || t.bag || t.k === 'stone-heap')) return false;
+    there.forEach((t) => w.take(t));
+    w.put(k, at, top - o.h, { flip: (mix(seed, at, 0, 9) & 1) === 1 });
+    return true;
+  };
+  let trees = near((t) => !!objOf(t.k).wild?.tree);
+  for (const x of [9, 13, -11, 17, -15, 21, 11, 25, -21, 29, 15, -13, 19, -19, 23, -25, 33, -29, 37, -33, 27, -17, 31, -27, 35]) if (trees < 10 && sow(x % 2 ? 'tree-oak' : 'tree-birch', x)) trees++;
+  let heaps = near((t) => t.k === 'stone-heap');
+  for (const x of [11, 7, 15, -9, 18, -13, 23, -23, 27, 8, 12, 16, -10, -16, 19, 31, -18, 35, -28]) if (heaps < 6 && sow('stone-heap', x)) heaps++;
 }
 
 // ── Can one live here? ──────────────────────────────────────────────────────
