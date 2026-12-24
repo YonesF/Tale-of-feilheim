@@ -1,11 +1,11 @@
 /** Making things (T-176): what one knows, what one has, and what the rooms add. */
-import { HEARTH } from '../data/balance.ts';
 import { itemOf } from '../data/items.ts';
 import { objOf, type StationId } from '../data/objects.ts';
 import { RECIPES, type Recipe } from '../data/recipes.ts';
 import { folkOf, roll, tally, type Realm } from '../state.ts';
 import type { Placed, Slot, World } from '../world.ts';
 import { add, count, room, take } from './bag.ts';
+import { rarityOf } from './origins.ts';
 
 /** Stations within arm's reach; the bare hand always counts. */
 export function stationsNear(w: World, c: number, r: number, reach = 7): Set<StationId> {
@@ -42,6 +42,12 @@ export function howLearned(q: Recipe): string | null {
   return kind === 'plan' ? `Taught by the ${itemOf(what!).name.toLowerCase()}` : kind === 'hearth' ? `Needs a Hearth of level ${what}` : 'Somebody would have to show you';
 }
 export const learn = (s: Realm, id: string): boolean => (s.known.includes(id) ? false : (s.known.push(id), true));
+/** What lies in the chests at hand can be worked with, so it is known as well. What is rare is left to be marvelled at in the bag. */
+export function acquaint(s: Realm, bags: readonly (readonly Slot[])[]): number {
+  let n = 0;
+  for (const b of bags) for (const q of b) if (q && !s.known.includes(q.id) && !itemOf(q.id).keepsake && rarityOf(q.id) < 3) { s.known.push(q.id); n++; }
+  return n;
+}
 export function have(bags: readonly (readonly Slot[])[], id: string): number { return bags.reduce((n, b) => n + count(b, id), 0); }
 /** How many times it could be made with what is at hand. */
 export function times(bags: readonly (readonly Slot[])[], q: Recipe): number { return Math.min(999, ...q.needs.map(([id, n]) => Math.floor(have(bags, id) / n))); }
@@ -74,16 +80,3 @@ export const STATION_NAMES: Readonly<Record<StationId, string>> = Object.freeze(
   hand: 'your hands', workbench: 'a workbench', furnace: 'a furnace', anvil: 'an anvil', cookfire: 'a cookfire', alembic: 'an alembic', loom: 'a loom', jeweller: 'a lapidary wheel', tinker: 'a tinker’s bench', kiln: 'a kiln', scriptorium: 'a scrivener’s desk', deepforge: 'a deep forge',
 });
 export const allRecipes = RECIPES;
-/** Can the Hearth be raised, and if not, why. */
-export function raise(s: Realm, bags: Slot[][], folk: number, pay: boolean): string | null {
-  const next = HEARTH[s.hearth.level];
-  if (!next) return 'It cannot grow any further.';
-  if (folk < next.folk) return `It waits for ${next.folk} neighbour${next.folk === 1 ? '' : 's'}; you have ${folk}.`;
-  const lack = next.needs.find(([id, n]) => have(bags, id) < n);
-  if (lack) return `It needs ${lack[1]} ${itemOf(lack[0]).name.toLowerCase()}.`;
-  if (pay) {
-    for (const [id, n] of next.needs) { let need = n; for (const b of bags) { if (need <= 0) break; need -= take(b, id, need); } }
-    s.hearth.level++;
-  }
-  return null;
-}
