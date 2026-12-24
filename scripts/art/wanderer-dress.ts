@@ -273,19 +273,32 @@ export function classHelm(id: string): HeadPainter {
 interface CapeStyle {
   m: Mat;
   trim?: Mat;
+  trimRows?: number;
   length: number;
   torn: number;
   wide: number;
   collar?: Mat;
+  /** What is worked into the cloth: (across 0 back to 1 front, down 0 to 1). */
+  work?: (at: (u: number, v: number) => Pt, f: Figure) => void;
 }
+const spot = (f: Figure, p: Pt, c: number): void => f.spot(p[0], p[1], c);
 export const CAPE_STYLES: Record<string, CapeStyle> = {
-  mantle: { m: mat('cloth', '#20212b #343543 #4c4d5e #6d6c7c #918f9c'), length: 9.5, torn: 0.55, wide: 1.6, collar: mat('bone', '#2a2830 #4a4752 #6f6b78 #9a94a0') },
-  long: { m: mat('cloth', '#0b0c14 #161826 #23263a #363b57 #525a7e'), length: 17.4, torn: 0.15, wide: 1.8 },
-  tattered: { m: mat('cloth', '#220b13 #4a141f #7c2329 #ab3d36 #d06648'), length: 16.4, torn: 1, wide: 2 },
-  ember: { m: mat('cloth', '#110c12 #21161d #38232b #55333a #79484a'), trim: mat('flat', '#8e3a1c #e07a30 #ffb95a'), length: 16.8, torn: 0.3, wide: 2.2 },
-  royal: { m: mat('cloth', '#2b0a17 #5c1524 #92252d #c04a3c #e88860'), trim: mat('metal', '#6b4320 #b98a3e #f2d080'), length: 17.6, torn: 0, wide: 2.6, collar: mat('bone', '#6d6260 #a89a8e #ded2be #fbf4e2') },
+  // A short, thick mantle of grey fur.
+  mantle: { m: mat('cloth', '#24232c #413f4b #66636f #928d96 #c4bdbd'), length: 9.6, torn: 0.6, wide: 1.4, collar: mat('cloth', '#3a3741 #6b6670 #a39c9f #d9d0c8') },
+  // The night itself, to the calves, with its stars.
+  long: { m: mat('cloth', '#0b0a1f #181540 #2a2768 #453f98 #7d78d2'), length: 17, torn: 0.12, wide: 1.6, collar: mat('metal', '#3c4568 #8d9cc4 #e6efff'),
+    work: (at, f) => { for (const [u, v] of [[0.3, 0.32], [0.62, 0.5], [0.24, 0.68], [0.55, 0.84]] as const) spot(f, at(u, v), hex('#eef2ff')); } },
+  // A banner that went to war: sun-bleached ochre, a red band, and holes.
+  tattered: { m: mat('cloth', '#2c190e #5a3817 #936426 #c2923f #eccb7e'), trim: mat('cloth', '#3a0d12 #741d20 #a83a2c'), trimRows: 4.4, length: 16, torn: 1, wide: 2 },
+  // Burnt black, and the lining still glows.
+  ember: { m: mat('cloth', '#0b080d #17111a #281c26 #403038 #665052'), trim: mat('flat', '#d2551f #ff9434 #ffe08a'), trimRows: 1.7, length: 16.6, torn: 0.45, wide: 2.2,
+    work: (at, f) => { for (const [u, v, c] of [[0.4, 0.62, '#ff9434'], [0.7, 0.76, '#d2551f'], [0.2, 0.8, '#ffc861']] as const) spot(f, at(u, v), hex(c)); } },
+  // Crimson and gold, an ermine collar, the Order's sun on the back.
+  royal: { m: mat('cloth', '#33091a #6a1226 #a8222f #d8483d #ff8f68'), trim: mat('metal', '#7a4a1c #d09a3c #fff0b4'), trimRows: 1.9, length: 17.4, torn: 0, wide: 2.4, collar: mat('bone', '#8d8288 #cfc4bb #f4ecdc #ffffff'),
+    work: (at, f) => { const [x, y] = at(0.45, 0.42); for (const [i, k] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) f.spot(x + i, y + k, hex(i || k ? '#d09a3c' : '#fff0b4')); } },
 };
 
+/** Over the back and the near shoulder: the sword arm and the lantern stay clear of it. */
 export function paintCape(f: Figure, p: Pose, c: CapeStyle): void {
   if (p.lying) {
     f.cloth([[-14, -7.4], [-17.5, -0.4]], [[6, -8], [4, -0.4]], c.m, { folds: 5, phase: 1, deep: 0.8, torn: c.torn * 0.5, seed: 8, trim: c.trim });
@@ -294,18 +307,17 @@ export function paintCape(f: Figure, p: Pose, c: CapeStyle): void {
   const j = joints(p),
     L = p.lift ?? 0,
     run = Math.min(1.1, p.flow);
-  const [nx, ny] = j.neck;
-  const len = c.length,
-    fall = Math.max(0.12, 1 - run * 0.62 - Math.max(0, L) * 0.55);
-  const hemY = Math.min(-0.5, ny + len * fall + 1),
-    out = c.wide + run * len * 0.72;
+  const [nx, ny] = j.neck, [sx, sy] = j.shoulderN;
+  const fall = Math.max(0.16, 1 - run * 0.62 - Math.max(0, L) * 0.55);
+  const hemY = Math.min(-0.5, ny + c.length * fall + 1),
+    out = c.wide + run * c.length * 0.72;
   const w = wavy(p, -1.2, 1.1);
-  f.cloth(
-    [[nx - 3.4, ny - 0.6], [nx - 6 - out * 0.5, lerp(ny, hemY, 0.45) - 1 - L * 2 + w * 0.5], [nx - 6.4 - out, hemY - run * 2.6 - L * 3 + w]],
-    [[nx + 3, ny], [nx + 4.4 - run * 6, lerp(ny, hemY, 0.6)], [nx + 5.4 - run * 14, Math.min(-0.5, hemY + 0.6)]],
-    c.m, { folds: 3, phase: p.wave * 0.6, deep: 0.85, torn: c.torn, seed: 11, trim: c.trim, trimRows: c.trim ? 1.6 : 0 },
-  );
-  if (c.collar) f.limb([[nx - 3.4, ny + 1, 1.5], [nx - 0.4, ny - 0.4, 1.7], [nx + 2, ny + 0.4, 1.2]], c.collar);
+  const back: Pt[] = [[nx - 2.6, ny - 0.6], [nx - 5.4 - out * 0.5, lerp(ny, hemY, 0.45) - 1 - L * 2 + w * 0.5], [nx - 6 - out, hemY - run * 2.6 - L * 3 + w]];
+  const front: Pt[] = [[nx + 0.9, ny - 0.2], [lerp(sx + 1.3, nx - 4.4, run * 0.55), lerp(sy, hemY, 0.42)], [nx + 0.8 - run * 10.4, Math.min(-0.5, hemY + 0.6)]];
+  f.cloth(back, front, c.m, { folds: 2.6, phase: p.wave * 0.6, deep: 0.9, torn: c.torn, seed: 11, trim: c.trim, trimRows: c.trim ? (c.trimRows ?? 1.6) : 0 });
+  const along = (e: Pt[], v: number): Pt => { const q = v * 2, i = Math.min(1, Math.floor(q)), t = q - i; return [lerp(e[i][0], e[i + 1][0], t), lerp(e[i][1], e[i + 1][1], t)]; };
+  c.work?.((u, v) => { const [a, b] = [along(back, v), along(front, v)]; return [lerp(a[0], b[0], u), lerp(a[1], b[1], u)]; }, f);
+  if (c.collar) f.limb([[nx - 3, ny + 0.8, 1.4], [nx - 0.6, ny + 0.5, 1.6], [nx + 1.6, ny + 1, 1.1]], c.collar);
 }
 
 // ── Armour ───────────────────────────────────────────────────────────────────
@@ -531,10 +543,20 @@ export function paintPiece(f: Figure, p: Pose, piece: Piece, head: { x: number; 
 }
 
 // ── Icons ────────────────────────────────────────────────────────────────────
-/** A piece laid out for the bag: 16 × 16, in the same shapes and materials as on the body. */
+/** A piece laid out for the bag: 24 × 24, in the same shapes and materials as on the body, as large as its cell takes. */
 export function pieceIcon(piece: Piece): Pixmap {
+  for (const zoom of [2.25, 2, 1.75, 1.5, 1.25, 1]) {
+    const p = layOut(piece, zoom);
+    let [x0, y0, x1, y1] = [p.w, p.h, -1, -1];
+    for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (p.get(x, y)) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+    const w = x1 - x0 + 1, h = y1 - y0 + 1;
+    if (w <= 24 && h <= 24) return p.crop(x0 - ((24 - w) >> 1), y0 - ((24 - h) >> 1), 24, 24);
+  }
+  throw new Error(`${piece.id} does not fit its cell`);
+}
+function layOut(piece: Piece, zoom: number): Pixmap {
   const s = stuff(piece.suit);
-  const big = new Figure(24, 24, 12, 12);
+  const big = new Figure(64, 64, 32, 32, zoom);
   if (piece.slot === 'helmet') helm(big, 0, 2, 0, { ...s, cut: { ...s.cut } });
   else if (piece.slot === 'chestplate') {
     const b = (x: number, y: number): [number, number] => [x * 4.6, 4.6 - y * 9.6];
@@ -542,27 +564,36 @@ export function pieceIcon(piece: Piece): Pixmap {
     motif(big, (x, y) => b(x - 0.3, y), s);
     shoulder(big, [-4.8, -4], s, false);
     shoulder(big, [4.8, -4], s, false);
-    big.limb([[-3.6, 4.6, 0.8], [3.6, 4.6, 0.8]], LEATHER);
-    big.dot(0, 4.6, s.acc, 3);
   } else if (piece.slot === 'leggings') {
+    // The legs of a suit are told apart by what hangs over them: plates, a robe, a split coat, fur, or a short skirt.
+    const legs = s.cut.legs, long = legs === 'robe' ? 7 : legs === 'split' ? 4.6 : legs === 'tasset' ? 0.6 : -0.8;
     for (const [d, sh] of [[3, -0.4], [-3, 0]] as const) {
       big.shade = sh;
-      big.limb([[d * 0.7, -4, 2.6], [d, 1, 2.1], [d, 6, 1.7]], s.main);
-      big.ball(d, 1, 2.2, 2, s.main, { bias: 0.6 });
+      big.limb([[d * 0.7, -4, 2.6], [d, 1, 2.1], [d, 6, 1.7]], s.cut.soft ? s.cloth : s.main);
+      if (!s.cut.soft) big.poly([[d - 2.2, -0.6], [d, -1.8], [d + 2.2, -0.6], [d + 1.6, 2], [d, 3.4], [d - 1.6, 2]], s.main, { round: 1.6, bias: 0.7 });
       big.shade = 0;
-      big.dot(d, 1, s.acc, 3);
+      if (s.cut.soft) big.wire([[d - 1.5, 3], [d + 1.5, 3.6]], s.acc, 1);
+      else big.carve([[d - 1.4, 4.6], [d + 1.4, 4.6]], -1.4);
     }
-    big.cloth([[-4.6, -6], [-5, -0.6]], [[4.6, -6], [5, -0.6]], s.cut.legs === 'tasset' ? s.main : s.cloth, { folds: 2, torn: 0.3, seed: 5, trim: s.acc });
-    big.limb([[-4.4, -5.8, 0.9], [4.4, -5.8, 0.9]], LEATHER);
-    big.dot(0, -5.8, s.acc, 3);
+    if (legs === 'tasset') {
+      for (const x of [-3.5, 3.5, 0]) big.poly([[x - 2.1, -5.6], [x + 2.1, -5.6], [x + 2.4, long - 1.2], [x, long + (x ? 0.4 : 1.8)], [x - 2.4, long - 1.2]], s.main, { round: 1.5, bias: x ? 0 : 0.5 });
+      for (const x of [-3.5, 3.5, 0]) big.carve([[x - 1.6, -2.8], [x + 1.6, -2.8]], -1.5);
+    } else if (legs === 'split') {
+      big.cloth([[-4.6, -6], [-6, long]], [[-0.6, -6], [-2.2, long - 2]], s.cloth, { folds: 1.4, torn: 0.5, seed: 21, trim: s.acc });
+      big.cloth([[0.6, -6], [2.2, long - 2]], [[4.6, -6], [6, long]], s.cloth, { folds: 1.4, torn: 0.5, seed: 8, trim: s.acc });
+    } else big.cloth([[-4.6, -6], [legs === 'robe' ? -6 : -5, long]], [[4.6, -6], [legs === 'robe' ? 6 : 5, long]], legs === 'fur' ? s.main : s.cloth, { folds: legs === 'robe' ? 3 : 2, torn: legs === 'fur' ? 1.4 : legs === 'robe' ? 0.2 : 0.5, seed: 5, trim: legs === 'fur' ? undefined : s.acc });
+    big.limb([[-4.4, -5.8, 0.95], [4.4, -5.8, 0.95]], LEATHER);
+    big.poly([[-1.2, -6.8], [1.2, -6.8], [1.2, -4.8], [-1.2, -4.8]], GOLD, { round: 0.8 });
   } else {
     for (const [dx, dy, sh] of [[2.4, -1.4, -0.7], [-2.8, 1.4, 0]] as const) {
       big.shade = sh;
-      foot(big, [dx - 0.4, dy - 7.6], [dx, dy + 2.8], 0, s.main, s.cloth, 1.25);
+      foot(big, [dx - 0.4, dy - 7.6], [dx, dy + 2.8], 0, s.cut.soft ? LEATHER : s.main, s.cloth, 1.25);
+      if (s.cut.soft) big.cloth([[dx - 2.5, dy - 7.4], [dx - 2.9, dy - 4.4]], [[dx + 2, dy - 7.4], [dx + 2.4, dy - 4.4]], s.main, { folds: 1, torn: s.cut.legs === 'fur' ? 1.2 : 0.3, seed: 3 });
+      else big.poly([[dx - 2.5, dy - 6.8], [dx - 0.4, dy - 9], [dx + 2.2, dy - 6.8], [dx + 1.4, dy - 4.2], [dx - 1.8, dy - 4.2]], s.main, { round: 1.5, bias: 0.7 });
       big.shade = 0;
-      big.wire([[dx - 2.2, dy - 4.6], [dx + 1.8, dy - 4.4]], s.acc, sh ? 1 : 3);
-      big.dot(dx + 0.6, dy + 0.8, s.acc, 2);
+      if (s.cut.soft) for (const y of [-2.6, -0.8]) big.wire([[dx - 1.6, dy + y], [dx + 1.6, dy + y + 0.7]], s.acc, sh ? 1 : 2);
+      else { big.carve([[dx + 0.8, dy + 3.4], [dx + 1.4, dy + 5]], -1.5); big.wire([[dx - 1.7, dy - 3.6], [dx + 1.6, dy - 3.6]], s.acc, sh ? 1 : 3); }
     }
   }
-  return big.finish().crop(4, 4, 16, 16);
+  return big.finish();
 }
