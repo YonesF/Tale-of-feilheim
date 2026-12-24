@@ -1,0 +1,371 @@
+/* The interface's kit (T-174, D-143): every window, button, tab, slot and bar is cut from the pieces that
+ * scripts/art/ui-kit.ts paints (--kit-<name>, src/generated/kit.css). One cell of that art is --kc CSS pixels.
+ *
+ * A piece is cut in nine: corners keep their size, straight runs repeat. The numbers after each slice are the piece's own,
+ * written beside its painter. The resting plate lies on the element; the lit one waits over it in ::before, unseen, so
+ * a hover only fades something that is already there. */
+
+/* ── Buttons ──────────────────────────────────────────────────────────── */
+/* Each has its own outline, so it is known before it is read (T-175): a nailed iron plate for most things, a crimson
+   cartouche with gold beads for the one thing a page is for, a chamfered bronze plate for what is chosen, and thorns
+   round what cannot be taken back. --cut says where a plate's corners end: slices, then widths. */
+.btn {
+  --plate: var(--kit-btn-iron-idle);
+  --plate-lit: var(--kit-btn-iron-lit);
+  --plate-down: var(--kit-btn-iron-down);
+  --cut: 7 8 10 fill / calc(7 * var(--kc)) calc(8 * var(--kc)) calc(10 * var(--kc)) / 0 repeat stretch;
+  --btn-fg: #dccfb8;
+  --btn-fg-lit: #ffe9b8;
+  --btn-outline: transparent;
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: calc(24 * var(--kc));
+  padding: calc(4 * var(--kc)) calc(12 * var(--kc)) calc(5 * var(--kc));
+  margin: 0;
+  border: 0 solid transparent;
+  border-image: var(--plate) var(--cut);
+  background: none;
+  image-rendering: pixelated;
+  color: var(--btn-fg);
+  font: 400 var(--fs-btn) / 1.1 var(--font-display);
+  text-align: center;
+  text-decoration: none;
+  text-shadow: 0 var(--dot-t) #07060c, 0 calc(2 * var(--dot-t)) #07060ccc;
+  white-space: nowrap;
+  transition: color 90ms ease;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 0 solid transparent;
+  border-image: var(--plate-lit) var(--cut);
+  opacity: 0;
+  transition: opacity 110ms ease;
+  pointer-events: none;
+}
+.btn:is(:hover, :focus-visible),
+:where([data-pad]) .btn:focus {
+  color: var(--btn-fg-lit);
+}
+.btn:is(:hover, :focus-visible)::before,
+:where([data-pad]) .btn:focus::before {
+  opacity: 1;
+}
+.btn:active {
+  border-image-source: var(--plate-down);
+  padding-top: calc(5 * var(--kc));
+  padding-bottom: calc(4 * var(--kc));
+}
+.btn:active::before {
+  opacity: 0;
+  transition: none;
+}
+/* Whatever the keys or the pad have reached stands between four ember hooks. */
+.btn::after,
+.kit-hooks::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 0 solid transparent;
+  /* Set out past the box, so the corners never count as something to scroll to. */
+  border-image: var(--kit-focus) 11 / calc(11 * var(--kc)) / calc(4 * var(--kc)) stretch;
+  opacity: 0;
+  pointer-events: none;
+}
+.btn:focus-visible,
+:where([data-pad]) .btn:focus {
+  --btn-outline: var(--focus);
+  outline: none;
+}
+.btn:focus-visible::after,
+:where([data-pad]) .btn:focus::after {
+  opacity: 1;
+  animation: kit-hooks 1.1s ease-in-out infinite alternate;
+}
+@keyframes kit-hooks {
+  to { inset: calc(-2 * var(--kc)); }
+}
+/* The kit's signs are eleven cells square (KIT_SIGNS); the older icons sixteen, drawn a cell to half a one of the kit's. */
+.ks {
+  flex: none;
+  width: calc(11 * var(--kc));
+  height: calc(11 * var(--kc));
+  fill: currentColor;
+  shape-rendering: crispEdges;
+  filter: drop-shadow(0 var(--kc) #07060c);
+}
+.btn .px-icon {
+  width: calc(8 * var(--kc));
+  height: calc(8 * var(--kc));
+  filter: drop-shadow(0 var(--dot-t) #07060c);
+}
+.btn--primary {
+  --plate: var(--kit-btn-crimson-idle);
+  --plate-lit: var(--kit-btn-crimson-lit);
+  --plate-down: var(--kit-btn-crimson-down);
+  --cut: 9 12 10 fill / calc(9 * var(--kc)) calc(12 * var(--kc)) calc(10 * var(--kc)) / 0 repeat stretch;
+  --btn-fg: #ffe7c2;
+  --btn-fg-lit: #fff6dd;
+}
+.btn--danger,
+.btn--ember {
+  --plate: var(--kit-btn-grave-idle);
+  --plate-lit: var(--kit-btn-grave-lit);
+  --plate-down: var(--kit-btn-grave-down);
+  --cut: 9 12 10 fill / calc(9 * var(--kc)) calc(12 * var(--kc)) calc(10 * var(--kc)) / 0 repeat stretch;
+  --btn-fg: #f2a79a;
+  --btn-fg-lit: #ffd9c8;
+}
+/* The chosen tab, option, and a switch that is on. */
+.g-choice [aria-checked='true'],
+.g-switch[aria-checked='true'],
+.btn[aria-pressed='true'] {
+  --plate: var(--kit-btn-chosen-idle);
+  --plate-lit: var(--kit-btn-chosen-lit);
+  --plate-down: var(--kit-btn-chosen-down);
+  --cut: 9 12 10 fill / calc(9 * var(--kc)) calc(12 * var(--kc)) calc(10 * var(--kc)) / 0 repeat stretch;
+  --btn-fg: #ffdf94;
+  --btn-fg-lit: #fff0c4;
+}
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  --plate: var(--kit-btn-iron-off);
+  --plate-lit: var(--kit-btn-iron-off);
+  --plate-down: var(--kit-btn-iron-off);
+  --btn-fg: #8f8896;
+  --btn-fg-lit: #a9a2b0;
+  cursor: default;
+}
+.btn--sm {
+  min-height: calc(21 * var(--kc));
+  padding: calc(3 * var(--kc)) calc(9 * var(--kc)) calc(4 * var(--kc));
+}
+.btn--sm:active {
+  padding-top: calc(4 * var(--kc));
+  padding-bottom: calc(3 * var(--kc));
+}
+/* A quiet choice: words alone, with a gem that lights beside them. */
+.btn--ghost {
+  --btn-fg: #d3a765;
+  border-image: none;
+  min-height: 40px;
+  padding: 6px 10px;
+}
+.btn--ghost::before {
+  border-image: none;
+  inset: auto 10px 4px;
+  height: var(--kc);
+  background: linear-gradient(90deg, transparent, #ff9a4a 20% 80%, transparent);
+}
+.btn--ghost:active {
+  border-image: none;
+  padding: 7px 10px 5px;
+}
+/* Few beside each other of which one holds: words in one channel, and the plate lies under the chosen one. */
+.g-choice .btn[role='radio']:not([aria-checked='true']) {
+  --plate: none;
+  --plate-lit: var(--kit-stud-lit);
+  --plate-down: var(--kit-stud-on);
+  --cut: 5 6 5 fill / calc(5 * var(--kc)) calc(6 * var(--kc)) calc(5 * var(--kc)) / 0 repeat stretch;
+  --btn-fg: #b9ab9c;
+}
+/* A sign on an eight-sided plate. */
+.btn--icon {
+  width: calc(22 * var(--kc));
+  min-height: calc(22 * var(--kc));
+  height: calc(22 * var(--kc));
+  flex: none;
+  padding: 0 0 calc(1 * var(--kc));
+  border-image: none;
+  background: var(--kit-sign-iron-idle) center / 100% 100% no-repeat;
+  color: #e2b671;
+}
+.btn--icon::before {
+  border-image: none;
+  background: var(--kit-sign-iron-lit) center / 100% 100% no-repeat;
+}
+.btn--icon:active {
+  border-image: none;
+  background-image: var(--kit-sign-iron-down);
+  padding: calc(1 * var(--kc)) 0 0;
+}
+/* Its mark keeps to its shape. */
+.btn--icon::after {
+  inset: calc(-5 * var(--kc));
+  border-image: none;
+  background: var(--kit-sign-focus) center / 100% 100% no-repeat;
+}
+.btn--icon:focus-visible::after,
+:where([data-pad]) .btn--icon:focus::after { animation-name: kit-ring; }
+@keyframes kit-ring { to { opacity: 0.55; } }
+.btn--icon.btn--primary {
+  background-image: var(--kit-sign-crimson-idle);
+}
+.btn--icon.btn--primary::before { background-image: var(--kit-sign-crimson-lit); }
+.btn--icon.btn--primary:active { background-image: var(--kit-sign-crimson-down); }
+@media (forced-colors: active) {
+  .btn { border: 2px solid ButtonBorder; border-image: none; background: ButtonFace; color: ButtonText; }
+  .btn:focus { outline: 3px solid Highlight; }
+}
+
+/* ── Windows ──────────────────────────────────────────────────────────── */
+/* The slim frame: speech, notices, cards and small windows. */
+.frame {
+  border: calc(5 * var(--kc)) solid transparent;
+  border-image: var(--kit-slim) 16 / calc(16 * var(--kc)) / 0 round;
+  background: var(--kit-ground) 0 0 / calc(96 * var(--kc)) padding-box;
+  image-rendering: pixelated;
+}
+/* The great frame, for a window that takes the screen. */
+.frame--gold {
+  border-width: calc(13 * var(--kc));
+  border-image: var(--kit-panel) 34 / calc(34 * var(--kc)) / 0 round;
+}
+.kit-well {
+  border: calc(3 * var(--kc)) solid transparent;
+  border-image: var(--kit-well) 8 / calc(8 * var(--kc)) / 0 stretch;
+  background: #08070d99 padding-box;
+  image-rendering: pixelated;
+}
+/* A line under a heading, thinning away from a cut stone. */
+.kit-rule,
+.g-pause > .g-panel-title::after {
+  content: '';
+  display: block;
+  height: calc(9 * var(--kc));
+  background: var(--kit-rule) center / calc(241 * var(--kc)) 100% no-repeat;
+  image-rendering: pixelated;
+}
+/* Below 560px the great frame would eat the page: the slim one takes its place. */
+@container frame (max-width: 560px) or (max-height: 460px) {
+  .frame--gold {
+    border-width: calc(5 * var(--kc));
+    border-image: var(--kit-slim) 16 / calc(16 * var(--kc)) / 0 round;
+  }
+}
+
+/* ── Small labels ─────────────────────────────────────────────────────── */
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 600 var(--fs-label) / 1.2 var(--font-pixel);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #d9974f;
+}
+.kicker::before,
+.kicker::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  background: #c5382f;
+  -webkit-mask: var(--px-diamond) center / 100% 100% no-repeat;
+  mask: var(--px-diamond) center / 100% 100% no-repeat;
+}
+/* Smallest phones: long chapter names wrap, and a trailing diamond would be
+   stranded at the far edge, so the label keeps only its leading one. */
+@container frame (max-width: 374px) {
+  .kicker {
+    letter-spacing: 0.06em;
+    text-wrap: balance;
+  }
+  .kicker::after {
+    display: none;
+  }
+}
+/* A key, or a button of the pad, as it looks under the finger. */
+.kit-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: calc(14 * var(--kc));
+  height: calc(16 * var(--kc));
+  padding: 0 calc(4 * var(--kc)) calc(3 * var(--kc));
+  border: 0 solid transparent;
+  border-image: var(--kit-keycap) 5 5 7 fill / calc(5 * var(--kc)) calc(5 * var(--kc)) calc(7 * var(--kc)) / 0 stretch;
+  image-rendering: pixelated;
+  color: #2a1a1c;
+  font: 700 var(--fs-key) / 1 var(--font-pixel);
+  letter-spacing: 0;
+  text-shadow: none;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/* ── Scrollbars ───────────────────────────────────────────────────────── */
+.kit-scroll::-webkit-scrollbar { width: calc(7 * var(--kc)); height: calc(7 * var(--kc)); }
+.kit-scroll::-webkit-scrollbar-track { background: linear-gradient(90deg, transparent calc(50% - var(--kc)), #07060c 0 calc(50%), #2c1e26 0 calc(50% + var(--kc)), transparent 0); }
+.kit-scroll::-webkit-scrollbar-thumb {
+  min-height: calc(28 * var(--kc));
+  border: 0 solid transparent;
+  border-image: var(--kit-thumb) 7 0 fill / calc(7 * var(--kc)) 0 / 0 stretch;
+}
+.kit-scroll::-webkit-scrollbar-thumb:hover { border-image-source: var(--kit-thumb-lit); }
+.kit-scroll::-webkit-scrollbar-corner { background: transparent; }
+@supports not selector(::-webkit-scrollbar) {
+  .kit-scroll { scrollbar-color: #a96632 #0b0911; }
+}
+
+/* ── The hand on the page ─────────────────────────────────────────────── */
+@media (hover: hover) and (pointer: fine) {
+  :where(.game-frame) { cursor: var(--kit-pointer) 1 1, default; }
+  :where(.game-frame) :is(button, a, summary, label, [role='button'], input[type='range']):not(:disabled, [aria-disabled='true']) { cursor: var(--kit-pointer-lit) 1 1, pointer; }
+}
+
+/* ── Toasts ───────────────────────────────────────────────────────────── */
+.toasts {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: var(--z-toast);
+  display: grid;
+  gap: 8px;
+  pointer-events: none;
+  width: min(360px, calc(100% - 24px));
+}
+.toast {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 14px;
+  align-items: center;
+  padding: 6px 10px 8px;
+  animation: toast-in 320ms var(--ease-out) both;
+}
+.toast.is-leaving {
+  animation: toast-out 260ms ease-in both;
+}
+.toast .g-sign {
+  grid-row: span 2;
+  zoom: var(--kz);
+}
+.toast b {
+  font: 600 var(--fs-label) / 1 var(--font-pixel);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: #d9974f;
+}
+.toast span {
+  font: 400 var(--fs-btn) / 1.15 var(--font-display);
+  color: #f3e5cb;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
