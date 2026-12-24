@@ -47,7 +47,7 @@ habits: [../CODING_STANDARDS.md](../CODING_STANDARDS.md#performance-habits-imple
   Measured again on 2026-12-15, after T-085 to T-111: `public/art` holds 46 PNGs, 950,140 bytes in all. The four baked
   effect sheets in `src/game/world/` add 1,413,118 bytes.
   Measured again on 2026-12-23, after the carved world (T-170): `public/art` is 2,748 KiB (1,177 KiB before), 1,502 KiB
-  of it the six `scenery-*.png` sheets; after its second pass (T-171) 3,823 KiB, 2,351 KiB of it fourteen sheets; after the characters (T-172) 5,190 KiB, and after their second pass (T-173) 5,609 KiB. What it costs per frame, before and after, is in
+  of it the six `scenery-*.png` sheets; after its second pass (T-171) 3,823 KiB, 2,351 KiB of it fourteen sheets; after the characters (T-172) 5,190 KiB, and after their second pass (T-173) 5,609 KiB. The interface (T-174, T-175) brings it to 5,957 KiB with its icons, and adds 44 KB of small pictures and a 4 KB typeface to the bundle. What it costs per frame, before and after, is in
   [the feature doc](../features/T-170-carved-world.md#4-verification).
 
 - **The Undercroft, a probe** (2026-12-12, T-059): measured once by a script on the development PC with the CPU
