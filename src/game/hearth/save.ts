@@ -5,12 +5,13 @@
  */
 import { HAPPENINGS } from './data/happenings.ts';
 import { HEARTH, MODES, PLAYER } from './data/balance.ts';
+import { GOALS } from './data/goals.ts';
 import { ITEMS } from './data/items.ts';
 import { OBJECTS, objOf } from './data/objects.ts';
 import { SIZE } from './data/lands.ts';
 import { TILES, WALLS } from './data/tiles.ts';
 import { mendBag } from './rules/bag.ts';
-import { SAVE_VERSION, WORN, freshRealm, type Realm, type Tame } from './state.ts';
+import { LATELY, SAVE_VERSION, WORN, freshRealm, type Realm, type Tame } from './state.ts';
 import type { Card, Pack } from './store.ts';
 import { World, type Placed, type Slot } from './world.ts';
 
@@ -114,6 +115,8 @@ export function unpack(a: Uint8Array): { w: World; s: Realm } {
   return { w, s: mendRealm(obj(head.state), w) };
 }
 /** Reads a state field by field into a fresh one, so that an older save gains what is new and a bent one is straightened. */
+/** Goals that came with the main line (T-177). */
+const AFTERWARDS = new Set(['wood', 'sleep', 'level3', 'level6', 'level7', 'level8']);
 export function mendRealm(raw: Record<string, unknown>, w: World): Realm {
   const mode = typeof raw.mode === 'string' && raw.mode in MODES ? (raw.mode as Realm['mode']) : 'steady';
   const id = typeof raw.id === 'string' && /^[\w-]{4,40}$/.test(raw.id) ? raw.id : `w${Math.floor(num(raw.seed, 1)).toString(36)}x`;
@@ -149,6 +152,12 @@ export function mendRealm(raw: Record<string, unknown>, w: World): Realm {
   s.hearth.gives = typeof h.gives === 'string' ? (h.gives as Realm['hearth']['gives']) : null;
   s.hearth.force = num(h.force, 0, 0, 6);
   s.hearth.offered = num(h.offered, 0, 0);
+  s.hearth.given = Object.fromEntries(Object.entries(obj(h.given)).filter(([k]) => ITEMS.has(k)).map(([k, v]) => [k, Math.floor(num(v, 0, 0, 9999))]));
+  // A world from before the fire was fed bit by bit keeps the light it had, and everything it had open.
+  s.path = raw.path === 1 ? 1 : 0;
+  s.guide = typeof raw.guide === 'boolean' ? raw.guide : s.path === 1;
+  s.hearth.least = num(h.least, s.path ? 0 : 24, 0, 200);
+  s.lately = (Array.isArray(raw.lately) ? raw.lately : []).filter((q): q is [number, string, string] => Array.isArray(q) && Number.isFinite(q[0]) && ITEMS.has(q[1]) && typeof q[2] === 'string').slice(-LATELY);
   for (const [k, v] of Object.entries(obj(raw.folk))) { const f = obj(v); s.folk[k] = { back: Math.floor(num(f.back, 0, 0, 3)), sold: Math.floor(num(f.sold, 0, 0, 3)), home: f.home === true, bed: Math.floor(num(f.bed, 0, 0)), met: f.met === true, talk: Math.floor(num(f.talk, 0, 0)) }; }
   const st = obj(raw.stall);
   s.stall = { open: st.open === true, wants: strings(st.wants, 5), glut: typeof st.glut === 'string' ? st.glut : '', sold: num(st.sold, 0, 0), took: num(st.took, 0, 0), best: num(st.best, 0, 0), log: (Array.isArray(st.log) ? st.log : []).filter((q): q is [string, number] => Array.isArray(q) && ITEMS.has(q[0]) && Number.isFinite(q[1])).slice(-60), hints: Object.fromEntries(Object.entries(obj(st.hints)).filter(([k]) => ITEMS.has(k)).map(([k, v]) => [k, num(v, 0, 0)])), asks: Object.fromEntries(Object.entries(obj(st.asks)).filter(([k, v]) => ITEMS.has(k) && Number(v) >= 1).map(([k, v]) => [k, Math.floor(num(v, 1, 1, 1e7))])), keep: st.keep === true, name: num(st.name, Math.min(60, num(obj(raw.tally).sold, 0, 0) / 2), 0, 1e6) };
@@ -171,6 +180,8 @@ export function mendRealm(raw: Record<string, unknown>, w: World): Realm {
   s.keepers = strings(raw.keepers, 12);
   s.done = strings(raw.done);
   s.told = strings(raw.told);
+  // Goals that did not exist when an older world was made and are long behind it: ticked off without a word or a present.
+  if (!s.path) for (const g of GOALS) if (!s.done.includes(`goal:${g.id}`) && !['level4', 'level5'].includes(g.id) && AFTERWARDS.has(g.id) && g.done(s)) s.done.push(`goal:${g.id}`);
   s.favourites = strings(raw.favourites).filter((q) => ITEMS.has(q));
   s.wish = [...new Set(strings(raw.wish).filter((q) => ITEMS.has(q)))].slice(0, 3);
   s.sites = num(raw.sites, 0, 0);
