@@ -11,7 +11,8 @@ import { known, make } from '../src/game/hearth/rules/craft.ts';
 import { isTide, offer, offering, tideSize, tideWaves } from '../src/game/hearth/rules/day.ts';
 import { readNets, run, type LineAir } from '../src/game/hearth/rules/lines.ts';
 import { bedFor, powers, readRoom } from '../src/game/hearth/rules/rooms.ts';
-import { choose, fairPrice, giveBack, keepsakesOf, moodOf, sell, shown, type Buyer } from '../src/game/hearth/rules/trade.ts';
+import { choose, fairPrice, giveBack, keepsakesOf, moodOf, sell, shown, wantsIt, type Buyer } from '../src/game/hearth/rules/trade.ts';
+import { WANTS } from '../src/game/hearth/data/people.ts';
 import { freshRealm } from '../src/game/hearth/state.ts';
 import { World, type Slot } from '../src/game/hearth/world.ts';
 
@@ -65,15 +66,17 @@ test('a closed room is known by what is in it, and an open one says what it lack
   w.set(15, FLOOR - 6, 0);
   assert.equal(typeof readRoom(w, 14, FLOOR - 1), 'string');
 });
-test('a neighbour takes a free bed only in a room it would like', () => {
+test('the first neighbour is glad of any bed; whoever comes later takes one only in a room it would like', () => {
   const w = field();
   hut(w, 10, 12);
   const bed = w.put('timber-bed', 12, FLOOR - objOf('timber-bed').h);
   w.put('timber-lantern', 15, FLOOR - 5);
   const read = () => [readRoom(w, 14, FLOOR - 1) as Exclude<ReturnType<typeof readRoom>, string>];
-  assert.equal(bedFor(w, read(), {}, 'brew'), 0);
-  w.put('alembic', 17, FLOOR - objOf('alembic').h);
+  const other = { halla: { back: 2, sold: 0, home: true, bed: 99999, met: true, talk: 0 } };
   assert.equal(bedFor(w, read(), {}, 'brew'), bed.id);
+  assert.equal(bedFor(w, read(), other, 'brew'), 0);
+  w.put('alembic', 17, FLOOR - objOf('alembic').h);
+  assert.equal(bedFor(w, read(), other, 'brew'), bed.id);
   assert.equal(bedFor(w, read(), { halla: { back: 2, sold: 0, home: true, bed: bed.id, met: true, talk: 0 } }, 'brew'), 0);
 });
 test('a bag takes what it has room for and gives the rest back', () => {
@@ -121,6 +124,21 @@ test('a brass line carries ore from one chest to the furnace and bars into a che
   for (let i = 0; i < 60; i++) run(w, s, n!, 0.5, { ...air, wind: 0 });
   assert.equal(count(from.bag!, 'copper-raw'), 4, 'without wind it stands still');
 });
+test('in a new world nothing is out of favour before the first sales', () => {
+  const s = realm();
+  const it = itemOf('honeyberry');
+  s.stall.wants = []; s.stall.glut = WANTS.find((w) => wantsIt(it, w.id))!.id;
+  s.path = 0;
+  const low = fairPrice(s, it, {});
+  assert.ok(low < it.worth);
+  s.path = 1; s.tally.sold = 0;
+  assert.equal(fairPrice(s, it, {}), it.worth);
+  const b: Buyer = { who: null, purse: 99, want: 'warmth', left: 1, seen: [] };
+  const shelf = { id: 1, k: 'shelf-plain', c: 0, r: 0, bag: [{ id: 'honeyberry', n: 3 }] } as never;
+  assert.ok(choose(s, b, [{ shelf, slot: 0, it, price: it.worth, fine: 0 } as never], {})!.buys);
+  s.tally.sold = 20;
+  assert.equal(fairPrice(s, it, {}), low);
+});
 test('a fair price sells, a mad one does not, and a glut lowers it', () => {
   const w = field();
   const s = realm();
@@ -157,6 +175,19 @@ test('the fire leans the way it is fed', () => {
 test('the first Tide gives a week’s grace', () => {
   const s = realm();
   for (s.day = 1; s.day < 6; s.day++) { s.tide.next = s.day; assert.ok(!isTide(s) || s.day >= 5, `day ${s.day}`); }
+});
+
+test('in a new world the first Tide comes with half its number, and only the first', () => {
+  const s = realm(), old = realm();
+  s.path = 1; old.path = 0;
+  s.day = old.day = 5;
+  const size = (q: typeof s) => [1, 2, 3].map((n) => tideSize(q, n, 1)).reduce((a, b) => a + b, 0);
+  const lesson = size(s), full = size(old);
+  assert.ok(lesson <= Math.ceil(full * 0.65), `${lesson} of ${full}`);
+  s.tide.beaten = 1;
+  assert.equal(size(s), full, 'the second comes as it always did');
+  s.tide.beaten = 0; s.day = old.day = 14;
+  assert.equal(size(s), size(old), 'and whoever puts it off for a fortnight has had time enough');
 });
 
 test('once the land is whole the Tides are Long Nights: more waves, and more in each', () => {
