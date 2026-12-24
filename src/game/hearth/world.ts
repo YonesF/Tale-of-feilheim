@@ -114,6 +114,9 @@ export class World {
   put(k: string, c: number, r: number, more: Partial<Omit<Placed, 'id' | 'k' | 'c' | 'r'>> = {}, id?: number): Placed {
     const n = id ?? this.free();
     const t: Placed = { id: n, k, c, r, flip: false, ...more };
+    // Whatever has room inside has it from the start, whoever set it there: a window that opens on nothing breaks.
+    const { slots } = objOf(k);
+    if (slots && !t.bag) t.bag = Array.from({ length: slots }, () => null);
     this.things.set(n, t);
     this.mark(t, n);
     this.onThing?.(t, false);
