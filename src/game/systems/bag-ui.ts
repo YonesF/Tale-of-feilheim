@@ -16,21 +16,22 @@ import type { Drop, Hand } from './hand.ts';
 type FrameKey = keyof typeof DIG_ART.frames;
 const frame = (key: string) => DIG_ART.frames[key as FrameKey] as readonly [number, number, number, number] | undefined;
 
-/** An item's cell in the icon sheet (T-065): its place in the catalogue, 32 to a row. */
+/** An item's cell in the sheet of icons a tile wide, for what lies or stands in the world (T-065, T-175). */
 export function iconFrame(id: ItemId): readonly [number, number, number, number] | undefined {
   const i = ICON_INDEX.get(id);
   if (i === undefined) return undefined;
-  const s = ITEM_ICONS.cell;
+  const s = ITEM_ICONS.world.cell;
   return [(i % ITEM_ICONS.cols) * s, Math.floor(i / ITEM_ICONS.cols) * s, s, s];
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-/** An item's icon as a styled element, scaled from the item sheet. */
-export function iconStyle(id: ItemId, scale: number): string {
-  const f = iconFrame(id);
-  if (!f) return '';
-  return `width:${f[2] * scale}px;height:${f[3] * scale}px;background-image:url("${ITEM_ICONS.url}");background-position:${-f[0] * scale}px ${-f[1] * scale}px;background-size:${ITEM_ICONS.w * scale}px auto`;
+/** An item's icon as a styled element: 24 cells wide from the sheet for slots, or 48 from the large one. */
+export function iconStyle(id: ItemId, large = false): string {
+  const i = ICON_INDEX.get(id);
+  if (i === undefined) return '';
+  const { url, w, cell } = large ? ITEM_ICONS.large : ITEM_ICONS, s = cell * 2;
+  return `width:${s}px;height:${s}px;background-image:url("${url}");background-position:${-(i % ITEM_ICONS.cols) * s}px ${-Math.floor(i / ITEM_ICONS.cols) * s}px;background-size:${w * 2}px auto`;
 }
 
 export class Hotbar {
@@ -68,7 +69,7 @@ export class Hotbar {
       const label = id ? `${ITEMS[id].name}${ITEMS[id].stack > 1 ? `, ${bag.count(id)}` : ''}` : 'Empty';
       s.setAttribute('aria-label', `Slot ${i + 1}: ${label}`);
       s.innerHTML = `<span class="g-slot-key" aria-hidden="true">${keyNames('hotbar')[i]}</span>${
-        id ? `<i class="g-slot-icon" aria-hidden="true" style='${iconStyle(id, 2)}'></i>${ITEMS[id].stack > 1 ? `<b>${bag.count(id)}</b>` : ''}` : ''
+        id ? `<i class="g-slot-icon" aria-hidden="true" style='${iconStyle(id)}'></i>${ITEMS[id].stack > 1 ? `<b>${bag.count(id)}</b>` : ''}` : ''
       }`;
     });
   }
@@ -141,7 +142,7 @@ export function renderBag(bag: Bag, note = '', near: ReadonlySet<CraftAt> = new 
       const cls = `g-islot${i === bag.selected ? ' is-hand' : ''}${id && view.picked === id ? ' is-picked' : view.picked ? ' is-target' : ''}`;
       const label = `Hotbar slot ${i + 1}: ${id ? ITEMS[id].name : 'empty'}${i === bag.selected ? ', in hand' : ''}`;
       return `<button type="button" class="${cls}" data-hslot="${i}" aria-label="${esc(label)}"${id ? ` data-id="${esc(id)}" data-info="${info(id)}"` : ''}><span class="g-islot-key" aria-hidden="true">${keyNames('hotbar')[i]}</span>${
-        id ? `<i class="g-slot-icon" aria-hidden="true" style='${iconStyle(id, 2)}'></i>${ITEMS[id].stack > 1 ? `<b>${bag.count(id)}</b>` : ''}` : ''
+        id ? `<i class="g-slot-icon" aria-hidden="true" style='${iconStyle(id)}'></i>${ITEMS[id].stack > 1 ? `<b>${bag.count(id)}</b>` : ''}` : ''
       }</button>`;
     })
     .join('');
@@ -157,10 +158,7 @@ export function renderBag(bag: Bag, note = '', near: ReadonlySet<CraftAt> = new 
     const [id, n] = e;
     const cls = `g-islot${view.picked === id ? ' is-picked' : ''}`;
     const label = `${ITEMS[id].name}${ITEMS[id].stack > 1 ? `, ${n}` : ''}`;
-    return `<button type="button" class="${cls}" data-item="${esc(id)}" data-id="${esc(id)}" data-info="${info(id)}" aria-label="${esc(label)}" aria-pressed="${view.picked === id}"><i class="g-slot-icon" aria-hidden="true" style='${iconStyle(
-      id,
-      2,
-    )}'></i>${ITEMS[id].stack > 1 ? `<b>${n}</b>` : ''}</button>`;
+    return `<button type="button" class="${cls}" data-item="${esc(id)}" data-id="${esc(id)}" data-info="${info(id)}" aria-label="${esc(label)}" aria-pressed="${view.picked === id}"><i class="g-slot-icon" aria-hidden="true" style='${iconStyle(id)}'></i>${ITEMS[id].stack > 1 ? `<b>${n}</b>` : ''}</button>`;
   }).join('');
 
   const tab = GROUPS.find((g) => g.at === view.tab) ?? GROUPS[0];
@@ -172,7 +170,7 @@ export function renderBag(bag: Bag, note = '', near: ReadonlySet<CraftAt> = new 
     const ready = open && ALL_RECIPES.some((r) => r.at === g.at && bag.canCraft(r));
     return `<button type="button" role="tab" class="g-itab${g.at === tab.at ? ' is-on' : ''}${open ? '' : ' is-far'}" data-tab="${g.at}" aria-selected="${
       g.at === tab.at
-    }" aria-label="${g.title}${open ? '' : ', none near'}"><i class="g-slot-icon" aria-hidden="true" style='${iconStyle(g.icon, 2)}'></i><span>${g.title}</span>${
+    }" aria-label="${g.title}${open ? '' : ', none near'}"><i class="g-slot-icon" aria-hidden="true" style='${iconStyle(g.icon)}'></i><span>${g.title}</span>${
       ready ? '<em class="g-itab-dot" aria-hidden="true"></em>' : ''
     }</button>`;
   }).join('');
@@ -180,9 +178,9 @@ export function renderBag(bag: Bag, note = '', near: ReadonlySet<CraftAt> = new 
     .map((r) => {
       const can = here && bag.canCraft(r);
       const cls = `g-islot g-irecipe${can ? ' is-can' : ' is-cannot'}${chosen?.id === r.id ? ' is-picked' : ''}`;
-      return `<button type="button" class="${cls}" data-recipe="${esc(r.id)}" data-info="${info(r.makes)}" aria-label="${esc(
+      return `<button type="button" class="${cls}" data-recipe="${esc(r.id)}" data-look="${esc(r.makes)}" data-info="${info(r.makes)}" aria-label="${esc(
         `${ITEMS[r.makes].name}${r.count > 1 ? ` × ${r.count}` : ''}${can ? ', can make' : ''}`,
-      )}" aria-pressed="${chosen?.id === r.id}"><i class="g-slot-icon" aria-hidden="true" style='${iconStyle(r.makes, 2)}'></i>${r.count > 1 ? `<b>${r.count}</b>` : ''}</button>`;
+      )}" aria-pressed="${chosen?.id === r.id}"><i class="g-slot-icon" aria-hidden="true" style='${iconStyle(r.makes)}'></i>${r.count > 1 ? `<b>${r.count}</b>` : ''}</button>`;
     })
     .join('');
   let detail = '<p class="g-irec-none">Nothing to make here yet.</p>';
@@ -192,12 +190,12 @@ export function renderBag(bag: Bag, note = '', near: ReadonlySet<CraftAt> = new 
       .map(([id, n]) => {
         const have = bag.count(id as ItemId);
         const ok = have >= (n ?? 0);
-        return `<li class="${ok ? 'is-ok' : 'is-short'}"><i class="g-slot-icon" aria-hidden="true" style='${iconStyle(id as ItemId, 2)}'></i><span>${esc(
+        return `<li class="${ok ? 'is-ok' : 'is-short'}"><i class="g-slot-icon" aria-hidden="true" style='${iconStyle(id as ItemId)}'></i><span>${esc(
           plural(ITEMS[id as ItemId].name, n ?? 0),
         )}</span><b>${have}/${n}</b></li>`;
       })
       .join('');
-    detail = `<div class="g-irec-head"><span class="g-islot g-islot--big" aria-hidden="true"><i class="g-slot-icon" style='${iconStyle(chosen.makes, 3)}'></i></span><div><h3>${esc(
+    detail = `<div class="g-irec-head"><span class="g-islot g-islot--big" aria-hidden="true"><i class="g-slot-icon" style='${iconStyle(chosen.makes, true)}'></i></span><div><h3>${esc(
       ITEMS[chosen.makes].name,
     )}${chosen.count > 1 ? ` × ${chosen.count}` : ''}</h3><p>${esc(ITEMS[chosen.makes].note)}</p></div></div>
       <ul class="g-irec-needs" aria-label="Needs">${needs}</ul>
@@ -209,7 +207,7 @@ export function renderBag(bag: Bag, note = '', near: ReadonlySet<CraftAt> = new 
   const inspecting = view.picked ?? bag.held;
   const hint = view.picked ? 'Choose a hotbar slot, or use the bin to discard one.'
     : inspecting ? esc(ITEMS[inspecting].note) : 'Select an item and a slot, or point at an item and press its hotbar key.';
-  const heldIcon = bag.held ? `<i class="g-slot-icon" aria-hidden="true" style='${iconStyle(bag.held, 2)}'></i>` : '';
+  const heldIcon = bag.held ? `<i class="g-slot-icon" aria-hidden="true" style='${iconStyle(bag.held)}'></i>` : '';
   return `<div class="g-inv" data-bag data-nav="menu">
     <h2 class="sr-only" id="g-panel-h">Bag and crafting</h2>
     <nav class="g-pack-jumps" aria-label="Inventory sections">
@@ -223,11 +221,11 @@ export function renderBag(bag: Bag, note = '', near: ReadonlySet<CraftAt> = new 
       <h3 class="g-inv-title" id="g-inv-h">Inventory <span>${carried.length} kinds${hero ? ' · ' + hero.souls + ' souls' : ''}</span></h3>
       <div class="g-pack-store">
         <div class="g-inv-hot" role="group" aria-label="Hotbar">${hot}
-          <button type="button" class="g-islot g-bin${view.confirm ? ' is-armed' : ''}" data-bin aria-label="${bin}" title="${bin}" data-info="${bin}|${restoring ? 'Restore the last item you discarded.' : 'Discarding requires confirmation.'}"${!view.picked && !restoring ? ' disabled' : ''}>${mark(restoring ? 7 : 6)}</button>
+          <button type="button" class="g-islot g-bin${view.confirm ? ' is-armed' : ''}" data-bin aria-label="${bin}" title="${bin}" data-info="${bin}|${restoring ? 'Restore the last item you discarded.' : 'Discarding requires confirmation.'}"${!view.picked && !restoring ? ' disabled' : ''}>${mark(restoring ? 'undo' : 'bin')}</button>
         </div>
         <div class="g-inv-grid" role="group" aria-label="Carried" style="--cols:${INV_COLS}">${grid}</div>
       </div>
-      <div class="g-inv-info" data-info-box aria-live="polite"><strong data-info-name>${inspecting ? esc(ITEMS[inspecting].name) : 'Your bag'}</strong><span data-info-note>${hint}</span><p class="g-inv-note" data-bag-note role="status">${esc(note)}</p></div>
+      <div class="g-inv-info" data-info-box aria-live="polite"><span class="g-inv-look" data-info-icon aria-hidden="true">${inspecting ? `<i class="g-slot-icon" style='${iconStyle(inspecting, true)}'></i>` : ''}</span><strong data-info-name>${inspecting ? esc(ITEMS[inspecting].name) : 'Your bag'}</strong><span data-info-note>${hint}</span><p class="g-inv-note" data-bag-note role="status">${esc(note)}</p></div>
     </section>
     <section class="g-inv-side g-inv-craft" aria-labelledby="g-craft-h">
       <h3 class="g-inv-title" id="g-craft-h">Crafting <span>${here ? '' : 'none near'}</span></h3>
@@ -243,6 +241,8 @@ export function renderBag(bag: Bag, note = '', near: ReadonlySet<CraftAt> = new 
  * puts the item under the pointer into that hotbar slot.
  */
 export function wireBag(root: HTMLElement, hold: (id: ItemId, slot: number) => void): void {
+  // The large pictures are on their way before the pointer asks for one.
+  new Image().src = ITEM_ICONS.large.url;
   root.querySelectorAll<HTMLButtonElement>('[data-jump]').forEach(button => {
     button.addEventListener('click', () => {
       const section = root.querySelector<HTMLElement>('.' + button.dataset.jump);
@@ -252,10 +252,22 @@ export function wireBag(root: HTMLElement, hold: (id: ItemId, slot: number) => v
   });
   const name = root.querySelector<HTMLElement>('[data-info-name]');
   const note = root.querySelector<HTMLElement>('[data-info-note]');
+  const look = root.querySelector<HTMLElement>('[data-info-icon]');
   const rest = [name?.textContent ?? '', note?.textContent ?? ''];
+  const restIcon = look?.firstElementChild ?? null;
   let over: ItemId | null = null;
+  let shown: HTMLElement | null = null;
   const show = (el: HTMLElement | null) => {
-    const info = el?.closest<HTMLElement>('[data-info]')?.dataset.info;
+    const at = el?.closest<HTMLElement>('[data-info]') ?? null;
+    if (at !== shown) {
+      // The thing itself, larger, over its name (T-174).
+      const icon = (at ? at.querySelector('.g-slot-icon, .g-sign, .g-armor-icon') : restIcon)?.cloneNode() as HTMLElement | undefined;
+      const id = at?.dataset.id ?? at?.dataset.look;
+      if (icon && id && ICON_INDEX.has(id)) icon.style.cssText = iconStyle(id, true);
+      look?.replaceChildren(...(icon ? [icon] : []));
+      shown = at;
+    }
+    const info = at?.dataset.info;
     over = el?.closest<HTMLElement>('[data-id]')?.dataset.id ?? null;
     const [n, t] = info ? info.split('|') : rest;
     if (name) name.textContent = n;
