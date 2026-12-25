@@ -17,7 +17,7 @@ export function armorSlots(a: Armor, selected?: Slot): string {
   return `<div class="g-armor-slots">${SLOTS.map((slot,i) => {
     const p = piece(a.equipped[slot]);
     return `<button type="button" data-gear="slot-${slot}" data-empty="${!p}" aria-pressed="${selected===slot}"
-      title="${p ? armorName(p) : 'Empty ' + slot}" style="--gem:${p ? GEMS[p.suit.tier] : '#ab774d'}">
+      title="${p ? armorName(p) : 'Empty ' + slot}" data-info="${p ? armorName(p) + '|Open it to change this piece or take it off.' : 'Empty ' + slot + '|Open it to choose a piece.'}" style="--gem:${p ? GEMS[p.suit.tier] : '#ab774d'}">
       ${p ? icon(p) : icon(PIECES[i])}<span>${slotName(slot)}</span></button>`;
   }).join('')}</div>`;
 }
