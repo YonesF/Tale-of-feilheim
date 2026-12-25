@@ -108,6 +108,15 @@ export function run(w: World, s: Realm, n: Net, dt: number, air: LineAir): void 
     for (let guard = 0; Number(d.t) >= m.every && guard < 60; guard++) { d.t = Number(d.t) - m.every; if (!ready(w, n, t, m)) { d.t = 0; break; } work(w, s, n, t, m, air); }
   }
 }
+/** What a net gives and is asked for, read off its machines, for a game that only looks on (T-180). */
+export function gauge(n: Net, air: Pick<LineAir, 'wind' | 'bonus' | 'less'>): void {
+  let made = 0;
+  let asked = 0;
+  for (const t of n.machines) { const m = objOf(t.k).machine!; if (m.turn > 0 && t.d?.on) made += m.turn * (m.kind === 'wind' ? air.wind : 1); else if (m.turn < 0 && t.d?.want) asked += Math.max(1, -m.turn - air.less); }
+  n.made = made * (1 + air.bonus);
+  n.asked = asked;
+  n.share = asked > 0 ? Math.min(1, n.made / asked) : 0;
+}
 const ORES_IN = ['copper', 'iron', 'silver', 'ember', 'gilded', 'gatesteel', 'star'] as const;
 const MILL: ReadonlyArray<readonly [string, number, string, number]> = [['emberwheat', 2, 'flour', 1], ['bone', 1, 'bonemeal', 3], ['cindercorn', 2, 'flour', 1]];
 function ready(w: World, n: Net, t: Placed, m: MachineDef): boolean {
