@@ -1,83 +1,17 @@
 /**
- * The online test with four real games (T-143): four headless browsers make a wanderer each, one opens a world, three
- * join with its code over WebRTC, and they share foes, hits, an ordeal, digging, a dungeon and a farewell.
+ * Playing together with four real games (T-143, T-180): four headless browsers make a wanderer each, one opens a world, three
+ * join with its code over WebRTC, and they share foes, hits, an ordeal, a dungeon and a farewell.
  *
  *   npm run online-smoke                 # its own introduction server, nothing leaves this computer
  *   npm run online-smoke -- --real       # through the public servers the game uses
  *   npm run online-smoke -- --shots DIR  # keeps a picture of each game
  */
-import { createHash } from 'node:crypto';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo, Socket } from 'node:net';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { sleep, withBrowserSession, type BrowserSession } from './lib/cdp.ts';
+import { sleep, type BrowserSession } from './lib/cdp.ts';
+import { address, finish, must, ok, picture, together } from './lib/online.ts';
 import { BOUTS } from '../src/game/data/colosseum.ts';
 
-const real = process.argv.includes('--real');
-const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
 const N = 4;
 const NAMES = ['Yrsa', 'Håkon the Grey', 'Sól', 'Bran'];
-
-/** An MQTT broker, as far as the game uses one: whoever listens at a topic gets what is posted to it. */
-function introducer(): Promise<Server> {
-  const here = new Map<string, Set<Socket>>();
-  const say = (s: Socket, body: Buffer) =>
-    s.write(Buffer.concat([body.length < 126 ? Buffer.from([0x82, body.length]) : Buffer.from([0x82, 126, body.length >> 8, body.length & 255]), body]));
-  const server = createServer();
-  server.on('upgrade', (req, socket: Socket) => {
-    const key = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
-    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Protocol: mqtt\r\nSec-WebSocket-Accept: ${key}\r\n\r\n`);
-    let held: Buffer = Buffer.alloc(0);
-    socket.on('data', (chunk: Buffer) => {
-      held = Buffer.concat([held, chunk]);
-      for (;;) {
-        if (held.length < 6) return;
-        let n = held[1]! & 127;
-        let at = 2;
-        if (n === 126) {
-          n = held.readUInt16BE(2);
-          at = 4;
-        }
-        if (held.length < at + 4 + n) return;
-        const mask = held.subarray(at, at + 4);
-        const p = Buffer.from(held.subarray(at + 4, at + 4 + n)).map((b, i) => b ^ mask[i & 3]!);
-        const op = held[0]! & 15;
-        held = held.subarray(at + 4 + n);
-        if (op === 8) return void socket.end();
-        let body = 1;
-        while (p[body]! & 128) body++;
-        body++;
-        const topic = (o: number) => Buffer.from(p.subarray(o + 2, o + 2 + ((p[o]! << 8) | p[o + 1]!))).toString();
-        if (p[0]! >> 4 === 1) say(socket, Buffer.from([0x20, 2, 0, 0]));
-        else if (p[0]! >> 4 === 8) {
-          const t = topic(body + 2);
-          here.set(t, (here.get(t) ?? new Set()).add(socket));
-          say(socket, Buffer.from([0x90, 3, 0, 1, 0]));
-        } else if (p[0]! >> 4 === 3) for (const s of here.get(topic(body)) ?? []) say(s, Buffer.from(p));
-      }
-    });
-    const gone = () => here.forEach((set) => set.delete(socket));
-    socket.on('close', gone);
-    socket.on('error', gone);
-  });
-  return new Promise((done) => server.listen(0, '127.0.0.1', () => done(server)));
-}
-
-const server = real ? null : await introducer();
-const address = server ? `?introducer=ws://127.0.0.1:${(server.address() as AddressInfo).port}` : '';
-
-/** Runs `fn` with `n` browsers open at once. */
-async function together(n: number, fn: (s: BrowserSession[]) => Promise<void>, open: BrowserSession[] = []): Promise<void> {
-  if (open.length === n) return fn(open);
-  return withBrowserSession(`feil-online-${open.length}-`, (s) => together(n, fn, [...open, s]));
-}
-
-let step = 0;
-const ok = (what: string) => console.log(`  [${++step}] ok  ${what}`);
-function must(cond: unknown, what: string): asserts cond {
-  if (!cond) throw new Error(what);
-}
 
 await together(N, async (games) => {
   const [host, ...guests] = games;
@@ -147,10 +81,7 @@ await together(N, async (games) => {
   must(where.every(([x]) => Math.abs(x - where[0][0]) < 40), `the hound stands at ${JSON.stringify(where)}`);
   await all(`g.cam.x = g.player.x - g.r.w / 2; g.player.x += [0, 34, -30, 62][g.together.room.slot];`);
   await sleep(1500);
-  if (shots) for (const [i, s] of games.entries()) {
-    const { data } = (await s.cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
-    writeFileSync(join(shots, `road-${i}.png`), Buffer.from(data, 'base64'));
-  }
+  for (const [i, s] of games.entries()) await picture(s, `road-${i}`);
   const souls = await all<number>(`return g.save.character.souls`);
   await on(guests[2], `
     const f = g.foes.filter((f) => f.kind === 'hound').sort((a, b) => Math.abs(a.x - ${foe.x}) - Math.abs(b.x - ${foe.x}))[0];
@@ -172,17 +103,15 @@ await together(N, async (games) => {
   await sleep(1200);
   const t1 = await on<number>(host, `return g.time`);
   must(t1 > t0 + 0.2, `the world goes on under the host’s menu: ${t0} then ${t1}, loop ${await on(host, 'return g.loop.isRunning')}, hidden ${await on(host, 'return document.hidden')}, held ${await on(host, 'return g.feel.hitstop')}, frame ${await on(host, 'return JSON.stringify(g.perf)')}`);
-  if (shots) {
-    const { data } = (await host.cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
-    writeFileSync(join(shots, 'pause.png'), Buffer.from(data, 'base64'));
-  }
+  await picture(host, 'pause');
   await on(host, `g.ui.closePanel()`);
   ok('the pause menu shows the code, and the world goes on under it');
 
-  // Digging.
-  const dug = await on<[number, number]>(guests[0], `const c = Math.floor(g.player.x / 16) + 3; let r = 0; while (g.area.tiles[r][c] !== '#') r++; g.editTile(c, r, '.'); return [c, r];`);
-  for (const s of games) await until(s, `g.area.tiles[${dug[1]}][${dug[0]}] === '.' && g.grid.cells[${dug[1]} * g.area.cols + ${dug[0]}] === 0`, 'the hole is there for all');
-  ok('a tile dug by one is gone for all');
+  // Nobody digs here (D-148): even a message that says so changes no one's ground.
+  const [c, r] = await on<[number, number]>(guests[0], `const c = Math.floor(g.player.x / 16) + 3; let r = 0; while (g.area.tiles[r][c] !== '#') r++; g.together.room.send('tile', [g.area.id, c, r, '.']); return [c, r];`);
+  await sleep(600);
+  for (const s of games) must(await on<boolean>(s, `return g.area.tiles[${r}][${c}] === '#' && g.grid.cells[${r} * g.area.cols + ${c}] !== 0`), 'the ground is whole for all');
+  ok('the ground stays whole for all');
 
   // An ordeal a guest begins.
   await all(`const e = g.ents.find((e) => e.id?.startsWith('ordeal-')); g.player.x = e.x - 5; g.player.y = e.y - 24; g.combat.hp = g.maxHp;`);
@@ -205,20 +134,14 @@ await together(N, async (games) => {
   const far = `[...document.querySelectorAll('.wm-friend')].map((e) => Number(e.style.getPropertyValue('--fy')))`;
   await host.waitFor(`(() => { const x = ${far}; return Math.max(...x) - Math.min(...x) > 0.05; })()`, 'the one who went far stands apart on the map, which moves with them');
   await sleep(1500);
-  if (shots) {
-    const { data } = (await host.cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
-    writeFileSync(join(shots, 'map.png'), Buffer.from(data, 'base64'));
-  }
+  await picture(host, 'map');
   const level = await on<number>(host, `g.ui.closePanel(); g.enter('wilds', 'way-e'); return g.save.progress.xp.total;`);
   await until(host, `Math.abs(g.player.x - g.ents.find((e) => e.id === 'way-e').x) < 60 && g.fade.dir === 0`, 'the host travels to the stone');
   const after = await on<number[]>(host, `return [g.combat.hp, g.maxHp, g.save.progress.xp.total]`);
   must(after[0]! < after[1]! - 1, `travelling by stone heals nothing: ${after[0]} of ${after[1]}, XP ${level} then ${after[2]}`);
   await host.waitFor(`document.querySelectorAll('.g-mm-friend').length === 3 && document.querySelectorAll('.g-mm-friend.is-west').length === 2`, 'the compass points west to the two left behind');
   await sleep(1500);
-  if (shots) {
-    const { data } = (await host.cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
-    writeFileSync(join(shots, 'stone.png'), Buffer.from(data, 'base64'));
-  }
+  await picture(host, 'stone');
   ok('a waystone woken by one is awake for all, and friends show on the map and the compass');
 
   // The Colosseum (T-146), two together: the second strikes the gong, one falls and rises as the bout is won.
@@ -246,10 +169,7 @@ await together(N, async (games) => {
   // Each is dealt cards of their own (T-148); the next champion waits until both have chosen.
   for (const s of pair) await until(s, `g.boonStep === 'cards' && document.querySelectorAll('[data-boon]').length === 4`, 'both are dealt four cards', 20_000);
   await sleep(1600);
-  if (shots) {
-    const { data } = (await pair[1].cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
-    writeFileSync(join(shots, 'cards.png'), Buffer.from(data, 'base64'));
-  }
+  await picture(pair[1], 'cards');
   const choose = async (s: (typeof pair)[number], i: number) => {
     await on(s, `g.takeBoon(g.boonOffer[${i}])`);
     await until(s, `g.boonStep === 'tree' && g.points >= 1`, 'a skill point follows the card', 10_000);
@@ -271,10 +191,7 @@ await together(N, async (games) => {
   // His arts are told in one word, and fly in both games (T-151).
   for (const s of pair) await until(s, `g.foes.some((f) => f.kind === 'centipede' && f.arts.shots.length > 0)`, 'the boss’s arts in both games', 20_000);
   await sleep(4500);
-  if (shots) for (const [i, s] of pair.entries()) {
-    const { data } = (await s.cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
-    writeFileSync(join(shots, `colosseum-${i}.png`), Buffer.from(data, 'base64'));
-  }
+  for (const [i, s] of pair.entries()) await picture(s, `colosseum-${i}`);
   const heads = await Promise.all(pair.map((s) => on<number>(s, `return g.foes.find((f) => f.kind === 'centipede').x`)));
   must(Math.abs(heads[0]! - heads[1]!) < 90, `the king’s head at ${heads}`);
   for (const s of pair) await on(s, `delete g.combat.hurtPlayer; g.combat.inv = 0; g.combat.hp = 1; g.combat.hurtPlayer(3, g.player.x + 20)`);
@@ -293,21 +210,24 @@ await together(N, async (games) => {
   await until(guests[1], `g.together.others.get(${slot}).shot.area === 'cellar'`, 'the first is seen to go down');
   await on(guests[1], `g.goTo(${slot})`);
   await until(guests[1], `g.area.id === 'cellar' && !g.together.keeps && g.foes.length > 3`, 'the next one mirrors it');
-  await on(guests[0], `g.enter('crypt', 'entry')`);
-  await sleep(600);
-  must((await on<string>(guests[0], `return g.area.id`)) === 'cellar', 'the crypt is closed in the test');
   await on(guests[0], `g.exit()`);
   await until(guests[1], `g.together.keeps && g.foes.length > 3 && g.together.others.size === 2`, 'the one left there takes over');
   for (const s of [host, guests[2]]) await until(s, `g.together.others.size === 2`, 'the leaver is gone from the list');
   ok('a guest leaves a dungeon, and the one left takes over its foes');
 
-  const kept = await guests[0].cdp.evaluate<{ souls: number }>(`JSON.parse(localStorage.getItem('yf:adventure')).character`);
-  must(kept.souls === 0, `nothing was saved (souls ${kept.souls})`);
+  // What a guest earned is theirs; the road they walked was the host's (T-180).
+  const earned = await on<number>(guests[1], `return g.save.character.souls`);
   await on(host, `g.exit()`);
   for (const s of [guests[1], guests[2]]) await s.waitFor(`!document.querySelector('[data-title]').hidden`, 'back at the title when the host leaves');
-  ok('nothing was saved, and the host leaving brings everyone to the title');
-  for (const s of games) s.assertNoErrors('the online test');
+  const stored = (s: BrowserSession) => s.cdp.evaluate<{ souls: number; name: string; road: string[]; copy: boolean }>(`(() => {
+    const j = JSON.parse(localStorage.getItem('yf:adventure'));
+    return { souls: j.character.souls, name: j.character.look.name, road: Object.keys(j.progress.flags).filter((k) => j.progress.flags[k] && /^(way|road|delve)\\./.test(k)), copy: Boolean(localStorage.getItem('yf:adventure:backup:joined')) };
+  })()`);
+  const home = await stored(guests[1]);
+  must(home.souls === earned && earned > 0 && home.name === NAMES[2] && home.copy && home.road.length === 0, `a guest comes home with ${JSON.stringify(home)}, having earned ${earned}`);
+  const kept = await stored(host);
+  must(kept.road.includes('way.e') && kept.souls > 0 && !kept.copy, `the host's own journey went on: ${JSON.stringify(kept)}`);
+  ok('the host leaving brings everyone to the title: the host keeps the road, the guests what they earned on it');
+  for (const s of games) s.assertNoErrors('playing together');
 });
-server?.close();
-console.log(`online smoke: ${step}/${step} passed${real ? ', through the public servers' : ''}`);
-process.exit(0);
+finish('online smoke');
