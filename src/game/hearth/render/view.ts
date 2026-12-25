@@ -15,6 +15,8 @@ import { RARE_LIGHT, rarityOf } from '../rules/origins.ts';
 import { ribbonInk } from '../data/ribbons.ts';
 import type { HearthGame } from '../game.ts';
 import type { Foe } from '../foes.ts';
+import type { Friend } from '../net/friend.ts';
+import { Names } from '../../net/company.ts';
 import type { Placed } from '../world.ts';
 import { seasonOf, type SeasonId } from '../data/year.ts';
 import { canvas, drawAt, drawItem, inkOf, SHEETS, type HearthArt, type Ink } from './art.ts';
@@ -54,6 +56,7 @@ export class View {
   private mask = canvas(8, 8);
   private m: Ink = inkOf(this.mask);
   private readonly g: HearthGame;
+  private readonly names: Names;
   private lightIn = 0;
   private lastFade = 0;
   private readonly rain = new Map<number, number>();
@@ -68,7 +71,7 @@ export class View {
   private windowsAt = '';
   /** Milliseconds the last picture took, for the tests. */
   cost = 0;
-  constructor(g: HearthGame) { this.g = g; this.art = g.art; this.ground = new Ground(g.w, g.art); this.sky = new Sky(g.art); this.light = new Light(g.w); }
+  constructor(g: HearthGame) { this.g = g; this.names = new Names(g.r.canvas); this.art = g.art; this.ground = new Ground(g.w, g.art); this.sky = new Sky(g.art); this.light = new Light(g.w); }
   stale(c: number, r: number): void { this.ground.stale(c, r); this.rain.delete(c); }
   staleThing(t: Placed): void { void t; }
   clear(): void { this.ground.clear(); }
@@ -130,6 +133,11 @@ export class View {
         if (far < R - 96) all = true;
       }
       if (!all) { const share = s.me.ember / g.q.most; rings.push({ x: px - camX, y: foot - 14 - camY, r: g.lost ? 0 : share <= 0 ? 10 : 30 + 58 * Math.min(1, share * 1.15), id: 7, hearth: false, own: true }); }
+      if (!all) for (const q of g.company?.friends.values() ?? []) {
+        const x = lerp(q.px, q.body.x) + 5 - camX;
+        const y = lerp(q.py, q.body.y) + 8 - camY;
+        if (q.here && !q.lost && x > -100 && x < vw + 100 && y > -100 && y < vh + 100) rings.push({ x, y, r: q.ember <= 0 ? 10 : 30 + 58 * Math.min(1, q.ember * 1.15), id: 8 + q.slot, hearth: false, own: true });
+      }
     }
     let high = 9999;
     let sum = 0;
@@ -192,10 +200,14 @@ export class View {
     }
     for (const b of g.herd.list) { const x = lerp(b.px, b.body.x) + b.body.w / 2 - camX; if (x > -40 && x < vw + 40) drawAt(f, g.art.foes, SHEETS.foes, g.herd.frame(b), x, lerp(b.py, b.body.y) + b.body.h - camY + 1, b.dir < 0); }
     for (const q of g.wild.foes) this.foe(f, q, camX, camY, lerp);
+    const friends: { q: Friend; x: number; y: number }[] = [];
+    for (const q of g.company?.friends.values() ?? []) { const x = lerp(q.px, q.body.x) + 5 - camX; const y = lerp(q.py, q.body.y) + 22 - camY; if (q.here && x > -60 && x < vw + 60 && y > -20 && y < vh + 80) friends.push({ q, x, y }); }
+    for (const { q, x, y } of friends) this.friend(f, q, x, y, t, still);
     this.wanderer(f, px - camX, foot - camY, t, still);
     this.water(f, camX, camY, vw, vh, t, still, !all);
     if (!all) { f.save(); f.clip(lit!); this.water(f, camX, camY, vw, vh, t, still, false, true); f.restore(); }
     // The water lies over whoever is in it, and yet one has to see where one is.
+    for (const { q, x, y } of friends) if (w.wet(Math.floor(q.cx / 16), Math.floor(q.cy / 16))) q.art.frame(f, `hero.${q.anim.name}.${q.anim.frame}`, x, y, q.facing < 0, 0.6);
     if (p.wet > 0.2) g.hero.frame(f, `hero.${p.anim.name}.${p.anim.frame}`, px - camX, foot - camY, p.facing < 0, 0.6);
     if (weather.fall && !under) drawFall(f, vw, vh, camX, camY, t, weather, !all && !g.home, open);
 
@@ -233,11 +245,16 @@ export class View {
     }
     o.globalCompositeOperation = 'source-over';
     this.shots(o, camX, camY, t);
+    for (const { q, x, y } of friends) {
+      if (!q.lost) { const l = q.art.lamp(q); q.art.lantern(o, x - q.cx + l.x, y - q.foot + l.y, q.ember, t, still); }
+      if (q.swing?.how === 'arms' && q.swing.item) this.arc(o, q.swing, x, y - 14, q.facing);
+    }
     if (!g.lost) { const q = g.hero.lamp(p); g.hero.lantern(o, px - p.cx + q.x - camX, foot - p.foot + q.y - camY, s.me.ember / g.q.most, t, still); }
     if (g.wild.star) this.star(o, g.wild.star.x - camX, g.wild.star.y - camY);
     g.fx.draw(o, camX, camY, t);
     this.hand(o, camX, camY, t, px, foot);
     this.over(o, camX, camY, t, lerp);
+    this.names.show(friends.map(({ q, x, y }) => ({ slot: q.slot, name: q.name, health: q.hp / q.max, x, y: Math.round(y) - 42 })), 1 - this.fade);
     this.breath(o, px - camX, foot - 46 - camY);
     this.lead(o, camX, camY, t, px, foot);
     this.ground.ahead(camX, camY, vw, vh, !all);
@@ -411,6 +428,18 @@ export class View {
     const c = hands.cast;
     if (c) { const X = c.x - (p.cx - x); const Y = c.y - (p.foot - y); f.strokeStyle = 'rgba(232,226,208,.7)'; f.lineWidth = 1; f.beginPath(); f.moveTo(x + p.facing * 16, y - 24); f.quadraticCurveTo((x + X) / 2, Math.max(y - 20, Y) - 4, X, Y); f.stroke(); f.fillStyle = '#d83a3a'; f.fillRect(Math.round(X) - 1, Math.round(Y + (c.hooked ? Math.sin(t * 40) * 2 : Math.sin(t * 3))) - 2, 3, 2); f.fillStyle = '#fff3dd'; f.fillRect(Math.round(X) - 1, Math.round(Y), 3, 2); }
   }
+  /** A friend, as their own game says they stand. */
+  private friend(f: Ink, q: Friend, x: number, y: number, t: number, still: boolean): void {
+    if (q.line) { f.strokeStyle = '#8a6a48'; f.lineWidth = 1; f.beginPath(); f.moveTo(x, y - 14); f.lineTo(q.line.x - (q.cx - x), q.line.y - (q.foot - y)); f.stroke(); }
+    const id = q.swing?.item || q.item;
+    const it = id ? itemOf(id) : null;
+    const shows = it && (it.arms || it.tool || glows(it)) && !q.lost && !q.sitting;
+    if (shows && q.swing?.how !== 'arms') q.art.held(f, this.g.art, q, id, x, y);
+    q.art.frame(f, `hero.${q.anim.name}.${q.anim.frame}`, x, y, q.facing < 0, q.hidden ? 0.35 : q.safe && !q.lost && !still && Math.floor(t * 18) % 2 ? 0.55 : 1);
+    if (shows && q.swing?.how === 'arms') q.art.held(f, this.g.art, q, id, x, y);
+  }
+  /** The arc a blade leaves in the air. */
+  private arc(o: Ink, s: { readonly t: number; readonly time: number; readonly item: string }, x: number, y: number, f: number): void { const it = itemOf(s.item); const k = ARMS[it.arms?.kind ?? 'sword'] ?? ARMS.sword!; if (!k.shoots) drawArc(o, x, y, f, k.reach + 4, k.high, s.t / s.time, it.arms ? METAL[it.mat ?? ''] ?? '#d8dbe4' : '#d8dbe4'); }
   private lamps(px: number, foot: number): Lamp[] {
     const { g } = this;
     const list: Lamp[] = [];
@@ -419,6 +448,12 @@ export class View {
     const it = g.hands.item;
     const lamp = it && glows(it);
     if (lamp) list.push({ x: px + g.me.facing * 8, y: foot - 16, r: Math.min(11, lamp[0]), tone: TONES[lamp[1]]! });
+    for (const q of g.company?.friends.values() ?? []) {
+      if (!q.here || q.lost) continue;
+      list.push({ x: q.cx, y: q.foot - 14, r: (q.home ? 6.5 : 4.4 + 5.6 * Math.min(1, q.ember * 1.3)) + q.light, tone: TONES.warm! });
+      const l = q.item ? glows(itemOf(q.item)) : null;
+      if (l) list.push({ x: q.cx + q.facing * 8, y: q.foot - 16, r: Math.min(11, l[0]), tone: TONES[l[1]]! });
+    }
     for (const q of g.wild.foes) if (q.k.glow && !q.beast) list.push({ x: q.x, y: q.y, r: q.keeper ? 13 : 3.4, tone: tint(q.k.glow) });
     for (const q of g.wild.shots) list.push({ x: q.x, y: q.y, r: 4, tone: tint(q.color || '#ffffff') });
     for (const q of g.town.walkers) if (q.kind === 'guest') list.push({ x: q.x, y: q.y - 14, r: 3, tone: TONES.cold! }); else if (q.lamp && q.fade > 0.3) list.push({ x: q.x + q.dir * 7, y: q.y - 12, r: q.pale ? 5 : 6.5, tone: q.warm || !q.pale ? TONES.warm! : TONES.cold! }); else if (q.warm && q.fade > 0.3) list.push({ x: q.x, y: q.y - 12, r: 5, tone: TONES.warm! });
@@ -543,7 +578,7 @@ export class View {
     }
     for (const q of wild.foes) { const b = q.aim; if (!b?.on) continue; o.globalAlpha = 0.35 + 0.3 * Math.sin(t * 30); o.strokeStyle = q.k.glow; o.lineWidth = 1; o.beginPath(); o.moveTo(q.x - camX, q.y - camY); o.lineTo(q.x + Math.cos(b.a) * 260 - camX, q.y + Math.sin(b.a) * 260 - camY); o.stroke(); o.globalAlpha = 1; }
     const { me: p } = this.g;
-    if (p.swing?.how === 'arms') { const it = itemOf(p.swing.item); const k = ARMS[it.arms?.kind ?? 'sword'] ?? ARMS.sword!; if (!k.shoots) drawArc(o, p.cx - camX, p.cy - 3 - camY, p.facing, k.reach + 4, k.high, p.swing.t / p.swing.time, it.arms ? METAL[it.mat ?? ''] ?? '#d8dbe4' : '#d8dbe4'); }
+    if (p.swing?.how === 'arms') this.arc(o, p.swing, p.cx - camX, p.cy - 3 - camY, p.facing);
   }
   private star(o: Ink, x: number, y: number): void { for (let i = 0; i < 26; i++) { o.globalAlpha = 1 - i / 26; o.fillStyle = i < 3 ? '#ffffff' : i % 2 ? '#ffe9a8' : '#bfe0ff'; const z = i < 4 ? 5 - i : 1; o.fillRect(Math.round(x - i * 2.1 - z / 2), Math.round(y - i * 2.1 - z / 2), z, z); } o.globalAlpha = 1; }
 
