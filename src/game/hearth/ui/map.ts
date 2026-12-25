@@ -3,6 +3,7 @@ import { objOf } from '../data/objects.ts';
 import { TILES } from '../data/tiles.ts';
 import type { MaterialId } from '../data/materials.ts';
 import { drawItem } from '../render/art.ts';
+import { tint as who } from '../../net/company.ts';
 import { esc, sign } from '../../systems/widgets.ts';
 import type { HearthGame } from '../game.ts';
 
@@ -156,6 +157,20 @@ export class MapPage {
       near.push(m);
       const big = m === this.over ? 32 : z > 1 ? 24 : 16;
       if (m.icon) { k.globalAlpha = m.faint ? 0.55 : 1; k.fillStyle = '#0a0810aa'; k.fillRect(x - big / 2 - 2, y - big / 2 - 2, big + 4, big + 4); drawItem(k, g.art, m.icon, x - big / 2, y - big / 2, big); k.globalAlpha = 1; } else { k.fillStyle = '#0a0810'; k.fillRect(x - 2, y - 16, 5, 17); k.fillRect(x, y - 17, 13, 10); k.fillStyle = '#e8dcc0'; k.fillRect(x - 1, y - 15, 3, 15); k.fillStyle = '#d8303c'; k.fillRect(x + 2, y - 15, 9, 6); }
+    }
+    k.font = `${Math.round(17 * dpr)}px "Jersey 10", monospace`;
+    k.textAlign = 'center';
+    for (const q of g.company?.friendly ?? []) {
+      const x = X(q.cx / 16);
+      const y = Y(q.cy / 16);
+      k.fillStyle = '#0a0810';
+      k.fillRect(x - 5, y - 5, 10, 10);
+      k.fillStyle = who(q.slot);
+      k.fillRect(x - 3, y - 3, 6, 6);
+      k.lineWidth = 4;
+      k.strokeStyle = '#0a0810';
+      k.strokeText(q.name, x, y - 10);
+      k.fillText(q.name, x, y - 10);
     }
     const x = X(g.me.cx / 16);
     const y = Y(g.me.cy / 16);
