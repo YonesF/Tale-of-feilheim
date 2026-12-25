@@ -5,15 +5,15 @@
  * Frostfell (snow over high ground), and beyond them the East Road's far reaches (T-099, D-077): the Barrow Moor, the Bonefields, the
  * Cinder Wastes, the Thornwood and the Hollow Crown; and past the maps' edge the Far Road (T-138): the Sunken Shore, the
  * Gallowmarch, the Glass Nave, the Pale Orchard and the Last Dark. Under the grass lie soil, rock, caves and
- * ore, to be dug and built on. Foes walk the land, more of them the further east, and a few sites may hold a rare
+ * ore, none of it dug or built on since D-148: that is the Hearthwild’s. Foes walk the land, more of them the further east, and a few sites may hold a rare
  * boss (the foe factory decides, per visit, whether the boss is there).
  *
  * Legend: '.' air, '#' the kingdom's ground (its top drawn with grass, or snow in Frostfell), 'r' rock, 'd' soil
- * pockets, 'u' 'i' 'v' ore, 'q' 'b' forage set into the ground (T-068), 'B' the stone walls at the world's ends,
+ * pockets, 'u' 'i' 'v' ore, 'q' 'b' twigs and half-sunk stones on it (T-068), 'B' the stone walls at the world's ends,
  * 'w' ward stone at the bottom.
  *
- * Pure and deterministic, like the Undercroft: no Math.random, Date or the game's rng. A change to the land must bump
- * WILDS_VERSION and move the pin in tests/wilds.test.ts (saved edits of changed chunks are skipped).
+ * Pure and deterministic: no Math.random, Date or the game's rng. A change to the land must bump
+ * WILDS_VERSION and move the pin in tests/wilds.test.ts.
  */
 import { DREADS, DREAD_SITES } from '../data/dreads.ts';
 import { HORRORS, HORROR_SITES, WATCHFIRES } from '../data/horrors.ts';
@@ -496,7 +496,6 @@ export function wilds(): AreaDef {
     tiles: g.toRows(),
     outdoor: true,
     theme: 'kingdom',
-    editable: true,
     entities,
     spawns: { west: px(7), ...Object.fromEntries([...fires, ...ways].map((f) => [f.id, px(f.col - 2)])), ...Object.fromEntries(Object.entries(doors).map(([k, [c]]) => [k, px(c)])) },
     spawnRows: { ...Object.fromEntries(Object.entries(doors).map(([k, [, r]]) => [k, r])), west: top[7] - 2, ...Object.fromEntries([...fires, ...ways].map((f) => [f.id, top[f.col - 2] - 2])) },
