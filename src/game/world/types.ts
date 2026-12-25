@@ -1,6 +1,6 @@
 /** World data types for Adventure Mode. */
 
-export type AreaId = import('../data/vigils.ts').Vigil | import('../data/delves.ts').DelveId | import('./havens.ts').RoomId | import('./havens.ts').Haven | 'kingdom' | 'hall' | 'library' | 'guild' | 'crypt' | 'aurelheim' | 'well' | 'wilds' | 'colosseum' | 'champions' | 'vesper' | 'stjernheim';
+export type AreaId = import('../data/vigils.ts').Vigil | import('../data/delves.ts').DelveId | import('./havens.ts').RoomId | import('./havens.ts').Haven | 'kingdom' | 'hall' | 'library' | 'guild' | 'crypt' | 'aurelheim' | 'wilds' | 'colosseum' | 'champions' | 'vesper' | 'stjernheim';
 
 /** Open foe kind id; entries are registered in FoeRegistry and verified by tests/foe-registry.test.ts (D-025). */
 export type FoeKind = string;
@@ -89,15 +89,6 @@ export interface EntityDef {
   offset?: number;
 }
 
-/** An item lying where the wanderer can pick it up (T-055): a dry root's stick, a loose stone. */
-export interface ForageDef {
-  /** An item id of `systems/craft.ts`. */
-  item: string;
-  /** Position in pixels: x = centre, y = the floor it lies on. */
-  x: number;
-  y: number;
-}
-
 export interface AreaDef {
   counter?: import('./havens.ts').Counter;
   id: AreaId;
@@ -124,15 +115,6 @@ export interface AreaDef {
   sky?: readonly [number, number];
   /** The boss arena: the player crossing `trigger` (px) closes the gates (columns) over `rows`. */
   arena?: { trigger: number; gates: readonly [number, number]; rows: readonly [number, number] };
-  /** The pick and the hand work here (T-055); everywhere else the terrain is warded whole. */
-  editable?: boolean;
-  /** Items lying ready to gather when the area is first entered (T-055). */
-  forage?: ForageDef[];
-  /**
-   * Forage set into the ground that grows back on entering while the wanderer has no pick and not enough to make one
-   * (T-068): [column, row, tile]. It keeps the first pick within reach whatever was spent before it (R-E2).
-   */
-  regrow?: ReadonlyArray<readonly [number, number, string]>;
   /** The row the outdoor sky's horizon sits on (T-069); 12, the kingdom's ground, when absent. */
   skyRow?: number;
   /** The ground's top row per column, where it rolls (T-069): used for surface lighting and camera framing. */
