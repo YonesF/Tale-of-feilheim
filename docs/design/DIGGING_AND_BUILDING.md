@@ -1,5 +1,11 @@
 # Digging and building
 
+> **Not in the story any more (D-148, T-179, 2026-12-25).** Nothing below is in Feilheim, on the East Road or under the Well
+> since then: digging and building belong to the Hearthwild alone, which has rules and tables of its own
+> ([T-176](../features/T-176-the-hearthwild.md)). This page is kept as the record of what was built and planned. The
+> modules it names (`hand.ts`, `dig.ts`, `edits.ts`, `craft.ts`, `bag-ui.ts`, `undercroft.ts`, `well.ts`) are in git at
+> `5f033a3`.
+
 Single source of truth for changing the world's terrain (digging and building), materials and tools, light and
 darkness, and the homes of the townsfolk who restore Feilheim. The direction is D-044
 ([../DECISION_LOG.md](../DECISION_LOG.md)). The engine work it needs is in
