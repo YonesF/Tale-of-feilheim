@@ -22,9 +22,9 @@ src/main.ts
  │       ├─ systems/skills.ts ── data/skills.ts (── data/freeze.ts, data/looks.ts (types)), systems/player.ts, combat/types.ts
  │       ├─ data/player.ts, data/relics.ts, data/drops.ts (── data/freeze.ts; no browser globals)
  │       ├─ engine/core.ts, engine/gamepad.ts (── engine/core.ts (types)), engine/rng.ts (no imports), engine/physics.ts (re-exports PHYS from data/player.ts), engine/feel.ts, engine/light.ts
- │       ├─ world/areas.ts ── world/crypt.ts, world/undercroft.ts, generated/atlas.ts,
+ │       ├─ world/areas.ts ── world/crypt.ts, world/wilds.ts, generated/atlas.ts,
  │       │                    content/journey.ts, content/skills.ts ── lib/url.ts (import.meta.env)
- │       │   └─ world/undercroft.ts ── world/paint.ts (pure, no imports: the world painter, T-059), world/types.ts (types) (pure: the Undercroft, T-059)
+ │       │   └─ world/wilds.ts ── world/paint.ts (pure, no imports: the world painter, T-059) (the East Road, T-069)
  │       ├─ combat/registry.ts ── engine/rng.ts (types) (FoeRegistry; no browser globals)
  │       ├─ combat/foes.ts ── data/feilheim.ts, combat/registry.ts (types), engine/core.ts (types), engine/physics.ts, engine/rng.ts (types), combat/types.ts (── engine/rng.ts (types))
  │       ├─ systems/player.ts ── engine/physics.ts, data/player.ts, data/relics.ts, engine/core.ts (types), combat/types.ts (types), scripts/sound.ts (types) (PlayerController, PlayerHost; no browser globals)
@@ -36,10 +36,7 @@ src/main.ts
  │       ├─ systems/render.ts ── generated/atlas.ts, data/player.ts, systems/chunks.ts, engine/core.ts (types), engine/physics.ts (types), engine/feel.ts (types), engine/light.ts (types), combat/foes.ts (types), combat/types.ts (types), world/types.ts (types), systems/player.ts (types), systems/combat.ts (types), systems/pickups.ts (types), systems/traps.ts (types), systems/arena.ts (types), systems/area.ts (types), aurelheim/index.ts (types) (WorldRenderer, frameKey, tileHash, WorldRendererHost; no browser globals)
  │       ├─ systems/camera.ts ── data/freeze.ts (pure: the camera's height, T-053)
  │       ├─ systems/chunks.ts (pure, no imports: the tile world in chunks, T-054)
- │       ├─ systems/craft.ts ── data/catalogue.ts (── data/items-rare.ts, data/items-misc.ts; T-065) (pure: the items, the hand recipes and the bag, T-055)
- │       ├─ systems/dig.ts ── systems/craft.ts (ITEMS, for PLACEABLE since T-056), engine/physics.ts (types), world/types.ts (types) (pure: what digs, reach, where a block goes, which saved edits are allowed, the stations near, T-055, T-056, T-063)
- │       ├─ systems/hand.ts ── systems/craft.ts, systems/dig.ts, world/types.ts (types), engine/physics.ts (types) (pure: the hand, T-055)
- │       ├─ systems/bag-ui.ts ── generated/dig.ts, generated/item-icons.ts, data/catalogue.ts (ICON_INDEX), systems/craft.ts, systems/hand.ts (types) (hotbar DOM, bag panel HTML, the hand's marks, T-055)
+ │       ├─ systems/equipment.ts (the equipment screen, T-179: markup and its info line)
  │       ├─ systems/ui.ts ── scripts/sound.ts, engine/core.ts (types), engine/gamepad.ts, systems/widgets.ts
  │       ├─ systems/hud.ts ── data/relics.ts, generated/atlas.ts
  │       ├─ systems/panels.ts ── content/index.ts, generated/art.ts, lib/url.ts, systems/prompts.ts
@@ -47,7 +44,6 @@ src/main.ts
  │       ├─ systems/widgets.ts (menu list, slider, switch, choice, tabs, focus navigation)
  │       ├─ systems/pause.ts ── scripts/settings.ts, scripts/display.ts (the Display tab's Fullscreen and Resolution, T-083), systems/panels.ts, systems/prompts.ts (types), systems/widgets.ts
  │       ├─ systems/save.ts (Save v2, SaveStore, SaveManager; no top-level browser globals; T-056)
- │       ├─ systems/edits.ts ── systems/chunks.ts (pure: a chunk's saved edits, hash and runs, T-056)
  │       ├─ scripts/settings.ts ── scripts/storage.ts
  │       ├─ scripts/sound.ts (── scripts/settings.ts, scripts/storage.ts), scripts/achievements.ts (── scripts/storage.ts)
  │       └─ aurelheim/index.ts   (type-only import; code loaded by dynamic import())
@@ -98,11 +94,12 @@ tests/*.test.ts (incl. rng.test.ts) ── data/*, combat/registry.ts, combat/fo
   `VerticalCam` that `Game` passes in. It takes the area's size, the tile size and the view's height on each call.
 - `systems/chunks.ts` (D-047) is pure: no browser globals and no imports. It knows tile and pixel geometry and which
   chunks of a layer are painted, never a canvas: `WorldRenderer` paints the chunks and hands them in.
-- `world/paint.ts` and `world/undercroft.ts` (T-059) are pure: no browser globals, and no `Math.random()`, `Date` or
-  game rng, so the Undercroft is the same in every game and in Node.
-- `systems/craft.ts`, `systems/dig.ts` and `systems/hand.ts` (D-048) are pure: no browser globals. The hand reads the
-  world through `HandWorld` (the area, the wanderer, the bodies, `floorAt()`, `editTile()`) and reports through its
-  `events`; `Game` supplies both and owns the input, sounds and the re-painting.
+- `world/paint.ts` (T-059) and `world/wilds.ts` are pure: no browser globals, and no `Math.random()`, `Date` or game rng,
+  so the East Road is the same in every game and in Node.
+- Playing together (T-180): `src/game/net/` serves the story, and the Hearthwild borrows two files of it, `room.ts` (the
+  room itself) and `company.ts` (names, the list of friends, the invitation); `tests/hearth-apart.test.ts` allows no others.
+- The story has no hand, bag, recipes or edited ground (D-148, T-179). `src/game/hearth/` has its own and imports none
+  from the story, nor the story from it.
 - Aurelheim reaches `Game` only through its bundle object and the same `World` API.
 - Area files are pure data builders.
 
@@ -128,10 +125,9 @@ These links are not visible in the imports, but break things when changed:
 | `content/journey.ts` and `content/skills.ts` | **The kingdom's layout:** one milestone per journey entry along the Forgotten Road, one lectern per skill branch in the Library. Removing portfolio content (Q-002) reshapes these areas |
 | View height (15 rows) | `Game.resize()` caps the view at `VIEW_ROWS` (`systems/camera.ts`). An area 15 rows tall keeps the fixed camera height; a taller one gets the vertical camera (T-053) |
 | Atlas frame names in `scripts/art/*` | `FRAMES` lookups in `game.ts`, `systems/render.ts`, `systems/hud.ts`, `world/areas.ts`, the foes, and the tests that measure the drawn weapons |
-| Tile characters in a legend | `AreaGrid.build()` / `cellOfTile()` (`src/game/systems/area.ts`), `WorldRenderer`'s chunk painter (`paintTiles()` in `src/game/systems/render.ts`), the Aurelheim tile renderer, and the maps in `tests/adventure.test.ts` and `tests/aurelheim.test.ts`, which call `cellOfTile()` (T-016, TD-006 paid), and in the editable areas `DIGGABLE`, `GROUND`, `PLACEABLE` and `STATIONS` (`src/game/systems/dig.ts`, T-055, T-063) |
-| The Undercroft's painted land (`world/paint.ts`, `world/undercroft.ts`, `UNDERCROFT_OFFSET`) | Saved edits: a chunk whose ground changes fails its hash and its edits are skipped (D-049). Items a v2 save left lying in the Old Well are moved 198 columns (shaft to shaft: 50 + `UNDERCROFT_OFFSET` − 8) on the v2 → v3 migration, only when the whole list lies inside the old Old Well (TD-044, paid in T-075, corrected in T-166; `SAVE_V2_WELL_SHIFT_PX` is pinned to both maps' entry spawns). `tests/painter.test.ts` pins the land; a deliberate change bumps `PAINTER_VERSION` (T-059) |
+| Tile characters in a legend | `AreaGrid.build()` / `cellOfTile()` (`src/game/systems/area.ts`), `WorldRenderer`'s chunk painter (`paintTiles()` in `src/game/systems/render.ts`), the Aurelheim tile renderer, and the maps in `tests/adventure.test.ts` and `tests/aurelheim.test.ts`, which call `cellOfTile()` (T-016, TD-006 paid) |
 | Foe `kind` strings, area ids and region titles | XP (T-075): `XP.kills` is keyed by `kind`, the anti-grind ledger by `areaId:kind` and the regions seen by `areaId:title`, all in the save. Renaming one pays a kill or a region again, or leaves the ledger orphaned; a new foe kind pays 0 XP until it is added to `XP.kills` (`src/game/data/xp.ts`) |
-| The area id `well` | The Undercroft keeps it: saves (edits, drops, forage keys) and the kingdom's well door name it (T-059) |
+| The area id `well` | No area has it since T-179 (D-148), but old saves name it in their edits, drops and finds, which are kept as they are; do not give it to a new place |
 | `Foe` base class or `World` API | Every foe in both realms, King Aldric, and both test files |
 | `PHYS` (`data/player.ts`, re-exported from `engine/physics.ts`) | Player movement, every walking foe (`walk()`), level geometry the tests assume reachable (jump heights, dash gaps) |
 
