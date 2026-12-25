@@ -51,7 +51,8 @@ during each milestone, and what to look up only when needed. Every session also 
 | --- | --- |
 | [The Far Road's music](features/T-139-far-road-music.md) | The songs of the five far lands, their bosses and the pause menu, and the pause screen's blur |
 | [The East Road rebuilt](features/T-142-east-road-delves.md) | The road's ruins, ordeals, delves and secret levels, the wretches and wardens, and the prices, rests, drops and blows since T-142 |
-| [The online test](features/T-143-online-test.md) | Playing together: rooms, codes, who keeps the foes, what is shared, and the test's own Windows program |
+| [Playing together](features/T-180-playing-together.md) | The story and the Hearthwild with friends: how to open and join, whose is what, what each game decides, how smooth it is, how it is checked |
+| [The online test](features/T-143-online-test.md) | What playing together grew from: rooms, codes, how games find each other, who keeps the foes |
 | [The Vigil](features/T-167-the-vigil.md) | The main menu: the Guardian's scene, the stone menu, the logo, the one pixel size and how each is made |
 | [The bosses' banes](features/T-165-boss-banes.md) | Each boss's own new attack, how to live through it, the rules every bane keeps, and how they are built and tuned |
 | [The Colosseum's ledges and ladder](features/T-153-colosseum-ledges-and-ladder.md) | The ledges, the bosses that jump them, and what each bout asks |
@@ -66,6 +67,7 @@ during each milestone, and what to look up only when needed. Every session also 
 | [The Hearthwild](features/T-176-the-hearthwild.md) | The sandbox worlds: the idea, the loop, how the code is laid out, what they must never touch, the numbers, what is checked and what is only planned |
 | [The first hour of the Hearthwild](features/T-177-the-first-hour.md) | How a newcomer is led without a tutorial: one aim at a time, what appears when, and where each part lives in the code |
 | [The Hearthwild, looked at again](features/T-178-the-hearthwild-looked-at-again.md) | What a second, stricter look at the sandbox found beyond level 3, what was simplified and mended, how far a simulated newcomer gets, and honest scores |
+| [The story builds nothing](features/T-179-the-story-builds-nothing.md) | Why nothing is dug, built or crafted in the story, what left it, what old saves keep, the equipment screen, and what stays in the code for the Hearthwild |
 | [The interface, second pass](features/T-175-the-reliquary-second-pass.md) | A shape for each role, the icon sculptor and its sheets, the timings of motion, the rule for sounds, and how the Colosseum's cards are made |
 | [The living, second pass](features/T-173-the-living-second-pass.md) | Materials, in-between frames, the shared brush of the effects, the one warning mark, and what the bosses throw |
 | [The Ossuary Colosseum](features/T-146-colosseum.md) | The arena, bouts, ladder, five vermin, crowd favour, Hall of Champions, gladiator ranks and titles |
