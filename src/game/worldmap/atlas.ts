@@ -103,7 +103,7 @@ export const BUILDINGS: readonly { kind: 'town' | 'mausoleum' | 'spire' | 'chape
 /** The two insets painted on the sea: the land beneath Feilheim, and Aurelheim as it is remembered. */
 export const INSETS = {
   aurelheim: { x: 8, y: 10, w: 144, h: 88, title: 'Aurelheim', subtitle: 'A memory' },
-  beneath: { x: 8, y: 298, w: 192, h: 94, title: 'Beneath Feilheim', subtitle: 'The Hollow Crypt · the Undercroft' },
+  beneath: { x: 8, y: 298, w: 192, h: 71, title: 'Beneath Feilheim', subtitle: 'The Hollow Crypt' },
 } as const;
 
 // ── The areas along their routes ────────────────────────────────────────
@@ -141,16 +141,13 @@ export const ROUTES: Readonly<Record<string, Route>> = {
   aurelheim: [[0, 20, 78], [55, 42, 74], [115, 66, 66], [182, 92, 58], [242, 116, 48], [299, 138, 40]],
 };
 
-/** The Undercroft is deep as well as wide: its rows run down the inset too. */
-export const UNDERCROFT = { cols: 512, rows: 192, x: 16, y: 356, w: 178, h: 32 } as const;
-
 /** Stjernheim is built on many levels over the crags: its rows run down the map as its columns run across. */
 export const STJERNHEIM = { cols: 380, rows: 66, x: 384, y: 24, w: 118, h: 58 } as const;
 
-/** Where `col` (and, in the Undercroft and Stjernheim, `row`) of `area` lies on the map; null for an area the map does not know. */
+/** Where `col` (and, in Stjernheim, `row`) of `area` lies on the map; null for an area the map does not know. */
 export function placeOf(area: string, col: number, row = 0): Pt | null {
-  if (area === 'well' || area === 'stjernheim') {
-    const u = area === 'well' ? UNDERCROFT : STJERNHEIM;
+  if (area === 'stjernheim') {
+    const u = STJERNHEIM;
     const cx = Math.min(Math.max(col / (u.cols - 1), 0), 1);
     const cy = Math.min(Math.max(row / (u.rows - 1), 0), 1);
     return [u.x + cx * u.w, u.y + cy * u.h];
@@ -221,7 +218,6 @@ export const REGIONS: readonly Region[] = [
   { id: 'mere', name: 'The Drowned Mere', scale: 'region', label: [304, 360], partOf: 'vesper' },
   { id: 'sea', name: 'The Grey Sea', scale: 'sea', label: [52, 196], tilt: -84 },
   { id: 'crypt', name: 'The Hollow Crypt', scale: 'region', label: [80, 326], fog: { at: [80, 338], rx: 66, ry: 12 }, provenBy: ['guardian', 'ossuary'] },
-  { id: 'well', name: 'The Undercroft', scale: 'region', label: [160, 352], fog: { at: [104, 372], rx: 92, ry: 18 } },
   { id: 'aurelheim', name: 'Aurelheim', scale: 'region', label: [80, 90], fog: { at: [80, 54], rx: 120, ry: 72, clip: { x: 11, y: 13, w: 138, h: 82 } }, provenBy: ['aurelheimEntered'] },
 ];
 
@@ -240,7 +236,7 @@ export function regionAt(area: string, col: number): string | null {
     for (const [from, id] of [[7680, 'e'], [7040, 'a'], [6400, 'n'], [5760, 'g'], [5120, 'd'], [4320, 'h'], [3560, 't'], [2800, 'c'], [2040, 'b'], [1280, 'm'], [820, 's'], [400, 'f']] as const) if (col >= from) return `wilds.${id}`;
     return 'wilds.r';
   }
-  if (area === 'crypt' || area === 'well' || area === 'vesper' || area === 'stjernheim' || area === 'aurelheim') return area;
+  if (area === 'crypt' || area === 'vesper' || area === 'stjernheim' || area === 'aurelheim') return area;
   return null;
 }
 
@@ -283,7 +279,7 @@ export interface Marker {
   kind: MarkerKind;
   /** The region it belongs to: it shows once the region is found. */
   region: string;
-  /** Where it stands: the area and column (a spawn's column when it has one), and a row in the Undercroft and Stjernheim. */
+  /** Where it stands: the area and column (a spawn's column when it has one), and a row in Stjernheim. */
   area: string;
   col: number;
   row?: number;
@@ -312,18 +308,17 @@ export const MARKERS: readonly Marker[] = [
   { id: 'start', name: 'Awakening Grounds', kind: 'home', region: 'awakening', area: 'kingdom', col: 11, spawn: 'start', about: 'Where the wanderer woke. A crow watches the wall to the west.', travel: 'kingdom:start' },
   { id: 'crypt-door', name: 'The Mausoleum', kind: 'dungeon', region: 'awakening', area: 'kingdom', col: 21, spawn: 'crypt', about: 'Through Hartgate to the Hollow Crypt. The lodge, smith, market and archive line the road.', travel: 'kingdom:crypt' },
   { id: 'town', name: 'Feilheim', kind: 'town', region: 'feilheim', area: 'kingdom', col: 62, about: 'The town of memories: the Hall, the Library, the Guild and the smithy.', travel: 'kingdom:hall' },
-  { id: 'well', name: 'The Old Well', kind: 'dungeon', region: 'feilheim', area: 'kingdom', col: 50, spawn: 'well', about: 'A rope down into the Undercroft, where the ground can be dug.' },
   { id: 'hall', name: 'Hall of Memories', kind: 'landmark', region: 'feilheim', area: 'hall', col: 3, about: TOWN.places.hall, travel: 'hall:entry' },
   { id: 'library', name: 'Ancient Library', kind: 'landmark', region: 'feilheim', area: 'library', col: 3, about: TOWN.places.library, travel: 'library:entry' },
   { id: 'guild', name: 'Guild Hall', kind: 'landmark', region: 'feilheim', area: 'guild', col: 3, about: TOWN.places.guild, travel: 'guild:entry' },
-  { id: 'smith', name: 'Blacksmith', kind: 'service', region: 'feilheim', area: 'kingdom', col: 85, spawn: 'smith', about: 'Tools and their making.', travel: 'kingdom:smith' },
+  { id: 'smith', name: 'Blacksmith', kind: 'service', region: 'feilheim', area: 'kingdom', col: 85, spawn: 'smith', about: 'Rivets, clasps and edges for the gear, kept through every change of armour.', travel: 'kingdom:smith' },
   { id: 'cloakwright', name: 'The Cloakwright', kind: 'service', region: 'feilheim', area: 'kingdom', col: 94, spawn: 'cloakwright', about: 'Capes, for souls.', travel: 'kingdom:cloakwright' },
   { id: 'road', name: 'The Forgotten Road', kind: 'landmark', region: 'road', area: 'kingdom', col: 103, spawn: 'road', about: TOWN.places.road, travel: 'kingdom:road' },
   { id: 'colosseum', name: 'The Colosseum', kind: 'dungeon', region: 'road', area: 'kingdom', col: 109, spawn: 'arena', about: 'Twenty-five bouts before a house full of bones, each worse than the last.', travel: 'kingdom:arena' },
   { id: 'bonfire', name: 'The Bonfire', kind: 'shrine', region: 'road', area: 'kingdom', col: 181, spawn: 'bonfire', about: TOWN.places.bonfire, travel: 'kingdom:bonfire' },
   { id: 'east', name: 'The East Road', kind: 'landmark', region: 'road', area: 'kingdom', col: 101, spawn: 'east', about: 'The gate beside the Cloakwright, out into the Wildlands.', travel: 'kingdom:east' },
   // The Wildlands.
-  { id: 'reach', name: 'The Feilheim Reach', kind: 'landmark', region: 'wilds.r', area: 'wilds', col: 120, about: 'Open ground east of the town, good for forage.' },
+  { id: 'reach', name: 'The Feilheim Reach', kind: 'landmark', region: 'wilds.r', area: 'wilds', col: 120, about: 'Open ground east of the town, and the first of the dead that walk it.' },
   { id: 'ashwood', name: 'The Ashwood', kind: 'landmark', region: 'wilds.f', area: 'wilds', col: 600, about: 'Where the old trees died standing.' },
   { id: 'frostfell', name: 'Frostfell', kind: 'landmark', region: 'wilds.s', area: 'wilds', col: 1040, about: 'Snow on the high ground, and the oldest stone.' },
   // The long road (T-099): rare bosses roam its lands, so none is marked.
@@ -356,9 +351,6 @@ export const MARKERS: readonly Marker[] = [
   { id: 'crypt-shrine2', name: 'The Last Sanctuary', kind: 'landmark', region: 'crypt', area: 'crypt', col: 231, spawn: 'shrine2', about: 'The hall before the gate. Its flame is cold.' },
   { id: 'guardian', name: 'The Forgotten Guardian', kind: 'boss', region: 'crypt', area: 'crypt', col: 255, about: 'The crypt’s keeper. Beating it opens the bell ferry.', beatenBy: 'guardian' },
   { id: 'ferry', name: 'The Bell Ferry', kind: 'portal', region: 'crypt', area: 'crypt', col: 263, spawn: 'portal', about: 'Lastbell Wharf and its lodges stand before Vesperfen.', travel: 'crypt:portal', needs: ['guardian'] },
-  // Beneath Feilheim: the Undercroft.
-  { id: 'mine', name: 'Shrine of the Old Mine', kind: 'shrine', region: 'well', area: 'well', col: 125, row: 61, spawn: 'mine', about: 'A rest deep in the old workings.' },
-  { id: 'order', name: 'The Ember Order’s Chamber', kind: 'landmark', region: 'well', area: 'well', col: 307, row: 124, about: 'Where the Order kept its last watch.' },
   // Vesperfen.
   { id: 'vesper-entry', name: 'The Quay', kind: 'portal', region: 'vesper', area: 'vesper', col: 4, spawn: 'entry', about: 'Where the bell ferry comes in.', needs: ['guardian'] },
   { id: 'reed', name: 'Reed Chapel', kind: 'landmark', region: 'vesper', area: 'vesper', col: 39, spawn: 'reed', about: 'A chapel among the reeds. Nobody keeps its flame.', needs: ['guardian'] },
