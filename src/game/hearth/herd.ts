@@ -8,7 +8,7 @@ import { itemOf } from './data/items.ts';
 import { tally, type Kept } from './state.ts';
 import type { HearthGame } from './game.ts';
 
-export interface Beast { readonly q: Kept; readonly body: Body; px: number; py: number; dir: 1 | -1; t: number; wait: number; to: number; walk: boolean; bite: number; stuck: number; love: number; best: number }
+export interface Beast { readonly q: Kept; readonly body: Body; px: number; py: number; dir: 1 | -1; t: number; wait: number; to: number; walk: boolean; bite: number; stuck: number; love: number; best: number; /** Among friends: which of them a hound goes with, if not the host (T-180). */ lead?: number | undefined }
 export class Herd {
   readonly list: Beast[] = [];
   private readonly g: HearthGame;
@@ -55,10 +55,15 @@ export class Herd {
     g.sfx(q.stay ? 'notch' : 'chime');
     g.note('kennel', q.stay ? `${q.name} will wait at home.` : `${q.name} is coming with you.`);
     if (!q.stay) g.first('hound');
+    b.lead = undefined;
+    if (!g.leads) g.company?.tell('pet', [g.s.herd.indexOf(q), q.stay ? 0 : 1], 0);
   }
+  /** Host: a friend has called one along, or sent it home. */
+  called(i: number, slot: number, along: boolean): void { const q = this.g.s.herd[i]; const b = q && this.list.find((z) => z.q === q); if (!b) return; q.stay = !along; b.lead = along ? slot : undefined; b.wait = 0; }
   step(dt: number): void {
     const { g } = this;
     const night = g.hour > DAY.night || g.hour < 0.03;
+    if (!g.leads) { for (const b of this.list) g.company!.village.trail(b, dt); return; }
     for (const b of this.list) {
       const { q, body } = b;
       const kin = KIN[q.k];
@@ -68,11 +73,13 @@ export class Herd {
       b.love = Math.max(0, b.love - dt);
       b.bite = Math.max(0, b.bite - dt);
       const x = body.x + body.w / 2;
-      const along = q.k === 'hound' && !q.stay && !g.lost;
+      const friend = b.lead === undefined ? null : g.company?.friends.get(b.lead) ?? null;
+      const who = friend?.here ? { cx: friend.cx, foot: friend.foot, facing: friend.facing, stands: friend.climb === null, lost: friend.lost } : { cx: g.me.cx, foot: g.me.foot, facing: g.me.facing, stands: g.me.body.grounded, lost: g.lost };
+      const along = q.k === 'hound' && !q.stay && !who.lost;
       const home = this.place(q);
       if (!home) continue;
       // Those far out of sight need no feet.
-      if (!along && Math.hypot(x - g.me.cx, body.y - g.me.cy) > 900) continue;
+      if (!along && !g.anyone(x, body.y, 900)) continue;
       let pace = kin.pace;
       let prey: { x: number; foot: number } | null = null;
       if (along) {
@@ -83,10 +90,10 @@ export class Herd {
           b.dir = foe.x < x ? -1 : 1;
           g.wild.hurtFoe(foe, (HERD.bite + q.fond * HERD.perFond + g.s.hearth.level * HERD.perLevel), x);
         }
-        b.to = foe ? foe.x : g.me.cx - g.me.facing * 26;
+        b.to = foe ? foe.x : who.cx - who.facing * 26;
         b.walk = Math.abs(b.to - x) > (foe ? 12 : 30);
-        const d = Math.hypot(x - g.me.cx, body.y + body.h - g.me.foot);
-        if (d > HERD.far || (b.stuck > 2.2 && d > 60) || (!foe && Math.abs(body.y + body.h - g.me.foot) > 90 && b.stuck > 1)) { if (g.me.body.grounded) { body.x = g.me.cx - g.me.facing * 14 - body.w / 2; body.y = g.me.foot - body.h - 0.02; body.vy = 0; b.px = body.x; b.py = body.y; b.stuck = 0; g.burst(body.x + 8, body.y + 8, 6, ['#d8b183', '#f0d0a0'], 20, 10); } }
+        const d = Math.hypot(x - who.cx, body.y + body.h - who.foot);
+        if (d > HERD.far || (b.stuck > 2.2 && d > 60) || (!foe && Math.abs(body.y + body.h - who.foot) > 90 && b.stuck > 1)) { if (who.stands) { body.x = who.cx - who.facing * 14 - body.w / 2; body.y = who.foot - body.h - 0.02; body.vy = 0; b.px = body.x; b.py = body.y; b.stuck = 0; g.burst(body.x + 8, body.y + 8, 6, ['#d8b183', '#f0d0a0'], 20, 10); } }
       } else {
         pace *= 0.6;
         const off = Math.abs(x - home.x) > 200 || Math.abs(body.y + body.h - home.y) > 120;
@@ -104,7 +111,7 @@ export class Herd {
         const wall = map.cell(c, r) === 1;
         // At home nobody jumps off a roof; a hound that follows goes where one goes.
         if (!along && body.grounded && ![0, 1, 2].some((i) => map.cell(c, r + 1 + i) !== 0)) { b.walk = false; body.vx = 0; b.wait = 0.6; }
-        if (body.grounded && (wall || (along && g.me.foot < body.y - 10 && Math.abs(b.to - x) < 60 && g.me.body.grounded))) { if (map.cell(c, r - 1) !== 1 || map.cell(c, r - 2) !== 1 || along) body.vy = along ? -262 : -170; else { b.walk = false; b.wait = 1; } }
+        if (body.grounded && (wall || (along && who.foot < body.y - 10 && Math.abs(b.to - x) < 60 && who.stands))) { if (map.cell(c, r - 1) !== 1 || map.cell(c, r - 2) !== 1 || along) body.vy = along ? -262 : -170; else { b.walk = false; b.wait = 1; } }
       } else body.vx = 0;
       body.vy = Math.min(340, body.vy + 760 * dt);
       moveBody(body, dt, g.w.forPlayer);
