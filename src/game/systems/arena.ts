@@ -177,9 +177,12 @@ export class BossArena {
       boss.wake();
       this.host.showTitle('The Forgotten Guardian', 'Last of the Ember Order');
     }
-    if (this.arena === 'fight' && !this.combat.dying) {
-      this.host.showBoss('The Forgotten Guardian', boss.hp / boss.maxHp, PHASES);
-    }
+    if (this.arena === 'fight' && !this.combat.dying) this.showBar();
+  }
+
+  showBar(): void {
+    const { boss } = this;
+    if (boss) this.host.showBoss('The Forgotten Guardian', boss.hp / boss.maxHp, PHASES);
   }
 
   /**
