@@ -17,7 +17,6 @@ import {
   wilds,
 } from '../src/game/world/wilds.ts';
 import { readFileSync } from 'node:fs';
-import { DIGGABLE } from '../src/game/systems/dig.ts';
 
 const T = 16;
 const area = wilds();
@@ -41,7 +40,7 @@ test('the Wildlands are painted the same every time, without Math.random (T-069)
 });
 
 const PINNED = '142fc2e18c349e52';
-test('pinned: a change to the painted land is deliberate (bump WILDS_VERSION; saved edits of changed chunks are skipped)', () => {
+test('pinned: a change to the painted land is deliberate (bump WILDS_VERSION)', () => {
   assert.equal(WILDS_VERSION, 4);
   assert.equal(createHash('sha256').update(area.tiles.join('\n')).digest('hex').slice(0, 16), PINNED);
 });
@@ -68,7 +67,7 @@ test('thirteen biomes run west to east, named by boxes that do not overlap, with
   for (const b of BIOMES) assert.equal(biomeAt(b.from).id, b.id);
   assert.equal(area.theme, 'kingdom');
   assert.equal(area.outdoor, true);
-  assert.equal(area.editable, true);
+  assert.equal('editable' in area, false, 'nobody digs or builds here (D-148)');
   assert.equal(area.skyRow, WILDS_SURFACE);
   const boxes = area.entities.filter((e) => e.kind === 'trigger').map((e) => e.box!);
   assert.equal(boxes.length, BIOMES.length);
@@ -83,8 +82,6 @@ test('walls close the ends and ward stone the bottom; every tile is one the game
   for (let c = 0; c < WILDS_COLS; c++) assert.equal(at(c, WILDS_ROWS - 1), 'w');
   const known = new Set([...'.#Bwdruivqb=C^tI']);
   assert.deepEqual([...new Set(area.tiles.join(''))].filter((ch) => !known.has(ch)), []);
-  // Everything but the walls and the ward is dug with a pick, or broken by hand.
-  for (const ch of '#druivqb') assert.ok(ch in DIGGABLE, ch);
 });
 
 test('the East Road joins the kingdom and the Wildlands both ways, and everything stands on the ground', () => {
