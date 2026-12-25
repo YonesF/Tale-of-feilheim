@@ -202,7 +202,8 @@ function easiest(s: Realm, tag: string): string {
 export function toAim(s: Realm, e: Eyes, aim: Aim): Step | null {
   const h = hour(s);
   switch (aim[0]) {
-    case 'light': return { key: 'light', do: 'put', id: 'hearth', text: 'Light the fire' };
+    // In a friend's new world the fire is theirs to set down (T-180).
+    case 'light': return e.have('hearth') < 1 ? { key: 'light', do: 'wait', id: 'hearth', text: 'Stay with your friend until the fire burns' } : { key: 'light', do: 'put', id: 'hearth', text: 'Light the fire' };
     case 'feed': return toFeed(s, e);
     case 'set': return toSet(s, e, aim[1]);
     case 'sleep': {
