@@ -23,6 +23,8 @@ test('it borrows the look and the controls of the game, and none of its rules', 
     'src/game/index.ts', 'src/game/data/player.ts',
     'src/game/data/armor.ts', 'src/game/data/catalogue.ts', 'src/game/data/freeze.ts', 'src/game/data/looks.ts',
     'src/game/engine/core.ts', 'src/game/engine/feel.ts', 'src/game/engine/gamepad.ts', 'src/game/engine/keybinds.ts', 'src/game/engine/physics.ts',
+    // The room friends meet in, and how the list of them and the invitation look (T-180): neither knows what is played in it.
+    'src/game/net/room.ts', 'src/game/net/company.ts',
     'src/game/systems/look.ts', 'src/game/systems/pause.ts', 'src/game/systems/ui.ts', 'src/game/systems/widgets.ts', 'src/game/systems/styles.ts',
   ]);
   const strangers = new Set(files('src/game/hearth').flatMap((f) => imports(f).filter((to) => to.endsWith('.ts') && !to.startsWith('src/game/hearth/') && !may.has(to)).map((to) => `${f} → ${to}`)));
