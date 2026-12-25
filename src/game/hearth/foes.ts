@@ -6,11 +6,12 @@
 import { moveBody, type Body, type TileMap } from '../engine/physics.ts';
 import type { Sfx } from '../../scripts/sound.ts';
 import { foeOf, KEEPERS, POSES, type FoeKind } from './data/foes.ts';
+import type { Track } from './net/track.ts';
 import type { World } from './world.ts';
 
-export interface Shot { x: number; y: number; vx: number; vy: number; g: number; turn: number; hurt: number; kind: string; life: number; mine: boolean; r: number; pierce: number; hit: Set<number>; gift?: string; eats?: number; color: string }
+export interface Shot { x: number; y: number; vx: number; vy: number; g: number; turn: number; hurt: number; kind: string; life: number; mine: boolean; r: number; pierce: number; hit: Set<number>; gift?: string; eats?: number; color: string; /** With friends (T-180): they have been told of it; it is one of theirs, and only to be seen or stepped out of; whom it follows. */ told?: boolean; far?: boolean; to?: number }
 /** A stretch of ground or air that hurts after it has been marked for `warn` seconds. */
-export interface Zone { x: number; y: number; w: number; h: number; warn: number; live: number; t: number; hurt: number; kind: string; vx: number; hit: boolean; mine: boolean; color: string }
+export interface Zone { x: number; y: number; w: number; h: number; warn: number; live: number; t: number; hurt: number; kind: string; vx: number; hit: boolean; mine: boolean; color: string; told?: boolean; far?: boolean }
 export interface Field {
   readonly w: World;
   readonly t: number;
@@ -21,6 +22,8 @@ export interface Field {
   readonly zones: Zone[];
   readonly power: { readonly hp: number; readonly hurt: number };
   hurt(hearts: number, fromX: number, push: number, eats?: number): boolean;
+  /** A blow on a creature that a friend's game moves. */
+  passed(q: Foe, n: number, fromX: number, push: number): void;
   touching(x: number, y: number, w: number, h: number): boolean;
   sfx(name: Sfx): void;
   burst(x: number, y: number, n: number, colors: readonly string[], speed?: number, up?: number): void;
@@ -65,10 +68,23 @@ export class Foe {
   /** Where a keeper belongs. */
   home: { x: number; y: number; w: number } | null = null;
   private struck = false;
-  private ax = 0;
-  private ay = 0;
+  ax = 0;
+  ay = 0;
   private last = '';
-  readonly wake: boolean;
+  wake: boolean;
+  /** Which friend's game moves it, or null while it is ours; its name between games; where it is over there (T-180). */
+  far: number | null = null;
+  gid = 0;
+  heard = 0;
+  track: Track | null = null;
+  told = false;
+  /** It has fallen, and was not only forgotten. By whose hand, if a friend's. */
+  felled = false;
+  by: number | null = null;
+  /** What was dealt to it here that its own game has not heard of yet. */
+  owed = 0;
+  owedT = 0;
+  mark: { gift: string; base: number } | null = null;
   constructor(id: string, x: number, y: number, power: { hp: number }, wake = false) {
     const k = foeOf(id);
     this.k = k;
@@ -97,6 +113,7 @@ export class Foe {
   }
   damage(n: number, fromX: number, push: number, f: Field): boolean {
     if (this.st === 'die') return false;
+    if (this.far !== null) { this.flash = 0.12; this.awake = true; this.owed += n; this.owedT = 0.2; this.hp = Math.max(1, this.hp - n); f.passed(this, n, fromX, push); return false; }
     this.hp -= n;
     this.flash = 0.12;
     this.awake = true;
@@ -107,9 +124,10 @@ export class Foe {
       // A blow in the wind-up breaks it off for the light ones.
       if (this.k.heft >= 0.7 && this.st !== 'act') this.go('hurt');
     }
-    if (this.hp <= 0) { this.go('die'); this.hung = false; f.sfx(this.keeper ? 'crumble' : 'soul'); f.burst(this.x, this.y, this.keeper ? 60 : 14, this.beast ? ['#c98a6a', '#f0d0a0'] : ['#b8b4be', '#6e6a78', this.k.glow || '#ffffff'], 90, 60); }
+    if (this.hp <= 0) this.fall1(f);
     return this.hp <= 0;
   }
+  fall1(f: Field): void { this.go('die'); this.hung = false; f.sfx(this.keeper ? 'crumble' : 'soul'); f.burst(this.x, this.y, this.keeper ? 60 : 14, this.beast ? ['#c98a6a', '#f0d0a0'] : ['#b8b4be', '#6e6a78', this.k.glow || '#ffffff'], 90, 60); }
   step(dt: number, f: Field, map: TileMap): void {
     const b = this.body;
     const { k } = this;
