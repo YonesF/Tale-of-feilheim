@@ -7,8 +7,13 @@
  * bonus points; nothing spends points before T-076). A v2 save is backed up once under `backup:v2` before it is
  * upgraded, and its items lying in the old Old Well are moved 198 columns east, into the Undercroft (TD-044).
  *
+ * T-179 (D-148): nothing is dug, built, gathered or crafted in the story any more; that is the Hearthwild's alone. The
+ * shape and the version did not change. The bag, the forage gathered, the edits and the items left lying that an older
+ * save holds are read, cleaned and written back exactly as before, and nothing in the game reads them, so no journey
+ * loses anything it held.
+ *
  * T-056 (D-049) made Save v2: the bag (`character.bag`), the forage gathered (`progress.gathered`), and the world the
- * player changed (`world.edits`, per area and chunk, encoded against the area's original tiles by `systems/edits.ts`,
+ * player changed (`world.edits`, per area and chunk, encoded against the area's original tiles,
  * and `world.drops`, the items left lying). A v1 save is backed up once under `backup:v1` before it is upgraded, and
  * the timestamped backups are pruned to the newest few, since a large world makes each copy larger.
  *
@@ -34,25 +39,26 @@ export const SAVE_BACKUP_V1_KEY = 'yf:adventure:backup:v1';
 export const SAVE_BACKUP_V2_KEY = 'yf:adventure:backup:v2';
 /**
  * How far the v2 -> v3 step moves the items a v2 save left lying in the old Old Well (px, TD-044): from the Old Well's
- * shaft (its own column 8, `world/well.ts`) to the same shaft in the Undercroft (column 50 + `UNDERCROFT_OFFSET` = 206,
- * `world/undercroft.ts`), 198 columns of 16 px; the rows are the same in both maps. A local copy keeps this module free
- * of the world painters; a test checks it against the two maps' entry spawns.
+ * shaft (its own column 8) to the same shaft in the Undercroft (column 206), 198 columns of 16 px; the rows are the
+ * same in both maps. Neither map is in the game any more (D-148); the numbers are theirs for good.
  */
 export const SAVE_V2_WELL_SHIFT_PX = (50 + 156 - 8) * 16;
 /**
- * The old Old Well's size in px (64 × 48 tiles, `world/well.ts`). Save v2 outlived it: from T-059 to T-075 a v2 save
+ * The old Old Well's size in px (64 × 48 tiles). Save v2 outlived it: from T-059 to T-075 a v2 save
  * already held Undercroft coordinates. Only a `well` list lying wholly inside this box is in Old Well coordinates and
  * moved; any item outside it marks the list as the Undercroft's, left as it is.
  */
 export const SAVE_V2_OLD_WELL_PX = { w: 64 * 16, h: 48 * 16 } as const;
 /** How many timestamped backups of each kind (corrupted, replaced) are kept; older ones are removed (T-056). */
 export const SAVE_BACKUPS_KEPT = 3;
-/** The hotbar's length in a save; matches `HOTBAR_SLOTS` in `systems/craft.ts` (checked by a test). */
+/** The hotbar's length in a save. */
 export const SAVE_HOTBAR_SLOTS = 9;
 /** Items lying in one area that a save keeps; the rest are dropped oldest first. */
 export const SAVE_DROPS_PER_AREA = 200;
 export const SAVE_BACKUP_CORRUPTED_PREFIX = 'yf:adventure:backup:corrupted:';
 export const SAVE_BACKUP_REPLACED_PREFIX = 'yf:adventure:backup:replaced:';
+/** The journey as it stood before its wanderer last walked in a friend's (T-180): one copy, renewed each time. */
+export const SAVE_BACKUP_JOINED_KEY = 'yf:adventure:backup:joined';
 /** Minimum delay before a debounced write flushes to storage (at most once per second). */
 export const SAVE_DEBOUNCE_MS = 1000;
 
@@ -93,7 +99,7 @@ export interface SaveV1 {
 }
 
 /** The bag in a save (T-056): what is carried, the hotbar's slots and the slot in hand. Item ids are plain strings,
- * so a save survives items being added; ids the game no longer knows are dropped when the bag is restored. */
+ * so a save survives items being added. Kept, and read by nothing, since T-179. */
 export interface SaveBag {
   /** Items carried and how many, in the order first gathered. */
   counts: Array<[string, number]>;
@@ -102,9 +108,9 @@ export interface SaveBag {
   selected: number;
 }
 
-/** The world as the player changed it (T-056). Only areas marked `editable` take edits. */
+/** The world as the player changed it (T-056). Kept, and read by nothing, since T-179. */
 export interface SaveWorld {
-  /** Area id -> chunk key "cx,cy" -> that chunk's edits, encoded by `encodeChunk()` in `systems/edits.ts`. */
+  /** Area id -> chunk key "cx,cy" -> that chunk's edits, as "hash|runs". */
   edits: Record<string, Record<string, string>>;
   /** Area id -> items left lying there: [item id, x px, y px]. */
   drops: Record<string, Array<[string, number, number]>>;
@@ -174,7 +180,7 @@ export interface SaveV3 {
 /** The live save shape. */
 export type Save = SaveV3;
 
-export type BackupReason = 'v0' | 'v1' | 'v2' | 'corrupted' | 'replaced';
+export type BackupReason = 'v0' | 'v1' | 'v2' | 'corrupted' | 'replaced' | 'joined';
 /** The older versions whose untouched text is kept once, under its own key, when first upgraded. */
 export type UpgradeBackupReason = 'v0' | 'v1' | 'v2';
 
@@ -372,8 +378,7 @@ function migrateV1ToV2(v1: SaveV1): SaveV2 {
 const finiteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /**
- * The bag, cleaned field by field: counts are whole and at least 1 (the game clamps them to each item's stack when
- * it restores the bag, since only it knows the items), each id once, the hotbar exactly SAVE_HOTBAR_SLOTS long with
+ * The bag, cleaned field by field: counts are whole and at least 1, each id once, the hotbar exactly SAVE_HOTBAR_SLOTS long with
  * only carried ids, each once, and the slot in hand within it.
  */
 export function cleanBag(raw: unknown): SaveBag {
@@ -404,7 +409,7 @@ export function cleanBag(raw: unknown): SaveBag {
 }
 
 /** The changed world, cleaned entry by entry: edits are strings under "cx,cy" keys; drops are [id, x, y] with finite
- * numbers, the newest SAVE_DROPS_PER_AREA kept. Whether an edit still fits its area is checked when it is applied. */
+ * numbers, the newest SAVE_DROPS_PER_AREA kept. */
 export function cleanWorld(raw: unknown): SaveWorld {
   const world: SaveWorld = { edits: {}, drops: {} };
   if (!isRecord(raw)) return world;
@@ -718,6 +723,14 @@ export function createLocalStorageSaveStore(storage?: StorageLike): SaveStore {
       const s = resolveStorage();
       if (!s) return false;
       const once = reason === 'v0' || reason === 'v1' || reason === 'v2';
+      if (reason === 'joined') {
+        try {
+          s.setItem(SAVE_BACKUP_JOINED_KEY, raw);
+          return true;
+        } catch {
+          return false;
+        }
+      }
       const prefix = reason === 'replaced' ? SAVE_BACKUP_REPLACED_PREFIX : SAVE_BACKUP_CORRUPTED_PREFIX;
       const key =
         reason === 'v0'
@@ -801,8 +814,6 @@ export interface SaveManagerOptions {
 export class SaveManager {
   readonly loadResult: SaveLoadResult;
   readonly save: Save;
-  /** Called just before each write, so state kept elsewhere (the bag, items lying about) is copied in (T-056). */
-  beforeWrite: (() => void) | null = null;
   readonly readOnly: boolean;
   readonly notice: string | null;
   /**
@@ -881,7 +892,6 @@ export class SaveManager {
       if (!this.store.backup(this.pendingBackup.reason, this.pendingBackup.raw, this.now())) return this.wrote(false);
       this.pendingBackup = null;
     }
-    this.beforeWrite?.();
     // Items lying about are capped on write as on read, so a long session cannot grow the save without bound.
     for (const [area, list] of Object.entries(this.save.world.drops))
       if (list.length > SAVE_DROPS_PER_AREA) this.save.world.drops[area] = list.slice(-SAVE_DROPS_PER_AREA);
