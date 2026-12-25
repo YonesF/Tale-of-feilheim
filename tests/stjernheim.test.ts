@@ -547,3 +547,98 @@ test('false stone thins round the wanderer and closes again behind them', () => 
   for (let i = 0; i < 120; i++) g.sky.update(DT);
   assert.ok(g.sky.veils[group]! > 0.95);
 });
+
+// ── Together (T-180) ─────────────────────────────────────────────────────
+/** Two of the company in one realm: `keeper` runs the trials, `friend` follows. What is told arrives at once. */
+function company() {
+  const keeper = works();
+  const friend = works();
+  const gifts: string[] = [];
+  const hear = (to: typeof keeper) => (...[what, id, a, b]: unknown[]) => (what === 'trial' ? to.sky.follow(String(id), Number(a), Number(b)) : to.sky.followWon(String(id), Number(a)));
+  const within = (g: typeof keeper, r: { left: number; right: number; top: number; bottom: number }) => g.body.x > r.left - 16 && g.body.x < r.right + 16 && g.body.y > r.top - 16 && g.body.y < r.bottom + 16;
+  const join = (me: typeof keeper, other: typeof keeper, keeps: boolean) => {
+    const co = { keeps, standing: (r: Parameters<typeof within>[1]) => within(me, r) || within(other, r), ask: (id: string) => other.sky.asked(id.replace('star-trial-', '')), tell: hear(other) };
+    Object.assign(me.sky.host, { company: () => co, dismiss: (foes: Star[]) => foes.forEach((f) => (f.dead = f.gone = true)), gift: (name: string) => void gifts.push(name) });
+    return co;
+  };
+  return { keeper, friend, gifts, k: join(keeper, friend, true), f: join(friend, keeper, false) };
+}
+const trialOf = (i = 0) => TRIALS[i]!;
+const altar = (id: string) => ent(`star-trial-${id}`);
+const insideOf = (t: (typeof TRIALS)[number]) => [Math.floor((t.gates[0] + t.gates[1]) / 2), t.rows[1] + 1] as const;
+
+test('together: a friend who does not keep the realm can begin its trial, and each is shut in only once inside', () => {
+  const { keeper, friend } = company();
+  const t = trialOf();
+  keeper.put(t.gates[0] - 4, t.rows[1] + 1);
+  friend.put(...insideOf(t));
+  friend.sky.interact(altar(t.id));
+  assert.equal(keeper.sky.trial?.trial.id, t.id);
+  assert.equal(friend.sky.trial?.followed, true);
+  for (const g of [keeper, friend]) g.sky.update(DT);
+  assert.equal(friend.log.walls.get(t.gates[0]), true, 'shut in');
+  assert.notEqual(keeper.log.walls.get(t.gates[0]), true, 'may still walk in to help');
+  assert.deepEqual(keeper.sky.held?.cols, t.gates, 'though its foes may not walk out');
+  keeper.put(...insideOf(t));
+  keeper.sky.update(DT);
+  assert.equal(keeper.log.walls.get(t.gates[0]), true);
+});
+
+test('together: a trial is won by both, paid once to each, and its altar sleeps for both', () => {
+  const { keeper, friend } = company();
+  const t = trialOf();
+  for (const g of [keeper, friend]) g.put(...insideOf(t));
+  keeper.sky.interact(altar(t.id));
+  for (let i = 0; i < 60 * 60 && keeper.sky.trial; i++) {
+    for (const f of keeper.foes()) f.dead = true;
+    for (const g of [keeper, friend]) g.sky.update(DT);
+  }
+  for (const g of [keeper, friend]) {
+    assert.equal(g.sky.trial, null);
+    assert.equal(g.flags[TRIAL_FLAG(t.id)], true);
+    assert.ok(g.sky.spent.has(t.id));
+    assert.equal(g.log.walls.get(t.gates[0]), false);
+    assert.equal(g.log.found.filter((w) => w === 'trial').length, 1);
+  }
+  assert.equal(keeper.foes().length, t.waves.flat().length, 'every wave was fought');
+  assert.equal(friend.foes().length, 0, 'and only the keeper’s game made them');
+  assert.equal(friend.log.souls, keeper.log.souls);
+  // Word of the flag comes after: it is not paid again.
+  friend.sky.came(TRIAL_FLAG(t.id), area);
+  assert.equal(friend.log.found.filter((w) => w === 'trial').length, 1);
+});
+
+test('together: a trial left by everyone ends, and its walls come down', () => {
+  const { keeper, friend } = company();
+  const t = trialOf();
+  for (const g of [keeper, friend]) g.put(...insideOf(t));
+  keeper.sky.interact(altar(t.id));
+  for (let i = 0; i < 60 * 8; i++) for (const g of [keeper, friend]) g.sky.update(DT);
+  assert.ok(keeper.foes().length);
+  for (const g of [keeper, friend]) g.put(5, 34);
+  for (let i = 0; i < 60 * 5; i++) for (const g of [keeper, friend]) g.sky.update(DT);
+  for (const g of [keeper, friend]) {
+    assert.equal(g.sky.trial, null);
+    assert.equal(g.log.walls.get(t.gates[0]), false);
+    assert.ok(!g.sky.spent.has(t.id), 'it may be tried again');
+  }
+  assert.ok(keeper.foes().every((f) => f.gone));
+});
+
+test('together: a shard, a lens and a chart’s reward found by one are everyone’s, once', () => {
+  const { friend, gifts } = company();
+  const { sky, log } = friend;
+  for (const flag of [SHARD_FLAG(0), STAR_FLAGS.lens[1]!]) {
+    sky.came(flag, area);
+    sky.came(flag, area);
+    assert.equal(friend.flags[flag], true);
+  }
+  assert.deepEqual(log.found, ['shard', 'lens']);
+  assert.equal(sky.shards[0]!.taken, true);
+  sky.came(`${STAR_FLAGS.reward}${SKYWORKS.chart[0]!.shards}`, area);
+  assert.deepEqual(gifts, [SKYWORKS.chart[0]!.name]);
+  // From another land entirely it still counts.
+  sky.enter({ ...area, id: 'kingdom' });
+  sky.came(TRIAL_FLAG(TRIALS[1]!.id), undefined);
+  assert.deepEqual(gifts.at(-1), TRIALS[1]!.name);
+});
