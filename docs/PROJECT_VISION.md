@@ -15,7 +15,8 @@ The owner's open-world directive (2026-12-12) set the shape of that game: a deep
 open-world adventure that players want to return to. It draws on atmospheric Metroidvanias, open-world sandbox
 adventures and exploration-driven indie games, with an identity of its own; genuine enjoyment and intrinsic
 motivation come before retention tricks, and quality before quantity. In a quiz the owner chose one far larger
-Feilheim to explore, dig into and build on (D-043, D-044).
+Feilheim to explore, dig into and build on (D-043, D-044). On 2026-12-25 the owner parted the two: the story is explored
+and fought through, and digging and building belong to the Hearthwild alone (D-145, D-148).
 
 ## The game today `[IMPLEMENTED]`
 
@@ -52,11 +53,11 @@ which they include. What each means for this game, and what already serves it; t
 | --- | --- | --- |
 | Exploration and curiosity | Every screen holds something to notice; landmarks seen from afar pull the player on; secrets reward a second look | The illusory wall, the hollow wall, the crow's hint |
 | Meaningful progression | Growth shows in how you move and fight: techniques, tools, a brighter lantern, relics | Four relics, a skill for each class |
-| Player freedom | Three keys to every lock: a technique, digging or building, or knowledge | Four classes, each with its own skill |
+| Player freedom | More than one key to every lock: a technique or knowledge | Four classes, each with its own skill |
 | Rewarding gameplay loops | Short (a find), medium (a shrine, a shortcut, a task) and long (Feilheim restored, the memories recovered) | Shrines, chests, souls, capes |
 | Atmosphere and identity | The moonlit present over the buried past; ember against false light; all of it painted by code | Strong: two realms with their own palettes, light and sound |
 | Discovery and unpredictability | Wanderers, rare foes, crimson tides and secrets in layers, seeded and never against the story | Random spawn groups, the blessing |
-| Satisfying game feel | Tight movement, readable hits, digging that feels good | Hitstop, shake, slow motion, particles, coyote time, a jump buffer |
+| Satisfying game feel | Tight movement, readable hits; in the Hearthwild, digging that feels good | Hitstop, shake, slow motion, particles, coyote time, a jump buffer |
 | Challenge and mastery | Fair, readable foes; harder optional places and bosses; assists for access | The fairness rules (R-C1–R-C9), two bosses |
 | World depth | Every stratum an era with its own history, people and secrets | Tablets, decrees, the medallion, the Guardian's tragedy |
 | Organic progression | Growth from what you find and master, never from grinding | — |
@@ -66,24 +67,23 @@ which they include. What each means for this game, and what already serves it; t
 
 ## Genre position `[APPROVED]` (D-043, D-044)
 
-**An open-world Metroidvania you can dig into and build on.**
+**An open-world Metroidvania, with sandbox worlds of its own beside it.**
 
 - **One far larger Feilheim.** A handcrafted, interconnected world, the same for every player, opened by remembered
   techniques and by knowledge ([design/EXPLORATION.md](design/EXPLORATION.md)).
-- **Dig and build.** The land can be dug through and built on, except the story's warded places. Light claims the
-  dark, and homes bring Feilheim's people back ([design/DIGGING_AND_BUILDING.md](design/DIGGING_AND_BUILDING.md)).
+- **Dig and build in the Hearthwild.** Worlds behind a line of their own in the main menu
+  ([features/T-176-the-hearthwild.md](features/T-176-the-hearthwild.md)). The story's land is fixed (D-148).
 - **Descents later.** Seeded, replayable descents stay as an optional layer behind the Gate Below, reached late in
   the game ([design/ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md)).
 - **Why:** it keeps what the game already is (handcrafted areas, scripted story moments, shrines, readable combat),
-  gives exploring and freedom the room the directive asks for, and turns the game's motifs into mechanics: the ember
-  lights the dark, and memory is dug up layer by layer.
+  and gives exploring and freedom the room the directive asks for; the Hearthwild turns the ember that lights the dark
+  into something one builds with.
 - **Replaced:** D-008's position of 2026-12-07, an action-platformer RPG with roguelite descents at its centre.
 
 ## Player fantasy `[PROPOSED]`
 
-You wake with no past in a dark, half-buried kingdom. With a lantern and a pick you dig down through its layers of
-history, light what was dark, bring its lost people home, and remember who you were. The deeper you dig, the older
-the memory.
+You wake with no past in a dark, half-buried kingdom. With a lantern and a blade you go down through its layers of
+history, face what was left there, and remember who you were. The deeper you go, the older the memory.
 
 ## Audience and platform `[PROPOSED]`
 
@@ -97,9 +97,9 @@ the memory.
 
 ## Non-goals `[PROPOSED]`
 
-- No multiplayer or online services beyond Steam achievements and Steam Cloud. `[OPEN]` since D-121: an
-  [online test](features/T-143-online-test.md) for four players is in the desktop game (D-122), and the owner
-  decides after trying it.
+- No online services beyond Steam achievements and Steam Cloud, and no play among strangers. Friends can play the whole
+  story and the Hearthwild together, up to four, in the desktop game: the owner's wish after trying the online test
+  ([T-180](features/T-180-playing-together.md), D-149).
 - No switch to another engine or to 3D (D-007).
 - No random overworld. The world is the same for every player (R-R2); random generation stays inside descents.
 - No survival meters: no hunger, thirst or tool wear. Darkness is the only pressure, and light answers it.
