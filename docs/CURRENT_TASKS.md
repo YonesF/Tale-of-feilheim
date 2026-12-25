@@ -10,7 +10,8 @@ the Old Well into a far larger Undercroft with the world painter (D-051), built 
 catalogue painted by code (D-050), built as data and art in T-065: 530 items with icons, 29 of them live since crafting
 v2 (T-063). The owner chose growth by XP and levels with a skill tree (D-058): steps A, B and C are done (T-075, T-076,
 T-077); the fight-time bot pass with the abilities is T-079.
-Updated 2026-12-14.
+Updated 2026-12-25: nothing is dug, built, gathered or crafted in the story any more (D-148, T-179); the Hearthwild has all
+of that. The Undercroft is gone, and T-060, T-064 and T-066 below are set aside.
 
 ## Waiting on the owner
 
@@ -21,9 +22,9 @@ These decisions shape later work. Their details and recommendations are in
 | --- | --- |
 | **Q-004** Death in the open world (D-009) · **Q-005** number scale (D-010) | M2's second stage (the slice) |
 | **Q-017** Rewrite the Old Wanderer's first lines now, ahead of the services ([audit](PLAYER_EXPERIENCE_AUDIT.md#proposals-for-the-owner)) | Nothing; it improves the first minute |
-| Confirm D-049's six calls made without the owner: forage saved by place, items lying saved, stale chunks skipped, warded air, backups pruned to three, forage renewing before the pick ([D-049](DECISION_LOG.md#d-049-save-v2-t-056)) | Nothing; each is reversible |
+| **No longer needed (D-148).** Confirm D-049's six calls made without the owner: forage saved by place, items lying saved, stale chunks skipped, warded air, backups pruned to three, forage renewing before the pick ([D-049](DECISION_LOG.md#d-049-save-v2-t-056)) | Nothing; each is reversible |
 | Confirm D-050's seven calls made in T-065: light from the upper right, the selective outline, the twelve tier names, a darker ramp for a part in the item's own material, pick power, `pick` renamed `stone-pick`, and the invented lore and rare weapons' names ([D-050](DECISION_LOG.md#d-050-the-item-catalogue-and-its-art)) | Nothing; each is reversible |
-| Confirm D-052's calls made in T-063 and T-059: the stations and their makers, hardness and the pick order, dig speed by power, bricks for six materials, the "To slot N" button, the Undercroft's layout and vein depths, the offset 156, the id `well` named "The Undercroft", the mine's shrine and skeletons, the Smithy's cellar, the tablets' words, and no save bump for items lying in the old Old Well ([D-052](DECISION_LOG.md#d-052-crafting-v2-and-the-undercroft-as-built-t-063-t-059)) | Nothing; each is reversible. The last must be fixed before a release (TD-044) |
+| **No longer needed (D-148).** Confirm D-052's calls made in T-063 and T-059: the stations and their makers, hardness and the pick order, dig speed by power, bricks for six materials, the "To slot N" button, the Undercroft's layout and vein depths, the offset 156, the id `well` named "The Undercroft", the mine's shrine and skeletons, the Smithy's cellar, the tablets' words, and no save bump for items lying in the old Old Well ([D-052](DECISION_LOG.md#d-052-crafting-v2-and-the-undercroft-as-built-t-063-t-059)) | Nothing; each is reversible. The last must be fixed before a release (TD-044) |
 | Q-001, Q-007, Q-009–Q-013, Q-015 | Listed per milestone in the decision log |
 
 ## The next tasks
@@ -38,9 +39,9 @@ These decisions shape later work. Their details and recommendations are in
 | 0i | T-084 | `[PROPOSED]` The display settings in real browsers, from T-083's review (D-061): the gesture rule and Esc with a real keyboard, F11, toggling fullscreen more than once, a gamepad press on Fullscreen (the refusal note), Firefox and Safari (zoom, the run-time zoom check, the transform fallback), a high-density laptop and a real phone; then TD-046 (a note makes the Display tab scroll) | P2 | T-083 |
 | 1 | T-057 | Light and darkness: a light grid, torches, and foes of the dark that wake only in unlit places | P1 | T-054 |
 | 2 | T-058 | The explored map and travel: the map shows only what was seen, travel between kindled shrines, the return to the last shrine | P1 | T-056 |
-| 3 | T-060 | The proving ground: the Undercroft's first cut beneath Feilheim, grown from the Old Well, with perf scenes at 1× and 4× CPU. The land is painted since T-059 (D-051); what remains is the perf scenes in it (`npm run perf` does not enter it; only a probe has), the chunk-paint spike and the painter at boot (TD-043), and the save's size measured there | P1 | T-055–T-059 |
-| 4 | T-066 | Crafted pieces, the rest of crafting v2 (D-048): ladders, platforms, doors and torches with their recipes at the stations T-063 built | P1 | T-063, T-057 for the torches' light |
-| 5 | T-064 | The hand on touch (TD-041): aim and use by tap, a hotbar and a bag button in the touch layout | P2 | T-055 |
+| — | T-060 | **Set aside (D-148):** the Undercroft left the game. The proving ground: the Undercroft's first cut beneath Feilheim, grown from the Old Well, with perf scenes at 1× and 4× CPU. The land is painted since T-059 (D-051); what remains is the perf scenes in it (`npm run perf` does not enter it; only a probe has), the chunk-paint spike and the painter at boot (TD-043), and the save's size measured there | P1 | T-055–T-059 |
+| — | T-066 | **Set aside (D-148):** nothing is crafted in the story. Crafted pieces, the rest of crafting v2 (D-048): ladders, platforms, doors and torches with their recipes at the stations T-063 built | P1 | T-063, T-057 for the torches' light |
+| — | T-064 | **Set aside (D-148):** the story has no hand. The hand on touch (TD-041): aim and use by tap, a hotbar and a bag button in the touch layout | P2 | T-055 |
 
 ## Backlog (M1, after the ten above)
 
@@ -64,6 +65,8 @@ are defined then ([DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md#m2-vertical-sl
 
 | ID | Task | Completed | Notes |
 | --- | --- | --- | --- |
+| T-180 | [Playing together](features/T-180-playing-together.md) (D-149, the owner's request) | 2026-12-25 | The whole story and the Hearthwild for up to four friends, with a code or from the pause menu; guests keep what they earn. Next: the owner tries it with a friend from another home, and in the installed game |
+| T-179 | [The story builds nothing](features/T-179-the-story-builds-nothing.md) (D-148, the owner's request) | 2026-12-25 | Digging, building, gathering, crafting, the hotbar and the way down the Well are gone from the story; the Hearthwild keeps them all. The bag screen is an equipment screen now. Old saves keep what they held. Not tried in the installed game |
 | T-178 | [The Hearthwild, looked at again](features/T-178-the-hearthwild-looked-at-again.md) (D-147, the owner's request) | 2026-12-24 | The sandbox judged anew and played past its third level: the flame leads down the Well, the first neighbour is certain, clicks do what they point at, windows are shorter and hold still, the first Tide is half as large. No new parts, no more explaining. Scored honestly. Not yet tried by real newcomers. |
 | T-177 | [The first hour of the Hearthwild](features/T-177-the-first-hour.md) (D-146, the owner's request) | 2026-12-24 | The barrel that froze the game mended; the sandbox made easy to understand: one aim at a time with a flame that leads there, parts that appear when they have a use, houses in one click, calm first days. Old worlds keep everything open. Not yet tried by a real newcomer |
 | T-176 | [The Hearthwild](features/T-176-the-hearthwild.md) (D-145, the owner's request) | 2026-12-24 | Sandbox worlds behind a new line in the main menu: a forgotten land to dig, light, build and trade in, with 803 items, 597 recipes, 19 rooms, 12 neighbours, 8 lands, 6 strata, 6 keepers and a year of four seasons; saved apart from the journey. Four more passes done the same day. The story, the Colosseum and the city are untouched. Not yet played from end to end by hand, nor judged by the owner |
