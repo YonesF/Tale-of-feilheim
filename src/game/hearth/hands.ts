@@ -170,6 +170,7 @@ export class Hands {
       const was = g.w.get(c, r);
       // Over something built of the same kind: it changes places with it.
       if (was !== T_AIR && was !== it.tile && was !== T_LINE && it.tile !== T_LINE && !tileOf(was).wild && tileOf(was).need < 99 && tileOf(was).cell === tileOf(it.tile).cell && was !== T_FARM) return null;
+      if (CELLS[it.tile] === 1 && g.company?.friendly.some((f) => f.body.x < c * 16 + 16 && f.body.x + 10 > c * 16 && f.body.y < r * 16 + 16 && f.foot > r * 16)) return 'Somebody is standing there.';
       return tileFits(g.w, it.tile, c, r, { me: g.me.body, lit: (a, b) => g.mem.has(a, b) });
     }
     if (it.wall !== undefined) return wallFits(g.w, it.wall, c, r);
@@ -199,7 +200,9 @@ export class Hands {
       if (this.tap.for < HOLD || !this.item?.tool || this.item.tool.does) return;
       this.tap = null;
     }
+    if (!this.press) this.held1 = false;
     if (!on) { this.fresh = true; return; }
+    if (this.held1) return;
     if (g.me.stun > 0 || g.busy) return;
     // A press that comes a moment too soon waits its turn, and is not lost.
     if (this.fresh && this.cool > 0) return;
@@ -440,8 +443,10 @@ export class Hands {
   /** Takes one of a thing out of the bag; while building also out of the stores, or makes it from what lies there. */
   private pay(id: string): boolean { const { g } = this; if (this.build && this.owned(id) < 1) g.panels.autoMake(id); for (const b of this.build ? g.bags() : [g.s.me.bag]) { const i = b === g.s.me.bag && !this.build && b[g.s.me.hot]?.id === id ? g.s.me.hot : b.findIndex((q) => q?.id === id); if (i < 0) continue; const q = b[i]!; if (--q.n <= 0) { b[i] = null; if (b === g.s.me.bag && i === g.s.me.hot && !this.build) this.toTool(); } return true; } return false; }
   /** The last of something is gone: the hand takes up a tool again, not whatever comes to lie there next. */
-  private toTool(): void { const { me } = this.g.s; const is = (i: number) => { const b = me.bag[i]; return !!b && !!itemOf(b.id).tool && !itemOf(b.id).tool!.does; }; if (is(this.lastTool)) { me.hot = this.lastTool; return; } for (let i = 0; i < PLAYER.hot; i++) if (is(i)) { me.hot = i; return; } }
+  private toTool(): void { this.held1 = this.press; const { me } = this.g.s; const is = (i: number) => { const b = me.bag[i]; return !!b && !!itemOf(b.id).tool && !itemOf(b.id).tool!.does; }; if (is(this.lastTool)) { me.hot = this.lastTool; return; } for (let i = 0; i < PLAYER.hot; i++) if (is(i)) { me.hot = i; return; } }
   private lastTool = 0;
+  /** The button is still down from setting down the last one: the tool that came into the hand waits until it is let go. */
+  private held1 = false;
   owned(id: string): number { const { g } = this; return (this.build ? g.bags() : [g.s.me.bag]).reduce((n, b) => n + count(b, id), 0); }
   put(it: Item, c = this.at.c, r = this.at.r, quiet = false): boolean {
     const { g } = this;
@@ -544,8 +549,8 @@ export class Hands {
       case 'bucket': {
         if (!this.near()) return;
         const has = s.tally.bucket ?? 0;
-        if (has < 8 && w.wet(c, r) > 0) { const k = Math.min(8 - has, w.wet(c, r)); s.tally.bucket = has + k; w.water[r * w.cols + c] = w.wet(c, r) - k; g.water.stir(c, r); g.sfx('undertow'); return; }
-        if (has > 0 && !w.solid(c, r)) { const k = Math.min(has, 8 - w.wet(c, r)); w.water[r * w.cols + c] = w.wet(c, r) + k; s.tally.bucket = has - k; g.water.stir(c, r); g.sfx('undertow'); g.splash(c * 16 + 8, r * 16 + 8); return; }
+        if (has < 8 && w.wet(c, r) > 0) { const k = Math.min(8 - has, w.wet(c, r)); s.tally.bucket = has + k; w.water[r * w.cols + c] = w.wet(c, r) - k; g.poured(c, r); g.sfx('undertow'); return; }
+        if (has > 0 && !w.solid(c, r)) { const k = Math.min(has, 8 - w.wet(c, r)); w.water[r * w.cols + c] = w.wet(c, r) + k; s.tally.bucket = has - k; g.poured(c, r); g.sfx('undertow'); g.splash(c * 16 + 8, r * 16 + 8); return; }
         if (this.fresh) this.say(has ? 'It will not go there.' : 'There is no water there.');
         return;
       }
