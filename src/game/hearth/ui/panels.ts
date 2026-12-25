@@ -23,6 +23,7 @@ import { tally, WORN, type WornSlot } from '../state.ts';
 import type { Placed, Slot } from '../world.ts';
 import { hintLine, esc, menuList, sign, type WidgetChange } from '../../systems/widgets.ts';
 import { renderSettings } from '../../systems/pause.ts';
+import { companyMenu, copyCode } from '../../net/company.ts';
 import { toward } from './nav.ts';
 import type { Action } from '../../engine/core.ts';
 import type { PadFrame } from '../../engine/gamepad.ts';
@@ -167,6 +168,7 @@ export class Panels {
     if (this.page !== 'map') { this.mapPage?.stop(); this.mapPage = null; }
     b.innerHTML = this.html(this.page);
     if (!fresh) { for (const [k, y] of scrolls) { const e = b.querySelector<HTMLElement>(`[data-scroll="${k}"]`); if (e) e.scrollTop = y; } b.scrollTop = top; } else b.scrollTop = 0;
+    if (this.g.company) this.state = this.sign();
     if (this.page === 'map') { this.mapPage?.stop(); this.mapPage = new MapPage(this.g, b.querySelector<HTMLElement>('.hw-map')!); }
     const tab = was?.startsWith('tab-') ? `tab-${this.page}` : was;
     const to = (tab && b.querySelector<HTMLElement>(`[data-k="${CSS.escape(tab)}"]`)) || (fresh ? b.querySelector<HTMLElement>('[data-autofocus]') : null);
@@ -615,7 +617,46 @@ export class Panels {
     const { s } = this.g;
     return `<div class="g-pause" data-pause-view="main" data-nav="menu">${this.head(`${s.name} · day ${s.day} · ${MODES[s.mode].name}`, 'Paused')}${menuList('Pause menu', 'data-menu', [
       { id: 'resume', label: 'Resume', sign: 'sword' }, ...(this.g.fetches ? [{ id: 'fetch', label: 'Back to the fire', sign: 'star' } as const] : []), { id: 'settings', label: 'Settings', sign: 'gear' }, { id: 'help', label: 'Controls', sign: 'cross' },
-      { id: 'leave', label: 'Save and leave', sign: 'gate', grave: true }, ...(desktop ? [{ id: 'quit', label: 'Save and quit to desktop', sign: 'moon', grave: true } as const] : [])], 'resume')}<p class="g-faint">It saves by itself. Seed ${esc(s.seedText)}.</p></div>`;
+      { id: 'leave', label: this.g.leads ? 'Save and leave' : 'Leave', sign: 'gate', grave: true }, ...(desktop ? [{ id: 'quit', label: this.g.leads ? 'Save and quit to desktop' : 'Quit to desktop', sign: 'moon', grave: true } as const] : [])], 'resume')}${this.companyHtml()}<p class="g-faint">${this.g.leads ? 'It saves by itself. ' : ''}Seed ${esc(s.seedText)}.</p></div>`;
+  }
+  // Friends (T-180): the code and a way to each of them, or the way to invite them.
+  private companyHtml(): string {
+    const { g } = this;
+    const { company } = g;
+    if (!company && !g.opts.invite) return '';
+    return companyMenu({
+      code: company?.room.code ?? null, host: g.leads, friends: company ? [...company.friends.values()].map((f) => ({ slot: f.slot, name: f.name })) : [], says: g.inviteSays, busy: g.inviting,
+      keeps: !company ? 'They dig and build here with you, each with a bag of their own.' : g.leads ? 'When you leave, it closes for your friends.' : 'What you carry waits here for you until you come again.',
+    });
+  }
+  private friendsShown = '';
+  /** Somebody came or went, or the invitation says something new: that part of the open menu is drawn again where it stands. */
+  company(now = false): void {
+    const { g } = this;
+    const names = `${g.company?.room.code}|${[...(g.company?.friends.values() ?? [])].map((f) => f.slot + f.name).join()}`;
+    if (names === this.friendsShown && !now) return;
+    this.friendsShown = names;
+    const old = this.page === 'pause' ? this.body?.querySelector<HTMLElement>('.g-online') : null;
+    if (!old) return;
+    const had = old.contains(document.activeElement);
+    old.outerHTML = this.companyHtml();
+    if (had) this.body!.querySelector<HTMLElement>('.g-online button:not(:disabled)')?.focus();
+  }
+  /** What an open page shows may be changed by somebody else: a chest, the fire, the purse. Looked at now and then, and only drawn again when it was. */
+  private state = '';
+  private freshT = 0;
+  private sign(): string { const { s } = this.g; const t = this.thing; return JSON.stringify([s.glints, s.hearth, s.stall, s.notes.length, s.known.length, s.me.bag, t ? [t.bag, t.d] : 0]); }
+  fresh(dt: number): void {
+    const { g, page, body } = this;
+    if (!page || !body || !g.company || (this.freshT -= dt) > 0) return;
+    this.freshT = 0.3;
+    if (this.thing && ['chest', 'shelf', 'machine', 'ribbon', 'stall'].includes(page)) {
+      const now = g.w.things.get(this.thing.id);
+      if (!now) { g.ui.closePanel(); g.hands.say('Somebody has taken it away.'); return; }
+      this.thing = now;
+    }
+    if (['map', 'pause', 'settings', 'help', 'lore', 'ask', 'name'].includes(page) || this.drag || this.down || document.activeElement instanceof HTMLInputElement) return;
+    if (this.sign() !== this.state) this.write();
   }
   help(): void { this.open('help'); }
   private helpHtml(): string {
@@ -656,6 +697,8 @@ export class Panels {
       this.swallow = performance.now();
       this.after();
     }, { signal });
+    body.addEventListener('pointerdown', () => { this.down = true; }, { signal, capture: true });
+    for (const over of ['pointerup', 'pointercancel']) window.addEventListener(over, () => { this.down = false; }, { signal, capture: true });
     body.addEventListener('click', (e) => this.click(e), { signal });
     body.addEventListener('contextmenu', (e) => { const s = at(e); e.preventDefault(); if (s) this.quick(s.dataset.at!); }, { signal });
     // On the way across to the card, a hand passes over other things: those do not take its place.
@@ -684,6 +727,8 @@ export class Panels {
     }, { signal });
     body.closest('.g-panel')?.addEventListener('g-change', (e) => void (e as CustomEvent<WidgetChange>).detail, { signal });
   }
+  /** A button of the mouse is down on the page: nothing is drawn anew under it. */
+  private down = false;
   private swallow = 0;
   private after(): void { this.g.hud.held(); this.g.count(); this.write(); }
   /** Right click, or Y on a pad: does the obvious thing with a slot. */
@@ -718,6 +763,10 @@ export class Panels {
     let q: HTMLElement | null;
     if (performance.now() - this.swallow < 60) return;
     if ((q = on('menu'))) { this.menu(q.dataset.menu!); return; }
+    if (on('invite')) { void g.invite(); return; }
+    if (on('uninvite')) { g.sfx('ash'); g.alone(); this.company(true); return; }
+    if ((q = on('copy-code'))) { copyCode(q, g.company?.room.code ?? ''); return; }
+    if ((q = on('go-to'))) { const to = Number(q.dataset.goTo); g.ui.closePanel(); g.goTo(to); return; }
     if ((q = on('page'))) { const p = q.dataset.page as Page; if (p === 'craft') { this.stationOnly = null; this.group = 'you'; } this.page = p; this.pick(null); g.sfx('turn'); this.write(true); return; }
     if ((q = on('group'))) { this.group = q.dataset.group!; g.sfx('move'); this.write(); return; }
     if ((q = on('build'))) { this.buildTab = q.dataset.build!; g.sfx('move'); this.write(); return; }
@@ -770,7 +819,7 @@ export class Panels {
       case 'wear': this.wear(id); this.after(); return;
       case 'use': this.use(id); return;
       case 'read': g.ui.closePanel(); g.readKeepsake(id); return;
-      case 'dropit': { const i = s.me.bag.findIndex((b) => b?.id === id); if (i < 0) return; const b = s.me.bag[i]!; if (id === 'hearth' || itemOf(id).keepsake) { g.sfx('deny'); g.hands.say('Not that.'); return; } s.me.bag[i] = null; g.drops.push({ id, n: b.n, x: g.me.cx + g.me.facing * 26, y: g.me.cy, vx: g.me.facing * 70, vy: -60, t: -1.2, px: g.me.cx, py: g.me.cy }); g.sfx('notch'); this.after(); return; }
+      case 'dropit': { const i = s.me.bag.findIndex((b) => b?.id === id); if (i < 0) return; const b = s.me.bag[i]!; if (id === 'hearth' || itemOf(id).keepsake) { g.sfx('deny'); g.hands.say('Not that.'); return; } s.me.bag[i] = null; const d = { id, n: b.n, x: g.me.cx + g.me.facing * 26, y: g.me.cy, vx: g.me.facing * 70, vy: -60, t: -1.2, px: g.me.cx, py: g.me.cy }; g.drops.push(d); g.company?.threw(d); g.sfx('notch'); this.after(); return; }
       case 'unlook': this.look = ''; g.sfx('move'); this.write(); return;
       case 'wish': { const i = s.wish.indexOf(id); if (i >= 0) s.wish.splice(i, 1); else { s.wish.push(id); if (s.wish.length > 3) s.wish.shift(); } g.sfx('notch'); g.hud.wish(); this.write(); return; }
       case 'fav': { const i = s.favourites.indexOf(id); if (i >= 0) s.favourites.splice(i, 1); else s.favourites.push(id); g.sfx('notch'); this.write(); return; }
