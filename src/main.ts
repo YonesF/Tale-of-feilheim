@@ -32,8 +32,9 @@ import { createLocalStorageSaveStore, parseSave, startOver } from './game/system
 import { neverPlayed, renderCredits, renderNewGame, summarizeJourney, titleState, type TitleState } from './game/systems/title.ts';
 import { setWanderer } from './title-scene/wanderer.ts';
 import { DEFAULT_LOOK } from './game/data/looks.ts';
-import { codeFrom, nameWanderer, onlineWorld, renderOnline } from './game/net/lobby.ts';
-import type { Room, Welcome } from './game/net/room.ts';
+import { canShare, codeFrom, guestKey, nameWanderer, renderOnline } from './game/net/lobby.ts';
+import { visit } from './game/net/guest.ts';
+import type { Mode, PlayerInfo, Room, Welcome } from './game/net/room.ts';
 import { mountTitleScene } from './title-scene/scene.ts';
 import { focusables, moveFocus, stepControl, stepTabs, wireWidgets, type WidgetChange } from './game/systems/widgets.ts';
 import type { HeroLook } from './game/data/looks.ts';
@@ -370,9 +371,9 @@ menu.querySelector('[data-title-credits]')!.addEventListener('click', (e) => {
   viaPad();
   openPanel(renderCredits(), e.currentTarget as HTMLElement);
 });
-// The online test (T-143): in the desktop game, and in dev builds. The web edition does not offer it.
+// Playing together (T-143, T-180): in the desktop game, and in dev builds. The web edition does not offer it.
 const onlineButton = menu.querySelector<HTMLButtonElement>('[data-title-online]')!;
-onlineButton.hidden = !(desktop?.online || import.meta.env.DEV);
+onlineButton.hidden = !canShare();
 let onlineAfterCreate = false;
 onlineButton.addEventListener('click', () => {
   const pad = viaPad();
@@ -406,7 +407,9 @@ function openOnline(): void {
   const input = el.querySelector<HTMLInputElement>('[data-online-code]')!;
   let busy = false;
   const nameField = el.querySelector<HTMLInputElement>('[data-online-name]')!;
-  const go = async (start: typeof startHost, doing: string) => {
+  const buttons = () => el.querySelectorAll<HTMLButtonElement>('[data-online-host], [data-online-hearth], [data-online-join]');
+  /** `start` does what takes time, and gives what is left to do once the panel is still there to see it. */
+  const go = async (start: () => Promise<{ room?: Room; play(): Promise<void> }>, doing: string) => {
     if (busy) return;
     // The name goes onto the wanderer for good, so it is asked for once.
     if (!nameWanderer(createLocalStorageSaveStore(), nameField.value)) {
@@ -415,38 +418,38 @@ function openOnline(): void {
       return;
     }
     busy = true;
-    el.querySelectorAll<HTMLButtonElement>('[data-online-host], [data-online-join]').forEach((b) => (b.disabled = true));
+    buttons().forEach((b) => (b.disabled = true));
     say(doing);
     try {
-      const { room, raw } = await start();
+      const { room, play } = await start();
       // The panel may have been closed while the others were being looked for.
-      if (panel !== el) return room.close();
-      await playOnline(room, raw);
+      if (panel !== el) return room?.close();
+      await play();
     } catch (err) {
       say(err instanceof Error ? err.message : 'That did not work. Try again.');
-      el.querySelectorAll<HTMLButtonElement>('[data-online-host], [data-online-join]').forEach((b) => (b.disabled = false));
+      buttons().forEach((b) => (b.disabled = false));
     }
     busy = false;
   };
   const save = () => parseSave(createLocalStorageSaveStore().load()).save;
-  const me = () => {
-    const c = save().character;
-    return { name: c.look?.name ?? '', look: c.look ?? DEFAULT_LOOK, armor: c.armor ?? null };
-  };
-  const startHost = async (): Promise<{ room: Room; raw: string }> => {
+  const startHost = async () => {
     const { hostRoom } = await import('./game/net/webrtc.ts');
-    return { room: await hostRoom(me()), raw: JSON.stringify(save()) };
+    const room = await hostRoom(whoAmI());
+    return { room, play: () => playOnline(room) };
   };
-  const startJoin = async (): Promise<{ room: Room; raw: string }> => {
+  // Whichever kind of world the code opens, it is entered.
+  const startJoin = async () => {
     const { joinRoom } = await import('./game/net/webrtc.ts');
-    const { room, world }: { room: Room; world: Welcome } = await joinRoom(codeFrom(input.value), me());
-    return { room, raw: onlineWorld(save(), world) };
+    const { room, world } = await joinRoom(codeFrom(input.value), whoAmI(), guestKey(store));
+    return { room, play: () => (room.mode === 'hearth' ? playHearth({ join: { room, world } }) : playOnline(room, visit(save(), world))) };
   };
   const join = () => {
     if (codeFrom(input.value).length < 5) return say('A code has five letters and numbers.');
     void go(startJoin, 'Looking for that world…');
   };
   el.querySelector('[data-online-host]')!.addEventListener('click', () => void go(startHost, 'Opening your world…'));
+  // Which of your worlds is chosen in the Hearthwild's own list, and opened as you go in.
+  el.querySelector('[data-online-hearth]')!.addEventListener('click', () => void go(() => Promise.resolve({ play: () => playHearth({ share: true }) }), 'Opening the Hearthwild…'));
   el.querySelector('[data-online-join]')!.addEventListener('click', join);
   input.addEventListener('input', () => {
     input.value = codeFrom(input.value);
@@ -459,13 +462,20 @@ function openOnline(): void {
   });
 }
 
-async function playOnline(room: Room, raw: string): Promise<void> {
+/** This player, as the others are told of them. */
+function whoAmI(): PlayerInfo {
+  const c = parseSave(createLocalStorageSaveStore().load()).save.character;
+  return { name: c.look?.name ?? '', look: c.look ?? DEFAULT_LOOK, armor: c.armor ?? null };
+}
+
+/** `raw`: the save a guest plays on; a host plays their own journey. */
+async function playOnline(room: Room, raw?: string): Promise<void> {
   if (stop || loading) return room.close();
   loading = true;
   showStage();
   sfx('open');
   try {
-    stop = await startAdventure(stage, { onExit: quit, seed: devSeed(), online: { room, raw } });
+    stop = await startAdventure(stage, { onExit: quit, seed: devSeed(), online: { room, ...(raw === undefined ? {} : { raw }) } });
     spinner.hidden = true;
   } catch (err) {
     room.close();
@@ -475,6 +485,9 @@ async function playOnline(room: Room, raw: string): Promise<void> {
   }
 }
 
+/** Opens a room of this kind. The code that reaches other players is loaded only now. */
+const hostMode = async (mode: Mode, me: PlayerInfo): Promise<Room> => (await import('./game/net/webrtc.ts')).hostRoom(me, mode);
+
 // The Hearthwild (T-176, D-145): the sandbox, loaded only when it is chosen. It reads the wanderer's look and nothing else
 // of the journey, and keeps its worlds in a database of its own.
 menu.querySelector('[data-title-hearth]')!.addEventListener('click', () => {
@@ -482,8 +495,8 @@ menu.querySelector('[data-title-hearth]')!.addEventListener('click', () => {
   void playHearth();
 });
 
-async function playHearth(): Promise<void> {
-  if (stop || loading) return;
+async function playHearth(together: { share?: boolean; join?: { room: Room; world: Welcome } } = {}): Promise<void> {
+  if (stop || loading) return together.join?.room.close();
   loading = true;
   showStage();
   sfx('open');
@@ -491,9 +504,16 @@ async function playHearth(): Promise<void> {
     const { openHearth } = await import('./game/hearth/index.ts');
     const parsed = parseSave(createLocalStorageSaveStore().load());
     const look = parsed.save.character.look ?? sessionLook ?? DEFAULT_LOOK;
-    stop = await openHearth(stage, { look, onExit: () => quit(), ...(desktop ? { onQuit: () => desktop?.quit() } : {}) });
+    stop = await openHearth(stage, {
+      look,
+      onExit: () => quit(),
+      ...(desktop ? { onQuit: () => desktop?.quit() } : {}),
+      ...(canShare() ? { company: { me: whoAmI(), share: together.share === true, open: hostMode } } : {}),
+      ...(together.join ? { join: together.join } : {}),
+    });
     spinner.hidden = true;
   } catch (err) {
+    together.join?.room.close();
     loadFailed(err);
   } finally {
     loading = false;
