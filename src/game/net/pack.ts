@@ -9,8 +9,12 @@ import type { Foe } from '../combat/foes.ts';
 type Plain = number | string | boolean | null | Plain[] | { [k: string]: Plain };
 export type Packed = { [k: string]: Plain };
 
-/** Never sent: the kind is sent apart, these never change after birth, and a boss's arts are told of one by one (T-151). */
-const SKIP = new Set(['kind', 'maxHp', 'phase', 'home', 'origin', 'near', 'arsenal']);
+/**
+ * Never sent: the kind is sent apart, these never change after birth, and a boss's arts are told of one by one (T-151).
+ * `spent` marks a blow that has struck: each game keeps its own, or a blow that found one of you would pass through the
+ * rest (T-180).
+ */
+const SKIP = new Set(['kind', 'maxHp', 'phase', 'home', 'origin', 'near', 'arsenal', 'spent']);
 const NAME = /^[a-zA-Z_]\w*$/;
 
 const isPlain = (v: object): boolean => {
@@ -56,6 +60,9 @@ export function packFoe(f: Foe): Packed {
 export function applyFoe(f: Foe, data: unknown): void {
   if (!data || typeof data !== 'object') return;
   const into = f as unknown as Record<string, unknown>;
+  // A new blow may strike again.
+  const { state, t } = data as Packed;
+  if (into.spent === true && (state !== into.state || (typeof t === 'number' && t < f.t - 0.05))) into.spent = false;
   for (const [k, v] of Object.entries(data)) {
     if (SKIP.has(k) || !NAME.test(k) || !Object.hasOwn(into, k)) continue;
     const now = into[k];
