@@ -7,7 +7,7 @@ import type { Armor } from '../../data/armor.ts';
 import type { HeroLook } from '../../data/looks.ts';
 import { lookLayers, recolouredSheet } from '../../systems/look.ts';
 import type { MaterialId } from '../data/materials.ts';
-import type { Wanderer } from '../player.ts';
+import type { Figure } from '../player.ts';
 import { canvas, drawItem, inkOf, type HearthArt, type Ink } from './art.ts';
 
 const SUIT: Readonly<Record<MaterialId, string | null>> = { timber: null, stone: 'bastion', bone: 'ossuary', copper: 'watch', iron: 'iron', silver: 'saint', ember: 'pyre', gilded: 'dawn', crimson: 'thorn', basalt: 'cinder', obsidian: 'eclipse', gatesteel: 'regent' };
@@ -65,7 +65,7 @@ export class HeroArt {
     if (alpha < 1) g.globalAlpha = 1;
   }
   /** Where the lantern is now, in the world. */
-  lamp(p: Wanderer): { x: number; y: number } { const q = LAMP[`${p.anim.name}.${p.anim.frame}`] ?? LAMP['idle.0']!; return { x: p.cx + (q[0] - 20) * p.facing, y: p.foot + q[1] - 35 }; }
+  lamp(p: Figure): { x: number; y: number } { const q = LAMP[`${p.anim.name}.${p.anim.frame}`] ?? LAMP['idle.0']!; return { x: p.cx + (q[0] - 20) * p.facing, y: p.foot + q[1] - 35 }; }
   /** The lantern: brass, and the ember in it as bright as it still is. */
   lantern(g: Ink, x: number, y: number, ember: number, t: number, still: boolean): void {
     const X = Math.round(x) - 2;
@@ -82,7 +82,7 @@ export class HeroArt {
     if (!low) { g.fillStyle = '#ffe9a8'; g.fillRect(X + 1, Y + 6 - Math.max(1, h - 1), 2, Math.max(1, h - 1)); }
   }
   /** What is in their hand: swung through an arc, thrust, held out, or shouldered while they walk. */
-  held(g: Ink, art: HearthArt, p: Wanderer, id: string, x: number, y: number): void {
+  held(g: Ink, art: HearthArt, p: Figure, id: string, x: number, y: number): void {
     const s = p.swing;
     const f = p.facing;
     let a = -0.5;
