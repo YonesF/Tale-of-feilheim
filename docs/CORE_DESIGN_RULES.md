@@ -94,7 +94,8 @@ Under D-043 the realms are the regions and strata of one far larger Feilheim; th
 
 ## 9. The open world
 
-The rules of a world that is explored, dug into and built on (D-043, D-044). Details:
+The rules of a world that is explored (D-043). They were written for one that is also dug into and built on (D-044); since
+D-148 the story is not, so where a rule speaks of digging, building or placed light it concerns no story place. Details:
 [design/EXPLORATION.md](design/EXPLORATION.md) and [design/DIGGING_AND_BUILDING.md](design/DIGGING_AND_BUILDING.md).
 
 | ID | Rule | Source |
