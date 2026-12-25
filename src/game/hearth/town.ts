@@ -15,6 +15,7 @@ import { credit } from './rules/ledger.ts';
 import { CREDIT } from './data/ledger.ts';
 import { folkOf, roll, tally } from './state.ts';
 import type { HearthGame } from './game.ts';
+import type { Track } from './net/track.ts';
 import type { Placed } from './world.ts';
 
 export type Mood = 'glad' | 'fair' | 'dear' | 'no' | 'poor' | 'hush' | 'talk';
@@ -52,6 +53,11 @@ export interface Walker {
   bubble?: { icon?: string; mood?: Mood; text?: string; t: number };
   at?: number;
   said: number;
+  /** Somebody in a friend's game (T-180): whose, where they are there, how long ago one heard of them, and what they would buy. */
+  far?: number;
+  track?: Track;
+  heard?: number;
+  wish?: string;
 }
 const LOOKS = ['guest-shawl', 'guest-tall', 'guest-child', 'guest-old', 'guest-broad', 'guest-lady'];
 let nextId = 1;
@@ -67,7 +73,7 @@ export class Town {
   counter(): Placed | null { const { g } = this; if (!g.counterId) return null; const t = g.w.things.get(g.counterId); return t && g.mem.has(t.c, t.r) ? t : null; }
   get open(): boolean { return this.g.s.stall.open && this.g.s.hearth.level >= 2 && !!this.counter(); }
   /** Keepsakes of others that are here: on the shelves or in the bag. */
-  private mine(): string[] { const { g } = this; const list = shown(g.w).map((q) => q.it.id); for (const b of [g.s.me.bag, ...this.stores().map((t) => t.bag!)]) for (const q of b) if (q) list.push(q.id); return [...new Set(list)].filter((id) => itemOf(id).keepsake); }
+  private mine(all = false): string[] { const { g } = this; const list = shown(g.w).map((q) => q.it.id); if (all && g.company) for (const f of g.company.friends.values()) list.push(...f.keeps); for (const b of [g.s.me.bag, ...this.stores().map((t) => t.bag!)]) for (const q of b) if (q) list.push(q.id); return [...new Set(list)].filter((id) => itemOf(id).keepsake); }
   /** The chests of the house: what lies in them is at hand here too. */
   private stores(): Placed[] { return this.g.homeThings.filter((t) => { const { tags } = objOf(t.k); return !!t.bag && tags.includes('store') && !tags.includes('lost'); }); }
   theirs(who: string): string[] { return this.mine().filter((id) => itemOf(id).keepsake!.of === who); }
@@ -75,7 +81,7 @@ export class Town {
   get hopes(): { readonly due: boolean; readonly kept: number } {
     const { s } = this.g;
     const away = (who: string) => !s.folk[who]?.home && (s.folk[who]?.back ?? 0) < 3;
-    const mine = this.mine().map((id) => itemOf(id).keepsake!.of);
+    const mine = this.mine(true).map((id) => itemOf(id).keepsake!.of);
     const owners = [...new Set(mine)].filter(away);
     const all = [...new Set([...owners, ...Object.keys(s.folk).filter(away)])];
     const here = (who: string) => this.walkers.some((q) => q.who === who && q.kind === 'guest' && q.doing !== 'leave');
@@ -97,10 +103,10 @@ export class Town {
   /** The better things in the back of a cart. */
   wares(n: number): [string, number][] { const { s } = this.g; return packOf(s, s.bells.length + 2).sort((a, b) => itemOf(b[0]).worth * b[1] - itemOf(a[0]).worth * a[1]).slice(0, n); }
   step(dt: number): void {
-    this.checkT -= dt;
-    if (this.checkT <= 0) { this.checkT = 4; this.settle(); }
-    this.guests(dt);
-    for (const q of this.walkers) this.go(q, dt);
+    const { company, leads } = this.g;
+    // Among friends whoever lives here lives in the host's game, and the others see them walk.
+    if (leads) { this.checkT -= dt; if (this.checkT <= 0) { this.checkT = 4; this.settle(); } this.guests(dt); }
+    for (const q of this.walkers) if (q.far === undefined) this.go(q, dt); else if (company) company.village.follow(q, dt); else q.fade = -1;
     for (let i = this.walkers.length - 1; i >= 0; i--) if (this.walkers[i]!.fade < 0) this.walkers.splice(i, 1);
   }
   /** Those who live here, and the caravan, are where they should be. */
@@ -117,9 +123,7 @@ export class Town {
           f.home = true;
           f.bed = bed;
           tally(s, 'neighbours');
-          g.sfx('levelup');
-          g.ui.showTitle(`${p.name} stays`, p.does, undefined, undefined, 'triumph');
-          g.note('timber-bed', `${p.name} has moved in.`);
+          this.stays(p.id);
           g.first('neighbour');
           g.changed();
         }
@@ -133,6 +137,7 @@ export class Town {
     if (day && !here && this.trader !== s.day) { const h = g.hearthThing(); if (h) { this.trader = s.day; const x = (h.c + 1.5) * 16 - 220; const r = this.floor(x, h.r + 2, 14, 14); if (r !== null) { const q = this.add({ look: 'guest-broad', lost: false, kind: 'trader', x, y: (r + 1) * 16, to: (h.c - 4) * 16, toRow: h.r + 2, doing: 'go' }); q.at = 0; if (!s.told.includes(`pack:${s.day}`)) { s.told = s.told.filter((z) => !z.startsWith('pack:') && !z.startsWith('goods:')); s.told.push(`pack:${s.day}`, `goods:${JSON.stringify(packOf(s, s.bells.length + 2))}`); } g.note('coin-purse', 'The Long Caravan has found your light.'); g.first('caravan'); } } }
     if (here && !day && here.doing !== 'leave') { here.doing = 'leave'; here.to = here.x - 260; }
   }
+  stays(who: string): void { const { g } = this; const p = personOf(who); g.sfx('levelup'); g.ui.showTitle(`${p.name} stays`, p.does, undefined, undefined, 'triumph'); g.note('timber-bed', `${p.name} has moved in.`); }
   /** What the caravan carries today. */
   goods(): [string, number][] { const q = this.g.s.told.find((z) => z.startsWith('goods:')); try { return q ? (JSON.parse(q.slice(6)) as [string, number][]) : []; } catch { return []; } }
   setGoods(list: [string, number][]): void { const { s } = this.g; s.told = s.told.filter((z) => !z.startsWith('goods:')); s.told.push(`goods:${JSON.stringify(list)}`); }
@@ -152,7 +157,7 @@ export class Town {
     const inside = this.walkers.filter((q) => q.kind === 'guest').length;
     this.wait = (STALL.every * (0.6 + roll(s) * 0.7) * 6) / Math.max(5, most);
     if (this.came >= most || inside > 6) return;
-    const mine = this.mine();
+    const mine = this.mine(true);
     const goods = shown(g.w);
     if (!goods.length && !mine.length) return;
     const here = new Set(this.walkers.flatMap((q) => (q.who ? [q.who] : [])));
@@ -175,13 +180,13 @@ export class Town {
     const { s } = g;
     const goods = shown(g.w);
     // Whose own thing is in the house has no eye for the shelves, unless it stands there.
-    const own = !!q.who && this.mine().some((id) => itemOf(id).keepsake!.of === q.who);
+    const own = !!q.who && this.mine(true).some((id) => itemOf(id).keepsake!.of === q.who);
     q.choice = own && !goods.some((k) => k.it.keepsake?.of === q.who) ? null : choose(s, q.buyer!, goods, g.power);
     if (q.choice) { const t = q.choice.at.shelf; q.doing = 'go'; q.to = (t.c + objOf(t.k).w / 2) * 16 + (roll(s) - 0.5) * 10; q.toRow = t.r + objOf(t.k).h - 1; return; }
     if (own) { const c = this.counter()!; q.doing = 'go'; q.choice = null; q.to = c.c * 16 + 58; q.toRow = c.r + 1; return; }
     this.away(q);
   }
-  private away(q: Walker): void { const c = this.counter(); q.doing = 'leave'; q.to = q.x + (c && q.x < c.c * 16 ? -1 : 1) * 170; q.choice = undefined; }
+  private away(q: Walker): void { if (q.far !== undefined) { this.g.company?.village.ask(q, 'away'); return; } const c = this.counter(); q.doing = 'leave'; q.to = q.x + (c && q.x < c.c * 16 ? -1 : 1) * 170; q.choice = undefined; }
   private arrive(q: Walker): void {
     const { g } = this;
     q.walk = false;
@@ -191,7 +196,7 @@ export class Town {
     if (q.who && (!q.choice || q.choice.own)) {
       q.doing = 'wait';
       q.t = 0;
-      const id = q.choice?.own ? q.choice.at.it.id : this.mine().find((k) => itemOf(k).keepsake!.of === q.who)!;
+      const id = q.choice?.own ? q.choice.at.it.id : this.mine(true).find((k) => itemOf(k).keepsake!.of === q.who)!;
       q.bubble = { icon: id, mood: 'hush', t: 999 };
       if (!q.said) { q.said = 1; g.sfx('chime'); g.note(id, `One of the lost stands before ${itemOf(id).name.toLowerCase()}, and does not move. Go and speak to it.`); }
       return;
@@ -209,11 +214,13 @@ export class Town {
     const slot = o.at.shelf.bag?.[o.at.slot];
     if (!slot || slot.id !== o.at.it.id) { this.next(q); return; }
     if (o.buys) {
-      const served = !!c && Math.abs(g.me.cx - (c.c * 16 + 24)) < 60 && Math.abs(g.me.foot - (c.r + 2) * 16) < 30;
+      const by = (p: { readonly cx: number; readonly foot: number }) => !!c && Math.abs(p.cx - (c.c * 16 + 24)) < 60 && Math.abs(p.foot - (c.r + 2) * 16) < 30;
+      const served = by(g.me) || !!g.company?.friendly.some(by);
       const paid = sell(s, o.at, served, o.mood);
       q.buyer!.purse -= paid;
       q.bubble = { mood: o.mood === 'bargain' ? 'glad' : o.mood === 'dear' ? 'dear' : 'fair', t: 1.6 };
       g.coins(q.x, q.y - 26, paid);
+      g.company?.tell('coins', [Math.round(q.x), Math.round(q.y - 26), paid]);
       g.first('sell');
     } else { q.bubble = { mood: o.mood === 'poor' ? 'poor' : 'no', t: 1.8 }; if (o.mood === 'never') credit(s, 'no'); }
     g.changedGoods();
@@ -263,7 +270,7 @@ export class Town {
     q.fade = leaving && Math.abs(q.x - q.to) < 40 ? q.fade - dt * 0.9 : Math.min(1, q.fade + dt * 0.8);
     if (q.fade < 0 || q.kind2 === 'fly') return;
     if (q.doing === 'look') { if (q.t > 1.7) this.decide(q); return; }
-    if (q.doing === 'wait') { q.dir = g.me.cx < q.x ? -1 : 1; if (g.hour > DAY.late - 0.03 || (q.kind === 'guest' && !this.mine().some((id) => itemOf(id).keepsake!.of === q.who))) this.away(q); return; }
+    if (q.doing === 'wait') { const f = g.company?.nearest(q.x, q.y, Math.abs(g.me.cx - q.x)); q.dir = (f ?? g.me).cx < q.x ? -1 : 1; if (g.hour > DAY.late - 0.03 || (q.kind === 'guest' && !this.mine(true).some((id) => itemOf(id).keepsake!.of === q.who))) this.away(q); return; }
     if (q.kind === 'folk') this.day(q);
     if (q.doing !== 'go' && q.doing !== 'leave' && q.doing !== 'rest') { q.walk = false; return; }
     const dx = q.to - q.x;
@@ -345,8 +352,8 @@ export class Town {
       g.ui.say(p.name, [line], () => { if (p.id === 'jory') g.panels.trade('jory'); }, undefined);
       return;
     }
-    if (q.who && q.doing === 'wait') { g.panels.keepsake(q); return; }
-    const w = WANTS.find((k) => k.id === q.buyer?.want);
+    if (q.who && q.doing === 'wait') { if (this.theirs(q.who).length) g.panels.keepsake(q); else g.ui.say('One of the lost', ['It looks past you. What it has seen is in somebody else’s hands.'], () => undefined); return; }
+    const w = WANTS.find((k) => k.id === (q.buyer?.want ?? q.wish));
     g.ui.say('One of the lost', [GUESTS[(q.id * 7) % GUESTS.length]!, w ? `It would like ${w.says}.` : 'It nods.'], () => undefined);
   }
   /** A keepsake goes back to the hand it knew. */
@@ -358,6 +365,7 @@ export class Town {
     const p = personOf(q.who!);
     q.bubble = { mood: 'hush', t: 3 };
     q.lost = back < 3;
+    if (q.far !== undefined) g.company?.village.ask(q, back < 3 ? 'given' : 'whole');
     g.feel.slowmo(0.5, 0.5);
     g.sfx('soul');
     g.burst(q.x, q.y - 16, 40, ['#ffe9a8', '#ffb45e', '#a9e6ff', '#ffffff'], 50, 40);
@@ -367,7 +375,13 @@ export class Town {
     if (back === 1) lines.push(more ? 'It is a little less grey. It has seen something else.' : 'It holds the thing a while, and goes. It is a little less grey.');
     if (back === 2) lines.push(g.folk ? `It would stay, if there were a room: a bed, and ${p.likes.charAt(0).toLowerCase()}${p.likes.slice(1)}.` : 'It would stay, if there were a bed for it.');
     if (back === 3) { lines.push(p.best); for (const [k, n] of p.gift) g.drop(k, n, q.x, q.y - 20); s.hearth.fed = { ...s.hearth.fed }; }
-    g.ui.say(back === 3 ? p.name : 'One of the lost', lines, () => { if (more) { q.choice = null; q.doing = 'wait'; q.bubble = { icon: more, mood: 'hush', t: 999 }; } else this.away(q); if (back === 3) { g.ui.showTitle(p.name, 'remembers', undefined, undefined, 'triumph'); g.sfx('levelup'); } g.first(`back:${back}`); g.save(); });
+    g.ui.say(back === 3 ? p.name : 'One of the lost', lines, () => { if (more && q.far !== undefined) g.company?.village.ask(q, 'stay', more); else if (more) { q.choice = null; q.doing = 'wait'; q.bubble = { icon: more, mood: 'hush', t: 999 }; } else this.away(q); if (back === 3) { g.ui.showTitle(p.name, 'remembers', undefined, undefined, 'triumph'); g.sfx('levelup'); } g.first(`back:${back}`); g.save(); });
+  }
+  /** A friend has spoken with somebody who walks in this game. */
+  asked(q: Walker, what: string, more: string | null): void {
+    if (what === 'away') { if (q.doing !== 'leave') this.away(q); }
+    else if (what === 'stay' && more) { q.choice = null; q.doing = 'wait'; q.bubble = { icon: more, mood: 'hush', t: 999 }; }
+    else if (what === 'given' || what === 'whole') { q.lost = what === 'given'; q.bubble = { mood: 'hush', t: 3 }; const { g } = this; g.burst(q.x, q.y - 16, 40, ['#ffe9a8', '#ffb45e', '#a9e6ff', '#ffffff'], 50, 40); g.sfx('soul'); }
   }
   /** Or is sold, for more than anybody else would pay. */
   sellTo(q: Walker, id: string): void {
