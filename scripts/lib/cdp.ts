@@ -331,7 +331,8 @@ export async function withBrowserSession<T>(prefix: string, fn: (session: Browse
   try {
     server = await createServer({
       logLevel: 'silent',
-      server: { host: '127.0.0.1', port: 0, strictPort: false },
+      // A file saved meanwhile must not load the page again in the middle of a run.
+      server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false },
     });
     await server.listen();
     const baseUrl = server.resolvedUrls?.local[0];
