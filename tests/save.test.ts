@@ -4,8 +4,6 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { UNDERCROFT_OFFSET, undercroft } from '../src/game/world/undercroft.ts';
-import { well } from '../src/game/world/well.ts';
 import {
   CORRUPTED_SAVE_BACKUP_FAILED_NOTICE,
   CORRUPTED_SAVE_NOTICE,
@@ -589,13 +587,10 @@ test('a v3 save round-trips the bag, the forage gathered, the edits, the items l
   const store = createLocalStorageSaveStore(mem);
   const clock = makeFakeClock();
   const writer = new SaveManager(store, { now: () => '2026-12-12T09:00:00.000Z', schedule: clock.schedule, cancel: clock.cancel });
-  // The game copies its live bag and drops in just before each write.
   const bag = { counts: [['stone', 12], ['pick', 1]] as Array<[string, number]>, hotbar: ['stone', 'pick', null, null, null, null, null, null, null], selected: 1 };
-  writer.beforeWrite = () => {
-    writer.save.character.bag = bag;
-    writer.save.progress.gathered = ['well:40,160'];
-    writer.save.world.drops = { well: [['soil', 320, 96]] };
-  };
+  writer.save.character.bag = structuredClone(bag);
+  writer.save.progress.gathered = ['well:40,160'];
+  writer.save.world.drops = { well: [['soil', 320, 96]] };
   writer.save.world.edits = { well: { '1,0': 'deadbeef|3,2.' } };
   const xp = { total: 137, ledger: { 'crypt:skeleton': 4, 'well:skeleton': 1 }, firstKills: ['skeleton', 'crow'], seenRegions: ['crypt:The Ossuary'] };
   const tree = { ranks: { 'keen-edge': 2 }, slots: ['rising-arc', null] as [string | null, string | null], respecs: 1, bonusPoints: ['guardian'] };
@@ -661,9 +656,7 @@ test('items lying about are capped to the newest few per area when written, not 
   const mem = makeMemoryStorage();
   const clock = makeFakeClock();
   const mgr = new SaveManager(createLocalStorageSaveStore(mem), { now: () => '2026-12-12T09:00:00.000Z', schedule: clock.schedule, cancel: clock.cancel });
-  mgr.beforeWrite = () => {
-    mgr.save.world.drops = { well: Array.from({ length: SAVE_DROPS_PER_AREA + 50 }, (_, i): [string, number, number] => ['stone', i, 0]) };
-  };
+  mgr.save.world.drops = { well: Array.from({ length: SAVE_DROPS_PER_AREA + 50 }, (_, i): [string, number, number] => ['stone', i, 0]) };
   mgr.markDirty();
   assert.equal(mgr.flush(), true);
   const stored = JSON.parse(mem.data.get(SAVE_KEY)!) as Save;
@@ -680,27 +673,11 @@ const V2_TEXT = JSON.stringify({
   world: { edits: { well: { '1,0': 'deadbeef|3,2.' } }, drops: { well: [['soil', 320, 96], ['stone', 0, 48]], kingdom: [['stick', 100, 50]] } },
 });
 
-test('the v2 -> v3 shift for items lying in the old Old Well is the distance between the two maps\' shafts (TD-044)', () => {
-  const oldWell = well();
-  const crypt = undercroft();
-  // The Old Well's shaft is its own column 8; the Undercroft's is kingdom column 50 + UNDERCROFT_OFFSET = 206.
-  assert.equal(SAVE_V2_WELL_SHIFT_PX, crypt.spawns.entry - oldWell.spawns.entry);
-  assert.equal(SAVE_V2_WELL_SHIFT_PX, (50 + UNDERCROFT_OFFSET - 8) * 16);
+test('the v2 -> v3 shift for items lying in the old Old Well keeps its numbers, though neither map is in the game (TD-044, D-148)', () => {
+  // The Old Well's shaft was its own column 8 of 64 × 48 tiles; the Undercroft's was column 206.
+  assert.equal(SAVE_V2_WELL_SHIFT_PX, (206 - 8) * 16);
   assert.equal(SAVE_V2_WELL_SHIFT_PX, 3168);
-  assert.equal(crypt.spawnRows!.entry, oldWell.spawnRows!.entry, 'the landing sits on the same rows in both maps');
-  assert.deepEqual(SAVE_V2_OLD_WELL_PX, { w: oldWell.cols * 16, h: oldWell.rows * 16 });
-  // Every forage spot on the Old Well's hand-drawn landing and root cave (rows 0-14) is open ground in the Old Well and,
-  // moved by the shift, open ground in the Undercroft too: an item left there is not buried.
-  const solid = 'drokuivew';
-  const landing = (oldWell.forage ?? []).filter((f) => f.y <= 15 * 16);
-  assert.ok(landing.length >= 6);
-  for (const f of landing) {
-    const c = Math.floor(f.x / 16);
-    const r = Math.floor((f.y - 1) / 16);
-    assert.equal(solid.includes(oldWell.tiles[r][c]), false, `Old Well ${c},${r} is open`);
-    const moved: string = crypt.tiles[r][Math.floor((f.x + SAVE_V2_WELL_SHIFT_PX) / 16)];
-    assert.equal(solid.includes(moved), false, `Old Well ${c},${r} lands on open Undercroft ground, not '${moved}'`);
-  }
+  assert.deepEqual(SAVE_V2_OLD_WELL_PX, { w: 64 * 16, h: 48 * 16 });
 });
 
 test('a v2 save upgrades to v3 with no XP and an untouched tree, kept once under backup:v2 (T-075)', () => {
