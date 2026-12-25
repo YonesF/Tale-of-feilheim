@@ -41,14 +41,13 @@ const COLS = SCENERY.mass.cols;
 export const REACH = 4;
 
 /** Tiles you see through or past: everything else is matter, and hides the edges of what stands beside it. */
-const AIR = new Set(['.', ':', '=', '^', 'C', 'G', 't', 'p', 'q', 'b', 'n', 'f', 'a', 'W', 'K', 'T']);
+const AIR = new Set(['.', '=', '^', 'C', 'G', 't', 'q', 'b', 'W', 'K', 'T']);
 /** The same by character code: the ground asks it of some sixty tiles for every one it paints. */
 const OPEN = new Uint8Array(256);
 for (const ch of AIR) OPEN[ch.charCodeAt(0)] = 1;
 const LAID = new Set(['#', 'B', 'F', '=']);
-/** Ground that can be dug (T-055, T-059): the block it is cut from, and the row of the vein cell lying in it. */
-const DUG: Readonly<Record<string, readonly [string, number]>> = { d: ['soil', -1], o: ['soil', 0], k: ['soil', 1], r: ['stone', -1], u: ['stone', 2], i: ['stone', 3], v: ['stone', 4], e: ['stone', 5], w: ['ward', 6] };
-const BUILT = 'hsjcxyz';
+/** The East Road's earth (T-055, T-069): the block it is cut from, and the row of the vein cell lying in it. */
+const EARTH: Readonly<Record<string, readonly [string, number]>> = { d: ['soil', -1], r: ['stone', -1], u: ['stone', 2], i: ['stone', 3], v: ['stone', 4], w: ['ward', 6] };
 const VEIN = SCENERY.mass.vein;
 
 const index = new Map<string, number>(SCENERY.mass.ids.map((id, i) => [id, i]));
@@ -83,8 +82,6 @@ const NIGHT: Readonly<Record<string, Ambience>> = {
   moonwell: { shade: [5, 14, 26], keep: 0.7, mote: '#bfeaf4', rise: 4, mist: 0.7 },
   hush: { shade: [7, 8, 17], keep: 0.86, mote: '#59607c', rise: 0, mist: 0.2 },
   cradle: { shade: [24, 5, 9], keep: 0.72, mote: '#ff8a8a', rise: 5, mist: 0.4 },
-  well: { shade: [13, 10, 9], keep: 0.78, mote: '#8f7a64', rise: -2, mist: 0.2 },
-  undercroft: { shade: [10, 10, 15], keep: 0.78, mote: '#8a86a0', rise: -1, mist: 0.2 },
 };
 /** The ambience at a column, fading from one stretch to the next over twelve columns. */
 export function ambience(a: AreaDef, col: number): Ambience | null {
@@ -129,7 +126,7 @@ export function massOf(a: AreaDef, c: number, ch: string, r = 0): number {
 }
 
 /** Whether this tile is one the scenery lays (the rest stay the renderer's own). */
-export const lays = (ch: string): boolean => LAID.has(ch) || ch in DUG || BUILT.includes(ch) || ch === 'p' || ch === 'q' || ch === 'b';
+export const lays = (ch: string): boolean => LAID.has(ch) || ch in EARTH || ch === 'q' || ch === 'b';
 
 const mod = (n: number, m: number): number => ((n % m) + m) % m;
 function hash(c: number, r: number): number {
@@ -174,7 +171,7 @@ function reach(col: number, y: number, built: boolean): number {
 /** The neighbouring ground's share of a tile beside a joint (T-171), so no two of them meet in a ruled line. */
 function joint(g: Ink, sheet: HTMLImageElement, a: AreaDef, m: number, c: number, r: number, side: -1 | 1, x: number, y: number): void {
   const ch = a.tiles[r]?.[c + side];
-  if (!ch || !LAID.has(ch) || ch in DUG) return;
+  if (!ch || !LAID.has(ch) || ch in EARTH) return;
   const n = massOf(a, c + side, ch, r);
   if (n === m) return;
   const col = side > 0 ? c + 1 : c, built = !ALT[m] || !ALT[n], alt = ALT[n];
@@ -217,7 +214,7 @@ function layTile(g: Ink, sheet: HTMLImageElement, a: AreaDef, m: number, c: numb
   const down = r + 1 < a.rows && air(c, r + 1);
   if (dug) {
     // Soil runs over the stone beside it, so the two never meet on the grid.
-    if (dug[0] === 'stone') for (let s = 0; s < 4; s++) if (DUG[at(c + [0, 1, 0, -1][s], r + [-1, 0, 1, 0][s])]?.[0] === 'soil') vein(g, sheet, VEIN.spill + s * 4 + ((h >>> (s * 3)) % 4), x, y);
+    if (dug[0] === 'stone') for (let s = 0; s < 4; s++) if (EARTH[at(c + [0, 1, 0, -1][s], r + [-1, 0, 1, 0][s])]?.[0] === 'soil') vein(g, sheet, VEIN.spill + s * 4 + ((h >>> (s * 3)) % 4), x, y);
     if (dug[1] >= 0) vein(g, sheet, dug[1] * VEIN.cols + (h % 8), x, y);
   } else if (!up && !left && !right && !down && h % 47 === 0) cut(160, ((h >>> 8) % 4) * T, T, T, 0, 0);
   if (!up || left || right || down) gloom(g, a, c, r, x, y);
@@ -303,27 +300,17 @@ export function layMass(g: Ink, sheet: HTMLImageElement, a: AreaDef, c0: number,
     for (let c = Math.max(0, c0 - 1); c < Math.min(a.cols, c1 + 1); c++) {
       const ch = tiles[r][c];
       if (!lays(ch)) continue;
-      const dug = DUG[ch];
-      const m = dug ? cell(dug[0]) : ch === 'p' ? cell('kingdom') : massOf(a, c, ch, r);
+      const earth = EARTH[ch];
+      const m = earth ? cell(earth[0]) : massOf(a, c, ch, r);
       const x = c * T;
       const y = r * T;
       const h = hash(c, r);
       if (ch === 'q' || ch === 'b') { vein(g, sheet, VEIN.forage + (ch === 'b' ? 4 : 0) + (h % 4), x, y); continue; }
-      if (BUILT.includes(ch)) {
-        vein(g, sheet, VEIN.brick + BUILT.indexOf(ch) * 4 + mod(r, 2) * 2 + mod(c, 2), x, y);
-        // A dressed face: light along what is open above and to the left, dark below and to the right.
-        if (air(c, r - 1)) { g.fillStyle = 'rgba(255, 240, 214, 0.34)'; g.fillRect(x, y, T, 1); }
-        if (air(c - 1, r)) { g.fillStyle = 'rgba(255, 240, 214, 0.16)'; g.fillRect(x, y, 1, T); }
-        g.fillStyle = 'rgba(5, 5, 10, 0.55)';
-        if (air(c + 1, r)) g.fillRect(x + T - 1, y, 1, T);
-        if (air(c, r + 1)) g.fillRect(x, y + T - 2, T, 2);
-        continue;
-      }
-      if (ch === '=' || ch === 'p') {
+      if (ch === '=') {
         layLedge(g, sheet, a, m, c, r);
         continue;
       }
-      layTile(g, sheet, a, m, c, r, x, y, dug);
+      layTile(g, sheet, a, m, c, r, x, y, earth);
     }
 }
 
