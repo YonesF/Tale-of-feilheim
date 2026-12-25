@@ -89,6 +89,10 @@ optional · **P4** long-term ambitions. Optional work never delays an open P0 or
 
 ## M2: Vertical slice, Feilheim complete (Phase 2)
 
+> **Changed by D-148 (2026-12-25):** digging, building, gathering and crafting left the story for the Hearthwild. T-060,
+> T-064 and T-066 are set aside, and so are the deliverables and criteria below that rest on digging, building, picks,
+> materials or homes. The owner has not yet re-planned this milestone.
+
 | Field | Content |
 | --- | --- |
 | Objectives | First, give the engine what a world that can be dug and built on needs, and prove it in one proving ground. Then prove the whole open-world loop in Feilheim above and below: curiosity, exploration, challenge, discovery, reward and progression ([design/EXPLORATION.md](design/EXPLORATION.md)) |
