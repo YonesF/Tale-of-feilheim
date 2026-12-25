@@ -6,7 +6,7 @@
  * changing one leaves the others' streams alone. Pure and Node-safe.
  */
 
-/** The world's seed: fixed for ever (a different seed is a different world, and every saved edit would be stale). */
+/** The world's seed: fixed for ever (a different seed is a different world). */
 export const WORLD_SEED = 0x5eedf311;
 
 /** A 32-bit hash of (seed, a, b, salt): the same mixing as the renderer's tile hash, salted apart from it. */
@@ -93,27 +93,5 @@ export class Grid {
     const out: string[] = [];
     for (let r = 0; r < this.rows; r++) out.push(String.fromCharCode(...this.g.subarray(r * this.cols, (r + 1) * this.cols)));
     return out;
-  }
-}
-
-/** A mask of tiles the painter must leave alone (the set pieces and a margin round them). */
-export class Mask {
-  private readonly m: Uint8Array;
-  readonly cols: number;
-  readonly rows: number;
-  constructor(cols: number, rows: number) {
-    this.cols = cols;
-    this.rows = rows;
-    this.m = new Uint8Array(cols * rows);
-  }
-
-  /** Protects columns c0..c1 and rows r0..r1, inclusive, plus `margin` tiles round them. */
-  protect(c0: number, c1: number, r0: number, r1: number, margin = 0): void {
-    for (let r = Math.max(0, r0 - margin); r <= Math.min(this.rows - 1, r1 + margin); r++)
-      for (let c = Math.max(0, c0 - margin); c <= Math.min(this.cols - 1, c1 + margin); c++) this.m[r * this.cols + c] = 1;
-  }
-
-  has(c: number, r: number): boolean {
-    return c < 0 || r < 0 || c >= this.cols || r >= this.rows || this.m[r * this.cols + c] === 1;
   }
 }
