@@ -1,5 +1,5 @@
 /**
- * A room of up to four (T-143, the online test). The host is slot 0 and every guest is linked to the host alone, who
+ * A room of up to four (T-143; the story and the Hearthwild since T-180). The host is slot 0 and every guest is linked to the host alone, who
  * passes on what is meant for the others. Who sent a message is stamped by the host from the link it came in on, so a
  * guest can only speak as itself. Knows nothing of WebRTC or the game: tests/net.test.ts joins rooms with plain objects.
  */
@@ -13,8 +13,14 @@ export interface Link {
 }
 
 export const MAX_PLAYERS = 4;
-/** Raised whenever two builds could no longer understand each other. */
-export const PROTOCOL = 1;
+/**
+ * Raised whenever two builds could no longer understand each other. 2: nobody digs the East Road any more (D-148).
+ * 3: the whole story is open, and the Hearthwild is shared (D-149).
+ */
+export const PROTOCOL = 3;
+
+/** What is played in the room: the host's journey, or one of their Hearthwild worlds. */
+export type Mode = 'story' | 'hearth';
 
 /** Who someone is. `look` and `armor` are checked by the game before it draws them. */
 export interface PlayerInfo {
@@ -35,7 +41,12 @@ interface Packet {
   /** Sender's slot, and the one it is for (left out: everyone else). */
   s?: number;
   to?: number;
+  /** 1: sent the quick way, and so passed on the quick way. */
+  q?: 1;
 }
+
+/** A guest's own word for who they are, so a Hearthwild knows them again. Told to the host alone. */
+export const cleanKey = (v: unknown): string => (typeof v === 'string' && /^[a-z0-9]{8,40}$/.test(v) ? v : '');
 
 export type Handler = (type: string, data: unknown, from: number) => void;
 
@@ -57,15 +68,18 @@ function parse(text: string): Packet | null {
 export class Room {
   readonly code: string;
   readonly slot: number;
+  readonly mode: Mode;
   /** Everyone here by slot, yourself included. */
   readonly players = new Map<number, PlayerInfo>();
   onMessage: Handler | null = null;
   onJoin: ((slot: number, info: PlayerInfo) => void) | null = null;
+  /** Host: what each guest calls themself (`cleanKey`), by slot. */
+  readonly keys = new Map<number, string>();
   onLeave: ((slot: number, info: PlayerInfo) => void) | null = null;
   /** The room is over: the host has gone, or the link to them has. */
   onEnd: (() => void) | null = null;
   /** The host's world as it is now, asked for each time someone arrives. */
-  welcome: (() => Welcome) | null = null;
+  welcome: ((slot: number, key: string) => Welcome) | null = null;
   private readonly links = new Map<number, Link>();
   /** Host: connections that have not said hello yet. Closed with the room all the same (NET-5). */
   private readonly strangers = new Set<Link>();
@@ -74,17 +88,18 @@ export class Room {
   private early: [string, unknown, number][] = [];
   private shut: (() => void) | null = null;
 
-  private constructor(code: string, slot: number) {
+  private constructor(code: string, slot: number, mode: Mode) {
     this.code = code;
     this.slot = slot;
+    this.mode = mode;
   }
 
   get isHost(): boolean {
     return this.slot === 0;
   }
 
-  static host(code: string, me: PlayerInfo, shut?: () => void): Room {
-    const room = new Room(code, 0);
+  static host(code: string, me: PlayerInfo, shut?: () => void, mode: Mode = 'story'): Room {
+    const room = new Room(code, 0, mode);
     room.players.set(0, clean(me));
     room.shut = shut ?? null;
     return room;
@@ -100,7 +115,7 @@ export class Room {
       if (!p || this.closed) return;
       if (slot < 0) {
         if (p.t !== 'hello') return link.close();
-        const { v, me } = (p.d ?? {}) as { v?: number; me?: unknown };
+        const { v, me, key } = (p.d ?? {}) as { v?: number; me?: unknown; key?: unknown };
         const refuse = (why: string) => {
           link.send(JSON.stringify({ t: 'no', d: why }));
           setTimeout(() => link.close(), 300);
@@ -117,22 +132,25 @@ export class Room {
         for (let n = 2, base = info.name; taken.has(info.name); n++) info.name = `${base} ${n}`;
         this.players.set(slot, info);
         this.links.set(slot, link);
-        link.send(JSON.stringify({ t: 'welcome', d: { slot, players: [...this.players], world: this.welcome() } }));
+        this.keys.set(slot, cleanKey(key));
+        // A whole world may take a while on a slow line: the word that it is coming goes first.
+        link.send(JSON.stringify({ t: 'soon' }));
+        link.send(JSON.stringify({ t: 'welcome', d: { slot, mode: this.mode, players: [...this.players], world: this.welcome(slot, this.keys.get(slot)!) } }));
         this.pass({ t: 'joined', d: { slot, info }, s: 0 }, slot);
         this.onJoin?.(slot, info);
         return;
       }
       // A link already let go of (or whose slot is someone else's now) speaks for nobody.
       if (this.links.get(slot) !== link) return;
-      if (['welcome', 'joined', 'left', 'no'].includes(p.t)) return;
+      if (['welcome', 'soon', 'joined', 'left', 'no'].includes(p.t)) return;
       p.s = slot;
       // Kept for whoever comes next, who is told everyone's look in the welcome (NET-7).
       if (p.t === 'info') this.players.set(slot, { ...clean(p.d), name: this.players.get(slot)!.name });
       if (p.to === undefined) {
-        this.pass(p, slot, p.t === 'me' || p.t === 'f');
+        this.pass(p, slot, p.q === 1);
         this.hear(p);
       } else if (p.to === 0) this.hear(p);
-      else this.links.get(p.to)?.send(JSON.stringify(p), p.t === 'me' || p.t === 'f');
+      else this.links.get(p.to)?.send(JSON.stringify(p), p.q === 1);
     };
     link.onClose = () => {
       this.strangers.delete(link);
@@ -140,18 +158,20 @@ export class Room {
       const info = this.players.get(slot)!;
       this.links.delete(slot);
       this.players.delete(slot);
+      this.keys.delete(slot);
       this.pass({ t: 'left', d: slot, s: 0 });
       this.onLeave?.(slot, info);
     };
   }
 
   /** Guest: says hello over `link` and waits to be let in. */
-  static join(code: string, link: Link, me: PlayerInfo, waitMs = 12_000): Promise<{ room: Room; world: Welcome }> {
+  static join(code: string, link: Link, me: PlayerInfo, waitMs = 12_000, key = ''): Promise<{ room: Room; world: Welcome }> {
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
+      const late = () => {
         link.close();
         reject(new Error('The host did not answer.'));
-      }, waitMs);
+      };
+      let timer = setTimeout(late, waitMs);
       const stop = (why: string) => {
         clearTimeout(timer);
         link.close();
@@ -161,20 +181,25 @@ export class Room {
       link.onText = (text) => {
         const p = parse(text);
         if (p?.t === 'no') return stop(String(p.d));
+        if (p?.t === 'soon') {
+          clearTimeout(timer);
+          timer = setTimeout(late, waitMs * 8);
+          return;
+        }
         if (p?.t !== 'welcome') return;
-        const d = p.d as { slot?: unknown; players?: unknown; world?: Welcome } | null;
+        const d = p.d as { slot?: unknown; mode?: unknown; players?: unknown; world?: Welcome } | null;
         const slot = d?.slot;
         const isSlot = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < MAX_PLAYERS;
         // A welcome this game cannot read ends the join with a reason, not a wait that never ends (NET-6).
-        if (!d || !isSlot(slot) || slot === 0 || !Array.isArray(d.players) || !d.players.every((e) => Array.isArray(e) && isSlot(e[0])))
+        if (!d || !isSlot(slot) || slot === 0 || (d.mode !== 'story' && d.mode !== 'hearth') || !Array.isArray(d.players) || !d.players.every((e) => Array.isArray(e) && isSlot(e[0])))
           return stop('The host sent something this game could not read. You may have different versions of the game.');
         clearTimeout(timer);
-        const room = new Room(code, slot);
+        const room = new Room(code, slot, d.mode);
         for (const [s, info] of d.players as [number, unknown][]) room.players.set(s, clean(info));
         room.follow(link);
         resolve({ room, world: d.world ?? { progress: null, world: null } });
       };
-      link.send(JSON.stringify({ t: 'hello', d: { v: PROTOCOL, me } }));
+      link.send(JSON.stringify({ t: 'hello', d: { v: PROTOCOL, me, key } }));
     });
   }
 
@@ -206,7 +231,7 @@ export class Room {
   private hear(p: Packet): void {
     const from = p.s ?? 0;
     if (this.onMessage) this.onMessage(p.t, p.d, from);
-    else if (this.early.length < 400) this.early.push([p.t, p.d, from]);
+    else if (this.early.length < 4000) this.early.push([p.t, p.d, from]);
   }
 
   /** The game is ready: from now on it hears everything, and first what it missed. */
@@ -225,7 +250,8 @@ export class Room {
   /** Sends to `to`, or to everyone else. */
   send(t: string, d: unknown, to?: number, fast = false): void {
     if (this.closed || to === this.slot) return;
-    if (!this.isHost) this.links.get(0)?.send(JSON.stringify(to === undefined ? { t, d } : { t, d, to }), fast);
+    const quick = fast ? { q: 1 as const } : {};
+    if (!this.isHost) this.links.get(0)?.send(JSON.stringify(to === undefined ? { t, d, ...quick } : { t, d, to, ...quick }), fast);
     else if (to === undefined) this.pass({ t, d, s: 0 }, -1, fast);
     else this.links.get(to)?.send(JSON.stringify({ t, d, s: 0 }), fast);
   }
@@ -234,6 +260,11 @@ export class Room {
   rename(info: PlayerInfo): void {
     this.players.set(this.slot, clean(info));
     this.send('info', info);
+  }
+
+  /** Whether the room is over. */
+  get over(): boolean {
+    return this.closed;
   }
 
   close(): void {
