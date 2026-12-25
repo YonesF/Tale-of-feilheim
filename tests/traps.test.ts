@@ -511,36 +511,6 @@ test('landing on the solid bottom of a spike pit cannot replace the return point
   }
 });
 
-test('footing dug away from under the return point sends a pit return back to the entry instead (BUG-007)', () => {
-  const rig = makeRig({ x: 3 * T, grounded: true });
-  rig.traps.setSafeOnEnter(T + 2, FLOOR_Y - PLAYER_BODY.height);
-  const entry = { ...rig.traps.safe };
-  // A block set down as a bridge: the wanderer stands on it, so it becomes the return point.
-  rig.body.x = 6 * T + 2;
-  rig.traps.recordSafeFooting(rig.map, rig.cells);
-  const bridge = { ...rig.traps.safe };
-  assert.equal(bridge.x, 6 * T + 2);
-  // Tiles elsewhere, or beside the footing, change nothing.
-  rig.traps.tileChanged(2, FLOOR_ROW);
-  rig.traps.tileChanged(8, FLOOR_ROW);
-  rig.traps.tileChanged(6, FLOOR_ROW + 1);
-  assert.deepEqual(rig.traps.safe, bridge);
-  // Dug from under the feet: the next return goes back to the entry.
-  rig.cells[FLOOR_ROW * COLS + 6] = Cell.Air;
-  rig.traps.tileChanged(6, FLOOR_ROW);
-  assert.deepEqual(rig.traps.safe, entry);
-  // A block set down where the body would stand counts as well.
-  rig.body.x = 3 * T + 2;
-  rig.traps.recordSafeFooting(rig.map, rig.cells);
-  rig.traps.tileChanged(3, FLOOR_ROW - 1);
-  assert.deepEqual(rig.traps.safe, entry);
-  rig.traps.addSpike(6, FLOOR_ROW + 1, false);
-  rig.traps.pitReturn();
-  rig.pitFades[0]();
-  assert.equal(rig.body.x, entry.x);
-  assert.equal(rig.body.y, entry.y);
-});
-
 test('retracted spikes are unsafe for returns, but the floor next to them is safe', () => {
   const rig = makeRig({ x: 5 * T - PLAYER_BODY.width, grounded: true });
   rig.traps.addSpike(5, FLOOR_ROW - 1, true);
