@@ -7,10 +7,13 @@ own doc under [design/](design/); this document links to them instead of repeati
 ## High concept
 
 A 2D pixel-art open-world Metroidvania. A wanderer who has lost their memory wakes in the moonlit kingdom of
-Feilheim, far larger than today's, and digs down through its layers of history: each stratum is an older era, and
+Feilheim, far larger than today's, and goes down through its layers of history: each stratum is an older era, and
 each memory found there returns a piece of who they were. The world opens through remembered techniques and
-knowledge, the land can be dug through and built on, light claims the dark, and the people found in it come home to
-restore the town. The direction was approved on 2026-12-12 (D-043, D-044); the details below are proposals.
+knowledge. The direction was approved on 2026-12-12 (D-043, D-044); the details below are proposals.
+
+**Since 2026-12-25 nothing is dug, built, gathered or crafted in the story (D-148).** That is the Hearthwild's
+([T-176](features/T-176-the-hearthwild.md)). Where a proposal below still leans on digging or building in Feilheim, it is
+set aside until it is thought through again without them.
 
 ## World structure
 
@@ -18,7 +21,7 @@ restore the town. The direction was approved on 2026-12-12 (D-043, D-044); the d
 | --- | --- | --- |
 | **Hub** | Feilheim, the Awakening Grounds: a town whose buildings open portfolio panels | The buildings become services (D-045); townsfolk found in the world move into homes the player builds and bring more ([design/DIGGING_AND_BUILDING.md](design/DIGGING_AND_BUILDING.md#homes-and-feilheims-restoration-proposed)) |
 | **The surface** | One strip, 200 columns by 15 rows | Feilheim far larger: the Ashen Wood, the Awakening Grounds, the town, the Forgotten Road and the Barrow Moor, with the Bell Spire above |
-| **The strata** | The Hollow Crypt below the mausoleum | The Undercroft (around the crypt), the Buried Kingdom and the Gate Below. Deeper is older, and all of it can be dug |
+| **The strata** | The Hollow Crypt below the mausoleum | The Undercroft (around the crypt), the Buried Kingdom and the Gate Below. Deeper is older |
 | **Memories** | Aurelheim, a golden memory after Sorenna in Stjernheim | Each era as it was, handcrafted and story-led; Aurelheim is the Buried Kingdom before its fall |
 | **Descents** | The crypt's random spawn groups and blessing | Seeded descents behind the Gate Below, late in the game ([design/ROGUELIKE_SYSTEMS.md](design/ROGUELIKE_SYSTEMS.md)) |
 | **Travel** | The map's fast travel to every Feilheim landmark and room, and to Vesperfen after the Guardian, to Stjernheim after Maera, and the memory portal after Sorenna | Between kindled shrines, and back to the last shrine from anywhere ([design/EXPLORATION.md](design/EXPLORATION.md#the-map-and-travel-proposed)) |
@@ -34,18 +37,18 @@ Read the foe's wind-up, then strike, dash through or step back, then punish the 
 in the air), the class skill, interact, and rest at shrines. The bloodless "feel" layer (hitstop, shake, slow motion,
 particles) makes every hit read. Details: [design/COMBAT_SYSTEM.md](design/COMBAT_SYSTEM.md).
 
-`[PROPOSED]` The strike also digs, a build mode places pieces, and remembered techniques add new verbs
+`[PROPOSED]` Remembered techniques add new verbs
 ([design/EXPLORATION.md](design/EXPLORATION.md#remembered-techniques-proposed)).
 
 ### The exploration cycle `[PROPOSED]`
 
 Curiosity → exploration → challenge → discovery → reward → progression → renewed curiosity. Every region is built to
-turn it, with three keys to every lock: a technique, digging or building, or knowledge
+turn it, with more than one key to every lock: a technique or knowledge
 ([design/EXPLORATION.md](design/EXPLORATION.md)).
 
 ### Goals by length `[PROPOSED]`
 
-- **Short** (seconds to minutes): dig, fight, spot a glint, grab an ember, light a torch.
+- **Short** (seconds to minutes): fight, spot a glint, grab an ember, light a torch.
 - **Medium** (10–40 minutes): kindle the next shrine, open a shortcut, use a new technique, finish a Guild task, go
   home and spend.
 - **Long** (hours): restore Feilheim, recover the techniques and memories, reach the Gate Below, the endings.
@@ -85,7 +88,8 @@ handcrafted dungeon inside the Undercroft; replayable descents move behind the G
 | Achievements | `[PARTIAL]` | [PLAYER_PROGRESSION](design/PLAYER_PROGRESSION.md) | Storage |
 | Dialogue and lore | `[IMPLEMENTED]`, linear | [QUEST_SYSTEM](design/QUEST_SYSTEM.md), [STORY_AND_LORE](design/STORY_AND_LORE.md) | UI |
 | Vertical camera, chunked world | `[APPROVED]` (D-044) | [TECHNICAL_ARCHITECTURE](TECHNICAL_ARCHITECTURE.md#open-world-engine-proposed-d-044) | Renderer, area grid |
-| Digging and building | `[APPROVED]` (D-044) | [DIGGING_AND_BUILDING](design/DIGGING_AND_BUILDING.md) | Chunked world, Save v2 |
+| Playing together | `[IMPLEMENTED]` in the desktop game, for up to four friends: the story and the Hearthwild (D-149) | [T-180](features/T-180-playing-together.md) | Rooms (`src/game/net/`) |
+| Digging and building | `[IMPLEMENTED]` in the Hearthwild alone; none in the story (D-148) | [T-176](features/T-176-the-hearthwild.md) | — |
 | Light and darkness | `[PROPOSED]` | [DIGGING_AND_BUILDING](design/DIGGING_AND_BUILDING.md#light-and-darkness-proposed) | Chunked world, lighting |
 | Remembered techniques | `[APPROVED]` as the gates (D-043); the set `[PROPOSED]` | [EXPLORATION](design/EXPLORATION.md#remembered-techniques-proposed) | Movement, combat |
 | Map and travel | `[PROPOSED]` | [EXPLORATION](design/EXPLORATION.md#the-map-and-travel-proposed) | Save v2 |
@@ -98,7 +102,7 @@ handcrafted dungeon inside the Undercroft; replayable descents move behind the G
 | Items and loot | `[PROPOSED]` | [ITEMIZATION_AND_LOOT](design/ITEMIZATION_AND_LOOT.md) | Item data model, seeded RNG *(done, T-011)* |
 | Inventory | `[PROPOSED]` | [INVENTORY_SYSTEM](design/INVENTORY_SYSTEM.md) | Item data model, save, UI components |
 | Merchants and economy | `[PROPOSED]` | [ECONOMY_AND_MERCHANTS](design/ECONOMY_AND_MERCHANTS.md) | Inventory, souls |
-| Crafting and upgrades | `[PROPOSED]` | [CRAFTING_AND_UPGRADES](design/CRAFTING_AND_UPGRADES.md) | Equipment, materials |
+| Crafting and upgrades | Crafting in the Hearthwild alone (D-148); the smiths' works `[IMPLEMENTED]` (T-142) | [CRAFTING_AND_UPGRADES](design/CRAFTING_AND_UPGRADES.md) | Equipment, materials |
 | Quests | `[PROPOSED]` | [QUEST_SYSTEM](design/QUEST_SYSTEM.md) | Flags in the save, dialogue |
 | Descents (roguelite runs) | `[PARTIAL]`: the crypt's rolls; the rest in M5 | [ROGUELIKE_SYSTEMS](design/ROGUELIKE_SYSTEMS.md) | Seeded RNG *(done, T-011; per-descent stream TD-035)*, chamber assembly |
 | Difficulty and balance | `[PARTIAL]`, tuned by hand | [DIFFICULTY_AND_BALANCE](design/DIFFICULTY_AND_BALANCE.md) | Balance config |
@@ -112,7 +116,7 @@ The order to build them in: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) and
 | Thing | Today `[IMPLEMENTED]` | Target |
 | --- | --- | --- |
 | Relics, souls, opened chests, lore read, bosses beaten, secrets found | Persist (the save) | Persist, plus techniques, tools, heart shards, equipment, quests and the townsfolk at home (`[PROPOSED]`) |
-| The terrain | Fixed; nothing to keep | What the player dug and built, the light they placed and the map they have seen persist (Save v2, D-044) |
+| The terrain | Fixed; nothing to keep | The map they have seen persists. The terrain stays fixed (D-148) |
 | Health | Refilled on entering an area, at shrines and on respawn | Same |
 | Blessing | Lasts for one crypt descent; it survives death in the crypt and is lost when you leave | Same in the crypt; later, one per descent behind the Gate Below |
 | Foes, urns, traps | Reset on every area entry and respawn | Same for foes placed by hand; foes of the dark wake only in unlit places (R-E7); beaten bosses and elites stay beaten (`[PROPOSED]`) |
