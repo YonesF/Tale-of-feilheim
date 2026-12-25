@@ -11,6 +11,7 @@ export class Vaults {
   /** A song being shown: which room, which of its notes, and when the next comes. */
   private song: { z: string; i: number; t: number } | null = null;
   private t = 0;
+  private readonly paid = new Set<number>();
   private readonly g: HearthGame;
   constructor(g: HearthGame) { this.g = g; }
   read(): void {
@@ -81,14 +82,23 @@ export class Vaults {
     g.mech.gate(t, true);
     tally(g.s, 'vaults');
     tally(g.s, `vault:${q.how}`);
-    g.sfx('relic');
-    g.feel.shake(0.25);
-    for (const l of q.lamps) g.burst(l.c * 16 + 8, l.r * 16 + 4, 14, ['#ffe2a0', '#a9e6ff', '#fff6d8'], 60, 20);
-    g.ui.showTitle('It opens', `${VAULTS[q.how].name}.`, undefined, undefined, 'triumph');
-    g.drop('memory-splinter', VAULT_GIVES.splinters, t.c * 16 + 8, t.r * 16 + 20);
+    // Among friends whoever stands by has solved it with them.
+    if (!g.company || Math.hypot(t.c * 16 - g.me.cx, t.r * 16 - g.me.cy) < 420) this.prize(t, q.how);
+    g.company?.tell('vault', [t.id, q.how]);
     g.first('vault');
     g.goals();
     g.save();
+  }
+  prize(t: Placed, how: string): void {
+    const { g } = this;
+    // Two may have solved it at the same moment.
+    if (!(how in VAULTS) || this.paid.has(t.id)) return;
+    this.paid.add(t.id);
+    g.sfx('relic');
+    g.feel.shake(0.25);
+    for (const l of this.rooms.get(String(t.d?.z))?.lamps ?? []) g.burst(l.c * 16 + 8, l.r * 16 + 4, 14, ['#ffe2a0', '#a9e6ff', '#fff6d8'], 60, 20);
+    g.ui.showTitle('It opens', `${VAULTS[how as VaultHow].name}.`, undefined, undefined, 'triumph');
+    g.drop('memory-splinter', VAULT_GIVES.splinters, t.c * 16 + 8, t.r * 16 + 20);
   }
   step(dt: number): void {
     const { g } = this;
