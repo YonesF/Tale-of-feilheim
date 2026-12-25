@@ -29,7 +29,7 @@ import { acquaint, storesNear } from './rules/craft.ts';
 import { dawn, growCrops, isTide, reap } from './rules/day.ts';
 import { asks, feed, grow, offerable, waits, wants } from './rules/fire.ts';
 import { Memory } from './rules/light.ts';
-import { readNets, run, type LineAir, type Net } from './rules/lines.ts';
+import { gauge, readNets, run, type LineAir, type Net } from './rules/lines.ts';
 import { powers, readRooms } from './rules/rooms.ts';
 import { RANKS } from './data/ledger.ts';
 import { rankNo, together } from './rules/ledger.ts';
@@ -40,6 +40,10 @@ import { WEATHER, type Weather } from './rules/weather.ts';
 import { folkOf, hour, isNight, roll, skyLight, tally, type Realm, type Room } from './state.ts';
 import { Soundscape } from './soundscape.ts';
 import { RARE_LIGHT, rarityOf } from './rules/origins.ts';
+import { desktop } from '../../scripts/desktop.ts';
+import type { Room as Joined } from '../net/room.ts';
+import { Company } from './net/company.ts';
+import type { Op } from './net/ledger.ts';
 import type { Store } from './store.ts';
 import { toPack } from './save.ts';
 import { Events } from './events.ts';
@@ -60,8 +64,8 @@ import { HearthHud } from './ui/hud.ts';
 import { Panels } from './ui/panels.ts';
 
 type MusicId = NonNullable<Parameters<typeof wantMusic>[0]>;
-export interface HearthOptions { readonly store: Store; readonly w: World; readonly s: Realm; readonly art: HearthArt; readonly heroSheet: HTMLImageElement; readonly look: HeroLook; readonly fresh: boolean; readonly onExit: (why?: string) => void; readonly onQuit?: () => void }
-export interface Drop { id: string; n: number; x: number; y: number; vx: number; vy: number; t: number; px: number; py: number; /** Came loose close to the hand: it comes the whole way by itself, through rock if need be. */ mine?: boolean }
+export interface HearthOptions { readonly store: Store; readonly w: World; readonly s: Realm; readonly art: HearthArt; readonly heroSheet: HTMLImageElement; readonly look: HeroLook; readonly fresh: boolean; readonly onExit: (why?: string) => void; readonly onQuit?: () => void; /** Opens a room for friends, where that can be done. */ readonly invite?: () => Promise<Joined> }
+export interface Drop { id: string; n: number; x: number; y: number; vx: number; vy: number; t: number; px: number; py: number; /** Came loose close to the hand: it comes the whole way by itself, through rock if need be. */ mine?: boolean; /** Thrown on purpose among friends (T-180): its name between games, whose it is if not ours, and when it was last asked for. */ gid?: number; from?: number; asked?: number }
 /** So near, in px, a thing has to come loose to be the hand's own doing. */
 const COMES = 150;
 /** Something on its way from a hand into the fire. */
@@ -144,6 +148,13 @@ export class HearthGame {
   private track = '';
   private readonly ac = new AbortController();
   private wasNight = false;
+  /** The friends in this world, or null when one plays alone (T-180). */
+  company: Company | null = null;
+  /** Lying down, until everybody has. */
+  abed = false;
+  /** Neighbours one has seen move in. */
+  private housed = new Set<string>();
+  private friendT = 0;
 
   constructor(stage: HTMLElement, o: HearthOptions) {
     this.opts = o;
@@ -152,7 +163,7 @@ export class HearthGame {
     this.art = o.art;
     const { signal } = this.ac;
     this.mem = new Memory(o.s.seed);
-    this.water = new Water(o.w, (c, r) => this.cell(c, r));
+    this.water = new Water(o.w, (c, r) => { this.cell(c, r); this.company?.ground.water(c, r); });
     this.input = new Input(signal);
     this.ui = new GameUI(stage, this.input, signal, { menu: () => this.panels.pause(), map: () => this.panels.map(), help: () => this.panels.help() });
     this.ui.root.classList.add('hw-root');
@@ -178,8 +189,8 @@ export class HearthGame {
     this.panels = new Panels(this);
     this.hud = new HearthHud(this, signal);
     this.loop = new Loop((dt) => this.safely(() => this.update(dt)), (a) => this.safely(() => this.view.draw(a)));
-    this.w.onCell = (c, r) => { this.cell(c, r); this.water.stir(c, r); };
-    this.w.onThing = (t) => { if (objOf(t.k).cat !== 'wild') this.changed(); };
+    this.w.onCell = (c, r) => { this.cell(c, r); if (this.leads) this.water.stir(c, r); this.company?.ground.cell(c, r); };
+    this.w.onThing = (t, gone) => { if (objOf(t.k).cat !== 'wild') this.changed(); this.company?.ground.thing(t, gone); };
     const { me } = this.s;
     if (me.x || me.y) this.me.place(me.x, me.y); else this.me.place(this.w.spawn.c * 16 + 3, this.w.spawn.r * 16 - 22);
     this.read(true);
@@ -194,7 +205,8 @@ export class HearthGame {
     this.panels.warm();
     this.loop.start();
     const { s } = this;
-    if (this.opts.fresh) this.ui.showTitle(s.name, 'Nobody has remembered this place in a long time');
+    if (!this.leads) this.ui.showTitle(s.name, `Day ${s.day}, in the world of ${this.company!.room.players.get(0)?.name ?? 'a friend'}`);
+    else if (this.opts.fresh) this.ui.showTitle(s.name, 'Nobody has remembered this place in a long time');
     else this.ui.showTitle(s.name, `Day ${s.day}`);
     wantAmbient(false);
     this.music();
@@ -202,6 +214,7 @@ export class HearthGame {
   }
   destroy(): void {
     this.loop.stop();
+    if (this.company) { this.company.close(); desktop?.setShared?.(false); }
     this.deafen();
     this.ac.abort();
     this.w.onCell = this.w.onThing = null;
@@ -211,17 +224,20 @@ export class HearthGame {
   }
   /** Out to the list of worlds, with everything written first. */
   async leave(quit = false): Promise<void> {
+    const { company } = this;
     this.loop.stop();
     this.tuck();
+    // Everybody's bag is written down before the light goes out.
+    if (company) await company.farewell();
     const ok = await this.save(true);
     if (!ok) { this.loop.start(); this.ui.showNotice('Your world could not be saved, so it stays open. Export a copy from the pause menu before you leave.'); return; }
     this.destroy();
     if (quit) this.opts.onQuit?.(); else this.opts.onExit();
   }
   /** Loose things come along, or wait in a pack where they lay. */
-  private tuck(): void {
+  tuck(): void {
     const rest: Slot[] = [];
-    for (const d of this.drops) { const n = add(this.s.me.bag, d.id, d.n); if (n) rest.push({ id: d.id, n }); }
+    for (const d of this.drops) { if (d.from !== undefined) continue; const n = add(this.s.me.bag, d.id, d.n); if (n) rest.push({ id: d.id, n }); }
     this.drops.length = 0;
     if (rest.length) this.pack(rest);
   }
@@ -232,6 +248,8 @@ export class HearthGame {
     return false;
   }
   async save(last = false): Promise<boolean> {
+    // A friend's world is written down by them, and what one carries in it with it.
+    if (!this.leads) { this.company!.keep(); return true; }
     if (this.saving) { await this.saving; if (!last) return true; }
     const { s, me } = this;
     this.raising.finish();
@@ -250,10 +268,123 @@ export class HearthGame {
     return ok;
   }
 
+  // ── Friends (T-180) ─────────────────────────────────────────────────────────
+  /** Whether time, water, fields and neighbours are for this game to move: alone, or as the host. */
+  get leads(): boolean { return !this.company || this.company.host; }
+  /** Whether anybody stands so near to a place. */
+  anyone(x: number, y: number, reach: number): boolean { return Math.hypot(this.me.cx - x, this.me.cy - y) < reach || !!this.company?.nearest(x, y, reach); }
+  /** Opens this world to friends, or steps into one of theirs. */
+  share(room: Joined): Company {
+    this.alone();
+    this.housed = new Set(Object.keys(this.s.folk).filter((k) => this.s.folk[k]!.home));
+    const company = new Company(this, room);
+    this.company = company;
+    for (const q of this.mech.cars) q.mine = company.host;
+    company.begin();
+    desktop?.setShared?.(true);
+    return company;
+  }
+  /** The invitation under way, and what there is to say of it. */
+  inviting = false;
+  inviteSays = '';
+  async invite(): Promise<void> {
+    if (this.company || this.inviting || !this.opts.invite) return;
+    this.inviting = true;
+    this.inviteSays = 'Opening your world…';
+    this.panels.company(true);
+    try {
+      const room = await this.opts.invite();
+      if (this.ac.signal.aborted) { room.close(); return; }
+      this.share(room);
+      this.inviteSays = '';
+      this.note('waylight', `This world is open. Give your friends the code ${room.code}.`);
+      this.sfx('open');
+    } catch (err) {
+      this.inviteSays = err instanceof Error ? err.message : 'That did not work. Try again.';
+      if (!this.ui.panelOpen) this.note('waylight', this.inviteSays);
+    }
+    this.inviting = false;
+    this.panels.company(true);
+  }
+  /** To a friend, wherever they are. */
+  goTo(slot: number): void {
+    const f = this.company?.friends.get(slot);
+    if (!f?.here || this.lost || this.sleeping) return;
+    this.jump(Math.floor(f.cx / 16), Math.floor((f.foot - 2) / 16));
+  }
+  /** Closes it again: whoever was here goes, and the world goes on. */
+  alone(): void {
+    const { company } = this;
+    if (!company) return;
+    company.close();
+    desktop?.setShared?.(false);
+    this.company = null;
+    this.abed = false;
+    for (const f of this.wild.foes) if (f.far !== null) f.gone = true;
+    for (let i = this.drops.length - 1; i >= 0; i--) if (this.drops[i]!.from !== undefined) this.drops.splice(i, 1);
+    for (const q of this.mech.cars) q.mine = true;
+    this.ui.setHint(null);
+  }
+  /** The friend whose world this is has gone, and the world with them. */
+  parted(): void { this.company?.close(); this.destroy(); this.opts.onExit('Your friend has closed their world. What you carried waits for you in it.'); }
+  /** Something about a thing was changed by somebody else. */
+  bodyCame(t: Placed, keys: readonly string[]): void {
+    const o = objOf(t.k);
+    if (keys.some((k) => k === 'open' || k === 'up' || k === 'lock' || k === 'sealed' || k === 'forced')) this.w.bar(t);
+    this.view.staleThing(t);
+    if (o.cat !== 'wild' && keys.some((k) => k === 'out' || k === 'lit' || k === 'ribbon' || k === 'lock' || k === 'open' || k === 'sealed' || k === 'forced')) this.changed();
+    if (keys.includes('ribbon') || (keys.includes('open') && pulls(o))) this.mech.heard();
+  }
+  /** What friends share has been changed by one of them. */
+  came(ops: readonly Op[]): void {
+    let again = false;
+    for (const [key, v] of ops) {
+      const cut = key.indexOf(':');
+      const [what, rest] = cut < 0 ? [key, ''] : [key.slice(0, cut), key.slice(cut + 1)];
+      switch (what) {
+        case '#done': {
+          if (v !== true) break;
+          const goal = rest.startsWith('goal:') ? GOALS.find((q) => q.id === rest.slice(5)) : null;
+          if (goal) this.met(goal);
+          if (rest.startsWith('mile:')) for (const m of MILES) if (rest === `mile:${m[0]}`) this.mile(m);
+          again = true;
+          break;
+        }
+        case '#known': case '#plans': this.panels.recipesStale = true; break;
+        case '#site': case '#room': case '#rung': case '#pin': this.panels.mapStale = true; break;
+        case '#bells': if (v === true) { const st = STRATA.find((q) => q.id === rest); if (st) { this.ui.showTitle(`The bell of ${st.name}`, 'The winch above has heard it.', undefined, undefined, 'triumph'); this.sfx('deepBell'); } } break;
+        case '#told': if (rest.startsWith('pack:') && v === true) this.note('coin-purse', 'The Long Caravan has found your light.'); break;
+        case '+glints': this.hud.coin(); break;
+        case '+given': case '+fed': again = true; break;
+        case '=level': this.grown(); break;
+        case '=folk': if (this.at(rest) && !this.housed.has(rest)) { this.housed.add(rest); this.town.stays(rest); } this.changed(); break;
+        case '=ribbon': this.mech.heard(); break;
+        case '=whole': if (this.s.whole && !this.mem.whole) this.healed(); break;
+        case '=thing': case '=gives': case '=force': case '=least': case '=herd': this.changed(); break;
+        case '=weather': this.view.clear(); break;
+        default:
+      }
+    }
+    if (again) this.guide.again();
+  }
+  /** Somebody has built where one stands: out of it, by the shortest way. */
+  unstick(): void {
+    const { body: b } = this.me;
+    const free = (x: number, y: number): boolean => { for (let r = Math.floor((y + 1) / 16); r <= Math.floor((y + b.h - 1) / 16); r++) for (let c = Math.floor((x + 1) / 16); c <= Math.floor((x + b.w - 1) / 16); c++) if (this.w.solid(c, r)) return false; return true; };
+    if (free(b.x, b.y)) return;
+    for (let d = 2; d < 160; d += 2) for (const [x, y] of [[0, -d], [-d, 0], [d, 0], [0, d]] as const) if (free(b.x + x, b.y + y)) { b.x += x; b.y += y; this.me.px = b.x; this.me.py = b.y; return; }
+  }
+  /** Water poured or scooped by hand. */
+  poured(c: number, r: number): void { this.water.stir(c, r); this.cell(c, r); this.company?.ground.water(c, r); }
+  /** Shows a stretch of the map, to friends as well. */
+  private show(c: number, r: number, reach: number): void { this.reveal(c, r, reach); this.company?.tell('seen', [Math.round(c), Math.round(r), reach]); }
+
   // ── Small helpers everybody uses ───────────────────────────────────────────
   get hour(): number { return hour(this.s); }
   get night(): boolean { return isNight(this.s); }
   get weather(): Weather { return WEATHER[this.s.weather] ?? WEATHER.clear!; }
+  /** What the hint says while one lies there and waits for the others. */
+  private get waiting(): string { const list = this.company?.friendly ?? []; const n = list.filter((f) => f.abed).length + 1; return `${n} of ${list.length + 1} have lain down. Get up by walking.`; }
   get busy(): boolean { return this.ui.busy || this.sleeping > 0 || this.lost; }
   sfx(n: Sfx): void { sfx(n); }
   get folk(): number { return Object.values(this.s.folk).filter((f) => f.home).length; }
@@ -286,23 +417,25 @@ export class HearthGame {
       const key = `goal:${g.id}`;
       if (s.done.includes(key) || !g.done(s)) continue;
       s.done.push(key);
-      // What it is given for comes out of the fire, if that is near; then one sees who gives it.
-      const h = g.aim && this.home ? this.hearthAt() : null;
-      const near = h && Math.hypot(h.x - this.me.cx, h.y - this.me.cy) < 200;
-      for (const [id, n] of g.gives) { if (near) this.toss(id, n, h.x, h.y - 14); else this.drop(id, n, this.me.cx, this.me.cy - 14); }
-      this.hud.met(g);
-      this.sfx('achievement');
-      this.guide.again();
+      this.met(g);
     }
-    for (const [at, id, n] of MILES) {
-      if (s.known.length < at || s.hearth.level < 2 || s.done.includes(`mile:${at}`)) continue;
-      s.done.push(`mile:${at}`);
-      this.drop(id, n, this.me.cx, this.me.cy - 14);
-      this.note(id, `${at} kinds of thing have been in your hands. Somebody has been keeping count, and leaves you this.`);
-      this.sfx('achievement');
+    for (const m of MILES) {
+      if (s.known.length < m[0] || s.hearth.level < 2 || s.done.includes(`mile:${m[0]}`)) continue;
+      s.done.push(`mile:${m[0]}`);
+      this.mile(m);
     }
     this.guide.again();
   }
+  private met(g: (typeof GOALS)[number]): void {
+      // What it is given for comes out of the fire, if that is near; then one sees who gives it.
+      const h = g.aim && this.home ? this.hearthAt() : null;
+      const near = h && Math.hypot(h.x - this.me.cx, h.y - this.me.cy) < 200;
+      for (const [id, n] of g.gives) { if (!this.leads && itemOf(id).tool && count(this.s.me.bag, id)) continue; if (near) this.toss(id, n, h.x, h.y - 14); else this.drop(id, n, this.me.cx, this.me.cy - 14); }
+      this.hud.met(g);
+      this.sfx('achievement');
+      this.guide.again();
+  }
+  private mile([at, id, n]: (typeof MILES)[number]): void { this.drop(id, n, this.me.cx, this.me.cy - 14); this.note(id, `${at} kinds of thing have been in your hands. Somebody has been keeping count, and leaves you this.`); this.sfx('achievement'); }
   bags(): Slot[][] { return [this.s.me.bag, ...this.stores().map((t) => t.bag!)]; }
   stores(): Placed[] { const c = Math.floor(this.me.cx / 16); const r = Math.floor(this.me.cy / 16); return storesNear(this.w, c, r, this.power.stores && this.home ? (t) => this.lit(t) : null); }
   /** Food kept on ice lasts a quarter longer. */
@@ -310,7 +443,9 @@ export class HearthGame {
   heal(n: number, quiet = false): void { const { me } = this.s; const was = me.hp; me.hp = Math.min(this.q.full, me.hp + n); if (!quiet && me.hp > was) { this.sfx('heal'); this.burst(this.me.cx, this.me.cy, 12, ['#ff8a9a', '#ffd0c8'], 30, 30); } }
   warm(share: number): void { this.s.me.ember = Math.min(this.q.most, this.s.me.ember + this.q.most * share); this.burst(this.me.cx, this.me.cy, 12, ['#ffb45e', '#ffe9a8'], 40, 30); }
   hurt(n: number, why: string): void {
-    if (this.lost || this.sleeping) return;
+    // Among friends the world does not stop for a window; but nothing touches whoever looks into one.
+    if (this.lost || this.sleeping || (this.company && this.ui.panelOpen)) return;
+    this.abed = false;
     const { me } = this.s;
     me.hp -= n;
     this.me.sitting = false;
@@ -326,6 +461,7 @@ export class HearthGame {
     const { s } = this;
     s.me.hp = 0;
     this.lost = true;
+    this.abed = false;
     this.lostT = 0;
     this.me.swing = null;
     this.me.climb = null;
@@ -387,7 +523,7 @@ export class HearthGame {
   /** What a chart shows. */
   chart(kind: string): void {
     const { w } = this;
-    if (kind === 'undercroft-chart') { for (const l of w.landings) this.reveal(l.c, l.r, 9); this.note('undercroft-chart', 'Every landing of the Well is on your map.'); } else if (kind === 'buried-kingdom-chart') { let n = 0; for (const z of w.sites) if (z.lock && !z.open) { z.found = true; this.reveal(z.c + z.w / 2, z.r + z.h / 2, 9); n++; } this.note('buried-kingdom-chart', n ? `${n} locked rooms are on your map.` : 'There is no locked room left.'); } else { const c = Math.floor(this.me.cx / 16); for (let x = -190; x <= 190; x += 8) this.reveal(c + x, w.top[Math.max(0, Math.min(w.cols - 1, c + x))]!, 13); this.note('barrow-moor-chart', 'The land to either side is on your map.'); }
+    if (kind === 'undercroft-chart') { for (const l of w.landings) this.show(l.c, l.r, 9); this.note('undercroft-chart', 'Every landing of the Well is on your map.'); } else if (kind === 'buried-kingdom-chart') { let n = 0; for (const z of w.sites) if (z.lock && !z.open) { z.found = true; this.show(z.c + z.w / 2, z.r + z.h / 2, 9); n++; } this.note('buried-kingdom-chart', n ? `${n} locked rooms are on your map.` : 'There is no locked room left.'); } else { const c = Math.floor(this.me.cx / 16); for (let x = -190; x <= 190; x += 8) this.show(c + x, w.top[Math.max(0, Math.min(w.cols - 1, c + x))]!, 13); this.note('barrow-moor-chart', 'The land to either side is on your map.'); }
   }
   readKeepsake(id: string): void { const k = itemOf(id).keepsake!; const knows = !!this.power.lore || !!this.power['nature:silver'] || this.s.told.includes(`read:${id}`); this.sfx('talk'); this.ui.say(itemOf(id).name, [k.tells, knows ? `It was ${personOf(k.of).name}’s. Lay it on a shelf of the stall, or carry it there, and wait.` : 'Whose it was, it does not say. A keepsake table would show it, or a room full of books.'], () => undefined); }
 
@@ -466,7 +602,11 @@ export class HearthGame {
     const { input: k, ui, s } = this;
     ui.tick(dt0, reducedMotion());
     this.hud.tick(dt0);
-    if (ui.panelOpen) { k.endFrame(); return; }
+    // Alone, the world waits while a window is open. Friends do not wait for one another.
+    const { company } = this;
+    company?.step(dt0);
+    if (this.company !== company) return;
+    if (ui.panelOpen) { if (!company) { k.endFrame(); return; } this.panels.fresh(dt0); }
     if (this.feel.hitstop > 0) { this.feel.hitstop -= dt0; k.endFrame(); return; }
     const dt = dt0 * this.feel.timeScale;
     this.feel.update(dt0);
@@ -476,12 +616,13 @@ export class HearthGame {
     if (this.lost) { this.lostT += dt; this.me.anim = { name: 'death', frame: Math.min(4, Math.floor(this.lostT * 6)), t: 0 }; if (this.lostT > 3.1) this.wakeUp(); }
     const still = ui.busy || this.lost;
     const p = this.me;
-    if (ui.busy && k.wasPressed('back')) { ui.endDialogue(); k.endFrame(); return; }
-    if (ui.busy && (k.wasPressed('interact') || k.wasPressed('attack') || k.wasPressed('jump'))) ui.advance();
+    if (ui.busy && !ui.panelOpen && k.wasPressed('back')) { ui.endDialogue(); k.endFrame(); return; }
+    if (ui.busy && !ui.panelOpen && (k.wasPressed('interact') || k.wasPressed('attack') || k.wasPressed('jump'))) ui.advance();
     const held = (a: Action) => !still && k.isDown(a);
     const up = held('up');
     const down = held('down');
     if (!this.lost) p.step(dt, { left: held('left'), right: held('right'), up, down, jump: held('jump') || (up && p.climb === null && !this.onLadder()), jumped: !still && (k.wasPressed('jump') || (k.wasPressed('up') && !this.onLadder() && !this.look(false))), dashed: !still && k.wasPressed('dash') }, { speed: 1 + this.q.speed, leap: 1 + this.q.leap, fall: 1 + this.q.fall, breath: 1 + this.q.breath, dash: 1 }, still);
+    if (this.abed && !p.sitting) this.abed = false;
     this.look(true);
     if (!still) this.keys();
     this.hands.step(dt, up, down);
@@ -543,7 +684,7 @@ export class HearthGame {
     // The first evening waits until there is a fire worth sitting at.
     if (s.path && s.hearth.level < 2) s.time = Math.min(DAY.long * 0.3, s.time + dt * 0.5);
     else if (this.mem.lit.length) s.time += dt; else s.time = Math.min(DAY.long * 0.45, s.time + dt * 0.35);
-    if (s.time >= DAY.long) this.morning();
+    if (s.time >= DAY.long) { if (this.leads) this.morning(); else s.time = DAY.long - 0.01; }
     this.mem.grow(dt);
     this.deep = this.mem.depth(c, r);
     const was = this.home;
@@ -552,7 +693,7 @@ export class HearthGame {
     this.veil = Math.max(0, this.veil - dt);
     // The ember.
     if (this.home) { s.me.ember = Math.min(q.most, s.me.ember + EMBER.refill * dt); this.cold = 0; s.me.hp = Math.min(q.full, s.me.hp + ((PLAYER.mend + q.mend) / 60) * dt); }
-    else if (this.mem.lit.length && !this.lost) {
+    else if (this.mem.lit.length && !this.lost && !(this.company && this.ui.panelOpen)) {
       const place = this.placeOf(c, r);
       const base = !place.deep && this.night ? EMBER.night : EMBER.drain;
       const by = (base + EMBER.danger * Math.max(0, place.danger - 1)) * MODES[s.mode].drain * Math.max(0.12, 1 + q.drain) * (place.deep ? 1 : this.weather.drain) * (this.lamped ? EMBER.lamp : 1);
@@ -568,15 +709,17 @@ export class HearthGame {
     if (gone) { if (s.me.food && s.me.food.left <= 0) s.me.food = null; if (s.me.drink && s.me.drink.left <= 0) s.me.drink = null; s.me.draughts = s.me.draughts.filter((l) => l.left > 0); this.count(); }
     if (this.dirty && (this.dirty -= dt) <= 0) this.read();
     if (this.goodsDirty) { this.goodsDirty = false; }
-    if ((this.waterT += dt) > 0.07) { this.waterT = 0; if (this.water.busy) this.water.step(700); }
-    if ((this.netT += dt) > 0.5) { this.work(this.netT); this.netT = 0; }
-    if ((this.cropT += dt) > 2) { this.grow(this.cropT); this.cropT = 0; }
+    if ((this.waterT += dt) > 0.07) { this.waterT = 0; if (this.leads && this.water.busy) this.water.step(700); }
+    if ((this.netT += dt) > 0.5) { if (this.leads) this.work(this.netT); else if (this.nets.length) { const air = this.air(); for (const n of this.nets) gauge(n, air); } this.netT = 0; }
+    if ((this.cropT += dt) > 2) { if (this.leads) this.grow(this.cropT); this.cropT = 0; }
+    // What friends see is on the map as well.
+    if (this.company && (this.friendT -= dt) <= 0) { this.friendT = 0.5; for (const f of this.company.friendly) this.reveal(Math.floor(f.cx / 16), Math.floor(f.foot / 16), 13); }
     if ((this.slow += dt) > 0.4) { this.slow = 0; this.around(c, r); }
     if ((this.earsT += dt) > 0.23) { this.listen(this.earsT, c, r); this.earsT = 0; }
     if ((this.saveT -= dt) <= 0 && !this.wild.keeper) void this.save();
     if ((this.seenT -= dt) <= 0) { this.seenT = 0.3; this.reveal(c, r, (this.at('maren') ? 20 : 13) + (this.placeOf(c, r).deep ? 0 : 5)); }
     const night = this.night;
-    if (night !== this.wasNight) { this.wasNight = night; if (night) { if (isTide(s)) this.note('soul-shard', 'Something is coming, along the ground.'); if (this.at('wick')) for (const t of this.w.things.values()) if (t.k === 'waylight' && t.d?.out) { delete t.d.out; this.changed(); } } this.music(); }
+    if (night !== this.wasNight) { this.wasNight = night; if (night) { if (isTide(s)) this.note('soul-shard', 'Something is coming, along the ground.'); if (this.leads && this.at('wick')) for (const t of this.w.things.values()) if (t.k === 'waylight' && t.d?.out) { delete t.d.out; this.changed(); } } this.music(); }
   }
   private deafen(): void { this.ears?.stop(); this.ears = null; }
   /** What there is to be heard from where one stands (soundscape.ts). Nothing at all is made while the sound is off. */
@@ -621,7 +764,7 @@ export class HearthGame {
       if (!s.told.includes(`land:${place.id}`)) { s.told.push(`land:${place.id}`); if (old || !this.opts.fresh) this.ui.showTitle(place.name, place.says, place.deep ? `The Deep Well · ${place.n - 8}` : undefined); this.first(`land:${place.id}`); }
       this.music();
     }
-    for (const z of w.sites) if (!z.found && c >= z.c - 3 && c <= z.c + z.w + 3 && r >= z.r - 3 && r <= z.r + z.h + 3) { z.found = true; s.sites++; tally(s, 'sites'); this.note('folded-map', z.name); this.sfx('chime'); }
+    for (const z of w.sites) if (!z.found && c >= z.c - 3 && c <= z.c + z.w + 3 && r >= z.r - 3 && r <= z.r + z.h + 3) { z.found = true; if (this.leads) this.sited(); else this.company!.tell('found', w.sites.indexOf(z), 0); this.note('folded-map', z.name); this.sfx('chime'); }
     // The stall is spoken of a little further than yesterday.
     const rank = rankNo(s);
     if (rank && !s.told.includes(`rank:${rank}`)) { s.told.push(...Array.from({ length: rank }, (_, i) => `rank:${i + 1}`).filter((q) => !s.told.includes(q))); this.ui.showTitle(RANKS[rank]!.name, RANKS[rank]!.opens, 'The stall', undefined, 'triumph'); this.sfx('achievement'); this.first(`rank:${rank}`); }
@@ -632,9 +775,11 @@ export class HearthGame {
     if (learned) this.panels.recipesStale = true;
     this.goals();
     this.view.sky.step(w.land[Math.max(0, Math.min(w.cols - 1, c))]!, 0);
-    if (s.hearth.level >= HEARTH.length && !s.whole && s.keepers.includes('nameless')) this.end();
+    if (s.hearth.level >= HEARTH.length && !s.whole && this.leads && s.keepers.includes('nameless')) this.end();
     this.hud.refresh();
   }
+  /** Counted once, however many of us walk in together. */
+  sited(): void { this.s.sites++; tally(this.s, 'sites'); }
   private air(): LineAir {
     const { s, w } = this;
     const bertil = folkOf(s, 'bertil');
@@ -668,7 +813,14 @@ export class HearthGame {
   }
   private morning(): void {
     const { s } = this;
-    const notes = dawn({ w: this.w, s, m: this.mem, power: this.power, lit: (t) => this.lit(t), reveal: (c, r, n) => this.reveal(c, r, n) });
+    const notes = dawn({ w: this.w, s, m: this.mem, power: this.power, lit: (t) => this.lit(t), reveal: (c, r, n) => this.show(c, r, n) });
+    if (this.company) { this.company.sync(true); this.company.tell('dawn', { s: this.sleeping > 0, n: notes.map((q) => ({ icon: q.icon, text: q.text })) }); }
+    this.firstLight(notes);
+    void this.save();
+  }
+  /** A new day, for each of us. */
+  private firstLight(notes: Parameters<HearthHud['dawn']>[0]): void {
+    const { s } = this;
     s.me.rest = 0;
     s.me.extra = this.at('ebba') && folkOf(s, 'ebba').back >= 3 ? 1 : 0;
     this.read();
@@ -679,7 +831,12 @@ export class HearthGame {
     this.music();
     this.goals();
     if (s.tide.next === s.day + 1 && this.at('garrick') && folkOf(s, 'garrick').back >= 3) { this.sfx('toll'); this.note('alarm-bell', 'Garrick rings the bell: the Tide comes tomorrow night.'); }
-    void this.save();
+  }
+  /** Guest: morning has come in the host's world. */
+  woken(slept: boolean, notes: Parameters<HearthHud['dawn']>[0]): void {
+    this.firstLight(notes);
+    if (slept) this.refreshed();
+    this.company?.keep();
   }
   /** The night slept through: everything that would have happened, does. */
   sleep(bed: Placed): void {
@@ -688,26 +845,46 @@ export class HearthGame {
     if (this.wild.tide) { this.hands.say('Not while they are at the door.'); return; }
     if (isTide(this.s) && this.hour >= DAY.open && this.hour < 0.9) { this.hands.say('You cannot sleep. Something is coming tonight.'); return; }
     if (this.wild.foes.some((f) => !f.beast && f.awake && Math.hypot(f.x - this.me.cx, f.y - this.me.cy) < 260)) { this.hands.say('Something is too close.'); return; }
+    this.me.place((bed.c + 1) * 16, (bed.r + 1) * 16 - 14);
+    // The night is slept through when everybody lies down: the host's game sees to that (company.ts).
+    if (this.company?.friendly.length || !this.leads) { this.abed = this.me.sitting = true; this.sfx('bellChain'); return; }
+    this.doze();
+  }
+  doze(): void {
+    if (this.sleeping > 0) return;
     this.sleeping = 0.001;
     this.napping = this.hour < DAY.open;
-    this.me.place((bed.c + 1) * 16, (bed.r + 1) * 16 - 14);
+    this.hands.cast = null;
+    this.ui.setHint(null);
     this.sfx('bellChain');
   }
+  /** Slept through. */
+  private refreshed(): void {
+    const { me } = this.s;
+    me.rest = Math.round((this.power.rest ?? 0)) + (this.power['nature:crimson'] ? 1 : 0);
+    this.count();
+    me.hp = this.q.full;
+    me.ember = this.q.most;
+    this.sleeping = 0;
+    this.abed = false;
+    this.view.fade = 1;
+  }
+  /** Rested by day, until the lamps are lit. */
+  rested(): void { this.s.me.hp = this.q.full; this.count(); this.sleeping = 0; this.abed = false; this.woke = this.t; this.view.fade = 1; }
   private dream(dt: number): void {
     this.sleeping += dt;
     this.view.fade = Math.min(1, this.sleeping / 1.1);
     if (this.sleeping < 1.4) return;
+    // The host's game says when it is morning; should it never do so, one gets up.
+    if (!this.leads) { if (this.sleeping > 8) { this.sleeping = 0; this.abed = false; } return; }
     if (this.napping) {
       // By day one only rests, and wakes when the lamps are lit.
       const till = DAY.open * DAY.long - this.s.time;
       for (let k = 0; k < till; k += 6) this.work(6);
       this.grow(till);
       this.s.time += till;
-      this.s.me.hp = this.q.full;
-      this.count();
-      this.sleeping = 0;
-      this.woke = this.t;
-      this.view.fade = 1;
+      this.rested();
+      if (this.company) { this.company.sync(true); this.company.tell('rested', 0); }
       return;
     }
     const left = DAY.long - this.s.time;
@@ -716,29 +893,27 @@ export class HearthGame {
     this.grow(left);
     this.s.time = 0;
     this.morning();
-    this.s.me.hp = this.q.full;
-    this.s.me.rest = Math.round((this.power.rest ?? 0)) + (this.power['nature:crimson'] ? 1 : 0);
-    this.count();
-    this.s.me.hp = this.q.full;
-    this.s.me.ember = this.q.most;
-    this.sleeping = 0;
-    this.view.fade = 1;
+    this.refreshed();
     tally(this.s, 'slept');
     this.first('sleep');
   }
   private end(): void {
     const { s } = this;
     s.whole = true;
+    this.healed();
+    this.first('whole');
+    this.panels.nameLand();
+    void this.save();
+  }
+  private healed(): void {
+    const { s } = this;
     this.mem.whole = true;
     this.view.clear();
     this.sfx('levelup');
     this.feel.shake(1);
     s.land = s.land || s.name;
     this.ui.showTitle(s.land, 'has a name again, and so does everything in it.', 'The land is whole', undefined, 'triumph');
-    this.first('whole');
     this.music();
-    this.panels.nameLand();
-    void this.save();
   }
 
   // ── Things that lie about ──────────────────────────────────────────────────
@@ -753,7 +928,9 @@ export class HearthGame {
       const dy = p.cy - d.y;
       const far = Math.hypot(dx, dy);
       const fits = !this.lost && d.t > 0.28 && this.fits(d.id);
-      if (fits && far < (d.mine ? COMES * 3 : PLAYER.pull + 16) && this.sleeping <= 0) {
+      // What a friend has thrown is asked for, and comes when they say so.
+      if (d.from !== undefined) { if (fits && far < PLAYER.pull + 16) this.company?.want(d); }
+      else if (fits && far < (d.mine ? COMES * 3 : PLAYER.pull + 16) && this.sleeping <= 0) {
         const v = d.mine ? 190 + Math.min(260, d.t * 160) : 190;
         d.vx = (dx / (far || 1)) * v;
         d.vy = (dy / (far || 1)) * v;
@@ -764,6 +941,7 @@ export class HearthGame {
           const got = d.n - left;
           if (got) { const fine = rarityOf(d.id) >= 3; if (fine || Math.abs(s.played - this.pickT) > 0.07) { this.sfx(fine ? 'chime' : 'select'); this.pickT = s.played; } if (fine) this.burst(d.x, d.y, 10, [RARE_LIGHT[rarityOf(d.id)]!, '#fff6dc'], 40, 34); this.hud.got(d.id, got); tally(s, `got:${d.id}`, got); }
           d.n = left;
+          if (got) this.company?.took(d);
           if (!left) { this.drops.splice(i, 1); if (!s.known.includes(d.id)) this.slow = 1; }
         }
         continue;
@@ -776,7 +954,7 @@ export class HearthGame {
       if (this.w.solid(c, Math.floor(ny / 16)) || (d.vy > 0 && this.w.forFoe.cell(Math.max(0, Math.min(this.w.cols - 1, c)), Math.floor(ny / 16)) === 2 && Math.floor(d.y / 16) < Math.floor(ny / 16))) { if (d.vy > 0) d.y = Math.floor(ny / 16) * 16 - 0.5; d.vy = 0; d.vx *= 0.7; } else d.y = ny;
       if (this.w.wet(c, Math.floor(d.y / 16)) > 3) { d.vy *= 0.8; }
       // Of a keepsake there is only the one.
-      if (d.t > 420 && far > 700 && !itemOf(d.id).keepsake) this.drops.splice(i, 1);
+      if (d.t > 420 && far > 700 && !itemOf(d.id).keepsake && d.from === undefined) { d.n = 0; this.company?.took(d); this.drops.splice(i, 1); }
     }
   }
   fits(id: string): boolean { const it = itemOf(id); return this.s.me.bag.some((b) => b === null || (b.id === id && b.n < it.stack)); }
@@ -812,6 +990,7 @@ export class HearthGame {
   private look(set: boolean): boolean {
     const { me: p, w, hands } = this;
     if (this.busy) { if (set) { this.focus = null; this.ui.setHint(null); } return false; }
+    if (this.abed) { if (set) { this.focus = null; this.ui.setHint(this.waiting); } return false; }
     let best: { t: Placed; verb: string } | null = null;
     if (hands.at.by) { const t = w.any(hands.at.c, hands.at.r); if (t && Math.hypot(hands.at.x - p.cx, hands.at.y - p.cy) < (PLAYER.reach + 1) * 16) { const verb = this.verb(t); if (verb) best = { t, verb }; } }
     if (!best) {
@@ -962,10 +1141,27 @@ export class HearthGame {
     this.sfx('levelup');
     this.feel.shake(0.5);
     this.hud.opened(s.hearth.level, at);
+    this.stood = s.hearth.level;
     this.first(`level:${s.hearth.level}`);
     this.goals();
     this.hud.bar();
     void this.save();
+  }
+  /** The size of the fire one has last seen it grow to. */
+  private stood = 0;
+  /** A friend has fed it, and it is a size larger. */
+  private grown(): void {
+    const { level } = this.s.hearth;
+    const at = HEARTH[level - 1];
+    if (!at || level <= this.stood) return;
+    this.stood = level;
+    this.read();
+    const h = this.hearthAt();
+    if (h) for (let i = 0; i < 3; i++) this.burst(h.x, h.y - 8, 40, ['#ffe9a8', '#ffb45e', '#ff8a34', '#ffffff'], 90 + i * 60, 50);
+    this.sfx('levelup');
+    this.hud.opened(level, at);
+    this.goals();
+    this.hud.bar();
   }
   /** Something is on its way into the fire. */
   get feeding(): boolean { return this.kindling > 0; }
@@ -1093,7 +1289,8 @@ export class HearthGame {
     signal.addEventListener('abort', () => ro.disconnect());
     signal.addEventListener('abort', onSettingsChange(() => this.size()));
     this.ui.root.addEventListener('g-change', (e) => applySettingChange((e as CustomEvent<WidgetChange>).detail), { signal });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.loop.stop(); this.deafen(); void this.save(); } else this.loop.start(); }, { signal });
+    // Friends go on playing while one looks at something else, so the world does as well, only without a picture.
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.company) this.loop.unseen(); else this.loop.stop(); this.deafen(); void this.save(); } else this.loop.start(); }, { signal });
     window.addEventListener('pagehide', () => void this.save(), { signal });
     usePads(signal, (f) => this.pad(f), () => { this.input.pad(new Set(), []); });
   }
