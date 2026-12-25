@@ -13,6 +13,7 @@ import { isTide, tideWaves, type DawnNote } from '../rules/day.ts';
 import { stallHours } from '../rules/trade.ts';
 import { esc, sign } from '../../systems/widgets.ts';
 import type { HearthGame } from '../game.ts';
+import { paintParty } from '../../net/company.ts';
 import { icon, mini } from './icon.ts';
 import { RECIPES } from '../data/recipes.ts';
 import { have, known } from '../rules/craft.ts';
@@ -100,6 +101,24 @@ export class HearthHud {
     el.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
   }
   destroy(): void { this.root.remove(); }
+  /** Who is here with one (T-180), how they are, and where to look for them. */
+  private party: HTMLElement | null = null;
+  private partyT = 0;
+  private friends(dt: number): void {
+    const { g } = this;
+    const { company } = g;
+    if (!company) { if (this.party) { this.party.remove(); this.party = null; g.panels.company(); } return; }
+    if ((this.partyT -= dt) > 0) return;
+    this.partyT = 0.25;
+    if (!this.party) { this.party = document.createElement('div'); this.party.className = 'g-party'; this.root.querySelector('.hw-side')!.append(this.party); }
+    paintParty(this.party, company.room.code, [...company.friends.values()].sort((a, b) => a.slot - b.slot).map((f) => {
+      const x = Math.round((f.cx - g.me.cx) / 160) * 10;
+      const y = Math.round((f.cy - g.me.cy) / 160) * 10;
+      const far = Math.abs(x) > 20 || Math.abs(y) > 10 ? (Math.abs(x) >= Math.abs(y) ? `${Math.abs(x)} blocks ${x < 0 ? 'west' : 'east'}` : `${Math.abs(y)} blocks ${y < 0 ? 'up' : 'down'}`) : '';
+      return { slot: f.slot, name: f.name, hp: f.hp, max: f.max, place: !f.here ? 'Arriving' : f.lost ? 'Fallen' : f.abed ? 'Lying down' : far };
+    }));
+    g.panels.company();
+  }
   size(): void { /* The sheet of styles does it. */ }
   private command(what: string): void {
     const { g } = this;
@@ -226,6 +245,7 @@ export class HearthHud {
   // ── Every step, and now and then ───────────────────────────────────────────
   tick(dt: number): void {
     const { g } = this;
+    this.friends(dt);
     const { s } = g;
     for (let i = this.lines.length - 1; i >= 0; i--) { const q = this.lines[i]!; q.t -= dt; if (q.t < 0.4) q.el.classList.add('is-leaving'); if (q.t <= 0) { q.el.remove(); this.lines.splice(i, 1); } }
     for (const [k, q] of this.got_) if ((q.t -= dt) <= 0) { q.el.remove(); this.got_.delete(k); }
