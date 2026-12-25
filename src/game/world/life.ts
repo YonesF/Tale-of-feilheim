@@ -31,7 +31,7 @@ function hangs(a: AreaDef, c: number): string | null {
   return `hang.${id}.0` in AT ? id : null;
 }
 /** Where water comes through: one ceiling tile in so many. */
-const WET: Readonly<Record<string, number>> = { crypt: 13, cellar: 17, barrow: 9, oubliette: 9, moonwell: 6, hush: 19, well: 12, undercroft: 12, soundings: 7, charnel: 21 };
+const WET: Readonly<Record<string, number>> = { crypt: 13, cellar: 17, barrow: 9, oubliette: 9, moonwell: 6, hush: 19, soundings: 7, charnel: 21 };
 const DROP: Readonly<Record<string, string>> = { moonwell: '#bfeaf4', soundings: '#a8dcf0', crypt: '#9fb4d0' };
 
 interface Hung { x: number; y: number; c: number; r: number; key: string; phase: number }
@@ -78,7 +78,7 @@ export function drawHung(g: Ink, sheet: HTMLImageElement, a: AreaDef, camX: numb
     if (o.x < camX - 40) continue;
     if (o.x > camX + w + 40) break;
     const [sx, sy, pw, ph, ax] = AT[o.key], y = o.y - camY;
-    // A tile dug away takes with it what hung there.
+    // A ceiling that has come down takes with it what hung there.
     if (y > h || y + ph < 0 || (o.r > 0 && !solid(a.tiles[o.r - 1][o.c]))) continue;
     const swing = Math.sin(t * 0.9 + o.phase) * 0.7 + Math.sin(t * 0.37 + o.phase * 3) * 0.5, x = Math.round(o.x - camX) - ax;
     for (let j = 0; j < ph; j += 4) { const v = j / ph; g.drawImage(sheet, sx, sy + j, pw, Math.min(4, ph - j), x + Math.round(swing * v * v * 3.4 + Math.sin(t * 1.7 + o.phase - v * 2.6) * v * 0.7), y + j, pw, Math.min(4, ph - j)); }
