@@ -5,7 +5,7 @@ import { refuse } from './feel.ts';
 const hint = 'Select a key, then press its replacement. Esc cancels.';
 const title = (i: number) => {
   const { row, index } = slots[i];
-  return KEY_ROWS[row][0] + (row === 'hotbar' ? ' ' + (index + 1) : '');
+  return row === 'hotbar' ? 'Hotbar ' + (index + 1) : KEY_ROWS[row][0];
 };
 const label = (i: number) => keyNames(slots[i].row)[slots[i].index];
 
@@ -20,7 +20,7 @@ export function renderKeyEditor(): string {
   return `<section class="g-bindings" aria-label="Keyboard controls">
     <div class="g-bind-head"><strong>Keyboard</strong><button type="button" class="btn btn--sm" data-reset-keys>Restore defaults</button></div>
     <p role="status" class="g-bind-status">${hint}</p>${body}
-    <p class="g-faint">Left click to strike. Right click to use an item. Esc always pauses or goes back.</p>
+    <p class="g-faint">Left click to strike. In the Hearthwild, right click uses what you hold. Esc always pauses or goes back.</p>
   </section>`;
 }
 
