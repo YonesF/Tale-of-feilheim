@@ -57,7 +57,8 @@ test('every file the game ships is of a type installed launchers accept', () => 
   }
   // Browsers without WebM use the MP4; the desktop build leaves it out (vite.desktop.config.ts).
   names.delete('opening.mp4');
-  names.delete('land-worker.ts');
+  // Workers are built into plain .js files.
+  for (const name of ['land-worker.ts', 'clock.ts']) names.delete(name);
   assert.ok(names.has('guardian.txt') && names.size > 30, [...names].join(' '));
   const files = [...names, 'index.html'].map((name) => ['bundle/' + name, 1, digest('x')]).concat([['index.html', 1, digest('x')]]);
   for (const file of files) {
