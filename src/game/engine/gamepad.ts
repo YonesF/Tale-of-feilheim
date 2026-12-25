@@ -140,8 +140,8 @@ export class PadReader {
 
 /**
  * What each button does in play (D-035): X, A and B sit like J, K and L; RT also dashes; LB casts slot 1 (T-048) and RB
- * slot 2 (T-077; it was a second dash). The hand (T-055): LT uses the held item, aimed with the right stick, the
- * D-pad's ↑ and ↓ step through the hotbar, and pressing the right stick opens the bag.
+ * slot 2 (T-077; it was a second dash). Pressing the right stick opens the equipment screen, or the bag in the
+ * Hearthwild, where LT also uses what is held and the D-pad's ↑ and ↓ step through the hotbar (D-148).
  */
 export const PAD_ACTIONS: Readonly<Partial<Record<PadButton, Action>>> = Object.freeze({
   a: 'jump',
