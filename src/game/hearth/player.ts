@@ -15,6 +15,12 @@ export interface Keys { readonly left: boolean; readonly right: boolean; readonl
 export const BUBBLES = 5;
 export interface Legs { readonly speed: number; readonly leap: number; readonly fall: number; readonly breath: number; readonly dash: number }
 export interface Swing { t: number; readonly time: number; readonly how: 'arms' | 'thrust' | 'tool' | 'aim'; readonly dir: 1 | -1; readonly item: string; readonly angle: number; struck: boolean; readonly hit: Set<number> }
+/** As much of somebody as it takes to draw them: the wanderer here, or a friend in another game (T-180). */
+export interface Figure {
+  readonly facing: 1 | -1; readonly climb: number | null; readonly sitting: boolean; readonly cx: number; readonly cy: number; readonly foot: number;
+  readonly anim: { readonly name: string; readonly frame: number };
+  readonly swing: { readonly t: number; readonly time: number; readonly how: Swing['how']; readonly item: string; readonly angle: number } | null;
+}
 export interface BodyHost { sfx(name: Sfx): void; dust(x: number, y: number, n: number): void; splash(x: number, y: number): void; hurt(hearts: number, why: string): void }
 
 export class Wanderer {
