@@ -1,5 +1,5 @@
 /**
- * The online test (T-143) without a network: rooms of plain links, foes sent as messages and laid over their like, and
+ * Playing together (T-143, T-180) without a network: rooms of plain links, foes sent as messages and laid over their like, and
  * four games sharing one place through a keeper, its leaving, hits, hurts and the host's book.
  */
 import { test } from 'node:test';
@@ -7,8 +7,7 @@ import assert from 'node:assert/strict';
 import { Room, MAX_PLAYERS, PROTOCOL, type Link, type Welcome } from '../src/game/net/room.ts';
 import { Together, type Shot, type TogetherHost } from '../src/game/net/together.ts';
 import { applyFoe, packFoe } from '../src/game/net/pack.ts';
-import { inTest } from '../src/game/net/places.ts';
-import { codeFrom, nameWanderer, onlineWorld } from '../src/game/net/lobby.ts';
+import { codeFrom, nameWanderer } from '../src/game/net/lobby.ts';
 import { emptySave, parseSave } from '../src/game/systems/save.ts';
 import { FoeRegistry } from '../src/game/combat/registry.ts';
 import { FEILHEIM_FOES, type Foe } from '../src/game/combat/foes.ts';
@@ -16,13 +15,20 @@ import { ROAD_FOES } from '../src/game/combat/road.ts';
 import { DREAD_FOES } from '../src/game/combat/dreads.ts';
 import { HORROR_FOES } from '../src/game/combat/horrors.ts';
 import { WRETCH_FOES } from '../src/game/combat/wretches.ts';
+import { CRYPT_NEW_FOES } from '../src/game/combat/crypt-foes.ts';
+import { KEEPER_FOES } from '../src/game/combat/keepers.ts';
+import { SINGERS } from '../src/game/combat/vesper.ts';
+import { STAR_FOES } from '../src/game/combat/stars.ts';
+import { LEFT, RIGHT, SORENNA_FOE } from '../src/game/combat/sorenna.ts';
+import { VERMIN_FOES } from '../src/game/combat/vermin.ts';
+import { AURELHEIM_FOES } from '../src/game/aurelheim/foes.ts';
 import type { Box, World } from '../src/game/combat/types.ts';
 import { createRng } from '../src/game/engine/rng.ts';
 import { wilds } from '../src/game/world/wilds.ts';
 
 const FLOOR = 320;
 const DT = 1 / 60;
-const registry = new FoeRegistry([...FEILHEIM_FOES, ...ROAD_FOES, ...DREAD_FOES, ...HORROR_FOES, ...WRETCH_FOES]);
+const registry = new FoeRegistry([...FEILHEIM_FOES, ...ROAD_FOES, ...DREAD_FOES, ...HORROR_FOES, ...WRETCH_FOES, ...CRYPT_NEW_FOES, ...KEEPER_FOES, ...SINGERS, ...STAR_FOES, SORENNA_FOE, ...VERMIN_FOES, ...AURELHEIM_FOES]);
 const ctx = (seed: number) => ({ tileSize: 16, flags: {}, rng: createRng(seed) });
 
 /** Two ends of one line. What is sent arrives at `pump`, as text, like the real thing. */
@@ -112,6 +118,7 @@ test('a guest leaving is told to all; the host leaving ends the room', async () 
   assert.equal(ended, 1);
 });
 
+const pitWalls = (x: number) => x < 3760 || x > 4240;
 function world(player: { x: number }): World {
   return {
     time: 0, map: { cols: 999, rows: 60, size: 16, cell: (_c: number, r: number) => (r >= 20 ? 1 : 0) },
@@ -123,17 +130,33 @@ function world(player: { x: number }): World {
 
 const placed = [...new Set(wilds().entities.filter((e) => e.kind === 'foe').map((e) => e.foe!))];
 const wardens = WRETCH_FOES.map((e) => e.def.kind);
-for (const kind of new Set([...placed, ...wardens, 'skeleton'])) {
+/** The straw man strikes nobody; a star only passes. */
+const HARMLESS = new Set(['dummy', 'wanderstar', 'pit']);
+/** These are part of the place, or end in a way of their own. */
+const LASTING = new Set(['dummy', 'vent', 'starfall', 'aldric', 'pit']);
+/** The blows of these are spent on whom they strike, once each: they are counted, not timed. */
+const once = (f: Foe) => 'spent' in f;
+// Every realm is played together (T-180), so every foe of every realm is told of like this.
+const realms = [...FEILHEIM_FOES, ...CRYPT_NEW_FOES, ...KEEPER_FOES, ...SINGERS, ...STAR_FOES, SORENNA_FOE, ...VERMIN_FOES, ...AURELHEIM_FOES].map((e) => e.def.kind);
+for (const kind of new Set([...placed, ...wardens, 'skeleton', ...realms])) {
   test(`a ${kind} sent as a message stands, strikes and dies exactly as the one it was sent from`, () => {
     // A roaming boss may not be at home: find a seed where it is.
     let a: Foe | null = null;
     let b: Foe | null = null;
-    for (let s = 1; s < 60 && (!a || a.gone); s++) a = registry.spawn(kind, 4000, FLOOR, ctx(s));
-    for (let s = 1; s < 60 && (!b || b.gone); s++) b = registry.spawn(kind, 4000, FLOOR, ctx(s + 100));
+    const X = kind === 'sorenna' ? (LEFT + RIGHT) / 2 : 4000;
+    for (let s = 1; s < 60 && (!a || a.gone); s++) a = registry.spawn(kind, X, FLOOR, ctx(s));
+    for (let s = 1; s < 60 && (!b || b.gone); s++) b = registry.spawn(kind, X, FLOOR, ctx(s + 100));
     assert.ok(a && b);
-    const who = { x: 3960 };
+    const who = { x: X - 40 };
     const w = world(who);
+    // Blows that are not a box of the foe's own: shocks, spells and slashes, told of as they are cast.
+    let casts = 0;
+    for (const k of ['shock', 'spawnProjectile', 'spawnBeam', 'spawnRune', 'spawnSlash'] as const) (w as unknown as Record<string, () => void>)[k] = () => void casts++;
+    // A boss sleeps until its court is entered.
+    for (const f of [a, b] as { wake?(w: World): void; beginBattle?(): void }[]) (f.wake?.(w), f.beginBattle?.());
+    if (VERMIN_FOES.some((e) => e.def.kind === kind)) (w as { solidAt: World['solidAt'] }).solidAt = (x, y) => y >= FLOOR || pitWalls(x);
     let strikes = 0;
+    let shown = 0;
     // A timer rounded on the way may open or close a blow one frame early: rare, and nothing a player could tell.
     let off = 0;
     // A boss's art is told in one word, and both games make the same of it (T-151).
@@ -144,7 +167,7 @@ for (const kind of new Set([...placed, ...wardens, 'skeleton'])) {
     };
     for (let i = 0; i < 60 * 25; i++) {
       (w as { time: number }).time += DT;
-      w.player.x = 4000 + Math.sin(i / 160) * 70;
+      w.player.x = X + Math.sin(i / 160) * 70;
       if (i % 200 === 199) a.hit(1, 1, w);
       if (i >= 60 * 20 && !a.dead) a.hit(30, 1, w);
       a.update(DT, w);
@@ -155,15 +178,18 @@ for (const kind of new Set([...placed, ...wardens, 'skeleton'])) {
       const p: Box | null = a.attackBox(box);
       const q: Box | null = b.attackBox(box);
       if (p) strikes++;
+      if (q) shown++;
       for (const f of [a, b]) f.arts?.step(DT, w.player.x + 5, w.player.y + 11);
       assert.deepEqual(b.arts?.shots, a.arts?.shots);
-      if (Boolean(q) !== Boolean(p) || (p && q && (Math.abs(p.x - q.x) > 0.6 || Math.abs(p.w - q.w) > 0.6))) off++;
+      // A box that sweeps or grows by several pixels a frame may be a hair behind.
+      if (once(a)) off = Math.abs(shown - strikes);
+      else if (Boolean(q) !== Boolean(p) || (p && q && (Math.abs(p.x - q.x) > 2 || Math.abs(p.w - q.w) > 2))) off++;
       assert.equal(Boolean(b.hurtbox()), Boolean(a.hurtbox()));
       b.lights([]);
     }
-    assert.ok(strikes + arts > 0, `${kind} never struck`);
+    assert.ok(strikes + arts + casts > 0 || HARMLESS.has(kind), `${kind} never struck`);
     assert.ok(off <= strikes * 0.15 + 2, `${kind}: ${off} frames of ${strikes} differ`);
-    assert.ok(a.dead);
+    assert.ok(a.dead || LASTING.has(kind), `${kind} still stands`);
     assert.ok(JSON.stringify(packFoe(a)).length < 2500);
   });
 }
@@ -204,7 +230,6 @@ class Game implements TogetherHost {
   strike = (f: Foe, d: number, dir: number) => void f.hit(d, dir, world(this));
   hurt = (d: number) => void (this.hp -= d);
   play = (e: readonly unknown[]) => void this.log.push(String(e[0]));
-  tile = (a: string, c: number, r: number, ch: string) => void this.log.push(`tile ${a} ${c} ${r} ${ch}`);
   flag = (k: string) => void this.log.push(`flag ${k}`);
   ordeal = (id: string) => void this.log.push(`ordeal ${id}`);
   setTime = () => undefined;
@@ -294,7 +319,7 @@ test('when the keeper walks away or vanishes, another takes the foes on as they 
   assert.ok(games[0].list.length <= 3);
 });
 
-test('a foe goes for the nearest player; events, tiles, flags and ordeals reach those meant to have them', async () => {
+test('a foe goes for the nearest player; events, flags and ordeals reach those meant to have them', async () => {
   const games = await four();
   games[0].x = 600;
   games[2].x = 1090;
@@ -304,33 +329,15 @@ test('a foe goes for the nearest player; events, tiles, flags and ordeals reach 
   assert.equal(games[0].net.near(foe), true);
   games[0].net.event(1000, 'sfx', 'bones');
   games[0].net.sure('drop', 1, 2, 3, 0);
-  games[1].net.tile('wilds', 4, 5, '.');
   games[1].net.askOrdeal('ordeal-m', 5, 6);
   games[0].net.flag('delve.cellar.0');
   run(games, 0.2);
   assert.ok(games[0].log.includes('ordeal ordeal-m') && !games[2].log.some((l) => l.startsWith('ordeal')));
   for (const i of [1, 2, 3]) for (const what of ['sfx', 'drop', 'flag delve.cellar.0']) assert.ok(games[i].log.includes(what), `${i} ${what}`);
-  for (const i of [0, 2, 3]) assert.ok(games[i].log.includes('tile wilds 4 5 .'));
 });
 
-test('the test keeps to the places that are ready for it, and codes are read kindly', () => {
-  for (const id of ['kingdom', 'wilds', 'cellar', 'cradle', 'hartgate.market', 'well']) assert.ok(inTest(id), id);
-  for (const id of ['crypt', 'vesper', 'stjernheim', 'aurelheim', 'charnel', 'lastbell']) assert.ok(!inTest(id), id);
+test('codes are read kindly', () => {
   assert.equal(codeFrom(' k7-qf2x '), 'K7QF2');
-});
-
-test('a guest plays as themselves in the host’s world, whatever the host sends', () => {
-  const own = emptySave();
-  own.character.souls = 77;
-  own.progress.xp.total = 500;
-  const host = emptySave();
-  host.progress.flags['delve.cellar.0'] = true;
-  const merged = parseSave(onlineWorld(own, { progress: host.progress, world: host.world })).save;
-  assert.equal(merged.character.souls, 77);
-  assert.equal(merged.progress.xp.total, 500);
-  assert.equal(merged.progress.flags['delve.cellar.0'], true);
-  for (const bad of [null, 5, 'x', { flags: 7, chests: {}, read: 1 }]) assert.equal(parseSave(onlineWorld(own, { progress: bad, world: bad })).status, 'ok');
-  assert.equal(own.character.souls, 77);
 });
 
 test('a wanderer made without a name gets one that stays, and nothing else in the journey changes', () => {
