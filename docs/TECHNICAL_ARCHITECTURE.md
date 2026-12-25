@@ -29,9 +29,9 @@ src/game/
   game.css               styles for the game's DOM layer
   engine/                core.ts (Loop, Input, Renderer, Particles, loadImage), gamepad.ts (readPads, PadReader, padActions, usePads), rng.ts (Rng, createRng, randomSeed, parseSeed), physics.ts, feel.ts, light.ts
   data/                  freeze.ts, player.ts, relics.ts, drops.ts, feilheim.ts, aurelheim.ts (deep-frozen balance tables), looks.ts (classes, looks and leans), skills.ts (the class skills), catalogue.ts (the item catalogue: MATERIALS, FAMILIES, CATALOGUE, CATALOGUE_RECIPES, ITEM_ALIASES, item(), ICON_INDEX, T-065) with items-rare.ts and items-misc.ts, opening.ts (the opening film's timings, levels and caption size, and the kneel after it, T-082)
-  world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts, paint.ts (the world painter: WORLD_SEED, hash32, noise, fbm, Grid, Mask, T-059), undercroft.ts (the Undercroft, built as `well`, T-059), well.ts (the 64 × 48 Old Well, kept for the tests since T-059)
+  world/                 types.ts (AreaDef, EntityDef…), areas.ts (kingdom + 3 interiors), crypt.ts, paint.ts (the world painter: WORLD_SEED, hash32, noise, fbm, Grid, T-059), wilds.ts (the East Road, T-069)
   combat/                types.ts (Box, World API), registry.ts (FoeRegistry), foes.ts (Foe base, Feilheim foes, FEILHEIM_FOES)
-  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), camera.ts (the camera's height: cameraY, CAM_V, T-053), chunks.ts (the tile world in chunks: CHUNK, ChunkStore, T-054), craft.ts (the bag and the hand recipes, T-055; its items are the catalogue's since T-065; the station recipes, recipesAt(), T-063), dig.ts (what digs, reach, where a block may go, T-055; the stations, stationsNear(), digTime(), T-063), hand.ts (Hand: aiming, digging, placing, items pulled in, T-055; the forage taken and items lying saved, T-056), edits.ts (the terrain edits a save holds, per chunk: chunkHash, encodeChunk, applyChunk, T-056), bag-ui.ts (the hotbar, the bag panel and the hand's marks, T-055), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel and help HTML; the map is `src/game/worldmap/`, T-091), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v3, T-075; v2 from T-056, v1 from T-003), growth.ts (XP, levels and skill points: grant(), T-075), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question), opening.ts (the opening film's player, T-082), opening-state.ts (its pure half: yf:opening, volume, the WebVTT parser, the letterbox)
+  systems/               player.ts (PlayerController), combat.ts (PlayerCombat), pickups.ts (Loot), traps.ts (Traps), arena.ts (BossArena), area.ts (AreaGrid, cellOfTile), render.ts (WorldRenderer, frameKey, tileHash), camera.ts (the camera's height: cameraY, CAM_V, T-053), chunks.ts (the tile world in chunks: CHUNK, ChunkStore, T-054), equipment.ts (the equipment screen, T-179), ui.ts (GameUI: DOM layer), hud.ts (Hud), panels.ts (panel and help HTML; the map is `src/game/worldmap/`, T-091), prompts.ts (control names by device), widgets.ts (menu components & focus nav), pause.ts (pause menu & settings views), save.ts (Save v3, T-075; v2 from T-056, v1 from T-003), growth.ts (XP, levels and skill points: grant(), T-075), look.ts (the wanderer's look), creator.ts (Start your adventure), creator-view.ts (its markup, pixel icons and altar, T-051), wardrobe.ts (the Cloakwright's stall: owned capes and its panel), skills.ts (ClassSkills: the class skills' hits and effects), title.ts (main menu state, credits, the New game question), opening.ts (the opening film's player, T-082), opening-state.ts (its pure half: yf:opening, volume, the WebVTT parser, the letterbox)
   aurelheim/             index.ts (lazy bundle), world.ts, foes.ts (+ AURELHEIM_FOES), aldric.ts, render.ts, audio.ts, types.ts
 src/scripts/             settings.ts (SettingsV1), display.ts (resolution frame, fullscreen), sound.ts (volume buses), music/ (score.ts, instruments.ts, player.ts, songs/: the themes, T-089), achievements.ts, storage.ts
 src/content/             portfolio text the panels show (types.ts plus data files)
@@ -43,7 +43,7 @@ scripts/                 build-art.ts, preview-art.ts, smoke.ts, measure.ts, per
 public/art/              written by build-art: atlases, parallax layers, frames, items
 public/assets/           images and the PDF the panels show (portfolio heritage)
 public/licenses/         the fonts' licence texts and README.txt, copied into every build
-tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, aurelheim-art.test.ts, aurelheim-scenes.test.ts, balance.test.ts, barks.test.ts, catalogue.test.ts, combat.test.ts, creator.test.ts, edits.test.ts, foe-registry.test.ts, gamepad.test.ts, item-icons.test.ts, licenses.test.ts, looks.test.ts, oneway.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, title.test.ts, wardrobe.test.ts, skills.test.ts, traps.test.ts, balance-baseline.json
+tests/                   adventure.test.ts, area.test.ts, arena.test.ts, aurelheim.test.ts, aurelheim-art.test.ts, aurelheim-scenes.test.ts, balance.test.ts, barks.test.ts, catalogue.test.ts, combat.test.ts, creator.test.ts, equipment.test.ts, story-unbuilt.test.ts, foe-registry.test.ts, gamepad.test.ts, item-icons.test.ts, licenses.test.ts, looks.test.ts, oneway.test.ts, pickups.test.ts, player.test.ts, prompts.test.ts, render.test.ts, rng.test.ts, save.test.ts, settings.test.ts, title.test.ts, wardrobe.test.ts, skills.test.ts, traps.test.ts, balance-baseline.json
 ```
 
 Added by T-176: `src/game/hearth/` (the sandbox worlds, a game class of its own loaded on demand; its parts are listed in
@@ -57,7 +57,7 @@ Added by T-085 to T-111:
 - `world/`: `vesper.ts` (Realm II and the gates between realms), `stjernheim.ts` (Realm III), the painters `fen-art.ts`,
   `star-art.ts` and `cast-art.ts`, and the baked effect sheets (`*.png`).
 - `combat/`: `vesper.ts` (its foes and Maera), `stars.ts` (Stjernheim's foes), `sorenna.ts`.
-- `systems/`: `key-editor.ts` (Settings → Controls), `bag-hero.ts` (the bag's character and stats), `armory.ts` (armour
+- `systems/`: `key-editor.ts` (Settings → Controls), `equipment.ts` (the equipment screen: character, armour, relics and stats, T-179), `armory.ts` (armour
   lists and Sets), `compass.ts`, `rites.ts` (legendary set powers), `skyworks.ts` (Stjernheim's rules).
 - `src/title-scene/`: the living title screen (T-110, T-167), painted on planes the compositor slides (`planes.ts`, T-168); `guardian.txt` is baked by hand with
   `scripts/bake-title.ts` from `scripts/title/colossus.ts`.
@@ -132,7 +132,7 @@ Added by T-085 to T-111:
 ## World data model (`src/game/world/types.ts`)
 
 - **`AreaDef`** fields:
-  - `id`, `name`, `subtitle`, and `cols` × `rows` (every area has 15 rows but the Undercroft, 192 since T-059; taller ones scroll, T-053);
+  - `id`, `name`, `subtitle`, and `cols` × `rows` (most areas have 15 rows; taller ones, such as the East Road, scroll, T-053);
   - `tiles`: one ASCII string per row;
   - `outdoor`, `theme` (`kingdom`, `interior`, `crypt`, `aurelheim`);
   - `entities`: a list of `EntityDef`;
@@ -146,9 +146,8 @@ Added by T-085 to T-111:
     random `group`, `relic`, `glow`, the pendulum parameters, and a trigger's `box`, the tiles where it names its place
     (T-059).
 - **Tile legends** are documented in the headers of `areas.ts` (`.` `#` `B` `=` `F` `I`), `crypt.ts` (`C` `^` `t`
-  `X` `G`), `undercroft.ts` (`d` `r` `o` `k` `u` `i` `v` `e` `w` `:` `p`, T-059) and `aurelheim/world.ts` (`P` `M` `R`
-  `W` `K` `T` `G`…); what the wanderer builds (`h`, the bricks `s` `j` `c` `x` `y` `z`, the stations `n` `f` `a`) is in
-  `systems/dig.ts` (T-063). `T = 16` px.
+  `X` `G`), `wilds.ts` (`d` `b` `i` `q` `r` `t` `u` `v` `w`, T-069) and `aurelheim/world.ts` (`P` `M` `R`
+  `W` `K` `T` `G`…). No tile of the story can be changed by hand (D-148). `T = 16` px.
 - **Building an area** (`Game.buildArea()`):
   - clears per-area gate, trap and Aurelheim runtime state, configures the boss arena (`BossArena.setupArea()`) and
     Aurelheim's barricades/timed gate;
@@ -159,7 +158,7 @@ Added by T-085 to T-111:
   - instantiates the kept entities and spawns foes in one pass in `Game` (keeping `ents`, `foes` and RNG order intact),
     adds the crypt's region triggers and the Vesperfen portal when the Guardian is beaten;
   - readies the tile caches (`WorldRenderer.buildCaches()`), whose chunks are painted as they near the view (D-047).
-- **`AreaId`** is a closed union: `kingdom`, `hall`, `library`, `guild`, `crypt`, `aurelheim`, `well` (the Old Well since T-055, the Undercroft since T-059). Adding an area means
+- **`AreaId`** is a closed union: `kingdom`, `hall`, `library`, `guild`, `crypt`, `aurelheim` and those added since (`src/game/world/types.ts`). `well` left it in T-179 (D-148). Adding an area means
   editing it (TD-004).
 
 ## Combat model
@@ -223,34 +222,18 @@ Added by T-085 to T-111:
   ahead, and chunks farther than `CHUNK_KEEP` (384 px) are let go. `invalidateTiles()` makes chunks stale in both
   layers, and `repaintTiles()` paints a few tiles again in place, clipped, in every chunk that is up to date (T-055).
   The cells stay one flat array per area (`AreaGrid.cells`).
-- **The hand (D-048, T-055):** `Hand` (`systems/hand.ts`) holds the `Bag` (`systems/craft.ts`), the cursor, the tile
-  being worked and the items lying about per area. Each step `Game` passes it the input (the pointer in world pixels,
-  the right stick, Use, ↑ and ↓) and a `HandWorld`. In an `editable` area a tile it breaks or places goes through
-  `Game.editTile()`: the area's tile string (`setTile()`), the cell (`cellOfTile()`), then
-  `WorldRenderer.repaintTiles()` for the tile and its neighbours. `WorldRenderer` calls the host's `drawDig()` after
-  the entities in front, which draws the items, the cursor and the cracks (`drawHand()` in `systems/bag-ui.ts`).
-- **The item catalogue (D-050, T-065):** every item and recipe is data in `src/game/data/catalogue.ts` (with
-  `items-rare.ts` and `items-misc.ts`), pure and Node-safe. `ITEMS` in `systems/craft.ts` is the whole catalogue; an
-  item is `live` once a system uses it and `planned` until then, and the bag offers only the hand recipes whose output
-  is live. A pick digs only ground whose hardness (`DIGGABLE`'s `hard`) is no higher than its `power`
-  (`digInfo(tiles, c, r, power)`). A renamed id goes in `ITEM_ALIASES`, which `Bag.restore()` follows. An item's
-  icon is cell `ICON_INDEX.get(id)` of the item sheet, 32 to a row (`iconFrame()` in `systems/bag-ui.ts`); the sheet
-  is loaded at start and drawn as `Images.items`.
-- **Stations (D-052, T-063):** a workbench `n`, a stone furnace `f` and a copper anvil `a` are tiles (`STATIONS` in
-  `systems/dig.ts`), open like air (`cellOfTile`) and drawn from their item's icon. `stationsNear()` finds those within
-  the hand's reach (5 columns, 4 rows); `recipesAt(near)` (`systems/craft.ts`) gives the recipes they allow, and
-  `ALL_RECIPES` is the catalogue's recipes whose output and inputs are live. `canPlace()` stands a station only on
-  solid ground or a plank and puts no block on one; `Hand` lets a station fall when the ground under it is dug
-  (`systems/hand.ts`), and `Game` checks the stations near again when a recipe is clicked. A pick's pace is
-  `digTime()`: a quarter faster per step of power above `max(2, hardness)`.
-- **The world painter (D-051, D-052, T-059):** `src/game/world/paint.ts` is pure and Node-safe: a fixed `WORLD_SEED`,
-  `hash32` (salted, apart from the renderer's `tileHash`), `noise`, `fbm`, `Grid` (a `Uint8Array` of character codes)
-  and `Mask`; it never calls `Math.random()`, `Date` or the game's rng. `undercroft()` (`world/undercroft.ts`) paints
-  512 × 192 tiles (strata, caves, worm tunnels, headroom, veins, forage), each layer from its own range of salts,
-  around handmade pieces masked from the painter, inside a ward-stone frame. Its columns lie under the kingdom's at
-  `UNDERCROFT_OFFSET` (156). `buildWorld()` returns it as the area `well`, so saves and the kingdom's door keep
-  naming it; it is painted at every boot (TD-043). `PAINTER_VERSION` marks a deliberate change to the land, which
-  `tests/painter.test.ts` pins by hash. Feature doc: [features/T-059-world-painter.md](features/T-059-world-painter.md).
+- **No hand in the story (D-148, T-179):** nothing in `src/game/` outside `hearth/` digs, sets down, gathers or crafts,
+  and no `AreaDef` can be edited; `tests/story-unbuilt.test.ts` holds that. The former modules (`hand.ts`, `dig.ts`,
+  `edits.ts`, `craft.ts`, `bag-ui.ts`) are in git at `5f033a3`. The Hearthwild has its own (`src/game/hearth/hands.ts`).
+- **The equipment screen (T-179):** `renderGear()` and `wireGear()` in `systems/equipment.ts`, opened by the action `bag`
+  through `Game.openGear()`. Pure markup from a `GearHero`; `data-info` on a control is what the line along the foot says.
+- **The item catalogue (D-050, T-065):** `src/game/data/catalogue.ts` (with `items-rare.ts` and `items-misc.ts`), pure
+  and Node-safe. Since D-148 the story does not use it: the Hearthwild takes its icons from it, cell
+  `ICON_INDEX.get(id)` of the item sheet, 32 to a row. `live` and `planned` in it speak of the story as it was.
+- **The world painter (D-051, T-059):** `src/game/world/paint.ts` is pure and Node-safe: a fixed `WORLD_SEED`, `hash32`
+  (salted, apart from the renderer's `tileHash`), `noise`, `fbm` and `Grid` (a `Uint8Array` of character codes); it never
+  calls `Math.random()`, `Date` or the game's rng. It paints the East Road (`world/wilds.ts`), whose land
+  `tests/wilds.test.ts` pins. The Undercroft it was made for left the game in T-179.
 - **Place boxes (T-059):** a trigger with `EntityDef.box` `[c0, r0, c1, r1]` names its place and shows its card only
   while the wanderer's feet are inside the box.
 - **Hits:**
@@ -353,9 +336,13 @@ update code and its defeat sequence still live in `Game` (TD-005).
 
 ## Playing together `[PARTIAL]`
 
-The online test (T-143) hangs on `Game.together`, which is null in every ordinary game. With it, the panels no longer
-stop the loop, hitstop is off, the save goes nowhere, and foes are thought for by one player per area and mirrored by the
-others. Files, rules and limits: [the online test](features/T-143-online-test.md).
+In the story it hangs on `Game.together`, in the Hearthwild on `HearthGame.company`; both are null for whoever plays alone.
+With company, panels no longer stop the loop, hitstop is off, and the loop goes on from a worker (`engine/clock.ts`) while the
+window is hidden. In the story foes are thought for by one player per area and mirrored by the others, the road's flags are the
+host's, and a guest's save goes through `net/guest.ts`. In the Hearthwild every game runs the world around its own player and
+the host's copy is the truth (`src/game/hearth/net/`). Files, rules and limits:
+[playing together](features/T-180-playing-together.md), and [the online test](features/T-143-online-test.md) for how games
+find each other.
 
 ## Persistence
 
@@ -365,6 +352,7 @@ others. Files, rules and limits: [the online test](features/T-143-online-test.md
 | `yf:adventure:backup:v0` | `SaveStore` (`src/game/systems/save.ts`) | Untouched copy of the legacy v0 save, kept on its first migration; written once, never pruned |
 | `yf:adventure:backup:v1` | `SaveStore` (`src/game/systems/save.ts`) | Untouched copy of a v1 save, kept on its first v1 → v2 migration (T-056); written once, never pruned |
 | `yf:adventure:backup:v2` | `SaveStore` (`src/game/systems/save.ts`) | Untouched copy of a v2 save, kept on its first v2 → v3 migration (T-075); written once, never pruned |
+| `yf:adventure:backup:joined` | `net/guest.ts` | Untouched copy of a guest's save, taken before the first write of each visit to a friend's journey (T-180) |
 | `yf:adventure:backup:corrupted:<ISO>` | `SaveStore` (`src/game/systems/save.ts`) | Timestamped untouched copy of each unreadable save; the newest 3 kept (`pruneBackups()`, T-056) |
 | `yf:adventure:backup:replaced:<ISO>` | `startOver()` (`src/game/systems/save.ts`) | Timestamped untouched copy of a journey that New game replaced (T-047); the newest 3 kept (`pruneBackups()`, T-056) |
 | `yf:capes` | `systems/wardrobe.ts` | A JSON array of the cape ids bought at the Cloakwright's stall; outside the journey, so a New game keeps them (T-046) |
@@ -400,8 +388,8 @@ interface SaveV3 {                     // src/game/systems/save.ts
 
 - **Migration:** `migrate()` goes v0 → v1 → v2 → v3. `migrateV2ToV3` adds `emptyXp()` and `emptyTree()` and moves
   every item lying in `world.drops.well` `SAVE_V2_WELL_SHIFT_PX` (3,168 px: 198 columns, from the Old Well's shaft at
-  its column 8 to the Undercroft's at column 50 + `UNDERCROFT_OFFSET` 156; pinned by a test against both maps' entry
-  spawns) east, paying TD-044, but only when every item of the list lies inside the old 64 × 48 Old Well: a list with
+  its column 8 to the Undercroft's at column 206; pinned by a test, though neither map is in the game since T-179)
+  east, paying TD-044, but only when every item of the list lies inside the old 64 × 48 Old Well: a list with
   any item outside it was written after T-059 in Undercroft coordinates and is left as it is (T-166, BUG-019). A save that is already v3 is never shifted again. `normalizeV3` cleans the new fields
   one by one (`cleanXp`, `cleanTree`: counts must be whole and ≥ 0, unknown kinds are kept, a slot that repeats the
   other is dropped); only a wrong type of the whole `xp` or `tree` makes a save corrupted.
@@ -414,6 +402,10 @@ interface SaveV3 {                     // src/game/systems/save.ts
   released save is v2, so no player is affected).
 
 ### Save v2 `[IMPLEMENTED]` (D-049, T-056)
+
+> **Since T-179 (D-148)** the game keeps `character.bag`, `progress.gathered`, `world.edits` and `world.drops` exactly as an
+> old save holds them and reads nothing from them. What follows about encoding, applying and gathering them, and
+> `beforeWrite`, describes the game before that; the shape, the cleaning and the migrations still hold.
 
 `CURRENT_SAVE_VERSION = 2`. `Save` is `SaveV2`: v1's fields, unchanged, plus the bag, the forage taken and the
 world the player changed. Feature doc: [features/T-056-save-v2.md](features/T-056-save-v2.md).
@@ -563,6 +555,9 @@ approval where rule 2 of CLAUDE.md applies.
 
 ### Open-world engine `[PROPOSED]` (D-044)
 
+**Since D-148 the story is not dug or built in:** the rows on terrain edits and the Undercroft below describe what was
+built and has left the game, and T-060 is set aside.
+
 What a far larger Feilheim to dig into and build on needs from the engine. Each step keeps the existing areas playing
 exactly as before (`npm run measure` exact, the smoke test passing) and is proven in the proving ground (T-060)
 before content is built on it. Design: [design/DIGGING_AND_BUILDING.md](design/DIGGING_AND_BUILDING.md).
@@ -590,9 +585,6 @@ before content is built on it. Design: [design/DIGGING_AND_BUILDING.md](design/D
 
 ## Constraints `[LIMITATION]`
 
-- **Edits re-paint a window of tiles:** since T-055 an edit paints again only the tile and its eight neighbours, in
-  place. That is exact for the dig site's tiles, but not for every theme: the crypt's back-wall pillars read their whole
-  column, and Aurelheim's ledge posts and depth shading reach further (TD-040). Those areas are warded today.
 - **One save,** in browser storage.
 - **The game's frame needs container queries** (Chrome 105+, Safari 16+, Firefox 110+), since T-083 moved every
   breakpoint to `@container frame`. A fixed Resolution scales by `zoom` only where it is standardized (Chrome 128+,
