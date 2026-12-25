@@ -7,7 +7,8 @@
  *
  * Every item builds, digs, fights or lights something (R-P1). An item is `live` once the system that uses it is in
  * the game; until then it is `planned`: it has its icon and its recipe here, but no recipe offers it and nothing
- * drops it, so the player never holds an item that does nothing. Today only the Old Well's five are live (T-055).
+ * drops it, so the player never holds an item that does nothing. Since D-148 the story holds no items at all: only the
+ * Hearthwild reads this catalogue, for its icons.
  *
  * Ids are stable: a save holds them (Save v2, D-049). A renamed id goes in `ITEM_ALIASES`. Pure data, Node-safe.
  */
@@ -70,7 +71,7 @@ export interface CatalogueItem {
   /** Its material tier, 1–12, for tiered items. */
   readonly tier?: number;
   readonly material?: MaterialId;
-  /** The tile a block places (see `systems/dig.ts`). */
+  /** The tile a block placed while the story could be built in (until D-148). */
   readonly places?: string;
   /** A pick's power: it breaks ground whose hardness is no higher. */
   readonly power?: number;
