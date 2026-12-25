@@ -127,7 +127,7 @@ function chipKey(sk: SkillChipState | null | undefined): string {
 }
 
 export class Hud {
-  /** The bar along the bottom (T-141): the abilities, always, and the hotbar where the hand can work. */
+  /** The bar along the bottom (T-141): the abilities. */
   readonly dock: HTMLElement;
   private stats: HTMLElement;
   private hearts: HTMLElement;
