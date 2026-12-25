@@ -1,5 +1,9 @@
 # Crafting and upgrades
 
+> **Nothing is crafted in the story any more (D-148, T-179, 2026-12-25).** What this page says about the bag, recipes,
+> stations and picks describes the game before that; crafting is the Hearthwild's
+> ([T-176](../features/T-176-the-hearthwild.md)). The smiths' permanent works for souls (T-142) stay.
+
 Single source of truth for upgrading gear, enchanting, crafting and salvaging. Currencies:
 [ECONOMY_AND_MERCHANTS.md](ECONOMY_AND_MERCHANTS.md). Items: [ITEMIZATION_AND_LOOT.md](ITEMIZATION_AND_LOOT.md).
 
