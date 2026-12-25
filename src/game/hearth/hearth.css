@@ -32,6 +32,8 @@
 @keyframes hw-low { 50% { filter: brightness(1.7) saturate(1.3); } }
 .hw-boons { display: flex; gap: calc(3 * var(--kc)); }
 .hw-boon { display: grid; justify-items: center; gap: 1px; }
+/* Who else is here (T-180): under the purse. */
+.hw-side .g-party { position: static; }
 .hw-side { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 30 * var(--kc)); right: max(14px, env(safe-area-inset-right)); display: grid; justify-items: end; gap: calc(3 * var(--kc)); text-align: right; width: min(calc(118 * var(--kc)), 42cqw); }
 .hw-time { display: flex; align-items: center; gap: calc(4 * var(--kc)); }
 .hw-when { display: grid; justify-items: end; }
