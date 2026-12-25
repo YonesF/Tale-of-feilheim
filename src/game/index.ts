@@ -18,7 +18,6 @@ import { ATLAS_URL } from '../generated/atlas.ts';
 import { art } from '../generated/art.ts';
 import { HERO_LOOK } from '../generated/hero-look.ts';
 import { DIG_ART } from '../generated/dig.ts';
-import { ITEM_ICONS } from '../generated/item-icons.ts';
 import { SCENERY } from '../generated/scenery.ts';
 import { setBaneSheet } from './world/banes-art.ts';
 
@@ -33,8 +32,8 @@ export function injectGameStyles(): void {
 
 export async function startAdventure(stage: HTMLElement, opts: GameOptions): Promise<() => void> {
   injectGameStyles();
-  const [atlas, sky, far, lights, mid, fog, padPrompt, heroLook, dig, items, vesper, fenFx, castFx, riteFx, cryptFoes, cryptFx, starTiles, starSky, starProps, starFoes, sorenna, roadFoes, arms, townsfolk, singers, starFx, keepers, dreads, horrors, farRoad, wretches, dreadRuns, horrorRuns, wretchRuns, banes, sceneMass, sceneCrypt, sceneDeep, sceneAir, sceneProps, sceneWalls, sceneShops, sceneFen, sceneSun, sceneStar, sceneLife, sceneCities, ...sceneLands] = await Promise.all(
-    [ATLAS_URL, art.sky.url, art.far.url, art['far-lights'].url, art.mid.url, art.fog.url, art['pad-prompt'].url, HERO_LOOK.url, DIG_ART.url, ITEM_ICONS.world.url, art.vesper.url, new URL('./world/vesper-fx.png', import.meta.url).href, new URL('./world/skill-casts.png', import.meta.url).href, new URL('./world/rites.png', import.meta.url).href,
+  const [atlas, sky, far, lights, mid, fog, padPrompt, heroLook, dig, vesper, fenFx, castFx, riteFx, cryptFoes, cryptFx, starTiles, starSky, starProps, starFoes, sorenna, roadFoes, arms, townsfolk, singers, starFx, keepers, dreads, horrors, farRoad, wretches, dreadRuns, horrorRuns, wretchRuns, banes, sceneMass, sceneCrypt, sceneDeep, sceneAir, sceneProps, sceneWalls, sceneShops, sceneFen, sceneSun, sceneStar, sceneLife, sceneCities, ...sceneLands] = await Promise.all(
+    [ATLAS_URL, art.sky.url, art.far.url, art['far-lights'].url, art.mid.url, art.fog.url, art['pad-prompt'].url, HERO_LOOK.url, DIG_ART.url, art.vesper.url, new URL('./world/vesper-fx.png', import.meta.url).href, new URL('./world/skill-casts.png', import.meta.url).href, new URL('./world/rites.png', import.meta.url).href,
      art['crypt-foes'].url, new URL('./world/crypt-fx.png', import.meta.url).href,
      art['stjernheim-tiles'].url, art['stjernheim-sky'].url, art['stjernheim-props'].url, art['stjernheim-foes'].url, art.sorenna.url, art['road-foes'].url, art.arms.url, art.townsfolk.url, art.singers.url, new URL('./world/stjernheim-fx.png', import.meta.url).href,
      new URL('./world/keepers.png', import.meta.url).href, new URL('./world/dreads.png', import.meta.url).href,
@@ -54,7 +53,7 @@ export async function startAdventure(stage: HTMLElement, opts: GameOptions): Pro
   setFarArt(farRoad);
   setWretchArt(wretches, wretchRuns);
   setBaneSheet(banes);
-  const game = new Game(stage, { atlas, sky, far, lights, mid, fog, padPrompt, heroLook, dig, items, vesper, fenFx, castFx, riteFx,
+  const game = new Game(stage, { atlas, sky, far, lights, mid, fog, padPrompt, heroLook, dig, vesper, fenFx, castFx, riteFx,
     crypt: { foes: cryptFoes, fx: cryptFx },
     scenery: { mass: sceneMass, crypt: sceneCrypt, deep: sceneDeep, air: sceneAir, props: sceneProps, walls: sceneWalls, shops: sceneShops, fen: sceneFen, sun: sceneSun, star: sceneStar, life: sceneLife, cities: sceneCities, lands: sceneLands },
     stars: { tiles: starTiles, sky: starSky, props: starProps, foes: starFoes, sorenna, fx: starFx } }, opts);
