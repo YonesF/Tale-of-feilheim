@@ -1,24 +1,27 @@
 import { store } from '../../scripts/storage.ts';
 import type { Action } from './core.ts';
 
-/** Each row is an action label, its primary key and any alternate keys. */
+/**
+ * Each row is an action label, its primary key and any alternate keys. The story and the Hearthwild share one layout:
+ * `use` and `hotbar` do something only in the Hearthwild (D-148), and `bag` opens the equipment screen in the story.
+ */
 export const KEY_ROWS = {
   left: ['Move left', 'KeyA', 'ArrowLeft'],
   right: ['Move right', 'KeyD', 'ArrowRight'],
   up: ['Up · jump / interact', 'KeyW', 'ArrowUp'],
-  down: ['Aim down', 'KeyS', 'ArrowDown'],
+  down: ['Down', 'KeyS', 'ArrowDown'],
   jump: ['Jump', 'Space', 'KeyZ', 'KeyK'],
   dash: ['Dash', 'ShiftLeft', 'ShiftRight', 'KeyL', 'KeyC'],
   attack: ['Strike', 'KeyJ', 'KeyX'],
   interact: ['Interact', 'KeyE', 'Enter'],
   skill: ['Skill 1', 'KeyR'],
   skill2: ['Skill 2', 'KeyQ'],
-  use: ['Use item', 'KeyF'],
-  bag: ['Bag', 'KeyI'],
+  use: ['Use item · Hearthwild', 'KeyF'],
+  bag: ['Equipment · bag', 'KeyI'],
   tree: ['Skill tree', 'KeyP'],
   map: ['Map', 'KeyM'],
   help: ['Help', 'KeyH'],
-  hotbar: ['Hotbar', ...Array.from({ length: 9 }, (_, i) => 'Digit' + (i + 1))],
+  hotbar: ['Hotbar · Hearthwild', ...Array.from({ length: 9 }, (_, i) => 'Digit' + (i + 1))],
 } satisfies Partial<Record<Action | 'hotbar', string[]>>;
 
 export type Row = keyof typeof KEY_ROWS;
