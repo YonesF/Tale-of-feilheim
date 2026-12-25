@@ -1,9 +1,9 @@
 /**
- * Experience and levels (T-075, D-058): the curve, what each foe, tile and discovery is worth, the per-area
+ * Experience and levels (T-075, D-058): the curve, what each foe and discovery is worth, the per-area
  * anti-grind ledger and the bosses' lump sums and bonus points.
  *
- * The owner's decision (D-058, 2026-12-12): skill points come from XP and levels, and XP comes from foes, digging,
- * ore and discoveries. Souls stay a currency (they pay for a respec in step B). Only `progress.xp.total` is saved;
+ * The owner's decision (D-058, 2026-12-12): skill points come from XP and levels, and XP comes from foes and
+ * discoveries (and from digging, until digging left the story: D-148). Souls stay a currency (they pay for a respec in step B). Only `progress.xp.total` is saved;
  * the level is derived from it, so the curve can be retuned without touching a save.
  *
  * Foe XP is keyed by the foe's `kind` string, so this table never imports `data/aurelheim.ts` (CLAUDE.md rule 6) and
@@ -99,11 +99,6 @@ export const XP = deepFreeze({
    * `Math.ceil(xp / 2)`, later kills none. The whole ledger is cleared on every level-up (kills).
    */
   ledger: { full: 3, half: 6 },
-  /**
-   * XP for breaking a tile with the hand, by tile character (XP). Bone and ore only: they are painted from a fixed
-   * seed and stay dug, so dig XP is finite. Every tile an item places, and forage, gives 0 (checked by a test).
-   */
-  dig: { k: 1, u: 2, i: 4, v: 6, e: 10 } as Readonly<Record<string, number>>,
   /** XP for each discovery, once per save (XP). */
   discovery: {
     /** The first opening of a chest (XP). */
