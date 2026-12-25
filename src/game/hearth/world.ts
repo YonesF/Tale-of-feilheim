@@ -38,6 +38,8 @@ export class World {
   readonly things = new Map<number, Placed>();
   private readonly at: readonly [Uint16Array, Uint16Array];
   private nextId = 1;
+  /** While friends build here too, each game numbers what it sets down out of a share of its own: every `of`-th, from `turn` (T-180). */
+  share = { of: 1, turn: 0 };
   sites: Site[] = [];
   landings: Landing[] = [];
   spawn = { c: 0, r: 0 };
@@ -131,7 +133,8 @@ export class World {
   /** Turns one thing into another in its place, as a sapling into a tree. */
   become(t: Placed, k: string, c = t.c, r = t.r): Placed { this.take(t); return this.put(k, c, r, { flip: t.flip }); }
   private free(): number {
-    while (this.things.has(this.nextId)) this.nextId = this.nextId >= 65535 ? 1 : this.nextId + 1;
+    const { of, turn } = this.share;
+    while (this.things.has(this.nextId) || this.nextId % of !== turn) this.nextId = this.nextId >= 65535 ? 1 : this.nextId + 1;
     const n = this.nextId;
     this.nextId = n >= 65535 ? 1 : n + 1;
     return n;
