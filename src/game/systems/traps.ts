@@ -59,8 +59,6 @@ export class Traps {
   spikes: SpikeTile[] = [];
   /** Last solid footing recorded for pit returns (assignable for harness setup). */
   safe = { x: 0, y: 0 };
-  /** Where the area was entered: the footing a pit return falls back to once the last one is dug away. */
-  entry = { x: 0, y: 0 };
   /** True while a pit-return fade is running in (assignable for harness setup). */
   returning = false;
 
@@ -95,22 +93,6 @@ export class Traps {
   /** Resets safe footing to a fresh object at the spawn position during enter(). */
   setSafeOnEnter(x: number, y: number): void {
     this.safe = { x, y };
-    this.entry = { x, y };
-  }
-
-  /**
-   * A tile was dug or set down (T-055). If it lies under or within the last safe footing, that footing is gone,
-   * and a pit return falls back to where the area was entered rather than over open air (BUG-007).
-   */
-  tileChanged(c: number, r: number): void {
-    const s = this.safe;
-    const p = this.body;
-    const T = this.tileSize;
-    const l = Math.floor((s.x + 1) / T);
-    const rr = Math.floor((s.x + p.w - 1) / T);
-    const top = Math.floor(s.y / T);
-    const feet = Math.floor((s.y + p.h + 1) / T);
-    if (c >= l && c <= rr && r >= top && r <= feet) this.safe = { ...this.entry };
   }
 
   /** Timed spikes: 0 sheathed, 1 rising (warning) or retracting, 2 bared. */
