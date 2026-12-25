@@ -803,7 +803,7 @@ async function run(): Promise<void> {
       const focused = () =>
         cdp.evaluate<string>(`(() => {
           const a = document.activeElement;
-          return a?.dataset?.pause || a?.dataset?.tab || a?.dataset?.setting || a?.getAttribute?.('aria-label') || a?.tagName || 'none';
+          return a?.dataset?.pause || a?.dataset?.tab || a?.dataset?.setting || ('invite' in (a?.dataset ?? {}) && 'invite') || a?.getAttribute?.('aria-label') || a?.tagName || 'none';
         })()`);
       const stored = () => cdp.evaluate<{ volume: Record<string, number>; screenShake: boolean; motion: string } | null>(`JSON.parse(localStorage.getItem('yf:settings') ?? 'null')`);
       const pauseState = () => cdp.evaluate<{ kind: string | null; view: string; running: boolean }>(`({ kind: window.__game.panelKind, view: window.__game.pauseView, running: window.__game.loop.isRunning })`);
@@ -844,14 +844,15 @@ async function run(): Promise<void> {
       expect(s.kind === 'pause' && s.view === 'main' && !s.running, `Esc did not pause (${JSON.stringify(s)})`);
       expect((await focused()) === 'resume', `focus did not start on Resume (${await focused()})`);
       const walk: string[] = [];
-      // Skills (T-076) sits under Resume.
-      for (let i = 0; i < 5; i++) {
+      // Skills (T-076) sits under Resume, and the invitation to friends (T-180) under the list.
+      for (let i = 0; i < 6; i++) {
         await press('ArrowDown');
         walk.push(await focused());
       }
-      expect(walk.join() === 'skills,settings,controls,title,resume', `ArrowDown walked ${walk.join()}`);
+      expect(walk.join() === 'skills,settings,controls,title,invite,resume', `ArrowDown walked ${walk.join()}`);
       await press('ArrowUp');
-      expect((await focused()) === 'title', `ArrowUp from Resume reached ${await focused()}`);
+      expect((await focused()) === 'invite', `ArrowUp from Resume reached ${await focused()}`);
+      await press('ArrowUp');
       await press('ArrowUp');
       await press('ArrowUp');
       await press('Enter');
@@ -1215,7 +1216,7 @@ async function run(): Promise<void> {
         await tapPad('down');
         await tapPad('a');
         const rows = await cdp.evaluate<string[]>(`[...document.querySelectorAll('[data-pause-view="controls"] .g-keys dt')].map((d) => d.textContent ?? '')`);
-        expect(rows.join('|') === 'Left stick or D-pad|A|Left stick down + A|X|B or RT|LB|RB|LT, aimed with the right stick|D-pad ↑ ↓|Press the right stick|Press the left stick|Y|View|Menu|In menus' && (await focused()) === 'back', `Controls on a gamepad: ${rows.join('|')}, focus ${await focused()}`);
+        expect(rows.join('|') === 'Left stick or D-pad|A|Left stick down + A|X|B or RT|LB|RB|Press the right stick|Press the left stick|Y|View|Menu|In menus' && (await focused()) === 'back', `Controls on a gamepad: ${rows.join('|')}, focus ${await focused()}`);
         await tapPad('b');
         expect((await pauseState()).view === 'main' && (await focused()) === 'controls', `B in Controls left focus on ${await focused()}`);
         await tapPad('b');
@@ -1298,7 +1299,9 @@ async function run(): Promise<void> {
         await connect();
         await tapPad('menu');
         await tapPad('up');
-        expect((await focused()) === 'title', `d-pad up from Resume reached ${await focused()}`);
+        expect(await cdp.evaluate<boolean>(`document.activeElement?.matches('[data-invite]')`), `d-pad up from Resume reached ${await focused()}`);
+        await tapPad('up');
+        expect((await focused()) === 'title', `d-pad up from the invitation reached ${await focused()}`);
         await pad({ a: 1 });
         await sleep(200);
         expect(await titleShown(), 'A on Return to title did not reach the title');
@@ -1763,8 +1766,8 @@ async function run(): Promise<void> {
       expect((await chip()).key === 'LB', 'the chip does not name LB on a gamepad');
       await game<void>(`void (g.input.usingPad = false)`);
 
-      // The abilities show in every kind of place (T-141), at the foot of the screen and clear of the hotbar and the hint.
-      for (const [area, spawn] of [['kingdom', 'start'], ['hall', 'entry'], ['well', 'entry'], ['wilds', 'west'], ['hartgate', 'entry'], ['crypt', 'entry']]) {
+      // The abilities show in every kind of place (T-141), at the foot of the screen and clear of the hint.
+      for (const [area, spawn] of [['kingdom', 'start'], ['hall', 'entry'], ['wilds', 'west'], ['hartgate', 'entry'], ['crypt', 'entry']]) {
         await game<void>(`(g.enter('${area}', '${spawn}', false), undefined)`);
         await tick(2);
         const bad = await cdp.evaluate<string>(`(() => {
@@ -1772,13 +1775,20 @@ async function run(): Promise<void> {
           const slots = [...document.querySelectorAll('.g-dock .g-skill')].map(rect);
           if (slots.length !== 2 || slots.some((r) => r.width < 40)) return 'a slot is missing';
           if (slots.some((r) => r.bottom > innerHeight || r.top < innerHeight - 90)) return 'not at the foot of the screen';
-          const hot = rect(document.querySelector('.g-hotbar'));
+          if (document.querySelector('.g-hotbar')) return 'a hotbar: nothing is built in the story (D-148)';
           const top = Math.min(...slots.map((r) => r.top));
-          if (hot.width && slots.some((r) => r.right > hot.left && r.top < hot.bottom && hot.top < r.bottom)) return 'over the hotbar';
           return rect(document.querySelector('.g-hint')).bottom > top + 1 ? 'the hint is over the abilities' : '';
         })()`);
         expect(!bad, `abilities in ${area}: ${bad}`);
       }
+      // The Well leads nowhere, and I opens the equipment with no bag and no crafting in it (T-179).
+      await game<void>(`(g.enter('kingdom', 'start', false), g.player.x = g.area.entities.find((e) => e.sprite === 'dig.well').x - g.player.w / 2, undefined)`);
+      await tick(2);
+      expect(await game<boolean>(`g.near === null && !('well' in g.area.spawns)`), 'the Well still offers a way down');
+      await game<void>(`(g.openGear(), undefined)`);
+      expect(await cdp.evaluate<boolean>(`Boolean(document.querySelector('[data-gear-screen]')) && document.querySelectorAll('[data-gear^="slot-"]').length === 4
+        && !document.querySelector('[data-item], [data-hslot], [data-craft], [data-tab]')`), 'the equipment screen');
+      await game<void>(`(g.ui.closePanel(), undefined)`);
       await game<void>(`(g.foes = [], g.pc.skillCd = 0, undefined)`);
 
       // Slot 2 (T-077): empty, it shows an empty slot with its key and no touch button; with Iron Gyre in it, a second chip (Q, RB on a
