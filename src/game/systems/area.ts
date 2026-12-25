@@ -50,8 +50,6 @@ export interface AreaHost {
  * Pure tile-to-cell legend shared across every area theme (TD-006).
  * Unknown characters default to Cell.Air.
  */
-/** Solid tiles of the dig site beyond soil, rock and ward stone: ground the pick breaks, and what is built there. */
-const DUG_SOLID = 'okuivehsjcxyz';
 
 export function cellOfTile(
   ch: string,
@@ -61,12 +59,9 @@ export function cellOfTile(
   if (ch === '#' || ch === 'B' || ch === 'F' || ch === 'P' || ch === 'M' || ch === 'R') {
     return theme === 'aurelheim' && ch === 'F' ? Cell.Air : Cell.Solid;
   }
-  if (ch === '=' || ch === 'C' || ch === 'p') return Cell.OneWay;
-  // The dig site's soil, rock and ward stone (T-055).
-  if (ch === 'd' || ch === 'r' || ch === 'w') return Cell.Solid;
-  // The Undercroft's roots, bone and ore veins, and the blocks and bricks built there (T-059, T-063); the stations
-  // (n, f, a) stand open.
-  if (DUG_SOLID.includes(ch)) return Cell.Solid;
+  if (ch === '=' || ch === 'C') return Cell.OneWay;
+  // Under the East Road: soil, rock, copper, iron and silver, and the ward stone at the bottom (T-055, T-069).
+  if (ch === 'd' || ch === 'r' || ch === 'u' || ch === 'i' || ch === 'v' || ch === 'w') return Cell.Solid;
   if (ch === 'K' || ch === 'T') return Cell.Solid;
   if (ch === 'X') return opts?.crackedBroken ? Cell.Air : Cell.Solid;
   if (ch === 'G') return opts?.gateClosed ? Cell.Solid : Cell.Air;
@@ -236,6 +231,14 @@ export class AreaGrid {
     const wall = this.dyn.find((d) => d.ch === 'X');
     if (wall) this.host.stoneBurst(wall.c * T + 8, wall.r * T + 24, 8, 90, 4, 0.7);
     if (c.hits < BLADE.crackedWallHits) return;
+    this.openHollow();
+  }
+
+  /** The hollow wall falls: by this blade, or by a friend's (T-180). */
+  openHollow(): void {
+    const T = this.tileSize;
+    const c = this.cracked;
+    if (c.broken) return;
     c.broken = true;
     for (const d of this.dyn) {
       if (d.ch === 'X') {
