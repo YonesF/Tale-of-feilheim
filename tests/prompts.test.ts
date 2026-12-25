@@ -67,7 +67,7 @@ test('no line anywhere in the world is left with an unfilled control name', asyn
       for (const d of ['keyboard', 'touch', 'gamepad'] as PromptDevice[]) assert.doesNotMatch(fillControls(line, d), /[{}]/, `${e.name ?? e.kind}: ${line}`);
     }
   }
-  assert.equal(filled, 5, 'the Wanderer’s two control lines, the tablet’s dash hint, the Old Well’s scratched stone (T-055) and Stjernheim’s star well (T-111)');
+  assert.equal(filled, 4, 'the Wanderer’s two control lines, the tablet’s dash hint and Stjernheim’s star well (T-111)');
 });
 
 test('the controls list keeps its keyboard and touch rows and gives a gamepad its Xbox names', () => {
@@ -79,9 +79,7 @@ test('the controls list keeps its keyboard and touch rows and gives a gamepad it
     ['L, C or Shift', 'Dash, also in mid-air — attacks pass through you while dashing'],
     ['R', 'The skill in slot 1: your class skill until you slot another'],
     ['Q', 'The skill in slot 2, once you learn a second skill or ability in the skill tree'],
-    ['Hold the right mouse button, or F', 'Use the item in your hand where the cursor points: dig with a pick, place a block (F aims ahead; ↑ or ↓ aim up or down)'],
-    ['1–9 or the mouse wheel', 'Choose a hotbar slot'],
-    ['I', 'Bag and crafting'],
+    ['I', 'Equipment: armour, capes, relics and your numbers'],
     ['P', 'Skill tree: spend skill points'],
     ['E, Enter or ↑', 'Talk, read, open, enter, rest'],
     ['M', 'Map and fast travel'],
@@ -100,7 +98,7 @@ test('the controls list keeps its keyboard and touch rows and gives a gamepad it
   ]);
   assert.deepEqual(
     controlRows('gamepad').map(([k]) => k),
-    ['Left stick or D-pad', 'A', 'Left stick down + A', 'X', 'B or RT', 'LB', 'RB', 'LT, aimed with the right stick', 'D-pad ↑ ↓', 'Press the right stick', 'Press the left stick', 'Y', 'View', 'Menu', 'In menus'],
+    ['Left stick or D-pad', 'A', 'Left stick down + A', 'X', 'B or RT', 'LB', 'RB', 'Press the right stick', 'Press the left stick', 'Y', 'View', 'Menu', 'In menus'],
   );
 });
 
