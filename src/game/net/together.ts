@@ -1,10 +1,14 @@
 /**
- * Playing together (T-143, the online test): what the games in a room tell each other, and who decides.
+ * Playing the story together (T-143; the whole of it since T-180): what the games in a room tell each other, and who
+ * decides.
  *
  * Everyone moves their own wanderer and takes their own blows, so your own hands never wait for the line. The foes of a
  * place belong to one player there, its keeper: the first to arrive. The keeper's game thinks for them and sends how
  * they stand; the others draw them, and send their hits back. When a keeper leaves, the host names another, who goes on
  * from what they last saw. The host keeps the list of who is where.
+ *
+ * What changes the journey itself (a boss fallen, a seal broken, a lens lit) is a flag, told to everyone wherever they
+ * are, for it is the host's journey and all walk in it. What is only seen or heard goes to those in the place.
  *
  * Node-safe: the game is reached only through `TogetherHost`, so tests/net.test.ts plays rooms of plain objects.
  */
@@ -73,11 +77,12 @@ export interface TogetherHost {
   hurt(dmg: number, fromX: number): void;
   /** Plays one of the keeper's events: a sound, sparks, souls to pick up, a title. */
   play(event: readonly unknown[]): void;
-  tile(area: string, c: number, r: number, ch: string): void;
   flag(key: string): void;
-  ordeal(id: string, x: number, y: number): void;
+  ordeal(id: string, x: number, y: number, from: number): void;
   setTime(t: number): void;
   changed(): void;
+  /** A foe everyone in the place is told of, however far off they stand: the boss whose fight is on. */
+  vital?(f: Foe): boolean;
 }
 
 interface Meta {
@@ -321,6 +326,29 @@ export class Together {
     if (this.company.length) this.firm.push(e);
   }
 
+  /** From anyone, keeper or not, to the others in this place: at once, and certain. */
+  tell(...e: unknown[]): void {
+    for (const o of this.company) this.room.send('do', e, o.slot);
+  }
+
+  /** From here on this foe is moved by this game alone, whatever its keeper says (Aldric over the fallen). */
+  loosen(f: Foe): void {
+    const m = this.metas.get(f);
+    if (this.role !== 'guest' || !m) return;
+    this.metas.delete(f);
+    this.byId.delete(m.id);
+    this.release(f);
+  }
+
+  /** The room is over and this game goes on alone: the foes here are its own again. */
+  dissolve(): void {
+    if (this.role !== 'keeper' && this.spare && !this.host.foes().length) this.host.setFoes(this.spare);
+    for (const f of this.host.foes()) this.release(f);
+    this.role = 'keeper';
+    this.spare = null;
+    this.others.clear();
+  }
+
   /** Guest: the foes glide between two words of them. */
   private ease(dt: number): void {
     for (const f of this.host.foes()) {
@@ -448,7 +476,7 @@ export class Together {
     for (const o of this.company) {
       const list: [string, Packed][] = [];
       for (const f of this.host.foes())
-        if (Math.abs(f.x - o.body.x) < NEAR.x && Math.abs(f.y - o.body.y) < NEAR.y) list.push([this.metas.get(f)!.id, packFoe(f)]);
+        if ((Math.abs(f.x - o.body.x) < NEAR.x && Math.abs(f.y - o.body.y) < NEAR.y) || this.host.vital?.(f)) list.push([this.metas.get(f)!.id, packFoe(f)]);
       if (list.length || soft.length) this.room.send('f', [list, soft], o.slot, true);
       if (firm.length) this.room.send('ev', firm, o.slot);
     }
@@ -526,6 +554,9 @@ export class Together {
           for (const e of events as unknown[]) if (Array.isArray(e) && Math.abs(num(e[0]) - x) < EARSHOT) this.host.play(e.slice(1));
         return;
       }
+      case 'do':
+        if (Array.isArray(d) && other?.shot?.area === this.here) this.host.play(d);
+        return;
       case 'ev':
         if (fromKeeper && Array.isArray(d)) for (const e of d as unknown[]) if (Array.isArray(e)) this.host.play(e);
         return;
@@ -547,10 +578,7 @@ export class Together {
         if (Array.isArray(d)) this.host.hurt(num(d[0], 0, 9), num(d[1]));
         return;
       case 'ordeal':
-        if (this.role === 'keeper' && Array.isArray(d)) this.host.ordeal(word(d[0]), num(d[1]), num(d[2]));
-        return;
-      case 'tile':
-        if (Array.isArray(d)) this.host.tile(word(d[0]), num(d[1], 0, 99999), num(d[2], 0, 9999), word(d[3], 1));
+        if (this.role === 'keeper' && Array.isArray(d)) this.host.ordeal(word(d[0]), num(d[1]), num(d[2]), from);
         return;
       case 'flag':
         this.host.flag(word(d));
@@ -562,11 +590,9 @@ export class Together {
   hurt(other: Other, dmg: number, fromX: number): void {
     this.room.send('hurt', [dmg, fromX], other.slot);
   }
+  /** Asks the keeper to begin something only they can: a cursed stone, the gong, a trial. */
   askOrdeal(id: string, x: number, y: number): void {
     this.room.send('ordeal', [id, x, y], this.keeper);
-  }
-  tile(area: string, c: number, r: number, ch: string): void {
-    this.room.send('tile', [area, c, r, ch]);
   }
   flag(key: string): void {
     this.room.send('flag', key);
