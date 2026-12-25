@@ -9,9 +9,7 @@ import { PlayerController, type PlayerSkill } from '../systems/player.ts';
 import { drawSkillCast } from '../world/cast-art.ts';
 import type { PlayerInfo } from './room.ts';
 import type { Other } from './together.ts';
-
-/** Each player's colour by slot: the name over their head and in the list. */
-export const TINTS = ['#ffd27a', '#8fe0ff', '#b6f08a', '#ffa3c4'] as const;
+import type { Named } from './company.ts';
 
 const atlases = new WeakMap<PlayerInfo, HTMLImageElement | HTMLCanvasElement>();
 function atlasOf(img: Images & { heroLook?: HTMLImageElement }, info: PlayerInfo): HTMLImageElement | HTMLCanvasElement {
@@ -24,7 +22,8 @@ function atlasOf(img: Images & { heroLook?: HTMLImageElement }, info: PlayerInfo
   return a;
 }
 
-export function drawOther(r: Renderer, img: Images & { heroLook?: HTMLImageElement }, o: Other, camX: number, camY: number): void {
+/** Draws one of them, and says where their name belongs. */
+export function drawOther(r: Renderer, img: Images & { heroLook?: HTMLImageElement }, o: Other, camX: number, camY: number, names: Named[]): void {
   const s = o.shot;
   if (!s) return;
   const { body } = o;
@@ -45,21 +44,6 @@ export function drawOther(r: Renderer, img: Images & { heroLook?: HTMLImageEleme
     const skill = { ...s.skill, x0: s.skill.x0 ?? body.x + body.w / 2, y0: s.skill.y0 ?? body.y };
     drawSkillCast(r.ctx, img.castFx, skill as unknown as PlayerSkill, body.x + body.w / 2, body.y, body.h, camX, camY);
   }
-  const g = r.ctx;
-  const x = Math.round(body.x + body.w / 2 - camX);
-  const y = Math.round(body.y - camY - 18); // over the helm's horns (T-172)
-  g.save();
-  g.font = '10px "Jersey 10", monospace';
-  g.textAlign = 'center';
-  g.textBaseline = 'alphabetic';
-  g.fillStyle = '#0b0810';
-  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.fillText(o.info.name, x + dx!, y + dy!);
-  g.fillStyle = TINTS[o.slot] ?? TINTS[0];
-  g.fillText(o.info.name, x, y);
-  const w = 20;
-  g.fillStyle = '#0b0810';
-  g.fillRect(x - w / 2 - 1, y + 2, w + 2, 4);
-  g.fillStyle = s.hp / s.max > 0.34 ? '#d8543f' : '#ff9a5a';
-  g.fillRect(x - w / 2, y + 3, Math.round((w * Math.min(s.hp, s.max)) / s.max), 2);
-  g.restore();
+  // Over the helm's horns (T-172).
+  names.push({ slot: o.slot, name: o.info.name, health: s.hp / s.max, x: Math.round(body.x + body.w / 2 - camX), y: Math.round(body.y - camY - 14) });
 }
