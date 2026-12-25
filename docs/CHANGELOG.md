@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-25 · Playing together (T-180, D-149)
+
+- Up to four friends can play [the whole story together](features/T-180-playing-together.md): every realm, every boss, the Colosseum and the trials among the stars.
+- Up to four can live in one Hearthwild: dig, build, trade, fight, sleep and stand out the Tide together.
+- "Play together" on the title opens your journey or one of your Hearthwild worlds. A friend writes the code and is in.
+- You can also invite from the pause menu, in the middle of a game, and go to a friend from there.
+- Guests keep what they earn. In the story it goes into their own save, and their own journey stays where it was. In a Hearthwild their bag waits for them in their friend's world.
+- Names and health stand over friends' heads, small and sharp, and in a list that says where they are.
+- A game behind another window no longer stops what its player keeps for the others.
+- Holding the button no longer digs up the block one has just set down, when it was the last of its kind.
+- Everybody needs this version.
+
+## 2026-12-25 · The story builds nothing (T-179, D-148)
+
+- Digging, building, gathering and crafting are [only in the Hearthwild](features/T-179-the-story-builds-nothing.md) now. The ground of the East Road cannot be changed any more.
+- The Well still stands in the city, but nobody goes down it. The Undercroft is gone, from the map too.
+- The story has no hotbar. The right mouse button, the wheel, F and 1–9 do nothing there.
+- The I key opens an equipment screen in place of the bag: armour, cape, relics, skills and numbers, with a line that says what each thing does.
+- The markets of the gate towns sell relics and the smiths their works. Picks and blocks are gone from the shelves.
+- Digging gives no experience any more. What was earned stays.
+- Old journeys go on as before. What they held of items and blocks stays in the save, unseen, and is not paid out in souls.
+- Playing together needs this version on both sides.
+- The Hearthwild, the Colosseum, the quests and the fights are as they were.
+
 ## 2026-12-24 · The Hearthwild, looked at again (T-178, D-147)
 
 - The flame leads down the Well now, ladder by ladder. Before, it stopped over the mouth.
