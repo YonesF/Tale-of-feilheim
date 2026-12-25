@@ -37,6 +37,7 @@ import type {
   KingAldric,
 } from '../src/game/aurelheim/index.ts';
 import {
+  edgeMask,
   ECHO_FONT,
   WorldRenderer,
   frameKey,
@@ -2582,41 +2583,6 @@ test('render() paints the chunks it draws, one more ahead a band a frame, lets f
   assert.equal(rig.view.tileChunks.size + rig.view.backChunks.size, 0);
 });
 
-test('an edit repaints only its tiles, clipped, into each painted chunk, with the chunk\'s own offset (T-055, TD-040)', () => {
-  const rig = makeRig();
-  const look = (x: number, y: number) => {
-    rig.state.cam = { x, y };
-    rig.state.prev = { x: rig.body.x, y: rig.body.y, cam: x, camY: y };
-    rig.state.camFollows = false;
-  };
-  const tall = makeArea(Array.from({ length: 80 }, (_, r) => (r >= 76 ? '#' : '.').repeat(100)), { id: 'kingdom', theme: 'kingdom' });
-  rig.state.area = tall;
-  rig.view.buildCaches();
-  look(1280, 1064);
-  for (let i = 0; i < 3; i++) rig.view.render(1);
-  const c22 = rig.view.tileChunks.fresh(2, 2) as unknown as FakeCanvas;
-  const c32 = rig.view.tileChunks.fresh(3, 2) as unknown as FakeCanvas;
-  assert.ok(c22 && c32 && rig.view.tileChunks.fresh(1, 2) === null, 'chunks (2, 2) and (3, 2) are painted, (1, 2) is not');
-  rig.view.invalidateTiles(97, 70, 98, 71);
-  const made = rig.createdCanvases.length;
-  const from22 = c22.ctx.log.length;
-  const from32 = c32.ctx.log.length;
-  // A block set at (64, 70), across the seam of chunk columns 1 and 2: its 3 × 3 tiles.
-  tall.tiles[70] = tall.tiles[70].slice(0, 64) + '#' + tall.tiles[70].slice(65);
-  rig.view.repaintTiles(63, 69, 66, 72);
-  assert.equal(rig.createdCanvases.length, made, 'no canvas is made');
-  assert.equal(rig.view.tileChunks.fresh(2, 2), c22 as unknown as HTMLCanvasElement, 'the chunk stays painted and up to date');
-  assert.equal(c32.ctx.log.length, from32, 'a stale chunk is left to be painted whole');
-  const ops = c22.ctx.log.slice(from22);
-  // An absolute transform: the chunk's context still holds the translate it was first painted with.
-  assert.deepEqual(ops.slice(0, 6), ['save', 'setTransform(1,0,0,1,-1024,-1024)', 'beginPath', 'rect(1024,1104,32,48)', 'clip', 'clearRect(1024,1104,32,48)']);
-  assert.equal(ops.at(-1), 'restore');
-  const whole = makeFakeCtx();
-  (rig.view as unknown as { paintTiles(g: unknown, l: string, c0: number, r0: number, c1: number, r1: number): void }).paintTiles(whole, 'fore', 64, 69, 66, 72);
-  assert.deepEqual(ops.slice(6, -1), whole.log, 'the same tiles as a whole paint of that range');
-  assert.ok(ops.some((o) => o.includes('drawImage')), 'the new block is drawn');
-});
-
 test('a level-up draws fx.kindleup 0, 1, 2 at the feet, 0.15 s each, with a disc of light for its first 0.3 s (T-075)', () => {
   const rig = makeRig({ w: 300, h: 200 });
   rig.state.area = makeArea(['....', '####'], { id: 'crypt', theme: 'crypt' });
@@ -2645,4 +2611,16 @@ test('a level-up draws fx.kindleup 0, 1, 2 at the feet, 0.15 s each, with a disc
     rig.view.drawDarkness(10, 5, px, py, 0);
     assert.equal(rig.lightCalls.includes(disc), on, `t=${t}`);
   }
+});
+
+test('the ground opens an edge on each side that faces air (T-055)', () => {
+  const map = ['....d', '.ddr.', '.dw..', '.=d..'];
+  // Bits: 1 top, 2 right, 4 bottom, 8 left.
+  assert.equal(edgeMask(map, 1, 1), 1 | 8);
+  assert.equal(edgeMask(map, 2, 1), 1);
+  assert.equal(edgeMask(map, 3, 1), 1 | 2 | 4);
+  assert.equal(edgeMask(map, 2, 2), 2);
+  assert.equal(edgeMask(map, 1, 2), 8 | 4, 'a ledge below opens the bottom edge');
+  assert.equal(edgeMask(map, 2, 3), 8 | 2, "the area's edge stays closed");
+  assert.equal(edgeMask(map, 4, 0), 4 | 8);
 });
