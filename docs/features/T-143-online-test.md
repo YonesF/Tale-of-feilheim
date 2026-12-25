@@ -1,5 +1,9 @@
 # Playing together: the online test
 
+> **Grown into [T-180](T-180-playing-together.md) (D-149, 2026-12-25):** the whole story and the Hearthwild can be played
+> together, guests keep what they earn, and every place is open. What T-180 changed is marked below; how the games find each
+> other and who thinks for the foes is still described here.
+
 ## Summary
 
 - **Task:** T-143 · **Decisions:** D-121, D-122 · **Status:** `[PARTIAL]` a test for up to four players, 2026-12-16
@@ -16,19 +20,18 @@
 2. One chooses **Open my world** and reads out the five-character code (top right, and in the Esc menu).
 3. The others write the code and choose **Join**. The Esc menu has a **Go to** button for each friend.
 
-Open: the kingdom and its rooms, Hartgate, the Undercroft, the East Road and its delves (`net/places.ts`). Other doors
-say that they are closed in the test.
+Open then: the kingdom and its rooms, Hartgate, the East Road and its delves. Since T-180 everything is.
 
 ## Rules of the test
 
 | Matter | Rule |
 | --- | --- |
-| Progress | Nothing is saved, for anyone. Guests play their own wanderer and XP in the host's world |
+| Progress | Since T-180 the host's journey goes on as if alone, and guests bring home what they earned. In the test nothing was saved |
 | Souls and loot | Each player near a fallen foe gets their own. Chests are opened by each for themselves |
 | Bosses | Each player beyond the first in the place makes a boss take less from every hit (`BOSS_PER_PLAYER`, 0.6) |
 | Menus | The world goes on. A player in a menu cannot be hurt and is not hunted |
 | Hitstop, slow motion | Off, since the world is shared |
-| Death | You return to your own last rest; the others play on |
+| Death | You return to your own last rest; the others play on. Before a boss who falls rises with the win (T-180) |
 | The host leaves | The world closes for all |
 
 ## How it works
@@ -40,7 +43,7 @@ say that they are closed in the test.
 | `together.ts` | What the games tell each other, and who decides |
 | `pack.ts` | A foe as a message: its plain fields laid over the same kind of foe at the other end |
 | `others.ts` | Draws the other players in their own look, with name and health |
-| `lobby.ts`, `places.ts` | The title's panel, a guest's save, and where the test goes |
+| `lobby.ts`, `guest.ts`, `company.ts` | The title's panel; a guest's save; the names, the list of friends and the invitation (T-180) |
 
 - **Your own wanderer is yours.** Each game moves its own player and takes its own blows, so the line never delays your
   hands.
@@ -59,7 +62,7 @@ say that they are closed in the test.
 - A guest decides its own hits and health, so a changed game could cheat. Fine among friends, not for strangers.
 - The public brokers are for trying things out and promise nothing. A release needs Steam's lobbies and relay.
 - Others do not see your Ember Bolts, other flying or lingering ability effects, or your items lying about.
-- A host in a hidden browser tab stops the foes they keep. The desktop game keeps running behind other windows.
+- Mended in T-180: a game in a hidden window no longer stops the foes it keeps.
 - Everyone needs the same version. Players with a window from before this update get a full download first.
 
 ## Running and checking
