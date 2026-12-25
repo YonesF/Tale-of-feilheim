@@ -12,7 +12,6 @@ import { BLADE, DASH, PHYS, PLAYER_BODY, PLAYER_HEALTH, PLAYER_MOVEMENT } from '
 import { BLESSINGS, BLESSING_LIST, RELICS, RELIC_IDS } from '../src/game/data/relics.ts';
 import { DROPS } from '../src/game/data/drops.ts';
 import { LEVELUP_FX, LEVEL_CAP, XP, XP_CURVE, levelFromTotal, xpForLevel, xpToNext } from '../src/game/data/xp.ts';
-import { DIGGABLE, LOOSE, PLACEABLE } from '../src/game/systems/dig.ts';
 import { ASHEN_ACOLYTE, CROW, CRYPT_WRAITH, DUMMY, GUARDIAN, OATHBOUND, SKELETON } from '../src/game/data/feilheim.ts';
 import {
   ALDRIC,
@@ -545,7 +544,6 @@ test('the XP curve, sources, ledger, bosses and level-up moment match the approv
       'sentry-elite': 18, 'acolyte-elite': 18, 'lensbearer-elite': 18, 'cometling-elite': 12, 'umbral-elite': 20, 'prismknight-elite': 28 },
     firstKill: 8,
     ledger: { full: 3, half: 6 },
-    dig: { k: 1, u: 2, i: 4, v: 6, e: 10 },
     discovery: { chest: 15, milestone: 10, relic: 30, ossuary: 25, illusory: 15, aurelheim: 40, shard: 10, lens: 30, trial: 25, ordeal: 25, region: 10 },
     bosses: { maera: { xp: 160, points: 1 }, sorenna: { xp: 180, points: 1 }, guardian: { xp: 120, points: 1 }, aldric: { xp: 200, points: 1 } },
   });
@@ -568,13 +566,6 @@ test('the XP curve, sources, ledger, bosses and level-up moment match the approv
   assert.equal(levelFromTotal(10 ** 9), LEVEL_CAP);
 });
 
-test('digging pays XP only for bone and ore: never for a tile an item places, nor for forage (T-075, R-P4)', () => {
-  for (const ch of PLACEABLE) assert.equal(XP.dig[ch] ?? 0, 0, `placeable tile ${ch}`);
-  for (const ch of LOOSE) assert.equal(XP.dig[ch] ?? 0, 0, `forage tile ${ch}`);
-  // Every tile that pays is one the pick breaks, and none of them can be placed back.
-  for (const ch of Object.keys(XP.dig)) {
-    assert.ok(DIGGABLE[ch], `${ch} is diggable`);
-    assert.equal(PLACEABLE.includes(ch), false, `${ch} is not placeable`);
-  }
-  assert.deepEqual(Object.keys(XP.dig).map((ch) => DIGGABLE[ch].drops), ['bone-raw', 'copper-raw', 'iron-raw', 'silver-raw', 'ember-raw']);
+test('XP comes from foes, discoveries and bosses; the ground pays none (D-148)', () => {
+  assert.equal('dig' in XP, false);
 });
