@@ -4,6 +4,9 @@
  * gates home. Owns their state behind a narrow host, so Node tests drive it without a browser.
  *
  * Nothing here rewards leaving and coming back, runs on a clock in the real world, or takes away what was earned.
+ *
+ * Together (T-180) the realm's keeper runs a trial and the others follow it; its walls hold whoever is inside, in their
+ * own game, and let a friend come in. What the realm gives for good it gives to everyone.
  */
 import type { Body } from '../engine/physics.ts';
 import type { Foe } from '../combat/foes.ts';
@@ -29,6 +32,24 @@ const LENS_LINES = [
   'The light in the glass remembers which way is up.',
 ] as const;
 
+/** The others in the realm, when the story is played together (T-180). */
+export interface SkyCompany {
+  /** Whether this game runs the trials here. */
+  readonly keeps: boolean;
+  /** Whether anyone, you or a friend, stands inside this box (px). */
+  standing(box: Room): boolean;
+  /** Asks the keeper to begin a trial. */
+  ask(id: string): void;
+  /** Tells everyone here. */
+  tell(...event: unknown[]): void;
+}
+interface Room {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
 export interface SkyHost {
   readonly body: Body;
   readonly flags: Record<string, boolean>;
@@ -50,6 +71,12 @@ export interface SkyHost {
   armor(boss: boolean): void;
   /** Fades to another spawn of this realm. */
   travel(spawn: string): void;
+  /** null when alone. */
+  company?(): SkyCompany | null;
+  /** Takes these foes away again. */
+  dismiss?(foes: readonly Foe[]): void;
+  /** What a friend's find is worth to you, who were elsewhere. */
+  gift?(name: string, souls: number, relic: boolean, armor: boolean): void;
 }
 
 export interface Shard {
@@ -65,7 +92,18 @@ export interface TrialRun {
   pause: number;
   t: number;
   foes: Foe[];
+  /** Together: the keeper runs this one, and this game follows. */
+  followed?: boolean;
+  /** Together: whether this game's wanderer is shut in, how long nobody has stood inside, and when it is told of again. */
+  shut?: boolean;
+  empty?: number;
+  tellT?: number;
 }
+
+/** The space between a trial's walls (px). */
+const roomOf = (t: Trial): Room => ({ left: (t.gates[0] + 1) * T, right: t.gates[1] * T, top: t.rows[0] * T, bottom: (t.rows[1] + 1) * T });
+/** Together: a trial nobody stands in any more ends after this long (s), and is told of this often. */
+const TOGETHER = { empty: 3, tell: 1.5 } as const;
 
 export class Skyworks {
   readonly host: SkyHost;
@@ -188,14 +226,7 @@ export class Skyworks {
     if (due) {
       flags[REWARD_FLAG(due.shards)] = true;
       this.host.write();
-      this.blooms.push({ x: e.x, y: e.y - 44, t: 0 });
-      this.host.sfx('relic');
-      this.host.title(due.name, `A constellation completed: ${due.shards} of ${SHARDS.length} shards`, 'triumph');
-      // One drop holds only so many souls, twice as many asked for under a blessing: pay in parts that both fit.
-      const part = DROPS.maxSoulsPerDrop / 2;
-      for (let left: number = due.souls; left > 0; left -= part) this.host.drop(e.x, e.y - 40, Math.min(part, left), left === due.souls ? 1 : 0);
-      if ('relic' in due) this.host.relic(e.x, e.y - 40);
-      if ('armor' in due) this.host.armor(true);
+      this.reward(due, e.x, e.y);
       return;
     }
     const next = D.chart.find((c) => found < c.shards);
@@ -204,6 +235,59 @@ export class Skyworks {
       `${found} of ${SHARDS.length} shards are set in the chart.`,
       next ? `${next.name} needs ${next.shards}. A shard hums when you are near it.` : 'Every figure is whole. The chart is warm to the touch.',
     ]);
+  }
+
+  private reward(due: (typeof D.chart)[number], x: number, y: number): void {
+    this.blooms.push({ x, y: y - 44, t: 0 });
+    this.host.sfx('relic');
+    this.host.title(due.name, `A constellation completed: ${due.shards} of ${SHARDS.length} shards`, 'triumph');
+    // One drop holds only so many souls, twice as many asked for under a blessing: pay in parts that both fit.
+    const part = DROPS.maxSoulsPerDrop / 2;
+    for (let left: number = due.souls; left > 0; left -= part) this.host.drop(x, y - 40, Math.min(part, left), left === due.souls ? 1 : 0);
+    if ('relic' in due) this.host.relic(x, y - 40);
+    if ('armor' in due) this.host.armor(true);
+  }
+
+  /** A friend has done something here for good (T-180): `flag` is theirs, and now yours. */
+  came(flag: string, area: AreaDef | undefined): void {
+    const { flags } = this.host;
+    if (flags[flag]) return;
+    flags[flag] = true;
+    this.host.write();
+    const place = (id: string) => (this.active ? area?.entities.find((e) => e.id === id) : undefined);
+    if (flag.startsWith(F.shard)) {
+      this.host.discover('shard');
+      const s = this.shards.find((q) => SHARD_FLAG(q.i) === flag);
+      if (s && !s.taken) {
+        s.taken = true;
+        this.blooms.push({ x: s.x, y: s.y, t: 0 });
+        this.host.sfx('chime');
+      }
+      return;
+    }
+    const lens = (F.lens as readonly string[]).indexOf(flag);
+    if (lens >= 0) {
+      this.host.discover('lens');
+      const e = place(`star-lens-${lens}`);
+      if (!e) return;
+      this.blooms.push({ x: e.x, y: e.y - 44, t: 0 });
+      this.host.sfx('portal');
+      this.host.title(`${e.name ?? 'The lens'} is lit`, this.domeOpen ? 'The Zenith door stands open' : `${this.lensesLit} of 3 · ${LENS_LINES[lens]}`);
+      return;
+    }
+    const trial = TRIALS.find((t) => TRIAL_FLAG(t.id) === flag);
+    if (trial) {
+      // Whoever was in the realm was paid as it was won.
+      this.host.discover('trial');
+      this.host.gift?.(trial.name, D.trial.first.souls, false, true);
+      return;
+    }
+    if (!flag.startsWith(F.reward)) return;
+    const due = D.chart.find((c) => REWARD_FLAG(c.shards) === flag);
+    if (!due) return;
+    const e = place('star-chart');
+    if (e && Math.abs(e.x - this.host.body.x) < 500) this.reward(due, e.x, e.y);
+    else this.host.gift?.(due.name, due.souls, 'relic' in due, 'armor' in due);
   }
 
   private tryDome(): void {
@@ -261,10 +345,115 @@ export class Skyworks {
       this.host.say(trial.name, ['The altar sleeps. It will wake when you next come to Stjernheim.']);
       return;
     }
+    const co = this.host.company?.() ?? null;
+    if (co && !co.keeps) return co.ask('star-trial-' + id);
     this.trial = { trial, wave: 0, pause: D.trial.between, t: 0, foes: [] };
-    for (const g of trial.gates) this.host.wall(g, trial.rows, true);
+    if (co) this.tellTrial(co);
+    // Together each is shut in by their own game, once inside (update).
+    else for (const g of trial.gates) this.host.wall(g, trial.rows, true);
     this.host.sfx('gate');
     this.host.title(trial.name, `${trial.waves.length} waves. The walls fall when the last is done.`);
+  }
+
+  // ── Together (T-180) ─────────────────────────────────────────────────
+  private tellTrial(co: SkyCompany): void {
+    const run = this.trial;
+    if (run) run.tellT = TOGETHER.tell;
+    co.tell('trial', run?.trial.id ?? '', run?.wave ?? 0, run?.pause ?? 0);
+  }
+
+  /** Keeper: a friend at an altar asks for its trial. */
+  asked(id: string): void {
+    const co = this.host.company?.();
+    if (!co?.keeps || this.trial) return;
+    // Beaten already on this visit, before they came.
+    if (this.spent.has(id)) return co.tell('trial', id, -1, 0);
+    this.beginTrial(id);
+  }
+
+  /** How the keeper's trial stands: none (`id` empty), asleep (`wave` below 0), or at this wave. */
+  follow(id: string, wave: number, pause: number): void {
+    const run = this.trial;
+    if (wave < 0) this.spent.add(id);
+    if (!id || wave < 0) {
+      if (run) this.openWalls(run.trial);
+      this.trial = null;
+      return;
+    }
+    const trial = TRIALS.find((t) => t.id === id);
+    if (!trial || !this.active) return;
+    if (run?.trial === trial) {
+      if (!run.followed) return;
+      // -1 is a wave on its feet; the pause before it runs down here by itself.
+      if (pause === -1 && run.pause !== -1) this.host.sfx('answerBell');
+      run.wave = wave;
+      run.pause = pause;
+      return;
+    }
+    if (run) this.openWalls(run.trial);
+    this.trial = { trial, wave, pause, t: 0, foes: [], followed: true };
+    this.host.sfx('gate');
+    this.host.title(trial.name, `${trial.waves.length} waves. The walls fall when the last is done.`);
+  }
+
+  /** The keeper's trial is won, in so many seconds: won here too. */
+  followWon(id: string, seconds: number): void {
+    const trial = TRIALS.find((t) => t.id === id);
+    if (!trial || !this.active) return;
+    this.winTrial({ trial, wave: 0, pause: 0, t: seconds, foes: [] });
+  }
+
+  private runTogether(run: TrialRun, co: SkyCompany, dt: number): void {
+    const { trial } = run;
+    const room = roomOf(trial);
+    const p = this.host.body;
+    // The walls hold you once you are wholly inside; until then you may walk in to help.
+    const inside = p.x >= room.left && p.x + p.w <= room.right && p.y + p.h > room.top && p.y < room.bottom;
+    if (inside !== Boolean(run.shut)) {
+      for (const g of trial.gates) this.host.wall(g, trial.rows, inside);
+      run.shut = inside;
+    }
+    run.t += dt;
+    // Never past 0: below it a wave is on its feet.
+    if (run.pause > 0) run.pause = Math.max(0, run.pause - dt);
+    if (!co.keeps) return;
+    if (run.followed) {
+      // The keeper has left, and this game goes on with what stands here.
+      run.followed = false;
+      run.foes = this.host.foes().filter((f) => !f.dead && f.x > room.left - T && f.x < room.right + T && f.y > room.top && f.y <= room.bottom + T);
+    }
+    run.empty = co.standing(room) ? 0 : (run.empty ?? 0) + dt;
+    if (run.empty > TOGETHER.empty) {
+      this.host.dismiss?.(run.foes.filter((f) => !f.dead));
+      this.openWalls(trial);
+      this.trial = null;
+      return co.tell('trial', '', 0, 0);
+    }
+    run.tellT = (run.tellT ?? 0) - dt;
+    if (run.pause >= 0) {
+      if (run.pause > 0) {
+        if (run.tellT <= 0) this.tellTrial(co);
+        return;
+      }
+      this.spawnWave(run);
+      return this.tellTrial(co);
+    }
+    if (run.foes.some((f) => !f.dead)) {
+      if (run.tellT <= 0) this.tellTrial(co);
+      return;
+    }
+    run.wave++;
+    if (run.wave >= trial.waves.length) {
+      co.tell('trial-won', trial.id, run.t);
+      return this.winTrial(run);
+    }
+    run.pause = D.trial.between;
+    this.tellTrial(co);
+  }
+
+  /** The columns that hold the realm's foes in just now, though a wanderer outside may pass (T-180). */
+  get held(): { cols: readonly number[]; rows: readonly [number, number] } | null {
+    return this.trial && this.host.company?.() ? { cols: this.trial.trial.gates, rows: this.trial.trial.rows } : null;
   }
 
   private spawnWave(run: TrialRun): void {
@@ -326,6 +515,8 @@ export class Skyworks {
       this.veils[i]! += (goal - this.veils[i]!) * Math.min(1, dt * D.veil);
     }
 
+    const co = this.trial && this.host.company?.();
+    if (co) this.runTogether(this.trial!, co, dt);
     if (!this.host.playerActive()) return;
     for (const s of this.shards) {
       if (s.taken || Math.abs(s.x - cx) > D.shard.reach || Math.abs(s.y - (p.y + p.h / 2)) > D.shard.reach + 6) continue;
@@ -342,7 +533,7 @@ export class Skyworks {
     }
 
     const run = this.trial;
-    if (!run) return;
+    if (!run || co) return;
     run.t += dt;
     if (run.pause > 0) {
       run.pause -= dt;
@@ -358,7 +549,9 @@ export class Skyworks {
   private updateWells(cx: number, feet: number, dt: number): void {
     const p = this.host.body;
     let held = false;
-    if (this.host.playerActive() && !this.host.dashing() && !this.trial)
+    // A trial stills the wells; together, only for whoever is shut in with it.
+    const bound = this.trial && (!this.host.company?.() || this.trial.shut);
+    if (this.host.playerActive() && !this.host.dashing() && !bound)
       for (const w of WELLS) {
         if (Math.abs(cx - (w.col * T + T / 2)) > D.well.half || feet <= w.top * T || feet > w.base * T + 2) continue;
         held = true;
