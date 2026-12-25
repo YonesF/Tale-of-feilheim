@@ -56,8 +56,6 @@ import type { Traps } from './traps.ts';
 import type { BossArena } from './arena.ts';
 import type { AreaGrid } from './area.ts';
 import type { ClassSkills } from './skills.ts';
-import { STATIONS, edgeMask } from './dig.ts';
-import { iconFrame } from './bag-ui.ts';
 import { BAND_ROWS, CHUNK, CHUNK_AHEAD, CHUNK_KEEP, ChunkStore, chunkCols, chunkRows, chunkTiles, forEachChunkIn } from './chunks.ts';
 import type {
   AuBark,
@@ -72,33 +70,25 @@ import type {
   KingAldric,
 } from '../aurelheim/index.ts';
 
-/** The dig site's tiles and their art (T-055, T-059, T-063): a frame by the tile's variant (0–2). Every one reads only
- * its own tile and the four beside it (for edges), so a re-paint after an edit stays exact (TD-040). */
+/** The East Road's soil, rock, ore and small growth, and their art (T-055): a frame by the tile's variant (0–2). */
 const DIG_TILE: Readonly<Record<string, (v: number) => string>> = {
   d: (v) => `soil-${v}`,
   r: (v) => `rock-${v}`,
-  o: (v) => `roots-${v % 2}`,
-  k: (v) => `bone-${v % 2}`,
   u: (v) => `copper-${v % 2}`,
   i: (v) => `iron-${v % 2}`,
   v: (v) => `silver-${v % 2}`,
-  e: (v) => `ember-${v % 2}`,
-  h: () => 'block-timber',
-  s: () => 'bricks-stone',
-  j: () => 'bricks-bone',
-  c: () => 'bricks-copper',
-  x: () => 'bricks-iron',
-  y: () => 'bricks-silver',
-  z: () => 'bricks-ember',
-  n: () => '',
-  f: () => '',
-  a: () => '',
   q: (v) => `twig-${v % 2}`,
   b: (v) => `pebble-${v % 2}`,
 };
 
-/** The item a station tile shows. */
-const STATION_ITEM: Readonly<Record<string, string>> = { n: 'timber-station', f: 'stone-station', a: 'copper-station' };
+/** Which sides of ground tile (c, r) are open to air (bits: 1 top, 2 right, 4 bottom, 8 left); the edges to draw. */
+export function edgeMask(tiles: readonly string[], c: number, r: number): number {
+  const open = (x: number, y: number): boolean => {
+    const ch = tiles[y]?.[x] ?? '';
+    return ch !== '' && !'druivw#B'.includes(ch);
+  };
+  return (open(c, r - 1) ? 1 : 0) | (open(c + 1, r) ? 2 : 0) | (open(c, r + 1) ? 4 : 0) | (open(c - 1, r) ? 8 : 0);
+}
 
 export interface Images {
   atlas: HTMLImageElement;
@@ -119,10 +109,8 @@ export interface Images {
   fog: HTMLImageElement;
   /** The gamepad's Y button, shown over what is in reach when a gamepad was used last (T-010). */
   padPrompt: HTMLImageElement;
-  /** The dig site's tiles, items and the town's well (T-055), a sheet of its own. */
+  /** Soil, rock and ore, Frostfell's snow and the town's well (T-055), a sheet of its own. */
   dig?: HTMLImageElement;
-  /** Every item's icon (T-065), in catalogue order. */
-  items?: HTMLImageElement;
 }
 
 /** Structural entity shape read by rendering (Game's Ent satisfies this directly). */
@@ -172,8 +160,6 @@ export interface WorldRendererHost {
   readonly time: number;
   readonly reduced: boolean;
   readonly near: RenderEntity | null;
-  /** Draws the hand's work over the world (T-055): dropped items, the cursor, a breaking tile's cracks. */
-  drawDig?(camX: number, camY: number, t: number): void;
   /** The Colosseum (T-146): the ring being fought in, how wild the crowd is, and the bout on the sand (null: none). */
   ring?: number;
   gallery?: Gallery;
@@ -362,48 +348,13 @@ export class WorldRenderer {
 
   /**
    * Marks stale, in both layers, every chunk holding a tile of columns [c0, c1) and rows [r0, r1): each is painted
-   * again before it is next drawn. An edit's caller passes every tile whose look it may change (T-055).
+   * again before it is next drawn (T-055).
    */
   invalidateTiles(c0: number, r0: number, c1: number, r1: number): void {
     // A half-painted chunk may hold the old tiles: start it again.
     this.pending = null;
     this.tileChunks.invalidate(c0, r0, c1, r1);
     this.backChunks.invalidate(c0, r0, c1, r1);
-  }
-
-  /**
-   * Paints again, in place, the tiles of columns [c0, c1) and rows [r0, r1) in every chunk that is painted and up to
-   * date, clipped to those tiles, in both layers (T-055, TD-040): an edit costs the few tiles it changed, not a whole
-   * chunk. Chunks not painted yet, or already stale, are painted whole when next drawn, as before. The caller passes
-   * every tile whose look the edit may change.
-   */
-  repaintTiles(c0: number, r0: number, c1: number, r1: number): void {
-    const a = this.host.area;
-    if (!a) return;
-    const T = this.tileSize;
-    this.pending = null;
-    forEachChunkIn(c0 * T, r0 * T, (c1 - c0) * T, (r1 - r0) * T, a.cols, a.rows, T, (cx, cy) => {
-      const ch = chunkTiles(cx, cy, a.cols, a.rows);
-      const x0 = Math.max(c0, ch.c0);
-      const y0 = Math.max(r0, ch.r0);
-      const x1 = Math.min(c1, ch.c1);
-      const y1 = Math.min(r1, ch.r1);
-      for (const [layer, store] of [['fore', this.tileChunks], ['back', this.backChunks]] as const) {
-        const canvas = store.fresh(cx, cy);
-        if (!canvas) continue;
-        const g = canvas.getContext('2d')!;
-        g.save();
-        g.imageSmoothingEnabled = false;
-        // Absolute, not translate(): the chunk's context still holds the offset it was painted with.
-        g.setTransform(1, 0, 0, 1, -ch.c0 * T, -ch.r0 * T);
-        g.beginPath();
-        g.rect(x0 * T, y0 * T, (x1 - x0) * T, (y1 - y0) * T);
-        g.clip();
-        g.clearRect(x0 * T, y0 * T, (x1 - x0) * T, (y1 - y0) * T);
-        this.paintTiles(g, layer, x0, y0, x1, y1);
-        g.restore();
-      }
-    });
   }
 
   /**
@@ -568,26 +519,16 @@ export class WorldRenderer {
       for (let c = c0; c < c1; c++) {
         const ch = tiles[r][c];
         if (scenery ? lays(ch) : this.img.scenery && part?.includes(ch)) continue;
-        if (ch in DIG_TILE || ch === 'w' || ch === 'p') {
-          // The dig site (T-055): a material tile, then an edge on each side open to air.
+        if (ch in DIG_TILE || ch === 'w') {
+          // Soil, rock and ore (T-055): a material tile, then an edge on each side open to air.
           const dig = this.img.dig;
           if (!dig) continue;
           const putDig = (key: string) => {
             const f = DIG_ART.frames[key as keyof typeof DIG_ART.frames];
             g.drawImage(dig, f[0], f[1], f[2], f[3], c * T, r * T, f[2], f[3]);
           };
-          if (ch === 'p') {
-            putDig('plank');
-            continue;
-          }
-          // A station (T-063) stands drawn from its item's icon, with no edges: it is open ground.
-          if (ch in STATIONS) {
-            const f = iconFrame(STATION_ITEM[ch]);
-            if (f && this.img.items) g.drawImage(this.img.items, f[0], f[1], f[2], f[3], c * T, r * T, f[2], f[3]);
-            continue;
-          }
           const v = tileHash(c, r) % 3;
-          // Forage set into the ground (T-068) stands on open air: no edges.
+          // Twigs and half-sunk stones (T-068) stand on open air: no edges.
           if (ch === 'q' || ch === 'b') {
             putDig(DIG_TILE[ch](v));
             continue;
@@ -597,8 +538,7 @@ export class WorldRenderer {
           for (const side of [1, 2, 4, 8]) if (m & side) putDig(`edge-${side}`);
           continue;
         }
-        // ':' is warded air (T-056): nothing to paint.
-        if (ch === '.' || ch === ':' || ch === 'C' || ch === 'X' || ch === 'G' || ch === 't' || ch === 'I' || ch === 'W' || ch === 'K' || ch === 'T') continue;
+        if (ch === '.' || ch === 'C' || ch === 'X' || ch === 'G' || ch === 't' || ch === 'I' || ch === 'W' || ch === 'K' || ch === 'T') continue;
         if (isAu && ch === 'F') continue;
         const x = c * T;
         const y = r * T;
@@ -801,16 +741,9 @@ export class WorldRenderer {
     this.backChunks.keepOnly(camX - CHUNK_KEEP, camY - CHUNK_KEEP, w + 2 * CHUNK_KEEP, h + 2 * CHUNK_KEEP, T);
   }
 
-  /** A sprite of the dig sheet stood on its feet (T-055); the rope hangs from the area's top to the floor. */
-  private drawDigSprite(sprite: string, x: number, y: number, feetY: number): void {
+  /** A sprite of the dig sheet stood on its feet (T-055). */
+  private drawDigSprite(sprite: string, x: number, y: number): void {
     const { ctx } = this.r;
-    if (sprite === 'dig.rope') {
-      ctx.fillStyle = '#7d6446';
-      ctx.fillRect(Math.round(x), Math.round(y - feetY), 1, Math.round(feetY));
-      ctx.fillStyle = '#4b3a28';
-      for (let k = Math.round(y) - 6; k > Math.round(y - feetY); k -= 6) ctx.fillRect(Math.round(x) - 1, k, 3, 1);
-      return;
-    }
     const dig = this.img.dig;
     const f = DIG_ART.frames[sprite.slice(4) as keyof typeof DIG_ART.frames];
     if (!dig || !f) return;
@@ -920,7 +853,7 @@ export class WorldRenderer {
     } else this.drawChunks('back', camX, camY);
   }
 
-  /** The dig site's far dark (T-055): packed earth behind the caves, with roots and stones slipping by slowly. */
+  /** A cave's far dark (T-055): packed earth behind the caves, with roots and stones slipping by slowly. */
   drawCaveBackdrop(camX: number, camY: number): void {
     const { ctx, w, h } = this.r;
     if (this.img.scenery) { this.drawFarPlate('cave', camX, camY, 0.5); return; }
@@ -1034,7 +967,7 @@ export class WorldRenderer {
     }
     if (e.sprite?.startsWith('dig.')) {
       if (this.img.scenery && picture(`${e.sprite}.0`)) drawFixture(this.r.ctx, this.img.scenery.props, `${e.sprite}.0`, x, y + 1);
-      else this.drawDigSprite(e.sprite, x, y, e.y);
+      else this.drawDigSprite(e.sprite, x, y);
       return;
     }
     if (e.sprite?.startsWith('honour.')) {
@@ -1235,8 +1168,7 @@ export class WorldRenderer {
       beams(camX, w, (x, y, k) => { L.light(x - camX, y - camY, 60, k ? 0.6 : 0.4); L.light(x + 34 - camX, y + 66 - camY, 48, 0.32); });
     }
     // What shines in the far wall thins the dark round it, for as much of it as is left.
-    const plate = !this.img.scenery ? null : isDelve(area.id) ? area.id : area.id === 'well' ? 'cave' : null;
-    if (plate) plateLights(plate, w, h, camX, camY, (x, y, r, _tone, k) => L.light(x, y, r, k * 0.62), plate === 'cave' ? 0.5 : 0.6);
+    if (this.img.scenery && isDelve(area.id)) plateLights(area.id, w, h, camX, camY, (x, y, r, _tone, k) => L.light(x, y, r, k * 0.62), 0.6);
     const portalAppearT = this.host.portalAppearT;
     // A carved torch reaches further, so it is let in from further off, the same on both sides.
     const reach = this.img.scenery ? 120 : 90;
@@ -1411,7 +1343,6 @@ export class WorldRenderer {
     if (life && (area.id === 'wilds' || area.id === 'kingdom')) drawGrass(ctx, life.life, area, camX, camY, w, h, clock, px + p.w / 2, py + p.h);
     if (life && !area.outdoor && !isAu) drawDrips(ctx, area, camX, camY, w, h, clock);
     if (area.id === 'vesper') drawRushes(this.r.ctx,camX,camY,this.body.x,reduced?0:t);
-    this.host.drawDig?.(camX, camY, t);
     if (isAu) au!.drawAmbientLife(this.r, camX, camY, t, reduced);
     this.loot.drawPickups(this.r, camX, camY, t);
 
@@ -1500,7 +1431,7 @@ export class WorldRenderer {
       ctx.globalAlpha = 0.6;
       for (let x = -off; x < w; x += fog.width) ctx.drawImage(fog, Math.round(x), fy);
       ctx.globalAlpha = 1;
-      // Nearest the eye, well under the ground's edge: grass and old stones in shadow (T-170). Not where the ground is dug.
+      // Nearest the eye, well under the ground's edge: grass and old stones in shadow (T-170).
       if (this.img.scenery && FOREGROUND.has(area.id)) drawForeground(ctx, this.img.scenery.props, w, camX, Math.max(h - 34, this.groundScreenY(camY) + 6));
     }
 
