@@ -56,15 +56,10 @@ test('a level-up clears the whole ledger, so every area pays in full again', () 
   for (let i = 0; i < 7; i++) grant(s, { kind: 'kill', foe: 'crow', area: 'crypt' });
   assert.equal(s.progress.xp.total, 10 + 2 + 2 + 1 + 1 + 1 + 0);
   assert.equal(grant(s, { kind: 'kill', foe: 'crow', area: 'crypt' }).gained, 0, 'the room has run dry');
-  const up = grant(s, { kind: 'dig', tile: 'e' });
+  const up = grant(s, { kind: 'discovery', what: 'milestone' });
   assert.deepEqual(up, { gained: 10, levelsUp: 1, level: 2 });
   assert.deepEqual(s.progress.xp.ledger, {});
   assert.equal(grant(s, { kind: 'kill', foe: 'crow', area: 'crypt' }).gained, 2);
-});
-
-test('digging pays by tile: bone and ore only', () => {
-  const s = emptySave();
-  assert.deepEqual(['k', 'u', 'i', 'v', 'e', 'r', 'd', 'q', 'b', '#', 's', 'o'].map((tile) => grant(s, { kind: 'dig', tile }).gained), [1, 2, 4, 6, 10, 0, 0, 0, 0, 0, 0, 0]);
 });
 
 test('discoveries pay their XP; regions and the illusory wall pay once per save by themselves', () => {
