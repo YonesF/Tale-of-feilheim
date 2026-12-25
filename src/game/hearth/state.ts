@@ -6,7 +6,10 @@ import { DAY, EMBER, PLAYER, type Mode } from './data/balance.ts';
 import type { Lean } from './data/items.ts';
 import type { Slot } from './world.ts';
 
-export const SAVE_VERSION = 1;
+/** 2: a world remembers the friends who were in it (T-180). */
+export const SAVE_VERSION = 2;
+/** So many friends are remembered; whoever was here longest ago is let go first. */
+export const GUESTS_KEPT = 24;
 /** So many of the last things said are kept. */
 export const LATELY = 40;
 export type WornSlot = 'weapon' | 'offhand' | 'helm' | 'cuirass' | 'greaves' | 'charm1' | 'charm2' | 'charm3';
@@ -88,7 +91,21 @@ export interface Realm {
   land: string;
   whole: boolean;
   told: string[];
+  /** Friends who have played here, by the name their own game gave itself (T-180). */
+  guests: Record<string, Guest>;
 }
+/** What belongs to one wanderer and not to the world: the host's is in the realm itself, a friend's waits here until they come again. */
+export interface Guest {
+  name: string;
+  /** The day of this world on which they were last here. */
+  day: number;
+  me: Realm['me'];
+  favourites: string[]; wish: string[]; guide: boolean; lately: [number, string, string][];
+  /** The bar's length, what is left in the can and the pail, what they have tried out. */
+  tally: Record<string, number>;
+}
+/** Counts that are about one wanderer: they stay with whoever made them. */
+export const OWN_TALLY = /^(slots|can|bucket|did:.*)$/;
 export interface Blueprint { name: string; w: number; h: number; tiles: number[]; walls: number[]; things: { k: string; x: number; y: number; flip: boolean }[] }
 
 export function freshRealm(id: string, name: string, seed: number, seedText: string, mode: Mode, now: number, gen: number): Realm {
@@ -101,9 +118,20 @@ export function freshRealm(id: string, name: string, seed: number, seedText: str
     glints: 0, known: ['timber-sword', 'hearth'], plans: [],
     hearth: { thing: 0, level: 1, fed: {}, gives: null, force: 0, offered: 0, given: {}, least: 0 }, path: 1, guide: true, lately: [],
     folk: {}, stall: { open: false, wants: [], glut: '', sold: 0, took: 0, best: 0, log: [], hints: {}, asks: {}, keep: false, name: 0 }, notes: [], fetch: [], paid: false, happened: {}, feast: 0, cheer: 0, ribbons: {}, herd: [], nights: [], guest: 0,
-    tide: { next: 5, beaten: 0 }, star: { day: 0, c: 0 }, weather: 'clear', bells: [], keepers: [], done: [], sites: 0, pins: [], blueprints: [], favourites: [], wish: [], tally: {}, land: '', whole: false, told: [],
+    tide: { next: 5, beaten: 0 }, star: { day: 0, c: 0 }, weather: 'clear', bells: [], keepers: [], done: [], sites: 0, pins: [], blueprints: [], favourites: [], wish: [], tally: {}, land: '', whole: false, told: [], guests: {},
   };
 }
+/** Somebody who comes to a friend's world for the first time: no fire of their own, but the first tools, and a torch for the way. */
+export function freshGuest(name: string, day: number, path: 0 | 1): Guest {
+  const bag: Slot[] = Array.from({ length: PLAYER.bag }, () => null);
+  ['timber-axe', 'timber-pick'].forEach((id, i) => { bag[i] = { id, n: 1 }; });
+  bag[2] = { id: 'timber-torch', n: 5 };
+  return { name, day, me: { x: 0, y: 0, hp: PLAYER.hearts, ember: EMBER.full, hearts: 0, bag, hot: 0, worn: { weapon: 'timber-sword', offhand: null, helm: null, cuirass: null, greaves: null, charm1: null, charm2: null, charm3: null }, food: null, drink: null, draughts: [], rest: 0, extra: 0 }, favourites: [], wish: [], guide: path === 1, lately: [], tally: {} };
+}
+/** The wanderer who plays here now, as they would be kept in somebody else's world. */
+export const asGuest = (s: Realm, name: string): Guest => ({ name, day: s.day, me: s.me, favourites: s.favourites, wish: s.wish, guide: s.guide, lately: s.lately, tally: Object.fromEntries(Object.entries(s.tally).filter(([k]) => OWN_TALLY.test(k))) });
+/** Puts a friend in the host's place in a copy of their world. */
+export function seat(s: Realm, q: Guest): void { s.me = q.me; s.favourites = q.favourites; s.wish = q.wish; s.guide = q.guide; s.lately = q.lately; for (const k of Object.keys(s.tally)) if (OWN_TALLY.test(k)) delete s.tally[k]; Object.assign(s.tally, q.tally); s.guests = {}; }
 /** The next random number of this world. */
 export function roll(s: Realm): number {
   s.roll = (s.roll + 0x6d2b79f5) >>> 0;
