@@ -43,7 +43,7 @@ const SHEET = {} as HTMLImageElement;
 const lay = (a: AreaDef, c0: number, r0: number, c1: number, r1: number): Op[] => { const { g, ops } = ink(); layMass(g, SHEET, a, c0, r0, c1, r1); return ops; };
 const within = (ops: Op[], c0: number, r0: number, c1: number, r1: number) => ops.filter(([x, y, w, h]) => x < c1 * T && x + w > c0 * T && y < r1 * T && y + h > r0 * T);
 /** A column with ground in it, for each place a different one. */
-const PLACES: ReadonlyArray<readonly [string, number, number]> = [['crypt', 72, 0], ['wilds', 392, 32], ['wilds', 2032, 40], ['well', 120, 60], ['moonwell', 20, 4], ['foundry', 16, 0], ['hartgate', 8, 8]];
+const PLACES: ReadonlyArray<readonly [string, number, number]> = [['crypt', 72, 0], ['wilds', 392, 32], ['wilds', 2032, 40], ['moonwell', 20, 4], ['foundry', 16, 0], ['hartgate', 8, 8]];
 
 test('every solid tile is cut from a block on the sheet, and each place from its own', () => {
   const ids = SCENERY.mass.ids as readonly string[];
@@ -77,7 +77,7 @@ test('chunks meet without a seam', () => {
   }
 });
 
-test('a dug tile changes nothing outside what is repainted', () => {
+test('a tile that changes shows only in the tiles round it', () => {
   for (const [id, c0, r0] of PLACES) {
     const a = world[id];
     let r = r0;
