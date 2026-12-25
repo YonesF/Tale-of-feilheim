@@ -18,6 +18,9 @@
     "test": "node --test \"tests/**/*.test.ts\"",
     "smoke": "node scripts/smoke.ts",
     "online-smoke": "node scripts/online-smoke.ts",
+    "online-courts": "node scripts/online-courts.ts",
+    "online-hearth": "node scripts/online-hearth.ts",
+    "online-nights": "node scripts/online-nights.ts",
     "measure": "node scripts/measure.ts",
     "perf": "node scripts/perf.ts"
   },
