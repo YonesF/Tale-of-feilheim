@@ -8,6 +8,7 @@ import { ZOOM_MAX, viewScale } from './view.ts';
 // ── Loop ──────────────────────────────────────────────────────────────────
 export class Loop {
   private raf = 0;
+  private clock: Worker | null = null;
   private last = 0;
   private acc = 0;
   private running = false;
@@ -22,7 +23,25 @@ export class Loop {
     this.render = render;
   }
 
+  /** Goes on without a picture while the page is hidden: friends are still playing, and may need what this game moves (T-180). */
+  unseen(): void {
+    if (this.clock) return;
+    this.stop();
+    this.running = true;
+    this.last = performance.now();
+    this.acc = 0;
+    this.clock = new Worker(new URL('./clock.ts', import.meta.url), { type: 'module' });
+    this.clock.onmessage = () => {
+      if (!this.running || !this.clock) return;
+      const now = performance.now();
+      this.acc += Math.min(0.25, (now - this.last) / 1000);
+      this.last = now;
+      while (this.acc >= this.step) { this.update(this.step); this.acc -= this.step; }
+    };
+  }
+
   start(): void {
+    if (this.clock) this.stop();
     if (this.running) return;
     this.running = true;
     this.last = performance.now();
@@ -56,6 +75,8 @@ export class Loop {
 
   stop(): void {
     this.running = false;
+    this.clock?.terminate();
+    this.clock = null;
     cancelAnimationFrame(this.raf);
   }
 
@@ -80,7 +101,7 @@ export type Action =
   | 'map'
   | 'help'
   | 'back'
-  // The hand (T-055): use the held item, open the bag, step through the hotbar.
+  // The bag key opens the equipment screen in the story; the other three are the Hearthwild’s hand (D-148).
   | 'use'
   | 'bag'
   | 'slotNext'
