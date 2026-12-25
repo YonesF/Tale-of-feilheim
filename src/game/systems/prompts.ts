@@ -43,10 +43,10 @@ export function tipText(id: TipId, device: PromptDevice): string {
     : `Left click / ${primaryKey('attack')} — Strike · ${primaryKey('dash')} — Dash through attacks · ${primaryKey('skill')} — Class skill`;
 }
 
-/** The names that dialogue lines ask for as {walk}, {jump}, {strike}, {dash}, {interact}, {map}, {pause}, {bag} and {use}. */
+/** The names that dialogue lines ask for as {walk}, {jump}, {strike}, {dash}, {interact}, {map} and {pause}. */
 const SPOKEN = {
-  keyboard: { walk: 'A and D or the arrow keys', jump: 'Space', strike: 'left click, J or X', dash: 'L, C or Shift', interact: 'E or ↑', map: 'M', pause: 'Esc', bag: 'I', use: 'the right mouse button or F' },
-  gamepad: { walk: 'the left stick or the d-pad', jump: 'A', strike: 'X', dash: 'B or RT', interact: 'Y', map: 'View', pause: 'Menu', bag: 'a press of the right stick', use: 'LT' },
+  keyboard: { walk: 'A and D or the arrow keys', jump: 'Space', strike: 'left click, J or X', dash: 'L, C or Shift', interact: 'E or ↑', map: 'M', pause: 'Esc' },
+  gamepad: { walk: 'the left stick or the d-pad', jump: 'A', strike: 'X', dash: 'B or RT', interact: 'Y', map: 'View', pause: 'Menu' },
 } as const;
 type Spoken = keyof (typeof SPOKEN)['keyboard'];
 
@@ -55,14 +55,16 @@ export function fillControls(line: string, d: PromptDevice): string {
   const names = d === 'gamepad' ? SPOKEN.gamepad : !customKeys() ? SPOKEN.keyboard : {
     walk: primaryKey('left') + ' and ' + primaryKey('right'), jump: primaryKey('jump'),
     strike: 'left click or ' + primaryKey('attack'), dash: primaryKey('dash'), interact: primaryKey('interact'),
-    map: primaryKey('map'), pause: 'Esc', bag: primaryKey('bag'), use: 'the right mouse button or ' + primaryKey('use'),
+    map: primaryKey('map'), pause: 'Esc',
   };
-  return line.replace(/\{(walk|jump|strike|dash|interact|map|pause|bag|use)\}/g, (_, k: Spoken) => names[k]);
+  return line.replace(/\{(walk|jump|strike|dash|interact|map|pause)\}/g, (_, k: Spoken) => names[k]);
 }
 
 /** What the skill rows say (T-048, T-076, T-077): slot 1 holds the class's own skill until the tree puts another there; slot 2 is empty until the tree fills it. */
 const SKILL_ROW = 'The skill in slot 1: your class skill until you slot another';
 const SKILL2_ROW = 'The skill in slot 2, once you learn a second skill or ability in the skill tree';
+
+const EQUIPMENT_ROW = 'Equipment: armour, capes, relics and your numbers';
 
 /** The rows of the controls list (Help, and Controls in the pause menu). */
 export function controlRows(d: PromptDevice): Array<[string, string]> {
@@ -86,9 +88,7 @@ export function controlRows(d: PromptDevice): Array<[string, string]> {
       ['B or RT', 'Dash, also in mid-air — attacks pass through you while dashing'],
       ['LB', SKILL_ROW],
       ['RB', SKILL2_ROW],
-      ['LT, aimed with the right stick', 'Use the item in your hand: dig with a pick, place a block'],
-      ['D-pad ↑ ↓', 'Choose a hotbar slot'],
-      ['Press the right stick', 'Bag and crafting'],
+      ['Press the right stick', EQUIPMENT_ROW],
       ['Press the left stick', 'Skill tree: spend skill points'],
       ['Y', 'Talk, read, open, enter, rest'],
       ['View', 'Map and fast travel'],
@@ -98,14 +98,12 @@ export function controlRows(d: PromptDevice): Array<[string, string]> {
   if (customKeys()) return [
     [keyNames('left').join(' / ') + ' · ' + keyNames('right').join(' / '), 'Walk left · right'],
     [keyNames('jump').join(' / '), 'Jump'],
-    [keyNames('up').join(' / '), 'Interact nearby, otherwise jump. Aim up.'],
-    [keyNames('down').join(' / '), 'Aim down. With jump: drop through a ledge.'],
+    [keyNames('up').join(' / '), 'Interact nearby, otherwise jump'],
+    [keyNames('down').join(' / ') + ' with ' + primaryKey('jump'), 'Drop through a ledge'],
     ['Left click / ' + keyNames('attack').join(' / '), 'Strike with your blade'],
     [keyNames('dash').join(' / '), 'Dash on the ground or in mid-air'],
     [primaryKey('skill'), SKILL_ROW], [primaryKey('skill2'), SKILL2_ROW],
-    ['Right mouse or ' + primaryKey('use'), 'Use the item in your hand'],
-    [keyNames('hotbar').join(' · '), 'Choose a hotbar slot, or use the mouse wheel'],
-    [primaryKey('bag'), 'Bag and crafting'], [primaryKey('tree'), 'Skill tree'],
+    [primaryKey('bag'), EQUIPMENT_ROW], [primaryKey('tree'), 'Skill tree'],
     [keyNames('interact').join(' / '), 'Talk, read, open, enter, rest'],
     [primaryKey('map'), 'Map and fast travel'], [primaryKey('help'), 'This help'],
     ['Esc', 'Close a panel or pause'],
@@ -118,9 +116,7 @@ export function controlRows(d: PromptDevice): Array<[string, string]> {
     ['L, C or Shift', 'Dash, also in mid-air — attacks pass through you while dashing'],
     ['R', SKILL_ROW],
     ['Q', SKILL2_ROW],
-    ['Hold the right mouse button, or F', 'Use the item in your hand where the cursor points: dig with a pick, place a block (F aims ahead; ↑ or ↓ aim up or down)'],
-    ['1–9 or the mouse wheel', 'Choose a hotbar slot'],
-    ['I', 'Bag and crafting'],
+    ['I', EQUIPMENT_ROW],
     ['P', 'Skill tree: spend skill points'],
     ['E, Enter or ↑', 'Talk, read, open, enter, rest'],
     ['M', 'Map and fast travel'],
