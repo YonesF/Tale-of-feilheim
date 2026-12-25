@@ -1,8 +1,8 @@
 import { armorName, GEMS, RARITIES, PIECES, type Piece } from '../data/armor.ts';
 import { ALL_RELICS } from '../data/relics.ts';
-import { ITEMS, type ItemId } from './craft.ts';
-import { iconStyle, plural } from './bag-ui.ts';
 import { signEl } from './signs.ts';
+
+const plural = (name: string, n: number) => (n > 1 && !/s$/.test(name) ? `${name}s` : name);
 
 /** A short, non-interactive history. Its lifetime follows gameplay, including pause. */
 export class Finds {
@@ -12,11 +12,6 @@ export class Finds {
     this.list.className='g-finds';
     this.list.setAttribute('role','status');
     root.append(this.list);
-  }
-  item(id:ItemId) {
-    const icon=document.createElement('i');
-    icon.style.cssText=iconStyle(id);
-    this.add('item.'+id,ITEMS[id].name,icon,'#ffe0a1');
   }
   armor(p:Piece) {
     const icon=document.createElement('i');
