@@ -3,7 +3,7 @@ import type { Save } from '../systems/save.ts';
 import type { Haven } from '../world/havens.ts';
 import { STAR_FLAGS } from './stjernheim.ts';
 
-// Rewards and prices in souls. Stock is [item ID, units per purchase, price].
+// Rewards and prices in souls.
 interface Contract {
   home:Haven;
   id:string;
@@ -27,12 +27,6 @@ export const contracts:Contract[]=[
     done:s=>STAR_FLAGS.lens.every(k=>s.progress.flags[k])},
   {home:'meridian',id:'hour',name:'The Thirteenth Hour',task:'Defeat Sorenna.',reward:110,done:flag('sorenna')},
 ];
-export const stock:Record<Haven,[string,number,number][]>={
-  hartgate:[['stick',6,6],['stone',6,8],['timber-station',1,25]],
-  lastbell:[['plank',6,10],['copper-bar',2,24],['stone-station',1,35]],
-  meridian:[['iron-bar',2,32],['silver-bar',1,32],['copper-station',1,48]],
-  vigil:[['silver-brick',6,25],['silver-bar',1,32],['ember-bar',1,60]],
-};
 /**
  * The smiths' works (T-142): five to a town, each bought once and kept through every change of outfit. The first of
  * each town is the old stamp: its flag is still `forge.<town>`, so a stamp already paid for stays paid for. The rest
@@ -89,10 +83,7 @@ export function workText(w:Work):string {
   if(w.dash)out.push('Dash returns '+w.dash+'% sooner');
   return out.join(' · ');
 }
-export const tools:Record<Haven,[string,number]>={
-  hartgate:['stone-pick',20],lastbell:['copper-pick',50],meridian:['iron-pick',85],vigil:['silver-pick',125],
-};
-deepFreeze({stock,contracts,works,tools});
+deepFreeze({contracts,works});
 
 export function lamps(h:Haven,flags:Record<string,boolean>):number {
   return contracts.filter(q=>flags['paid.'+q.id] && (q.home===h||h==='vigil')).length;
