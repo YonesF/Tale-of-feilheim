@@ -9,7 +9,7 @@ import type { HearthGame } from './game.ts';
 import type { Placed } from './world.ts';
 
 /** A lift's platform: where its boards are, in px, and between which rows it runs. */
-export interface Car { readonly t: Placed; y: number; py: number; v: number; to: number | null; readonly top: number; readonly foot: number; on: boolean; spin: number }
+export interface Car { readonly t: Placed; y: number; py: number; v: number; to: number | null; readonly top: number; readonly foot: number; on: boolean; spin: number; /** Among friends (T-180): whether it is this game that moves it, and where it is said to be if not. */ mine: boolean; there: number | null }
 export interface Rope { readonly a: Placed; readonly b: Placed }
 export class Mech {
   readonly cars: Car[] = [];
@@ -38,7 +38,7 @@ export class Mech {
         const [top, foot] = this.shaft(t);
         const q = old.get(t.id);
         const y = Math.max(top, Math.min(foot, q ? q.y : Number(t.d?.at ?? top)));
-        this.cars.push({ t, y, py: y, v: 0, to: null, top, foot, on: false, spin: q?.spin ?? 0 });
+        this.cars.push({ t, y, py: y, v: q?.v ?? 0, to: q && q.to !== null ? Math.max(top, Math.min(foot, q.to)) : null, top, foot, on: q?.on ?? false, spin: q?.spin ?? 0, mine: q?.mine ?? this.g.leads, there: q?.there ?? null });
       }
     }
     this.strung(posts);
@@ -75,6 +75,8 @@ export class Mech {
 
   /** Whether a ribbon is pulled now. */
   on(r: string): boolean { return !!this.g.s.ribbons[r] || this.pullers.some((t) => t.k !== 'lever' && t.d?.ribbon === r && t.d.open === true); }
+  /** Friends have pulled something: what followed from it, they tell of themselves. */
+  heard(): void { for (const r of this.was.keys()) this.was.set(r, this.on(r)); }
   pull(t: Placed): void {
     const { g } = this;
     const r = String(t.d!.ribbon);
@@ -105,7 +107,7 @@ export class Mech {
     const o = objOf(t.k);
     const d = (t.d ??= {});
     if (t.k === 'portcullis' || t.k === 'hatch') { this.gate(t, on, loud); return; }
-    if (t.k === 'lift-wheel') { const q = this.cars.find((z) => z.t === t); if (q && loud) { q.to = on ? q.foot : q.top; g.sfx('bellChain'); } return; }
+    if (t.k === 'lift-wheel') { const q = this.cars.find((z) => z.t === t); if (q && loud) { q.mine = true; q.to = on ? q.foot : q.top; g.sfx('bellChain'); } return; }
     if (o.machine) { d.off = !on; return; }
     if (lampish(o)) { if (on) delete d.out; else d.out = true; if (loud) g.sfx(on ? 'kindle' : 'ash'); g.changed(); return; }
     if (loud && on) g.sfx(t.k === 'alarm-bell' ? 'bell' : 'chime');
@@ -126,7 +128,7 @@ export class Mech {
     if ((this.t += dt) > 0.12) {
       this.t = 0;
       const dark = g.hour >= DAY.night - 0.02 && g.hour < DAY.late;
-      for (const t of this.pullers) {
+      if (g.leads) for (const t of this.pullers) {
         if (t.k === 'lever') continue;
         const open = t.k === 'dusk-eye' ? dark : this.pressed(t);
         if (!!t.d?.open === open) continue;
@@ -144,7 +146,14 @@ export class Mech {
       q.on = over && Math.abs(p.foot - q.y) < 3 && p.body.grounded;
       const k = g.input;
       const dir = q.on && !g.busy ? (k.isDown('down') ? 1 : 0) - (k.isDown('up') ? 1 : 0) : 0;
-      if (dir) q.to = null;
+      if (dir) { q.to = null; q.mine = true; }
+      if (!q.mine) {
+        // A friend has it: it goes as they say, and evenly between two words of theirs.
+        if (q.there !== null) { q.there = Math.max(q.top, Math.min(q.foot, q.there + q.v * dt)); q.y += q.v * dt + (q.there - q.y) * Math.min(1, dt * 10); if (Math.abs(q.there - q.y) > 60 || (!q.v && Math.abs(q.there - q.y) < 0.3)) q.y = q.there; q.y = Math.max(q.top, Math.min(q.foot, q.y)); }
+        q.spin += Math.abs(q.y - q.py) * 0.06;
+        if (over && (q.on || (p.foot <= q.py + 5 && p.foot >= q.py - 22))) p.deck = { y: q.y, v: q.v, x0: q.t.c * 16, x1: (q.t.c + 2) * 16, was: q.py };
+        continue;
+      }
       let want = dir * LIFT.speed;
       if (!dir && q.to !== null) want = Math.sign(q.to - q.y) * LIFT.speed;
       if (!dir && q.to === null && Math.abs(q.v) > 4) { const s = this.stop(q); if (s !== null) { q.to = s; want = Math.sign(s - q.y) * LIFT.speed; } }
@@ -172,16 +181,18 @@ export class Mech {
     const x0 = t.c * 16;
     const y = (t.r + 1) * 16;
     const by = (x: number, foot: number) => x > x0 - 3 && x < x0 + 35 && Math.abs(foot - y) < 4;
-    if (by(g.me.cx, g.me.foot)) return true;
+    if (by(g.me.cx, g.me.foot) || g.company?.friendly.some((f) => by(f.cx, f.foot))) return true;
     if (g.wild.foes.some((f) => by(f.x, f.foot)) || g.town.walkers.some((q) => by(q.x, q.y))) return true;
     return [0, 1].some((i) => { const q = g.w.thing(t.c + i, t.r, 1); return !!q && q !== t; });
   }
   /** The platform somebody beside its shaft could call. */
   call(): Car | null {
     const p = this.g.me;
-    return this.cars.find((q) => !q.on && Math.abs(p.cx - (q.t.c + 1) * 16) < 44 && p.foot >= q.top - 4 && p.foot <= q.foot + 4 && Math.abs(q.y - p.foot) > 6) ?? null;
+    return this.cars.find((q) => !q.on && !this.g.company?.friendly.some((f) => this.under(f) === q) && Math.abs(p.cx - (q.t.c + 1) * 16) < 44 && p.foot >= q.top - 4 && p.foot <= q.foot + 4 && Math.abs(q.y - p.foot) > 6) ?? null;
   }
-  summon(q: Car): void { q.to = Math.max(q.top, Math.min(q.foot, Math.round(this.g.me.foot / 16) * 16)); this.g.sfx('bellChain'); this.g.first('lift'); }
+  /** The platform somebody stands on. */
+  under(f: { readonly cx: number; readonly foot: number }): Car | null { return this.cars.find((q) => f.cx > q.t.c * 16 - 2 && f.cx < (q.t.c + 2) * 16 + 2 && Math.abs(f.foot - q.y) < 22) ?? null; }
+  summon(q: Car): void { q.mine = true; q.to = Math.max(q.top, Math.min(q.foot, Math.round(this.g.me.foot / 16) * 16)); this.g.sfx('bellChain'); this.g.first('lift'); }
   /** Takes hold of the rope toward the side one faces, or the only one there is. */
   ride(t: Placed): boolean {
     const { g } = this;
