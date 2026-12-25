@@ -9,7 +9,7 @@
  *
  * On Steam this file is what gets replaced: lobbies for the codes, Steam's relay for the links (Room stays as it is).
  */
-import { Room, type Link, type PlayerInfo, type Welcome } from './room.ts';
+import { Room, type Link, type Mode, type PlayerInfo, type Welcome } from './room.ts';
 
 const BROKERS: readonly string[] = [
   'wss://broker.emqx.io:8084/mqtt',
@@ -229,7 +229,7 @@ class PeerLink implements Link {
 const OFFLINE = 'Could not reach the service that connects players. Check your internet and try again.';
 
 /** Opens a room and gives it once its code works. */
-export async function hostRoom(me: PlayerInfo): Promise<Room> {
+export async function hostRoom(me: PlayerInfo, mode: Mode = 'story'): Promise<Room> {
   const code = roll(CODE_LENGTH);
   const { box, key } = await unlockCode(code);
   return new Promise((resolve, reject) => {
@@ -266,12 +266,12 @@ export async function hostRoom(me: PlayerInfo): Promise<Room> {
       mail.close();
       for (const link of [...pending]) link.close();
       pending.clear();
-    });
+    }, mode);
   });
 }
 
 /** Joins the room with this code. */
-export async function joinRoom(code: string, me: PlayerInfo): Promise<{ room: Room; world: Welcome }> {
+export async function joinRoom(code: string, me: PlayerInfo, guest = ''): Promise<{ room: Room; world: Welcome }> {
   const { box, key } = await unlockCode(code);
   return new Promise((resolve, reject) => {
     const back = 'feiliheim/' + roll(24).toLowerCase();
@@ -293,7 +293,7 @@ export async function joinRoom(code: string, me: PlayerInfo): Promise<{ room: Ro
     };
     const link: PeerLink = new PeerLink((l) => {
       finish(null);
-      Room.join(code, l, me).then(resolve, reject);
+      Room.join(code, l, me, undefined, guest).then(resolve, reject);
     });
     const mail: Mailbox = new Mailbox(
       back,
