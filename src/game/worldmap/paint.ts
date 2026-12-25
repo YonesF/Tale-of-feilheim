@@ -23,7 +23,6 @@ import {
   RIVERS,
   ROADS,
   ROUTES,
-  UNDERCROFT,
   placeOf,
   type Pt,
 } from './atlas.ts';
@@ -1003,7 +1002,7 @@ export function paintWorldMap(): Pixmap {
     }
   };
 
-  // Beneath Feilheim: a cut-away of the ground, the crypt's halls and the Undercroft's strata.
+  // Beneath Feilheim: a cut-away of the ground and the crypt's halls.
   (() => {
     const s = INSETS.beneath;
     inset(s, R_LAND, 0.02);
@@ -1013,7 +1012,7 @@ export function paintWorldMap(): Pixmap {
     const y1 = s.y + s.h - 4;
     const nS = valueNoise(0xc0c0);
     const surfY: number[] = [];
-    const strata = [322, 346, UNDERCROFT.y, 368, 378];
+    const strata = [322, 346, 354];
     const seams: number[][] = strata.map(() => []);
     for (let x = 0; x <= x1 + 1; x++) {
       surfY.push(s.y + 13 + Math.round((nS(x / 9, 3) - 0.5) * 2.5));
@@ -1042,93 +1041,6 @@ export function paintWorldMap(): Pixmap {
       const y = surf(x);
       pm.put(x, y, INK);
       if ((x * 7) % 5 === 0) pm.put(x, y - 1, INK_SOFT);
-    }
-    // The Undercroft: tunnels wind through its layers.
-    const u = UNDERCROFT;
-    const nT = valueNoise(0xd0d0);
-    const hollow = new Uint8Array((u.w + 1) * (u.h + 1));
-    const ux = (x: number, y: number) => (y - u.y) * (u.w + 1) + (x - u.x);
-    const placeU = (col: number, row: number) => placeOf('well', col, row)!;
-    const chambers: [number, number, number, number][] = [];
-    const mine = placeU(125, 61);
-    const order = placeU(307, 124);
-    chambers.push([mine[0], mine[1], 6, 3], [order[0], order[1], 7, 3]);
-    const carve = (x: number, y: number, rad: number) => {
-      for (let yy = Math.floor(y - rad); yy <= Math.ceil(y + rad); yy++)
-        for (let xx = Math.floor(x - rad); xx <= Math.ceil(x + rad); xx++) {
-          if (xx < u.x + 1 || xx > Math.min(u.x + u.w, x1) - 1 || yy < u.y + 1 || yy > Math.min(u.y + u.h, y1) - 1) continue;
-          if ((xx - x) ** 2 + (yy - y) ** 2 > rad * rad + 0.3) continue;
-          if (((xx - 104) / 38) ** 2 + ((yy - 382) / 5) ** 2 < 1) continue;
-          hollow[ux(xx, yy)] = 1;
-        }
-    };
-    // Tunnels: winding worm paths, mostly level, a few dropping a layer; one runs from the well's foot.
-    {
-      const r = rng(0xd0d0);
-      const starts: [number, number, number][] = [[176, u.y + 3, Math.PI]];
-      for (let k = 0; k < 8; k++) starts.push([u.x + 6 + r() * (u.w - 12), u.y + 4 + r() * (u.h - 8), r() < 0.5 ? 0 : Math.PI]);
-      for (const [sx, sy, a0] of starts) {
-        let x = sx;
-        let y = sy;
-        let a = a0 + (r() - 0.5) * 0.5;
-        const len = 26 + r() * 34;
-        for (let k = 0; k < len; k++) {
-          a += (nT(k / 9 + sx, sy) - 0.5) * 0.9;
-          a -= Math.sin(a) * Math.cos(a) * 0.12;
-          x += Math.cos(a);
-          y += Math.sin(a) * 0.6;
-          if (y < u.y + 3 || y > u.y + u.h - 4) a = -a;
-          carve(x, y, 1.1);
-        }
-      }
-    }
-    for (const [cx, cy, rx, ry] of chambers)
-      for (let y = Math.floor(cy - ry); y <= cy + ry; y++)
-        for (let x = Math.floor(cx - rx); x <= cx + rx; x++) if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1) carve(x, y, 0.5);
-    // Crumbs of hollow too small to read as a tunnel are filled in.
-    for (let pass = 0; pass < 2; pass++)
-      for (let y = u.y + 1; y < u.y + u.h; y++)
-        for (let x = u.x + 1; x < u.x + u.w; x++) {
-          const i = ux(x, y);
-          if (!hollow[i]) continue;
-          let n = 0;
-          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) n += hollow[i + dy * (u.w + 1) + dx]!;
-          if (n < 3) hollow[i] = 0;
-        }
-    for (let y = u.y; y <= u.y + u.h; y++)
-      for (let x = u.x; x <= Math.min(u.x + u.w, x1); x++) {
-        if (y > y1) continue;
-        const i = ux(x, y);
-        if (hollow[i]) {
-          pm.put(x, y, ground(x, y, 3));
-          continue;
-        }
-        const near =
-          (x > u.x && hollow[i - 1]) || (x < u.x + u.w && hollow[i + 1]) || (y > u.y && hollow[i - (u.w + 1)]) || (y < u.y + u.h && hollow[i + u.w + 1]);
-        if (near) pm.put(x, y, INK_SOFT);
-      }
-    // A few seams of ore in the deep.
-    {
-      const r = rng(0x0de);
-      for (let k = 0; k < 26; k++) {
-        const x = Math.round(u.x + 4 + r() * (u.w - 8));
-        const y = Math.round(u.y + 2 + r() * (u.h - 4));
-        if (((x - 104) / 40) ** 2 + ((y - 382) / 5) ** 2 < 1 || hollow[ux(x, y)]) continue;
-        pm.put(x, y, r() < 0.4 ? GOLD : STONE);
-      }
-    }
-    // The Old Well's shaft, with its rope, from the surface down into the Undercroft.
-    {
-      const wx = 176;
-      const top = surf(wx);
-      pm.ascii(['.III.', 'ILdSI', 'I...I'], STONE_PAL, wx - 2, top - 3);
-      for (let y = top + 1; y <= u.y + 2; y++) {
-        pm.put(wx - 2, y, INK);
-        pm.put(wx - 1, y, ground(wx, y, 3));
-        pm.put(wx, y, (y & 3) === 0 ? STONE : INK_FAINT);
-        pm.put(wx + 1, y, ground(wx, y, 3));
-        pm.put(wx + 2, y, INK);
-      }
     }
     // The Hollow Crypt: a stair down from the mausoleum, a corridor of halls, the Guardian's chamber and the ferry.
     const route = ROUTES.crypt!;
