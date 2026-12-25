@@ -4,7 +4,7 @@ import { posix } from 'node:path';
 import test from 'node:test';
 import { GEN_VERSION, makeNow } from '../src/game/hearth/gen/land.ts';
 import { pack, squeeze, toPack, unpack, unsqueeze } from '../src/game/hearth/save.ts';
-import { freshRealm } from '../src/game/hearth/state.ts';
+import { asGuest, freshGuest, freshRealm, seat } from '../src/game/hearth/state.ts';
 import { memoryStore } from '../src/game/hearth/store.ts';
 
 const world = makeNow(7);
@@ -45,8 +45,8 @@ test('a damaged, foreign or newer save is refused and says why', () => {
   assert.throws(() => unpack(bent), /damaged/);
   assert.throws(() => unpack(bytes.slice(0, bytes.length - 100)), /damaged/);
   const text = new TextDecoder().decode(bytes.subarray(4, 80));
-  assert.ok(text.includes('"v":1'));
-  const newer = bytes.slice(); newer[4 + text.indexOf('"v":1') + 4] = '9'.charCodeAt(0);
+  assert.ok(text.includes('"v":2'));
+  const newer = bytes.slice(); newer[4 + text.indexOf('"v":2') + 4] = '9'.charCodeAt(0);
   assert.throws(() => unpack(newer), /newer version/);
 });
 test('an older save without the newer fields still opens, and nonsense is straightened', () => {
@@ -58,6 +58,40 @@ test('an older save without the newer fields still opens, and nonsense is straig
   assert.equal(back.me.bag[0], null);
   assert.equal(back.me.bag[1]!.n, 999);
   assert.deepEqual(back.blueprints, []);
+});
+test('a world from before friends could come opens as it was', () => {
+  const s = fresh() as unknown as Record<string, unknown>;
+  s.glints = 55;
+  delete s.guests;
+  const old = pack(world, s as never);
+  old[4 + new TextDecoder().decode(old.subarray(4, 80)).indexOf('"v":2') + 4] = '1'.charCodeAt(0);
+  const back = unpack(old);
+  assert.equal(back.s.glints, 55);
+  assert.deepEqual(back.s.guests, {});
+  assert.deepEqual(back.w.tile, world.tile);
+});
+test('what friends carry is written down in the world, and nonsense about them is not', () => {
+  const s = fresh();
+  const ann = freshGuest('Ann', 4, 0);
+  ann.me.bag[7] = { id: 'iron-bar', n: 12 };
+  ann.me.worn.helm = 'iron-helm';
+  ann.me.x = 700; ann.me.y = 480;
+  ann.tally.slots = 6;
+  s.guests = { annsownkey1234: ann, 'NOT A KEY': ann, brokenkey99999: { name: 5, me: { bag: [{ id: 'no-such-thing', n: 3 }, { id: 'wood', n: 1e9 }], hp: 'x', worn: { helm: 'no-such-helm' } } } as never };
+  const back = unpack(pack(world, s)).s;
+  assert.deepEqual(Object.keys(back.guests).sort(), ['annsownkey1234', 'brokenkey99999']);
+  assert.deepEqual(back.guests.annsownkey1234, ann);
+  const bent = back.guests.brokenkey99999!.me;
+  assert.equal(bent.bag[0], null);
+  assert.equal(bent.bag[1]!.n, 999);
+  assert.ok(bent.hp > 0);
+  assert.equal(bent.worn.helm, null);
+  // Whoever comes sits down in a copy of it: their own bag, the host's world, and nobody else's things.
+  const copy = unpack(pack(world, { ...s, guests: {} })).s;
+  seat(copy, back.guests.annsownkey1234!);
+  assert.deepEqual(copy.me.bag[7], { id: 'iron-bar', n: 12 });
+  assert.equal(copy.name, 'Halden');
+  assert.deepEqual(asGuest(copy, 'Ann'), { ...ann, day: copy.day });
 });
 test('several worlds stand side by side, and the dawn copy is kept', async () => {
   const st = memoryStore();
