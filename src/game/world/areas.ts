@@ -15,7 +15,6 @@ import { TOWN } from '../../content/town.ts';
 import { FACADE_DOOR_X, FRAMES } from '../../generated/atlas.ts';
 import type { AreaDef, AreaId, EntityDef } from './types.ts';
 import { crypt } from './crypt.ts';
-import { undercroft } from './undercroft.ts';
 import { champions } from './champions.ts';
 import { colosseum } from './colosseum.ts';
 import { wilds } from './wilds.ts';
@@ -171,8 +170,8 @@ function kingdom(): AreaDef {
     { kind: 'decor', ...at(165), sprite: 'prop.deadtree', back: true },
     { kind: 'decor', ...at(168), sprite: 'prop.fern' },
     { kind: 'trigger', x: px(171), y: gy(171), title: 'The Bonfire', subtitle: TOWN.subtitles.bonfire },
-    // The old well (T-055): the way down to the first dig site.
-    { kind: 'door', ...at(50), sprite: 'dig.well', to: { area: 'well', spawn: 'entry' }, verb: 'Climb down', name: 'The old well' },
+    // The old well (T-055). Nothing is dug in the story since D-148, so nobody goes down it any more.
+    { kind: 'decor', ...at(50), sprite: 'dig.well' },
     { kind: 'decor', ...at(176), sprite: 'prop.bush' },
     { kind: 'bonfire', ...at(184), panel: { kind: 'contact' }, verb: 'Rest' },
     { kind: 'sign', ...at(190), sprite: 'prop.signpost', name: 'Signpost', verb: 'Read', lines: [TOWN.eastSign] },
@@ -199,14 +198,12 @@ function kingdom(): AreaDef {
       cloakwright: px(94),
       road: px(103),
       bonfire: px(181),
-      well: px(50),
       east: px(101),
       arena: px(109),
     },
     landmarks: [
       { label: 'Awakening', x: px(11) },
       { label: 'Crypt', x: mausoleumX },
-      { label: 'Well', x: px(50) },
       { label: 'Hall', x: px(56) },
       { label: 'Library', x: px(66) },
       { label: 'Guild', x: px(75) },
@@ -302,5 +299,5 @@ export function buildWorld(): Record<Exclude<AreaId, 'aurelheim'>, AreaDef> {
   const delves = Object.fromEntries(DELVE_IDS.map((id) => [id, buildDelve(id)])) as Record<DelveId, AreaDef>;
   return { ...rooms, ...havens, ...delves,
     charnel: vigil('charnel'), soundings: vigil('soundings'), orbits: vigil('orbits'), eclipse: vigil('eclipse'),
-    vesper: vesper(), stjernheim: stjernheim(), kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), well: undercroft(), wilds: wilds(), colosseum: colosseum(), champions: champions() };
+    vesper: vesper(), stjernheim: stjernheim(), kingdom: kingdom(), hall: hall(), library: library(), guild: guild(), crypt: crypt(), wilds: wilds(), colosseum: colosseum(), champions: champions() };
 }
