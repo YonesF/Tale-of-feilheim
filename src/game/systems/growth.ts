@@ -1,5 +1,5 @@
 /**
- * Growth (T-075, D-058): XP earned from foes, digging, ore and discoveries, the level it reaches and the skill points
+ * Growth (T-075, D-058): XP earned from foes and discoveries, the level it reaches and the skill points
  * that come with it. The game calls `grant()` at each source; this module decides what it is worth, keeps the
  * per-area anti-grind ledger, pays each once-per-save source once, and reports any levels gained so the game can play
  * the level-up moment.
@@ -16,8 +16,6 @@ import { spentPoints } from './tree.ts';
 export type XpSource =
   /** A foe died in `area` (once per foe, by the game's rewarded set). */
   | { kind: 'kill'; foe: string; area: string }
-  /** The hand broke tile `tile` (the tile as it was before the break). */
-  | { kind: 'dig'; tile: string }
   /**
    * A discovery. The game calls this only the first time (a chest's first opening, a milestone's first reading, a
    * relic claimed, the ossuary broken, Aurelheim's first entry), except where this module can tell for itself:
@@ -42,6 +40,12 @@ export function levelOf(save: Save): number {
   return levelFromTotal(save.progress.xp.total);
 }
 
+/** Before a road's name in `tree.bonusPoints`: its point was earned beside a friend, in their journey (T-180). */
+export const ROAD_POINT = 'road.';
+/** Saves of guests: the roads their flags speak of are the host's, and pay the guest nothing (T-180). */
+const guests = new WeakSet<Save>();
+export const asGuest = (save: Save): void => void guests.add(save);
+
 /** Skill points spent in the tree (T-076): every rank's cost, the class's own root free. */
 export function pointsSpent(save: Save): number {
   return spentPoints(save.character.tree, save.character.look?.cls ?? 'blade');
@@ -53,7 +57,8 @@ export function pointsSpent(save: Save): number {
  * find inherited names such as "toString" in a damaged save and turn the sum into NaN.
  */
 export function bonusPoints(save: Save): number {
-  let n = vigilIds.filter((id) => !remaining(id, save.progress.flags).length || save.character.relics.includes(VIGILS[id].relic)).length;
+  const guest = guests.has(save);
+  let n = vigilIds.filter((id) => (!guest && !remaining(id, save.progress.flags).length) || save.character.relics.includes(VIGILS[id].relic) || save.character.tree.bonusPoints.includes(ROAD_POINT + id)).length;
   for (const id of save.character.tree.bonusPoints) if (Object.hasOwn(XP.bosses, id)) n += XP.bosses[id as BossId].points;
   return n;
 }
@@ -97,8 +102,6 @@ function worth(save: Save, s: XpSource): number {
       }
       return out;
     }
-    case 'dig':
-      return XP.dig[s.tile] ?? 0;
     case 'discovery':
       if (s.what === 'region') {
         if (!s.key || xp.seenRegions.includes(s.key)) return 0;
