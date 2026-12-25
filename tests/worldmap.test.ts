@@ -12,7 +12,6 @@ import {
   MARKERS,
   REGIONS,
   ROUTES,
-  UNDERCROFT,
   flagOf,
   found,
   noteDiscovery,
@@ -79,16 +78,13 @@ test('every route rises in column and stays on the map', () => {
       if (i > 0) assert.ok(c > route[i - 1]![0], `${area}: columns rise at anchor ${i}`);
     }
   }
-  const u = UNDERCROFT;
-  assert.ok(inside([u.x, u.y]) && inside([u.x + u.w, u.y + u.h]), 'the Undercroft is on the map');
-  assert.ok(inBox([u.x, u.y], INSETS.beneath) && inBox([u.x + u.w, u.y + u.h], INSETS.beneath), 'the Undercroft is in its inset');
 });
 
 test('every marker stands on the map, and the ones beneath or remembered stand in their inset', () => {
   for (const m of MARKERS) {
     const p = placeOf(m.area, m.col, m.row ?? 0);
     assert.ok(inside(p), `${m.id} is on the map`);
-    if (m.area === 'crypt' || m.area === 'well') assert.ok(inBox(p!, INSETS.beneath), `${m.id} is in the inset beneath`);
+    if (m.area === 'crypt') assert.ok(inBox(p!, INSETS.beneath), `${m.id} is in the inset beneath`);
     if (m.area === 'aurelheim') assert.ok(inBox(p!, INSETS.aurelheim), `${m.id} is in Aurelheim's inset`);
     assert.ok(REGIONS.some((r) => r.id === m.region), `${m.id}'s region ${m.region} exists`);
   }
@@ -136,7 +132,7 @@ test('found(): always for a land with no haze; by its own flag or an older proof
   assert.equal(found({ guardian: true }, 'crypt'), true, 'beating the Guardian proves the crypt');
   assert.equal(found({ ossuary: true }, 'crypt'), true, 'the ossuary wall broken proves the crypt');
   assert.equal(found({ aurelheimEntered: true }, 'aurelheim'), true);
-  assert.equal(found({ guardian: true }, 'well'), false);
+  assert.equal(REGIONS.some((r) => r.id === 'well') || MARKERS.some((m) => m.id === 'well' || m.area === 'well'), false, 'the Well is on no map (D-148)');
 });
 
 test('noteDiscovery() sets the region (and the Wildlands) once, and reports the change once', () => {
@@ -156,10 +152,10 @@ test('noteDiscovery() sets the region (and the Wildlands) once, and reports the 
 });
 
 test('visibleMarkers() hides undiscovered regions, unmet needs and areas the game lacks', () => {
-  const all = new Set(['kingdom', 'hall', 'library', 'guild', 'crypt', 'well', 'wilds', 'vesper', 'stjernheim', 'aurelheim']);
+  const all = new Set(['kingdom', 'hall', 'library', 'guild', 'crypt', 'wilds', 'vesper', 'stjernheim', 'aurelheim']);
   const fresh = visibleMarkers({}, all).map((m) => m.id);
   for (const id of ['start', 'crypt-door', 'town', 'hall', 'bonfire', 'east']) assert.ok(fresh.includes(id), `${id} shows from the start`);
-  for (const id of ['crypt-shrine1', 'guardian', 'mine', 'reach', 'reed', 'au-crossing']) assert.ok(!fresh.includes(id), `${id} is hidden at first`);
+  for (const id of ['crypt-shrine1', 'guardian', 'reach', 'reed', 'au-crossing']) assert.ok(!fresh.includes(id), `${id} is hidden at first`);
 
   const crypt = visibleMarkers({ [flagOf('crypt')]: true }, all).map((m) => m.id);
   assert.ok(crypt.includes('guardian') && crypt.includes('crypt-shrine1'));
@@ -197,7 +193,7 @@ test('objective(): the Guardian, then Maera, then Sorenna, then King Aldric, the
 
 // ── The screen ─────────────────────────────────────────────────────────
 
-const ALL_AREAS = new Set(['kingdom', 'hall', 'library', 'guild', 'crypt', 'well', 'wilds', 'vesper', 'stjernheim', 'aurelheim']);
+const ALL_AREAS = new Set(['kingdom', 'hall', 'library', 'guild', 'crypt', 'wilds', 'vesper', 'stjernheim', 'aurelheim']);
 const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
 const cardOf = (html: string) => {
   const i = html.indexOf('data-wm-card');
@@ -254,13 +250,13 @@ test('renderWorldMap(): with no place for the wanderer, the next step is selecte
 test('renderWorldMap(): everything found and done shows every marker, the realms by name and no haze label', async () => {
   const { areas, screen } = await loaded;
   const flags = Object.fromEntries([...REGIONS.map((r) => [flagOf(r.id), true]), ...MARKERS.flatMap((m) => m.needs ?? []).map((f) => [f, true]), ['aurelheimCompleted', true]]);
-  const html = screen.renderWorldMap({ area: 'well', col: 125, row: 61, flags, areas: ALL_AREAS, spawnCols: spawnColsOf(areas), touch: false });
+  const html = screen.renderWorldMap({ area: 'stjernheim', col: 165, row: 38, flags, areas: ALL_AREAS, spawnCols: spawnColsOf(areas), touch: false });
   for (const m of MARKERS) assert.match(html, new RegExp(`data-marker="${m.id}"`));
   assert.doesNotMatch(html, />Unexplored</);
   for (const name of ['Vesperfen', 'The Wildlands', 'Frostfell']) assert.match(html, new RegExp(`>${name}<`));
   assert.match(html, /The tale so far is told/);
-  assert.match(cardOf(html), /The Undercroft/);
-  assert.match(cardOf(html), /Near Shrine of the Old Mine/);
+  assert.match(cardOf(html), /Stjernheim/);
+  assert.match(cardOf(html), /Near The Orrery Court/);
 });
 
 test('renderWorldMap() escapes text and places markers by the game\'s spawn columns', async () => {
